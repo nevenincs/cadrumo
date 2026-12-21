@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
+
+from dev.docs import generated_pages as generated_pages_module
 
 from .. import cli as cli_module
 from .. import signal
@@ -43,7 +46,10 @@ _PARALLEL_COUNTERS = (
 
 
 def _clean_parallel_inventory(
-    repository: Path, *, spelling_values: dict[str, dict[str, str]] | None = None
+    repository: Path,
+    *,
+    spelling_values: dict[str, dict[str, str]] | None = None,
+    generated_docs_root: Path | None = None,
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
     return dict.fromkeys(_PARALLEL_COUNTERS, 0), []
 
@@ -74,7 +80,19 @@ def clean_manager(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> LocaleMana
     # their clean state so the classification gate is the only variable under test.
     monkeypatch.setattr(signal, "parallel_localization_inventory", _clean_parallel_inventory)
     monkeypatch.setattr(signal, "spellcheck_catalogues", _clean_spelling)
-    monkeypatch.setattr(cli_module, "locale_signal", lambda manager: signal.locale_signal(manager, repository=tmp_path))
+    monkeypatch.setattr(
+        cli_module,
+        "locale_signal",
+        lambda manager, *, generated_docs_root: signal.locale_signal(
+            manager, repository=tmp_path, generated_docs_root=generated_docs_root
+        ),
+    )
+
+    @contextlib.contextmanager
+    def fixture_pages(_repo_root: Path) -> Generator[Path]:
+        yield tmp_path / "docs"
+
+    monkeypatch.setattr(generated_pages_module, "generated_documentation_pages", fixture_pages)
     return manager
 
 
@@ -82,7 +100,10 @@ def _inject_parallel_findings(monkeypatch: pytest.MonkeyPatch, findings: list[di
     """Add producer findings after the clean inventory so the real gate classifies them."""
 
     def inventory(
-        repository: Path, *, spelling_values: dict[str, dict[str, str]] | None = None
+        repository: Path,
+        *,
+        spelling_values: dict[str, dict[str, str]] | None = None,
+        generated_docs_root: Path | None = None,
     ) -> tuple[dict[str, object], list[dict[str, object]]]:
         counts, real = _clean_parallel_inventory(repository, spelling_values=spelling_values)
         return counts, [*real, *findings]

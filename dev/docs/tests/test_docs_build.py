@@ -222,8 +222,8 @@ def test_docs_build_cleanup_removes_noncanonical_entries(tmp_path: Path) -> None
     assert (doctree_root / "cache.pickle").is_file()
 
 
-def test_an_isolated_full_build_reads_a_private_copy_it_discards(tmp_path: Path) -> None:
-    """Generated pages written by one root's build never reach the shared tree or another root."""
+def test_a_full_build_reads_a_private_copy_it_discards(tmp_path: Path) -> None:
+    """Generated pages written by one root's build never reach the checkout or another root."""
     from ..build import full_build_source
 
     docs_root = tmp_path / "docs"
@@ -231,7 +231,7 @@ def test_an_isolated_full_build_reads_a_private_copy_it_discards(tmp_path: Path)
     (docs_root / "_build" / "html" / "index.html").write_text("built\n", encoding="utf-8")
     (docs_root / "index.md").write_text("# Home\n", encoding="utf-8")
 
-    with full_build_source(docs_root, isolated=True) as first, full_build_source(docs_root, isolated=True) as second:
+    with full_build_source(docs_root) as first, full_build_source(docs_root) as second:
         assert first != second
         assert (first / "index.md").read_text(encoding="utf-8") == "# Home\n"
         assert not (first / "_build").exists()
@@ -241,17 +241,6 @@ def test_an_isolated_full_build_reads_a_private_copy_it_discards(tmp_path: Path)
     assert not (docs_root / "_generated").exists()
     assert not first.exists()
     assert not second.exists()
-
-    with full_build_source(docs_root, isolated=False) as shared:
-        assert shared == docs_root
-
-
-def test_an_isolated_source_is_refused_for_a_named_target() -> None:
-    """Only a whole-scope build copies the tree; a named target already builds in a temporary copy."""
-    from ..build import main
-
-    with pytest.raises(SystemExit, match="--isolated-source applies to a whole-scope build"):
-        main(["--isolated-source", "docs/index.md"])
 
 
 def test_docs_build_flavor_defaults_to_web_and_refuses_unknown_values() -> None:
@@ -1008,7 +997,10 @@ def test_the_live_preview_build_is_classified_as_a_whole_site_build(tmp_path: Pa
 
     from ..serve import serve_command
 
-    command = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False, scope=scope)
+    (tmp_path / "docs").mkdir()
+    command = serve_command(
+        _REPO_ROOT, source_root=tmp_path / "docs", host="127.0.0.1", port=8000, open_browser=False, scope=scope
+    )
     _autobuild_options, sphinx_arguments = _parse_args(command[command.index("sphinx_autobuild") + 1 :])
     argv = ["sphinx", "build", *sphinx_arguments]
 

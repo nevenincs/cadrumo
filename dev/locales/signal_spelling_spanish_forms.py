@@ -92,6 +92,9 @@ _SPANISH_DIRECT_OBJECT_IMPERATIVES = frozenset(
         "sitúa",
         "desbloquéa",
         "aplíca",
+        # https://dle.rae.es/incluir ; https://dle.rae.es/avisar
+        "inclúye",
+        "avísa",
     }
 )
 # These observed infinitives retain their original stress with one clitic.

@@ -280,18 +280,17 @@ def _copy_docs_source(docs_root: Path, target: Path) -> None:
 
 
 @contextlib.contextmanager
-def full_build_source(docs_root: Path, *, isolated: bool) -> Generator[Path]:
-    """Yield the source tree a full build reads, a private copy when ``isolated``.
+def full_build_source(docs_root: Path) -> Generator[Path]:
+    """Yield the private copy of ``docs/`` a full build reads, discarded afterwards.
 
     A build writes its generated sources -- the CLI reference, glossary, casilla
-    and legal pages, and the CLI tree -- into the tree it reads, and the glossary
-    and legal pages are rendered in the root's own language. Roots built at the
-    same time from one tree would overwrite each other's pages, so each reads a
-    copy of its own.
+    and legal pages, the API stubs and the CLI tree -- into the tree it reads, and
+    the glossary and legal pages are rendered in the root's own language. Reading
+    the checkout itself would leave that output in a source directory, where the
+    locale audit reads it as authored pages, and roots built at the same time from
+    one tree would overwrite each other's pages, so every full build reads a copy
+    of its own.
     """
-    if not isolated:
-        yield docs_root
-        return
     with tempfile.TemporaryDirectory(prefix="cadrumo-docs-source-", dir=prepare_temp_root()) as tmp:
         source_root = Path(tmp) / "docs"
         _copy_docs_source(docs_root, source_root)
@@ -564,7 +563,6 @@ def build_docs(
     single_page: bool = False,
     scope: str = "full",
     output_root: Path | None = None,
-    isolated_source: bool = False,
     flavor: str = "web",
     record: Path | None = None,
 ) -> None:
@@ -596,8 +594,9 @@ def build_docs(
     canonical-``_build`` cleanup is skipped when redirected so a language subdir
     build never clears the English root beside it.
 
-    ``isolated_source`` makes a full build read a private copy of ``docs/``
-    (:func:`_full_build_source`), so several roots can build at once.
+    A full build reads a private copy of ``docs/`` (:func:`full_build_source`),
+    so its generated sources never reach the checkout and several roots can
+    build at once.
 
     ``flavor`` names the flavor the caller selected (:func:`docs_build_flavor`).
     A ``desktop`` build has no web base URL, so it writes no sitemap.
@@ -630,10 +629,10 @@ def build_docs(
 
     if plan.full_build_required and record is not None:
         result = _build_recorded_full_docs(
-            repo_root, docs_root, html_output_root, output_root, command, env, isolated_source, scope, record
+            repo_root, docs_root, html_output_root, output_root, command, env, scope, record
         )
     elif plan.full_build_required:
-        result = _build_full_docs(repo_root, docs_root, html_output_root, output_root, command, env, isolated_source)
+        result = _build_full_docs(repo_root, docs_root, html_output_root, output_root, command, env)
     elif single_page:
         result = _build_preview_docs(repo_root, docs_root, plan, scope, command, env)
     else:
@@ -767,7 +766,6 @@ def main(argv: list[str] | None = None) -> int:
         single_page=bool(args.single_page),
         scope=scope,
         output_root=output_root,
-        isolated_source=args.isolated_source,
         flavor=flavor,
         record=args.record,
     )
@@ -895,12 +893,11 @@ def _build_full_docs(
     output_root: Path | None,
     command: list[str],
     env: dict[str, str],
-    isolated_source: bool,
 ) -> subprocess.CompletedProcess[bytes]:
     if output_root is None:
         remove_noncanonical_build_entries(html_output_root.parent)
     html_output_root.mkdir(parents=True, exist_ok=True)
-    with full_build_source(docs_root, isolated=isolated_source) as source_root:
+    with full_build_source(docs_root) as source_root:
         result = subprocess.run(
             [*command, str(source_root), str(html_output_root)],
             cwd=repo_root,
@@ -929,7 +926,6 @@ def _build_recorded_full_docs(
     output_root: Path | None,
     command: list[str],
     env: dict[str, str],
-    isolated_source: bool,
     scope: str,
     record: Path,
 ) -> subprocess.CompletedProcess[bytes]:
@@ -952,7 +948,6 @@ def _build_recorded_full_docs(
         output_root,
         [*command, "-w", str(warnings)],
         env,
-        isolated_source,
     )
     written = write_strict_build_record(
         record,
@@ -1099,14 +1094,6 @@ def docs_build_arguments(argv: list[str] | None) -> argparse.Namespace:
             "the canonical web output."
         ),
     )
-    parser.add_argument(
-        "--isolated-source",
-        action="store_true",
-        help=(
-            "Build from a private copy of docs/, so the sources this build generates never meet another "
-            "build's. Lets the deploy publisher build every site root at once. Full builds only."
-        ),
-    )
     return parser.parse_args(argv)
 
 
@@ -1114,10 +1101,6 @@ def _docs_output_root(args: argparse.Namespace) -> Path | None:
     output_root = Path(args.out_dir) if args.out_dir else None
     if output_root is not None and (args.single_page or args.paths):
         raise SystemExit("--out-dir applies to a whole-scope build; it cannot combine with --single-page or paths.")
-    if args.isolated_source and (args.single_page or args.paths):
-        raise SystemExit(
-            "--isolated-source applies to a whole-scope build; it cannot combine with --single-page or paths."
-        )
     return output_root
 
 

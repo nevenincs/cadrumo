@@ -5,7 +5,6 @@ Core types: :class:`~cadrumo.core.json_contract.OutputSchema`.
 
 from __future__ import annotations
 
-from typing import Never
 from uuid import UUID
 
 import typer
@@ -19,11 +18,9 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
-    LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationResult,
     LedgerAttachmentProjection,
-    LedgerAttachmentValidationRefusedError,
     LedgerAttachRequest,
     LedgerDetachRequest,
 )
@@ -99,7 +96,7 @@ def _submit(
     *,
     definition_id: str,
 ) -> LedgerAttachmentProjection:
-    """Submit one mutation and check either its typed refusal or terminal effect."""
+    """Submit one mutation and check its terminal effect; a refusal raises with the words it settled with."""
     profile_id = request.profile_id
     completed = run_registered_operation(
         client,
@@ -110,14 +107,9 @@ def _submit(
         request_version=1,
         result_version=1,
         timeout=120,
-        allow_refusal_detail=True,
     )
     result = completed.projection
-    if result.outcome == "validation_error":
-        raise_ledger_attachment_refusal(completed, result, client.profile_id, definition_id)
     projection = result.result
-    if projection is None:
-        raise invalid_completion_error(completed)
     transaction = projection.transaction
     expected_effect = OperationEffect.UPDATED if projection.bucket_event_ids else OperationEffect.NONE
     prefix = request.transaction_id.strip().lower()
@@ -175,25 +167,6 @@ __all__ = [
 ]
 
 
-def raise_ledger_attachment_refusal(
-    completed: RegisteredOperationCompletion[LedgerAttachmentOperationResult],
-    result: LedgerAttachmentOperationResult,
-    profile_id: UUID,
-    definition_id: str,
-) -> Never:
-    """Release validation messages only after correlating a no-effect refusal."""
-    if (
-        completed.terminal_condition is not OperationTerminalCondition.REFUSED
-        or completed.refusal_code != LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE
-        or completed.effect is not OperationEffect.NONE
-        or result.profile_id != profile_id
-        or result.operation_id != definition_id
-        or not result.validation_messages
-    ):
-        raise invalid_completion_error(completed)
-    raise LedgerAttachmentValidationRefusedError(result.validation_messages) from None
-
-
 def invalid_attachment_receipt(
     completed: RegisteredOperationCompletion[LedgerAttachmentOperationResult],
     result: LedgerAttachmentOperationResult,
@@ -209,7 +182,6 @@ def invalid_attachment_receipt(
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
         or completed.effect is not expected_effect
-        or (result.outcome != "updated")
         or (result.profile_id != profile_id)
         or (result.operation_id != definition_id)
         or (projection.profile_id != profile_id)

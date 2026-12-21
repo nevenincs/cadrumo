@@ -26,6 +26,7 @@ from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from ......core.classification.policies import SensitivityClass
 from ......core.secure_object_write import SecureObjectRoute, SecureObjectWrite
 from ......core.time.clock import wall_now
+from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...master_key import active_session as active_session_module
 from ...master_key.active_session import activate_session
 from ...master_key.bucket_session import BucketSession
@@ -33,10 +34,12 @@ from ...master_key.profile_worker_binding import ProfileWorkerBindingOwner
 from ...tests.engine_bootstrap import bootstrap_sqlite_engine
 from ..secure_objects import SecureObjectRepository
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _NAMESPACE = "cadrumo.worker.root.identity"
-_T0 = datetime(2026, 10, 1, 9, 0, 0, tzinfo=UTC)
+_T0 = datetime(_HORIZON, 10, 1, 9, 0, 0, tzinfo=UTC)
 
 
 def _write(key: str, *, routes: int = 0) -> SecureObjectWrite:

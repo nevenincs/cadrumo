@@ -42,7 +42,11 @@ from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES, Calcu
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.transactions.enums import BusinessClassification
-from ...domain.transactions.errors import TransactionNotFoundError, TransactionValidationError
+from ...domain.transactions.errors import (
+    TransactionAttachmentLinkedElsewhereError,
+    TransactionNotFoundError,
+    TransactionValidationError,
+)
 from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
 from ...domain.transactions.own_accounts import OwnAccountRegister, OwnAccountRegisterError, OwnBankAccount
 from ...domain.transactions.withheld_figures import withheld_figures, withheld_figures_event_entries
@@ -626,10 +630,9 @@ def _verify_single_attachment(
             },
         )
     if attachment.linked_transaction_ids and transaction_id not in attachment.linked_transaction_ids:
-        raise TransactionValidationError(
+        raise TransactionAttachmentLinkedElsewhereError(
             "attachment_id is linked to different ledger transactions",
             context={"attachment_id": attachment_id, "transaction_id": transaction_id},
-            translated_message="errors.transaction.attachment_linked_elsewhere",
         )
 
 

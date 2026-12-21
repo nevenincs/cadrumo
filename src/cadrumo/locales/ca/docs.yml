@@ -263,10 +263,6 @@ docs:
       consolidated_as_of: Consolidat a data de
       evidence_tier: Nivell d'evidència
       instrument_kind: Tipus de norma
-      note: Nota del catalogador
-      review_status: Estat de revisió
-      reviewed_at: Data de revisió
-      reviewed_by: Revisat per
       title: Fitxa del catàleg
   site:
     aria:

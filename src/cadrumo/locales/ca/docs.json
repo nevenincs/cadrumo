@@ -193,10 +193,6 @@
 "docs.legal.record.consolidated_as_of": "Consolidat a data de",
 "docs.legal.record.evidence_tier": "Nivell d'evidència",
 "docs.legal.record.instrument_kind": "Tipus de norma",
-"docs.legal.record.note": "Nota del catalogador",
-"docs.legal.record.review_status": "Estat de revisió",
-"docs.legal.record.reviewed_at": "Data de revisió",
-"docs.legal.record.reviewed_by": "Revisat per",
 "docs.legal.record.title": "Fitxa del catàleg",
 "docs.site.aria.breadcrumb": "Ruta de navegació",
 "docs.site.aria.broadcast_links": "Enllaços de l'avís",
@@ -294,5 +290,5 @@
 "docs.terminology.cli.term_status": "Estat del terme quan el camp és `term`."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "12e6e5d6f5f2ece0c88f0003e80d2c0e35ad080ae4fef1677152dc58656b570d"
+"source_sha256": "55c59fffb46d6aa319a111eeed3360b355752b9982be39b6f1003b668a3fb245"
 }

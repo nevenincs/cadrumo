@@ -107,6 +107,11 @@ def paged_refusal_remedy(
     return _tr("transactions.import.paged_refusal_remedy", locale)
 
 
+def row_limit_remedy(limit: int, *, locale: str | None = None) -> str:
+    """How to bring in a file refused for taking an import past ``limit`` rows: in parts of at most ``limit``."""
+    return _tr("transactions.import.row_limit_remedy", locale, limit=limit)
+
+
 def _row_location_words(finding: LedgerImportRowFinding, *, locale: str | None) -> str:
     if finding.page is None:
         return _tr("transactions.import.row_location.row", locale, row=finding.row)
@@ -124,5 +129,6 @@ __all__ = [
     "paged_refusal_remedy",
     "refusal_finding_words",
     "row_finding_words",
+    "row_limit_remedy",
     "statement_problem_words",
 ]

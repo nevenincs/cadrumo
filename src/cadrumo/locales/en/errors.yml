@@ -1729,8 +1729,8 @@ errors:
       the same version.
     refused_cli_operation_reply_unreadable: The reply of operation {operation_id}
       could not be read, so the command does not accept it.
-    refused_cli_validation_boundary: The command input failed validation. Check the
-      command's arguments or run `aeat --help`.
+    refused_cli_validation_boundary: The input failed validation. Check the values
+      you gave and try again.
     refused_config_reset_unconfirmed: The configuration reset was not confirmed. Re-run
       the command confirming the operation.
     refused_corpus_search_input: The corpus search request could not be satisfied.
@@ -2312,8 +2312,8 @@ errors:
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
     attachment_linked_elsewhere: The document {attachment_id} is already attached
-      to another movement. Detach it there first with `aeat app ledger detach`, then
-      attach it to this one.
+      to another movement. Detach it from that movement first, then attach it to this
+      one.
     attachment_not_found: The document {attachment_id} was not found among your stored
       documents, or its stored file could not be verified.
     attachment_other_profile: The document {attachment_id} belongs to another profile,

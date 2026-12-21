@@ -331,7 +331,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "revision_id",
-          "value": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683"
+          "value": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
         }
       ],
       "envelope": null,
@@ -350,7 +350,7 @@
         "modelo",
         "work",
         "revision",
-        "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683"
+        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
       ],
       "captures": [],
       "envelope": {
@@ -425,7 +425,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1064,7 +1064,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",

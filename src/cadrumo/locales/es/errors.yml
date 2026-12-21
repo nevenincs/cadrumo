@@ -1873,8 +1873,8 @@ errors:
       en segundo plano sean de la misma versión.
     refused_cli_operation_reply_unreadable: La respuesta de la operación {operation_id}
       no se ha podido leer, así que el comando no la acepta.
-    refused_cli_validation_boundary: La entrada del comando no superó la validación.
-      Comprueba los argumentos o ejecuta `aeat --help`.
+    refused_cli_validation_boundary: La entrada no superó la validación. Comprueba
+      los valores que has indicado e inténtalo de nuevo.
     refused_config_reset_unconfirmed: El restablecimiento de la configuración no se
       confirmó. Vuelve a ejecutar el comando confirmando la operación.
     refused_corpus_search_input: No se pudo satisfacer la solicitud de búsqueda en
@@ -2490,8 +2490,7 @@ errors:
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
     attachment_linked_elsewhere: El documento {attachment_id} ya está adjunto a otro
-      movimiento. Sepáralo allí primero con `aeat app ledger detach` y luego adjúntalo
-      a este.
+      movimiento. Sepáralo primero de ese movimiento y luego adjúntalo a este.
     attachment_not_found: No se ha encontrado el documento {attachment_id} entre tus
       documentos guardados, o no se ha podido verificar su archivo guardado.
     attachment_other_profile: El documento {attachment_id} pertenece a otro perfil,

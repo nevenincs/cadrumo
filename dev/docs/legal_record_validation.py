@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Final, cast
 
 from .legal_catalogue_fields import validate_authored_text, validate_boe_permalink
-from .legal_note_languages import legal_note_language_ranges
 from .legal_reference_models import LegalProvisionRecord, LegalReferenceError
 from .legal_reference_routing import legal_document_slug
 
@@ -38,10 +37,6 @@ def _validate_rendered_record(candidate: object, seen_ids: set[str], page_slugs:
         raise LegalReferenceError("legal reference records must be LegalProvisionRecord values")
     record = candidate
     _validate_record_text(record)
-    try:
-        legal_note_language_ranges(record.notes, record.notes_language_spans)
-    except LegalReferenceError as exc:
-        raise LegalReferenceError(f"legal entry {record.legal_id!r}: {exc}") from exc
     _validate_record_window(record)
     if record.legal_id in seen_ids:
         raise LegalReferenceError(f"duplicate legal provision id {record.legal_id!r}; refusing to merge rows")

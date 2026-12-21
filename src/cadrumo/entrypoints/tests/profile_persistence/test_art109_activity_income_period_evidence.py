@@ -67,15 +67,19 @@ from cadrumo.entrypoints.tests.profile_persistence.verification_substance_suppor
     workflow_profile,
 )
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_selected_for
+
+_HORIZON = filing_year_envelope().horizon
+
 _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _BUCKET_ID = "13000000-0000-4000-8000-000000000408"
-_Q1_2026 = Period.from_year_and_code(2026, "1T")
+_Q1_2026 = Period.from_year_and_code(_HORIZON, "1T")
 _ADVISORY_BINDING_VALUE = "advisory_binding_value"
-_STARTED_THIS_YEAR = date(2026, 1, 1)
-_STARTED_EARLIER = date(2024, 1, 1)
+_STARTED_THIS_YEAR = date(_HORIZON, 1, 1)
+_STARTED_EARLIER = date(_HORIZON - 2, 1, 1)
 
 
 def _raw_transaction(provider_id: str, *, value_date: date, amount: Decimal) -> RawTransaction:
@@ -92,7 +96,7 @@ def _raw_transaction(provider_id: str, *, value_date: date, amount: Decimal) -> 
             source_sha256="a" * 64,
             source_row_index=1,
             source_format=SourceFormat.CSV,
-            ingested_at=datetime(2026, 4, 6, 12, 0, tzinfo=UTC),
+            ingested_at=datetime(_HORIZON, 4, 6, 12, 0, tzinfo=UTC),
             provider_name="CSV provider",
         ),
         raw_fields={"Concepto": provider_id},
@@ -102,7 +106,7 @@ def _raw_transaction(provider_id: str, *, value_date: date, amount: Decimal) -> 
 def _activity_invoice(
     provider_id: str,
     *,
-    value_date: date = date(2026, 2, 15),
+    value_date: date = date(_HORIZON, 2, 15),
     base: Decimal,
     iva: Decimal,
     withholding: Decimal,
@@ -127,7 +131,7 @@ def _activity_invoice(
             "irpf_category": "actividad_economica",
             "tipo_actividad": TipoActividad.A05_PROFESIONALES,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
-            "classified_at": datetime(2026, 4, 6, 13, 0, tzinfo=UTC),
+            "classified_at": datetime(_HORIZON, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
         },
     )
@@ -136,7 +140,7 @@ def _activity_invoice(
 def _gross_only_activity_receipt(provider_id: str, *, amount: Decimal) -> Transaction:
     return Transaction.model_validate(
         {
-            "raw": _raw_transaction(provider_id, value_date=date(2026, 2, 20), amount=amount),
+            "raw": _raw_transaction(provider_id, value_date=date(_HORIZON, 2, 20), amount=amount),
             "direction": TransactionDirection.INCOMING,
             "group_label": None,
             "source_jurisdiction": "ES",
@@ -150,7 +154,7 @@ def _gross_only_activity_receipt(provider_id: str, *, amount: Decimal) -> Transa
             "irpf_category": "actividad_economica",
             "tipo_actividad": TipoActividad.A05_PROFESIONALES,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
-            "classified_at": datetime(2026, 4, 6, 13, 0, tzinfo=UTC),
+            "classified_at": datetime(_HORIZON, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
         },
     )
@@ -247,7 +251,7 @@ def test_art109_evidence_for_an_older_activity_is_the_previous_calendar_year(
     """The quarter is fully withheld but the year before was not, so the payment is still owed."""
     previous_year = _activity_invoice(
         "previous-year-not-withheld",
-        value_date=date(2025, 6, 15),
+        value_date=date(_HORIZON - 1, 6, 15),
         base=Decimal("1000.00"),
         iva=Decimal("210.00"),
         withholding=Decimal("0.00"),
@@ -283,7 +287,7 @@ def objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         seed_ready_profile(bucket_id=_BUCKET_ID)
         upsert_test_profile_facts(
-            _BUCKET_ID, (fact for fact in cash_criterion_facts(2026) if fact.path != "irpf.estimation_regime")
+            _BUCKET_ID, (fact for fact in cash_criterion_facts(_HORIZON) if fact.path != "irpf.estimation_regime")
         )
         yield profile.repository
 
@@ -297,9 +301,9 @@ def _calculate_m130_draft(
     work_unit = create_work_unit(
         bucket_id=_BUCKET_ID,
         modelo="130",
-        filing_year=2026,
+        filing_year=_HORIZON,
         period=_Q1_2026,
-        revision_id="2019-y-siguientes",
+        revision_id=revision_selected_for("130", _HORIZON, "1T").id,
         ports=WorkLifecyclePorts(
             work_unit_repository=wu_repo, bucket_event_repository=BucketEventHistoryRepository(objects=objects)
         ),

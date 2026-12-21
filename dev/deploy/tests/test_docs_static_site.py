@@ -214,7 +214,7 @@ def test_the_source_root_is_the_full_scope_build_of_the_driver(tmp_path: Path) -
     """English keeps the one Sphinx build of its own: strict, full scope, and no catalogue selected."""
     out_dir = tmp_path / "html" / _SOURCE
     command = source_root_build_command(out_dir)
-    assert command[1:] == ["-m", "dev.docs.build", "--strict", "--isolated-source", "--out-dir", str(out_dir)]
+    assert command[1:] == ["-m", "dev.docs.build", "--strict", "--out-dir", str(out_dir)]
 
 
 def test_every_translated_root_comes_from_one_strict_compile_given_the_site_address(tmp_path: Path) -> None:

@@ -15,7 +15,11 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
-from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
+from cadrumo_client.contracts.projection_pages import (
+    ProjectionPageRequest,
+    encode_projection_document,
+    project_encoded_page,
+)
 
 from ....core.errors.severity import BaseSeverity
 from ....core.i18n.render import tr
@@ -27,6 +31,7 @@ from ....core.operations import (
 )
 from ....core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
@@ -42,16 +47,14 @@ from ...user_profile.access_contracts import SessionKind
 from ..actions_import import LedgerProviderID
 from ..import_operation import (
     LEDGER_IMPORT_OPERATION_DEFINITION_ID,
-    MAX_LEDGER_IMPORT_DIAGNOSTICS,
     MAX_LEDGER_IMPORT_EVENTS,
     MAX_LEDGER_IMPORT_FILES,
+    MAX_LEDGER_IMPORT_LISTED_ROWS,
     MAX_LEDGER_IMPORT_ROWS,
-    LedgerImportDiagnosticProjection,
     LedgerImportExecutionResult,
     LedgerImportExecutor,
     LedgerImportOperationPorts,
     LedgerImportOwnAccountChoice,
-    LedgerImportPreviewFile,
     LedgerImportRequest,
     LedgerImportResultProjection,
     project_ledger_import_result,
@@ -73,6 +76,8 @@ from ..models import (
     LedgerSourceVerificationReport,
 )
 from .unused_repository_ports import ProfileOnlyCatalogueRepository, UnusedBucketEventRepository
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -283,6 +288,58 @@ def test_over_budget_file_is_refused_before_persist_and_later_small_file_fits(
     ]
 
 
+@pytest.mark.parametrize(("rows", "imports"), [(MAX_LEDGER_IMPORT_ROWS, True), (MAX_LEDGER_IMPORT_ROWS + 1, False)])
+def test_a_file_at_the_row_bound_imports_and_one_row_more_is_refused_with_the_bound_in_words(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation, *, rows: int, imports: bool
+) -> None:
+    """One file of exactly the bound imports; one row more is refused whole before persistence, saying the bound."""
+    persisted: list[str] = []
+    stored: list[LedgerImportExecutionResult] = []
+    repository = ProfileOnlyCatalogueRepository[TransactionCatalogue](str(_PROFILE))
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del ports, own_accounts, operation
+        return SimpleNamespace(
+            command=command,
+            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(rows, "a" * 64)),
+        )
+
+    def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
+        del transaction_repository, bucket_event_repository, currency_normalizer, operation
+        persisted.append(staged.command.path.name)
+        return _source_result(bucket_id=str(_PROFILE), rows=rows)
+
+    _install_import_pipeline(monkeypatch, prepare=prepare, persist=persist)
+    context = executor_context(
+        LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+        profile_id=str(_PROFILE),
+        operation=operation,
+        cancellation=_Cancellation(),
+        events=RecordingEvents(),
+        operands=_DigestOperands(stored),
+    )
+    request = OperationRequest(
+        definition_id=LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=LedgerImportRequest(profile_id=_PROFILE, files=(_SOURCES / "year.csv",), provider=LedgerProviderID.CSV),
+    )
+
+    outcome = asyncio.run(LedgerImportExecutor(_PortsFactory(operation, repository)).execute(request, context))
+
+    (execution,) = stored
+    if imports:
+        assert outcome == "d" * 64
+        assert persisted == ["year.csv"]
+        assert execution.refused_files == ()
+        return
+    assert isinstance(outcome, OperationRefusalEvidence)
+    assert persisted == []
+    (refusal,) = execution.refused_files
+    assert (refusal.file_name, refusal.reason_code) == ("year.csv", "result_limit")
+    assert refusal.remedy_words == tr("transactions.import.row_limit_remedy", limit=MAX_LEDGER_IMPORT_ROWS)
+    assert str(MAX_LEDGER_IMPORT_ROWS) in refusal.remedy_words
+
+
 def test_a_file_whose_parsed_bytes_differ_from_the_preview_digest_is_refused_before_persist(
     monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
@@ -475,7 +532,7 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
         revision=1,
         condition=OperationTerminalCondition.SUCCEEDED,
         effect=OperationEffect.NONE,
-        settled_at=datetime(2026, 11, 8, 12, 0, tzinfo=UTC),
+        settled_at=datetime(_HORIZON, 11, 8, 12, 0, tzinfo=UTC),
         result_ref="secure-result-reference",
     )
     return project_ledger_import_result(results[0], receipt)
@@ -509,42 +566,43 @@ def test_a_preview_with_no_row_stored_names_none(
     assert projected.diagnostics == ()
 
 
-def test_an_import_at_the_row_bound_fits_the_public_result_document() -> None:
-    """The row bound exists for the public result: at the bound, every per-row list full, it still fits.
+def _settled_receipt(effect: OperationEffect) -> OperationTerminalReceipt:
+    return OperationTerminalReceipt(
+        identity=OperationIdentity(
+            operation_id="a" * 64,
+            definition_id=LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+        ),
+        revision=1,
+        condition=OperationTerminalCondition.SUCCEEDED,
+        effect=effect,
+        settled_at=datetime.now(tz=UTC),
+        result_ref="secure-result-reference",
+    )
 
-    A SEPA remittance line is at most 140 characters, so the preview rows carry that.
-    """
-    ref = BucketTransactionRef(bucket_id=str(_PROFILE), transaction_id="f" * 64)
-    diagnostic = LedgerImportDiagnosticProjection(
-        kind=LedgerImportDiagnosticKind.DUPLICATE,
-        severity=BaseSeverity.WARNING,
-        message="transactions.import.message_185962",
-        affected_transaction_ids=("f" * 64,),
-    )
-    common = {
-        "profile_id": _PROFILE,
-        "rows": MAX_LEDGER_IMPORT_ROWS,
-        "imported": MAX_LEDGER_IMPORT_ROWS,
-        "skipped": 0,
-        "likely_duplicates": MAX_LEDGER_IMPORT_ROWS,
-        "verify": True,
-        "bucket_id": str(_PROFILE),
-        "likely_duplicate_transaction_refs": (ref,) * MAX_LEDGER_IMPORT_ROWS,
-        "diagnostics": (diagnostic,) * MAX_LEDGER_IMPORT_DIAGNOSTICS,
-    }
-    written = LedgerImportResultProjection.model_validate(
-        {
-            **common,
-            "dry_run": False,
-            "import_batch_id": "a" * 64,
-            "bucket_event_ids": ("e" * 64,) * MAX_LEDGER_IMPORT_EVENTS,
-            "imported_transaction_refs": (ref,) * MAX_LEDGER_IMPORT_ROWS,
-        }
-    )
+
+def _execution_at_the_row_bound(*, dry_run: bool) -> LedgerImportExecutionResult:
+    """One file of ``MAX_LEDGER_IMPORT_ROWS`` rows, every per-row list full, the remittance at its 140 characters."""
+    rows = MAX_LEDGER_IMPORT_ROWS
     support = published_supported_filing_years()
     assert support is not None
     booked = date(min(support.years), 1, 1)
-    row = LedgerImportPreviewRow(
+    refs = tuple(BucketTransactionRef(bucket_id=str(_PROFILE), transaction_id=f"{index:064x}") for index in range(rows))
+    repeated = tuple(
+        LedgerImportDiagnosticReport(
+            kind=LedgerImportDiagnosticKind.DUPLICATE.value,
+            severity=BaseSeverity.WARNING.value,
+            message="transactions.import.message_053465",
+            affected_transaction_ids=(ref.transaction_id,),
+        )
+        for ref in refs
+    )
+    gap = LedgerImportDiagnosticReport(
+        kind=LedgerImportDiagnosticKind.GAP.value,
+        severity=BaseSeverity.WARNING.value,
+        message="transactions.import.message_829073",
+    )
+    preview = LedgerImportPreviewRow(
         booked_date=booked,
         value_date=booked + timedelta(days=1),
         amount="123456.78",
@@ -554,16 +612,90 @@ def test_an_import_at_the_row_bound_fits_the_public_result_document() -> None:
         counterparty="c" * 70,
         outcome="likely_duplicate",
     )
-    previewed = LedgerImportResultProjection.model_validate(
+    result = LedgerSourceImportResult(
+        rows=rows,
+        imported=rows,
+        skipped=0,
+        likely_duplicates=rows,
+        dry_run=dry_run,
+        verify=False,
+        bucket_id=str(_PROFILE),
+        import_batch_id=None if dry_run else "a" * 64,
+        bucket_event_ids=() if dry_run else tuple(f"{index:064x}" for index in range(4 * rows)),
+        imported_transaction_refs=refs,
+        likely_duplicate_transaction_refs=refs,
+        validations=(LedgerSourceValidationReport(valid=True),),
+        sources=(LedgerSourceVerificationReport(requested=False),),
+        diagnostics=(*repeated, gap),
+        preview_rows=(preview,) * rows if dry_run else (),
+    )
+    set_aside = tuple(
+        LedgerImportRowFinding(
+            row=index + 2, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.ZERO_AMOUNT
+        )
+        for index in range(rows)
+    )
+    return LedgerImportExecutionResult.model_validate(
         {
-            **common,
-            "dry_run": True,
-            "preview_files": (LedgerImportPreviewFile(file_index=0, rows=(row,) * MAX_LEDGER_IMPORT_ROWS),),
+            "profile_id": _PROFILE,
+            "dry_run": dry_run,
+            "verify": False,
+            "files": ({"file_name": "year.csv", "file_index": 0, "result": result, "skipped_rows": set_aside},),
         }
     )
 
-    for result in (written, previewed):
-        assert len(result.model_dump_json().encode()) < PROJECTION_RESULT_MAX_BYTES
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_an_import_at_the_row_bound_counts_every_row_and_names_only_the_first(*, dry_run: bool) -> None:
+    """The answer of an import is bounded whatever its rows: counts are whole, per-row lists name the first rows."""
+    projected = project_ledger_import_result(
+        _execution_at_the_row_bound(dry_run=dry_run),
+        _settled_receipt(OperationEffect.NONE if dry_run else OperationEffect.UPDATED),
+    )
+
+    assert (projected.rows, projected.imported, projected.likely_duplicates) == (MAX_LEDGER_IMPORT_ROWS,) * 3
+    assert projected.skipped_row_count == MAX_LEDGER_IMPORT_ROWS
+    listed = (
+        projected.imported_transaction_refs,
+        projected.likely_duplicate_transaction_refs,
+        projected.skipped_rows,
+    )
+    assert [len(items) for items in listed] == [MAX_LEDGER_IMPORT_LISTED_ROWS] * 3
+    assert [ref.transaction_id for ref in projected.imported_transaction_refs] == [
+        f"{index:064x}" for index in range(MAX_LEDGER_IMPORT_LISTED_ROWS)
+    ]
+    assert [row.row for row in projected.skipped_rows] == list(range(2, MAX_LEDGER_IMPORT_LISTED_ROWS + 2))
+    # Every per-row diagnostic past the listed rows is withheld; the statement's own is kept.
+    assert [item.message for item in projected.diagnostics] == [
+        *(["transactions.import.message_053465"] * MAX_LEDGER_IMPORT_LISTED_ROWS),
+        "transactions.import.message_829073",
+    ]
+    if dry_run:
+        assert projected.bucket_event_ids == ()
+        assert [len(item.rows) for item in projected.preview_files] == [MAX_LEDGER_IMPORT_LISTED_ROWS]
+    else:
+        assert len(projected.bucket_event_ids) == MAX_LEDGER_IMPORT_EVENTS
+        assert projected.preview_files == ()
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_the_answer_of_an_import_at_the_row_bound_reads_back_whole_from_a_few_pages(*, dry_run: bool) -> None:
+    """The bounded answer travels through the projection pages and reassembles to the same document."""
+    projected = project_ledger_import_result(
+        _execution_at_the_row_bound(dry_run=dry_run),
+        _settled_receipt(OperationEffect.NONE if dry_run else OperationEffect.UPDATED),
+    )
+    document = encode_projection_document(projected.model_dump(mode="json"))
+    pages = [project_encoded_page(document, ProjectionPageRequest())]
+    while (offset := pages[-1].offset + len(pages[-1].decode())) < pages[-1].total_bytes:
+        pages.append(
+            project_encoded_page(document, ProjectionPageRequest(offset=offset, expected_digest=document.digest))
+        )
+
+    # A listed row is under 1 KiB of the document, so the answer stays within one page per 32 listed rows.
+    assert len(pages) <= MAX_LEDGER_IMPORT_LISTED_ROWS // 32
+    read_back = LedgerImportResultProjection.model_validate_json(b"".join(page.decode() for page in pages))
+    assert read_back == projected
 
 
 class _DigestOperands(_StoringOperands):
@@ -627,7 +759,7 @@ def _refused_receipt(refusal_code: str) -> OperationTerminalReceipt:
         revision=1,
         condition=OperationTerminalCondition.REFUSED,
         effect=OperationEffect.NONE,
-        settled_at=datetime(2026, 11, 8, 12, 0, tzinfo=UTC),
+        settled_at=datetime(_HORIZON, 11, 8, 12, 0, tzinfo=UTC),
         refusal_ref=refusal_code,
         refusal_detail_ref="d" * 64,
     )

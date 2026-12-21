@@ -396,6 +396,40 @@ def test_documentation_inventory_fails_closed_when_source_manifest_is_absent(tmp
     assert sum(finding["kind"] == "docs_catalogue_missing" for finding in findings) == 3
 
 
+def test_documentation_inventory_reads_generated_pages_from_their_private_render(tmp_path) -> None:
+    docs = tmp_path / "docs"
+    _write_docs_source_cache(
+        docs,
+        "guide.md",
+        "# Filing guide\n",
+        'msgid ""\nmsgstr ""\n\nmsgid "Filing guide"\nmsgstr ""\n',
+    )
+    stale = docs / "cli" / "stale.rst"
+    stale.parent.mkdir()
+    stale.write_text("Stale page\n==========\n\nLeft in the checkout.\n", encoding="utf-8")
+    rendered = tmp_path / "render" / "docs"
+    page = rendered / "_generated" / "glossary.rst"
+    page.parent.mkdir(parents=True)
+    page.write_text("Glossary\n========\n\nRendered wording.\n", encoding="utf-8")
+    values: dict[str, dict[str, str]] = {}
+
+    inventory, findings = documentation_source_inventory(
+        tmp_path,
+        {("guide.po", "Filing guide"): {"ca": True, "es": True, "hu": True}},
+        spelling_values=values,
+        generated_docs_root=rendered,
+    )
+
+    assert findings == []
+    assert inventory["docs_generated_english_only_pages"] == 1
+    assert inventory["docs_generated_spellchecked_pages"] == 1
+    generated = {key: value for key, value in values["en"].items() if "_generated" in key or "/cli/" in key}
+    assert generated == {
+        "parallel:docs/_generated/glossary.rst:line[2]": "Glossary",
+        "parallel:docs/_generated/glossary.rst:line[4]": "Rendered wording.",
+    }
+
+
 def test_spellcheck_fails_closed_when_pinned_dictionaries_are_absent(tmp_path) -> None:
     spelling, inventory, findings = spellcheck_catalogues(
         {"cli.title"},

@@ -24,6 +24,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.ledger.actions_import import LedgerProviderID
 from cadrumo.application.ledger.import_operation import (
     LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+    MAX_LEDGER_IMPORT_LISTED_ROWS,
     MAX_LEDGER_IMPORT_ROWS,
     LedgerImportExecutionResult,
     LedgerImportExecutor,
@@ -32,9 +33,12 @@ from cadrumo.application.ledger.import_operation import (
     LedgerImportResultProjection,
     project_ledger_import_result,
 )
+from cadrumo.application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
 from cadrumo.application.operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
+from cadrumo.application.operations.page_contract import PageSortKey
 from cadrumo.application.operations.refusal_evidence import OperationRefusalEvidence
+from cadrumo.application.review.filter import LedgerReviewFilterSpec
 from cadrumo.application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
     RecordingEvents,
@@ -52,6 +56,7 @@ from cadrumo.domain.transactions.own_accounts import OwnAccountRegister
 
 from ..buckets import BucketEventHistoryRepository
 from ..transactions import TransactionCatalogueRepository
+from .ledger_action_create_support import ledger_ports_for_test
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
@@ -173,6 +178,42 @@ def _stored_rows(secure_objects: SecureObjectRepository, *, operation: PinnedAut
     )
 
 
+def _paged_import_rows(
+    secure_objects: SecureObjectRepository, import_batch_id: str, *, operation: PinnedAuthorityOperation
+) -> tuple[int, set[str]]:
+    """Read one import's rows of the statement's year page by page, as a window reads more than an answer lists."""
+    spec = LedgerReviewFilterSpec.from_strings(
+        (f"import={import_batch_id}", "period=0A", f"year={filing_year_envelope().horizon}")
+    )
+    seen: set[str] = set()
+    after: PageSortKey | None = None
+    total = 0
+    transactions = TransactionCatalogueRepository(bucket_id=str(_PROFILE), objects=secure_objects)
+    events = BucketEventHistoryRepository(objects=secure_objects)
+    # The keyed routes a listing kept by import reads are those of the store's adopted row layout.
+    secure_objects.adopt_row_layout()
+    events.adopt_stored_layout()
+    transactions.adopt_stored_layout(operation=operation)
+    with ledger_ports_for_test(
+        bucket_id=str(_PROFILE),
+        objects=secure_objects,
+        transaction_repository=transactions,
+        bucket_event_repository=events,
+    ) as ports:
+        while True:
+            page = query_ledger_transaction_list(
+                LedgerTransactionListQuery(spec=spec, limit=1_000, after=after),
+                bucket_id=str(_PROFILE),
+                ports=ports,
+                operation=operation,
+            )
+            total = page.total
+            seen.update(result.transaction.transaction_id for result in page.results)
+            if page.next_after is None:
+                return total, seen
+            after = page.next_after
+
+
 def _import_events(secure_objects: SecureObjectRepository) -> list[tuple[str, str]]:
     """Each stored import event's transaction and import record."""
     history = BucketEventHistoryRepository(objects=secure_objects).load().for_bucket(str(_PROFILE))
@@ -194,7 +235,7 @@ def test_a_full_year_statement_imports_every_row_once_and_a_retry_imports_nothin
 
     assert first.refused_files == ()
     assert (first.rows, first.imported, first.skipped) == (_YEAR_ROWS, _YEAR_ROWS, 0)
-    assert len(first.imported_transaction_refs) == _YEAR_ROWS
+    assert len(first.imported_transaction_refs) == MAX_LEDGER_IMPORT_LISTED_ROWS
     assert _stored_rows(secure_objects, operation=operation) == _YEAR_ROWS
     events = _import_events(secure_objects)
     assert len({transaction_id for transaction_id, _ in events}) == len(events) == _YEAR_ROWS
@@ -208,6 +249,12 @@ def test_a_full_year_statement_imports_every_row_once_and_a_retry_imports_nothin
     assert retry_effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
     assert _stored_rows(secure_objects, operation=operation) == _YEAR_ROWS
     assert len(_import_events(secure_objects)) == _YEAR_ROWS
+
+    # The answer names the first rows; every imported row pages through the ledger list by its import.
+    assert first.import_batch_id is not None
+    total, paged = _paged_import_rows(secure_objects, first.import_batch_id, operation=operation)
+    assert (total, len(paged)) == (_YEAR_ROWS, _YEAR_ROWS)
+    assert {ref.transaction_id for ref in first.imported_transaction_refs} <= paged
 
 
 def test_a_failure_inside_the_commit_leaves_nothing_and_a_retry_imports_every_row_once(
@@ -255,7 +302,7 @@ def test_a_dry_run_of_a_full_year_reports_every_row_and_writes_nothing(
     preview = _import(secure_objects, operation, _statement(tmp_path / "year.csv", rows=_YEAR_ROWS), dry_run=True)
 
     assert (preview.rows, preview.imported, preview.refused_files) == (_YEAR_ROWS, _YEAR_ROWS, ())
-    assert sum(len(item.rows) for item in preview.preview_files) == _YEAR_ROWS
+    assert sum(len(item.rows) for item in preview.preview_files) == MAX_LEDGER_IMPORT_LISTED_ROWS
     assert _stored_rows(secure_objects, operation=operation) == 0
 
 

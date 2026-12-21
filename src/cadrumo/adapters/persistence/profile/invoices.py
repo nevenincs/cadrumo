@@ -26,13 +26,17 @@ from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
+from threading import Lock
+from types import MappingProxyType
 from typing import TYPE_CHECKING
+from weakref import ReferenceType, WeakKeyDictionary, ref
 
 from pydantic import RootModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ....core.external_constants import UTF_8_ENCODING
+from ....core.hashing import sha256_hex
 from ....core.i18n.render import tr
 from ....core.logging import get_logger
 from ....core.secure_object_write import (
@@ -41,7 +45,7 @@ from ....core.secure_object_write import (
     SecureObjectRoute,
     SecureObjectWrite,
 )
-from ....core.time.clock import now
+from ....core.time.clock import now, today_madrid
 from ....core.type_guards import is_object_mapping
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo
@@ -59,6 +63,7 @@ from ....domain.invoices.models import Invoice, validate_invoice
 from ....domain.invoices.validation_pass import invoice_validation_pass
 from ..storage.envelope.governed_fact_codec import decode_governed_envelope_payload, encode_governed_envelope_payload
 from ..storage.errors import SecureObjectRevisionConflictError
+from ..storage.master_key.active_session import current_active_bucket_session
 from ..storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
 from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK, replace_object_routes
 from ..storage.sql.tables import secure_objects_table
@@ -74,8 +79,9 @@ from .invoice_row_index import (
 from .store_upgrade import ProfileStoreNeedsUpgradeError
 
 if TYPE_CHECKING:
-    from sqlalchemy import Connection
+    from sqlalchemy import Connection, Engine
 
+    from ..storage.master_key.bucket_session import BucketSession
     from ..storage.sql.secure_object_records import SecureObjectDeletion, SecureObjectRecord
     from ..storage.sql.secure_objects import SecureObjectRepository
 
@@ -84,6 +90,89 @@ _log = get_logger(__name__)
 _NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
 _CATALOGUE_DOCUMENT_KEY = INVOICE_CATALOGUE_NAMESPACE.require_default_object_key()
 _REVISION_CONFLICT_LOCALE_KEY = "errors.fail.fail_storage_secure_object_revision_conflict"
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _ValidatedInvoiceRows:
+    """The invoices validated in full under one pinned operation and day, by the stored row each came from.
+
+    Each entry is the row's revision and the digest of its decrypted payload
+    with the invoice that payload validated to. A row is answered from here
+    only when the store returns it at the same revision with the same bytes.
+    """
+
+    operation: GovernedFactSource
+    validated_on: date
+    rows: Mapping[bytes, tuple[str, str, Invoice]]
+
+
+_NO_VALIDATED_ROWS: Mapping[bytes, tuple[str, str, Invoice]] = MappingProxyType({})
+
+
+class _SessionValidatedInvoices:
+    """The invoices last validated under each open bucket session, for every operation it serves.
+
+    Composition builds a repository for each operation's ports, so every read
+    of the catalogue validated every invoice again: several seconds for a few
+    hundred invoices, paid by each form, readiness and ledger check. An entry
+    serves a later read only while the same unsealed session is current, the
+    store is the same engine, the pinned operation is the same object and the
+    day is the same, and only for a row whose revision and payload are
+    unchanged. It holds no more than the session's decrypted data and is
+    released with the session object.
+    """
+
+    def __init__(self) -> None:
+        self._held: WeakKeyDictionary[BucketSession, tuple[ReferenceType[Engine], _ValidatedInvoiceRows]] = (
+            WeakKeyDictionary()
+        )
+        self._lock = Lock()
+
+    def held(
+        self, engine: Engine, *, operation: GovernedFactSource, validated_on: date
+    ) -> Mapping[bytes, tuple[str, str, Invoice]]:
+        """Return the rows validated under the current session on ``engine`` with these inputs."""
+        session = current_active_bucket_session()
+        if session is None or session.sealed:
+            return _NO_VALIDATED_ROWS
+        with self._lock:
+            entry = self._held.get(session)
+        if entry is None or entry[0]() is not engine:
+            return _NO_VALIDATED_ROWS
+        validated = entry[1]
+        if validated.operation is not operation or validated.validated_on != validated_on:
+            return _NO_VALIDATED_ROWS
+        return validated.rows
+
+    def remember(
+        self,
+        engine: Engine,
+        rows: Mapping[bytes, tuple[str, str, Invoice]],
+        *,
+        operation: GovernedFactSource,
+        validated_on: date,
+    ) -> None:
+        """Add ``rows`` to what the current session holds on ``engine``, under these inputs."""
+        session = current_active_bucket_session()
+        if session is None or session.sealed or not rows:
+            return
+        with self._lock:
+            entry = self._held.get(session)
+            kept = (
+                entry[1].rows
+                if entry is not None
+                and entry[0]() is engine
+                and entry[1].operation is operation
+                and entry[1].validated_on == validated_on
+                else {}
+            )
+            self._held[session] = (
+                ref(engine),
+                _ValidatedInvoiceRows(operation=operation, validated_on=validated_on, rows={**kept, **rows}),
+            )
+
+
+_SESSION_VALIDATED_INVOICES = _SessionValidatedInvoices()
 
 
 def invoice_object_key(invoice_id: str) -> str:
@@ -816,10 +905,22 @@ class InvoiceCatalogueRepository:
     ) -> dict[str, tuple[Invoice, str]]:
         """Return, by id, the fully validated stored invoice and row revision of each of ``invoice_ids`` held."""
         rows: dict[str, tuple[Invoice, str]] = {}
+        engine = self._objects.engine
+        validated_on = today_madrid()
+        held = _SESSION_VALIDATED_INVOICES.held(engine, operation=authority, validated_on=validated_on)
+        validated: dict[bytes, tuple[str, str, Invoice]] = {}
         with invoice_validation_pass(authority, memo=memo) as active_memo:
             for record in self._stored_records(invoice_ids):
-                invoice = _decode_invoice(record.payload, authority=authority, memo=active_memo)
-                rows[invoice.invoice_id] = (invoice, str(record.revision_id))
+                revision = str(record.revision_id)
+                digest = sha256_hex(record.payload)
+                kept = held.get(record.object_key)
+                if kept is not None and kept[0] == revision and kept[1] == digest:
+                    invoice = kept[2]
+                else:
+                    invoice = _decode_invoice(record.payload, authority=authority, memo=active_memo)
+                    validated[record.object_key] = (revision, digest, invoice)
+                rows[invoice.invoice_id] = (invoice, revision)
+        _SESSION_VALIDATED_INVOICES.remember(engine, validated, operation=authority, validated_on=validated_on)
         return rows
 
     def _ensure_row_layout(self, *, operation: PinnedAuthorityOperation) -> None:

@@ -15,8 +15,13 @@ def parallel_localization_inventory(
     repository: Path,
     *,
     spelling_values: dict[str, dict[str, str]] | None = None,
+    generated_docs_root: Path | None = None,
 ) -> tuple[dict[str, object], list[dict[str, object]]]:
-    """Reconcile TOML and gettext localization surfaces with current document sources."""
+    """Reconcile TOML and gettext localization surfaces with current document sources.
+
+    ``generated_docs_root`` holds a private render of the generated pages; see
+    :func:`~dev.locales.signal_documentation_inventory.documentation_source_inventory`.
+    """
     counts = Counter[str]()
     findings: list[dict[str, object]] = []
     data_root = repository / "src" / "cadrumo" / "_data"
@@ -55,6 +60,7 @@ def parallel_localization_inventory(
         catalogue_obsolete=docs_obsolete,
         catalogue_translations=docs_translations,
         spelling_values=spelling_values,
+        generated_docs_root=generated_docs_root,
     )
     findings.extend(docs_findings)
     return {

@@ -54,10 +54,12 @@ from ..serve import (
     write_state,
 )
 from ..serve_languages import languages_compile_command
+from ..serve_source import sync_docs_source
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core, pytest.mark.docs]
 
 _REPO_ROOT = REPO_ROOT
+_SOURCE_COPY = _REPO_ROOT / ".tmp" / "docs-serve-copy" / "docs"
 
 
 def test_serve_command_scopes_the_autodoc_source_watch() -> None:
@@ -68,20 +70,42 @@ def test_serve_command_scopes_the_autodoc_source_watch() -> None:
     trigger rebuilds that render nothing new. Full scope restores the autodoc
     source watch so a docstring edit rebuilds its API page.
     """
-    user = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False)
+    user = serve_command(_REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8000, open_browser=False)
     assert user[1:3] == ["-m", "sphinx_autobuild"]
-    assert str(_REPO_ROOT / "docs") in user
-    assert str(docs_html_root(_REPO_ROOT)) in user
-    assert "--watch" not in user  # user scope does not watch the (unrendered) app source
+    assert user[3:5] == [str(_SOURCE_COPY), str(docs_html_root(_REPO_ROOT))]
+    # User scope watches docs/ only, not the (unrendered) app source.
+    assert _watched(user) == [str(_REPO_ROOT / "docs")]
 
-    full = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False, scope="full")
-    watch_index = full.index("--watch")
-    assert full[watch_index + 1] == str(_REPO_ROOT / "src" / "cadrumo")
+    full = serve_command(
+        _REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8000, open_browser=False, scope="full"
+    )
+    assert _watched(full) == [str(_REPO_ROOT / "docs"), str(_REPO_ROOT / "src" / "cadrumo")]
+
+
+def _watched(command: list[str]) -> list[str]:
+    return [command[index + 1] for index, flag in enumerate(command) if flag == "--watch"]
+
+
+def test_serve_builds_a_private_copy_mirrored_from_docs_before_each_rebuild() -> None:
+    """Sphinx reads the copy, the copy is refreshed from docs/ first, and its own writes never retrigger."""
+    command = serve_command(_REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8000, open_browser=False)
+    hook = command[command.index("--pre-build") + 1]
+    assert shlex.split(hook) == [
+        sys.executable,
+        "-m",
+        "dev.docs.serve_source",
+        str(_REPO_ROOT / "docs"),
+        str(_SOURCE_COPY),
+    ]
+    ignores = [command[index + 1] for index, flag in enumerate(command) if flag == "--ignore"]
+    assert fnmatch.fnmatch(str(_SOURCE_COPY / "_generated" / "legal" / "index.rst"), ignores[0])
+    assert fnmatch.fnmatch(str(_SOURCE_COPY / "index.md"), ignores[0])
+    assert not any(fnmatch.fnmatch(str(_REPO_ROOT / "docs" / "index.md"), pattern) for pattern in ignores)
 
 
 def test_serve_command_excludes_self_regenerated_trees() -> None:
     """The generated CLI tree and build output are ignored to prevent a loop."""
-    command = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False)
+    command = serve_command(_REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8000, open_browser=False)
     ignores = [command[index + 1] for index, flag in enumerate(command) if flag == "--ignore"]
     sep = os.sep
     assert f"*{sep}docs{sep}cli{sep}*" in ignores
@@ -106,7 +130,9 @@ def test_the_live_preview_renders_goldens_without_executing_them(scope: str) -> 
 
 def test_serve_command_ignores_every_build_written_surface() -> None:
     """Generated references, API stubs and the CLI-tree projection never retrigger a rebuild."""
-    command = serve_command(_REPO_ROOT, host="127.0.0.1", port=8000, open_browser=False, scope="full")
+    command = serve_command(
+        _REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8000, open_browser=False, scope="full"
+    )
     ignores = [command[index + 1] for index, flag in enumerate(command) if flag == "--ignore"]
     sep = os.sep
     assert f"*{sep}docs{sep}_generated{sep}*" in ignores
@@ -116,10 +142,39 @@ def test_serve_command_ignores_every_build_written_surface() -> None:
     assert not any(fnmatch.fnmatch(str(_REPO_ROOT / "docs" / "api" / "index.md"), pattern) for pattern in ignores)
 
 
+def test_mirroring_copies_edits_removes_deleted_pages_and_keeps_build_output(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+    copy = tmp_path / "copy" / "docs"
+    (docs / "how-to").mkdir(parents=True)
+    (docs / "index.md").write_text("# Home\n", encoding="utf-8")
+    (docs / "how-to" / "old.md").write_text("# Old\n", encoding="utf-8")
+
+    assert sync_docs_source(docs, copy) == 2
+    (copy / "_generated" / "legal").mkdir(parents=True)
+    (copy / "_generated" / "legal" / "page.rst").write_text("Page\n====\n", encoding="utf-8")
+    (copy / "api").mkdir()
+    (copy / "api" / "cadrumo.rst").write_text("stub\n", encoding="utf-8")
+    assert sync_docs_source(docs, copy) == 0
+
+    (docs / "index.md").write_text("# Home, edited\n", encoding="utf-8")
+    (docs / "how-to" / "old.md").unlink()
+    (docs / "how-to" / "new.md").write_text("# New\n", encoding="utf-8")
+    assert sync_docs_source(docs, copy) == 3
+
+    assert (copy / "index.md").read_text(encoding="utf-8") == "# Home, edited\n"
+    assert not (copy / "how-to" / "old.md").exists()
+    assert (copy / "how-to" / "new.md").is_file()
+    assert (copy / "_generated" / "legal" / "page.rst").is_file()
+    assert (copy / "api" / "cadrumo.rst").is_file()
+    assert not (docs / "_generated").exists()
+
+
 def test_serve_command_open_browser_flag_is_optional() -> None:
     """The browser-open flag and port are threaded through to the command."""
-    with_browser = serve_command(_REPO_ROOT, host="127.0.0.1", port=9001, open_browser=True)
-    without_browser = serve_command(_REPO_ROOT, host="127.0.0.1", port=9001, open_browser=False)
+    with_browser = serve_command(_REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=9001, open_browser=True)
+    without_browser = serve_command(
+        _REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=9001, open_browser=False
+    )
     assert "--open-browser" in with_browser
     assert "--open-browser" not in without_browser
     assert "9001" in with_browser
@@ -132,7 +187,7 @@ def test_live_preview_writes_dropdown_destinations_from_one_compile() -> None:
     where the header's dropdown sends a reader. It names no language: a command
     that did would be one build of one language again.
     """
-    command = serve_command(_REPO_ROOT, host="127.0.0.1", port=8788, open_browser=False)
+    command = serve_command(_REPO_ROOT, source_root=_SOURCE_COPY, host="127.0.0.1", port=8788, open_browser=False)
     hook = command[command.index("--post-build") + 1]
     assert shlex.split(hook) == [sys.executable, "-m", "dev.docs.serve_languages"]
     build = languages_compile_command(docs_html_root(_REPO_ROOT), docs_build_root(_REPO_ROOT))

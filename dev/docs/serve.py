@@ -37,9 +37,13 @@ The browser refresh waits for those roots, keeping the language dropdown usable.
 
 Every rebuild is a whole-site build, so the generated references (the CLI
 reference, glossary, casilla and legal pages, and under full scope the API
-stubs) regenerate at ``builder-inited`` (see ``docs/conf.py``). Surfaces that
-the build itself rewrites are excluded from the watch set so a rebuild cannot
-trigger itself, and the configured docs build root holds compiled output. Editing a docstring
+stubs) regenerate at ``builder-inited`` (see ``docs/conf.py``). Like every full
+build, the server reads a private copy of ``docs/`` and writes those pages into
+the copy, never into the checkout: it watches ``docs/`` and mirrors the edited
+files into the copy before each rebuild (:mod:`dev.docs.serve_source`). The
+copy itself and the surfaces the build rewrites are excluded from the watch set
+so a rebuild cannot trigger itself, and the configured docs build root holds
+compiled output. Editing a docstring
 under ``src/cadrumo/`` rebuilds the affected autodoc page, and adding or
 removing a module regenerates its stub on the next rebuild.
 
@@ -58,6 +62,7 @@ import ipaddress
 import json
 import os
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -187,11 +192,21 @@ def _ignore_patterns() -> list[str]:
     ]
 
 
-def serve_command(repo_root: Path, *, host: str, port: int, open_browser: bool, scope: str = "user") -> list[str]:
+def serve_command(
+    repo_root: Path,
+    *,
+    source_root: Path,
+    host: str,
+    port: int,
+    open_browser: bool,
+    scope: str = "user",
+) -> list[str]:
     """Build the ``sphinx-autobuild`` argument vector for the dev server.
 
     Args:
         repo_root: Repository root containing ``docs/`` and ``src/cadrumo/``.
+        source_root: The private copy of ``docs/`` the builds read, mirrored
+            from ``docs/`` before every rebuild.
         host: Interface the server binds (``0.0.0.0`` serves every interface).
         port: TCP port the server listens on.
         open_browser: Whether to open a browser tab once the first build lands.
@@ -212,7 +227,7 @@ def serve_command(repo_root: Path, *, host: str, port: int, open_browser: bool, 
         sys.executable,
         "-m",
         "sphinx_autobuild",
-        str(docs_root),
+        str(source_root),
         str(out_dir),
         "-b",
         "html",
@@ -221,6 +236,10 @@ def serve_command(repo_root: Path, *, host: str, port: int, open_browser: bool, 
         # No --no-initial: the first serve builds the current tree before the
         # browser opens, so a review can never start on a stale snapshot of
         # canonical HTML output left by an earlier session.
+        "--watch",
+        str(docs_root),
+        "--pre-build",
+        shlex.join([sys.executable, "-m", "dev.docs.serve_source", str(docs_root), str(source_root)]),
     ]
     if scope != "user":
         # Full scope watches the autodoc source so a docstring edit rebuilds its
@@ -233,7 +252,9 @@ def serve_command(repo_root: Path, *, host: str, port: int, open_browser: bool, 
     command.extend(["--post-build", shlex.join([sys.executable, "-m", "dev.docs.serve_languages"])])
     if open_browser:
         command.append("--open-browser")
-    for pattern in _ignore_patterns():
+    # The copy is the build's tree: its own writes, and the mirroring that feeds
+    # it, must not be read as edits.
+    for pattern in (f"{source_root}{os.sep}*", *_ignore_patterns()):
         command.extend(["--ignore", pattern])
     return command
 
@@ -631,7 +652,14 @@ def _launch(
     scope: str = "user",
 ) -> int:
     """Launch the server in the foreground, recording and clearing its state."""
-    command = serve_command(repo_root, host=host, port=port, open_browser=open_browser, scope=scope)
+    from .serve_source import sync_docs_source
+
+    source_parent = Path(tempfile.mkdtemp(prefix="cadrumo-docs-serve-source-", dir=prepare_temp_root()))
+    source_root = source_parent / "docs"
+    sync_docs_source(repo_root / "docs", source_root)
+    command = serve_command(
+        repo_root, source_root=source_root, host=host, port=port, open_browser=open_browser, scope=scope
+    )
     probe_host = serve_probe_host(host)
     state_path = _state_path(repo_root)
     print(f"Serving {scope}-scope documentation on http://{probe_host}:{port}/ (Ctrl-C to stop).", flush=True)
@@ -640,7 +668,8 @@ def _launch(
         stacks = "IPv4+IPv6" if relay is not None else "IPv4"
         print(f"Bound to {host}:{port} ({stacks}) — reachable from other hosts on the network.", flush=True)
         print(f"Also reachable as http://{socket.gethostname().lower()}:{port}/ on the LAN.", flush=True)
-    print("Watching docs/ and src/cadrumo/; rebuilding on change.", flush=True)
+    watched = "docs/ and src/cadrumo/" if scope != "user" else "docs/"
+    print(f"Watching {watched}; rebuilding on change from a private copy of docs/.", flush=True)
     process = subprocess.Popen(command, cwd=repo_root, env=build_env(repo_root, scope=scope))
     write_state(state_path, ServeState(pid=process.pid, host=host, port=port))
     try:
@@ -653,6 +682,7 @@ def _launch(
             with contextlib.suppress(OSError):
                 relay.close()
         clear_state(state_path, only_pid=process.pid)
+        shutil.rmtree(source_parent, ignore_errors=True)
 
 
 def _do_stop(state_path: Path) -> int:

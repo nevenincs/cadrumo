@@ -833,7 +833,7 @@ required_text = ["modelo 303"]
 [[revisions.2022.formulas]]
 id = "modelo-303-dr303-02-rate"
 target_casilla_id = "02"
-legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "real-decreto-ley-11-2022:art-18", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:anexo-i-hac-646-2021"]
 source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form", "aeat-manual-iva-2022"]
 
 [[revisions.2022.formulas.source_citations]]
@@ -877,7 +877,7 @@ args = [
 [[revisions.2022.formulas]]
 id = "modelo-303-dr303-05-rate"
 target_casilla_id = "05"
-legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:anexo-i-hac-646-2021"]
 source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 
 [[revisions.2022.formulas.source_citations]]
@@ -890,7 +890,7 @@ parameter = "m303-dr303-05-tipo-porcentaje"
 [[revisions.2022.formulas]]
 id = "modelo-303-dr303-08-rate"
 target_casilla_id = "08"
-legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:anexo-i-hac-646-2021"]
 source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 
 [[revisions.2022.formulas.source_citations]]

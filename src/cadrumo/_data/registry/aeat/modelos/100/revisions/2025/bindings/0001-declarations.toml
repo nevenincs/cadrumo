@@ -37,7 +37,7 @@ id = "renta-ledger-expense-0196-reta-regularization-payment"
 provider = { kind = "ledger_renta_gastos_estimacion_directa_aggregation", modelo = "100", period = "0A", target_casilla_id = "0196", fact = "deductible_amount_sum" }
 value = { data_type = "money", channel = "decimal" }
 aggregation = { op = "sum" }
-legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30"]
+legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30", "orden-hac-277-2026:anexo-i"]
 source_refs = ["aeat-renta-2025-manual-parte1"]
 
 [[revisions."2025".bindings.source_citations]]
@@ -49,7 +49,7 @@ id = "renta-ledger-expense-0197-reta-regularization-refund"
 provider = { kind = "ledger_renta_gastos_estimacion_directa_aggregation", modelo = "100", period = "0A", target_casilla_id = "0197", fact = "reduction_amount_sum" }
 value = { data_type = "money", channel = "decimal" }
 aggregation = { op = "sum" }
-legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30"]
+legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30", "orden-hac-277-2026:anexo-i"]
 source_refs = ["aeat-renta-2025-manual-parte1"]
 
 [[revisions."2025".bindings.source_citations]]

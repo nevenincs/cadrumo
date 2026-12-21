@@ -25,6 +25,8 @@ legal_refs = ["ley-35-2006:art-86"]
 additional_source_refs = ["aeat-dr-100-2025-input-dictionary", "aeat-dr-100-2025-xsd", "aeat-renta-2025-manual-parte1", "aeat-renta-2025-manual-deducciones-autonomicas", "boe-modelo-100-2025-form", "aeat-modelo-100-procedure", "aeat-renta-web-open"]
 [[revisions."2025".casillas]]
 id = "0196"
+continuidad_origin = "new_on_form"
+continuidad_evidence = "aeat-dr-100-2025-dictionary:288 declara E1G28, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1G28, tipo P102, casilla [0196] Regularizacion cuotas RETA (el pago), y la suma E1SUMA [0218] de esa edicion la incluye; ni el campo ni la casilla existen en aeat-dr-100-2024-dictionary, cuya E1SUMA no la suma. Nueva casilla del formulario, no ausencia de extraccion"
 number = "0196"
 input_kind = "bound"
 binding = "renta-ledger-expense-0196-reta-regularization-payment"
@@ -34,6 +36,8 @@ legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30"]
 additional_source_refs = ["aeat-renta-2025-manual-parte1"]
 [[revisions."2025".casillas]]
 id = "0197"
+continuidad_origin = "new_on_form"
+continuidad_evidence = "aeat-dr-100-2025-dictionary:289 declara E1G29, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1G29, tipo P102, casilla [0197] Regularizacion cuotas RETA (la devolucion), y la suma E1SUMA [0218] de esa edicion la incluye; ni el campo ni la casilla existen en aeat-dr-100-2024-dictionary, cuya E1SUMA no la suma. Nueva casilla del formulario, no ausencia de extraccion"
 number = "0197"
 input_kind = "bound"
 binding = "renta-ledger-expense-0197-reta-regularization-refund"

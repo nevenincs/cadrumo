@@ -154,22 +154,22 @@
     {"argv":["aeat","app","ledger","attach","778fc3f6dfc0f99e33146ab6db8e10f9234ef7066fd7ae581beefa862299be81","--purchase-invoice-evidence-id","22f934e3cfa077ef"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","iva-wallet","seed","--filing-year","2024","--period","4T","--amount","0","--confirm"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2025","--period","1T"],"captures":[{"json_path":"result.work_unit_id","name":"m303_1t_work_unit_id","value":"09420aa5c5d838d4a8a8b9198fa2adc02ff2573a0983d696a225f0269e6476b3"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","09420aa5c5d838d4a8a8b9198fa2adc02ff2573a0983d696a225f0269e6476b3","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_1t_calculation_revision_id","value":"c12b84c1fe5ecd54eaf2fa4378acea91d77297ea90362cd2cf19c665cb2d45d0"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","verify","c12b84c1fe5ecd54eaf2fa4378acea91d77297ea90362cd2cf19c665cb2d45d0"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","file","c12b84c1fe5ecd54eaf2fa4378acea91d77297ea90362cd2cf19c665cb2d45d0"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","09420aa5c5d838d4a8a8b9198fa2adc02ff2573a0983d696a225f0269e6476b3","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_1t_calculation_revision_id","value":"94983988e2ab6827dfe1b599de2aef655514319e7915614ddaa078777ba9c385"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","verify","94983988e2ab6827dfe1b599de2aef655514319e7915614ddaa078777ba9c385"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","file","94983988e2ab6827dfe1b599de2aef655514319e7915614ddaa078777ba9c385"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2025","--period","2T"],"captures":[{"json_path":"result.work_unit_id","name":"m303_2t_work_unit_id","value":"af6d15eead73e8acebfb6efaefcbde65819a23082408d091b4947d5697fb590c"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","af6d15eead73e8acebfb6efaefcbde65819a23082408d091b4947d5697fb590c","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_2t_calculation_revision_id","value":"f63ce3ef61deb98a761c6686c504c215ac0581322c0194bc6a840f1bfae61009"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","verify","f63ce3ef61deb98a761c6686c504c215ac0581322c0194bc6a840f1bfae61009"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","file","f63ce3ef61deb98a761c6686c504c215ac0581322c0194bc6a840f1bfae61009"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","af6d15eead73e8acebfb6efaefcbde65819a23082408d091b4947d5697fb590c","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_2t_calculation_revision_id","value":"0bb0c2fce8db543e0b6337dd6996067478dd2b66449f31f13c54eb1c348f1cd2"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","verify","0bb0c2fce8db543e0b6337dd6996067478dd2b66449f31f13c54eb1c348f1cd2"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","file","0bb0c2fce8db543e0b6337dd6996067478dd2b66449f31f13c54eb1c348f1cd2"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2025","--period","3T"],"captures":[{"json_path":"result.work_unit_id","name":"m303_3t_work_unit_id","value":"e214f91933b3bae05a0b032a61021b63be883fd5836372825eb06adc206d0a2c"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","e214f91933b3bae05a0b032a61021b63be883fd5836372825eb06adc206d0a2c","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_3t_calculation_revision_id","value":"2ef728c4c81a067bfaa43334b851595ab03df5fb5c94a3d4d39684d16cd7ff58"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","verify","2ef728c4c81a067bfaa43334b851595ab03df5fb5c94a3d4d39684d16cd7ff58"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","file","2ef728c4c81a067bfaa43334b851595ab03df5fb5c94a3d4d39684d16cd7ff58"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","e214f91933b3bae05a0b032a61021b63be883fd5836372825eb06adc206d0a2c","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_3t_calculation_revision_id","value":"aef0ce6c3221f647fbe3bda1199f48b1b7bf525a7e388260b71d8e2c2b3a47f6"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","verify","aef0ce6c3221f647fbe3bda1199f48b1b7bf525a7e388260b71d8e2c2b3a47f6"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","file","aef0ce6c3221f647fbe3bda1199f48b1b7bf525a7e388260b71d8e2c2b3a47f6"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2025","--period","4T"],"captures":[{"json_path":"result.work_unit_id","name":"m303_4t_work_unit_id","value":"16b8f7f898fc8458c8dc67f8cdaf35f8382fc22e9f2e0742869ef82ef1b8e138"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","attest-m303-exonerado-390","--year","2025","--period","4T","--observed-at","2026-01-01T12:00:00+00:00"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","16b8f7f898fc8458c8dc67f8cdaf35f8382fc22e9f2e0742869ef82ef1b8e138","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_4t_calculation_revision_id","value":"f70d8dbddf079b0a73ab60a9133d7d742113f026609e510253caa935dfb0d448"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","verify","f70d8dbddf079b0a73ab60a9133d7d742113f026609e510253caa935dfb0d448"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","file","f70d8dbddf079b0a73ab60a9133d7d742113f026609e510253caa935dfb0d448"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","16b8f7f898fc8458c8dc67f8cdaf35f8382fc22e9f2e0742869ef82ef1b8e138","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"m303_4t_calculation_revision_id","value":"a28922752ba7eed4b02ced56f1b3b7c11fc9f1049e660424aec1fb069ae2904f"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","verify","a28922752ba7eed4b02ced56f1b3b7c11fc9f1049e660424aec1fb069ae2904f"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","file","a28922752ba7eed4b02ced56f1b3b7c11fc9f1049e660424aec1fb069ae2904f"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {
       "argv": [
         "aeat",
@@ -225,6 +225,7 @@
             "code": "0A",
             "filing_year": 2025
           },
+          "replaces_work_unit_id": null,
           "revision_id": "2025",
           "short_current_calculation_revision_id": null,
           "short_filed_calculation_revision_id": null,
@@ -259,7 +260,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "cb69124577fee9db56f3de81be4420ab02a2257bcd63050948e8771807a6f653"
+          "value": "4dfa83edd1f5aa6260d0de9c0d298dec842b82eae26d78f74f2dba4eaf99915f"
         }
       ],
       "envelope": {
@@ -472,7 +473,7 @@
             "modelo-390-volumen-oss-no-sujetas-localizacion-base": "0",
             "modelo-390-volumen-regimen-general-base": "30000"
           },
-          "calculation_revision_id": "cb69124577fee9db56f3de81be4420ab02a2257bcd63050948e8771807a6f653",
+          "calculation_revision_id": "4dfa83edd1f5aa6260d0de9c0d298dec842b82eae26d78f74f2dba4eaf99915f",
           "casilla_values": {
             "decl.ejercicio": "2025",
             "iva.anual.aic.bienes.general.base": "0",
@@ -2199,7 +2200,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision cb69124577fee9db56f3de81be4420ab02a2257bcd63050948e8771807a6f653 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 4dfa83edd1f5aa6260d0de9c0d298dec842b82eae26d78f74f2dba4eaf99915f (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {"contributor_binding_source":"ledger_iva_aggregation","contributor_source_kind":"ledger_iva_aggregation","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"ledger_iva_aggregation","resolver_id":"ledger_iva_aggregation","source_ref":"transaction:3d9adf6c43c021bddfe7784631d9c297ed8f3ee00af0fd0da202f64717caeca8"},
             {"contributor_binding_source":"ledger_iva_aggregation","contributor_source_kind":"ledger_iva_aggregation","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"ledger_iva_aggregation","resolver_id":"ledger_iva_aggregation","source_ref":"transaction:407f534d9d16e65042c762737fb68fcd0548824b8cf5287cbe3173c3dc0610b0"},
@@ -2286,7 +2287,7 @@
         "modelo",
         "work",
         "verify",
-        "cb69124577fee9db56f3de81be4420ab02a2257bcd63050948e8771807a6f653"
+        "4dfa83edd1f5aa6260d0de9c0d298dec842b82eae26d78f74f2dba4eaf99915f"
       ],
       "captures": [],
       "envelope": {
@@ -2334,7 +2335,7 @@
           {"action":null,"code":"config.login.session_not_persisted","context":null,"message":"Profile authentication supplied to this command applies to this process only; supply it again to the next process.","severity":"warning"}
         ],
         "result": {
-          "calculation_revision_id": "cb69124577fee9db56f3de81be4420ab02a2257bcd63050948e8771807a6f653",
+          "calculation_revision_id": "4dfa83edd1f5aa6260d0de9c0d298dec842b82eae26d78f74f2dba4eaf99915f",
           "completeness_status": "complete",
           "findings": [
             {"action":null,"casilla_id":"iva.anual.resultado-liquidacion","expectation_id":null,"kind":"advisory","legal_refs":["ley-37-1992:art-99","ley-37-1992:art-115","ley-37-1992:art-116","rd-1624-1992:art-71","orden-eha-3111-2009:art-1"],"message":"Box [86] holds 893.70, but checking it against other boxes of this declaration gives 0.00. Review the values you gave in the boxes it comes from: one may be missing.","severity":"warning","source_refs":[]},
@@ -2387,7 +2388,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "a44885247f9ec687d03c063c7a8d41af858f03ceb137d462b86bc297496bdfef",
+          "verification_report_id": "02fb4d681e8f7e26f350b029eda452f3f84f9229bc79ebf220802744eb4f7cee",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

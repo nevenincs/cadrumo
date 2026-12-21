@@ -341,6 +341,7 @@
             "code": "1T",
             "filing_year": 2026
           },
+          "replaces_work_unit_id": null,
           "revision_id": "2026-hasta-01-y-1t",
           "short_current_calculation_revision_id": null,
           "short_filed_calculation_revision_id": null,
@@ -376,7 +377,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683"
+          "value": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
         }
       ],
       "envelope": {
@@ -467,7 +468,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1055,7 +1056,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1116,7 +1117,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",
@@ -1152,13 +1153,13 @@
         "modelo",
         "work",
         "verify",
-        "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683"
+        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
       ],
       "captures": [
         {
           "json_path": "result.verification_report_id",
           "name": "verification_report_id",
-          "value": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895"
+          "value": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec"
         }
       ],
       "envelope": {
@@ -1210,7 +1211,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1254,7 +1255,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895",
+          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -1276,7 +1277,7 @@
         "verification-report",
         "list",
         "--calculation-revision-id",
-        "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683"
+        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
       ],
       "captures": [],
       "envelope": {
@@ -1292,12 +1293,12 @@
           }
         ],
         "result": {
-          "calculation_revision_id_filter": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id_filter": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "operation": "modelo.verification_report.list",
           "report_count": 1,
           "reports": [
             {
-              "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+              "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
               "completeness_status": "complete",
               "findings": [
                 {
@@ -1340,7 +1341,7 @@
               },
               "resolved_casilla_ids": [],
               "run_at": "2026-04-01T09:00:00+00:00",
-              "verification_report_id": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895",
+              "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
               "verified_by": "docs-sequence-sandbox"
             }
           ]
@@ -1363,7 +1364,7 @@
         "modelo",
         "verification-report",
         "view",
-        "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895"
+        "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec"
       ],
       "captures": [],
       "envelope": {
@@ -1379,7 +1380,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1423,7 +1424,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895",
+          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

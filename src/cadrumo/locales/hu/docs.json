@@ -193,10 +193,6 @@
 "docs.legal.record.consolidated_as_of": "Egységes szerkezet dátuma",
 "docs.legal.record.evidence_tier": "Bizonyítéki szint",
 "docs.legal.record.instrument_kind": "Jogszabály típusa",
-"docs.legal.record.note": "Katalogizáló megjegyzése",
-"docs.legal.record.review_status": "Ellenőrzés állapota",
-"docs.legal.record.reviewed_at": "Ellenőrzés dátuma",
-"docs.legal.record.reviewed_by": "Ellenőrizte",
 "docs.legal.record.title": "Katalógusbejegyzés",
 "docs.site.aria.breadcrumb": "Morzsamenü",
 "docs.site.aria.broadcast_links": "Az értesítés hivatkozásai",
@@ -294,5 +290,5 @@
 "docs.terminology.cli.term_status": "A kifejezés állapota, ha a mező `term`."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ccac7a5f909d890351c601063f918b1aeccf890ba85b987b7493d2c312208df0"
+"source_sha256": "0cb5cb6906da486fddca6c110c815f85c8f7047707a1f35d7ebea6bfd869f447"
 }

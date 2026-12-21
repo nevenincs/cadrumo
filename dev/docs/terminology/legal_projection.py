@@ -83,9 +83,10 @@ def project_legal_search_records(repo_root: Path | None = None) -> tuple[LegalSe
 
 
 def _description(record: LegalProvisionRecord) -> str:
-    """Return authored legal text, falling back only to the authored id."""
-    if record.notes is not None and record.notes:
-        return record.notes
+    """Return the provision's official wording, falling back only to the authored id.
+
+    The catalogue notes are authoring commentary, never a reader's summary.
+    """
     if record.required_text:
         return "; ".join(record.required_text)
     return record.legal_id

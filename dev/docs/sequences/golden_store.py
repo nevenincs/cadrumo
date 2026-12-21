@@ -451,6 +451,7 @@ def normalise_frame_envelope(
         instant=transcript.frozen_instant,
         workdir=transcript.workdir,
         destination_token=SANDBOX_WORKDIR_PLACEHOLDER,
+        recorded_rows=frame.ledger_export_rows,
     )
     evidence = normalise_modelo_export_evidence(
         evidence,

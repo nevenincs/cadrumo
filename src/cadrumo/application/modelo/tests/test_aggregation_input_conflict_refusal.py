@@ -59,6 +59,8 @@ from ..calculation_source_guards import (
 from ..preconditions import build_modelo_precondition_failure_for_scenario
 from ..work_profile import ModeloWorkProfile
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.usefixtures("authority_operation"), pytest.mark.unit, pytest.mark.hex_application]
 
 _BUCKET_ID = "34343434-3434-4343-8343-343434343434"
@@ -306,7 +308,7 @@ def test_a_missing_calculation_revision_keeps_the_door_its_raise_site_chose() ->
         evidence_id="modelo.work.verify.calculation_revision.addressing",
         evidence_values={"work_unit_state": "descartado"},
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
-        action_argument_values={"modelo": "130", "year": 2026, "period": "1T"},
+        action_argument_values={"modelo": "130", "year": _HORIZON, "period": "1T"},
     )
     refused = CalculationRevisionNotFoundError(precondition_failure=failure)
 

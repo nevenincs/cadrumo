@@ -43,6 +43,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
+from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.categories.spending_category import (
@@ -94,6 +95,7 @@ from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import format_casilla_value
 from ..user_profile.censo_sync import raw_afectacion_ratio_for_record
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
+from .preflight_memo import HeldLedgerPreflight, LedgerPreflightMemoKey
 from .transaction_repository import transaction_catalogue_repository
 from .usage_ratio_repository import UsageRatioProfileLoader, usage_ratio_profile_with_censo_guard
 
@@ -351,6 +353,7 @@ def preflight_ledger_tax_readiness(
     transaction_repository: TransactionCatalogueRepositoryProtocol | None = None,
     raw_afectacion_ratio: Decimal | None = None,
     catalogue: TransactionCatalogue | None = None,
+    held: HeldLedgerPreflight | None = None,
 ) -> LedgerPreflightReport:
     """Read a bucket-local catalogue and report modelo-readiness gaps.
 
@@ -373,11 +376,60 @@ def preflight_ledger_tax_readiness(
             either the whole catalogue or any superset of the period's rows;
             otherwise the period's rows are read through
             :func:`load_period_preflight_catalogue`.
+        held: The session's kept reports and its store's epoch: a report kept
+            under the same store state, period, authority and day is served
+            again. A supplied ``catalogue`` is read as given, never from them.
 
     Returns:
         A :class:`LedgerPreflightReport` describing blocking or advisory ledger
         facts for modelo-readiness projection.
     """
+    if held is None or catalogue is not None:
+        return _preflight_ledger_tax_readiness(
+            bucket_id=bucket_id,
+            period=period,
+            usage_ratio_profile_loader=usage_ratio_profile_loader,
+            invoice_reader=invoice_reader,
+            operation=operation,
+            transaction_repository=transaction_repository,
+            raw_afectacion_ratio=raw_afectacion_ratio,
+            catalogue=catalogue,
+        )
+    key = LedgerPreflightMemoKey(
+        bucket_id=bucket_id,
+        period=period,
+        raw_afectacion_ratio=raw_afectacion_ratio,
+        logical_generation=operation.generation.logical_generation,
+        checked_on=today_madrid(),
+        store_epoch=held.store_epoch(),
+    )
+    return held.reports.report(
+        key,
+        lambda: _preflight_ledger_tax_readiness(
+            bucket_id=bucket_id,
+            period=period,
+            usage_ratio_profile_loader=usage_ratio_profile_loader,
+            invoice_reader=invoice_reader,
+            operation=operation,
+            transaction_repository=transaction_repository,
+            raw_afectacion_ratio=raw_afectacion_ratio,
+            catalogue=None,
+        ),
+        store_epoch=held.store_epoch,
+    )
+
+
+def _preflight_ledger_tax_readiness(
+    *,
+    bucket_id: str,
+    period: Period,
+    usage_ratio_profile_loader: UsageRatioProfileLoader,
+    invoice_reader: InvoiceCatalogueReader,
+    operation: PinnedAuthorityOperation,
+    transaction_repository: TransactionCatalogueRepositoryProtocol | None,
+    raw_afectacion_ratio: Decimal | None,
+    catalogue: TransactionCatalogue | None,
+) -> LedgerPreflightReport:
     repository = (
         transaction_repository
         if transaction_repository is not None

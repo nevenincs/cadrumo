@@ -45,7 +45,8 @@
         "json",
         "app",
         "ledger",
-        "check"
+        "check",
+        "--every-period"
       ],
       "captures": [],
       "envelope": {

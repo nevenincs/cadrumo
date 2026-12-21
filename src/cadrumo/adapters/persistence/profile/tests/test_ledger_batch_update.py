@@ -20,6 +20,7 @@ from cadrumo.application.ledger.batch_update_contracts import LedgerBatchUpdateR
 from cadrumo.application.ledger.models import LedgerSourceImportCommand
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.categories.spending_category_catalogue import spending_category_tokens
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
@@ -34,6 +35,8 @@ from .ledger_action_persistence_support import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+_HORIZON = filing_year_envelope().horizon
 
 
 @contextmanager
@@ -260,7 +263,7 @@ def test_one_thousand_row_batch_edit_is_timed(
     transaction_repository, event_repository = repositories(secure_objects)
     statement = tmp_path / "rows.csv"
     lines = ["Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID"]
-    lines.extend(f"2026-04-15,Vendor {i},Reference {i},-{i + 1}.00,EUR,batch-edit-{i:05d}" for i in range(1000))
+    lines.extend(f"{_HORIZON}-04-15,Vendor {i},Reference {i},-{i + 1}.00,EUR,batch-edit-{i:05d}" for i in range(1000))
     statement.write_text("\n".join(lines) + "\n", encoding="utf-8")
     import_ledger_source(
         LedgerSourceImportCommand(bucket_id=BUCKET_ID, path=statement, provider="csv", actor="operator-A"),

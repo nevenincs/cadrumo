@@ -221,7 +221,13 @@ class InvoiceFiguresPreviewRetention(BaseModel):
 
 
 class InvoiceFiguresPreviewFinding(BaseModel):
-    """One closed finding, located by field and, on a line, by the line's key."""
+    """One closed finding, located by field and, on a line, by the line's key.
+
+    ``words`` is the sentence add serves when it refuses the same finding, in
+    the language the worker's catalogue renders, so a preview says what add
+    would; ``None`` only when that sentence cannot be finished from the
+    finding's own values.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -231,6 +237,7 @@ class InvoiceFiguresPreviewFinding(BaseModel):
     line_key: str | None = None
     values: tuple[PublicNamedScalar, ...] = ()
     label_key: str
+    words: str | None = None
 
 
 class InvoiceFiguresPreviewRuleFinding(BaseModel):

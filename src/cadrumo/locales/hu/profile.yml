@@ -44,8 +44,8 @@ profile:
       circunstancia_concurrente: A csoportra a Modelo 222 valamelyik további körülménye
         fennáll (kanári-szigeteki beruházási tartalék, ZEC, Ceuta és Melilla, valamint
         a nyomtatvány által felsorolt többi)
-      cnae_actividad_principal: Az adócsoport legnagyobb forgalmú tevékenységének
-        négyjegyű C.N.A.E. kódja
+      cnae_actividad_principal: Az adócsoport legnagyobb ügyletforgalmat bonyolító
+        tevékenységének négyjegyű C.N.A.E. kódja
       cnae_actividad_principal_classification: A tevékenységi besorolás, amelyben
         az adócsoport C.N.A.E. kódját megadod (például cnae-2009 vagy cnae-2025)
       cooperativa_fiscalmente_protegida: A csoport adózási szempontból védett szövetkezetek
@@ -53,7 +53,7 @@ profile:
       cooperativa_o_multiples_tipos: Az adócsoport adóügyileg védett szövetkezetek
         csoportja, vagy más olyan adócsoport, amely két adókulcsot alkalmazhat?
       entidad_dominante_identificacion: A domináns tag azonosítószáma
-      entidad_dominante_pais_territorio_foral: A domináns tag országkódja vagy foral
+      entidad_dominante_pais_territorio_foral: A domináns tag országkódja vagy forális
         területének kódja
       entidad_dominante_razon_social: A domináns tag cégneve
       incn_doce_meses_anteriores: Az adócsoport nettó árbevétele az adóidőszak kezdetét
@@ -62,14 +62,14 @@ profile:
         adóidőszakban (euróban)
       multiples_tipos_impositivos: Az adócsoport azon egyéb adócsoportok egyike, amelyek
         két adókulcsot alkalmazhatnak?
-      normativa_territorio_foral: Az adózóra vonatkozó autonóm (foral) szabályozás
+      normativa_territorio_foral: Az adózóra vonatkozó forális szabályozás
       numero_grupo: Az AEAT által kiosztott adócsoport-szám
       pago_fraccionado_art_40_3_elected: Élt-e az adócsoport a cégbejelentésében (declaración
         censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?
       regimen_entidades_capital_riesgo: A csoportot kizárólag kockázati tőkével foglalkozó,
         az art. 50 LIS szerinti rendszerbe tartozó szervezetek alkotják
-      regimen_entidades_navieras_tonelaje: A csoport a tonnázs alapú hajózási társaságokra
-        vonatkozó rendszert alkalmazza
+      regimen_entidades_navieras_tonelaje: A csoport a tonnatartalom alapú hajózási
+        társaságokra vonatkozó rendszert alkalmazza
       regimen_reducida_dimension: A csoport megfelel a kisméretű vállalkozásra vonatkozó
         feltételeknek (art. 101 LIS), és az arra vonatkozó sajátos adókulcsot alkalmazza
       representante_o_dominante: Azt jelzi, hogy te a csoport képviselőjeként vagy
@@ -100,7 +100,7 @@ profile:
       does_intracomunitario: Végez intraközösségi ügyleteket
       group_dominant_entity_enrolled: IVA-csoport domináns szervezeteként bejelentkezett
       group_member_enrolled: IVA-csoport tagjaként bejelentkezett
-      group_normativa_foral: Foral (tartományi) szabályok alá tartozó IVA-csoport
+      group_normativa_foral: Forális szabályok alá tartozó IVA-csoport
       group_numero_grupo: Az AEAT által kiosztott IVA-csoportszám
       group_regimen_especial_avanzado: Az IVA-csoport a különleges szabályozás haladó
         szintjét alkalmazza (LIVA art. 163 sexies.cinco)
@@ -201,8 +201,8 @@ profile:
       modelo_111_no_retenciones_periods: Modelo 111 forrásadó nélküli időszakok
       modelo_115_no_relevant_payment_periods: Modelo 115 releváns kifizetés nélküli
         időszakai
-      modelo_296_numero_justificante: A benyújtott 296-os nyomtatvány igazolásszáma
-        (número de justificante; 13 számjegy, az első három 296)
+      modelo_296_numero_justificante: A 296-os nyomtatvány igazolásszáma, amelyet
+        most nyújtasz be (13 számjegy, az első három 296)
       pays_capital_income_with_retencion: Forrásadóval terhelt tőkejövedelmet fizet
       pays_non_resident_income_with_retencion: Forrásadó-köteles jövedelmet fizetsz
         állandó telephely nélküli külföldi illetőségűeknek
@@ -407,7 +407,7 @@ profile:
         entidad_dominante_identificacion:
           label: Domináns tag azonosítószáma
         entidad_dominante_pais_territorio_foral:
-          label: Domináns tag országa vagy foral területe
+          label: Domináns tag országa vagy forális területe
         entidad_dominante_razon_social:
           label: Domináns tag cégneve
         incn_doce_meses_anteriores:
@@ -419,11 +419,11 @@ profile:
         normativa_territorio_foral:
           choices:
             alava: Álava
-            comun: Közös adóterület (nincs foral szabályozás)
+            comun: Közös adóterület (nincs forális szabályozás)
             guipuzcoa: Gipuzkoa
             navarra: Navarra
             vizcaya: Bizkaia
-          label: Autonóm (foral) szabályozás
+          label: Forális szabályozás
         numero_grupo:
           label: Adócsoport száma
         pago_fraccionado_art_40_3_elected:
@@ -431,7 +431,7 @@ profile:
         regimen_entidades_capital_riesgo:
           label: Kockázati tőkével foglalkozó szervezetek csoportja
         regimen_entidades_navieras_tonelaje:
-          label: Tonnázs alapú hajózási rendszerben lévő csoport
+          label: Tonnatartalom alapú hajózási rendszerben lévő csoport
         regimen_reducida_dimension:
           label: Kisvállalkozói kedvezményekkel rendelkező csoport
         representante_o_dominante:
@@ -612,7 +612,7 @@ profile:
         group_member_enrolled:
           label: IVA-csoporttag (Modelo 322)
         group_normativa_foral:
-          label: Foral szabályok alá tartozó IVA-csoport (Modelo 353)
+          label: Forális szabályok alá tartozó IVA-csoport (Modelo 353)
         group_numero_grupo:
           label: IVA-csoportszám (Modelo 353)
         group_regimen_especial_avanzado:

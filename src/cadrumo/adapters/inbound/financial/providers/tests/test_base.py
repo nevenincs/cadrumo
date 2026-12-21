@@ -9,6 +9,7 @@ corpus-discipline class-variable contract on all registered providers.
 
 from __future__ import annotations
 
+from calendar import isleap
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -34,6 +35,10 @@ from ..pdf_statement import PdfStatementProvider
 from ..xls import XlsProvider
 from ..xlsx import XlsxProvider
 from .provider_detection_support import detect_provider_with_test_operation
+
+_HORIZON = filing_year_envelope().horizon
+#: The newest leap year at or before the horizon, so 29 February is a real day.
+_LEAP_YEAR = next(year for year in range(_HORIZON, _HORIZON - 4, -1) if isleap(year))
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 _YEAR = filing_year_envelope().horizon
@@ -272,7 +277,11 @@ def test_bank_statement_parse_error_is_financial_provider_error() -> None:
 @pytest.mark.parametrize("day_first", [True, False])
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [("2025-03-04", date(2025, 3, 4)), ("2025-3-4", date(2025, 3, 4)), ("2024-02-29", date(2024, 2, 29))],
+    [
+        (f"{_HORIZON - 1}-03-04", date(_HORIZON - 1, 3, 4)),
+        (f"{_HORIZON - 1}-3-4", date(_HORIZON - 1, 3, 4)),
+        (f"{_LEAP_YEAR}-02-29", date(_LEAP_YEAR, 2, 29)),
+    ],
 )
 def test_iso_calendar_dates_read_as_year_month_day_in_either_convention(
     raw: str, expected: date, *, day_first: bool
@@ -280,7 +289,7 @@ def test_iso_calendar_dates_read_as_year_month_day_in_either_convention(
     assert parse_date_value(raw, day_first=day_first) == expected
 
 
-@pytest.mark.parametrize("raw", ["2025-02-30", "2025-13-01"])
+@pytest.mark.parametrize("raw", [f"{_HORIZON - 1}-02-30", f"{_HORIZON - 1}-13-01"])
 def test_an_impossible_iso_calendar_date_is_refused(raw: str) -> None:
     with pytest.raises(FinancialValidationError):
         parse_date_value(raw)

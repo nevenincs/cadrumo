@@ -18,7 +18,6 @@ from pydantic import BaseModel
 
 from cadrumo.application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
-    LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationResult,
     LedgerAttachRequest,
@@ -253,8 +252,6 @@ def _attachment_matches(
         if result.profile_id != request.profile_id or result.operation_id != definition_id:
             return False
         projection = result.result
-        if result.outcome == "validation_error" or projection is None:
-            return _refused(condition, terminal, LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE)
         effect = OperationEffect.UPDATED if projection.bucket_event_ids else OperationEffect.NONE
         return projection.transaction.transaction_id == request.transaction_id and _settled(condition, terminal, effect)
 
@@ -297,18 +294,16 @@ _REVIEW_SUMMARY: Final = _DoorSpec(
     LedgerEvidenceReviewSummaryProjection,
     _review_summary_matches,
 )
-# A pre-write refusal of an attach or detach is a declared refusal carrying its validation messages.
+# A refused attach or detach raises the registered refusal it settled with, worded in its error detail.
 _ATTACH: Final = _DoorSpec[LedgerAttachRequest, LedgerAttachmentOperationResult](
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationResult,
     _attachment_matches(LEDGER_ATTACH_OPERATION_DEFINITION_ID),
-    allow_refusal_detail=True,
 )
 _DETACH: Final = _DoorSpec[LedgerDetachRequest, LedgerAttachmentOperationResult](
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationResult,
     _attachment_matches(LEDGER_DETACH_OPERATION_DEFINITION_ID),
-    allow_refusal_detail=True,
 )
 
 

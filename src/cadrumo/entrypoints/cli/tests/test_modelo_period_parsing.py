@@ -7,6 +7,10 @@ import typer
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
@@ -27,8 +31,8 @@ def test_work_create_accepts_core_period_tokens(period: str, expected_normalized
     from cadrumo.entrypoints.cli.modelo_behavior_support import resolve_year_period
 
     with bundled_indexed_authority().operation() as operation:
-        normalized = resolve_year_period(2026, period, operation=operation)
-    assert normalized.filing_year == 2026
+        normalized = resolve_year_period(_HORIZON, period, operation=operation)
+    assert normalized.filing_year == _HORIZON
     assert normalized.registry_token == expected_normalized, (
         f"period {period!r} normalized to {normalized.registry_token!r}, expected {expected_normalized!r}"
     )

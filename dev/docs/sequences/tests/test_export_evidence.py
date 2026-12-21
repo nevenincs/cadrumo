@@ -11,7 +11,6 @@ import pytest
 from pydantic import JsonValue
 
 from cadrumo.core.config import load_settings, override_settings
-from cadrumo.core.hashing import content_hash_hex
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType, derive_bucket_event_id
 from cadrumo.tests.env_scope import derived_storage_settings
 from cadrumo.tests.golden_comparison import differing_paths, mask_document
@@ -69,13 +68,8 @@ def _mutated(
 def _canonical_event(transcript: SequenceTranscript, destination: Path, *, actor: str | None = None) -> str:
     """Derive a real domain event for a changed destination or actor."""
     result = _result(transcript)
-    rows = result["rows"]
-    assert isinstance(rows, list)
-    identities = []
-    for row in rows:
-        assert isinstance(row, dict) and isinstance(row["transaction_id"], str)
-        identities.append(row["transaction_id"])
-    ids = tuple(identities)
+    rows = transcript.frames[1].ledger_export_rows
+    assert rows is not None
     return derive_bucket_event_id(
         bucket_id=transcript.profile_id,
         event_type=BucketEventType.LEDGER_TRANSACTION_EXPORTED,
@@ -91,9 +85,9 @@ def _canonical_event(transcript: SequenceTranscript, destination: Path, *, actor
             "byte_size": str(result["byte_size"]),
             "sha256": cast(str, result["sha256"]),
             "output_path": str(destination),
-            "transaction_ids_sha256": content_hash_hex(ids),
-            "first_transaction_id": ids[0],
-            "last_transaction_id": ids[-1],
+            "transaction_ids_sha256": rows.transaction_ids_sha256,
+            "first_transaction_id": rows.first_transaction_id,
+            "last_transaction_id": rows.last_transaction_id,
         },
     )
 
@@ -188,3 +182,22 @@ def test_other_commands_event_ids_are_not_normalised(
     assert changed.envelope is not None
     normalised = normalise_frame_envelope(changed.envelope, frame=changed, transcript=second)
     assert cast(dict[str, JsonValue], normalised["result"])["bucket_event_ids"] == _result(second)["bucket_event_ids"]
+
+
+def test_recorded_rows_that_do_not_derive_the_event_are_not_normalised(
+    export_runs: tuple[SequenceTranscript, SequenceTranscript],
+) -> None:
+    first, second = export_runs
+    frame = second.frames[1]
+    assert frame.envelope is not None and frame.ledger_export_rows is not None
+    for rows in (
+        frame.ledger_export_rows.model_copy(update={"transaction_ids_sha256": "a" * 64}),
+        None,
+    ):
+        changed_frame = frame.model_copy(update={"ledger_export_rows": rows})
+        changed = second.model_copy(update={"frames": (second.frames[0], changed_frame)})
+        normalised = normalise_frame_envelope(frame.envelope, frame=changed_frame, transcript=changed)
+        assert (
+            cast(dict[str, JsonValue], normalised["result"])["bucket_event_ids"] == _result(second)["bucket_event_ids"]
+        )
+        assert compare_transcript_to_golden(changed, build_golden(first), page="how-to/import-bank-statements")

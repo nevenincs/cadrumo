@@ -432,7 +432,7 @@
 "application.invoices.figures_preview.finding.figure_out_of_range": "A figure is too large to be calculated to the cent.",
 "application.invoices.figures_preview.finding.grand_total_identity": "The total is not the base plus the IVA plus the recargo de equivalencia.",
 "application.invoices.figures_preview.finding.iva_total_not_line_sum": "The IVA total is not the sum of the line IVA amounts.",
-"application.invoices.figures_preview.finding.line_amount_negative": "A price, a subtotal or an IVA amount cannot be negative. Record a credit note as invoice_class RECTIFICATIVA with positive amounts and rectification_direction minoracion.",
+"application.invoices.figures_preview.finding.line_amount_negative": "A price, a subtotal or an IVA amount cannot be negative. Record a credit note as `invoice_class` `RECTIFICATIVA` with positive amounts and `rectification_direction` `minoracion`.",
 "application.invoices.figures_preview.finding.line_iva_mismatch": "The stated IVA amount, %{stated}, differs from the subtotal times the rate, %{expected}, by more than the %{tolerance} its rounding allows.",
 "application.invoices.figures_preview.finding.line_iva_not_zero_for_nonnumeric": "An exempt or not-subject line carries no IVA, but this one states %{stated}.",
 "application.invoices.figures_preview.finding.line_quantity_not_positive": "The quantity must be greater than zero.",
@@ -673,12 +673,12 @@
 "application.ledger.entry_options.withholding_certificate_figure.retencion": "Withholding",
 "application.ledger.entry_options.withholding_certificate_figure.valoracion_especie": "Value in kind",
 "application.ledger.errors.evidence_attachment_requires_ids": "Attaching a supporting document to your records requires purchase evidence or attachment ids.",
-"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} is this movement's purchase invoice evidence, not an attachment, so `aeat app ledger detach` does not separate it. Unlink it with `aeat app ledger evidence release <movement> --disposition detach`, giving the evidence and the modified_at that `aeat app ledger view` shows; then you can attach the right one with `aeat app ledger attach <movement> --purchase-invoice-evidence-id <evidence>`.",
+"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} is this movement's purchase invoice evidence, not an attachment, so detaching attachments does not separate it. Release the purchase evidence with the detach disposition, giving the evidence and the last-modified time the movement shows; then you can attach the right purchase invoice evidence to the movement.",
 "application.ledger.errors.evidence_detachment_requires_ids": "Detaching a supporting document from your records requires at least one attachment id.",
 "application.ledger.errors.evidence_detachment_unknown_attachment": "The transaction in your records does not carry these attachments: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "The euro value %{value_in_eur} does not match the %{currency} amount converted at rate %{fx_rate}, which gives %{expected_value_in_eur}. Correct the euro value or the rate and try again.",
 "application.ledger.errors.idempotency_key_conflict": "The idempotency key already identifies a stored transaction with different details. Use a new idempotency key for a different movement, or omit the key to append a deliberate duplicate.",
-"application.ledger.errors.purchase_evidence_already_set": "This movement already has purchase invoice evidence, and `attach` does not replace it. Unlink it first with `aeat app ledger evidence release <movement> --disposition detach`, then attach the right one.",
+"application.ledger.errors.purchase_evidence_already_set": "This movement already has purchase invoice evidence, and attaching does not replace it. Release the current purchase evidence with the detach disposition first, then attach the right one.",
 "application.ledger.errors.split_requires_image_evidence": "The image-reading model can only propose a split for transaction %{transaction_id} from scanned or image evidence, and this transaction has none it can read. Attach a scanned or image invoice and re-run with --read-evidence, or state the split yourself with --child-amount and --child-description.",
 "application.ledger.errors.transaction_id_prefix_ambiguous": "transaction id prefix %{prefix} matches %{count} transactions: %{matches}",
 "application.ledger.errors.transaction_id_prefix_empty": "transaction id prefix is empty",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cbcdb7409d296157f10905f89c38f67b584b168775909c0d9910dc294cf64462"
+"source_sha256": "bb40afff954cb701136b9e3bfc7a55aebcb4d68967b3e0a5ab0e6c7a557744e9"
 }

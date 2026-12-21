@@ -287,6 +287,11 @@ export type InvoiceFiguresPreviewFigure = {
 
 /**
  * One closed finding, located by field and, on a line, by the line's key.
+ *
+ * `words` is the sentence add serves when it refuses the same finding, in the
+ * language the worker's catalogue renders, so a preview says what add would;
+ * `None` only when that sentence cannot be finished from the finding's own
+ * values.
  */
 export type InvoiceFiguresPreviewFinding = {
   code: FigureFindingCode;
@@ -295,6 +300,7 @@ export type InvoiceFiguresPreviewFinding = {
   line_key: string | null;
   values: PublicNamedScalar[];
   label_key: string;
+  words: string | null;
 };
 
 /**
@@ -539,9 +545,10 @@ export type InvoiceLinkedMovementSnapshot = {
  * What the movements linked to an invoice pay of it, beside the payment status
  * the person stored.
  *
- * The stored status is never changed by a link. `offer` is the status the
- * coverage supports when the stored one says less; a surface offers it as an
- * explicit correction, written through the invoice update with its event.
+ * A link records on the invoice it links the status its coverage supports.
+ * `offer` is the status the coverage supports when the stored one says less; a
+ * surface offers it as an explicit correction, written through the invoice
+ * update with its event.
  */
 export type InvoiceLinkedPaymentSnapshot = {
   covered: PublicDecimal;
@@ -732,14 +739,16 @@ export type LedgerAttachRequest = {
 };
 
 /**
- * Success projection or field-safe pre-write refusal detail.
+ * The applied attachment change.
+ *
+ * A refusal is not a result: the operation settles refused under a registered
+ * code, and its words travel in the operation's error detail.
  */
 export type LedgerAttachmentOperationResult = {
-  outcome: "updated" | "validation_error";
+  outcome: "updated";
   profile_id: string;
   operation_id: "ledger.attach" | "ledger.detach";
-  result: LedgerAttachmentProjection | null;
-  validation_messages: string[];
+  result: LedgerAttachmentProjection;
 };
 
 /**

@@ -35,6 +35,7 @@ from ....domain.calculations.registry.entity_type import (
     entity_type_legal_entity_token,
     entity_type_natural_person_token,
 )
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.contribuyente.household_person_name import household_person_name_limit
 from ...flows.definition import CopyRef, FlowChoice, FlowDefinition, FlowPage, FlowSection
 from ...flows.engine import FlowState, answer, start_flow, visible_sequence
@@ -61,6 +62,8 @@ from ..descendant_group import (
     build_descendant_group,
 )
 from ..persistence import descendant_facts_from_answers
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -817,7 +820,7 @@ def _refusal_of(answers: dict[str, str]) -> WorkflowInputMismatchError:
 
 
 def _one_descendant(**pages: str) -> dict[str, str]:
-    answers = {"descendientes-count": "1", "descendientes#0.birth-date": "2018-04-02"}
+    answers = {"descendientes-count": "1", "descendientes#0.birth-date": f"{_HORIZON - 8}-04-02"}
     answers.update({f"descendientes#0.{page}": value for page, value in pages.items()})
     return answers
 
@@ -844,7 +847,7 @@ def test_an_inscription_on_a_non_adoptive_relacion_refuses_rather_than_dropping(
     adoption = descendant_relacion_adoption_token(authority=authority_operation)
     other = next(t for t in descendant_relacion_tokens(authority=authority_operation) if t != adoption)
     refusal = _refusal_of(
-        _one_descendant(relacion=other.value, **{"inscripcion-registro-civil": "2019-01-10"}),
+        _one_descendant(relacion=other.value, **{"inscripcion-registro-civil": f"{_HORIZON - 7}-01-10"}),
     )
     assert refusal.translated_message == ENTRY_RELACION_MISMATCH_LOCALE_KEY
     assert refusal.context is not None
@@ -852,7 +855,7 @@ def test_an_inscription_on_a_non_adoptive_relacion_refuses_rather_than_dropping(
 
 
 def test_an_acogimiento_without_a_relacion_refuses(authority_operation: PinnedAuthorityOperation) -> None:
-    refusal = _refusal_of(_one_descendant(**{"acogimiento-resolucion": "2019-01-10"}))
+    refusal = _refusal_of(_one_descendant(**{"acogimiento-resolucion": f"{_HORIZON - 7}-01-10"}))
     assert refusal.translated_message == ENTRY_RELACION_MISMATCH_LOCALE_KEY
     assert refusal.context is not None
     assert refusal.context["page_id"] == "acogimiento-resolucion"
@@ -862,16 +865,16 @@ def test_an_inscription_with_the_adoptive_relacion_is_kept(authority_operation: 
     adoption = descendant_relacion_adoption_token(authority=authority_operation)
     facts = dict(
         _descendant_facts(
-            _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": "2019-01-10"}),
+            _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": f"{_HORIZON - 7}-01-10"}),
         ),
     )
-    assert "2019-01-10" in facts.values()
+    assert f"{_HORIZON - 7}-01-10" in facts.values()
 
 
 def test_an_entry_date_before_birth_refuses_at_persistence(authority_operation: PinnedAuthorityOperation) -> None:
     adoption = descendant_relacion_adoption_token(authority=authority_operation)
     refusal = _refusal_of(
-        _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": "2010-01-10"}),
+        _one_descendant(relacion=adoption.value, **{"inscripcion-registro-civil": f"{_HORIZON - 16}-01-10"}),
     )
     assert refusal.translated_message == ENTRY_BEFORE_BIRTH_LOCALE_KEY
 

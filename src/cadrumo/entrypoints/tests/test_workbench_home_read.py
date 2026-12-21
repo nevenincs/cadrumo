@@ -83,6 +83,8 @@ from ..workbench_generation_composition import (
 )
 from .registered_executor_case_support import OperationRuntimeCloseWitness, conformance_operation_runtime
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.integration, pytest.mark.serial, pytest.mark.hex_entrypoint]
 
 _PERSONA: Final = "autonomo-fontanero"
@@ -93,7 +95,7 @@ _INVOICES_PER_YEAR: Final = 4
 _PENDING_EVERY: Final = 4
 _ARCHIVED_EVERY: Final = 11
 _ACTOR_REF: Final = "test:workbench-home-read"
-_EXPIRES_AT: Final = datetime(2099, 1, 1, tzinfo=UTC)
+_EXPIRES_AT: Final = datetime(_HORIZON + 1, 1, 1, tzinfo=UTC)
 
 
 def _session() -> HomeAccountSession:

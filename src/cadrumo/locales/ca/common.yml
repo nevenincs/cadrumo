@@ -3623,7 +3623,7 @@ desktop:
           no està a punt.'
         reader_unavailable_here: 'No s''ha llegit: el model que has triat no està
           disponible ara mateix. Revisa''l al selector de models de l''agent.'
-        result_limit: 'Més de 4.096 files: importa''l per parts.'
+        result_limit: 'Massa files per a una importació: importa''l per parts.'
         source_changed: 'Ha canviat després de la previsualització: torna a previsualitzar-lo.'
         statement_account_missing: 'No importat: el fitxer no indica cap compte per
           registrar.'
@@ -7657,8 +7657,8 @@ mcp:
       a la persona que iniciï una sessió nova de l'agent a Cadrumo
     result_kept_briefly: 'el resultat d''aquesta lectura es desa només un temps breu
       després d''assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo
-      amb result pel seu operation_id poc després; més tard, torna a executar la lectura,
-      que no canvia res'
+      amb `result` pel seu operation_id poc després; més tard, torna a executar la
+      lectura, que no canvia res'
     result_no_longer_held: 'Aquesta operació no es conserva: o no es coneix aquí,
       o era una lectura el resultat de la qual es desa només un temps breu després
       d''assentar-se i ja s''ha oblidat; torna a executar la lectura per veure''l,
@@ -9605,7 +9605,7 @@ operation:
                   indiquen el tipus usat.'
               iva_category:
                 description: La categoria d'IVA de la factura. Els valors acceptats
-                  es llisten al membre payload_vocabulary de la resposta de describe
+                  es llisten al membre `payload_vocabulary` de la resposta de `describe`
                   d'aquesta operació.
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
@@ -9644,11 +9644,11 @@ operation:
           name: Treure un document d'una factura
         duplicate:
           description: 'Indica una factura desada que el document podria ser ja: un
-            possible duplicat, no una prova. La base number és el mateix número; la
-            base party_day_total és la mateixa contrapart, dia i total quan el document
-            o la factura desada no indica número, i matched_invoice_number és el número
-            desat. Dos números diferents d''un mateix emissor són dues factures i
-            no coincideixen.'
+            possible duplicat, no una prova. La base `number` és el mateix número;
+            la base `party_day_total` és la mateixa contrapart, dia i total quan el
+            document o la factura desada no indica número, i `matched_invoice_number`
+            és el número desat. Dos números diferents d''un mateix emissor són dues
+            factures i no coincideixen.'
           name: Cercar una factura duplicada
           request:
             model:
@@ -9756,7 +9756,7 @@ operation:
                   o operator_declared).'
               iva_category:
                 description: La categoria d'IVA de la factura. Els valors acceptats
-                  es llisten al membre payload_vocabulary de la resposta de describe
+                  es llisten al membre `payload_vocabulary` de la resposta de `describe`
                   d'aquesta operació.
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
@@ -13601,6 +13601,8 @@ transactions:
         confirma el que s''ha llegit'
       unreadable: '{where}: {field} no es pot llegir'
       zero_amount: '{where}: l''import és zero, així que no és cap moviment'
+    row_limit_remedy: 'No importat: una importació admet com a màxim {limit} files.
+      Divideix el fitxer en parts de fins a {limit} files i importa-les una per una.'
     row_location:
       page_line: pàgina {page}, línia {line}
       row: fila {row}

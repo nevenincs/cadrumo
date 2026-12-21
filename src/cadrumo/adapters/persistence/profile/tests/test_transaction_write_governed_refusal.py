@@ -20,6 +20,7 @@ import pytest
 from .....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
 from .....domain.transactions.ledger_walk import every_transaction
@@ -33,10 +34,12 @@ from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..transaction_row_writes import transaction_row_write
 from ..transactions import TransactionCatalogueRepository
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _BUCKET_ID = "44444444-4444-4444-8444-444444444444"
-_EDITED_AT = datetime(2024, 5, 2, 8, 0, tzinfo=UTC)
+_EDITED_AT = datetime(_HORIZON - 2, 5, 2, 8, 0, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -49,8 +52,8 @@ def operation() -> Iterator[PinnedAuthorityOperation]:
 def _transaction(provider_id: str, amount: Decimal) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
-        booked_date=date(2024, 4, 10),
-        value_date=date(2024, 4, 10),
+        booked_date=date(_HORIZON - 2, 4, 10),
+        value_date=date(_HORIZON - 2, 4, 10),
         amount=amount,
         currency="EUR",
         counterparty="Supplier SL",
@@ -60,7 +63,7 @@ def _transaction(provider_id: str, amount: Decimal) -> Transaction:
             source_sha256="c" * 64,
             source_row_index=3,
             source_format=SourceFormat.CSV,
-            ingested_at=datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            ingested_at=datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
             provider_name="CSV provider",
         ),
         raw_fields={"Concepto": f"Movement {provider_id}"},

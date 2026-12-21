@@ -68,12 +68,15 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 from ....adapters.persistence.operations.tests.supervision_support import run_to_settlement
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .verification_repository_support import build_test_verification_repository_bundle
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _BUCKET = "44444444-4444-4444-8444-444444440112"
-_T0 = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
+_T0 = datetime(_HORIZON, 4, 2, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture

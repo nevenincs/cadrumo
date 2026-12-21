@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.irnr import M210PayerMode
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_selected_for
 from ...calculations.registry.errors import NoRevisionForPeriodError, RegistryValidationError
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
@@ -44,6 +45,8 @@ from ..row_models import (
     validate_modelo349_rectificacion_row,
 )
 from .filing_record_test_support import build_iva_settlement_snapshot_for_test, build_modelo_filing_record_for_test
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -117,7 +120,7 @@ def test_option_b_row_models_defer_governed_checks_until_explicit_validation(
             nif_comunitario="DE123456789",
             razon_social="Entidad DE",
             clave_operacion="E",
-            ejercicio="2025",
+            ejercicio=str(_HORIZON - 1),
             periodo="13",
             base_rectificada=Decimal("1100"),
             base_anterior=Decimal("1000"),
@@ -142,11 +145,11 @@ def test_option_b_calculation_revision_and_filing_record_validate_explicitly(
 ) -> None:
     """CalculationRevision and ModeloRecord enforce governed invariants only on explicit authority."""
     valid_code = next(iter(sorted(m210_tipo_renta_code_projection(authority=operation))))
-    timestamp = datetime(2025, 12, 31, tzinfo=UTC)
+    timestamp = datetime(_HORIZON - 1, 12, 31, tzinfo=UTC)
     ref = RegistrySnapshotRef(
         modelo="156",
-        revision_id="2003-y-siguientes",
-        modelo_year=2025,
+        revision_id=revision_selected_for("156", _HORIZON - 1, "0A").id,
+        modelo_year=_HORIZON - 1,
         period="0A",
     )
     with outside_governed_fact_validation():

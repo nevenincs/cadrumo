@@ -13,6 +13,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation, CasillaObservationValueKind
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionState,
@@ -40,6 +41,8 @@ from ..review_snapshot import (
 )
 from ..review_snapshot_loader import CALCULATION_NOTE_FINDING_PREFIX, build_calculation_review_snapshot
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
@@ -47,15 +50,15 @@ def _saved(
     *, manual: bool = False, operator_layer: CalculationOperatorLayer | None = None, computed: bool = False
 ) -> tuple[CalculationReviewSelection, CalculationRevision, WorkUnit]:
     profile_id = UUID("5aa00000-0000-4000-8000-0000000000aa")
-    instant = datetime(2026, 3, 10, 12, tzinfo=UTC)
-    period = Period.from_year_and_code(2026, "1T")
+    instant = datetime(_HORIZON, 3, 10, 12, tzinfo=UTC)
+    period = Period.from_year_and_code(_HORIZON, "1T")
     unit = WorkUnit(
         work_unit_id=derive_work_unit_id(
-            bucket_id=str(profile_id), modelo="303", filing_year=2026, period=period, revision_id="test-revision"
+            bucket_id=str(profile_id), modelo="303", filing_year=_HORIZON, period=period, revision_id="test-revision"
         ),
         bucket_id=str(profile_id),
         modelo="303",
-        filing_year=2026,
+        filing_year=_HORIZON,
         period=period,
         revision_id="test-revision",
         name="Saved synthetic example",
@@ -74,7 +77,7 @@ def _saved(
         source_provenance=(),
         operator_layer=operator_layer,
     )
-    reference = RegistrySnapshotRef(modelo="303", revision_id="test-revision", modelo_year=2026, period="1T")
+    reference = RegistrySnapshotRef(modelo="303", revision_id="test-revision", modelo_year=_HORIZON, period="1T")
     revision = CalculationRevision(
         calculation_revision_id=revision_id,
         work_unit_id=unit.work_unit_id,
@@ -102,7 +105,7 @@ def _saved(
         work_unit_id=unit.work_unit_id,
         calculation_revision_id=revision_id,
         modelo="303",
-        filing_year=2026,
+        filing_year=_HORIZON,
         period="1T",
         registry_snapshot_ref=reference,
         authority_generation="e" * 64,
@@ -238,7 +241,7 @@ def _with_captured_ledger(revision: CalculationRevision) -> CalculationRevision:
     row = LedgerEvidenceRow(
         transaction_id="1" * 64,
         fingerprint="2" * 64,
-        booked_date="2026-01-12",
+        booked_date=f"{_HORIZON}-01-12",
         amount=Decimal("999.00"),
         currency="EUR",
         direction="outflow",
@@ -300,7 +303,7 @@ def _workbook_texts(snapshot: ReviewSnapshot, *, authority: PinnedAuthorityOpera
     plan = build_review_workbook(
         snapshot,
         publication_id=UUID(int=7),
-        exported_at=datetime(2026, 3, 10, 12, tzinfo=UTC),
+        exported_at=datetime(_HORIZON, 3, 10, 12, tzinfo=UTC),
         label=ReviewWorkbookLabels(OutputLanguage.EN),
         language=OutputLanguage.EN,
         authority=authority,
@@ -327,7 +330,7 @@ def test_a_blocking_note_naming_no_box_is_a_revision_level_finding_in_the_workbo
 
 def test_a_revision_without_a_blocking_note_adds_no_note_finding(operation: PinnedAuthorityOperation) -> None:
     selection, revision, unit = _saved()
-    stamp = calculation_screen_stamp(operation.snapshot("303", filing_year=2026, period="1T"), operation=operation)
+    stamp = calculation_screen_stamp(operation.snapshot("303", filing_year=_HORIZON, period="1T"), operation=operation)
     stamped = revision.model_copy(update={"screen_stamp": stamp})
 
     snapshot = build_calculation_review_snapshot(
@@ -359,7 +362,7 @@ def test_a_revision_stamped_under_the_pinned_authority_has_no_stale_screen_findi
     operation: PinnedAuthorityOperation,
 ) -> None:
     selection, revision, unit = _saved()
-    stamp = calculation_screen_stamp(operation.snapshot("303", filing_year=2026, period="1T"), operation=operation)
+    stamp = calculation_screen_stamp(operation.snapshot("303", filing_year=_HORIZON, period="1T"), operation=operation)
     stamped = revision.model_copy(update={"screen_stamp": stamp})
 
     snapshot = build_calculation_review_snapshot(

@@ -432,7 +432,7 @@
 "application.invoices.figures_preview.finding.figure_out_of_range": "Una xifra és massa gran per calcular-la al cèntim.",
 "application.invoices.figures_preview.finding.grand_total_identity": "El total no coincideix amb la base més l'IVA més el recàrrec.",
 "application.invoices.figures_preview.finding.iva_total_not_line_sum": "L'IVA total no coincideix amb la suma de les quotes de les línies.",
-"application.invoices.figures_preview.finding.line_amount_negative": "Un preu, un subtotal o una quota d'IVA no pot ser negatiu. Registra un abonament com a invoice_class RECTIFICATIVA amb imports positius i rectification_direction minoracion.",
+"application.invoices.figures_preview.finding.line_amount_negative": "Un preu, un subtotal o una quota d'IVA no pot ser negatiu. Registra un abonament com a `invoice_class` `RECTIFICATIVA` amb imports positius i `rectification_direction` `minoracion`.",
 "application.invoices.figures_preview.finding.line_iva_mismatch": "La quota indicada, %{stated}, difereix del subtotal pel tipus, %{expected}, en més dels %{tolerance} que permet el seu arrodoniment.",
 "application.invoices.figures_preview.finding.line_iva_not_zero_for_nonnumeric": "Una línia exempta o no subjecta no porta quota d'IVA, però aquesta en indica %{stated}.",
 "application.invoices.figures_preview.finding.line_quantity_not_positive": "La quantitat ha de ser més gran que zero.",
@@ -673,12 +673,12 @@
 "application.ledger.entry_options.withholding_certificate_figure.retencion": "Retenció",
 "application.ledger.entry_options.withholding_certificate_figure.valoracion_especie": "Valoració en espècie",
 "application.ledger.errors.evidence_attachment_requires_ids": "Adjuntar un justificant als teus registres requereix evidència de compra o identificadors d'adjunt.",
-"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} és el justificant de factura de compra d'aquest moviment, no un adjunt, així que `aeat app ledger detach` no el separa. Desvincula'l amb `aeat app ledger evidence release <moviment> --disposition detach`, indicant el justificant i el modified_at que mostra `aeat app ledger view`; després pots adjuntar el correcte amb `aeat app ledger attach <moviment> --purchase-invoice-evidence-id <justificant>`.",
+"application.ledger.errors.evidence_detachment_names_purchase_evidence": "%{evidence_id} és el justificant de factura de compra d'aquest moviment, no un adjunt, així que desvincular adjunts no el separa. Allibera el justificant de compra amb la disposició de desvinculació, indicant el justificant i l'hora de l'última modificació que mostra el moviment; després pots adjuntar al moviment el justificant de factura de compra correcte.",
 "application.ledger.errors.evidence_detachment_requires_ids": "Separar un justificant dels teus registres requereix almenys un id d'adjunt.",
 "application.ledger.errors.evidence_detachment_unknown_attachment": "La transacció dels teus registres no porta aquests adjunts: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "El valor en euros %{value_in_eur} no coincideix amb l'import en %{currency} convertit al tipus %{fx_rate}, que dona %{expected_value_in_eur}. Corregeix el valor en euros o el tipus i torna-ho a provar.",
 "application.ledger.errors.idempotency_key_conflict": "La clau d'idempotència ja identifica una transacció emmagatzemada amb dades diferents. Usa una clau d'idempotència nova per a un moviment diferent, o omet la clau per afegir un duplicat deliberat.",
-"application.ledger.errors.purchase_evidence_already_set": "Aquest moviment ja té un justificant de factura de compra i `attach` no el substitueix. Desvincula'l primer amb `aeat app ledger evidence release <moviment> --disposition detach` i després adjunta el correcte.",
+"application.ledger.errors.purchase_evidence_already_set": "Aquest moviment ja té justificant de factura de compra i adjuntar no el substitueix. Allibera primer el justificant de compra actual amb la disposició de desvinculació i després adjunta el correcte.",
 "application.ledger.errors.split_requires_image_evidence": "El model de lectura d'imatges només pot proposar una divisió per a la transacció %{transaction_id} a partir d'evidència escanejada o en imatge, i aquesta transacció no en té cap que pugui llegir. Adjunta una factura escanejada o en imatge i torna a executar amb --read-evidence, o indica tu mateix la divisió amb --child-amount i --child-description.",
 "application.ledger.errors.transaction_id_prefix_ambiguous": "el prefix d'id de transacció %{prefix} coincideix amb %{count} transaccions: %{matches}",
 "application.ledger.errors.transaction_id_prefix_empty": "el prefix d'id de transacció és buit",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "75b77f1092b004bb7a5da022cacf8430d08ae4a22dfb76fe9401c2ef29a37206"
+"source_sha256": "440d4fc152fb562e36cdc1dc9a06b5eef1f40ab7a8cd65456c397e0e7ac285fd"
 }

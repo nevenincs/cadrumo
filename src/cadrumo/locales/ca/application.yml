@@ -1049,8 +1049,8 @@ application:
         iva_total_not_line_sum: L'IVA total no coincideix amb la suma de les quotes
           de les línies.
         line_amount_negative: Un preu, un subtotal o una quota d'IVA no pot ser negatiu.
-          Registra un abonament com a invoice_class RECTIFICATIVA amb imports positius
-          i rectification_direction minoracion.
+          Registra un abonament com a `invoice_class` `RECTIFICATIVA` amb imports
+          positius i `rectification_direction` `minoracion`.
         line_iva_mismatch: La quota indicada, %{stated}, difereix del subtotal pel
           tipus, %{expected}, en més dels %{tolerance} que permet el seu arrodoniment.
         line_iva_not_zero_for_nonnumeric: Una línia exempta o no subjecta no porta
@@ -1516,11 +1516,11 @@ application:
       evidence_attachment_requires_ids: Adjuntar un justificant als teus registres
         requereix evidència de compra o identificadors d'adjunt.
       evidence_detachment_names_purchase_evidence: '%{evidence_id} és el justificant
-        de factura de compra d''aquest moviment, no un adjunt, així que `aeat app
-        ledger detach` no el separa. Desvincula''l amb `aeat app ledger evidence release
-        <moviment> --disposition detach`, indicant el justificant i el modified_at
-        que mostra `aeat app ledger view`; després pots adjuntar el correcte amb `aeat
-        app ledger attach <moviment> --purchase-invoice-evidence-id <justificant>`.'
+        de factura de compra d''aquest moviment, no un adjunt, així que desvincular
+        adjunts no el separa. Allibera el justificant de compra amb la disposició
+        de desvinculació, indicant el justificant i l''hora de l''última modificació
+        que mostra el moviment; després pots adjuntar al moviment el justificant de
+        factura de compra correcte.'
       evidence_detachment_requires_ids: Separar un justificant dels teus registres
         requereix almenys un id d'adjunt.
       evidence_detachment_unknown_attachment: 'La transacció dels teus registres no
@@ -1531,10 +1531,9 @@ application:
       idempotency_key_conflict: La clau d'idempotència ja identifica una transacció
         emmagatzemada amb dades diferents. Usa una clau d'idempotència nova per a
         un moviment diferent, o omet la clau per afegir un duplicat deliberat.
-      purchase_evidence_already_set: Aquest moviment ja té un justificant de factura
-        de compra i `attach` no el substitueix. Desvincula'l primer amb `aeat app
-        ledger evidence release <moviment> --disposition detach` i després adjunta
-        el correcte.
+      purchase_evidence_already_set: Aquest moviment ja té justificant de factura
+        de compra i adjuntar no el substitueix. Allibera primer el justificant de
+        compra actual amb la disposició de desvinculació i després adjunta el correcte.
       split_requires_image_evidence: El model de lectura d'imatges només pot proposar
         una divisió per a la transacció %{transaction_id} a partir d'evidència escanejada
         o en imatge, i aquesta transacció no en té cap que pugui llegir. Adjunta una

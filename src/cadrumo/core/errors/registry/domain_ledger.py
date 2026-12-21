@@ -288,6 +288,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.transactions.errors.TransactionAttachmentLinkedElsewhereError",
+        ErrorCode(
+            code="REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.transaction.attachment_linked_elsewhere",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.transactions.errors.TransactionFiguresWithoutBusinessError",
         ErrorCode(
             code="REFUSED_TRANSACTION_FIGURES_WITHOUT_BUSINESS",

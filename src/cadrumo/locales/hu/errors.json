@@ -857,7 +857,7 @@
 "errors.refused.refused_cli_non_tty": "Ez a parancs interaktív bemenetet igényel, de a szabványos bemenet csőbe van irányítva. Futtasd interaktív terminálban.",
 "errors.refused.refused_cli_operation_contract_stale": "A háttérszolgáltatás más szerződést kínál ehhez a művelethez, mint amit ez a parancs vár, ezért semmi sem lett elküldve. Frissítsd vagy telepítsd újra a Cadrumót, hogy a parancs és a háttérszolgáltatás ugyanabból a verzióból származzon.",
 "errors.refused.refused_cli_operation_reply_unreadable": "A(z) {operation_id} művelet válaszát nem sikerült beolvasni, ezért a parancs nem fogadja el.",
-"errors.refused.refused_cli_validation_boundary": "A parancs bemenete nem ment át az érvényesítésen. Ellenőrizd az argumentumokat, vagy futtasd a `aeat --help` parancsot.",
+"errors.refused.refused_cli_validation_boundary": "A bemenet nem ment át az érvényesítésen. Ellenőrizd a megadott értékeket, és próbáld újra.",
 "errors.refused.refused_config_reset_unconfirmed": "A konfigurációs visszaállítást nem erősítette meg. Futtasd újra a parancsot, megerősítve a műveletet.",
 "errors.refused.refused_corpus_search_input": "A korpuszkeresési kérés nem teljesíthető.",
 "errors.refused.refused_diagnostic_model_invariant": "A DiagnosticCheck konstrukciós invariánsa sérült; ellenőrizd, hogy az elmaradás/figyelmeztetés sorokban pontosan az egyik next_action vagy dead_end van-e beállítva, az ok sorokban pedig egyik sem.",
@@ -1102,7 +1102,7 @@
 "errors.storage.runtime.cold_bootstrap_explicit_database_refused": "A hidegindítási tároló nem kerülheti meg a megadott adatbázis-útvonalat.",
 "errors.storage.runtime.not_ready": "A tárolási futtatókörnyezet nem áll készen profil-kötött tároláshoz: %{details}",
 "errors.storage.stored_data_validation_boundary": "Egy tárolt profil vagy munkafolyamat-rekord már nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól. Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.",
-"errors.transaction.attachment_linked_elsewhere": "A(z) {attachment_id} dokumentum már egy másik mozgáshoz van csatolva. Előbb ott válaszd le az `aeat app ledger detach` paranccsal, aztán csatold ehhez.",
+"errors.transaction.attachment_linked_elsewhere": "A(z) {attachment_id} dokumentum már egy másik mozgáshoz van csatolva. Előbb válaszd le arról a mozgásról, aztán csatold ehhez.",
 "errors.transaction.attachment_not_found": "A(z) {attachment_id} dokumentum nem található a tárolt dokumentumaid között, vagy a tárolt fájlját nem sikerült ellenőrizni.",
 "errors.transaction.attachment_other_profile": "A(z) {attachment_id} dokumentum egy másik profilhoz tartozik, ezért nem csatolható ennek a profilnak egyik mozgásához sem.",
 "errors.transaction.eur_figures.derived_without_rate": "A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot, amellyel számolták őket, annak dátumát és forrását.",
@@ -1133,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6939de94bc7d954416f29e337ee40dd29a661486222ac4da5fb119b5fdb5d3d4"
+"source_sha256": "6672f5f412bb14e05770365e3134b45604c9c3bd7d55143f145cb6d99eb6ba42"
 }

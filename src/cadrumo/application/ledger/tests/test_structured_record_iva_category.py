@@ -19,6 +19,7 @@ from ....core.config import Settings
 from ....core.document_shape import DocumentShape
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.regime_legend import resolve_regime_legends
 from ....domain.iva.schema import IvaCategory
 from ..document_transcription import DocumentTranscription
@@ -34,6 +35,8 @@ from ..invoice_draft_extraction_ports import (
 from ..invoice_draft_records import InvoiceDraft
 from ..invoice_extraction_authority import default_invoice_extraction_period
 from ..structured_invoice_ports import StructuredInvoiceRecord
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -53,8 +56,8 @@ _RECORD = StructuredInvoiceRecord(
     invoice_series=None,
     invoice_classification=None,
     rectifies_invoice_number=None,
-    invoice_date="2026-01-01",
-    issued_on=date(2026, 1, 1),
+    invoice_date=f"{_HORIZON}-01-01",
+    issued_on=date(_HORIZON, 1, 1),
     currency="EUR",
     taxable_base=Decimal("100"),
     iva_amount=Decimal("0"),

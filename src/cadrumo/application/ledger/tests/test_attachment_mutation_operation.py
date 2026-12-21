@@ -19,37 +19,42 @@ from ....application.ledger.action_ports import LedgerActionPorts
 from ....application.ledger.actions_common import verify_evidence_references
 from ....application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
-    LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachExecutor,
     LedgerAttachmentExecutionResult,
     LedgerAttachmentProjection,
+    LedgerAttachmentValidationRefusedError,
     LedgerAttachRequest,
     LedgerDetachExecutor,
     LedgerDetachRequest,
 )
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.operations import profile_guard
+from ....application.operations.error_detail import build_operation_error_detail, served_words_language
 from ....application.operations.models import OperationRequest
 from ....application.operations.owner import OperationExecutorContext
-from ....application.operations.refusal_evidence import OperationRefusalEvidence
 from ....application.review.filter import LedgerReviewStatus
 from ....application.user_profile.access_errors import ProfileAccessRefusedError
+from ....core.errors.error_codes import get_registered_error_code
+from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.attachments.errors import AttachmentNotFoundError
 from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import TransactionDirection
-from ....domain.transactions.errors import TransactionValidationError
+from ....domain.transactions.errors import TransactionAttachmentLinkedElsewhereError, TransactionValidationError
 from .transaction_projection_support import ledger_transaction_projection
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _TRANSACTION_ID = "a" * 64
 _ATTACHMENT_ID = "b" * 64
-_AT = datetime(2026, 5, 8, 10, 15, tzinfo=UTC)
+_AT = datetime(_HORIZON, 5, 8, 10, 15, tzinfo=UTC)
 
 
 def _projection(
@@ -62,8 +67,8 @@ def _projection(
         operation_id=operation_id,
         transaction=ledger_transaction_projection(
             transaction_id=_TRANSACTION_ID,
-            date="2026-05-08",
-            booked_date="2026-05-08",
+            date=f"{_HORIZON}-05-08",
+            booked_date=f"{_HORIZON}-05-08",
             amount="1.00",
             direction="outgoing",
             counterparty="Supplier SL",
@@ -234,12 +239,19 @@ async def test_attach_canonical_validation_refusal_restores_none_effect(
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
     executor = LedgerAttachExecutor(_ports_factory_for(context))
-    completed = await executor.execute(_request(), context)
+    with pytest.raises(LedgerAttachmentValidationRefusedError) as raised:
+        await executor.execute(_request(), context)
 
     assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
-    assert isinstance(completed, OperationRefusalEvidence)
-    assert completed.refusal_code == LEDGER_ATTACHMENT_VALIDATION_REFUSAL_CODE
-    assert completed.detail_ref == "d" * 64
+    assert get_registered_error_code(raised.value).code == "REFUSED_LEDGER_ATTACHMENT_VALIDATION"
+    # An unkeyed cause carries no free text into the refusal: its words are the code's own sentence.
+    assert raised.value.translated_message is None
+    detail = build_operation_error_detail(raised.value)
+    assert detail is not None
+    assert detail.refusal_words == tr(
+        "errors.refused.refused_cli_validation_boundary", locale=served_words_language().value
+    )
+    assert "attachment reference is not valid" not in detail.refusal_words
 
 
 def _store_holding(manifest: SimpleNamespace | None):
@@ -255,23 +267,30 @@ def _store_holding(manifest: SimpleNamespace | None):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("manifest", "key"),
+    ("manifest", "key", "code"),
     [
         pytest.param(
             SimpleNamespace(bucket_id=str(_PROFILE), linked_transaction_ids=("c" * 64,)),
             "errors.transaction.attachment_linked_elsewhere",
+            "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE",
             id="linked_to_another_movement",
         ),
         pytest.param(
             SimpleNamespace(bucket_id="another-profile", linked_transaction_ids=()),
             "errors.transaction.attachment_other_profile",
+            "REFUSED_LEDGER_ATTACHMENT_VALIDATION",
             id="belongs_to_another_profile",
         ),
-        pytest.param(None, "errors.transaction.attachment_not_found", id="not_stored"),
+        pytest.param(
+            None,
+            "errors.transaction.attachment_not_found",
+            "REFUSED_LEDGER_ATTACHMENT_VALIDATION",
+            id="not_stored",
+        ),
     ],
 )
 async def test_attach_of_a_document_the_ledger_cannot_take_is_refused_in_the_words_of_its_reason(
-    monkeypatch: pytest.MonkeyPatch, manifest: SimpleNamespace | None, key: str
+    monkeypatch: pytest.MonkeyPatch, manifest: SimpleNamespace | None, key: str, code: str
 ) -> None:
     effects: list[OperationEffect] = []
     published: list[LedgerAttachmentExecutionResult] = []
@@ -282,7 +301,7 @@ async def test_attach_of_a_document_the_ledger_cannot_take_is_refused_in_the_wor
         verify_evidence_references(
             ManualLedgerTransactionCommand(
                 bucket_id=str(_PROFILE),
-                booked_date=date(2026, 5, 8),
+                booked_date=date(_HORIZON, 5, 8),
                 amount=Decimal("1.00"),
                 direction=TransactionDirection.OUTGOING,
                 description="Invoice payment",
@@ -303,18 +322,36 @@ async def test_attach_of_a_document_the_ledger_cannot_take_is_refused_in_the_wor
     )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
-    completed = await LedgerAttachExecutor(_ports_factory_for(context)).execute(_request(), context)
+    with pytest.raises(CadrumoError) as raised:
+        await LedgerAttachExecutor(_ports_factory_for(context)).execute(_request(), context)
 
-    assert isinstance(completed, OperationRefusalEvidence)
+    # A real refusal: its own registered code, nothing written, no result published.
+    assert get_registered_error_code(raised.value).code == code
     assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
-    language = LedgerAttachRequest(
-        profile_id=_PROFILE, transaction_id=_TRANSACTION_ID[:12], attachment_ids=(_ATTACHMENT_ID,)
-    ).output_language.value
-    (outcome,) = (item.result for item in published)
-    (message,) = outcome.validation_messages
-    assert message == tr(key, locale=language, attachment_id=_ATTACHMENT_ID).strip()
-    assert message != tr("errors.refused.refused_cli_validation_boundary", locale=language)
-    assert _ATTACHMENT_ID in message
+    assert published == []
+    detail = build_operation_error_detail(raised.value)
+    assert detail is not None
+    assert detail.error_code == code
+    language = served_words_language().value
+    words = detail.refusal_words
+    assert words == tr(key, locale=language, attachment_id=_ATTACHMENT_ID).strip()
+    assert words != tr("errors.refused.refused_cli_validation_boundary", locale=language)
+    assert _ATTACHMENT_ID in words
+
+
+@pytest.mark.parametrize("locale", ["en", "es", "ca", "hu"])
+def test_the_already_attached_refusal_names_the_action_not_a_command(locale: str) -> None:
+    """The words a frontend shows for a document attached elsewhere are surface neutral in every language."""
+    refusal = TransactionAttachmentLinkedElsewhereError(
+        "attachment_id is linked to different ledger transactions", context={"attachment_id": _ATTACHMENT_ID}
+    )
+    key = get_registered_error_code(refusal).message_key
+    assert key == refusal.translated_message == "errors.transaction.attachment_linked_elsewhere"
+    words = tr(key, locale=locale, attachment_id=_ATTACHMENT_ID)
+    assert words != key
+    assert _ATTACHMENT_ID in words
+    assert "aeat" not in words
+    assert "`" not in words
 
 
 @pytest.mark.asyncio

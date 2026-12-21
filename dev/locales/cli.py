@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 
 from cadrumo.core.external_constants import UTF_8_ENCODING, OutputLanguage
+from dev.paths import REPO_ROOT
 
 from .errors import LocaleError
 from .flattened_companions import regenerate_flattened_companions, stale_flattened_companions
@@ -256,11 +257,16 @@ def status(
     Catalogue rows partition required keys into authored, key-echo,
     unbindable, blank, and absent states. JSON mode additionally inventories
     documentation, registry, terminology, dynamic-key, message, scanner-health,
-    and repetition surfaces for the canonical development signal.
+    and repetition surfaces for the canonical development signal; the generated
+    documentation pages it spellchecks are rendered into a private tree first,
+    since a build never leaves them in the checkout.
     """
     manager = ctx.obj if isinstance(ctx.obj, LocaleManager) else _default_manager()
     if json_output:
-        payload = locale_signal(manager)
+        from dev.docs.generated_pages import generated_documentation_pages
+
+        with generated_documentation_pages(REPO_ROOT) as generated_docs_root:
+            payload = locale_signal(manager, generated_docs_root=generated_docs_root)
         typer.echo(json.dumps(payload, sort_keys=True, separators=(",", ":")))
         if check and payload["outcome"] not in NON_GATING_OUTCOMES:
             raise typer.Exit(code=1)

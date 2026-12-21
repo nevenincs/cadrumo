@@ -3622,7 +3622,7 @@ desktop:
           está lista.'
         reader_unavailable_here: 'No se ha leído: el modelo que elegiste no está disponible
           ahora mismo. Revísalo en el selector de modelos del agente.'
-        result_limit: 'Más de 4.096 filas: impórtalo por partes.'
+        result_limit: 'Demasiadas filas para una importación: impórtalo por partes.'
         source_changed: El fichero ha cambiado desde la vista previa; vuelve a generarla.
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta
           que registrar.'
@@ -7662,7 +7662,7 @@ mcp:
       se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele
       a la persona que inicie una nueva sesión del agente en Cadrumo
     result_kept_briefly: 'el resultado de esta lectura se guarda solo un tiempo breve
-      después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con result
+      después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con `result`
       por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que
       no cambia nada'
     result_no_longer_held: 'Esta operación no se conserva: o no se conoce aquí, o
@@ -9643,8 +9643,8 @@ operation:
                   indican el tipo usado.'
               iva_category:
                 description: La categoría de IVA de la factura. Los valores aceptados
-                  se listan en el miembro payload_vocabulary de la respuesta de describe
-                  de esta operación.
+                  se listan en el miembro `payload_vocabulary` de la respuesta de
+                  `describe` de esta operación.
               retention_rate:
                 description: 'La retención del IRPF como fracción de la base, no como
                   porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
@@ -9681,9 +9681,9 @@ operation:
           name: Quitar un documento de una factura
         duplicate:
           description: 'Indica una factura guardada que el documento podría ser ya:
-            un posible duplicado, no una prueba. La base number es el mismo número;
-            la base party_day_total es la misma contraparte, día e importe total cuando
-            el documento o la factura guardada no indica número, y matched_invoice_number
+            un posible duplicado, no una prueba. La base `number` es el mismo número;
+            la base `party_day_total` es la misma contraparte, día e importe total
+            cuando el documento o la factura guardada no indica número, y `matched_invoice_number`
             es el número guardado. Dos números distintos de un mismo emisor son dos
             facturas y no coinciden.'
           name: Buscar una factura duplicada
@@ -9794,8 +9794,8 @@ operation:
                   u operator_declared).'
               iva_category:
                 description: La categoría de IVA de la factura. Los valores aceptados
-                  se listan en el miembro payload_vocabulary de la respuesta de describe
-                  de esta operación.
+                  se listan en el miembro `payload_vocabulary` de la respuesta de
+                  `describe` de esta operación.
               retention_rate:
                 description: 'La retención del IRPF como fracción de la base, no como
                   porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
@@ -13708,6 +13708,8 @@ transactions:
         confirma el que se ha leído'
       unreadable: '{where}: {field} no se puede leer'
       zero_amount: '{where}: el importe es cero, así que no es un movimiento'
+    row_limit_remedy: 'No importado: una importación admite como máximo {limit} filas.
+      Divide el fichero en partes de hasta {limit} filas e importa cada una.'
     row_location:
       page_line: página {page}, línea {line}
       row: fila {row}

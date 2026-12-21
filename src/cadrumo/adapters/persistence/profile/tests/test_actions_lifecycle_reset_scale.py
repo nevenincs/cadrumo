@@ -20,7 +20,10 @@ from cadrumo.application.ledger.reset_operation import ledger_reset_operation_re
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .ledger_action_persistence_support import BUCKET_ID, import_ledger_source, repositories
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -28,7 +31,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 def _statement(path: Path, rows: int) -> Path:
     lines = ["Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID"]
     lines.extend(
-        f"2026-04-15,Vendor {index},Reference {index},-{index + 1}.00,EUR,scale-{index:05d}" for index in range(rows)
+        f"{_HORIZON}-04-15,Vendor {index},Reference {index},-{index + 1}.00,EUR,scale-{index:05d}"
+        for index in range(rows)
     )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -59,7 +63,7 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
             bucket_event_repository=event_repository,
             work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
             calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
-            occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+            occurred_at=datetime(_HORIZON, 5, 5, 10, 0, tzinfo=UTC),
             operation=operation,
         )
 

@@ -19,9 +19,12 @@ from ......application.ledger.import_ports import (
     LedgerImportRowProblem,
     LedgerImportStatementProblem,
 )
+from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..csv import CsvProvider
 
-pytestmark = [pytest.mark.unit]
+_HORIZON = filing_year_envelope().horizon
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 
 # A card movement as a bank export prints it: every detail joined by " | ", ending in an empty segment.
 _PIPED_DESCRIPTION = " | ".join(
@@ -47,7 +50,7 @@ def test_a_description_printing_pipes_keeps_the_comma_delimiter_and_imports_unal
     with source.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(("Date", "Description", "Amount", "Currency"))
-        writer.writerow(("2026-03-28", _PIPED_DESCRIPTION, "-12.50", "EUR"))
+        writer.writerow((f"{_HORIZON}-03-28", _PIPED_DESCRIPTION, "-12.50", "EUR"))
 
     provider = CsvProvider()
     validation = provider.validate_source(source)
@@ -62,10 +65,10 @@ def test_a_zero_amount_row_is_set_aside_and_named_and_the_statement_reads(tmp_pa
     source = tmp_path / "extracto.csv"
     source.write_text(
         "Fecha;Concepto;Importe;Moneda\n"
-        "08/04/2026;Pago alquiler;-800,00;EUR\n"
+        f"08/04/{_HORIZON};Pago alquiler;-800,00;EUR\n"
         # A balance line with no concepto that moves no money.
-        "09/04/2026;;0,00;EUR\n"
-        "10/04/2026;Cobro factura;100,00;EUR\n",
+        f"09/04/{_HORIZON};;0,00;EUR\n"
+        f"10/04/{_HORIZON};Cobro factura;100,00;EUR\n",
         encoding="utf-8",
     )
 

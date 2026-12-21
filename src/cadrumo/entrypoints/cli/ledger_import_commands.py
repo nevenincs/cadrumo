@@ -10,9 +10,10 @@ import typer
 from cadrumo_client.commands.errors import CliRecordedOperationError
 
 from ...application.ledger.actions_import import LedgerProviderID
-from ...application.ledger.import_finding_words import paged_refusal, refusal_finding_words
+from ...application.ledger.import_finding_words import paged_refusal, refusal_finding_words, row_limit_remedy
 from ...application.ledger.import_operation import (
     MAX_LEDGER_IMPORT_FILES,
+    MAX_LEDGER_IMPORT_ROWS,
     LedgerImportFileRefusal,
     LedgerImportResultProjection,
     LedgerImportSourceProjection,
@@ -70,6 +71,8 @@ def _refusal_message(refusal: LedgerImportFileRefusal) -> str:
         return tr("cli.ledger.import.file_refused_format_not_installed", file=refusal.file_name)
     if refusal.reason_code == "statement_account_missing":
         return tr("cli.ledger.import.file_refused_statement_account_missing", file=refusal.file_name)
+    if refusal.reason_code == "result_limit":
+        return row_limit_remedy(MAX_LEDGER_IMPORT_ROWS)
     if refusal.reason_code == "invalid_rows" and paged_refusal(refusal.row_findings, refusal.statement_problems):
         return tr("cli.ledger.import.file_refused_invalid_lines", file=refusal.file_name)
     if refusal.reason_code == "invalid_rows":
@@ -351,7 +354,7 @@ def ledger_import_stream(
         reason = result.refusal.reason_code
         if reason == "source_changed":
             message = tr("cli.ledger.import.stream_source_changed")
-        elif reason in {"transaction_validation", "result_limit"}:
+        elif reason == "transaction_validation":
             message = tr("cli.ledger.import.stream_statement_refused")
         else:
             message = _refusal_message(result.refusal)

@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from ...core.period import Period, PeriodError
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..period import (
     PeriodValidationError,
@@ -15,6 +16,8 @@ from ..period import (
     period_end_date,
     period_start_date,
 )
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
@@ -30,14 +33,14 @@ _CONTIGUOUS_REGISTRY_PERIODS = (
 
 def test_bare_tokens_resolve_with_explicit_year() -> None:
     for filing_year, code in (
-        (2026, "1T"),
-        (2026, "4T"),
-        (2026, "03"),
-        (2026, "12"),
-        (2026, "0A"),
-        (2026, "1P"),
-        (2026, "2P"),
-        (2026, "3P"),
+        (_HORIZON, "1T"),
+        (_HORIZON, "4T"),
+        (_HORIZON, "03"),
+        (_HORIZON, "12"),
+        (_HORIZON, "0A"),
+        (_HORIZON, "1P"),
+        (_HORIZON, "2P"),
+        (_HORIZON, "3P"),
     ):
         period = Period.from_year_and_code(filing_year, code)
         assert period.filing_year == filing_year, code
@@ -45,15 +48,15 @@ def test_bare_tokens_resolve_with_explicit_year() -> None:
 
 
 def test_period_refusals_stay_at_their_boundaries(operation: PinnedAuthorityOperation) -> None:
-    for combined in ("2026Q1", "2026-1T", "2026-03", "2026A", "2026", "2026P1"):
+    for combined in (f"{_HORIZON}Q1", f"{_HORIZON}-1T", f"{_HORIZON}-03", "2026A", str(_HORIZON), "2026P1"):
         with pytest.raises(PeriodError, match=r"invalid period code"):
-            Period.from_year_and_code(2026, combined)
+            Period.from_year_and_code(_HORIZON, combined)
 
     with pytest.raises(RegistryPeriodError, match=r"invalid registry period") as start_info:
-        period_start_date(2026, "ZZ", authority=operation)
+        period_start_date(_HORIZON, "ZZ", authority=operation)
     assert type(start_info.value) is PeriodValidationError
     with pytest.raises(RegistryPeriodError, match=r"invalid registry period") as end_info:
-        period_end_date(2026, "ZZ", authority=operation)
+        period_end_date(_HORIZON, "ZZ", authority=operation)
     assert type(end_info.value) is PeriodValidationError
 
 
@@ -65,17 +68,17 @@ def test_registry_period_boundaries(operation: PinnedAuthorityOperation) -> None
     """
 
     for registry_period, start, end in (
-        ("1T", date(2026, 1, 1), date(2026, 3, 31)),
-        ("2T", date(2026, 4, 1), date(2026, 6, 30)),
-        ("3T", date(2026, 7, 1), date(2026, 9, 30)),
-        ("4T", date(2026, 10, 1), date(2026, 12, 31)),
-        ("0A", date(2026, 1, 1), date(2026, 12, 31)),
-        ("1P", date(2026, 4, 1), date(2026, 4, 30)),
-        ("2P", date(2026, 10, 1), date(2026, 10, 31)),
-        ("3P", date(2026, 12, 1), date(2026, 12, 31)),
+        ("1T", date(_HORIZON, 1, 1), date(_HORIZON, 3, 31)),
+        ("2T", date(_HORIZON, 4, 1), date(_HORIZON, 6, 30)),
+        ("3T", date(_HORIZON, 7, 1), date(_HORIZON, 9, 30)),
+        ("4T", date(_HORIZON, 10, 1), date(_HORIZON, 12, 31)),
+        ("0A", date(_HORIZON, 1, 1), date(_HORIZON, 12, 31)),
+        ("1P", date(_HORIZON, 4, 1), date(_HORIZON, 4, 30)),
+        ("2P", date(_HORIZON, 10, 1), date(_HORIZON, 10, 31)),
+        ("3P", date(_HORIZON, 12, 1), date(_HORIZON, 12, 31)),
     ):
-        assert period_start_date(2026, registry_period, authority=operation) == start, registry_period
-        assert period_end_date(2026, registry_period, authority=operation) == end, registry_period
+        assert period_start_date(_HORIZON, registry_period, authority=operation) == start, registry_period
+        assert period_end_date(_HORIZON, registry_period, authority=operation) == end, registry_period
 
 
 @pytest.mark.parametrize("registry_period", _CONTIGUOUS_REGISTRY_PERIODS)
@@ -83,19 +86,19 @@ def test_contiguous_helper_boundaries_match_canonical_period(
     registry_period: str, operation: PinnedAuthorityOperation
 ) -> None:
     """All contiguous calculation-date paths must end on the typed period end."""
-    period = Period.from_year_and_code(2026, registry_period)
+    period = Period.from_year_and_code(_HORIZON, registry_period)
 
-    assert period_start_date(2026, registry_period, authority=operation) == period.start_date
-    assert period_end_date(2026, registry_period, authority=operation) == period.end_date
+    assert period_start_date(_HORIZON, registry_period, authority=operation) == period.start_date
+    assert period_end_date(_HORIZON, registry_period, authority=operation) == period.end_date
     assert calculation_filing_date(period, authority=operation) == period.end_date
 
 
 @pytest.mark.parametrize(
     ("registry_period", "expected"),
     (
-        ("4P", date(2026, 12, 31)),
-        ("EVENT-1", date(2026, 12, 31)),
-        ("EVENT-42", date(2026, 12, 31)),
+        ("4P", date(_HORIZON, 12, 31)),
+        ("EVENT-1", date(_HORIZON, 12, 31)),
+        ("EVENT-42", date(_HORIZON, 12, 31)),
     ),
 )
 def test_calculation_filing_date_keeps_explicit_non_span_fallback_and_strict_refusal(
@@ -104,10 +107,10 @@ def test_calculation_filing_date_keeps_explicit_non_span_fallback_and_strict_ref
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Calculation-only periods use the declared fallback without gaining a range."""
-    period = Period.from_year_and_code(2026, registry_period)
+    period = Period.from_year_and_code(_HORIZON, registry_period)
 
     assert calculation_filing_date(period, authority=operation) == expected
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):
-        period_start_date(2026, registry_period, authority=operation)
+        period_start_date(_HORIZON, registry_period, authority=operation)
     with pytest.raises(PeriodValidationError, match=r"invalid registry period"):
-        period_end_date(2026, registry_period, authority=operation)
+        period_end_date(_HORIZON, registry_period, authority=operation)

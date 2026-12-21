@@ -432,7 +432,7 @@
 "application.invoices.figures_preview.finding.figure_out_of_range": "Egy szám túl nagy ahhoz, hogy centre pontosan ki lehessen számolni.",
 "application.invoices.figures_preview.finding.grand_total_identity": "A végösszeg nem egyezik az alap, az áfa és az egyenértékűségi pótdíj összegével.",
 "application.invoices.figures_preview.finding.iva_total_not_line_sum": "Az áfa összesen nem egyezik a sorok áfa-összegeinek összegével.",
-"application.invoices.figures_preview.finding.line_amount_negative": "Az ár, a részösszeg és az áfa összege nem lehet negatív. A jóváírást invoice_class RECTIFICATIVA számlaként rögzítsd, pozitív összegekkel és rectification_direction minoracion értékkel.",
+"application.invoices.figures_preview.finding.line_amount_negative": "Az ár, a részösszeg és az áfa összege nem lehet negatív. A jóváírást `invoice_class` `RECTIFICATIVA` számlaként rögzítsd, pozitív összegekkel és `rectification_direction` `minoracion` értékkel.",
 "application.invoices.figures_preview.finding.line_iva_mismatch": "A megadott áfa-összeg (%{stated}) a kerekítés által megengedett %{tolerance} értéknél jobban eltér a részösszeg és a kulcs szorzatától (%{expected}).",
 "application.invoices.figures_preview.finding.line_iva_not_zero_for_nonnumeric": "A mentes vagy az áfa hatályán kívüli sor nem tartalmaz áfát, de ezen %{stated} szerepel.",
 "application.invoices.figures_preview.finding.line_quantity_not_positive": "A mennyiségnek nullánál nagyobbnak kell lennie.",
@@ -673,12 +673,12 @@
 "application.ledger.entry_options.withholding_certificate_figure.retencion": "Levonás",
 "application.ledger.entry_options.withholding_certificate_figure.valoracion_especie": "Természetbeni érték",
 "application.ledger.errors.evidence_attachment_requires_ids": "A bizonylatnak a nyilvántartásaidhoz való csatolásához vásárlási bizonyítékra vagy csatolmány-azonosítókra van szükség.",
-"application.ledger.errors.evidence_detachment_names_purchase_evidence": "A(z) %{evidence_id} ennek a tételnek a beszerzési számla bizonylata, nem melléklet, ezért az `aeat app ledger detach` nem választja le. Oldd le az `aeat app ledger evidence release <tétel> --disposition detach` paranccsal, megadva a bizonylatot és az `aeat app ledger view` által mutatott modified_at értéket; utána a helyeset az `aeat app ledger attach <tétel> --purchase-invoice-evidence-id <bizonylat>` paranccsal csatolhatod.",
+"application.ledger.errors.evidence_detachment_names_purchase_evidence": "A(z) %{evidence_id} ennek a tételnek a beszerzési számla bizonylata, nem melléklet, ezért a mellékletek leválasztása nem választja le. Oldd fel a beszerzési bizonylatot a leválasztási rendelkezéssel, megadva a bizonylatot és a tétel által mutatott utolsó módosítási időpontot; utána a megfelelő beszerzési számla bizonylatát csatolhatod a tételhez.",
 "application.ledger.errors.evidence_detachment_requires_ids": "A bizonylat leválasztásához legalább egy csatolmányazonosító szükséges.",
 "application.ledger.errors.evidence_detachment_unknown_attachment": "A nyilvántartásaidban szereplő tranzakció nem hordozza a következő csatolmányokat: %{attachment_ids}.",
 "application.ledger.errors.fx_value_inconsistent": "A(z) %{value_in_eur} euróban megadott érték nem egyezik a(z) %{currency} összeg %{fx_rate} árfolyamon átváltott értékével, ami %{expected_value_in_eur}. Javítsd az euróértéket vagy az árfolyamot, és próbáld újra.",
 "application.ledger.errors.idempotency_key_conflict": "Az idempotencia-kulcs már egy eltérő adatokkal tárolt tranzakciót azonosít. Használj új idempotencia-kulcsot másik mozgáshoz, vagy hagyd el a kulcsot szándékos duplikátum hozzáadásához.",
-"application.ledger.errors.purchase_evidence_already_set": "Ennek a tételnek már van beszerzési számla bizonylata, és az `attach` nem cseréli le. Előbb oldd le az `aeat app ledger evidence release <tétel> --disposition detach` paranccsal, majd csatold a helyeset.",
+"application.ledger.errors.purchase_evidence_already_set": "Ennek a tételnek már van beszerzési számla bizonylata, és a csatolás nem cseréli le. Előbb oldd fel a jelenlegi beszerzési bizonylatot a leválasztási rendelkezéssel, majd csatold a megfelelőt.",
 "application.ledger.errors.split_requires_image_evidence": "A képolvasó modell a(z) %{transaction_id} tranzakcióhoz csak beolvasott vagy kép alapú bizonyítékból tud felosztást javasolni, és ehhez a tranzakcióhoz nincs ilyen, amit el tudna olvasni. Csatolj beolvasott vagy kép alapú számlát, és futtasd újra a --read-evidence kapcsolóval, vagy add meg te magad a felosztást a --child-amount és --child-description kapcsolókkal.",
 "application.ledger.errors.transaction_id_prefix_ambiguous": "a(z) %{prefix} tranzakcióazonosító-előtag %{count} tranzakcióra illeszkedik: %{matches}",
 "application.ledger.errors.transaction_id_prefix_empty": "a tranzakcióazonosító-előtag üres",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "93a55e1a1cee5ccee82061fab5876d40d5a611d72729191a29093336f70a7037"
+"source_sha256": "22d4873847d26149efacf0f81cf73c99e3dfe6a1862bcc1099440b720d1e08a4"
 }

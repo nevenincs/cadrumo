@@ -14,6 +14,7 @@ from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataR
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_selected_for
 from .....domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from .....domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -40,6 +41,8 @@ from ..modelos_calculation import CalculationRevisionCatalogueRepository
 from ..modelos_filing import ModeloRecordCatalogueRepository
 from ..modelos_work_units import WorkUnitCatalogueRepository
 from ..prorrata_register import ProrrataRegisterRepository
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -82,29 +85,29 @@ def test_modelos_calculation_repository_roundtrips_with_explicit_authority(
 ) -> None:
     """CalculationRevisionCatalogueRepository validates and serializes under explicit authority."""
     valid_code = next(iter(sorted(m210_tipo_renta_code_projection(authority=operation))))
-    timestamp = datetime(2025, 12, 31, tzinfo=UTC)
+    timestamp = datetime(_HORIZON - 1, 12, 31, tzinfo=UTC)
     ref = RegistrySnapshotRef(
         modelo="156",
-        revision_id="2003-y-siguientes",
-        modelo_year=2025,
+        revision_id=revision_selected_for("156", _HORIZON - 1, "0A").id,
+        modelo_year=_HORIZON - 1,
         period="0A",
     )
-    period = Period.from_year_and_code(2025, "0A")
+    period = Period.from_year_and_code(_HORIZON - 1, "0A")
     work_unit_id = derive_work_unit_id(
         bucket_id=_BUCKET_ID,
         modelo="156",
-        filing_year=2025,
+        filing_year=_HORIZON - 1,
         period=period,
-        revision_id="2003-y-siguientes",
+        revision_id=revision_selected_for("156", _HORIZON - 1, "0A").id,
     )
     work_unit = WorkUnit(
         work_unit_id=work_unit_id,
         bucket_id=_BUCKET_ID,
         modelo="156",
-        filing_year=2025,
+        filing_year=_HORIZON - 1,
         period=period,
-        revision_id="2003-y-siguientes",
-        name="156-2025-0A",
+        revision_id=revision_selected_for("156", _HORIZON - 1, "0A").id,
+        name=f"156-{_HORIZON - 1}-0A",
         created_at=timestamp,
         updated_at=timestamp,
     )
@@ -175,7 +178,7 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
 ) -> None:
     """ProrrataRegisterRepository encodes and decodes under explicit authority outside ambient scope."""
     entry = ProrrataRegisterEntry(
-        ejercicio=2025,
+        ejercicio=_HORIZON - 1,
         regime=ProrrataRegisterRegime.from_registry("general"),
         especial_transition=None,
         provisional_percentage=Decimal("75"),
@@ -195,7 +198,7 @@ def test_prorrata_register_repository_roundtrips_with_explicit_authority(
         assert loaded == register
 
         invalid_entry = ProrrataRegisterEntry(
-            ejercicio=2025,
+            ejercicio=_HORIZON - 1,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=None,
             provisional_percentage=Decimal("75"),

@@ -147,6 +147,7 @@ def test_an_accounts_region_registers_each_account_through_the_secret_channel_an
     assert [builder.argv[7] for builder in added] == [account.label for account in accounts]
     for builder, account in zip(added, accounts, strict=True):
         assert account.iban not in builder.command_line
+        assert builder.argv[builder.argv.index("--currency") + 1] == account.currency
         assert builder.stdin is not None
         iban = OwnAccountAddSecrets.model_validate_json(builder.stdin).iban
         assert iban is not None

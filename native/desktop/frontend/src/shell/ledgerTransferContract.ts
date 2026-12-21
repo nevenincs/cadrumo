@@ -230,6 +230,7 @@ export type LedgerImportResultProjection = {
   registered_own_account_id: string | null;
   preview_files: LedgerImportPreviewFile[];
   skipped_rows: LedgerImportSkippedRow[];
+  skipped_row_count: number;
   own_account_choices: LedgerImportOwnAccountChoice[];
 };
 

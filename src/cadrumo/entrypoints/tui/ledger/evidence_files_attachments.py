@@ -76,9 +76,10 @@ def _toggle(text: str, identity: str) -> str:
 
 
 def attachment_outcome(result: LedgerAttachmentOperationResult) -> EvidenceFilesOutcomeV1:
-    """Word an attach or detach result: a refusal's own messages, or the entry's attachments now."""
-    if result.outcome == "validation_error" or result.result is None:
-        return EvidenceFilesOutcomeV1(lines=result.validation_messages, refused=True)
+    """Word an applied attach or detach: the entry's attachments now.
+
+    A refused one raises its registered refusal from the door, which the write step words.
+    """
     projection = result.result
     attached = projection.transaction.attachment_ids
     lines = [
@@ -329,8 +330,7 @@ class LedgerEvidenceFilesAttachmentsScreen(EvidenceFilesToolScreen):
 
         async def submit() -> EvidenceFilesWordingV1:
             result = await doors.attach(request)
-            if result.result is not None:
-                attached[target] = result.result.transaction.attachment_ids
+            attached[target] = result.result.transaction.attachment_ids
             return lambda: attachment_outcome(result)
 
         self._open_write(
@@ -370,8 +370,7 @@ class LedgerEvidenceFilesAttachmentsScreen(EvidenceFilesToolScreen):
 
         async def submit() -> EvidenceFilesWordingV1:
             result = await doors.detach(request)
-            if result.result is not None:
-                attached[target] = result.result.transaction.attachment_ids
+            attached[target] = result.result.transaction.attachment_ids
             return lambda: attachment_outcome(result)
 
         self._open_write(

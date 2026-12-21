@@ -12,6 +12,7 @@ Core types: :class:`~cadrumo.adapters.persistence.profile.transactions.Transacti
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ..application.operations.contract_manifest import (
@@ -118,7 +119,10 @@ def compose_modelo_query_read_operation(inputs: OperationCompositionInputs) -> O
     from .modelo_query_read_operation_composition import build_modelo_query_read_ports
 
     bindings_list = build_modelo_bindings_list_definition()
-    read_ports = supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
+    read_ports = supplied(
+        inputs.modelo_query_read_ports_factory,
+        partial(build_modelo_query_read_ports, capture_memory=inputs.capture_memory),
+    )
     bindings_resolve = build_modelo_bindings_resolve_definition(read_ports)
     requires = build_modelo_requires_definition()
     readiness = build_modelo_readiness_definition(read_ports)
@@ -143,7 +147,10 @@ def compose_modelo_typed_query_operation(inputs: OperationCompositionInputs) -> 
     )
     from .modelo_query_read_operation_composition import build_modelo_query_read_ports
 
-    read_ports = supplied(inputs.modelo_query_read_ports_factory, build_modelo_query_read_ports)
+    read_ports = supplied(
+        inputs.modelo_query_read_ports_factory,
+        partial(build_modelo_query_read_ports, capture_memory=inputs.capture_memory),
+    )
     resolve_typed = build_modelo_bindings_resolve_typed_definition(read_ports)
     readiness_summary = build_modelo_readiness_summary_definition(read_ports)
     return built(

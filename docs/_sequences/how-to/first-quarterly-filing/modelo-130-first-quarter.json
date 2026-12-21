@@ -226,6 +226,7 @@
             "code": "1T",
             "filing_year": 2026
           },
+          "replaces_work_unit_id": null,
           "revision_id": "2019-y-siguientes",
           "short_current_calculation_revision_id": null,
           "short_filed_calculation_revision_id": null,
@@ -266,7 +267,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6"
+          "value": "12a81143dac89df8aab0fea80e7fc69317e8c5a6fb777869e56b35c89b1fbd71"
         }
       ],
       "envelope": {
@@ -294,7 +295,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6",
+          "calculation_revision_id": "12a81143dac89df8aab0fea80e7fc69317e8c5a6fb777869e56b35c89b1fbd71",
           "casilla_values": {
             "01": "1000",
             "02": "525.00",
@@ -444,7 +445,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 12a81143dac89df8aab0fea80e7fc69317e8c5a6fb777869e56b35c89b1fbd71 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -494,7 +495,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",
@@ -530,7 +531,7 @@
         "modelo",
         "work",
         "verify",
-        "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6"
+        "12a81143dac89df8aab0fea80e7fc69317e8c5a6fb777869e56b35c89b1fbd71"
       ],
       "captures": [],
       "envelope": {
@@ -578,7 +579,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6",
+          "calculation_revision_id": "12a81143dac89df8aab0fea80e7fc69317e8c5a6fb777869e56b35c89b1fbd71",
           "completeness_status": "complete",
           "findings": [
             {
@@ -624,7 +625,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "536f12f5493c71ee5c1593e293ee03d66281586e37d34f223ba492f70c4a2487",
+          "verification_report_id": "e45bccf8a8a93ea47df07d158bfeed4db7f0d76a03e621700130595621336b57",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

@@ -71,7 +71,7 @@ def _release(transaction: str, disposition: str) -> None:
 
 
 @pytest.mark.parametrize("language", ["es", "en", "ca", "hu"])
-def test_detach_names_the_command_that_unlinks_purchase_evidence(tmp_path: Path, language: str) -> None:
+def test_detach_names_the_release_that_unlinks_purchase_evidence(tmp_path: Path, language: str) -> None:
     with runtime_cli_profile(tmp_path=tmp_path, label="evidence detach") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         receipt = _evidence(tmp_path, "recibo", ("Recibo de pago inventado", "Total 121,00"))
@@ -88,13 +88,55 @@ def test_detach_names_the_command_that_unlinks_purchase_evidence(tmp_path: Path,
         error = json.loads(refused.output)["error"]
         assert error["code"] == "REFUSED_LEDGER_ATTACHMENT_VALIDATION", error
         assert receipt in error["message"], error
-        assert "aeat app ledger evidence release" in error["message"], error
+        assert "aeat" not in error["message"], error
         assert error["message"] == tr(
             "application.ledger.errors.evidence_detachment_names_purchase_evidence",
             locale=language,
             evidence_id=receipt,
         )
         assert _viewed(transaction)["purchase_invoice_evidence_id"] == receipt
+
+
+def _movement(description: str) -> str:
+    added = cli_result(
+        [
+            *("app", "ledger", "add", "--date", _PAID_ON.isoformat(), "--amount", "121.00"),
+            *("--direction", "OUTGOING", "--description", description, "--classification", "BUSINESS"),
+        ],
+    )
+    return str(added["transaction"]["transaction_id"])
+
+
+@pytest.mark.parametrize("language", ["es", "en", "ca", "hu"])
+def test_attaching_a_document_attached_to_another_movement_is_its_own_refusal(tmp_path: Path, language: str) -> None:
+    with runtime_cli_profile(tmp_path=tmp_path, label="attach elsewhere") as profile:
+        seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
+        documents = tmp_path / "documents"
+        documents.mkdir()
+        document = documents / "anexo.pdf"
+        document.write_bytes(text_pdf_bytes(("Anexo inventado", "Total 121,00")))
+        added = cli_result(["app", "ledger", "evidence", "add", str(document), "--supplier", "Proveedor SL"])
+        attachment = str(added["attachment_id"])
+        first = _movement("Compra inventada A")
+        second = _movement("Compra inventada B")
+        cli_result(["app", "ledger", "attach", first, "--attachment-id", attachment])
+
+        refused = invoke_cached_cli(
+            [
+                *("--format", "json", "--language", language, "app", "ledger", "attach", second),
+                *("--attachment-id", attachment),
+            ]
+        )
+
+        assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
+        error = json.loads(refused.output)["error"]
+        assert error["code"] == "REFUSED_LEDGER_ATTACHMENT_LINKED_ELSEWHERE", error
+        assert error["message"] == tr(
+            "errors.transaction.attachment_linked_elsewhere", locale=language, attachment_id=attachment
+        )
+        assert "aeat" not in error["message"], error
+        assert attachment in _viewed(first)["attachment_ids"]
+        assert attachment not in _viewed(second)["attachment_ids"]
 
 
 def test_a_receipt_attached_as_evidence_is_replaced_by_the_real_invoice(tmp_path: Path) -> None:

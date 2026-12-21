@@ -7,12 +7,15 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..classify_requests import LedgerClassifyM210Options, LedgerClassifyPatch, LedgerClassifyRequest
 from ..evidence_add_operation import LedgerEvidenceAddRequest, LedgerEvidenceAddStreamRequest
 from ..evidence_mutation_operation import LedgerEvidenceUpdatePatch
 from ..ledger_add_contracts import LedgerAddRequest
 from ..split_operation import LedgerSplitChildRequest
 from .ledger_input_rule_support import PROFILE
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -23,7 +26,7 @@ def _add(**values: str) -> LedgerAddRequest:
     return LedgerAddRequest.model_validate(
         {
             "profile_id": PROFILE,
-            "booked_date": "2026-04-15",
+            "booked_date": f"{_HORIZON}-04-15",
             "amount": "10.00",
             "direction": "OUTGOING",
             "description": "Office materials",

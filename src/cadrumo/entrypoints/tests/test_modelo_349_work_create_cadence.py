@@ -34,6 +34,7 @@ from ...application.user_profile.tests.persona_profile_facts import persona_fact
 from ...core.operations import OperationTerminalCondition, profile_operation_subject
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.user_profile.values import (
     ProfileSetupState,
     UserProfileFact,
@@ -43,13 +44,15 @@ from ...domain.user_profile.values import (
 from .modelo_operation_test_support import MODELO_OPERATION_TEST_ACTOR
 from .registered_executor_case_support import OperationRuntimeCloseWitness, conformance_operation_runtime
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _CREATE = "modelo.work.create"
 _MODELO = "349"
 _PERSONA = "intracomunitario-desarrollador"
 _PROFILE_ID = "34900000-0000-4000-8000-000000000001"
-_CLOCK = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
+_CLOCK = datetime(_HORIZON, 4, 2, 9, 0, tzinfo=UTC)
 _THRESHOLD = "iva.intracommunity_operations_exceed_50000_eur"
 _ADVISORY = "cli.overview.warning.intracomunitario_umbral_unset"
 

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-20 18:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -16,7 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: ../../how-to/profile-setup.md:1
 msgid "Set up your taxpayer profile"
@@ -675,20 +675,21 @@ msgstr ""
 
 #: ../../how-to/profile-setup.md:281
 msgid ""
-"`--art109-activity-income-withholding-ge-70pct`: in the previous calendar "
-"year, at least 70 percent of your professional, agricultural, livestock, or "
-"forestry activity income was subject to withholding (Art. 109 RIRPF). Give "
-"the tax year whose Modelo 130 payments the answer decides with "
-"`--art109-activity-income-withholding-year`, and answer again for each tax "
-"year. In the year the activity starts, the income of that year is measured."
+"`--art109-activity-income-withholding-ge-70pct`: in the previous calendar"
+" year, at least 70 percent of your professional, agricultural, livestock,"
+" or forestry activity income was subject to withholding (Art. 109 RIRPF)."
+" Give the tax year whose Modelo 130 payments the answer decides with "
+"`--art109-activity-income-withholding-year`, and answer again for each "
+"tax year. In the year the activity starts, the income of that year is "
+"measured."
 msgstr ""
 "`--art109-activity-income-withholding-ge-70pct`: en el año natural "
 "anterior, al menos el 70 por ciento de tus ingresos de actividades "
-"profesionales, agrícolas, ganaderas o forestales estuvo sujeto a retención "
-"(art. 109 del RIRPF). Indica con "
-"`--art109-activity-income-withholding-year` el ejercicio cuyos pagos del "
-"Modelo 130 decide la respuesta, y responde de nuevo para cada ejercicio. En "
-"el año en que empieza la actividad se miden los ingresos de ese año."
+"profesionales, agrícolas, ganaderas o forestales estuvo sujeto a "
+"retención (art. 109 del RIRPF). Indica con `--art109-activity-income-"
+"withholding-year` el ejercicio cuyos pagos del Modelo 130 decide la "
+"respuesta, y responde de nuevo para cada ejercicio. En el año en que "
+"empieza la actividad se miden los ingresos de ese año."
 
 #: ../../how-to/profile-setup.md:283
 msgid ""
@@ -752,27 +753,27 @@ msgstr ""
 "coherencia de tu perfil y luego confirma un modelo concreto con `aeat app"
 " modelo readiness`:"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "When this is true of the taxpayer"
 msgstr "Cuando esto es cierto del contribuyente"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "These forms apply"
 msgstr "Estos modelos corresponden"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Is a natural person"
 msgstr "Es una persona física"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 100 (annual Renta)"
 msgstr "Modelo 100 (Renta anual)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Is a company"
 msgstr "Es una empresa"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid ""
 "Modelo 200 (annual IS, corporate income tax), Modelo 202 (payments on "
 "account)"
@@ -780,75 +781,75 @@ msgstr ""
 "Modelo 200 (IS anual, impuesto sobre sociedades), Modelo 202 (pagos a "
 "cuenta)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Runs an activity under direct estimation"
 msgstr "Ejerce una actividad en estimación directa"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 130 (quarterly IRPF)"
 msgstr "Modelo 130 (IRPF trimestral)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Runs an activity under objective estimation (módulos)"
 msgstr "Ejerce una actividad en estimación objetiva (módulos)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 131"
 msgstr "Modelo 131"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Art. 109 activity-income coverage exception applies"
 msgstr "Se aplica la excepción de cobertura de renta de actividad del art. 109"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Removes the Modelo 130 obligation"
 msgstr "Elimina la obligación del Modelo 130"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Charges VAT under the general regime"
 msgstr "Repercute IVA bajo el régimen general"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 303 (quarterly), Modelo 390 (annual)"
 msgstr "Modelo 303 (trimestral), Modelo 390 (anual)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Pays employees or professionals with withholding"
 msgstr "Paga a empleados o profesionales con retención"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 111 (quarterly), Modelo 190 (annual)"
 msgstr "Modelo 111 (trimestral), Modelo 190 (anual)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Pays business-premises rent with withholding"
 msgstr "Paga el alquiler de locales de negocio con retención"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 115 (quarterly), Modelo 180 (annual)"
 msgstr "Modelo 115 (trimestral), Modelo 180 (anual)"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Trades with EU businesses"
 msgstr "Opera con empresas de la UE"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 349"
 msgstr "Modelo 349"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Has third-party transactions over the 347 threshold"
 msgstr "Tiene operaciones con terceros por encima del umbral del 347"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 347"
 msgstr "Modelo 347"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Holds foreign assets over the legal threshold"
 msgstr "Posee bienes en el extranjero por encima del umbral legal"
 
-#: ../../how-to/profile-setup.md:294
+#: ../../how-to/profile-setup.md:310
 msgid "Modelo 720"
 msgstr "Modelo 720"
 
@@ -1070,29 +1071,36 @@ msgid "The three capabilities are:"
 msgstr "Las tres capacidades son:"
 
 #: ../../how-to/profile-setup.md:430
-msgid "`cloud_evidence_upload`: allow sending sensitive supporting documents to a cloud LLM provider. Off by default. Has no effect while off-host reading is barred for the deployment."
-msgstr "`cloud_evidence_upload`: permite enviar justificantes sensibles a un proveedor de LLM en la nube. Desactivada por defecto. Sin efecto mientras la instalación vede la lectura fuera de este ordenador."
+msgid ""
+"`cloud_evidence_upload`: allow the agent to send a document you attach in"
+" a conversation to a cloud model. Off by default. Has no effect while "
+"off-host reading is barred for the deployment."
+msgstr ""
+"`cloud_evidence_upload`: permite que el agente envíe a un modelo en la "
+"nube un documento que adjuntas en una conversación. Desactivada por "
+"defecto. Sin efecto mientras la instalación vede la lectura fuera de este"
+" ordenador."
 
-#: ../../how-to/profile-setup.md:432
+#: ../../how-to/profile-setup.md:433
 msgid ""
 "`llm_vision`: read scanned and image invoices with the vision model you "
 "chose in the Cadrumo agent. On by default. It does not decide where the "
-"read runs: a model that reads off this computer also needs "
-"`cloud_evidence_upload` and your consent for each read."
+"read runs: the model you chose does, and a deployment that bars off-host "
+"reading refuses a model that reads off this computer."
 msgstr ""
 "`llm_vision`: lee las facturas escaneadas y en imagen con el modelo de "
 "visión que elegiste en el agente de Cadrumo. Activada por defecto. No "
-"decide dónde se ejecuta la lectura: un modelo que lee fuera de este "
-"equipo necesita además `cloud_evidence_upload` y tu consentimiento en "
-"cada lectura."
+"decide dónde se ejecuta la lectura: lo decide el modelo que elegiste, y "
+"una instalación que veda la lectura fuera de este ordenador rechaza un "
+"modelo que lee fuera de este equipo."
 
-#: ../../how-to/profile-setup.md:436
+#: ../../how-to/profile-setup.md:437
 msgid "`google_export`: export calculations to Google Sheets. On by default."
 msgstr ""
 "`google_export`: exporta los cálculos a Google Sheets. Activada por "
 "defecto."
 
-#: ../../how-to/profile-setup.md:438
+#: ../../how-to/profile-setup.md:439
 msgid ""
 "Turn any capability on or off with `aeat config profile capabilities "
 "set`. The example turns `llm_vision` off. Pass `cloud_evidence_upload on`"
@@ -1106,7 +1114,7 @@ msgstr ""
 "capacidad cuyo extra de paquete falte necesita que instales ese extra; "
 "consulta [Instalar Cadrumo](../workstation-setup.md) para ver los extras."
 
-#: ../../how-to/profile-setup.md:443
+#: ../../how-to/profile-setup.md:444
 msgid ""
 "Sign out without deleting the profile using `aeat config logout` after "
 "the login-gated maintenance and capability checks above. Logout revokes "
@@ -1122,11 +1130,11 @@ msgstr ""
 "una nueva autenticación. Las credenciales de API inscritas conservan su "
 "autoridad independiente:"
 
-#: ../../how-to/profile-setup.md:453
+#: ../../how-to/profile-setup.md:454
 msgid "See what changed"
 msgstr "Ve qué cambió"
 
-#: ../../how-to/profile-setup.md:455
+#: ../../how-to/profile-setup.md:456
 msgid ""
 "Every change to a profile - creation, edits, imports, classifications, "
 "calculations, and filings - is recorded as an event in that profile's "
@@ -1141,7 +1149,7 @@ msgstr ""
 "así que inicia sesión primero en el perfil. El ejemplo enumera los "
 "filtros que acepta `aeat config profile history`:"
 
-#: ../../how-to/profile-setup.md:465
+#: ../../how-to/profile-setup.md:466
 msgid ""
 "Repeat `--event-type` to include several types. Narrow the window with "
 "`--since` and `--until`, or match one record with `--object-id` or "
@@ -1154,11 +1162,11 @@ msgstr ""
 "admitidos, así que un valor vacío es una forma rápida de descubrir el "
 "vocabulario."
 
-#: ../../how-to/profile-setup.md:470
+#: ../../how-to/profile-setup.md:471
 msgid "Delete a profile permanently"
 msgstr "Eliminar un perfil de forma permanente"
 
-#: ../../how-to/profile-setup.md:472
+#: ../../how-to/profile-setup.md:473
 msgid ""
 "Open **Manage profiles** from the profile menu or sign-in screen. You can"
 " create a profile or delete one stored under your current OS account. You"
@@ -1171,7 +1179,7 @@ msgstr ""
 "perfil para eliminarlo. Los perfiles de otras cuentas del sistema "
 "operativo no aparecen en la lista."
 
-#: ../../how-to/profile-setup.md:476
+#: ../../how-to/profile-setup.md:477
 msgid ""
 "Choose **Delete profile**, type its displayed name exactly, and "
 "acknowledge the data loss. This permanently removes its local invoices, "
@@ -1188,7 +1196,7 @@ msgstr ""
 "eliminar el último perfil. Los registros sujetos a protección de "
 "conservación no se pueden eliminar."
 
-#: ../../how-to/profile-setup.md:482
+#: ../../how-to/profile-setup.md:483
 msgid ""
 "On the command line, first review the named profile without `--yes`; "
 "nothing is deleted. Add `--yes` only when you intend to remove that "
@@ -1198,11 +1206,11 @@ msgstr ""
 "sin `--yes`; no se elimina nada. Añade `--yes` solo cuando quieras "
 "eliminar ese perfil de forma permanente:"
 
-#: ../../how-to/profile-setup.md:489
+#: ../../how-to/profile-setup.md:490
 msgid "If setup looks wrong"
 msgstr "Si la configuración parece incorrecta"
 
-#: ../../how-to/profile-setup.md:491
+#: ../../how-to/profile-setup.md:492
 msgid ""
 "If a command reports no active profile, an invalid field value, or that "
 "you're working under the wrong profile, see [Diagnose and repair your "
@@ -1212,7 +1220,7 @@ msgstr ""
 "no válido o de que estás trabajando bajo el perfil equivocado, consulta "
 "[Diagnosticar y reparar tu configuración local](troubleshooting.md)."
 
-#: ../../how-to/profile-setup.md:495
+#: ../../how-to/profile-setup.md:496
 msgid ""
 "When the troubleshooting steps don't resolve it, follow [Prepare a "
 "privacy-safe support request](troubleshooting.md#prepare-a-privacy-safe-"
@@ -1225,26 +1233,26 @@ msgstr ""
 "Indica las salidas que debes incluir y los datos personales que debes "
 "omitir antes de llevar el problema al gestor de incidencias del proyecto."
 
-#: ../../how-to/profile-setup.md:501
+#: ../../how-to/profile-setup.md:502
 msgid "Next steps"
 msgstr "Próximos pasos"
 
-#: ../../how-to/profile-setup.md:503
+#: ../../how-to/profile-setup.md:504
 msgid "[Import and manage transactions](import-bank-statements.md)"
 msgstr "[Importar y gestionar movimientos](import-bank-statements.md)"
 
-#: ../../how-to/profile-setup.md:504
+#: ../../how-to/profile-setup.md:505
 msgid "[Maintain Modelo 036 census facts in your profile](censo-update.md)"
 msgstr "[Mantener los datos censales del Modelo 036 en tu perfil](censo-update.md)"
 
-#: ../../how-to/profile-setup.md:505
+#: ../../how-to/profile-setup.md:506
 msgid "[Plan your filing calendar](filing-calendar.md)"
 msgstr "[Planificar tu calendario de presentaciones](filing-calendar.md)"
 
-#: ../../how-to/profile-setup.md:506
+#: ../../how-to/profile-setup.md:507
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr "[Revisar y aportar las entradas de cálculo](review-calculation-values.md)"
 
-#: ../../how-to/profile-setup.md:507
+#: ../../how-to/profile-setup.md:508
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Referencia de la CLI](../cli/index.rst)"

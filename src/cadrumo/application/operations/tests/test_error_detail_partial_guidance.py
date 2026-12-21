@@ -11,9 +11,12 @@ from cadrumo.tests.log_records import delivered_records
 
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...aggregation.errors import RetencionesWindowEmptyError
 from ..error_detail import build_operation_error_detail
 from ..next_step import OperationNextStepV1, OperationOpenProfileFieldStepV1
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -32,7 +35,7 @@ def _unaddressable(_language: OutputLanguage) -> OperationNextStepV1:
 def _refusal(*, further: bool) -> RetencionesWindowEmptyError:
     return RetencionesWindowEmptyError(
         tr("application.aggregation.retenciones.window_empty_work"),
-        context={"modelo": "111", "period": "1T", "filing_year": 2025},
+        context={"modelo": "111", "period": "1T", "filing_year": _HORIZON - 1},
         next_step=_served if further else _unaddressable,
         further_steps=(_unaddressable,) if further else (),
     )

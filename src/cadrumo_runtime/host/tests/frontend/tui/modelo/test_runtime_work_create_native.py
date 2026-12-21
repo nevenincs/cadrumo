@@ -24,6 +24,7 @@ from cadrumo.application.modelo.work_create_operation import MODELO_WORK_CREATE_
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.entrypoints.tui.modelo.lifecycle import ModeloLifecycleActionUnavailableError
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installation import installation
@@ -36,6 +37,8 @@ from cadrumo_runtime.host.profile_connections import RuntimeProfileConnections
 from .....frontend.tui.modelo import runtime_work_create
 from ....served_runtime import SyntheticLogin, connect_installed
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
@@ -44,7 +47,7 @@ pytestmark = [
 ]
 
 _CEDED = "650"
-_PERIOD = Period.from_year_and_code(2025, "0A")
+_PERIOD = Period.from_year_and_code(_HORIZON - 1, "0A")
 
 
 def _declared_modelos(client: FrontendClient) -> set[str]:

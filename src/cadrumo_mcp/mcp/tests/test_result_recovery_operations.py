@@ -11,17 +11,20 @@ from cadrumo.application.modelo.action_errors import M303FilingEvidenceError
 from cadrumo.application.modelo.m303_attestation_operation import MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID
 from cadrumo.application.modelo.m303_filing_evidence import m303_filing_evidence_failure
 from cadrumo.application.operations.error_detail import build_operation_error_detail
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..runtime_adapter import RuntimeMcpAdapter
 from .test_result_page_tool import _StoppedClient, auth_registry, observed_operation_id
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
 
 @pytest.mark.anyio
 async def test_a_303_last_period_without_its_attestation_names_the_operation_that_records_it() -> None:
-    coordinates = {"filing_year": 2025, "period": "4T"}
+    coordinates = {"filing_year": _HORIZON - 1, "period": "4T"}
     detail = build_operation_error_detail(
         M303FilingEvidenceError(
             translated_message="application.modelo.errors.m303_filing_evidence_exonerado_390_missing",
@@ -29,7 +32,7 @@ async def test_a_303_last_period_without_its_attestation_names_the_operation_tha
             precondition_failure=m303_filing_evidence_failure(
                 "exonerado_390_attestation_missing",
                 coordinates,
-                action_argument_values={"year": 2025, "period": "4T"},
+                action_argument_values={"year": _HORIZON - 1, "period": "4T"},
                 missing_action_arguments=("observed_at",),
             ),
         )

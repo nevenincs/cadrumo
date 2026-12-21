@@ -82,9 +82,14 @@
               "namespace": "cadrumo.domain.buckets.event_history",
               "readable": 3,
               "unreadable": 0
+            },
+            {
+              "namespace": "cadrumo.domain.transactions.month_totals",
+              "readable": 1,
+              "unreadable": 0
             }
           ],
-          "readable_total": 6,
+          "readable_total": 7,
           "unreadable_total": 0
         },
         "schema_version": "2",

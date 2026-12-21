@@ -36,6 +36,10 @@ from cadrumo.core.operator_progress import OperatorProgress, operator_progress_s
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 _TAX_ID = "12345678Z"
@@ -122,7 +126,7 @@ def _ensure(
     with (
         override_settings(
             cadrumo_clave_movil_dni_nie=SecretStr(_TAX_ID),
-            cadrumo_clave_movil_dni_fecha="2030-01-01",
+            cadrumo_clave_movil_dni_fecha=f"{_HORIZON + 4}-01-01",
             cadrumo_clave_movil_nie_soporte=None,
             cadrumo_auth_provider=None,
         ),

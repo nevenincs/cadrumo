@@ -417,9 +417,9 @@
             },
             {
               "actor": "docs-sequence-sandbox",
-              "event_id": "d73200e79113ce04df688a2f3669e410f80ffd8de3a1960505f5ddf8182d136f",
+              "event_id": "6a82d6bc9e942bdd0dbe82f0969973a19b42f126e8931c26941143c144f19e77",
               "event_type": "modelo.calculation.created",
-              "object_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+              "object_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
               "object_type": "calculation_revision",
               "occurred_at": "2026-04-01T09:00:00+00:00",
               "payload": {
@@ -427,7 +427,7 @@
                 "borrador_bindings_trace_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "borrador_participated": "false",
                 "borrador_snapshot_id": "",
-                "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
+                "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
                 "casilla_count": "174",
                 "filing_year": "2026",
                 "formula_count": "44",
@@ -438,7 +438,7 @@
                 "row_binding_count": "0",
                 "row_casilla_count": "0",
                 "source_provenance_count": "6",
-                "source_provenance_trace_sha256": "cf6b6a91d29d677625743c201db50dd1155b88105f42e6ffb348a88c214275fd",
+                "source_provenance_trace_sha256": "4c9f6ac9886e327e8140494db68d4e3f092d138e0afe9c6e9c5e5ead7d673afc",
                 "source_transaction_count": "0",
                 "work_unit_id": "ce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53"
               }

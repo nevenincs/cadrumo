@@ -261,10 +261,6 @@ docs:
       consolidated_as_of: Egységes szerkezet dátuma
       evidence_tier: Bizonyítéki szint
       instrument_kind: Jogszabály típusa
-      note: Katalogizáló megjegyzése
-      review_status: Ellenőrzés állapota
-      reviewed_at: Ellenőrzés dátuma
-      reviewed_by: Ellenőrizte
       title: Katalógusbejegyzés
   site:
     aria:

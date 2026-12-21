@@ -59,7 +59,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "Bucket\t<profile-id>\nExport ID\t2866df49dc2032c9cefaf98dad5bca9ac9d862d978e0cbc075e4d5e1d74a8397\nRows\t2\nSHA-256\tafcde61df51ff489a280c128f9b536ba0484f999b257e1ffcf1b76336274f7c3\nOutput\tledger-2026-q1.csv\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "Bucket\t<profile-id>\nExport ID\t17309d667101605f7365bbf1aadb4bb033f87ad502651413b0231fe03f2ef962\nRows\t2\nSHA-256\tfc4b7ad37eb25cf3f8cb3c7be9c21c801cb877312c406ec646560a1d79fba164\nOutput\tledger-2026-q1.csv\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [

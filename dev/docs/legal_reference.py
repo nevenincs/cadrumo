@@ -47,9 +47,8 @@ def render_legal_reference(
     grouped: dict[str, list[LegalProvisionRecord]] = {}
     for record in ordered:
         grouped.setdefault(record.document_id, []).append(record)
-    source_cache: dict[Path, str | None] = {}
     pages = tuple(
-        render_document_page(document_id, tuple(grouped[document_id]), resolved_language, repo_root, source_cache)
+        render_document_page(document_id, tuple(grouped[document_id]), resolved_language, repo_root)
         for document_id in sorted(grouped)
     )
     return _reference_result(pages)

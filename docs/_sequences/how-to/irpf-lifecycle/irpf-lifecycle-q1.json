@@ -246,7 +246,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "5d876adb0a3a6d5b35be6de2df0f056ba1729d4434e1ad356a991ebeec879e91",
+          "calculation_revision_id": "9799dffb991a232c28036dbf759c49e817086a5a3d1a4b80bd9b35cc6ff74c62",
           "casilla_values": {
             "01": "1000",
             "02": "525.00",
@@ -396,7 +396,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 5d876adb0a3a6d5b35be6de2df0f056ba1729d4434e1ad356a991ebeec879e91 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 9799dffb991a232c28036dbf759c49e817086a5a3d1a4b80bd9b35cc6ff74c62 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -446,7 +446,7 @@
               "contributor_binding_source": "profile",
               "contributor_source_kind": "profile",
               "dependency_treatment": "",
-              "fingerprint": "sha256:09e755549c76025b79a7acd4844b529886a8de9d61ea57a610d9facfe8cdd990",
+              "fingerprint": "sha256:6bd97fe60268b33bc4d10727f0a5e4ff57a391559935c2fa8284f7967170e25b",
               "lineage_role": "primary",
               "parent_source_ref": null,
               "resolved_binding_source": "profile",
@@ -535,7 +535,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "5d876adb0a3a6d5b35be6de2df0f056ba1729d4434e1ad356a991ebeec879e91",
+          "calculation_revision_id": "9799dffb991a232c28036dbf759c49e817086a5a3d1a4b80bd9b35cc6ff74c62",
           "completeness_status": "complete",
           "findings": [
             {
@@ -581,7 +581,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "365382977000ecd217b4f66b1a34e7625acffbb2773ec2ccf556561e02feff35",
+          "verification_report_id": "7feda0924a8ff6f6b27789ed60b07635907f1f4cd996e8de0cd2c8783e1c2d81",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -648,10 +648,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "213f6157e45c37d8de2c5190693dbe88ce70ff2daf1adf3ff5374fff53aa3183",
+          "bucket_event_id": "dfc729cd88916cb70093ac3a6daf46a39d27cf87957cf9a6e8e2ab2c5b3f94ab",
           "bucket_id": "<bucket-id>",
           "byte_size": 946,
-          "calculation_revision_id": "5d876adb0a3a6d5b35be6de2df0f056ba1729d4434e1ad356a991ebeec879e91",
+          "calculation_revision_id": "9799dffb991a232c28036dbf759c49e817086a5a3d1a4b80bd9b35cc6ff74c62",
           "file_sha256": "77e3d52f4b731a1ce2a2bc30b3c88ee091ce17b370140d5db054aa32e1a22942",
           "filing_year": 2026,
           "format": "fichero-boe",

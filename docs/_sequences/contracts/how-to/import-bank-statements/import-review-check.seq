@@ -3,6 +3,6 @@
 @step Inspect selected entries for a period.
 aeat app ledger review --filter period=1T --filter year=2026
 @step Report aggregate records anomalies across periods.
-@result aeat --format json app ledger check
+@result aeat --format json app ledger check --every-period
 @expect result.ready == false
 @expect exit_code == 0

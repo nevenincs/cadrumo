@@ -23,6 +23,7 @@ from pydantic import ValidationError
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.date_partition import (
@@ -43,6 +44,8 @@ from ..list_query import LedgerTransactionListQuery, query_ledger_transaction_li
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..transaction_projection import LedgerTransactionReviewProjection
 
+_HORIZON = filing_year_envelope().horizon
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _BUCKET = "11111111-1111-4111-8111-111111111111"
@@ -60,7 +63,7 @@ def _transaction(
     amount: Decimal,
     group_label: str | None = None,
     own_account_id: str | None = None,
-    filing_date: date = date(2024, 4, 10),
+    filing_date: date = date(_HORIZON - 2, 4, 10),
 ) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
@@ -75,7 +78,7 @@ def _transaction(
             source_sha256="c" * 64,
             source_row_index=1,
             source_format=SourceFormat.MANUAL,
-            ingested_at=datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            ingested_at=datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
             provider_name="test",
         ),
         raw_fields={},
@@ -88,8 +91,8 @@ def _transaction(
             "source_jurisdiction": "ES",
             "group_label": group_label,
             "own_account_id": own_account_id,
-            "created_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
-            "modified_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            "created_at": datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
+            "modified_at": datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
         }
     )
 
@@ -160,7 +163,7 @@ def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_n
         _transaction(provider_id="b", amount=Decimal("20.00")),
         authority=operation,
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024))
+        page = _page(repository, _period_query("0A", _HORIZON - 2))
 
     assert page.total == 2
     assert len(page.results) == 2
@@ -178,7 +181,7 @@ def test_total_counts_the_filtered_set_not_the_returned_window(operation: Pinned
     with _stored(
         *(_transaction(provider_id=str(index), amount=Decimal("10.00")) for index in range(5)), authority=operation
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024, limit=2))
+        page = _page(repository, _period_query("0A", _HORIZON - 2, limit=2))
 
     assert page.total == 5
     assert len(page.results) == 2
@@ -264,7 +267,7 @@ def test_a_position_that_does_not_fit_the_listing_is_refused(
         _stored(_transaction(provider_id="a", amount=Decimal("10.00")), authority=operation) as repository,
         pytest.raises(PageCursorRefusedError),
     ):
-        _page(repository, _period_query("0A", 2024, **(order | _QueryOverrides(after=after()))))
+        _page(repository, _period_query("0A", _HORIZON - 2, **(order | _QueryOverrides(after=after()))))
 
 
 def test_a_group_selection_keeps_only_that_group(operation: PinnedAuthorityOperation) -> None:
@@ -274,7 +277,7 @@ def test_a_group_selection_keeps_only_that_group(operation: PinnedAuthorityOpera
         _transaction(provider_id="b", amount=Decimal("20.00"), group_label="office"),
         authority=operation,
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024, group="travel"))
+        page = _page(repository, _period_query("0A", _HORIZON - 2, group="travel"))
 
     assert page.total == 1
     assert page.results[0].transaction.group_label == "travel"
@@ -291,7 +294,7 @@ def test_an_account_filter_keeps_only_rows_bound_to_that_own_account(operation: 
         page = _page(
             repository,
             LedgerTransactionListQuery(
-                spec=LedgerReviewFilterSpec.from_strings(["account=acc-01", "period=0A", "year=2024"])
+                spec=LedgerReviewFilterSpec.from_strings(["account=acc-01", "period=0A", f"year={_HORIZON - 2}"])
             ),
         )
 
@@ -307,10 +310,10 @@ def test_descending_amount_reverses_the_ascending_order(operation: PinnedAuthori
         _transaction(provider_id="c", amount=Decimal("20.00")),
         authority=operation,
     ) as repository:
-        ascending = _page(repository, _period_query("0A", 2024, sort_by=LedgerSortField.AMOUNT))
+        ascending = _page(repository, _period_query("0A", _HORIZON - 2, sort_by=LedgerSortField.AMOUNT))
         descending = _page(
             repository,
-            _period_query("0A", 2024, sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.DESC),
+            _period_query("0A", _HORIZON - 2, sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.DESC),
         )
 
     amounts = [result.transaction.raw.amount for result in ascending.results]
@@ -331,7 +334,7 @@ def test_sorting_happens_before_paging(operation: PinnedAuthorityOperation) -> N
         _transaction(provider_id="c", amount=Decimal("20.00")),
         authority=operation,
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024, sort_by=LedgerSortField.AMOUNT, limit=1))
+        page = _page(repository, _period_query("0A", _HORIZON - 2, sort_by=LedgerSortField.AMOUNT, limit=1))
 
     assert [result.transaction.raw.amount for result in page.results] == [Decimal("10.00")]
 
@@ -343,7 +346,7 @@ def test_ungrouped_rows_trail_named_groups_when_partitioning(operation: PinnedAu
         _transaction(provider_id="b", amount=Decimal("20.00"), group_label="office"),
         authority=operation,
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024, by_group=True))
+        page = _page(repository, _period_query("0A", _HORIZON - 2, by_group=True))
 
     assert [result.transaction.group_label for result in page.results] == ["office", None]
 
@@ -354,7 +357,7 @@ def test_excluding_model_rejected_rows_without_an_event_repository_refuses(opera
         _stored(_transaction(provider_id="a", amount=Decimal("10.00")), authority=operation) as repository,
         pytest.raises(ValueError, match="event history"),
     ):
-        _page(repository, _period_query("0A", 2024, exclude_llm_rejected=True))
+        _page(repository, _period_query("0A", _HORIZON - 2, exclude_llm_rejected=True))
 
 
 def test_the_sort_is_stable_and_tie_broken_by_transaction_id(operation: PinnedAuthorityOperation) -> None:
@@ -364,7 +367,7 @@ def test_the_sort_is_stable_and_tie_broken_by_transaction_id(operation: PinnedAu
         _transaction(provider_id="b", amount=Decimal("10.00")),
         authority=operation,
     ) as repository:
-        page = _page(repository, _period_query("0A", 2024, sort_by=LedgerSortField.AMOUNT))
+        page = _page(repository, _period_query("0A", _HORIZON - 2, sort_by=LedgerSortField.AMOUNT))
 
     ordered = [result.transaction.transaction_id for result in page.results]
     assert ordered == sorted(ordered)
@@ -391,7 +394,7 @@ def _cash_accounting_transaction(*, provider_id: str, filing_date: date, operati
                     recargo_amount=Decimal("0.00"),
                 ),
             ),
-            "classified_at": datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            "classified_at": datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
             "classified_by": "manual",
         }
     )
@@ -441,18 +444,18 @@ def test_a_period_listing_reads_only_that_periods_date_partition(operation: Pinn
         bucket_id=_BUCKET,
         catalogue=TransactionCatalogue.from_transactions(
             (
-                _transaction(provider_id="before", amount=Decimal("1.00"), filing_date=date(2024, 3, 31)),
-                _transaction(provider_id="first", amount=Decimal("2.00"), filing_date=date(2024, 4, 1)),
-                _transaction(provider_id="last", amount=Decimal("3.00"), filing_date=date(2024, 6, 30)),
-                _transaction(provider_id="after", amount=Decimal("4.00"), filing_date=date(2024, 7, 1)),
+                _transaction(provider_id="before", amount=Decimal("1.00"), filing_date=date(_HORIZON - 2, 3, 31)),
+                _transaction(provider_id="first", amount=Decimal("2.00"), filing_date=date(_HORIZON - 2, 4, 1)),
+                _transaction(provider_id="last", amount=Decimal("3.00"), filing_date=date(_HORIZON - 2, 6, 30)),
+                _transaction(provider_id="after", amount=Decimal("4.00"), filing_date=date(_HORIZON - 2, 7, 1)),
             ),
             authority=operation,
         ),
     )
 
-    page = _page(repository, _period_query("2T", 2024, sort_by=LedgerSortField.DATE))
+    page = _page(repository, _period_query("2T", _HORIZON - 2, sort_by=LedgerSortField.DATE))
 
-    assert repository.windows == [(date(2024, 4, 1), date(2024, 6, 30))]
+    assert repository.windows == [(date(_HORIZON - 2, 4, 1), date(_HORIZON - 2, 6, 30))]
     assert [item.transaction.raw.provider_transaction_id for item in page.results] == ["first", "last"]
     assert page.total == 2
     assert page.next_after is None
@@ -469,10 +472,10 @@ def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date(
     page disagree with the full-scan page.
     """
     accrued_in_window = _cash_accounting_transaction(
-        provider_id="accrued-in-window", filing_date=date(2024, 7, 15), operation_date=date(2024, 5, 2)
+        provider_id="accrued-in-window", filing_date=date(_HORIZON - 2, 7, 15), operation_date=date(_HORIZON - 2, 5, 2)
     )
     filed_in_window = _cash_accounting_transaction(
-        provider_id="filed-in-window", filing_date=date(2024, 5, 20), operation_date=date(2024, 3, 2)
+        provider_id="filed-in-window", filing_date=date(_HORIZON - 2, 5, 20), operation_date=date(_HORIZON - 2, 3, 2)
     )
     repository = _PartitionOnlyRepository(
         bucket_id=_BUCKET,
@@ -480,17 +483,19 @@ def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date(
             (
                 accrued_in_window,
                 filed_in_window,
-                _transaction(provider_id="plain", amount=Decimal("5.00"), filing_date=date(2024, 6, 1)),
+                _transaction(provider_id="plain", amount=Decimal("5.00"), filing_date=date(_HORIZON - 2, 6, 1)),
             ),
             authority=operation,
         ),
     )
-    offered = repository.partition_by_date_range(date(2024, 4, 1), date(2024, 6, 30), operation=operation).in_window
+    offered = repository.partition_by_date_range(
+        date(_HORIZON - 2, 4, 1), date(_HORIZON - 2, 6, 30), operation=operation
+    ).in_window
     assert accrued_in_window.transaction_id in offered.transactions, (
         "fixture must place the devengo-only row inside the partition superset for this proof to mean anything"
     )
 
-    page = _page(repository, _period_query("2T", 2024, sort_by=LedgerSortField.DATE))
+    page = _page(repository, _period_query("2T", _HORIZON - 2, sort_by=LedgerSortField.DATE))
 
     assert [item.transaction.raw.provider_transaction_id for item in page.results] == ["filed-in-window", "plain"]
     assert page.total == 2
@@ -520,7 +525,7 @@ def test_a_text_selection_with_the_year_of_its_rows_returns_the_matching_row(
         page = _page(
             repository,
             LedgerTransactionListQuery(
-                spec=LedgerReviewFilterSpec.from_strings(["text=row a", "period=0A", "year=2024"])
+                spec=LedgerReviewFilterSpec.from_strings(["text=row a", "period=0A", f"year={_HORIZON - 2}"])
             ),
         )
 

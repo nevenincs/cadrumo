@@ -88,21 +88,24 @@ from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import operation_repositories, operation_supervisor
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _PROFILE = UUID(BUCKET_ID)
 _SHARED_REFUSAL = get_registered_error_code(LedgerWriteRefusedBeforeWriteError).code
-_EDITED_AT = datetime(2024, 5, 2, 8, 0, tzinfo=UTC)
+_EDITED_AT = datetime(_HORIZON - 2, 5, 2, 8, 0, tzinfo=UTC)
 
 
 def _business_row(key: str) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=key,
-        booked_date=date(2024, 4, 10),
-        value_date=date(2024, 4, 10),
+        booked_date=date(_HORIZON - 2, 4, 10),
+        value_date=date(_HORIZON - 2, 4, 10),
         amount=Decimal("100.00"),
         currency="EUR",
         counterparty="Supplier SL",
@@ -112,7 +115,7 @@ def _business_row(key: str) -> Transaction:
             source_sha256="c" * 64,
             source_row_index=3,
             source_format=SourceFormat.CSV,
-            ingested_at=datetime(2024, 4, 14, 9, 30, tzinfo=UTC),
+            ingested_at=datetime(_HORIZON - 2, 4, 14, 9, 30, tzinfo=UTC),
             provider_name="CSV provider",
         ),
         raw_fields={"Concepto": f"Movement {key}"},

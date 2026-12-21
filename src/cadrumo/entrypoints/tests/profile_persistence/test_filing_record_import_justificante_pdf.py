@@ -45,7 +45,10 @@ from cadrumo.entrypoints.adapter_composition_ports import build_attachment_store
 from cadrumo.entrypoints.justificante_composition import build_held_justificante_custody
 from cadrumo.tests.inventory import FIXTURES_DIR
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
+
+_HORIZON = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -196,10 +199,14 @@ def _assert_recorded_and_held(work: SeededOperatorWork, receipt: Path, printed: 
 @pytest.mark.parametrize(
     ("modelo", "ejercicio", "period_code", "m303_answers"),
     [
-        pytest.param("130", 2024, "1T", None, id="130"),
+        pytest.param("130", _HORIZON - 2, "1T", None, id="130"),
         # A receipt states no joint-return answer, so the filer's own answer comes with the request.
         pytest.param(
-            "303", 2024, "1T", ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=False), id="303"
+            "303",
+            _HORIZON - 2,
+            "1T",
+            ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=False),
+            id="303",
         ),
     ],
 )

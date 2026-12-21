@@ -157,7 +157,7 @@
           "operation_date": null,
           "operation_date_role": null,
           "operation_type": "E",
-          "payment_status": "PENDING",
+          "payment_status": "PAID",
           "recargo_amount": null,
           "rectifies_invoice_number": null,
           "retention_amount": null,
