@@ -20,6 +20,7 @@ from ....core.config import override_settings
 from ....core.errors.error_codes import build_error_envelope
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
@@ -31,6 +32,7 @@ from ..invoice_retencion import (
     build_invoice_withholding_capture,
     invoice_retencion_liability_defects,
 )
+from ..withholding_producer import WithholdingEvidenceDefect
 from ..withholding_recognition import (
     WithholdingIncomeKind,
     WithholdingRecipientTaxRegime,
@@ -217,6 +219,63 @@ def test_each_defect_explanation_is_translated_rather_than_copied(defect: Invoic
     for language in _LANGUAGES:
         with override_settings(cadrumo_output_language=language):
             context = InvoiceWithholdingDefectsError((defect,)).context
+        assert context is not None
+        rendered[language] = str(context["defect_reasons"])
+    assert len(set(rendered.values())) == len(_LANGUAGES), rendered
+
+
+def test_half_supplied_events_name_every_missing_half_in_one_validation_error() -> None:
+    """A payment date without its id and an exigibility id without its date are both reported."""
+    with pytest.raises(ValueError, match="payment_event_id_missing") as refused:
+        InvoiceWithholdingEvidenceRequest.model_validate(
+            {
+                "invoice_id": "a" * 64,
+                "income_kind": WithholdingIncomeKind.PROFESSIONAL,
+                "scheme": "actividades_profesionales",
+                "recipient_tax_status": WithholdingRecipientTaxStatus.RESIDENT,
+                "recipient_tax_regime": WithholdingRecipientTaxRegime.IRPF,
+                "payment_occurred_on": date(filing_year_envelope().horizon, 4, 20),
+                "exigibility_event_id": "exigibility-q2",
+                "allocation_id": "allocation-q2",
+                "allocated_base": Decimal("100.00"),
+                "allocated_withholding": Decimal("15.00"),
+                "allocated_settlement": Decimal("85.00"),
+                "idempotency_key": "capture-q2",
+            }
+        )
+    assert "exigibility_occurred_on_missing" in str(refused.value)
+
+
+@pytest.mark.parametrize("language", _LANGUAGES)
+def test_every_evidence_defect_renders_real_text_in_every_locale(language: str) -> None:
+    """Each evidence defect has its own translated explanation, appended after the invoice defects."""
+    every_defect = tuple(WithholdingEvidenceDefect)
+    with override_settings(cadrumo_output_language=language):
+        refusal = InvoiceWithholdingEvidenceError(
+            ",".join(defect.value for defect in every_defect), evidence_defects=every_defect
+        )
+        envelope = build_error_envelope(refusal)
+        combined = InvoiceWithholdingDefectsError(
+            (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,), evidence_defects=every_defect
+        )
+
+    assert envelope.code == "REFUSED_INVOICE_WITHHOLDING_EVIDENCE"
+    assert envelope.context is not None
+    reasons = envelope.context["defect_reasons"]
+    for defect in every_defect:
+        assert defect.value not in reasons, f"{defect.value} rendered as its key in {language}"
+    assert combined.context is not None
+    assert str(combined.context["defect_reasons"]).endswith(reasons)
+    assert combined.refusal_code == ",".join(("no_retencion_declared", *(defect.value for defect in every_defect)))
+
+
+@pytest.mark.parametrize("defect", tuple(WithholdingEvidenceDefect))
+def test_each_evidence_defect_explanation_is_translated_rather_than_copied(defect: WithholdingEvidenceDefect) -> None:
+    """No locale reuses another's explanation of the same evidence defect."""
+    rendered: dict[str, str] = {}
+    for language in _LANGUAGES:
+        with override_settings(cadrumo_output_language=language):
+            context = InvoiceWithholdingEvidenceError(defect.value, evidence_defects=(defect,)).context
         assert context is not None
         rendered[language] = str(context["defect_reasons"])
     assert len(set(rendered.values())) == len(_LANGUAGES), rendered

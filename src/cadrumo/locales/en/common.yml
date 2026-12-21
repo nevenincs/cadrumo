@@ -17,6 +17,27 @@ aggregation:
       not_a_retenedor_liability: With this IVA treatment and invoice type, the withholding
         is not something you owe as the payer who withholds; withholding on an invoice
         you issued is a credit in your favour.
+    evidence_defects:
+      exigibility_event_id_missing: An exigibility date is given without the exigibility
+        event's identifier; add the identifier or remove the date.
+      exigibility_occurred_on_missing: An exigibility identifier is given without
+        the exigibility date; add the date or remove the identifier.
+      modelo_180_accrual_year_mismatch: The accrual year of the Modelo 180 property
+        details differs from the year of the withholding.
+      modelo_180_property_forbidden: Only urban rent carries Modelo 180 property details;
+        remove them for this kind of income.
+      modelo_180_property_missing: Urban rent needs the property details that the
+        Modelo 180 annual summary declares.
+      modelo_190_detail_forbidden: Only work, professional and prize income carries
+        Modelo 190 recipient details; remove them for this kind of income.
+      modelo_190_detail_missing: Work, professional and prize income needs the recipient
+        details that the Modelo 190 annual summary declares.
+      modelo_193_pending_payment_forbidden: Only income from movable capital carries
+        Modelo 193 pending-payment details; remove them for this kind of income.
+      payment_event_id_missing: A payment date is given without the payment's identifier;
+        add the identifier or remove the date.
+      payment_occurred_on_missing: A payment identifier is given without the payment
+        date; add the date or remove the identifier.
   irnr_income_ledger:
     diagnostics:
       foreign_source_out_of_scope: source_jurisdiction %{source_jurisdiction} is outside

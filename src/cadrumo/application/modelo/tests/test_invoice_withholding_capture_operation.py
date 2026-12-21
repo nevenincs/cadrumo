@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -24,6 +25,10 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationFrontendProjection
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_ordinaria, iva_rate_percentage
+from ....domain.invoices.models import Invoice, InvoiceLine
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ...aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
     InvoiceWithholdingCapture,
@@ -31,14 +36,18 @@ from ...aggregation.invoice_retencion import (
     InvoiceWithholdingEvidenceError,
     InvoiceWithholdingEvidenceRequest,
 )
+from ...aggregation.retencion_observations_repository import RetencionObservationRepository
 from ...aggregation.retenciones import RetencionObservation
 from ...aggregation.service import PerModeloAggregationCommand, aggregate_per_modelo
+from ...aggregation.tests.withholding_filer_profile_support import quarterly_filer_cadence
 from ...aggregation.withholding_filing_cadence import WithholdingFilerCadence
 from ...aggregation.withholding_observation_service import (
     WithholdingObservationMutationError,
+    WithholdingObservationService,
     WithholdingWindowBaseline,
     WithholdingWindowScope,
 )
+from ...aggregation.withholding_producer import WithholdingEvidenceDefect
 from ...aggregation.withholding_recognition import (
     WithholdingIncomeKind,
     WithholdingRecipientTaxRegime,
@@ -555,9 +564,11 @@ def test_prewrite_refusal_is_bounded_and_stored_as_secure_result_detail(
         "withholding_window",
         "refusal_reason",
         "refusal_defects",
+        "refusal_evidence_defects",
         "refusal_accepted_modelos",
     }
     assert projection.refusal_defects is None
+    assert projection.refusal_evidence_defects is None
 
 
 def test_invoice_retencion_defects_refuse_naming_every_defect_under_their_own_code(
@@ -698,3 +709,252 @@ def test_invoice_source_conflict_refuses_and_ambiguous_mutation_keeps_effect_unk
 
         assert events.effects == [OperationEffect.UNKNOWN]
         assert operands.values == []
+
+
+def _received_invoice(*, retention_amount: str | None, authority: PinnedAuthorityOperation) -> Invoice:
+    """A resident professional's received invoice, withholding declared or not."""
+    issued_at = date(_YEAR, 4, 15)
+    base = Decimal("471.70")
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), issued_at, authority=authority)
+    assert rate is not None
+    line = InvoiceLine(
+        description="Professional services",
+        quantity=Decimal("1"),
+        unit_price=base,
+        subtotal=base,
+        iva_rate=IvaRate.from_registry("RATE_21"),
+        iva_amount=base * rate,
+    )
+    return Invoice.model_validate(
+        {
+            "bucket_id": str(_PROFILE),
+            "kind": InvoiceKind.RECEIVED,
+            "invoice_number": "EVIDENCE-DEFECTS-001",
+            "invoice_class": invoice_class_ordinaria(authority=authority),
+            "issued_at": issued_at,
+            "counterparty_name": "Resident professional SL",
+            "counterparty_tax_id": "B00015016",
+            "counterparty_country": "ES",
+            "base_total": base,
+            "iva_total": line.iva_amount,
+            "grand_total": base + line.iva_amount,
+            "currency": "EUR",
+            "lines": (line,),
+            "payment_status": PaymentStatus.PAID,
+            "iva_category": IvaCategory("domestic_general"),
+            "retention_rate": None if retention_amount is None else Decimal("0.15"),
+            "retention_amount": None if retention_amount is None else Decimal(retention_amount),
+        }
+    )
+
+
+def _observed_payload_request(invoice: Invoice) -> OperationRequest[ModeloInvoiceWithholdingCaptureRequest]:
+    """The reported caller payload: a payment date without its event id, professional income without 190 detail."""
+    payload = ModeloInvoiceWithholdingCaptureRequest.model_validate_json(
+        json.dumps(
+            {
+                "profile_id": str(_PROFILE),
+                "command": {"modelo": "111", "period": {"filing_year": _YEAR, "code": "2T"}},
+                "evidence": {
+                    "invoice_id": invoice.invoice_id,
+                    "income_kind": "professional",
+                    "scheme": "general",
+                    "recipient_tax_status": "resident",
+                    "recipient_tax_regime": "irpf",
+                    "allocation_id": "HD-alloc-P1",
+                    "allocated_base": {"decimal": "471.70"},
+                    "allocated_withholding": {"decimal": "70.75"},
+                    "allocated_settlement": {"decimal": "500.00"},
+                    "idempotency_key": "HD2-cap-P1",
+                    "payment_occurred_on": date(_YEAR, 4, 20).isoformat(),
+                },
+            }
+        )
+    )
+    return OperationRequest[ModeloInvoiceWithholdingCaptureRequest](
+        definition_id=MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(_PROFILE)),
+        payload=payload,
+    )
+
+
+class _CatalogueRepository:
+    """The exact profile's revisioned catalogue holding one invoice."""
+
+    def __init__(self, invoice: Invoice) -> None:
+        self.bucket_id = str(_PROFILE)
+        self._catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
+
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[InvoiceCatalogue, str]:
+        assert isinstance(operation, PinnedAuthorityOperation)
+        return self._catalogue, "a" * 64
+
+
+def _catalogue_ports_factory(invoice: Invoice) -> ModeloInvoiceWithholdingCapturePortsFactory:
+    def build(*, profile_id: str) -> ModeloInvoiceWithholdingCapturePorts:
+        return ModeloInvoiceWithholdingCapturePorts(
+            profile_id=profile_id,
+            invoice_catalogue_repository=_CatalogueRepository(invoice),
+            retencion_observation_repository=cast(RetencionObservationRepository, cast(object, SimpleNamespace())),
+            withholding_observation_service=cast(WithholdingObservationService, cast(object, SimpleNamespace())),
+        )
+
+    return build
+
+
+def _run_real_prepare(
+    monkeypatch: pytest.MonkeyPatch,
+    invoice: Invoice,
+    authority_operation: PinnedAuthorityOperation,
+) -> tuple[OperationRefusalEvidence | str, RecordingEvents, ModeloInvoiceWithholdingCaptureReport, str]:
+    events = RecordingEvents()
+    operands = _Operands()
+    executor = ModeloInvoiceWithholdingCaptureExecutor(_catalogue_ports_factory(invoice))
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.invoice_withholding_capture_execution.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+    result = asyncio.run(
+        executor.execute(
+            _observed_payload_request(invoice),
+            _executor_context(events, operands, authority_operation=authority_operation),
+        )
+    )
+    assert isinstance(result, OperationRefusalEvidence)
+    report = operands.values[0]
+    assert isinstance(report, ModeloInvoiceWithholdingCaptureReport)
+    return result, events, report, result.refusal_code
+
+
+def test_observed_evidence_payload_names_both_evidence_defects_in_one_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """A payment date without its event id and professional income without 190 detail are both listed."""
+    invoice = _received_invoice(retention_amount="70.75", authority=authority_operation)
+
+    _result, events, report, refusal_code = _run_real_prepare(monkeypatch, invoice, authority_operation)
+
+    assert refusal_code == MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
+    assert not report.local_write_performed
+    projection = project_modelo_invoice_withholding_capture_result(
+        report,
+        _terminal_receipt(effect=OperationEffect.NONE, refused=True),
+    )
+    assert isinstance(projection, ModeloInvoiceWithholdingCaptureProjection)
+    assert projection.refusal_reason == "invoice_withholding_evidence_defects"
+    assert projection.refusal_defects is None
+    assert projection.refusal_evidence_defects == (
+        WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING,
+        WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING,
+    )
+    assert projection.model_dump(mode="json")["refusal_evidence_defects"] == [
+        "payment_event_id_missing",
+        "modelo_190_detail_missing",
+    ]
+
+
+def test_invoice_and_evidence_defects_are_refused_together_under_the_defects_code(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """An invoice with no withheld amount reports that defect beside every evidence defect."""
+    invoice = _received_invoice(retention_amount=None, authority=authority_operation)
+
+    _result, events, report, refusal_code = _run_real_prepare(monkeypatch, invoice, authority_operation)
+
+    assert refusal_code == MODELO_INVOICE_WITHHOLDING_DEFECTS_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
+    projection = project_modelo_invoice_withholding_capture_result(
+        report,
+        _terminal_receipt(
+            effect=OperationEffect.NONE, refused=True, refusal_ref=MODELO_INVOICE_WITHHOLDING_DEFECTS_REFUSAL_CODE
+        ),
+    )
+    assert isinstance(projection, ModeloInvoiceWithholdingCaptureProjection)
+    assert projection.refusal_reason == "invoice_withholding_defects"
+    assert projection.refusal_defects == (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
+    assert projection.refusal_evidence_defects == (
+        WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING,
+        WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING,
+    )
+
+
+def test_refused_projection_refuses_repeated_or_captured_evidence_defects() -> None:
+    defect = WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING
+    with pytest.raises(ValidationError, match="repeats a withholding evidence defect"):
+        ModeloInvoiceWithholdingCaptureProjection(
+            outcome="refused",
+            profile_id=_PROFILE,
+            modelo="111",
+            period=_PERIOD,
+            refusal_reason="invoice_withholding_evidence_defects",
+            refusal_evidence_defects=(defect, defect),
+        )
+    with pytest.raises(ValidationError):
+        ModeloInvoiceWithholdingCaptureProjection(
+            outcome="refused",
+            profile_id=_PROFILE,
+            modelo="111",
+            period=_PERIOD,
+            refusal_reason="invoice_withholding_evidence_defects",
+            refusal_evidence_defects=(),
+        )
+
+
+def test_complete_evidence_on_a_clean_invoice_prepares_the_capture_through_the_real_sweep(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """With the payment event and the 190 detail supplied, the sweep finds nothing and the capture is built."""
+    invoice = _received_invoice(retention_amount="70.75", authority=authority_operation)
+    request = _observed_payload_request(invoice)
+    with validating_governed_facts(authority_operation):
+        detail = WithholdingObservation(
+            source_id=invoice.invoice_id,
+            perceptor_tax_id="B00015016",
+            perceptor_legal_name=invoice.counterparty_name,
+            transaction_date=date(_YEAR, 4, 20),
+            clave=RetencionClave.from_registry("G"),
+            percibido_dinerario=Decimal("471.70"),
+            retencion_practicada=Decimal("70.75"),
+            **zeroed_withholding_blocks(),
+            base_retenciones=Decimal("471.70"),
+            porcentaje_retencion=Decimal("15"),
+        )
+        complete = PublicInvoiceWithholdingEvidence.from_domain(
+            InvoiceWithholdingEvidenceRequest(
+                invoice_id=invoice.invoice_id,
+                income_kind=WithholdingIncomeKind.PROFESSIONAL,
+                scheme=RetencionScheme("actividades_profesionales"),
+                recipient_tax_status=WithholdingRecipientTaxStatus.RESIDENT,
+                recipient_tax_regime=WithholdingRecipientTaxRegime.IRPF,
+                payment_event_id="payment-p1",
+                payment_occurred_on=date(_YEAR, 4, 20),
+                allocation_id="HD-alloc-P1",
+                allocated_base=Decimal("471.70"),
+                allocated_withholding=Decimal("70.75"),
+                allocated_settlement=Decimal("500.00"),
+                idempotency_key="HD2-cap-P1",
+                modelo_190_detail=detail,
+            )
+        )
+    payload = request.payload.model_copy(update={"evidence": complete})
+    executor = ModeloInvoiceWithholdingCaptureExecutor(_catalogue_ports_factory(invoice))
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.invoice_withholding_capture_execution.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.invoice_withholding_capture_execution.load_bucket_withholding_filer_cadence",
+        lambda *, bucket_id, filing_year, operation: quarterly_filer_cadence(filing_year),
+    )
+
+    prepared = executor._prepare(payload, str(_PROFILE), authority_operation)
+
+    assert isinstance(prepared, PreparedCapture)
+    assert prepared.capture.scope.modelo == "111"
+    assert prepared.capture.scope.period == PublicPeriod(filing_year=_YEAR, code="2T").to_period()
+    assert prepared.capture.command.liability_snapshot.liability_withholding == Decimal("70.75")

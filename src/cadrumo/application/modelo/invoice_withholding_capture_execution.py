@@ -24,6 +24,7 @@ from ..aggregation.invoice_retencion import (
     InvoiceWithholdingDefectsError,
     InvoiceWithholdingEvidenceError,
     build_invoice_withholding_capture,
+    invoice_retencion_liability_defects,
 )
 from ..aggregation.service import (
     PerModeloAggregationCommand,
@@ -44,8 +45,11 @@ from ..aggregation.withholding_observation_service import (
 )
 from ..aggregation.withholding_producer import (
     WithholdingEvidenceCaptureResult,
+    WithholdingEvidenceDefect,
     WithholdingProducer,
     WithholdingProducerError,
+    withholding_dated_evidence_defects,
+    withholding_income_kind_detail_defects,
 )
 from ..aggregation.withholding_recognition import WithholdingRecognitionError
 from ..invoices.catalogue_lifecycle import resolve_catalogue_invoice
@@ -70,7 +74,7 @@ from .invoice_withholding_capture_contracts import (
     ModeloInvoiceWithholdingWindow,
     ModeloInvoiceWithholdingWindowBaseline,
 )
-from .invoice_withholding_capture_public import PublicInvoiceWithholdingCommand
+from .invoice_withholding_capture_public import PublicInvoiceWithholdingCommand, PublicInvoiceWithholdingEvidence
 
 
 def _profile_ports(
@@ -120,6 +124,7 @@ def _bounded_reason(error: Exception) -> str:
 
 
 _DEFECTS_REFUSAL_REASON = "invoice_withholding_defects"
+_EVIDENCE_DEFECTS_REFUSAL_REASON = "invoice_withholding_evidence_defects"
 _WRONG_MODELO_REFUSAL_REASON = "invoice_retencion_wrong_modelo"
 _LEDGER_PAYMENT_ONLY_REFUSAL_REASON = "m123_ledger_payment_only"
 
@@ -130,6 +135,7 @@ def _capture_refusal(
     command: PublicInvoiceWithholdingCommand,
     reason: str,
     defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+    evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = None,
     authority: PinnedAuthorityOperation,
 ) -> ModeloInvoiceWithholdingCaptureProjection:
     accepted = (
@@ -143,9 +149,35 @@ def _capture_refusal(
             period=command.period,
             refusal_reason=reason,
             refusal_defects=defects,
+            refusal_evidence_defects=evidence_defects,
             refusal_accepted_modelos=accepted,
         ),
         authority=authority,
+    )
+
+
+def _public_evidence_defects(
+    evidence: PublicInvoiceWithholdingEvidence,
+    *,
+    applicable_year: int,
+) -> tuple[WithholdingEvidenceDefect, ...]:
+    """Sweep the caller's evidence with the canonical rules before it is restored, naming every defect."""
+    return (
+        *withholding_dated_evidence_defects(
+            payment_event_id=evidence.payment_event_id,
+            payment_occurred_on=evidence.payment_occurred_on,
+            exigibility_event_id=evidence.exigibility_event_id,
+            exigibility_occurred_on=evidence.exigibility_occurred_on,
+        ),
+        *withholding_income_kind_detail_defects(
+            income_kind=evidence.income_kind,
+            applicable_year=applicable_year,
+            modelo_180_accrual_year=(
+                None if evidence.modelo_180_property is None else evidence.modelo_180_property.accrual_year
+            ),
+            has_modelo_190_detail=evidence.modelo_190_detail is not None,
+            has_modelo_193_pending_payment=evidence.modelo_193_pending_payment is not None,
+        ),
     )
 
 
@@ -180,6 +212,14 @@ class ModeloInvoiceWithholdingCaptureExecutor:
             WithholdingFilingCadenceError,
         ) as error:
             return await self._refuse(payload, context, _bounded_reason(error))
+        if isinstance(prepared, CaptureDefects):
+            return await self._refuse(
+                payload,
+                context,
+                _DEFECTS_REFUSAL_REASON if prepared.invoice_defects else _EVIDENCE_DEFECTS_REFUSAL_REASON,
+                defects=prepared.invoice_defects or None,
+                evidence_defects=prepared.evidence_defects or None,
+            )
 
         return await self._commit_and_aggregate(payload, context, prepared, operation)
 
@@ -307,7 +347,8 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         payload: ModeloInvoiceWithholdingCaptureRequest,
         profile_id: str,
         operation: PinnedAuthorityOperation,
-    ) -> PreparedCapture:
+    ) -> PreparedCapture | CaptureDefects:
+        """Prepare the capture, or name every invoice and evidence defect found in one pass."""
         if require_active_bucket_id() != profile_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         command = payload.command.to_domain()
@@ -317,22 +358,24 @@ class ModeloInvoiceWithholdingCaptureExecutor:
                 if command.modelo in ledger_payment_modelos(authority=operation)
                 else _WRONG_MODELO_REFUSAL_REASON
             )
+        evidence_defects = _public_evidence_defects(payload.evidence, applicable_year=command.period.filing_year)
+        ports = _profile_ports(self._factory, profile_id=profile_id)
+        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned(operation=operation)
+        invoice = resolve_catalogue_invoice(catalogue, payload.evidence.invoice_id)
+        with validating_governed_facts(operation):
+            invoice_defects = invoice_retencion_liability_defects(invoice, authority=operation)
+        if invoice_defects or evidence_defects:
+            return CaptureDefects(invoice_defects=invoice_defects, evidence_defects=evidence_defects)
         try:
             with validating_governed_facts(operation):
                 evidence = payload.evidence.to_domain()
         except (ValueError, ValidationError) as error:
             raise InvoiceWithholdingEvidenceError("invalid_evidence") from error
-        ports = _profile_ports(self._factory, profile_id=profile_id)
         cadence = load_bucket_withholding_filer_cadence(
             bucket_id=profile_id,
             filing_year=command.period.filing_year,
             operation=operation,
         )
-        catalogue, revision_id = ports.invoice_catalogue_repository.load_revisioned(operation=operation)
-        try:
-            invoice = resolve_catalogue_invoice(catalogue, evidence.invoice_id)
-        except InvoiceLookupRefusedError:
-            raise
         try:
             with validating_governed_facts(operation):
                 capture = build_invoice_withholding_capture(
@@ -366,12 +409,15 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         reason: str,
         *,
         defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+        evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = None,
     ) -> OperationRefusalEvidence:
         async with context.cancellation.irreversible_section():
             if require_active_bucket_id() != str(payload.profile_id):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             await context.events.effect(OperationEffect.NONE)
-            return await self._record_refusal(payload, context, reason, defects=defects)
+            return await self._record_refusal(
+                payload, context, reason, defects=defects, evidence_defects=evidence_defects
+            )
 
     async def _record_refusal(
         self,
@@ -380,12 +426,14 @@ class ModeloInvoiceWithholdingCaptureExecutor:
         reason: str,
         *,
         defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+        evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = None,
     ) -> OperationRefusalEvidence:
         projection = _capture_refusal(
             profile_id=payload.profile_id,
             command=payload.command,
             reason=reason,
             defects=defects,
+            evidence_defects=evidence_defects,
             authority=context.authority_operation,
         )
         detail = ModeloInvoiceWithholdingCaptureReport(projection=projection, local_write_performed=False)
@@ -404,6 +452,14 @@ class PreparedCapture:
     cadence: WithholdingFilerCadence
     capture: InvoiceWithholdingCapture
     aggregate_command: PerModeloAggregationCommand
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureDefects:
+    """Every invoice and caller-evidence defect that keeps one capture from being prepared."""
+
+    invoice_defects: tuple[InvoiceRetencionProjectionDefect, ...]
+    evidence_defects: tuple[WithholdingEvidenceDefect, ...]
 
 
 __all__ = ["ModeloInvoiceWithholdingCaptureExecutor"]

@@ -23,6 +23,7 @@ from ..aggregation.retencion_observations_repository import RetencionObservation
 from ..aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
 from ..aggregation.withholding_modelo_routing import require_invoice_evidence_modelo
 from ..aggregation.withholding_observation_service import WithholdingMutationMode, WithholdingObservationService
+from ..aggregation.withholding_producer import WithholdingEvidenceDefect
 from ..operations.public_period import PublicPeriod
 from .invoice_withholding_capture_public import PublicInvoiceWithholdingCommand, PublicInvoiceWithholdingEvidence
 
@@ -152,6 +153,9 @@ class ModeloInvoiceWithholdingCaptureProjection(BaseModel):
     ``refusal_defects`` names every defect that keeps the invoice's retención
     out of capture, as stable untranslated tokens in the projection's sweep
     order; a frontend renders their explanations in the operator's language.
+    ``refusal_evidence_defects`` names, the same way, every defect in the
+    caller's withholding evidence, so one refusal reports the invoice and the
+    evidence together.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -178,6 +182,11 @@ class ModeloInvoiceWithholdingCaptureProjection(BaseModel):
         default=None,
         min_length=1,
         max_length=len(InvoiceRetencionProjectionDefect),
+    )
+    refusal_evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=len(WithholdingEvidenceDefect),
     )
     refusal_accepted_modelos: tuple[str, ...] | None = Field(default=None, min_length=1)
 
@@ -210,6 +219,7 @@ def _require_captured_projection_shape(projection: ModeloInvoiceWithholdingCaptu
     if (
         projection.refusal_reason is not None
         or projection.refusal_defects is not None
+        or projection.refusal_evidence_defects is not None
         or projection.refusal_accepted_modelos is not None
         or any(value is None for value in captured_fields)
     ):
@@ -230,6 +240,10 @@ def _require_refused_projection_shape(projection: ModeloInvoiceWithholdingCaptur
         projection.refusal_defects
     ):
         raise ValueError("refused result repeats an invoice withholding defect")
+    if projection.refusal_evidence_defects is not None and len(set(projection.refusal_evidence_defects)) != len(
+        projection.refusal_evidence_defects
+    ):
+        raise ValueError("refused result repeats a withholding evidence defect")
 
 
 class ModeloInvoiceWithholdingCaptureReport(BaseModel):
