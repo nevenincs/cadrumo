@@ -89,6 +89,7 @@ export const READINESS_REASONS = [
   "one_stop_shop_registration_unstated",
   "inadmissible_deduction_classification",
   "missing_deduction_invoice",
+  "uncategorised_iva_movement",
   "missing_deduction_import_document",
   "missing_deduction_reagp_receipt",
   "missing_deduction_rectification_document",

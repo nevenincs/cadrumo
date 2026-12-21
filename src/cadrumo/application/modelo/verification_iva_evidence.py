@@ -76,6 +76,19 @@ def iva_deduction_withheld_without_invoice_issues(target: CalculationRevision) -
     )
 
 
+def iva_movement_uncategorised_issues(target: CalculationRevision) -> tuple[CalculationSourceIssue, ...]:
+    """Select the persisted movements the calculation left out because they state no IVA category.
+
+    Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
+    """
+    return tuple(
+        issue
+        for issue in target.source_issues
+        if issue.binding_source is BindingSourceKind.LEDGER_IVA_AGGREGATION
+        and issue.reason == "iva_movement_uncategorised"
+    )
+
+
 def _ledger_transaction_ids(issues: tuple[CalculationSourceIssue, ...]) -> set[str]:
     return {
         issue.source_ref.removeprefix(LEDGER_TRANSACTION_SOURCE_REF_PREFIX)
@@ -272,6 +285,32 @@ def iva_deduction_withheld_without_invoice_finding(
     )
 
 
+def iva_movement_uncategorised_finding(target: CalculationRevision) -> ModeloVerificationFinding | None:
+    """Warn of the movements the calculation left out of the IVA return because they state no IVA category.
+
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+
+    The IVA treatment of a movement decides whether and where it counts, so a
+    movement stating none is not part of the return and reaches no box. The
+    declaration is complete without it; this counts and names each one, so the
+    check and the export restate what was left out rather than count it silently.
+    """
+    issues = iva_movement_uncategorised_issues(target)
+    if not issues:
+        return None
+    source_refs = tuple(issue.source_ref for issue in issues if issue.source_ref is not None)
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key="application.modelo.findings.iva_movement_uncategorised",
+        message_facts={
+            "transaction_count": len(issues),
+            "source_ref_ids": "|".join(source_refs) if source_refs else ABSENT_FACT,
+        },
+        legal_refs=WORKFLOW_GATE_LEGAL_REFS,
+    )
+
+
 def unrecordable_deduction_document_finding(document: UnrecordableDeductionDocument) -> ModeloVerificationFinding:
     """Keep each unsupported supporting document visible under its exact ledger subject."""
     transaction = document.transaction
@@ -345,6 +384,9 @@ def append_iva_selected_scope_evidence_finding(
     withheld_finding = iva_deduction_withheld_without_invoice_finding(target)
     if withheld_finding is not None:
         findings.append(withheld_finding)
+    uncategorised_finding = iva_movement_uncategorised_finding(target)
+    if uncategorised_finding is not None:
+        findings.append(uncategorised_finding)
     for document in documents:
         finding = unrecordable_deduction_document_finding(document)
         findings.append(finding)

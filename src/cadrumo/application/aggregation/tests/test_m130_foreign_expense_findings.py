@@ -184,12 +184,16 @@ def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(
     assert len(box_notes) == 1
     fact = box_notes[0].fact
     assert fact is not None
-    assert fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED
+    assert fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED_NAMED
     assert set(fact.row_refs) == {row.transaction_id for row in rows}
     assert dict(fact.values)["count"] == "2"
     words = unresolved_binding_words(fact, language=OutputLanguage.ES)
     assert words != unresolved_binding_words(None, language=OutputLanguage.ES)
     assert "2" in words
+    # The box names one of the movements it waits on as the Libro shows it, in its own currency.
+    named = next(row for row in rows if f"«{row.raw.description}»" in words)
+    assert named.raw.currency in words or "€" in words
+    assert f"{named.raw.booked_date.day} " in words
 
     movement_notes = {
         diagnostic.source_ref: diagnostic
@@ -298,8 +302,12 @@ def test_the_annual_expense_boxes_name_the_unplaced_movements_too(
     assert box_notes
     for note in box_notes:
         assert note.fact is not None
-        assert note.fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED
+        assert note.fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED_NAMED
         assert set(note.fact.row_refs) == {row.transaction_id for row in rows}
+        assert any(
+            f"«{row.raw.description}»" in unresolved_binding_words(note.fact, language=OutputLanguage.ES)
+            for row in rows
+        )
         assert dict(note.fact.values)["count"] == "2"
 
     cause = tr("aggregation.renta_gasto_ledger.unplaced.accrual_unknown", locale=OutputLanguage.ES.value)

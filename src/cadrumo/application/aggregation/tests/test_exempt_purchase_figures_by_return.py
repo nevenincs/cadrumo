@@ -9,7 +9,8 @@ interiores exentas", so the annual summary still asks for its base.
 
 A fee whose IVA category nobody stated is another matter. Art. 20.Uno.18.º
 leaves collection management and the custody or management of securities taxed,
-so the fee may bear a deductible cuota: both returns ask for its figures.
+so the fee may bear a deductible cuota and nothing is guessed for it: it is not
+part of either return until it is categorised, and both name it as uncategorised.
 
 Every case runs at every year of the registry's filing envelope.
 """
@@ -189,14 +190,20 @@ def test_the_ledger_check_keeps_naming_the_missing_base(year: int, operation: Pi
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_fee_with_no_iva_category_still_holds_the_periodic_return(
-    year: int, operation: PinnedAuthorityOperation
+@pytest.mark.parametrize("declaration", [_QUARTER, _ANNUAL])
+def test_a_fee_with_no_iva_category_is_left_out_of_each_return_and_named(
+    year: int, declaration: tuple[str, str], operation: PinnedAuthorityOperation
 ) -> None:
     fee = _fee(year, None)
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError):
-        _check_ledger(fee, _QUARTER, year, operation)
-    assert _evidence_failures(_resolve(fee, _QUARTER, year, operation)) != []
+    _check_ledger(fee, declaration, year, operation)
+    resolution = _resolve(fee, declaration, year, operation)
+
+    assert _evidence_failures(resolution) == []
+    assert [
+        item.reason for item in resolution.diagnostics if item.source_ref == f"transaction:{fee.transaction_id}"
+    ] == ["iva_movement_uncategorised"]
+    assert not any(resolution.binding_values.values())
 
 
 @pytest.mark.parametrize(

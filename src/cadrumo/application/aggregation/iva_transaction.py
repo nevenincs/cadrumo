@@ -87,6 +87,7 @@ from .iva_ledger import (
 from .iva_ledger_classification import (
     business_proportionality_for,
     is_payment_outside_iva_scope,
+    is_uncategorised_iva_candidate,
     iva_category_deductible_proportion,
     iva_mixed_use_treatment_is_undetermined,
     iva_rate_kind_for,
@@ -230,6 +231,14 @@ def substrate_admission_issue(transaction: Transaction) -> IvaLedgerAggregationI
             ),
         )
     return None
+
+
+def _uncategorised_movement_issue(transaction_id: str) -> IvaLedgerAggregationIssue:
+    return IvaLedgerAggregationIssue(
+        transaction_id=transaction_id,
+        reason=IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT,
+        detail="the movement states no IVA category, so it is left out of the IVA return until it is categorised",
+    )
 
 
 def _unaccepted_registry_value_issue(
@@ -477,6 +486,12 @@ def _resolve_iva_transaction_context(
     # Establish the source's business/flow ownership before diagnosing missing
     # tax substrate. A personal foreign-currency row is not held-back IVA.
     substrate_issue = substrate_admission_issue(transaction)
+    if substrate_issue is not None and substrate_issue.reason is IvaLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY:
+        return _IvaTransactionOutcome(gate_issue=substrate_issue)
+    # An in-period business row that states no IVA treatment is not part of the return: nothing is
+    # guessed for it, so it reaches no box, withholds nothing and is named until it is categorised.
+    if is_uncategorised_iva_candidate(transaction):
+        return _IvaTransactionOutcome(gate_issue=_uncategorised_movement_issue(transaction_id))
     if substrate_issue is not None:
         return _IvaTransactionOutcome(gate_issue=substrate_issue)
     if unaccepted_treatment is not None:

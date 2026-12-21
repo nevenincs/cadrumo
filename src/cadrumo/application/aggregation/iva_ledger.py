@@ -235,6 +235,12 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # the document that justifies the deduction. Its cuota stays out of the
     # deducible total until the invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # A row that states no IVA treatment at all: no IVA category, base, tipo,
+    # cuota, recargo or euro figure. Its treatment decides what counts on the
+    # IVA returns, so nothing is guessed for it: it is left out of every box,
+    # withholds no binding and is named as incomplete until it is categorised
+    # or excluded (application.aggregation.iva_ledger_classification).
+    UNCATEGORISED_MOVEMENT = "uncategorised_movement"
     # The same absence where fact 0085 makes another document the deduction's
     # justification: the import's liquidation document (LIVA art. 97.Uno.3.º),
     # the REAGP receipt (art. 97.Uno.5.º) or the rectifying document (art.

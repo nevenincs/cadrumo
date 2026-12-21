@@ -298,6 +298,8 @@ def _record_membership_diagnostic(diagnostic: CalculationSourceDiagnostic, obser
         # Held back until its invoice is linked, which must read as a ledger change.
         "iva_deduction_withheld_without_invoice",
         "iva_deduction_withheld_without_document",
+        # Left out until it is categorised, which must read as a ledger change.
+        "iva_movement_uncategorised",
         "unrouted_observation",
         "unrouted_declarable_quantity",
     }:

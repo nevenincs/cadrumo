@@ -19,7 +19,7 @@ from ...domain.renta.ledger_expenses import (
 from . import shared_issue_reasons
 from .models import LedgerAggregationResultBase
 from .renta_business_eligibility import RentaExpenseAdvisory
-from .renta_imputation import ImputationUnresolved
+from .renta_imputation import ImputationUnresolved, UnplacedMovement
 
 
 class RentaLedgerAggregationIssueReason(StrEnum):
@@ -86,6 +86,8 @@ class RentaLedgerAggregationIssue(BaseModel):
     detail: IssueDetail
     unplaced_by: ImputationUnresolved | None = None
     """Why RIRPF art. 7 places the row in no ejercicio, when that is the reason."""
+    movement: UnplacedMovement | None = None
+    """The date, description and amount of an unplaced row, so the box it holds can name it."""
 
 
 class RentaLedgerExpenseAggregation(

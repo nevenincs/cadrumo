@@ -20,8 +20,11 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Protocol
 
+from pydantic import BaseModel, Field
+
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
+from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.cash_election_minimum_years import cash_election_minimum_years
@@ -164,6 +167,34 @@ class ImputationUnresolved(StrEnum):
 
     RECTIFICATIVA_REFUND_UNDER_CASH = "rectificativa_refund_under_cash"
     """Under cash, money returned on a correction: art. 7.2 places cobros and pagos, not which year a refund nets."""
+
+
+class UnplacedMovement(BaseModel):
+    """The date, description and signed amount a person knows an unplaced movement by.
+
+    A box held by movements that no ejercicio takes names one of them in its own
+    words, so the filer finds it without opening every note.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    on: date
+    description: str = Field(max_length=4096)
+    amount: Decimal
+    """Signed as the person sees it: a payment below zero."""
+    currency: str = Field(min_length=1, max_length=16)
+
+    @classmethod
+    def of(cls, transaction: Transaction) -> UnplacedMovement:
+        """Name ``transaction`` by the date it was paid, its description and its signed amount."""
+        raw = transaction.raw
+        signed = -raw.amount if transaction.direction is TransactionDirection.OUTGOING else raw.amount
+        return cls(
+            on=raw.value_date or raw.booked_date,
+            description=raw.description.strip()[:4096] or "-",
+            amount=signed,
+            currency=raw.currency,
+        )
 
 
 #: The binding sources whose resolvers place activity income and expense in an ejercicio by the
@@ -987,6 +1018,7 @@ def imputation_blocking_diagnostics(
     unplaced_rows: Sequence[str] = (),
     unclassified_invoices: Sequence[str] = (),
     touched_years: Iterable[int] = (),
+    named_movement: UnplacedMovement | None = None,
     authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
@@ -1008,7 +1040,9 @@ def imputation_blocking_diagnostics(
     among them that no movement classifies, by invoice id. When the boxes wait on
     those alone, every detail being one of them, each note states how many
     movements and invoices hold the box and keeps their ids, so the box's words
-    name what to open rather than only saying a value is missing.
+    name what to open rather than only saying a value is missing. A note held by
+    movements alone also names ``named_movement``, one of them, by its date,
+    description and amount.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
@@ -1048,7 +1082,10 @@ def imputation_blocking_diagnostics(
         held_by = len(unplaced_rows) + len(unclassified_invoices)
         if not held_by or held_by != len(unresolved_details):
             return diagnostics
-        return tuple(_naming_the_items(diagnostic, unplaced_rows, unclassified_invoices) for diagnostic in diagnostics)
+        return tuple(
+            _naming_the_items(diagnostic, unplaced_rows, unclassified_invoices, named_movement)
+            for diagnostic in diagnostics
+        )
     return tuple(_naming_the_criterion(diagnostic, revision, waiting) for diagnostic in diagnostics)
 
 
@@ -1063,12 +1100,25 @@ def _year_waiting_on_criterion(
 
 
 def _naming_the_items(
-    diagnostic: CalculationSourceDiagnostic, rows: Sequence[str], invoices: Sequence[str]
+    diagnostic: CalculationSourceDiagnostic,
+    rows: Sequence[str],
+    invoices: Sequence[str],
+    named: UnplacedMovement | None = None,
 ) -> CalculationSourceDiagnostic:
     """State the note as the movements and received invoices the box waits on, how many and which they are."""
     movements = tuple(dict.fromkeys(rows))
     unclassified = tuple(dict.fromkeys(invoices))
-    if not unclassified:
+    if not unclassified and named is not None:
+        fact = CalculationNoteFact.of(
+            CalculationNoteSentence.LEDGER_ROWS_UNPLACED_NAMED,
+            rows=movements,
+            count=len(movements),
+            row_date=named.on.isoformat(),
+            row_description=named.description,
+            row_amount=named.amount,
+            row_currency=named.currency,
+        )
+    elif not unclassified:
         fact = CalculationNoteFact.of(
             CalculationNoteSentence.LEDGER_ROWS_UNPLACED, rows=movements, count=len(movements)
         )

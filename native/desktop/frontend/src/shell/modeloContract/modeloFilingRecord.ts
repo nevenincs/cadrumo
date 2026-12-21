@@ -54,6 +54,9 @@ import type {
  * `iva_deduction_withheld_without_invoice` is a received ledger row whose
  * cuota stays out of the deducible total because no purchase invoice is
  * attached or linked; it warns rather than withholds filing.
+ * `iva_movement_uncategorised` is an in-period business movement that states
+ * no IVA category or figure, so it is not part of the return and reaches no
+ * box; it warns and names the movement rather than withholds.
  * `iva_deduction_withheld_without_document` is the same for a row whose
  * deduction rests on another document (LIVA art. 97.Uno.3.º and 5.º, art.
  * 97.Dos): the import's liquidation document, the REAGP receipt or the
@@ -146,6 +149,7 @@ export type CalculationSourceIssue = {
     | "unrouted_declarable_quantity"
     | "iva_selected_scope_evidence_failure"
     | "iva_deduction_withheld_without_invoice"
+    | "iva_movement_uncategorised"
     | "iva_deduction_withheld_without_document"
     | "iva_compensation_annual_source_evidence_failure"
     | "withholding_detail_absent"

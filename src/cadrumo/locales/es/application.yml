@@ -1711,6 +1711,11 @@ application:
           tus facturas
         rectification_original_not_stated: es una sustitución y no indica el número
           de la factura original
+      uncategorised_iva_movement: Este movimiento no indica su categoría de IVA, así
+        que no forma parte de las declaraciones de IVA (303, 390). Para incluirlo,
+        indica su categoría en iva_category con ledger.classify.single; para dejarlo
+        fuera, exclúyelo con ledger.exclude. La Renta necesita el mismo dato para
+        contar el gasto.
       unsupported_currency: Su moneda, %{currency}, no se puede convertir a euros
         para los modelos.
       unsupported_period: Este periodo no tiene fechas de inicio y fin, así que tus
@@ -2227,6 +2232,11 @@ application:
           su IVA queda fuera del IVA deducible.
         what_to_do: Para deducirlo, adjunta o vincula la factura de cada gasto en
           tus registros y vuelve a calcular. Sin la factura, el IVA no se puede deducir.
+      iva_movement_uncategorised:
+        what: Algunos movimientos no indican su categoría de IVA, así que no forman
+          parte de esta declaración y no se cuenta ninguno de sus importes.
+        what_to_do: Para incluir un movimiento, indica su categoría de IVA en tus
+          registros y vuelve a calcular; si no corresponde aquí, exclúyelo.
       iva_operation_date_after_movement:
         what: Algunas filas del libro tienen una fecha de la operación posterior a
           la bancaria. Si ese dinero era un anticipo, su IVA se devengó al cobrarlo.
@@ -2649,6 +2659,10 @@ application:
       ledger_rows_unplaced: 'Movimientos que no se pueden imputar a ningún ejercicio:
         {count}. Esta cifra queda sin resolver en lugar de contar como cero. Abre
         cada movimiento desde su nota, indica lo que le falta y vuelve a calcular.'
+      ledger_rows_unplaced_named: 'Movimientos que no se pueden imputar a ningún ejercicio:
+        {count}, entre ellos el del {row_date}, «{row_description}», {row_amount}.
+        Esta cifra queda sin resolver en lugar de contar como cero. Abre cada movimiento
+        desde su nota, indica lo que le falta y vuelve a calcular.'
       m347_provincia_unrecorded: 'Declarados sin código de provincia: {parties}.'
       m347_provincia_unstated: Falta la provincia del domicilio fiscal de {party}.
       m349_operation_unclassified: La factura {invoice} con {party} no indica qué
@@ -3682,6 +3696,8 @@ application:
           con una factura que ya declara la operación: vincúlalos o descarta la pareja'
         one_stop_shop_registration_unstated: no está sujeta por las reglas de localización
           y no consta si va por la ventanilla única
+        uncategorised_iva_movement: no indica su categoría de IVA, que la Renta necesita
+          para contar el gasto
         unsupported_currency: su moneda no se puede convertir a euros
         unsupported_period: este periodo no se puede comprobar con el Libro
       local_observation_actor_blank: Una corrección manual de una observación debe
@@ -4348,6 +4364,11 @@ application:
         %{transaction_currency} necesita la declaración aduanera de la importación.
         Cadrumo todavía no puede registrarla, por lo que esta declaración no puede
         superar la comprobación. Presenta esta declaración por otra vía.
+      iva_movement_uncategorised: '%{transaction_count} movimiento(s) de este periodo
+        no indican su categoría de IVA, así que quedan fuera de esta declaración y
+        no se cuenta ninguno de sus importes. Puedes presentarla tal cual; para incluir
+        uno, indica su categoría de IVA en tus registros y vuelve a calcular, o exclúyelo
+        si no corresponde aquí.'
       iva_rectification_document_unrecordable: El apunte del %{transaction_date} por
         %{transaction_amount} %{transaction_currency} necesita el justificante de
         la rectificación de deducciones. Cadrumo todavía no puede registrarlo, por
@@ -5057,6 +5078,8 @@ application:
         await_update: Todavía no se puede resolver aquí. Actualiza la aplicación cuando
           haya una versión que lo cubra.
         calculate_again: Vuelve a calcular la declaración.
+        categorise_entry: Indica la categoría de IVA de cada apunte en tus registros,
+          o excluye el apunte, y vuelve a calcular.
         check_carried_zero: Comprueba que la declaración anterior declaró de verdad
           cero. Si no, corrígela allí y vuelve a calcular.
         check_condition: Comprueba que se cumple la condición que indica. Si no, corrige

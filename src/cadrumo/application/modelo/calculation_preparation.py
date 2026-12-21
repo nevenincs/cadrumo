@@ -975,9 +975,12 @@ def _preflight_issue_blocks_revision(
     annual Renta calculations to proceed from the same taxable-base-only ledger
     rows that Modelo 130 already consumes.
     """
-    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS
+    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS, preflight_reason_left_to_iva_ledger
 
     if reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS:
+        return False
+    # A movement stating no IVA category is not part of the IVA returns, while a Renta source needs its treatment.
+    if preflight_reason_left_to_iva_ledger(reason, ledger_sources=ledger_preflight_sources):
         return False
     if _IVA_LEDGER_PREFLIGHT_SOURCE in ledger_preflight_sources:
         return True

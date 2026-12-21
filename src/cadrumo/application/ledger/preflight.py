@@ -79,6 +79,7 @@ from ..aggregation.iva_ledger_classification import (
     IVA_LEDGER_DEDUCTION_GATE_REASONS,
     IVA_LEDGER_MISSING_FACT_REASONS,
     is_received_outside_iva_scope,
+    is_uncategorised_iva_candidate,
     iva_ledger_missing_fact_reasons,
     validate_iva_ledger_counterparty_category,
     validate_iva_ledger_deduction_classification,
@@ -153,6 +154,13 @@ class LedgerPreflightIssueReason(StrEnum):
     # linked invoice (LIVA art. 97.Uno). It does not hold the period's calculation;
     # the row is not done until its invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # A business movement that states no IVA treatment at all: no IVA category
+    # and no base, tipo, cuota, recargo or euro figure. Its treatment decides
+    # what counts on the IVA returns, so nothing is guessed: the IVA aggregation
+    # leaves it out of every box and names it, and it does not hold a revision
+    # that owns the IVA ledger. Modelo 130 and 100 read the same treatment to
+    # know the deductible expense, so it holds them as a missing base did.
+    UNCATEGORISED_IVA_MOVEMENT = "uncategorised_iva_movement"
     # The same absence where the deduction rests on another document than an
     # invoice (fact 0085; LIVA art. 97.Uno.3.º and 5.º, art. 97.Dos): the import's
     # liquidation document, the REAGP receipt or the rectifying document.
@@ -215,6 +223,30 @@ CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueR
 )
 
 
+#: The ledger source a revision reads its IVA figures from.
+_IVA_LEDGER_SOURCE: Final[str] = "ledger_iva_aggregation"
+
+#: Reasons that do not hold a revision whose only ledger source is the IVA ledger, and hold any other.
+#:
+#: A movement stating no IVA treatment is not part of the IVA returns: their
+#: aggregation leaves it out of every box and names it. A Renta source reads the
+#: same treatment to know the deductible expense, so a revision reading one is
+#: held, as by a missing base. The hold and a Modelo's ledger readiness both
+#: read :func:`preflight_reason_left_to_iva_ledger`, so they agree.
+IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
+    {LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT},
+)
+
+
+def preflight_reason_left_to_iva_ledger(reason: str, *, ledger_sources: frozenset[str]) -> bool:
+    """Whether ``reason`` leaves a row to fix without holding a revision reading only ``ledger_sources``."""
+    return (
+        reason in IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS
+        and _IVA_LEDGER_SOURCE in ledger_sources
+        and ledger_sources <= {_IVA_LEDGER_SOURCE}
+    )
+
+
 #: The catalogue root of the sentence each preflight issue is served in.
 _DETAIL_LOCALE_ROOT: Final[str] = "application.ledger.preflight_detail"
 #: The clause that lists the fields an invoice-side issue says the record does not state yet.
@@ -261,6 +293,7 @@ PREFLIGHT_DETAIL_SENTENCES: Final[frozenset[str]] = frozenset(
         "missing_proportionality_reference",
         "missing_taxable_base",
         "movement_invoice_double_count",
+        "uncategorised_iva_movement",
         "unsupported_currency",
         "unsupported_period",
     }
@@ -1030,6 +1063,9 @@ def _currency_preflight_issues(
     # alone is all it carries, as the IVA ledger reads it.
     if not lacks_eur_tax_substrate(transaction) or is_received_outside_iva_scope(transaction, operation=operation):
         return ()
+    # A movement stating no IVA treatment is named once as uncategorised, not asked for euro figures.
+    if is_uncategorised_iva_candidate(transaction):
+        return ()
     return (
         _preflight_issue(
             transaction,
@@ -1109,13 +1145,17 @@ def _iva_preflight_issues(
     # findings every period.
     if _transaction_is_trabajo_income(transaction, operation=operation):
         return ()
+    missing_reasons = iva_ledger_missing_fact_reasons(transaction, operation=operation)
+    if missing_reasons and is_uncategorised_iva_candidate(transaction):
+        # Nothing is guessed for a movement stating no IVA treatment: it is named once, as uncategorised.
+        missing_reasons = (IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT,)
     issues = [
         _preflight_issue(
             transaction,
             preflight_reason_for_iva_issue(reason),
             preflight_detail_for_iva_issue(reason),
         )
-        for reason in iva_ledger_missing_fact_reasons(transaction, operation=operation)
+        for reason in missing_reasons
     ]
     d5_issue = validate_iva_ledger_counterparty_category(transaction, operation=operation)
     if d5_issue is not None:
@@ -1291,6 +1331,7 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
     ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
+    IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT: LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT,
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT: (
         LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT
     ),
@@ -1318,6 +1359,7 @@ PREFLIGHT_DETAIL_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, st
     IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE: (
         LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE.value
     ),
+    IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT: LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT.value,
 }
 
 #: Aggregation reasons that cannot reach preflight, each with why it cannot.
@@ -1451,6 +1493,7 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
             OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
         ),
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT: OperatorActionAxis.IMPORT_LEDGER_DATA,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT: (
             OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
         ),
@@ -1552,6 +1595,7 @@ def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> s
 
 __all__ = [
     "CALCULATION_NON_HOLDING_PREFLIGHT_REASONS",
+    "IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS",
     "OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE",
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",
@@ -1560,6 +1604,7 @@ __all__ = [
     "load_period_preflight_catalogue",
     "period_row_issues",
     "preflight_ledger_tax_readiness",
+    "preflight_reason_left_to_iva_ledger",
     "preflight_transaction_catalogue",
     "served_preflight_language",
 ]

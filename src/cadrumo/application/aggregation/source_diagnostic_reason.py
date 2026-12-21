@@ -19,6 +19,12 @@ CalculationSourceDiagnosticReason = Literal[
     # simply not deducted -- so this warns rather than withholds filing; the
     # ledger keeps the row to fix until the invoice arrives.
     "iva_deduction_withheld_without_invoice",
+    # An in-period business movement that states no IVA treatment at all: no IVA
+    # category and no base, tipo, cuota, recargo or euro figure. What counts on
+    # the return is decided by that treatment, so nothing is guessed: the
+    # movement reaches no box and withholds nothing, and this warns and names it
+    # until it is categorised or excluded, so it is never silently left out.
+    "iva_movement_uncategorised",
     # The same for a row whose deduction rests on another document (fact 0085):
     # the import's liquidation document (LIVA art. 97.Uno.3.º), the REAGP receipt
     # (art. 97.Uno.5.º) or the rectifying document (art. 97.Dos). The application

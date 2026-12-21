@@ -1696,6 +1696,11 @@ application:
           között
         rectification_original_not_stated: csereszámla, de nem adja meg az eredeti
           számla számát
+      uncategorised_iva_movement: Ez a tétel nem adja meg az IVA-kategóriáját, ezért
+        nem része az IVA-bevallásoknak (303, 390). A felvételéhez add meg a kategóriáját
+        az iva_category mezőben a ledger.classify.single művelettel; a kihagyásához
+        zárd ki a ledger.exclude művelettel. A Renta ugyanezt az adatot igényli a
+        kiadás beszámításához.
       unsupported_currency: A pénzneme (%{currency}) nem váltható át euróra a nyomtatványokhoz.
       unsupported_period: Ennek az időszaknak nincs kezdő és záró dátuma, így a tételeid
         nem ellenőrizhetők rá.
@@ -2186,6 +2191,11 @@ application:
         what_to_do: A levonáshoz csatold vagy kapcsold hozzá az egyes kiadások számláját
           a nyilvántartásodban, majd számolj újra. Számla nélkül az IVA nem vonható
           le.
+      iva_movement_uncategorised:
+        what: Néhány tétel nem adja meg az IVA-kategóriáját, ezért nem része ennek
+          a bevallásnak, és egyik összegük sem számít bele.
+        what_to_do: Egy tétel felvételéhez add meg az IVA-kategóriáját a nyilvántartásodban,
+          majd számolj újra; ha nem ide tartozik, zárd ki.
       iva_operation_date_after_movement:
         what: Néhány főkönyvi sor ügyleti dátuma későbbi a banki dátumánál. Ha ez
           a pénz előleg volt, az áfája a beérkezéskor vált esedékessé.
@@ -2612,6 +2622,10 @@ application:
       ledger_rows_unplaced: 'Egyetlen adóévhez sem rendelhető tételek: {count}. Ez
         az összeg nyitva marad, nem számít nullának. Nyisd meg az egyes tételeket
         a megjegyzésükből, add meg, ami hiányzik, és számolj újra.'
+      ledger_rows_unplaced_named: 'Egyetlen adóévhez sem rendelhető tételek: {count},
+        köztük a(z) {row_date} napi „{row_description}” tétel, {row_amount}. Ez az
+        összeg nyitva marad, nem számít nullának. Nyisd meg az egyes tételeket a megjegyzésükből,
+        add meg, ami hiányzik, és számolj újra.'
       m347_provincia_unrecorded: 'Tartománykód nélküli partnerek: {parties}.'
       m347_provincia_unstated: Hiányzik {party} adóügyi lakcímének tartománya.
       m349_operation_unclassified: A(z) {invoice} számla ({party}) nem tünteti fel,
@@ -3642,6 +3656,8 @@ application:
           amely már bevallja az ügyletet: kapcsold össze őket, vagy vesd el a párosítást'
         one_stop_shop_registration_unstated: a teljesítési hely szabályai miatt nem
           adóköteles, és nincs megadva, hogy egyablakos rendszerben megy-e
+        uncategorised_iva_movement: nem adja meg az IVA-kategóriáját, amelyre a Renta-nak
+          szüksége van a kiadás beszámításához
         unsupported_currency: a pénzneme nem váltható át euróra
         unsupported_period: ez az időszak nem ellenőrizhető a Napló alapján
       local_observation_actor_blank: A megfigyelés kézi javításának meg kell neveznie
@@ -4301,6 +4317,11 @@ application:
         %{transaction_currency} összegű tételhez a behozatal vámáru-nyilatkozata szükséges.
         A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem mehet át
         az ellenőrzésen. Nyújtsd be ezt a bevallást más módon.
+      iva_movement_uncategorised: Ebben az időszakban %{transaction_count} tétel nem
+        adja meg az IVA-kategóriáját, ezért kimarad ebből a bevallásból, és egyik
+        összegük sem számít bele. Beadhatod így is; egy tétel felvételéhez add meg
+        az IVA-kategóriáját a nyilvántartásodban, és számolj újra, vagy zárd ki, ha
+        nem ide tartozik.
       iva_rectification_document_unrecordable: A %{transaction_date} dátumú, %{transaction_amount}
         %{transaction_currency} összegű tételhez az adólevonás helyesbítésének bizonylata
         szükséges. A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem
@@ -5000,6 +5021,8 @@ application:
         await_update: Ezt itt még nem lehet megoldani. Frissítsd az alkalmazást, amikor
           elérhető olyan verzió, amely kezeli.
         calculate_again: Számítsd ki újra a bevallást.
+        categorise_entry: Add meg minden tétel IVA-kategóriáját a nyilvántartásodban,
+          vagy zárd ki a tételt, majd számolj újra.
         check_carried_zero: Ellenőrizd, hogy a korábbi bevallás valóban nullát tartalmazott.
           Ha nem, javítsd ki ott, majd számolj újra.
         check_condition: Ellenőrizd, hogy teljesül-e a megnevezett feltétel. Ha nem,

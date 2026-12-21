@@ -50,7 +50,13 @@ from .renta_business_eligibility import (
 
 if TYPE_CHECKING:
     pass
-from .renta_imputation import ImputationCriteria, ImputationUnresolved, impute_ledger_row, received_invoice_reference
+from .renta_imputation import (
+    ImputationCriteria,
+    ImputationUnresolved,
+    UnplacedMovement,
+    impute_ledger_row,
+    received_invoice_reference,
+)
 from .renta_ledger_evidence import (
     iva_amount_for,
     purchase_invoice_evidence_payload,
@@ -420,6 +426,7 @@ def _renta_transaction_issue(
         reason=reason,
         detail=detail,
         unplaced_by=unplaced_by,
+        movement=None if unplaced_by is None else UnplacedMovement.of(transaction),
     )
 
 

@@ -747,6 +747,24 @@ def is_payment_outside_iva_scope(transaction: Transaction, *, operation: PinnedA
     return is_received_outside_iva_scope(transaction, operation=operation)
 
 
+def is_uncategorised_iva_candidate(transaction: Transaction) -> bool:
+    """Whether the row states no IVA treatment at all: no IVA category and no IVA figure.
+
+    The IVA treatment (its category, and the base, tipo, cuota and recargo it
+    states) decides whether and where a movement counts on Modelo 303 and 390,
+    so nothing is guessed for a row that states none: it is not part of those
+    returns until it is categorised or excluded, and is named as incomplete.
+    A row stating any figure, or a euro figure of its own, is read by what it
+    states; a categorised row missing a figure is incomplete, not uncategorised.
+    Callers screen a row outside the IVA taxable event by its spending category
+    (:func:`is_received_outside_iva_scope`) first: it owes the returns nothing.
+    """
+    if transaction.iva_category is not None or transaction.eur_tax_substrate is not None:
+        return False
+    stated = (transaction.taxable_base, transaction.iva_amount, transaction.iva_rate, transaction.recargo_amount)
+    return all(figure is None for figure in stated)
+
+
 def iva_ledger_missing_fact_reasons(
     transaction: Transaction,
     *,

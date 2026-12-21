@@ -111,9 +111,8 @@ def test_preflight_reports_all_missing_modelo_readiness_facts(operation: PinnedA
         (
             LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION,
             LedgerPreflightIssueReason.MISSING_CATEGORY,
-            LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
-            LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
-            LedgerPreflightIssueReason.MISSING_IVA_RATE,
+            # It states no IVA treatment at all, so it is named once rather than asked for each figure.
+            LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT,
             LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE,
         ),
     )

@@ -73,7 +73,7 @@ from .disagreement_words import CROSS_CHECK_LABEL_LOCALE_KEYS, sources_facts_wor
 from .inventory_purchase_claim_gate import inventory_purchase_claim_verdict
 from .period_wording import period_coordinate_words
 from .preconditions import ATTEST_PRIOR_VALUE_ACTION_ID
-from .value_presentation import format_casilla_value
+from .value_presentation import amount_in_currency_words, format_casilla_value
 from .work_form_findings import ModeloFormAttention
 
 _B = ModeloFormAttention.BLOCKS
@@ -222,6 +222,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "ledger_expense_may_be_durable": _C,
         # Left out of the deducible total until its invoice is linked; the filing is complete without it.
         "iva_deduction_withheld_without_invoice": _C,
+        # Not part of the IVA return until it is categorised; the filing is complete without it.
+        "iva_movement_uncategorised": _C,
         # Two sources hold different values for a figure that reaches no exported box.
         "precedence_tier_divergence_advisory": _C,
         # For the filer's information.
@@ -263,6 +265,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "withholding_detail_absent",
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
+        "iva_movement_uncategorised",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "missing_transaction_evidence",
@@ -362,6 +365,8 @@ _HOUSEHOLD_LEAF_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
 The design requires the identity leaves on every row; the mínimo por ascendientes needs the others.
 """
 _PROFILE_FIELD_VALUE: Final[str] = "field"
+_ROW_AMOUNT_VALUE: Final[str] = "row_amount"
+_ROW_CURRENCY_VALUE: Final[str] = "row_currency"
 _DATE_VALUES: Final[frozenset[str]] = frozenset({"date", "start", "end", "row_date", "period_end"})
 _AMOUNT_VALUES: Final[frozenset[str]] = frozenset(
     {
@@ -631,17 +636,23 @@ def note_fact_text(
         else tr(_UNNAMED_ELEMENT_LOCALE_KEY, locale=language.value)
         for ref in dict.fromkeys(fact.element_refs)
     )
+    stated = dict(fact.values)
+    values = {
+        name: _fact_value_text(name, value, language)
+        for name, value in fact.values
+        if name not in _ELEMENT_PLACEHOLDERS
+    }
+    currency = stated.get(_ROW_CURRENCY_VALUE)
+    if currency is not None and _ROW_AMOUNT_VALUE in stated:
+        # A movement is named in the currency it moved in, as the Libro shows it.
+        values[_ROW_AMOUNT_VALUE] = amount_in_currency_words(stated[_ROW_AMOUNT_VALUE], currency, language)
     return tr(
         fact_locale_key(fact.sentence),
         locale=language.value,
         element=elements,
         elements=elements,
         # Older stored facts carry these two names as values; the sentence's own elements take their place.
-        **{
-            name: _fact_value_text(name, value, language)
-            for name, value in fact.values
-            if name not in _ELEMENT_PLACEHOLDERS
-        },
+        **values,
     )
 
 

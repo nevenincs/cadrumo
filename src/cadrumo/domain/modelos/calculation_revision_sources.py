@@ -213,6 +213,8 @@ class CalculationNoteSentence(StrEnum):
     POSSIBLY_DURABLE_EXPENSE = "possibly_durable_expense"
     LEDGER_ROWS_OUTSIDE_PERIOD = "ledger_rows_outside_period"
     LEDGER_ROWS_UNPLACED = "ledger_rows_unplaced"
+    LEDGER_ROWS_UNPLACED_NAMED = "ledger_rows_unplaced_named"
+    """Movements no ejercicio takes hold the box, and the note names one of them by date, description and amount."""
     COLLECTION_EXCHANGE_DIFFERENCE = "collection_exchange_difference"
     """Collecting a foreign-currency invoice at another rate than its devengo gained or lost EUR."""
     RECEIVED_INVOICES_UNCLASSIFIED = "received_invoices_unclassified"
@@ -505,6 +507,9 @@ class CalculationSourceIssue(BaseModel):
     ``iva_deduction_withheld_without_invoice`` is a received ledger row whose
     cuota stays out of the deducible total because no purchase invoice is
     attached or linked; it warns rather than withholds filing.
+    ``iva_movement_uncategorised`` is an in-period business movement that
+    states no IVA category or figure, so it is not part of the return and
+    reaches no box; it warns and names the movement rather than withholds.
     ``iva_deduction_withheld_without_document`` is the same for a row whose
     deduction rests on another document (LIVA art. 97.Uno.3.º and 5.º, art.
     97.Dos): the import's liquidation document, the REAGP receipt or the
@@ -605,6 +610,7 @@ class CalculationSourceIssue(BaseModel):
         "unrouted_declarable_quantity",
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
+        "iva_movement_uncategorised",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",

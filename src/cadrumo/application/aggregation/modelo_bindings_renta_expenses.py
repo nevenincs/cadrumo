@@ -114,6 +114,7 @@ from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
     ImputationFilingHistory,
+    UnplacedMovement,
     accrual_default_provenance,
     accruing_invoices,
     criterion_dependent_invoices,
@@ -146,6 +147,14 @@ from .source_resolution_operations import (
     storage_degradation_resolution,
 )
 from .source_resolution_operations import sorted_source_ids as sorted_ids
+
+
+class _NamedUnplacedRow(Protocol):
+    @property
+    def transaction_id(self) -> str: ...
+
+    @property
+    def movement(self) -> UnplacedMovement | None: ...
 
 
 class _TransactionRow(Protocol):
@@ -382,7 +391,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                     for issue in split.issues
                     if issue.reason is RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
                 ),
-                unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(split.issues)),
+                unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
@@ -775,10 +784,12 @@ def _expense_imputation_diagnostics(
     invoices: InvoiceCatalogue,
     transactions: TransactionCatalogue,
     filings: ImputationFilingHistory | None = None,
-    unplaced_rows: Sequence[str] = (),
+    unplaced: Sequence[_NamedUnplacedRow] = (),
     touched_years: Iterable[int] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold the expense boxes while a row or an unpaid received invoice cannot be placed.
+
+    ``unplaced`` are the movements no ejercicio takes; the box's note names the first of them.
 
     Under accrual a received invoice with no payment still accrues, but only a
     ledger row carries the category and business share that decide its box, so an
@@ -835,7 +846,8 @@ def _expense_imputation_diagnostics(
             activity_present=bool(rows_present or accruing or unresolved),
             unresolved_details=(*unresolved, *(invoice.detail for invoice in unpaid), *corrected.refused),
             criterion_dependent=dependent,
-            unplaced_rows=unplaced_rows,
+            unplaced_rows=tuple(issue.transaction_id for issue in unplaced),
+            named_movement=next((issue.movement for issue in unplaced if issue.movement is not None), None),
             unclassified_invoices=tuple(invoice.invoice_id for invoice in unpaid),
             touched_years=touched_years,
             authority=context.operation,
@@ -1046,7 +1058,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     for issue in split.issues
                     if issue.reason is RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
                 ),
-                unplaced_rows=tuple(issue.transaction_id for issue in unplaced_rows(split.issues)),
+                unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,
                 rows_present=bool(split.ledger_observations),
                 period=period,

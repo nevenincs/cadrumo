@@ -112,6 +112,7 @@ _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS = frozenset(
         IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+        IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
@@ -193,6 +194,8 @@ _MISSING_DEDUCTION_DOCUMENT_REASONS = frozenset(
 def _selected_scope_iva_evidence_marker(reason: IvaLedgerAggregationIssueReason) -> CalculationSourceDiagnosticReason:
     if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE:
         return "iva_deduction_withheld_without_invoice"
+    if reason is IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT:
+        return "iva_movement_uncategorised"
     if reason in _MISSING_DEDUCTION_DOCUMENT_REASONS:
         return "iva_deduction_withheld_without_document"
     return "iva_selected_scope_evidence_failure"
@@ -207,6 +210,8 @@ def selected_scope_iva_evidence_diagnostics(
 
     A cuota withheld for want of its invoice is marked apart: the filing is
     complete without it, so it is a warning where the other failures withhold.
+    A movement that states no IVA category is marked apart the same way: it is
+    not part of the return, so it warns and names the movement.
     A cuota withheld for want of an import, REAGP or rectifying document is
     marked apart too, so its note names that document rather than an invoice.
     """

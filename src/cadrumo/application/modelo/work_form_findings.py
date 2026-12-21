@@ -165,6 +165,9 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.iva_deduction_withheld_without_invoice": (
             "application.modelo.work_form.finding_action.attach_document"
         ),
+        "application.modelo.findings.iva_movement_uncategorised": (
+            "application.modelo.work_form.finding_action.categorise_entry"
+        ),
         INVOICE_SOURCE_DOCUMENT_MISSING_KEY: "application.modelo.work_form.finding_action.attach_invoice_document",
         ISSUED_INVOICE_SOURCE_DOCUMENT_MISSING_KEY: (
             "application.modelo.work_form.finding_action.attach_invoice_document"

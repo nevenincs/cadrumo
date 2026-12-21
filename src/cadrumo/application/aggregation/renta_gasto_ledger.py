@@ -122,6 +122,7 @@ from .renta_business_eligibility import (
 from .renta_imputation import (
     ImputationCriteria,
     ImputationUnresolved,
+    UnplacedMovement,
     expense_incurred_date,
     impute_ledger_row,
     read_rows_touching_window,
@@ -211,6 +212,8 @@ class RentaGastoLedgerAggregationIssue(BaseModel):
     """The language ``detail`` is worded in for the filer, when it is; ``None`` for a technical account."""
     unplaced_by: ImputationUnresolved | None = None
     """Why RIRPF art. 7 places the row in no ejercicio, on an ``imputation_unresolved`` issue only."""
+    movement: UnplacedMovement | None = None
+    """The date, description and amount of an unplaced row, so the box it holds can name it."""
 
 
 class RentaGastoObservation(BaseModel):
@@ -810,6 +813,7 @@ def _unplaced_gasto_issue(
         reason=RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
         detail=f"{unresolved.value}: payment of {cash} cannot be placed in an ejercicio",
         unplaced_by=unresolved,
+        movement=UnplacedMovement.of(transaction),
     )
 
 

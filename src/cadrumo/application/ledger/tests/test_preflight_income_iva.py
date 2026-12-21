@@ -69,10 +69,8 @@ def test_preflight_still_flags_iva_facts_on_non_trabajo_income_rows(
     )
 
     assert report.ready is False
-    surfaced = {issue.reason for issue in report.issues}
-    assert LedgerPreflightIssueReason.MISSING_TAXABLE_BASE in surfaced
-    assert LedgerPreflightIssueReason.MISSING_IVA_AMOUNT in surfaced
-    assert LedgerPreflightIssueReason.MISSING_IVA_RATE in surfaced
+    # It states no IVA treatment at all, so the IVA screen names it once as uncategorised.
+    assert {issue.reason for issue in report.issues} == {LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT}
 
 
 @pytest.mark.parametrize(
@@ -146,4 +144,4 @@ def test_preflight_does_not_treat_a_near_miss_token_as_employment(
         has_employment_irpf_category("trabajos", direction=TransactionDirection.INCOMING, authority=operation) is False
     )
     assert report.ready is False
-    assert LedgerPreflightIssueReason.MISSING_TAXABLE_BASE in {issue.reason for issue in report.issues}
+    assert LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT in {issue.reason for issue in report.issues}

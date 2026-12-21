@@ -15,7 +15,7 @@ for nothing, and the listed row says why in the person's language. An IVA
 category the person states always prevails, and a row stating a non-zero cuota
 is read by what it states. A category the registry does not relate, such as a
 health insurance premium (exempt under art. 20.Uno.16.º, not outside the tax),
-is still asked for its IVA facts.
+is still asked for its IVA category: nothing is guessed for a row stating none.
 
 Every case runs at every year of the registry's filing envelope.
 """
@@ -176,12 +176,12 @@ def test_a_stated_cuota_is_read_by_what_it_states(year: int, operation: PinnedAu
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_exempt_spending_category_is_still_asked_for_its_iva_facts(
+def test_an_exempt_spending_category_is_still_asked_for_its_iva_category(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     payment = _payment(year, "seguros_salud_autonomo")
 
-    assert _issues(payment, operation, year) >= _MISSING_FIGURES
+    assert _issues(payment, operation, year) == {LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT}
     assert ledger_list_rows((payment,), language=OutputLanguage.ES, operation=operation)[0].iva_scope_words is None
 
 

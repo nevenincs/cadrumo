@@ -757,6 +757,7 @@
 "application.ledger.preflight_detail.refusal.rectification_original_currency_differs": "it is in a different currency from its original invoice",
 "application.ledger.preflight_detail.refusal.rectification_original_not_found": "the original invoice it names is not among your invoices",
 "application.ledger.preflight_detail.refusal.rectification_original_not_stated": "it is a substitution and does not state the original invoice's number",
+"application.ledger.preflight_detail.uncategorised_iva_movement": "This movement states no IVA category, so it is not part of the IVA returns (303, 390). To include it, state its category in iva_category with ledger.classify.single; to leave it out, exclude it with ledger.exclude. The Renta needs the same fact to count the expense.",
 "application.ledger.preflight_detail.unsupported_currency": "Its currency, %{currency}, cannot be converted to euros for the modelos.",
 "application.ledger.preflight_detail.unsupported_period": "This period has no start and end dates, so your movements cannot be checked for it.",
 "application.ledger.reason.served.command": "Recorded by a command, with no reason stated",
@@ -973,6 +974,8 @@
 "application.modelo.calc_diagnostic.iva_deduction_withheld_without_document.what_to_do": "Cadrumo cannot yet record these documents, so this declaration cannot pass the check. File it another way, or correct the entry's deduction kind if it is not an import, a REAGP purchase or a rectification.",
 "application.modelo.calc_diagnostic.iva_deduction_withheld_without_invoice.what": "Some expenses have no invoice attached or linked, so their VAT is left out of the deductible VAT.",
 "application.modelo.calc_diagnostic.iva_deduction_withheld_without_invoice.what_to_do": "To deduct it, attach or link each expense's invoice in your records, then calculate again. Without the invoice the VAT cannot be deducted.",
+"application.modelo.calc_diagnostic.iva_movement_uncategorised.what": "Some movements state no IVA category, so they are not part of this declaration and none of their amounts is counted.",
+"application.modelo.calc_diagnostic.iva_movement_uncategorised.what_to_do": "To include a movement, state its IVA category in your records and calculate again; if it does not belong here, exclude it.",
 "application.modelo.calc_diagnostic.iva_operation_date_after_movement.what": "Some ledger rows have an operation date after their bank date. If that money was an advance, its IVA fell due when it was collected.",
 "application.modelo.calc_diagnostic.iva_operation_date_after_movement.what_to_do": "For an advance, set the operation date to the collection date and record the balance as its own row, then calculate again.",
 "application.modelo.calc_diagnostic.iva_row_placed_on_movement_date.what": "Some ledger rows have no operation date, so their bank date chose the IVA period. IVA falls due when the operation takes place, not when the money moves.",
@@ -1139,6 +1142,7 @@
 "application.modelo.calc_diagnostic_fact.inventory_retired_book_holds_stock": "A retired {year} stock book still holds stock. In Ledger › Assets › Stock, restore it or correct its stock.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_outside_period": "Movements dated outside this period: {count}, from {start} to {end}. They do not count in this declaration.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_unplaced": "Movements that cannot be placed in any tax year: {count}. This figure stays unresolved rather than counting as zero. Open each movement from its note, state what it lacks and calculate again.",
+"application.modelo.calc_diagnostic_fact.ledger_rows_unplaced_named": "Movements that cannot be placed in any tax year: {count}, among them the one of {row_date}, “{row_description}”, {row_amount}. This figure stays unresolved rather than counting as zero. Open each movement from its note, state what it lacks and calculate again.",
 "application.modelo.calc_diagnostic_fact.m347_provincia_unrecorded": "Declared parties without a province code: {parties}.",
 "application.modelo.calc_diagnostic_fact.m347_provincia_unstated": "The province of {party}'s tax domicile is missing.",
 "application.modelo.calc_diagnostic_fact.m349_operation_unclassified": "Invoice {invoice} with {party} does not say which intra-community operation it records.",
@@ -1631,6 +1635,7 @@
 "application.modelo.errors.ledger_preflight_need.missing_taxable_base": "the taxable base is missing",
 "application.modelo.errors.ledger_preflight_need.movement_invoice_double_count": "it carries its own IVA figures and matches an invoice that already declares the operation: link them or dismiss the pair",
 "application.modelo.errors.ledger_preflight_need.one_stop_shop_registration_unstated": "it is not subject under the place-of-supply rules and nothing states whether it goes through the one-stop shop",
+"application.modelo.errors.ledger_preflight_need.uncategorised_iva_movement": "it states no IVA category, which the Renta needs to count the expense",
 "application.modelo.errors.ledger_preflight_need.unsupported_currency": "its currency cannot be converted to euros",
 "application.modelo.errors.ledger_preflight_need.unsupported_period": "this period cannot be checked against the Ledger",
 "application.modelo.errors.local_observation_actor_blank": "A manual correction of an observation must name the person who records it.",
@@ -1872,6 +1877,7 @@
 "application.modelo.findings.iva_cuota_disagrees_with_rate": "The VAT entry dated %{transaction_date} records a cuota of %{recorded_cuota} EUR, but its base of %{base_amount} EUR at a rate of %{iva_rate_percent}% gives %{expected_cuota} EUR. Correct the cuota, the base or the rate, then calculate again before checking this declaration.",
 "application.modelo.findings.iva_deduction_withheld_without_invoice": "Some expenses in this period have no invoice attached or linked, so their VAT is not deducted in this declaration. You can file it as it is; to deduct that VAT, attach or link each invoice in your records and calculate again.",
 "application.modelo.findings.iva_import_document_unrecordable": "The entry dated %{transaction_date} for %{transaction_amount} %{transaction_currency} needs a customs declaration for the import. Cadrumo cannot yet record it, so this declaration cannot pass the check. File this declaration another way.",
+"application.modelo.findings.iva_movement_uncategorised": "%{transaction_count} movement(s) in this period state no IVA category, so they are left out of this declaration and none of their amounts is counted. You can file it as it is; to include one, state its IVA category in your records and calculate again, or exclude it if it does not belong here.",
 "application.modelo.findings.iva_rectification_document_unrecordable": "The entry dated %{transaction_date} for %{transaction_amount} %{transaction_currency} needs a supporting document for the deduction adjustment. Cadrumo cannot yet record it, so this declaration cannot pass the check. File this declaration another way.",
 "application.modelo.findings.iva_selected_scope_evidence_failure": "Some VAT entries in this declaration have missing or invalid facts or supporting documents (%{source_ref_count} with a reference, %{unidentified_source_count} without one). Correct your records and calculate again before checking this declaration.",
 "application.modelo.findings.iva_wallet_precondition_failed": "A condition for carrying VAT forward from earlier periods is not met.",
@@ -2156,6 +2162,7 @@
 "application.modelo.work_form.finding_action.attach_invoice_document": "Open the invoice and attach its document.",
 "application.modelo.work_form.finding_action.await_update": "This cannot be resolved here yet. Update the application once a version that covers it is available.",
 "application.modelo.work_form.finding_action.calculate_again": "Calculate the declaration again.",
+"application.modelo.work_form.finding_action.categorise_entry": "State the IVA category of each entry in your records, or exclude the entry, then calculate again.",
 "application.modelo.work_form.finding_action.check_carried_zero": "Check that the earlier declaration really declared zero. If it did not, correct it there, then calculate again.",
 "application.modelo.work_form.finding_action.check_condition": "Check that the condition it names is met. If it is not, correct the box, then calculate again.",
 "application.modelo.work_form.finding_action.check_declared_opening_balance": "Check the opening balance you declared in the IVA compensation balance. If it is wrong, correct it there, then calculate again.",
@@ -2804,5 +2811,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bb40afff954cb701136b9e3bfc7a55aebcb4d68967b3e0a5ab0e6c7a557744e9"
+"source_sha256": "27ba8798712f6fb89437ad87dc10b84a5048310e6a9ad534da8c56807c5d6ab9"
 }

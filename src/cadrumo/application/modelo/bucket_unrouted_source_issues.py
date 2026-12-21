@@ -119,6 +119,8 @@ def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _Du
         return "iva_selected_scope_evidence_failure"
     if diagnostic.reason == "iva_deduction_withheld_without_invoice":
         return "iva_deduction_withheld_without_invoice"
+    if diagnostic.reason == "iva_movement_uncategorised":
+        return "iva_movement_uncategorised"
     if diagnostic.reason == "iva_deduction_withheld_without_document":
         return "iva_deduction_withheld_without_document"
     if diagnostic.reason == "iva_compensation_annual_source_evidence_failure":
@@ -194,6 +196,8 @@ def _unrouted_source_issue(
             if reason == "iva_selected_scope_evidence_failure"
             else "IVA deduction withheld without invoice"
             if reason == "iva_deduction_withheld_without_invoice"
+            else "movement states no IVA category"
+            if reason == "iva_movement_uncategorised"
             else "IVA deduction withheld without its document"
             if reason == "iva_deduction_withheld_without_document"
             else diagnostic.message[:CALCULATION_SOURCE_ISSUE_MESSAGE_LIMIT]
@@ -211,6 +215,7 @@ _DurableSourceIssueReason = Literal[
     "unrouted_declarable_quantity",
     "iva_selected_scope_evidence_failure",
     "iva_deduction_withheld_without_invoice",
+    "iva_movement_uncategorised",
     "iva_deduction_withheld_without_document",
     "iva_compensation_annual_source_evidence_failure",
     "withholding_detail_absent",
@@ -257,6 +262,7 @@ _BINDING_SOURCE_KEYED_REASONS: Final[frozenset[str]] = frozenset(
         "unrouted_declarable_quantity",
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
+        "iva_movement_uncategorised",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",
