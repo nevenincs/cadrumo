@@ -52,7 +52,7 @@ class RuntimeLifecycleOwner:
     @contextmanager
     def administration_guard(self) -> Generator[None]:
         """Keep current authority and publication serialized with private effects."""
-        with self.host.guard:
+        with self.host.guard.revocation():
             self.validate(self.connection, self.host)
             yield
 

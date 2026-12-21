@@ -32,6 +32,7 @@ from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorizationOw
 from ..adapters.profile_worker import ProfileWorkerProcess, unreturned_profile_worker
 from ..application.session_authority_contracts import SessionAuthorityFacts
 from .human_proof_queue import HumanProofQueue
+from .profile_fence import ProfileAdmissionFence
 from .worker_activity import observe_worker_activity
 
 _LOGGER = get_logger(__name__)
@@ -52,7 +53,7 @@ class ProfileWorkerSessionOwner:
         storage_root: Path,
         observe: Callable[[UUID], SessionAuthorityFacts],
         human_secret: Callable[[UUID], AbstractContextManager[HumanProof]],
-        guard: AbstractContextManager[object],
+        guard: ProfileAdmissionFence,
         authorization: WorkerAuthorizationOwner | None = None,
         worker_script: Path | None = None,
         wall_clock: Callable[[], datetime] = wall_now,
@@ -105,6 +106,16 @@ class ProfileWorkerSessionOwner:
         """Serialize admission, worker changes and durable denial under one owner."""
         with self._guard:
             yield
+
+    @contextmanager
+    def revocation_guard(self) -> Generator[None]:
+        """Hold the admission guard after any running commit body has ended, keeping another from starting."""
+        with self._guard.revocation():
+            yield
+
+    def custody_release(self) -> AbstractContextManager[bool]:
+        """Say whether no commit body is running, and keep one from starting while custody is released."""
+        return self._guard.custody_release()
 
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         """Reobserve native facts without allowing an old lease to survive worker loss."""

@@ -89,7 +89,7 @@ def require_delete_login(
 
 def drain_delete_host(host: RuntimeProfileHost, remove_host: Callable[[RuntimeProfileHost], None]) -> None:
     """Contain the existing worker before deleting its profile."""
-    with host.guard:
+    with host.guard.revocation():
         worker = host.owner.begin_drain()
     deadline = time.monotonic() + 15
     if worker is not None:

@@ -60,11 +60,12 @@ pytestmark = [
 
 
 class ApprovalAuthority:
-    """Record that publication reenters the exact thread holding the original lock."""
+    """Record that publication runs on the exact thread holding the commit hold."""
 
     def __init__(self, seed: Seed) -> None:
         self.seed = seed
         self.guard = RLock()
+        self.commit = RLock()
         self.held_thread: int | None = None
         self.publications = 0
         self.exits = 0
@@ -74,13 +75,18 @@ class ApprovalAuthority:
         if isinstance(request, WorkerResponseScopeRequest) or request != self.seed.request:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         with self.guard:
+            yield AccessAllowed(
+                profile_id=request.request.profile_id,
+                session_id=request.session_id,
+                expires_at=now() + timedelta(seconds=25),
+            )
+
+    @contextmanager
+    def commit_body(self) -> Generator[None]:
+        with self.commit:
             self.held_thread = get_ident()
             try:
-                yield AccessAllowed(
-                    profile_id=request.request.profile_id,
-                    session_id=request.session_id,
-                    expires_at=now() + timedelta(seconds=25),
-                )
+                yield
             finally:
                 self.exits += 1
                 self.held_thread = None

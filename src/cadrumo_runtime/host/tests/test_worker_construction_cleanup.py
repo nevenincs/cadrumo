@@ -9,7 +9,7 @@ from collections.abc import Generator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from threading import Event, RLock, Thread
+from threading import Event, Thread
 from types import SimpleNamespace
 from typing import Protocol, cast, override
 from uuid import UUID, uuid4
@@ -34,6 +34,7 @@ from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.tests.test_windows_process_cleanup import native  # noqa: F401
 from cadrumo_client.transport.windows_process import unreturned_windows_process_scope
+from cadrumo_runtime.host.profile_fence import ProfileAdmissionFence
 
 from ...adapters import profile_worker
 from ...adapters.profile_worker import ProfileWorkerProcess
@@ -141,7 +142,7 @@ def test_scope_constructor_owner_survives_public_refusal_and_failed_settlement(
 def test_concurrent_custody_cannot_construct_a_second_worker_while_first_launch_is_pending(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=0)
     entered, release = Event(), Event()
@@ -188,7 +189,7 @@ def test_a_sign_in_meeting_a_pending_construction_uses_the_worker_it_builds(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A sign-in that arrives while its watch is starting the worker waits for that worker, never a second one."""
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=0)
     entered, release = Event(), Event()
@@ -222,7 +223,7 @@ def test_a_sign_in_meeting_a_pending_construction_uses_the_worker_it_builds(
 def test_cancelled_proof_leaves_shared_construction_and_its_next_joiner_untouched(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=0)
     entered, release, joined = Event(), Event(), Event()
@@ -302,7 +303,7 @@ def test_cancelled_proof_leaves_shared_construction_and_its_next_joiner_untouche
 
 
 def test_busy_native_observation_does_not_retire_the_original_session_owner(tmp_path: Path) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     connection_id = uuid4()
     facts = SessionAuthorityFacts(
@@ -360,7 +361,7 @@ def test_busy_native_observation_does_not_retire_the_original_session_owner(tmp_
 class _Candidate(ProfileWorkerProcess):
     """Fault only the native owner's close and callback-settlement boundary."""
 
-    def __init__(self, identity: ProfileWorkerIdentity, guard: RLock, *, failures: int) -> None:
+    def __init__(self, identity: ProfileWorkerIdentity, guard: ProfileAdmissionFence, *, failures: int) -> None:
         self.identity = identity
         self.guard = guard
         self.failures = failures
@@ -395,7 +396,7 @@ class _Candidate(ProfileWorkerProcess):
 def test_api_preparation_queue_timeout_preserves_only_the_nonstopping_original_worker(
     tmp_path: Path, stopping: bool
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     connection_id = uuid4()
     primary = RefusalError(RefusalCode.TIMEOUT)
@@ -451,7 +452,7 @@ def test_api_preparation_queue_timeout_preserves_only_the_nonstopping_original_w
 
 @pytest.mark.parametrize("outcome", ["fenced", "containment_failure", "queue_timeout"])
 def test_retiring_into_a_fenced_worker_completes_once_the_worker_is_contained(tmp_path: Path, outcome: str) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     session_id = uuid4()
 
@@ -493,7 +494,9 @@ def test_retiring_into_a_fenced_worker_completes_once_the_worker_is_contained(tm
         owner.settle()
 
 
-def worker_construction_cleanup_owner(root: Path, guard: RLock | None = None) -> ProfileWorkerSessionOwner:
+def worker_construction_cleanup_owner(
+    root: Path, guard: ProfileAdmissionFence | None = None
+) -> ProfileWorkerSessionOwner:
     identity = ProfileWorkerIdentity(
         worker_id=uuid4(),
         runtime_boot_id=uuid4(),
@@ -515,7 +518,11 @@ def worker_construction_cleanup_owner(root: Path, guard: RLock | None = None) ->
         yield
 
     return ProfileWorkerSessionOwner(
-        identity, storage_root=root, observe=unused_observe, human_secret=unused_secret, guard=guard or RLock()
+        identity,
+        storage_root=root,
+        observe=unused_observe,
+        human_secret=unused_secret,
+        guard=guard or ProfileAdmissionFence(),
     )
 
 
@@ -524,7 +531,7 @@ def worker_construction_cleanup_owner(root: Path, guard: RLock | None = None) ->
 def test_unreturned_candidate_survives_exact_primary_and_public_refusal_until_settled(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, kind: str, failures: int
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=failures)
     primary = (
@@ -616,7 +623,7 @@ def test_unreturned_candidate_survives_exact_primary_and_public_refusal_until_se
 def test_stop_racing_returned_candidate_keeps_recoverable_construction_settlement(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failures: int
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=failures)
 
@@ -643,7 +650,7 @@ def test_stop_racing_returned_candidate_keeps_recoverable_construction_settlemen
 def test_published_worker_drain_preserves_recoverable_construction_after_body_failure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    guard = RLock()
+    guard = ProfileAdmissionFence()
     owner = worker_construction_cleanup_owner(tmp_path, guard)
     candidate = _Candidate(owner.identity, guard, failures=0)
     primary = OSError("synthetic failure after published worker drain")
@@ -712,7 +719,7 @@ def test_failed_worker_containment_is_retried_until_settled(tmp_path: Path) -> N
         storage_root=tmp_path,
         observe=unused_observe,
         human_secret=unused_secret,
-        guard=RLock(),
+        guard=ProfileAdmissionFence(),
     )
     worker = _RetryingWorker()
     owner._worker = worker

@@ -25,6 +25,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenied
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.profile_access import HumanProof
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
+from cadrumo_runtime.host.profile_fence import ProfileAdmissionFence
 
 from ...adapters.tests.profile_worker_support import owner_id
 from ...application.session_authority import ProfileSessionAuthority
@@ -87,7 +88,7 @@ def test_real_key_admission_refresh_and_human_lock_share_the_installed_worker(tm
             storage_root=enrollment.store.root,
             observe=observe,
             human_secret=password,
-            guard=enrollment.owner.guard,
+            guard=ProfileAdmissionFence(),
         )
         authority = ProfileSessionAuthority(
             binding=identity.binding,

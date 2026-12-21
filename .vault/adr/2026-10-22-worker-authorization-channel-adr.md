@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#worker-authorization-channel'
 date: '2026-10-22'
-modified: '2026-10-28'
+modified: '2026-12-21'
 body_schema: 'body-v2'
-body_hash: 'sha256:7234af5aa93196448594cf6874b175c1ae20a483eda1553f3858f8bc185b4dde'
+body_hash: 'sha256:69a55b4a738af892119436cb9213aafe7f448bd9d323ee7bf74f539c39b9acb3'
 related:
   - "[[2026-10-17-idle-churn-operation-observation-adr]]"
   - "[[2026-10-16-idle-churn-adr]]"
@@ -58,10 +58,10 @@ The authorization protocol, not tax work, dominates the save. The connection lif
 Binding commitments:
 
 - **Admission per exchange.** Every permit, response scope, inventory read, approval phase and check is admitted when it arrives, exactly as today. A connection carries no authority, session or permit between exchanges. Reusing a connection never reuses an admission.
-- **One exchange at a time per connection.** An exchange runs to completion on the runtime thread serving its connection. That includes a held COMMIT fence, its instructions and its release. The fence is released before the connection waits for its next exchange.
+- **One exchange at a time per connection.** An exchange runs to completion on the runtime thread serving its connection. That includes a COMMIT's commit hold, its instructions and its release. The hold is released before the connection waits for its next exchange. (Reworded by the amendment of 2026-12-21: a COMMIT holds the profile's commit hold through its body, not the admission guard.)
 - **Identity once, incarnation every time.** When a connection opens, the runtime verifies the worker's pid, OS owner, job membership and version handshake, and the worker verifies the runtime's pid, OS owner, storage identity and boot id. Before every later exchange, the runtime rechecks the worker's incarnation through the retained handle and its membership in the owned job. The worker rechecks the runtime's incarnation the same way. Any mismatch refuses the exchange and closes the connection.
 - **Reuse only after a clean end.** A connection returns to the pool only after an exchange that reached its terminal frame on both sides: release acknowledged, refusal acknowledged, report acknowledged, or approval phase acknowledged. A timeout, frame error, cancelled exchange, partly consumed secret frame or any other exception closes it.
-- **Containment unchanged.** A channel lost while a permit is outstanding contains the worker before the fence drops. A channel lost while idle contains nothing, because nothing is outstanding.
+- **Containment unchanged.** A channel lost while a permit is outstanding contains the worker before the commit hold drops. A channel lost while idle contains nothing, because nothing is outstanding.
 - **Revocation unchanged.** Sign-out, lock, retirement and revocation refuse the next admission. They do not need to close idle connections. Runtime stop wakes every idle connection, and each closes.
 - **Bound unchanged.** The runtime serves at most eight connections per worker. The worker opens no more than that in total, idle and busy together.
 - **One bound identity.** Connections belong to one worker id, runtime boot id and profile binding. They open only after the binding exists and close when the worker is retired, unbound or rebound. A pre-started unbound worker holds none, and no connection opened before a binding serves after it.
@@ -121,3 +121,25 @@ Accepted 2026-10-22 on the operator's approval in this session ("go", in answer 
 Accepted under the user's signal/slot-driven orchestration instruction, recorded in2026-10-28-debug-startup-reliability-adr. The earlier unchanged exchange-deadline wording preserves authorization permit/lease and effect-settlement semantics; it does not impose a45-second human-proof/preparation timeout or a normal timeout while a GUI waits for capacity/readiness. Long human login and installed-service admission start once, return correlated pending state and signal terminal completion outside the shared request slot. Claims observe the same attempt and never replay a proof or grant. Native incarnation, fresh authority per stage, resource bounds and UNKNOWN/SETTLING handling are unchanged.
 
 The private worker protocol now includes a third verified connection for exact-proof lifecycle control, bound to the same parent process, owner, boot and WorkerIdentity as control and operations. Registration is acknowledged before the proof header and secret transfer; cancellation and completion address the exact attempt id, and stale controls cannot affect a later proof. Bounded queues retain ownership through settlement. Readiness is published only after all three authenticated dispatchers are installed. This connection wakes queued admission, shared-construction and KDF waits; proof, custody and per-stage authorization remain at their existing typed boundaries.
+
+## Amendment 2026-12-21: the admission fence is shared by checks and commits, exclusive for revocation
+
+Accepted on the user's decision of 2026-12-21, given to the option recommended to them: "Lock: approved as you recommended. Amend the 2026-10-22 worker-authorization-channel ADR so the profile admission fence is shared by checks and commits, and exclusive only for revocation."
+
+Measured cause. A COMMIT kept the profile's admission guard from its permit to its release. During a 10,000-row `ledger.import` the runtime thread answering that profile's other requests spent 69% of its time waiting for the guard, so a request to wait five seconds for the import returned only when the import ended, and every read of the profile stalled for the same time.
+
+The fence now has two parts (`src/cadrumo_runtime/host/profile_fence.py`).
+
+- **Admission guard.** One reentrant lock, held for one look at authority or one change of it. Every admission, check, permit and status read takes it, as before. It is no longer kept through a commit body.
+- **Commit hold.** A COMMIT takes it before its admission and keeps it, on the runtime thread serving its connection, until its release is read or its worker is contained (`src/cadrumo_runtime/adapters/worker_authorization.py`, `_permit_exchange`). One commit body of a profile runs at a time, as before.
+
+Binding commitments added:
+
+- **Checks beside commits.** A running commit body holds up no admission check, permit, response scope or status read of its profile.
+- **Revocation waits for the commit body.** Sign-out, lock, disconnect, lifecycle denial, administration, password reset, the lease sweep and a worker drain take the commit hold and then the admission guard. They wait for a running commit body, and no commit body starts while they work. The hold is always taken before the guard.
+- **No custody released beneath a commit.** A retirement found by a thread that already holds the admission guard does not wait for the hold: authority ends at once, so the next admission is refused, and the worker keeps that session's custody until the commit body ends. The retirement stays pending and the next sweep, which waits for the body, completes it (`src/cadrumo_runtime/application/session_authority_core.py`, `_retire_physical`).
+- **A commit body's own thread** may publish an approval or revoke: it already holds the commit hold, and takes the admission guard afresh, so authority is evaluated again at publication.
+
+Unchanged: admission per exchange, one exchange at a time per connection, identity and incarnation checks, clean-end reuse, containment before the hold drops, the eight-connection bound, no permit coalescing, and the `UNKNOWN` and `SETTLING` semantics. A stage admitted before a revocation still runs to its end, as the original record already states for a lapsed permit.
+
+Consequence. A check that ends a session while another session's commit body runs returns before that session's worker custody is released. Nothing new is admitted on the ended session in that interval. Measured after the change at 18,000 rows: a five-second wait during a 10,000-row import returns in 5.1 s, and pages of 50 and 500 rows beside the import take 0.13 s and 0.39 s at the median.

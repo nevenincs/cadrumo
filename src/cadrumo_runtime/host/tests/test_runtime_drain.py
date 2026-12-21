@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Event, RLock
+from threading import Event
 from types import SimpleNamespace
 from typing import cast, override
 
@@ -37,6 +37,7 @@ from cadrumo_client.contracts.profile_access import HumanProof
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.host.profile_fence import ProfileAdmissionFence
 
 from ...adapters.profile_worker import ProfileWorkerProcess
 from ...adapters.tests.profile_worker_support import lease, worker_profiles
@@ -95,7 +96,7 @@ def _publish_worker_hosts(
             human_secret=lambda _connection: nullcontext(
                 HumanProof(method="password", secret=bytearray(), originating_login_id="unused")
             ),
-            guard=RLock(),
+            guard=ProfileAdmissionFence(),
             authorization=authority(),
         )
         admitted = lease(identity)

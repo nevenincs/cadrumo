@@ -412,14 +412,22 @@ class SessionAuthorityCore:
                     failures.append(error)
 
     def _retire_physical(self, retired: set[UUID], failures: list[Exception]) -> None:
-        """Retain each failed physical retirement for a later retry."""
-        for session_id in retired:
-            try:
-                self.owner.retire(session_id)
-            except Exception as error:
-                failures.append(error)
-            else:
-                self._pending_retirements.discard(session_id)
+        """Retain each failed physical retirement for a later retry.
+
+        A commit body admitted before this retirement keeps its session's
+        custody until it ends: the retirement stays pending and the next
+        sweep, which waits for that body, completes it.
+        """
+        with self.owner.custody_release() as released:
+            if not released:
+                return
+            for session_id in retired:
+                try:
+                    self.owner.retire(session_id)
+                except Exception as error:
+                    failures.append(error)
+                else:
+                    self._pending_retirements.discard(session_id)
 
     def _retire(
         self: SessionAuthorityCore,

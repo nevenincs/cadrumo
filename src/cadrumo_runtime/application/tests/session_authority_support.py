@@ -111,11 +111,21 @@ class AdmissionOwner:
         self.facts_failure: AutomationCustodyError | None = None
         self.lost = False
         self.worker_lost = False
+        self.commit_body_running = False
 
     @contextmanager
     def admission_guard(self) -> Generator[None]:
         with self.guard:
             yield
+
+    @contextmanager
+    def revocation_guard(self) -> Generator[None]:
+        with self.guard:
+            yield
+
+    @contextmanager
+    def custody_release(self) -> Generator[bool]:
+        yield not self.commit_body_running
 
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         if self.facts_failure is not None:

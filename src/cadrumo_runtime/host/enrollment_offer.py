@@ -123,7 +123,7 @@ class RuntimeEnrollmentRequestOwner:
     @contextmanager
     def administration_guard(self) -> Generator[None]:
         """Share the existing profile publication and lifecycle fence."""
-        with self.offer.host.guard:
+        with self.offer.host.guard.revocation():
             self.offer.require_live()
             yield
 

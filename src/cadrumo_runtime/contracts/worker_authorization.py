@@ -389,7 +389,16 @@ class WorkerAuthorizationOwner(Protocol):
     def authorize(
         self, request: WorkerAuthorityRequest
     ) -> AbstractContextManager[AccessAllowed | OperationResponseScopeAllowed]:
-        """Evaluate current authority and retain the fence until release or containment."""
+        """Evaluate current authority, holding the profile's admission guard while the caller is inside."""
+        ...
+
+    def commit_body(self) -> AbstractContextManager[None]:
+        """Hold the profile's commit hold for one commit body, from before its admission to its release.
+
+        Entering waits for another commit body and for a revocation under way.
+        While it is held no revocation releases a session's custody; admission
+        checks of the profile are not held up.
+        """
         ...
 
     def automation_inventory(

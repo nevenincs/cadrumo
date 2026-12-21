@@ -53,7 +53,7 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         The runtime lifecycle owner first commits its durable sign-in fence,
         under this same guard. API-key grants and sessions retain their policy.
         """
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             self._human_admission_generation += 1
             retired = {session.session_id for session in self._leases() if session.kind is not SessionKind.API_KEY}
             self._retire(retired, reason=reason, kind=kind)
@@ -66,7 +66,7 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
 
     def disconnect(self: SessionAuthorityLifecycle, connection_id: UUID) -> None:
         """Irreversibly retire this connection and all of its dependent leases."""
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             retired = {item.session_id for item in self._leases() if item.connection_id == connection_id}
             self._retire(retired)
 
@@ -77,7 +77,7 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         optional automation store retires automation custody while leaving
         independently valid password sessions available.
         """
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             return self._revalidate_sessions_locked()
 
     def revalidation_due(self: SessionAuthorityLifecycle, *, monotonic_now: float, wall_now: datetime) -> float | None:
@@ -107,7 +107,7 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         The lifecycle service owns authorization and holds the same guard through
         persistence. Client-supplied denial records cannot invoke this capability.
         """
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             if change.binding != self.binding:
                 raise ValueError("denial does not name this session authority")
             retired = {session.session_id for session in self._leases() if _denial_matches_session(change, session)}
@@ -131,6 +131,6 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         await asyncio.to_thread(self._close, reason=reason)
 
     def _close(self: SessionAuthorityLifecycle, *, reason: AccessDenialCode = AccessDenialCode.RUNTIME_CHANGED) -> None:
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             self._closed = True
             self._retire(set(self._sessions) | set(self._suspended) | self._pending_retirements, reason=reason)

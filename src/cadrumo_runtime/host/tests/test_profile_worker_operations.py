@@ -46,6 +46,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
     WorkerModelRun,
     WorkerResponseScopeRequest,
 )
+from cadrumo_runtime.host.profile_fence import ProfileAdmissionFence
 
 from ...adapters import profile_worker_transport
 from ...adapters.profile_worker import ProfileWorkerProcess
@@ -122,7 +123,7 @@ def _activity_owner(worker: ProfileWorkerProcess, root: Path) -> ProfileWorkerSe
         storage_root=root,
         observe=no_activity_authority,
         human_secret=no_activity_authority,
-        guard=RLock(),
+        guard=ProfileAdmissionFence(),
     )
     owner._worker = worker
     return owner
@@ -284,7 +285,7 @@ class BoundaryAuthority(UnavailableApprovalAuthority):
         self.deny_resume = False
         self.calls: list[AccessAction] = []
         self.advanced: list[tuple[OperationId, ...]] = []
-        self.guard = RLock()
+        self.guard = ProfileAdmissionFence()
         self.attempted = Event()
 
     @contextmanager

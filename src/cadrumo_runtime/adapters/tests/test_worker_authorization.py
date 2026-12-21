@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from threading import Event, RLock
-from typing import Literal
+from typing import Literal, override
 from uuid import uuid4
 
 import pytest
@@ -60,6 +60,7 @@ class Authority(UnavailableApprovalAuthority):
         self.members_at_exit: tuple[int, ...] | None = None
         self.root = root
         self.signed_out = False
+        self.admitted = False
         self.advanced: list[tuple[str, ...]] = []
 
     @contextmanager
@@ -73,25 +74,38 @@ class Authority(UnavailableApprovalAuthority):
             if self.seed.mode == "cancel":
                 (self.root / "authorizing").write_text("1", encoding="ascii")
                 wait_file(self.root / "grant", self.process_handle)
-            try:
-                yield AccessAllowed(
-                    profile_id=request.request.profile_id,
-                    session_id=request.session_id,
-                    # An outlasting stage holds a permit that lapses long before the stage ends.
-                    expires_at=now() + timedelta(seconds=3 if self.seed.mode == "outlast" else 300),
-                )
-            finally:
-                if self.seed.mode == "outlast":
-                    # The person signs out once the running stage has finished.
-                    self.signed_out = True
-                try:
-                    self.members_at_exit = self.scope.active_process_ids()
-                    self.exited.set()
-                except BaseException as error:
-                    self.completion.set_exception(error)
-                    raise
-                else:
-                    self.completion.set_result(None)
+            self.admitted = True
+            yield AccessAllowed(
+                profile_id=request.request.profile_id,
+                session_id=request.session_id,
+                # An outlasting stage holds a permit that lapses long before the stage ends.
+                expires_at=now() + timedelta(seconds=3 if self.seed.mode == "outlast" else 300),
+            )
+
+    @override
+    @contextmanager
+    def commit_body(self) -> Generator[None]:
+        """Record, as the commit hold drops, which processes of the owned job are still alive."""
+        self.admitted = False
+        try:
+            yield
+        finally:
+            # A refused commit ran no body.
+            if self.admitted:
+                self._body_ended()
+
+    def _body_ended(self) -> None:
+        if self.seed.mode == "outlast":
+            # The person signs out once the running stage has finished.
+            self.signed_out = True
+        try:
+            self.members_at_exit = self.scope.active_process_ids()
+            self.exited.set()
+        except BaseException as error:
+            self.completion.set_exception(error)
+            raise
+        else:
+            self.completion.set_result(None)
 
     def operations_advanced(
         self, operation_ids: tuple[str, ...], *, records_changed: bool = False, settled: tuple[str, ...] = ()

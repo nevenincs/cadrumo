@@ -38,7 +38,7 @@ class RuntimeAutomationInventoryOwner:
     @contextmanager
     def administration_guard(self) -> Generator[None]:
         """Share the same lifecycle fence as operation execution and disclosure."""
-        with self.authority.owner.admission_guard():
+        with self.authority.owner.revocation_guard():
             yield
 
 

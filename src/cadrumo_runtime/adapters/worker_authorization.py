@@ -1,4 +1,4 @@
-"""Native worker-only effect fences held on dedicated runtime threads."""
+"""Native worker-only stage permits and commit holds served on dedicated runtime threads."""
 
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ WORKER_AUTHORIZATION_CONNECTIONS = 8
 
 
 class WorkerAuthorizationServer:
-    """Keep the profile RLock on one thread until release or owned-process containment.
+    """Keep a commit's hold on one thread until release or owned-process containment.
 
     Shutdown signals do not join while a caller holds the profile guard. The
     host separately calls settle after releasing that guard. At most eight
@@ -296,30 +296,30 @@ class WorkerAuthorizationServer:
     ) -> None:
         """Issue one permit, run its body on this thread and end with an acknowledged release."""
         permit_id = uuid4()
-        guard = (
-            owner.automation_inventory(request)
-            if isinstance(request, WorkerAutomationInventoryRequest)
-            else owner.authorize(request)
-        )
-        # Authority is checked once, as the stage starts. Only a COMMIT keeps the
-        # profile's admission fence through its body: its effects are irreversible,
-        # and an approval publishes on the fence's own thread. Every other stage runs
-        # unfenced, so it never holds up the profile's other requests.
-        hold_fence = isinstance(request, WorkerAuthorizationRequest) and request.request.action is AccessAction.COMMIT
+        # Authority is checked once, as the stage starts, under the profile's admission
+        # guard, which is left as soon as the permit is written. A COMMIT also keeps the
+        # profile's commit hold through its body: its effects are irreversible, so a
+        # revocation waits for it and releases no custody beneath it, while the
+        # profile's other requests are admitted beside it.
+        commits = isinstance(request, WorkerAuthorizationRequest) and request.request.action is AccessAction.COMMIT
         with ExitStack() as fence:
-            allowed = fence.enter_context(guard)
-            permit = self._held_permit(request, allowed, permit_id)
-            replied[0] = True
-            write_permit(channel, permit, deadline=time.monotonic() + 5)
-            if not hold_fence:
-                fence.close()
+            if commits:
+                fence.enter_context(owner.commit_body())
+            with (
+                owner.automation_inventory(request)
+                if isinstance(request, WorkerAutomationInventoryRequest)
+                else owner.authorize(request)
+            ) as allowed:
+                permit = self._held_permit(request, allowed, permit_id)
+                replied[0] = True
+                write_permit(channel, permit, deadline=time.monotonic() + 5)
             try:
                 # A stage is never ended for the time it takes; it ends when the
                 # worker releases it, its channel dies, or the runtime stops.
                 self.held_body(channel, request, permit_id=permit_id)
             except BaseException as error:
                 # A lost release cannot prove the effect body stopped. Contain
-                # the owned job before dropping the fence.
+                # the owned job before dropping the commit hold.
                 diagnostic_event(
                     _LOGGER,
                     "profile_worker_permit_contained",
@@ -334,7 +334,7 @@ class WorkerAuthorizationServer:
                     self._stop.set()
                     raise
                 raise
-        # The fence is already released, before the channel waits for its next exchange.
+        # The commit hold is already released, before the channel waits for its next exchange.
         write_document(
             channel,
             WorkerAuthorizationReleased(request_id=request.request_id, permit_id=permit_id),
@@ -664,9 +664,9 @@ class WorkerAuthorizationServer:
         instruction: WorkerApprovalPublication,
         permit_id: UUID,
     ) -> AccessRefusal | WorkerApprovalPublished:
-        """Publish on the lock-owning thread and preserve exact custody refusals."""
+        """Publish on the thread holding the commit hold and preserve exact custody refusals."""
         # The owner validates exact operation/profile/session coordinates
-        # and performs canonical publication on this same lock-owning thread.
+        # and performs canonical publication on this thread, under its commit hold.
         try:
             transition = owner.approval_publication(request, instruction)
         except (AutomationCustodyError, ProfileAccessRefusedError) as error:

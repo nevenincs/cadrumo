@@ -46,6 +46,18 @@ class SessionAuthorityOwner(Protocol):
         """Share the denial fence with administration, revocation and private effects."""
         ...
 
+    def revocation_guard(self) -> AbstractContextManager[None]:
+        """Hold the same fence once no commit body is running, and keep one from starting.
+
+        An act that ends authority enters here. A caller already inside
+        ``admission_guard`` is not made to wait for a commit body.
+        """
+        ...
+
+    def custody_release(self) -> AbstractContextManager[bool]:
+        """Say whether a session's custody may be released now: ``False`` while a commit body runs elsewhere."""
+        ...
+
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         """Reobserve the exact live connection, clocks, profile and OS login contexts."""
         ...

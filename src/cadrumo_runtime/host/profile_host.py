@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Callable, Generator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from threading import Lock
@@ -25,7 +25,6 @@ from cadrumo.adapters.persistence.storage.custody.automation_store import Automa
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
 from cadrumo.adapters.persistence.storage.custody.sign_in_generation import SignInGeneration, SignInGenerationCustody
 from cadrumo.adapters.persistence.storage.errors import StorageError
-from cadrumo.adapters.persistence.storage.master_key.timed_lock import TimedRLock
 from cadrumo.adapters.persistence.storage.profile_custody import build_profile_custody_port
 from cadrumo.application.auth.operation_definitions import PROFILE_ROTATION_OPERATION_DEFINITION_ID
 from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationIdentity
@@ -100,6 +99,7 @@ from ..application.session_authority_core import CustodyRecoveryPolicy
 from .automation_owner import RuntimeAutomationAdministrationOwner, RuntimeAutomationInventoryOwner
 from .key_sessions import HeldKeySessions, KeyGate
 from .profile_connection import DOOR_KEY_METHOD, ProfileConnection
+from .profile_fence import ProfileAdmissionFence
 from .profile_logout_observation import logged_out_login_ids
 from .profile_scope import delegated_profile_scope, key_profile_scope, person_profile_scope
 from .session_owner import ProfileWorkerSessionOwner
@@ -149,7 +149,7 @@ class RuntimeProfileHost:
         self._connected, self._logins, self._admitting = connected, logins, admitting
         self._recipient = recipient
         self._wall_clock = wall_clock
-        self.guard = TimedRLock(slow_seconds=GUARD_SLOW_SECONDS, event="profile_guard_slow")
+        self.guard = ProfileAdmissionFence(slow_seconds=GUARD_SLOW_SECONDS, event="profile_guard_slow")
         self._replacement_retirement_guard = Lock()
         self._committed_binding = CommittedProfileBindingWatch(
             profile_id=store.binding.profile_id,
@@ -246,7 +246,7 @@ class RuntimeProfileHost:
         in_flight = owner.in_flight_operation_count(deadline=min(deadline, time.monotonic() + 2))
         if in_flight != 0:
             return None
-        if not self.guard.acquire(blocking=False):
+        if not self.guard.try_revocation():
             return None
         try:
             # A lease or admission between the probe and the guard keeps the worker.
@@ -255,7 +255,7 @@ class RuntimeProfileHost:
             worker = owner.begin_drain()
             self.authority.owner = self._succeed_owner()
         finally:
-            self.guard.release()
+            self.guard.release_revocation()
         if worker is not None:
             with suppress(RefusalError, AutomationCustodyError, ProfileAccessRefusedError):
                 worker.drain(deadline=deadline)
@@ -409,7 +409,7 @@ class RuntimeProfileHost:
         """Publish on the existing fence thread, retaining exact invocation identity."""
         binding = command.binding
         self._require_approval_publication_authority(authority, binding, command.phase)
-        # Reentrant only on the native thread already holding the same guard.
+        # The commit body's own thread: its commit hold keeps revocation out, and authority is looked at afresh.
         with self.authorize(authority):
             return self._apply_approval_publication(binding, command)
 
@@ -473,6 +473,10 @@ class RuntimeProfileHost:
                     subject_ref=profile_operation_subject(str(self.store.binding.profile_id)),
                 )
             yield allowed
+
+    def commit_body(self) -> AbstractContextManager[None]:
+        """Hold this profile's commit hold for one commit body."""
+        return self.guard.commit_body()
 
     @contextmanager
     def automation_inventory(
@@ -633,7 +637,7 @@ class RuntimeProfileHost:
 
     def set_profile_lock(self, *, generation: int, locked: bool) -> None:
         """Apply only the current lifecycle service's denial or proven durable unlock."""
-        with self.guard:
+        with self.guard.revocation():
             current = self.profile_lock_state()
             if locked:
                 if generation != current.generation + 1:
@@ -657,7 +661,7 @@ class RuntimeProfileHost:
         kind: SessionRetirementKind = SessionRetirementKind.SIGNED_OUT,
     ) -> tuple[ReceiptDeletion, tuple[UUID, ...]]:
         """Commit the durable fence before receipt deletion and live human retirement."""
-        with self.guard:
+        with self.guard.revocation():
             custody = SignInGenerationCustody(root=self.store.root, binding=self.store.binding)
             deletion = revoke_profile_sign_in(custody)
             self._sign_in_generation = custody.observe().current
@@ -668,7 +672,7 @@ class RuntimeProfileHost:
 
     def observe_human_logout(self) -> tuple[UUID, ...]:
         """Revoke on newly positive logout evidence; an unknown state preserves the receipt."""
-        with self.guard:
+        with self.guard.revocation():
             observed = tuple(login.observe(credential_facilities=Availability.UNAVAILABLE) for login in self._logins())
             relevant = self.authority.human_login_ids()
             try:
@@ -764,7 +768,7 @@ class RuntimeProfileHost:
         if not self._replacement_retirement_guard.acquire(blocking=False):
             return None
         try:
-            if not self.guard.acquire(blocking=False):
+            if not self.guard.try_revocation():
                 return None
             try:
                 binding = self.store.binding
@@ -778,7 +782,7 @@ class RuntimeProfileHost:
                     return None
                 worker = self.owner.begin_drain()
             finally:
-                self.guard.release()
+                self.guard.release_revocation()
             # Worker callbacks may still need the profile guard to release their
             # exact permit. No host or connection lock is held while waiting here.
             self.approvals.close()

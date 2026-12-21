@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 
 from pydantic import SecretBytes
 
@@ -24,6 +24,10 @@ class UnavailableApprovalAuthority:
     def retirement_sequence(self) -> int:
         """No session of this owner is ever ended."""
         return 0
+
+    def commit_body(self) -> AbstractContextManager[None]:
+        """No other act of this owner waits for a commit body."""
+        return nullcontext()
 
     def automation_inventory(
         self, request: WorkerAutomationInventoryRequest

@@ -503,6 +503,28 @@ def test_operation_guard_orders_revocation_and_never_enters_after_denial(subject
     assert effects == ["protected body completed"]
 
 
+def test_a_retirement_beside_a_running_commit_body_ends_authority_and_keeps_custody_until_the_sweep(
+    subject: Subject,
+) -> None:
+    human = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(human, AccessSession)
+    subject.owner.commit_body_running = True
+
+    subject.authority.disconnect(subject.connection)
+
+    # Authority ended at once; the worker still holds the session's custody for the running body.
+    assert not session_published(subject, human.session_id)
+    assert human.session_id not in subject.owner.retired
+    assert not subject.authority.holds_no_access()
+    assert subject.authority.revalidate_sessions() == ()
+    assert human.session_id not in subject.owner.retired
+
+    subject.owner.commit_body_running = False
+    subject.authority.revalidate_sessions()
+    assert subject.owner.retired == [human.session_id]
+    assert subject.authority.holds_no_access()
+
+
 def test_requested_receipt_is_minted_after_publication_under_the_guard(subject: Subject) -> None:
     subject.owner.persist_receipt = True
     published_at_capture: list[bool] = []

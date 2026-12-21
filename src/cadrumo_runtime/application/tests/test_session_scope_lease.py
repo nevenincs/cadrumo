@@ -135,6 +135,15 @@ class _Host:
         with self._guard:
             yield
 
+    @contextmanager
+    def revocation_guard(self) -> Generator[None]:
+        with self._guard:
+            yield
+
+    @contextmanager
+    def custody_release(self) -> Generator[bool]:
+        yield True
+
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         return SessionAuthorityFacts(
             ProfileAccessState(

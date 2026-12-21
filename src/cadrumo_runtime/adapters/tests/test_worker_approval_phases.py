@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Generator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
@@ -66,6 +66,10 @@ class PhaseAuthority:
         self.preflights: list[UUID] = []
         self.phase_calls: list[tuple[UUID, str]] = []
         self.proof_count = 0
+
+    def commit_body(self) -> AbstractContextManager[None]:
+        """No other act of this owner waits for a commit body."""
+        return nullcontext()
 
     @contextmanager
     def authorize(self, request: WorkerAuthorityRequest) -> Generator[AccessAllowed]:

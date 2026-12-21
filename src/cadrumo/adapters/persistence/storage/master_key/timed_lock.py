@@ -40,8 +40,8 @@ class _Entry:
     blocker: tuple[str, float] | None
 
 
-def _caller_label() -> str:
-    """Name the code that entered the lock, then the callers behind it, outside this module and ``contextlib``.
+def _caller_label(transparent: frozenset[str]) -> str:
+    """Name the code that entered the lock, then the callers behind it, outside the ``transparent`` modules.
 
     Only fixed code identities are named, never a value a request carried.
     """
@@ -50,7 +50,7 @@ def _caller_label() -> str:
     try:
         while frame is not None and len(names) < _CALLER_LABEL_FRAMES:
             module = frame.f_globals.get("__name__")
-            if module not in _TRANSPARENT_MODULES:
+            if module not in transparent:
                 names.append(f"{module}:{frame.f_code.co_qualname}")
             frame = frame.f_back
     finally:
@@ -79,6 +79,8 @@ class TimedRLock:
         # Written only by the thread holding the lock; a waiter reads it to name its blocker.
         self._holder: _Entry | None = None
         self._depth = 0
+        # A subclass's own entries are named by the code that called it.
+        self._transparent = _TRANSPARENT_MODULES | {type(self).__module__}
 
     @contextmanager
     def held(self, call_name: str) -> Generator[None]:
@@ -131,7 +133,7 @@ class TimedRLock:
             self._depth += 1
             return True
         acquired = time.monotonic()
-        name = _caller_label() if call_name is None else call_name
+        name = _caller_label(self._transparent) if call_name is None else call_name
         self._holder, self._depth = _Entry(get_ident(), name, acquired, acquired - requested, blocker), 1
         return True
 

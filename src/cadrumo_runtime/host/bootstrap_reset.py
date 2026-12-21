@@ -136,7 +136,7 @@ def complete_reset(
         cleanup = revoke_reset_sign_in(connection, host, context, admitting)
 
     try:
-        with host.guard, composed_profile_persistence_ports(automation_secrets_store=secret_store()):
+        with host.guard.revocation(), composed_profile_persistence_ports(automation_secrets_store=secret_store()):
             validate(connection, host)
             with bundled_indexed_authority().operation() as operation:
                 outcome = reset_profile_passphrase_with_recovery(
@@ -187,7 +187,10 @@ class RuntimeBootstrapMixin:
         try:
             if isinstance(request, PasswordResetPrepare):
                 connection, host = self._prepare_unadmitted(context, channel, request, method="bootstrap-reset")
-                with host.guard, composed_profile_persistence_ports(automation_secrets_store=self._secret_store()):
+                with (
+                    host.guard.revocation(),
+                    composed_profile_persistence_ports(automation_secrets_store=self._secret_store()),
+                ):
                     self._validate_access_connection(connection, host)
                     with profile_custody_transaction_lock(self.root, request.profile_id):
                         material = load_profile_custody_password_material(request.profile_id, root=self.root)

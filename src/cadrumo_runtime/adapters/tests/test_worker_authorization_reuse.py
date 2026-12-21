@@ -72,6 +72,7 @@ class Owner(UnavailableApprovalAuthority):
     def __init__(self, root: Path, seed: ReuseSeed) -> None:
         self.root, self.seed = root, seed
         self.fence = RLock()
+        self.commit = RLock()
         self.signed_out = False
         self.admitted: list[AccessAction] = []
         self.advanced: list[tuple[str, ...]] = []
@@ -119,6 +120,12 @@ class Owner(UnavailableApprovalAuthority):
                 expires_at=issued + timedelta(seconds=300),
                 inventory=AutomationInventory(grants=(unencodable,), keys=(), requests=()),
             )
+
+    @override
+    @contextmanager
+    def commit_body(self) -> Generator[None]:
+        with self.commit:
+            yield
 
     @contextmanager
     def authorize(self, request: WorkerAuthorityRequest) -> Generator[AccessAllowed]:
@@ -337,14 +344,19 @@ def test_one_connection_serves_every_clean_exchange_each_admitted_afresh(tmp_pat
 def test_a_check_refuses_on_failed_admission_and_an_allowed_check_holds_no_fence(tmp_path: Path) -> None:
     with _worker(tmp_path, "check") as worker:
         assert worker.wait("check_refused") == "access:session_inactive"
-        # A COMMIT permit keeps the owner's fence on the runtime thread while its body runs.
+        # A COMMIT keeps the owner's commit hold on the runtime thread while its body runs,
+        # and leaves the admission guard to the profile's other requests.
         worker.wait("commit_held")
-        assert not worker.owner.fence.acquire(blocking=False)
+        assert not worker.owner.commit.acquire(blocking=False)
+        assert worker.owner.fence.acquire(blocking=False)
+        worker.owner.fence.release()
         worker.signal("commit_probed")
         # An allowed check has been answered with nothing held.
         worker.wait("checked")
         assert worker.owner.fence.acquire(blocking=False)
         worker.owner.fence.release()
+        assert worker.owner.commit.acquire(blocking=False)
+        worker.owner.commit.release()
         worker.signal("check_probed")
         assert worker.opened() == 1
         assert _exit_code(worker.handle) == 0

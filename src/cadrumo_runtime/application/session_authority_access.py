@@ -251,7 +251,7 @@ class SessionAuthorityAccess(SessionAuthorityCore):
         self: SessionAuthorityAccess, *, connection_id: UUID, session_id: UUID, target_session_id: UUID
     ) -> tuple[UUID, ...] | AccessDenied:
         """Allow own-session lock, or a human owner's selected-session revocation."""
-        with self.owner.admission_guard():
+        with self.owner.revocation_guard():
             facts = self._facts(connection_id)
             if isinstance(facts, AccessDenied):
                 return facts

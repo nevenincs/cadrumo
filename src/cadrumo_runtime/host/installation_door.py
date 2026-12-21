@@ -137,7 +137,7 @@ class InstallationProfileReservation:
                 host = self._owner._profiles.get(profile_id)
             if host is None:
                 continue
-            with host.guard:
+            with host.guard.revocation():
                 worker = host.owner.begin_drain()
             deadline = time.monotonic() + _HOST_DRAIN_SECONDS
             if worker is not None:
