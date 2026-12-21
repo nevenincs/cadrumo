@@ -104,7 +104,7 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
     DeferredModels(
         "cadrumo.application.operations.persistence.journal",
         (
-            "OperationRecoveryInventoryDelta",
+            "OperationRecoveryInventoryEntry",
             "OperationPersistedSnapshot",
             "OperationProgressFoldInput",
             "OperationObservationMaterialization",

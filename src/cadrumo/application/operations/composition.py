@@ -26,7 +26,7 @@ from .persistence.journal import (
     OperationJournal,
     OperationLeaseRepository,
     OperationObservationReader,
-    OperationRecoveryInventoryDelta,
+    OperationRecoveryInventoryEntry,
     OperationSecureReferenceStore,
 )
 from .projection_services import (
@@ -159,7 +159,7 @@ class OperationComposedServices:
     _response_clock: Callable[[], datetime]
     _shutdown: Callable[[], Awaitable[OperationDrainResult]]
     _drain: Callable[[timedelta], Awaitable[OperationDrainResult]]
-    _inventory: Callable[[], Awaitable[OperationRecoveryInventoryDelta]]
+    _inventory: Callable[[], Awaitable[tuple[OperationRecoveryInventoryEntry, ...]]]
     _ephemeral: OperationEphemeralRouting | None
     _session_reads_end: Callable[[], None] | None = None
     _profile_store_adoption: Callable[[], None] | None = None
@@ -208,8 +208,8 @@ class OperationComposedServices:
             self.result.forget_snapshot()
             self.end_session_reads()
 
-    async def recovery_inventory(self) -> OperationRecoveryInventoryDelta:
-        """Name and classify every existing canonical journal record under one journal exclusion."""
+    async def recovery_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every canonical journal record that is not settled, under one journal exclusion."""
         return await self._inventory()
 
     async def response(
@@ -341,8 +341,8 @@ def compose_operation_services(
         authority_broker.close()
         return await supervisor.drain(timeout)
 
-    async def inventory() -> OperationRecoveryInventoryDelta:
-        return await journal.inventory_delta(known=frozenset())
+    async def inventory() -> tuple[OperationRecoveryInventoryEntry, ...]:
+        return await journal.unsettled_inventory()
 
     return OperationComposedServices(
         public_contracts=public_contracts,

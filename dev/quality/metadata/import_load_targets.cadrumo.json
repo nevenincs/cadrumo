@@ -240,6 +240,7 @@
         "cadrumo.adapters.persistence.operations.journal",
         "cadrumo.adapters.persistence.operations.journal_advance_log",
         "cadrumo.adapters.persistence.operations.journal_claim_index",
+        "cadrumo.adapters.persistence.operations.journal_unsettled_index",
         "cadrumo.adapters.persistence.operations.journal_validation",
         "cadrumo.adapters.persistence.operations.lease",
         "cadrumo.adapters.persistence.operations.run_index",
