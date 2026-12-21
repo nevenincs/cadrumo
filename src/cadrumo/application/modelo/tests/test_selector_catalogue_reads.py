@@ -22,7 +22,9 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
+from ....domain.modelos.calculation_revision_source_reference import CalculationRevisionSourceReference
 from ....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
+from ....domain.modelos.tests.revision_source_references import source_references_of
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ..action_errors import WorkUnitRevisionDivergenceError
 from ..selectors import (
@@ -51,6 +53,10 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
     @override
     def bucket_id(self) -> str:
         return _PROFILE
+
+    @override
+    def load_source_references(self) -> tuple[CalculationRevisionSourceReference, ...]:
+        return source_references_of(self.catalogue)
 
     @override
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:

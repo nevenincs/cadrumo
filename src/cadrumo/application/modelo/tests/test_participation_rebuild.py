@@ -26,6 +26,7 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
+from ....domain.modelos.calculation_revision_source_reference import CalculationRevisionSourceReference
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.filing_record import (
     AeatConfirmationState,
@@ -47,6 +48,7 @@ from ....domain.modelos.protocols import (
     ModeloRecordCatalogueRepositoryProtocol,
 )
 from ....domain.modelos.repository import upsert_work_unit
+from ....domain.modelos.tests.revision_source_references import source_references_of
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
 from ....domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..participation_index_rebuild import rebuild_participation_index
@@ -98,6 +100,10 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
     def bucket_id(self) -> str:
         """Return the bucket whose in-memory catalogue is being rebuilt."""
         return _BUCKET_ID
+
+    @override
+    def load_source_references(self) -> tuple[CalculationRevisionSourceReference, ...]:
+        return source_references_of(self._catalogue)
 
     @override
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:

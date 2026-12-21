@@ -251,18 +251,19 @@ def blocking_modelo_references(
     transaction_ids: tuple[str, ...],
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerRemovalBlocker, ...]:
-    """Return finalized modelo revisions that still depend on these transactions."""
+    """Return finalized modelo revisions that still depend on these transactions.
+
+    Reads only each stored revision's state and cited transactions, never a
+    modelo's registry authority, filing year or edition.
+    """
     if not transaction_ids:
         return ()
     wanted = set(transaction_ids)
     work_units = require_repository(work_unit_repository, reason="the finalized-modelo guard").load()
-    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load(
-        operation=operation
-    )
+    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load_source_references()
     blockers: list[LedgerRemovalBlocker] = []
-    for revision in revisions.values():
+    for revision in revisions:
         if revision.state not in SEALED_REVISION_STATES:
             continue
         if not wanted.intersection(revision.source_transaction_ids):
@@ -299,7 +300,6 @@ def draft_revision_advisories(
     transaction_ids: tuple[str, ...],
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-    operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerRemovalBlocker, ...]:
     """Collect DRAFT (BORRADOR) revisions still citing the wanted transaction ids.
 
@@ -314,9 +314,9 @@ def draft_revision_advisories(
         return ()
     wanted = set(transaction_ids)
     work_units = require_repository(work_unit_repository, reason="the draft-modelo advisory").load()
-    revisions = require_repository(calculation_repository, reason="the draft-modelo advisory").load(operation=operation)
+    revisions = require_repository(calculation_repository, reason="the draft-modelo advisory").load_source_references()
     advisories: list[LedgerRemovalBlocker] = []
-    for revision in revisions.values():
+    for revision in revisions:
         if revision.state not in _REMOVAL_ADVISORY_REVISION_STATES:
             continue
         if not wanted.intersection(revision.source_transaction_ids):
@@ -352,7 +352,6 @@ def blockers_by_source_transaction_id(
     bucket_id: str,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-    operation: PinnedAuthorityOperation,
 ) -> dict[str, tuple[LedgerRemovalBlocker, ...]]:
     """Map each source transaction id to the finalized-modelo blockers referencing it.
 
@@ -361,11 +360,9 @@ def blockers_by_source_transaction_id(
     (the load-once half of the ``bulk_classify_from_csv`` batching contract).
     """
     work_units = require_repository(work_unit_repository, reason="the finalized-modelo guard").load()
-    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load(
-        operation=operation
-    )
+    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load_source_references()
     out: dict[str, list[LedgerRemovalBlocker]] = {}
-    for revision in revisions.values():
+    for revision in revisions:
         if revision.state not in SEALED_REVISION_STATES:
             continue
         work_unit = work_units.get(revision.work_unit_id)
