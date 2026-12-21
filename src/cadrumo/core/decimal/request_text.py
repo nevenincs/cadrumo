@@ -23,7 +23,7 @@ from typing import Annotated, Final
 from pydantic import Field
 
 from .formatting import format_decimal
-from .grammar import DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from .grammar import DECIMAL_TEXT_MAX_LENGTH, european_thousands_reading_is_ambiguous, try_parse_canonical_decimal
 
 DECIMAL_TEXT_PATTERN: Final = r"^-?\d+(\.\d+)?$"
 """The JSON-schema pattern of request decimal text; a field that refuses a sign enforces it in its validator."""
@@ -45,6 +45,7 @@ def canonical_request_decimal(
     max_fraction_digits: int | None = None,
     refusal: str = _DEFAULT_REFUSAL,
     negative_refusal: str | None = None,
+    fraction_refusal: str | None = None,
 ) -> str:
     """Return the canonical display form of conforming decimal text, or refuse it.
 
@@ -56,6 +57,9 @@ def canonical_request_decimal(
         refusal: The refusal wording for text that does not conform; ``{field}`` names the field.
         negative_refusal: When given, the wording for a negative value on an unsigned field
             that would otherwise conform; ``{field}`` names the field.
+        fraction_refusal: When given, the wording for a number that conforms but for carrying
+            more than ``max_fraction_digits`` fraction digits, or that reads as a Spanish
+            thousands group such as ``1.000``; ``{field}`` names the field.
 
     Returns:
         The value in its canonical display form, with no trailing fraction zeros.
@@ -69,5 +73,10 @@ def canonical_request_decimal(
             negative = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=max_fraction_digits)
             if negative is not None and negative < 0:
                 raise ValueError(negative_refusal.replace(_FIELD_PLACEHOLDER, field_name))
+        if fraction_refusal is not None and max_fraction_digits is not None:
+            stripped = value.strip()
+            uncapped = try_parse_canonical_decimal(stripped, signed=True, max_fraction_digits=None)
+            if uncapped is not None or european_thousands_reading_is_ambiguous(stripped):
+                raise ValueError(fraction_refusal.replace(_FIELD_PLACEHOLDER, field_name))
         raise ValueError(refusal.replace(_FIELD_PLACEHOLDER, field_name))
     return format_decimal(parsed, normalize=True)

@@ -43,14 +43,14 @@ def _evidence(**values: str) -> LedgerEvidenceAddRequest:
 
 @pytest.mark.parametrize(("typed", "held"), _SPELLINGS)
 def test_ledger_add_holds_the_canonical_form_of_a_conforming_spelling(typed: str, held: str) -> None:
-    request = _add(amount=typed, taxable_base=typed, iva_amount=typed, recargo_amount=typed)
+    request = _add(amount=typed, taxable_base=typed, iva_rate="0.21", iva_amount=typed, recargo_amount=typed)
 
     assert (request.amount, request.taxable_base, request.iva_amount, request.recargo_amount) == (held,) * 4
 
 
 @pytest.mark.parametrize("field", ["amount", "taxable_base", "iva_amount"])
 def test_ledger_add_still_refuses_a_thousands_looking_amount(field: str) -> None:
-    with pytest.raises(ValidationError, match="canonical decimal text"):
+    with pytest.raises(ValidationError, match=f"{field} is an amount in cents.*reads as a thousands group"):
         _add(**{field: "1.000"})
 
 

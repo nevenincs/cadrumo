@@ -46,10 +46,46 @@ def test_a_description_must_state_something_besides_whitespace(description: str)
 
 @pytest.mark.parametrize("field", ["amount", "taxable_base", "iva_amount", "recargo_amount"])
 def test_amounts_carry_at_most_euro_cent_precision(field: str) -> None:
-    with pytest.raises(ValidationError, match="canonical decimal text"):
-        _request(**{field: "10.1234"})
+    figures = {"amount": "10.12", "taxable_base": "10.12", "iva_amount": "0", "iva_rate": "0", "recargo_amount": "0"}
+    with pytest.raises(ValidationError, match=f"{field} is an amount in cents and takes at most two decimal places"):
+        _request(**{**figures, field: "10.1234"})
 
-    assert getattr(_request(**{field: "10.12"}), field) == "10.12"
+    assert getattr(_request(**{**figures, field: "10.12"}), field) == "10.12"
+
+
+@pytest.mark.parametrize(
+    ("text", "cause"),
+    [
+        ("10.1234", "takes at most two decimal places"),
+        ("1.000", "reads as a thousands group"),
+    ],
+)
+def test_each_amount_fault_says_its_own_cause_and_names_the_field(text: str, cause: str) -> None:
+    with pytest.raises(ValidationError) as refused:
+        _request(taxable_base=text, iva_amount="0", iva_rate="0")
+
+    (entry,) = refused.value.errors(include_input=False, include_url=False)
+    assert entry["loc"] == ("taxable_base",)
+    assert cause in entry["msg"]
+    assert "ledger add taxable_base " in entry["msg"]
+
+
+def test_a_cuota_without_its_rate_is_refused_naming_iva_rate() -> None:
+    with pytest.raises(ValidationError, match=r"iva_amount 2\.1 is stated without iva_rate"):
+        _request(amount="12.10", taxable_base="10.00", iva_amount="2.10")
+
+    assert _request(amount="12.10", taxable_base="10.00", iva_amount="2.10", iva_rate="0.21").iva_rate == "0.21"
+    # A zero cuota needs no rate: nothing was charged.
+    assert _request(amount="10.00", taxable_base="10.00", iva_amount="0").iva_amount == "0"
+
+
+@pytest.mark.parametrize("base", ["15.00", "-15.00"])
+def test_a_base_larger_than_the_money_moved_needs_its_cuota_or_withholding(base: str) -> None:
+    with pytest.raises(ValidationError, match=f"taxable_base {base[:-3]} is larger than amount 10"):
+        _request(taxable_base=base)
+
+    assert _request(taxable_base="8.00").taxable_base == "8"
+    assert _request(taxable_base=base, iva_amount="0", iva_rate="0").iva_amount == "0"
 
 
 @pytest.mark.parametrize("field", ["iva_rate", "business_pct"])
