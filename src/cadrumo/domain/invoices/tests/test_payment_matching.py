@@ -191,6 +191,48 @@ def test_equal_candidates_are_ambiguous_tied_invoices_for_one_movement_and_tied_
         assert [names[tie.transaction.transaction_id] for tie in one.ties] == [rival]
 
 
+def test_in_a_grid_of_equal_pairs_the_rivals_are_the_unused_pairs_sharing_the_movement_or_invoice_in_rank_order() -> (
+    None
+):
+    movements = [build_movement(f"m{index}", on="2026-10-06") for index in range(5)]
+    invoices = [build_invoice(f"GRID-{index}", issued="2026-10-02") for index in range(4)]
+    names = {**movement_names(*movements), **{invoice.invoice_id: invoice.invoice_number for invoice in invoices}}
+    m = sorted(movement.transaction_id for movement in movements)
+    i = sorted(invoice.invoice_id for invoice in invoices)
+
+    def named(pairs: tuple[Any, ...]) -> list[tuple[str, str]]:
+        return [(names[pair.invoice.invoice_id], names[pair.transaction.transaction_id]) for pair in pairs]
+
+    def pair_names(invoice_id: str, movement_id: str) -> tuple[str, str]:
+        return (names[invoice_id], names[movement_id])
+
+    found = {
+        one.pair.transaction.transaction_id: one
+        for one in suggest_payments(movements, invoices, authority=_pinned_operation())
+    }
+    # Every pair ranks alike, so pairs run by invoice id then movement id. The first takes i0 and
+    # m0; its rivals are every other pair holding i0 or m0, in that order.
+    first = found[m[0]]
+    assert pair_names(first.pair.invoice.invoice_id, m[0]) == pair_names(i[0], m[0])
+    assert named(first.ties) == [pair_names(i[0], other) for other in m[1:]] + [
+        pair_names(invoice_id, m[0]) for invoice_id in i[1:]
+    ]
+    assert named(first.others) == [pair_names(invoice_id, m[0]) for invoice_id in i[1:]]
+    # The second takes i1 and m1; i0 and m0 are used, so its rivals are the rest of i1's row and
+    # of m1's column.
+    second = found[m[1]]
+    assert pair_names(second.pair.invoice.invoice_id, m[1]) == pair_names(i[1], m[1])
+    assert named(second.ties) == [pair_names(i[1], other) for other in m[2:]] + [
+        pair_names(invoice_id, m[1]) for invoice_id in i[2:]
+    ]
+    assert named(second.others) == [pair_names(invoice_id, m[1]) for invoice_id in (i[0], *i[2:])]
+    # Four invoices for five movements: the fifth movement is pointed at the first choice it ties.
+    last = found[m[4]]
+    assert last.ambiguous is True
+    assert pair_names(last.pair.invoice.invoice_id, m[4]) == pair_names(i[0], m[4])
+    assert named(last.ties) == [pair_names(i[0], m[0])]
+
+
 def test_staging_a_link_withdraws_every_suggestion_that_uses_the_same_invoice_or_movement() -> None:
     a = build_movement("a", on="2026-10-12", direction="INCOMING")
     b = build_movement("b", on="2026-10-12", direction="INCOMING")

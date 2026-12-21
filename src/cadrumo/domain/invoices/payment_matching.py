@@ -185,27 +185,55 @@ def _candidate_pairs(
     return pairs
 
 
-def _movement_alternatives(pairs: list[PaymentPair], pair: PaymentPair) -> tuple[PaymentPair, ...]:
-    movement_id = _movement_id(pair)
-    return tuple(other for other in pairs if other is not pair and _movement_id(other) == movement_id)
+@dataclass(frozen=True, slots=True)
+class _PairIndex:
+    """The ranked pairs grouped by movement and by invoice, each group in rank order.
+
+    A pair is one movement and one invoice, so the two groups a pair belongs to
+    share only that pair; looking a pair's rivals up here instead of scanning
+    every pair keeps a period with thousands of movements linear.
+    """
+
+    position: Mapping[int, int]
+    by_movement: Mapping[str, tuple[PaymentPair, ...]]
+    by_invoice: Mapping[str, tuple[PaymentPair, ...]]
+
+    @classmethod
+    def of(cls, pairs: list[PaymentPair]) -> _PairIndex:
+        by_movement: dict[str, list[PaymentPair]] = {}
+        by_invoice: dict[str, list[PaymentPair]] = {}
+        for pair in pairs:
+            by_movement.setdefault(_movement_id(pair), []).append(pair)
+            by_invoice.setdefault(_invoice_id(pair), []).append(pair)
+        return cls(
+            position={id(pair): index for index, pair in enumerate(pairs)},
+            by_movement={key: tuple(group) for key, group in by_movement.items()},
+            by_invoice={key: tuple(group) for key, group in by_invoice.items()},
+        )
+
+
+def _movement_alternatives(index: _PairIndex, pair: PaymentPair) -> tuple[PaymentPair, ...]:
+    return tuple(other for other in index.by_movement[_movement_id(pair)] if other is not pair)
 
 
 def _equal_rivals(
-    pairs: list[PaymentPair], pair: PaymentPair, used_movements: set[str], used_invoices: set[str]
+    index: _PairIndex, pair: PaymentPair, used_movements: set[str], used_invoices: set[str]
 ) -> tuple[PaymentPair, ...]:
-    movement_id, invoice_id = _movement_id(pair), _invoice_id(pair)
+    sharing = sorted(
+        (*index.by_movement[_movement_id(pair)], *index.by_invoice[_invoice_id(pair)]),
+        key=lambda other: index.position[id(other)],
+    )
     return tuple(
         other
-        for other in pairs
+        for other in sharing
         if other is not pair
-        and (_movement_id(other) == movement_id or _invoice_id(other) == invoice_id)
         and _movement_id(other) not in used_movements
         and _invoice_id(other) not in used_invoices
         and other.rank == pair.rank
     )
 
 
-def _best_per_movement(pairs: list[PaymentPair]) -> dict[str, PaymentSuggestion]:
+def _best_per_movement(pairs: list[PaymentPair], index: _PairIndex) -> dict[str, PaymentSuggestion]:
     """Take pairs best first, each movement and each invoice once, noting equally ranked rivals."""
     used_movements: set[str] = set()
     used_invoices: set[str] = set()
@@ -214,19 +242,19 @@ def _best_per_movement(pairs: list[PaymentPair]) -> dict[str, PaymentSuggestion]
         movement_id, invoice_id = _movement_id(pair), _invoice_id(pair)
         if movement_id in used_movements or invoice_id in used_invoices:
             continue
-        ties = _equal_rivals(pairs, pair, used_movements, used_invoices)
+        ties = _equal_rivals(index, pair, used_movements, used_invoices)
         used_movements.add(movement_id)
         used_invoices.add(invoice_id)
         best[movement_id] = PaymentSuggestion(
             pair=pair,
             ambiguous=bool(ties),
             ties=ties,
-            others=_movement_alternatives(pairs, pair),
+            others=_movement_alternatives(index, pair),
         )
     return best
 
 
-def _add_tied_movements(best: dict[str, PaymentSuggestion], pairs: list[PaymentPair]) -> None:
+def _add_tied_movements(best: dict[str, PaymentSuggestion], index: _PairIndex) -> None:
     """Point a movement that ties for another's invoice at the same choice."""
     for suggestion in tuple(best.values()):
         for tie in suggestion.ties:
@@ -237,7 +265,7 @@ def _add_tied_movements(best: dict[str, PaymentSuggestion], pairs: list[PaymentP
                 pair=tie,
                 ambiguous=True,
                 ties=(suggestion.pair,),
-                others=_movement_alternatives(pairs, tie),
+                others=_movement_alternatives(index, tie),
             )
 
 
@@ -254,8 +282,9 @@ def suggest_payments(
     offered to anything else.
     """
     pairs = _candidate_pairs(transactions, invoices, staged or {}, authority=authority)
-    best = _best_per_movement(pairs)
-    _add_tied_movements(best, pairs)
+    index = _PairIndex.of(pairs)
+    best = _best_per_movement(pairs, index)
+    _add_tied_movements(best, index)
     newest_first = sorted(best.values(), key=lambda found: _movement_id(found.pair))
     newest_first.sort(key=lambda found: payment_date(found.pair.transaction), reverse=True)
     return tuple(newest_first)
