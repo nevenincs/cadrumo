@@ -177,14 +177,14 @@ def test_a_payment_up_to_three_days_before_the_invoice_ranks_by_its_gap_and_earl
 def test_each_invoice_is_offered_one_movement_and_each_movement_gets_one_invoice() -> None:
     first = build_movement("first", on="2026-10-03", counterparty="Papeleria Trazo")
     second = build_movement("second", on="2026-10-20", counterparty="Papeleria Trazo")
-    only = build_invoice("ONE-1", issued="2026-10-02")
+    only = build_invoice("ONE-1", issued=day(1))
     found = suggest_payments([first, second], [only], authority=_pinned_operation())
     assert _suggested(found, movement_names(first, second)) == [("first", "ONE-1")]
     assert [other.invoice.invoice_number for other in found[0].others] == []
 
 
 def test_equal_candidates_are_ambiguous_tied_invoices_for_one_movement_and_tied_movements_for_one_invoice() -> None:
-    row = build_movement("row", on="2026-10-06", counterparty="Arroyo")
+    row = build_movement("row", on=day(5), counterparty="Arroyo")
     left = build_invoice("AA-118", party="Arroyo Asesores")
     right = build_invoice("AA-119", party="Arroyo Asesores")
     found = suggest_payments([row], [left, right], authority=_pinned_operation())
@@ -209,8 +209,8 @@ def test_equal_candidates_are_ambiguous_tied_invoices_for_one_movement_and_tied_
 def test_in_a_grid_of_equal_pairs_the_rivals_are_the_unused_pairs_sharing_the_movement_or_invoice_in_rank_order() -> (
     None
 ):
-    movements = [build_movement(f"m{index}", on="2026-10-06") for index in range(5)]
-    invoices = [build_invoice(f"GRID-{index}", issued="2026-10-02") for index in range(4)]
+    movements = [build_movement(f"m{index}", on=day(5)) for index in range(5)]
+    invoices = [build_invoice(f"GRID-{index}", issued=day(1)) for index in range(4)]
     names = {**movement_names(*movements), **{invoice.invoice_id: invoice.invoice_number for invoice in invoices}}
     m = sorted(movement.transaction_id for movement in movements)
     i = sorted(invoice.invoice_id for invoice in invoices)
@@ -262,7 +262,7 @@ def test_staging_a_link_withdraws_every_suggestion_that_uses_the_same_invoice_or
 
 
 def test_suggestions_run_newest_movement_first() -> None:
-    old = build_movement("old", on="2026-10-02")
+    old = build_movement("old", on=day(1))
     new = build_movement("new", on="2026-10-20", amount="12.10")
     small = build_invoice("S-1", base="10.00")
     big = build_invoice("S-2")
@@ -271,7 +271,7 @@ def test_suggestions_run_newest_movement_first() -> None:
 
 
 def test_a_value_date_is_the_day_a_movement_counts_for() -> None:
-    booked = build_movement("v", on="2026-10-02")
+    booked = build_movement("v", on=day(1))
     valued = booked.model_copy(update={"raw": booked.raw.model_copy(update={"value_date": date(2026, 10, 9)})})
     assert suggest_payments([valued], [build_invoice("V-1")], authority=_pinned_operation())[0].pair.gap == 8
 
@@ -305,7 +305,7 @@ def test_the_picker_sorts_invoices_by_whether_they_settle_and_shows_what_is_stag
     row = build_movement("row")
     settles_it = build_invoice("S-1", issued="2026-10-04")
     elsewhere = build_invoice("S-2", issued="2026-10-03", linked=("c" * 64,))
-    taken_by = build_invoice("S-3", issued="2026-10-02")
+    taken_by = build_invoice("S-3", issued=day(1))
     different = build_invoice("O-1", issued="2026-10-05", base="81.82")
     issued = build_invoice("I-1", kind="issued")
     choices = invoice_choices(
@@ -391,7 +391,7 @@ def test_the_suggestions_agree_with_the_link_suggestion_on_amount_and_counterpar
     invoices = [
         build_invoice("R-1", issued="2026-10-01"),
         build_invoice("R-2", issued="2026-10-05", base="100.00", party="Otra Empresa SL"),
-        build_invoice("R-3", kind="issued", issued="2026-10-06", base="1500.00", retention="225.00"),
+        build_invoice("R-3", kind="issued", issued=day(5), base="1500.00", retention="225.00"),
     ]
     rows = [
         build_movement("m1", amount="36.30", counterparty="papeleria trazo sl"),

@@ -21,6 +21,7 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo.application.operations.subject_reference import expected_operation_subject
 from cadrumo.core.operations import OperationFrontendProjection
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved, OperationRan, OperationRun
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installation import installation
@@ -39,6 +40,7 @@ pytestmark = [
 
 _ROWS = 300
 _BUDGET_SECONDS = 120.0
+_STATEMENT_YEAR = filing_year_envelope().horizon - 1
 
 
 def _run(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -117,7 +119,9 @@ def _processor_seconds(processes: list[psutil.Process]) -> float:
 
 def _statement(path: Path) -> None:
     lines = ["date,payee,reference,amount,currency,memo"]
-    lines.extend(f"2025-03-{1 + n % 28:02d},Payee {n},Ref {n},-{n + 1}.00,EUR,row-{n}" for n in range(_ROWS))
+    lines.extend(
+        f"{_STATEMENT_YEAR}-03-{1 + n % 28:02d},Payee {n},Ref {n},-{n + 1}.00,EUR,row-{n}" for n in range(_ROWS)
+    )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
 

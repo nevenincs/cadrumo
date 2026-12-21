@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -20,14 +20,18 @@ from cadrumo.application.ledger.preflight_memo import (
     LedgerPreflightMemoKey,
     LedgerPreflightReports,
 )
-from cadrumo.core.period import Period
+from cadrumo.core.period import Period, PeriodKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.transactions.models import TransactionCatalogue
 
 from .preflight_transaction_support import preflight_transaction
 
 _BUCKET_ID = "24242424-2424-4424-8424-242424242424"
-_Q2_2026 = Period.from_year_and_code(2026, "2T")
+# The quarter the shared preflight row is booked in, and the day after it closes.
+_QUARTER = Period.containing(
+    preflight_transaction("period-probe", purchase_invoice_evidence_id=None).raw.booked_date, PeriodKind.QUARTERLY
+)
+_CHECKED_ON = _QUARTER.end_date + timedelta(days=1)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -58,7 +62,7 @@ def _preflight(
 ) -> LedgerPreflightReport:
     return preflight_ledger_tax_readiness(
         bucket_id=_BUCKET_ID,
-        period=_Q2_2026,
+        period=_QUARTER,
         usage_ratio_profile_loader=load_usage_ratios,
         transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects),
         invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects),
@@ -88,9 +92,9 @@ def test_a_report_kept_yesterday_is_not_served_today(
 ) -> None:
     _save(secure_objects, authority, "row-one")
     held = HeldLedgerPreflight(reports=LedgerPreflightReports(), store_epoch=secure_objects.content_epoch)
-    monkeypatch.setattr(preflight_module, "today_madrid", lambda: date(2026, 7, 1))
+    monkeypatch.setattr(preflight_module, "today_madrid", lambda: _CHECKED_ON)
     yesterday = _preflight(secure_objects, authority, held)
-    monkeypatch.setattr(preflight_module, "today_madrid", lambda: date(2026, 7, 2))
+    monkeypatch.setattr(preflight_module, "today_madrid", lambda: _CHECKED_ON + timedelta(days=1))
     today = _preflight(secure_objects, authority, held)
     assert today is not yesterday
     assert today == yesterday
@@ -104,10 +108,10 @@ def test_a_report_built_while_the_store_moved_or_after_the_session_closed_is_not
     epoch = secure_objects.content_epoch()
     key = LedgerPreflightMemoKey(
         bucket_id=_BUCKET_ID,
-        period=_Q2_2026,
+        period=_QUARTER,
         raw_afectacion_ratio=None,
         logical_generation=authority.generation.logical_generation,
-        checked_on=date(2026, 7, 1),
+        checked_on=_CHECKED_ON,
         store_epoch=epoch,
     )
     held = HeldLedgerPreflight(reports=reports, store_epoch=secure_objects.content_epoch)
