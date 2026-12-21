@@ -42,6 +42,10 @@ class MonthResultStore(Protocol):
         """Return the ids of the rows whose filing date falls in ``[start, end]``."""
         ...
 
+    def rows_filed_in(self, start: date, end: date) -> int:
+        """Return how many rows have a filing date in ``[start, end]``."""
+        ...
+
     def filing_date_page(
         self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
     ) -> tuple[list[tuple[str, date]], int]:

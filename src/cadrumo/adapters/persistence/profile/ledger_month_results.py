@@ -88,6 +88,11 @@ class LedgerMonthResultStore:
                 ).scalars()
             )
 
+    def rows_filed_in(self, start: date, end: date) -> int:
+        """Return, from the plain per-day counts, how many rows have a filing date in ``[start, end]``."""
+        with self._objects.guarded_session_scope() as session:
+            return sum(filed_day_counts(session, self._bucket_id, start, end).values())
+
     def filing_date_page(
         self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
     ) -> tuple[list[tuple[str, date]], int]:

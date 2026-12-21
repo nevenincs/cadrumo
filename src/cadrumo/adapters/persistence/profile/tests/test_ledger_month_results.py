@@ -432,16 +432,33 @@ def test_a_walk_from_kept_months_lists_what_the_rows_list(
         )[0]
         assert any(row.linked_invoice_classification is not None or row.transaction.invoice_id for row in listed)
 
-        filtered = LedgerTransactionListQuery(spec=LedgerReviewFilterSpec(), group="synthetic", limit=7)
-        assert (
-            listed_page_from_months(
-                filtered,
-                bucket_id=BUCKET_ID,
-                ports=ports,
-                store=store,
-                language=OutputLanguage.ES,
-                list_rows=_list_rows(ports, authority_operation),
-                operation=authority_operation,
-            )
-            is None
+        first_month = date(_year() - 1, 9, 2)
+        transactions.insert_with_secure_object_writes(
+            tuple(
+                actions_manual.transaction_from_command(
+                    _command(_SEEDED + extra, booked=first_month),
+                    occurred_at=_occurred(),
+                    operation=authority_operation,
+                )
+                for extra in range(6)
+            ),
+            (),
+            operation=authority_operation,
         )
+        for unserved in (
+            # A selection the index alone cannot place, and a page that takes one row of a longer month.
+            LedgerTransactionListQuery(spec=LedgerReviewFilterSpec(), group="synthetic", limit=7),
+            LedgerTransactionListQuery(spec=LedgerReviewFilterSpec(), limit=1),
+        ):
+            assert (
+                listed_page_from_months(
+                    unserved,
+                    bucket_id=BUCKET_ID,
+                    ports=ports,
+                    store=store,
+                    language=OutputLanguage.ES,
+                    list_rows=_list_rows(ports, authority_operation),
+                    operation=authority_operation,
+                )
+                is None
+            )

@@ -10,7 +10,10 @@ one the listing gives from the rows themselves.
 
 A selection the filing-date index alone cannot place, a ledger whose month
 records do not hold every stored row and a page whose kept rows differ from
-the index are not served here; the listing then reads the rows.
+the index are not served here; the listing then reads the rows. Nor is a page
+that takes a small share of its months: what is kept is read a whole month at
+a time, so such a page costs less read from its own rows, and a write to its
+month would otherwise have the next small page list the whole month again.
 
 It works with :class:`LedgerTransactionReviewProjection`.
 """
@@ -39,6 +42,8 @@ if TYPE_CHECKING:
 
 #: Names what a kept month holds, so a change to it reads every kept month as stale.
 _KEPT_FORM = "1"
+#: A page is served from kept months when it takes at least one row in this many of the months it touches.
+_LEAST_SHARE: Final = 4
 _ROWS: Final = TypeAdapter(tuple[LedgerTransactionReviewProjection, ...])
 
 #: Lists movements: with the invoices that concern them read when the flag is set, as concerned by none otherwise.
@@ -80,18 +85,23 @@ def listed_page_from_months(
     concerns when told so, and otherwise with the invoices read for them.
 
     ``None`` when the selection is not one the filing-date index alone places,
-    when no store is bound or its months do not hold every stored row, or when
-    what is kept disagrees with the index; the caller then lists the rows.
+    when no store is bound or its months do not hold every stored row, when the
+    page takes a small share of its months, or when what is kept disagrees with
+    the index; the caller then lists the rows.
     """
     window = plain_date_window(query)
-    stamps = None if store is None or window is None else store.month_stamps()
-    if store is None or window is None or stamps is None:
+    if store is None or window is None:
         return None
     start, end, descending, after = window
     selected, total = store.filing_date_page(start, end, descending=descending, after=after, limit=query.limit + 1)
     page = selected[: query.limit]
     wanted = {_month_of(filed) for _, filed in page}
-    if not wanted <= stamps.keys():
+    if wanted and len(page) * _LEAST_SHARE < store.rows_filed_in(
+        month_span(min(wanted))[0], month_span(max(wanted))[1]
+    ):
+        return None
+    stamps = store.month_stamps()
+    if stamps is None or not wanted <= stamps.keys():
         return None
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
 
