@@ -455,6 +455,12 @@ def _submitted_response(
     ):
         response["start"] = _start_of_started(started[1])
         observed = started[0]
+        if "idempotency_key" in args:
+            # The key named an operation an earlier call created, so nothing ran
+            # now: what follows is that operation's record, whatever has changed since.
+            response["replayed"] = notice(
+                McpNotice.IDEMPOTENCY_KEY_SPENT, binding.language, operation_id=reply.receipt.operation_id
+            )
         if started[1].lifecycle is OperationLifecycle.TERMINAL:
             # A settled operation's outcome is known now: answer it, whatever the wait.
             response["completion"] = _settled_completion(client, binding, started, deadline)

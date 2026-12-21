@@ -27,6 +27,9 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def load_revisioned(self, **_kwargs: object) -> tuple[CatalogueT, str]:
         raise AssertionError("this unit test does not read this catalogue revision")
 
+    def load_source_references(self) -> Never:
+        raise AssertionError("this unit test does not read stored revision references")
+
     def load_by_ids(self, transaction_ids: object, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read transaction identities")
 

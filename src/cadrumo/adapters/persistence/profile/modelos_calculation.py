@@ -69,7 +69,6 @@ from ....core.diagnostic_log import diagnostic_event, diagnostic_timing_event
 from ....core.errors.hierarchy import CadrumoError
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
-from ....core.modelo import Modelo
 from ....core.secure_object_write import (
     ABSENT_SECURE_OBJECT_REVISION_ID,
     SecureObjectRevisionAssertion,
@@ -80,20 +79,20 @@ from ....core.time.clock import now, today_madrid
 from ....core.type_guards import is_object_mapping
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
-from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from ....domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,
+    CalculationRevisionState,
     assert_revision_snapshot_evidence_coverage,
 )
 from ....domain.modelos.calculation_revision_aggregate import (
     CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY,
     CalculationRevisionAggregateContext,
+    m303_rectificativa_snapshots,
 )
 from ....domain.modelos.calculation_revision_invariants import revision_is_validated_against_its_aggregate
 from ....domain.modelos.calculation_revision_rendering import (
@@ -103,6 +102,7 @@ from ....domain.modelos.calculation_revision_rendering import (
     SavedRenderingBody,
     saved_rendering_reference_digest,
 )
+from ....domain.modelos.calculation_revision_source_reference import CalculationRevisionSourceReference
 from ....domain.modelos.errors import raise_catalogue_integrity_error
 from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ..storage.crypto.encrypted_columns import secure_object_key_digest
@@ -321,6 +321,28 @@ class _StoredRevisions(TypedDict):
 
 class _StoredCatalogueEnvelope(TypedDict):
     payload: _StoredRevisions
+
+
+class _StoredSourceReference(TypedDict):
+    """The fields of a stored revision a ledger guard reads, read without the rest."""
+
+    calculation_revision_id: str
+    work_unit_id: str
+    state: str
+    source_transaction_ids: list[str]
+
+
+class _StoredSourceReferences(TypedDict):
+    revisions: dict[str, _StoredSourceReference]
+
+
+class _StoredSourceReferenceEnvelope(TypedDict):
+    payload: _StoredSourceReferences
+
+
+@cache
+def _stored_source_references() -> TypeAdapter[_StoredSourceReferenceEnvelope]:
+    return TypeAdapter(_StoredSourceReferenceEnvelope)
 
 
 @cache
@@ -617,6 +639,57 @@ class CalculationRevisionCatalogueRepository:
             ``True`` when a stored catalogue object exists, ``False`` otherwise.
         """
         return self._storage.exists()
+
+    def load_source_references(self) -> tuple[CalculationRevisionSourceReference, ...]:
+        """Return each stored revision's state and the ledger transactions it cites.
+
+        Decrypts the same authenticated catalogue row as :meth:`load` but reads
+        only those four fields, so it needs no registry authority and builds no
+        snapshot: a ledger write that guards sealed declarations never depends
+        on a modelo's filing year or edition.
+
+        Raises:
+            :class:`~CalculationRevisionPersistenceError`: If the stored record
+                fails its classification or envelope check, or does not hold
+                those fields.
+        """
+        from ..storage.errors import ClassificationError, EnvelopeVersionError
+
+        definition = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
+        try:
+            record = self._objects.load(
+                definition.namespace,
+                definition.require_default_object_key(),
+                expected_class=definition.sensitivity,
+                max_supported_version=definition.schema_version,
+            )
+        except (ClassificationError, EnvelopeVersionError) as exc:
+            raise_catalogue_integrity_error(
+                exc,
+                error_cls=CalculationRevisionPersistenceError,
+                label="calculation-revision",
+                translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
+                logger=_LOGGER,
+            )
+        if record is None:
+            return ()
+        # Each refusal is raised outside its handler so the decoder failure, which
+        # can quote stored bytes, is not chained onto the redacted error.
+        references: tuple[CalculationRevisionSourceReference, ...] | None = None
+        with contextlib.suppress(ValidationError, ValueError):
+            stored = _stored_source_references().validate_json(record.payload)
+            references = tuple(
+                CalculationRevisionSourceReference(
+                    calculation_revision_id=revision["calculation_revision_id"],
+                    work_unit_id=revision["work_unit_id"],
+                    state=CalculationRevisionState(revision["state"]),
+                    source_transaction_ids=tuple(revision["source_transaction_ids"]),
+                )
+                for revision in stored["payload"]["revisions"].values()
+            )
+        if references is None:
+            raise _persistence_refusal("calculation-revision catalogue payload is invalid", "invalid_payload")
+        return references
 
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         """Load and decrypt the persisted calculation-revision catalogue.
@@ -1057,20 +1130,11 @@ class CalculationRevisionCatalogueRepository:
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
         filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(operation=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
-        snapshots: dict[str, RegistrySnapshot] = {
-            unit.work_unit_id: operation.snapshot(
-                Modelo("303").value,
-                filing_year=unit.filing_year,
-                period=unit.period.registry_token,
-            )
-            for unit in work_units.values()
-            if unit.modelo == form_for_role("iva.periodic", authority=operation)
-        }
         return CalculationRevisionAggregateContext(
             work_units=work_units,
             filing_records=filing_records,
             justificantes=justificantes,
-            registry_snapshots=snapshots,
+            registry_snapshots=m303_rectificativa_snapshots(work_units, operation=operation),
             expected_taxpayer_tax_id=self._m303_rectificativa_taxpayer_tax_id,
         )
 

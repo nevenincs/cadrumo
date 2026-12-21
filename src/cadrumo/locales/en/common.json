@@ -5637,6 +5637,7 @@
 "mcp.notice.field_required": "this field is required",
 "mcp.notice.field_unknown": "the request has no such field",
 "mcp.notice.formulas_detail": "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and the same modelo, filing_year and period",
+"mcp.notice.idempotency_key_spent": "This idempotency_key was already spent on operation {operation_id}, so nothing ran now: the result is that operation's record, even if something has changed since. To run it again, send a new idempotency_key.",
 "mcp.notice.key_profile_note": "Leave it out: this session's key belongs to one profile, which is filled in.",
 "mcp.notice.keychain_remedy": "This server runs in a Windows logon without credentials, so it cannot use the protected credential store and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any other secret",
 "mcp.notice.modelo_not_in_support": "modelo %{modelo} is not in the support matrix",
@@ -10969,5 +10970,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4ca1243c619d9a5309cd2fad79bb965bcf40a8c7edba5f0b056afee19b9e67d8"
+"source_sha256": "3eccdad4965a9ed105dfc94bf69eb4be6abf41e5c0f03a7a7451843367ce735a"
 }

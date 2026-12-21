@@ -341,7 +341,6 @@ def mark_transaction_reviewed_excluded(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     replacement, event = reviewed_exclusion(
         current,
@@ -398,14 +397,12 @@ def remove_manual_transaction(
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     draft_advisories = draft_revision_advisories(
         bucket_id=bucket_id,
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     invoices = None
     purchase_evidence_ids: tuple[str, ...] = ()
@@ -722,14 +719,12 @@ def reset_ledger_catalogue(
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     draft_advisories = draft_revision_advisories(
         bucket_id=bucket_id,
         transaction_ids=guard_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     invoices, invoice_catalogue, purchase_evidence_ids, updated_invoice_catalogue = _reset_invoice_context(
         bucket_id=bucket_id,
@@ -888,7 +883,6 @@ def _transition_manual_transaction_lifecycle(
         transaction_ids=transaction_modelo_source_ids(current),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
-        operation=ports.operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(

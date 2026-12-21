@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
@@ -46,6 +47,35 @@ class CalculationRevisionAggregateContext(BaseModel):
     justificantes: tuple[Justificante, ...]
     registry_snapshots: Mapping[str, RegistrySnapshot]
     expected_taxpayer_tax_id: SubjectTaxId | None
+
+
+def m303_rectificativa_snapshots(
+    work_units: WorkUnitCatalogue,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> dict[str, RegistrySnapshot]:
+    """Return the filing snapshot of each Modelo 303 work unit whose coordinate reaches filing grade.
+
+    A rectificativa is a filing act, so it is validated against a filing
+    snapshot. A unit for a year no edition authors, or under an edition held
+    below filing grade, reaches calculation grade at most and can hold no
+    rectificativa; it gets no snapshot here, so reading every stored revision
+    neither refuses that unit's year nor blocks any other declaration, and a
+    rectificativa on it is still refused for lacking its snapshot.
+    """
+    m303 = form_for_role("iva.periodic", authority=operation)
+    snapshots: dict[str, RegistrySnapshot] = {}
+    for unit in work_units.values():
+        if unit.modelo != m303:
+            continue
+        period = unit.period.registry_token
+        reach = operation.reachable_authority_grade(Modelo("303").value, filing_year=unit.filing_year, period=period)
+        if reach is not RegistryAuthorityGrade.FILING:
+            continue
+        snapshots[unit.work_unit_id] = operation.snapshot(
+            Modelo("303").value, filing_year=unit.filing_year, period=period
+        )
+    return snapshots
 
 
 class ValidatedM303RectificativaEvidence(BaseModel):
@@ -342,5 +372,6 @@ __all__ = [
     "CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY",
     "CalculationRevisionAggregateContext",
     "ValidatedM303RectificativaEvidence",
+    "m303_rectificativa_snapshots",
     "validate_calculation_revision_aggregate",
 ]

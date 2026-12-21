@@ -299,7 +299,6 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
                 transaction_ids=(TX_A,),
                 work_unit_repository=wu_repo,
                 calculation_repository=cr_repo,
-                operation=_authority_operation_for_test,
             )
 
         # The verified entry was replaced in place — still exactly one per transaction.
