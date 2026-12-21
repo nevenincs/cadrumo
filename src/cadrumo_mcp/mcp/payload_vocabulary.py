@@ -66,8 +66,7 @@ def profile_questions(language: str) -> dict[str, Any]:
                 else {}
             ),
         }
-        for section in flow.report.sections
-        for question in section.questions
+        for question in flow.report.answerable_questions()
         # A question that stores nothing is asked only to route the interactive flow.
         if question.profile_key is not None
     ]

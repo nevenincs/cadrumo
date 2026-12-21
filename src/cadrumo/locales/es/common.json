@@ -7055,6 +7055,8 @@
 "operation.definition.user-profile.imputation-election.set.name": "Indicar la opción de imputación",
 "operation.definition.user-profile.patch.description": "Guarda varias respuestas de tu perfil de una vez.",
 "operation.definition.user-profile.patch.name": "Guardar respuestas del perfil",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.question_id.description": "Un question_id de la página questions de user-profile.view. Responder 0 a descendientes-count declara que no hay descendientes; los descendientes se registran con user-profile.descendants.",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.value.description": "La respuesta en la forma que admite la pregunta, o un texto vacío para retirarla.",
 "operation.definition.user-profile.patch.request.model.ProfilePatchValue.summary": "Una respuesta del asistente aportada de forma explícita, incluida una respuesta en blanco explícita.",
 "operation.definition.user-profile.plantilla-media.description": "Anota la plantilla media de un año.",
 "operation.definition.user-profile.plantilla-media.name": "Plantilla media",
@@ -7092,6 +7094,7 @@
 "operation.definition.user-profile.view.request.field.cursor.description": "Índice del primer elemento que se devuelve. Déjalo en 0 para la primera página. Una continuación (cursor mayor que 0) pasa el next_cursor de la página anterior y debe fijar además el perfil con expected_revision y expected_content_digest.",
 "operation.definition.user-profile.view.request.field.expected_content_digest.description": "Obligatorio cuando cursor es mayor que 0: el content_digest que devolvió la primera página, enviado junto con expected_revision.",
 "operation.definition.user-profile.view.request.field.expected_revision.description": "Obligatorio cuando cursor es mayor que 0: el record_revision que devolvió la primera página. Una continuación sobre un perfil que ha cambiado se rechaza por obsoleta; vuelve a leer desde el cursor 0.",
+"operation.definition.user-profile.view.request.field.limit.description": "Número máximo de elementos por página. Una página también se corta a los 20000 bytes, así que puede traer menos que el límite (unas 25 preguntas) sea cual sea; una página corta es la última solo cuando su next_cursor es null.",
 "operation.definition.user-profile.view.request.field.page_kind.description": "``facts`` lee los valores guardados del contribuyente; ``questions`` empareja las respuestas de configuración guardadas con indicaciones canónicas, ayuda y opciones (sin valores por defecto). ``questions`` cubre los campos escalares de la configuración, no todos los datos del perfil ni las obligaciones fiscales. ``status`` describe solo la disponibilidad básica de la configuración. ``preferences`` lee solo el idioma de salida guardado. family_rows lee las filas guardadas de descendientes y ascendientes con su redacción, y las preguntas del hogar que la configuración plantea a este perfil con la respuesta que indica cada una. Lee los datos reales antes de preguntar al usuario.",
 "operation.definition.user-profile.view.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
 "operation.definition.user-profile.view.request.model.ProfileViewHouseholdDraft.summary": "Las respuestas de una fila del hogar que el operador ha escrito y no ha guardado.",
@@ -10970,5 +10973,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c47dcfcd3fbea72e0e37dddb10931ca3cbbff28c9dfba17aa2dd1f5a35eacba4"
+"source_sha256": "fcee55b60d85a5c6e656061aff0d1cf6017f36cd963b11df17248133eb9697b9"
 }

@@ -130,6 +130,8 @@ wizard:
       convivencia:
         prompt: Aquest descendent conviu amb tu?
       count:
+        answer_help: 'Respon 0 si no en tens cap. Si tens descendents, afegeix cadascun
+          a l''apartat Descendents: el nombre surt d''allà i aquí no es pot canviar.'
         help: 'Compta els fills que poden donar dret al mínim per descendents (art.
           58 LIRPF): menors de 25 anys (o qualsevol edat amb discapacitat) que convisquin
           amb tu.'
@@ -701,6 +703,11 @@ wizard:
           d'alta? (AAAA-MM-DD, opcional)
       address-postcode:
         prompt: Codi postal del domicili fiscal
+      iae-epigraph:
+        help: És el grup o epígraf de l'Impost sobre Activitats Econòmiques amb què
+          vas donar d'alta l'activitat, per exemple 763. El trobes a la teva declaració
+          censal (model 036). Deixa'l en blanc si no el coneixes.
+        prompt: Quin és l'epígraf IAE de la teva activitat? (opcional)
       iva-regime:
         choices:
           exento:

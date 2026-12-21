@@ -125,6 +125,9 @@ wizard:
       convivencia:
         prompt: Does this descendant live with you?
       count:
+        answer_help: 'Answer 0 if you have none. If you have descendants, add each
+          one in the Descendants section: the number comes from there and cannot be
+          changed here.'
         help: 'Count children who may give the mínimo por descendientes (Art. 58 LIRPF):
           under 25 (or any age with a disability) living with you.'
         prompt: How many descendants (children) do you want to declare?
@@ -675,6 +678,11 @@ wizard:
           (YYYY-MM-DD, optional)
       address-postcode:
         prompt: Tax address postcode
+      iae-epigraph:
+        help: The group or epigraph of the business activities tax (IAE) you registered
+          the activity under, for example 763. You can find it in your census declaration
+          (Modelo 036). Leave it blank if you do not know it.
+        prompt: What is the IAE epigraph of your activity? (optional)
       iva-regime:
         choices:
           exento:

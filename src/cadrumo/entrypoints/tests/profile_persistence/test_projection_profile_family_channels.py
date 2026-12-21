@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.application.modelo.projection import ModeloProjectionError, ModeloProjectServiceResult
+from cadrumo.application.modelo.projection import ModeloProjectProfileFactsMissingError, ModeloProjectServiceResult
+from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.user_profile.values import UserProfileFact
@@ -72,7 +73,7 @@ def test_a_single_parent_who_has_not_said_whether_they_live_with_the_other_paren
     The reduction feeds the base liquidable, which the projection result requires,
     so the projection refuses and names the fact it could not read.
     """
-    with pytest.raises(ModeloProjectionError) as refused:
+    with pytest.raises(ModeloProjectProfileFactsMissingError) as refused:
         run_projection(
             tmp_path,
             operation,
@@ -82,11 +83,17 @@ def test_a_single_parent_who_has_not_said_whether_they_live_with_the_other_paren
     context = refused.value.context
     assert context is not None
     assert context["casilla_produced"] is False
-    assert context["profile_facts"] == _COHABITATION_FACT, context
+    assert context["profile_fields"] == _COHABITATION_FACT, context
+    assert context["question_ids"] == "family-convive-con-otro-progenitor"
     assert "command" not in context
+    detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    assert detail.error_code == "REFUSED_MODELO_PROJECT_PROFILE_FACTS_MISSING"
+    assert detail.next_step is not None and detail.next_step.kind == "open_profile_field"
+    assert detail.next_step.path == _COHABITATION_FACT
     assert refused.value.translated_message == "application.modelo.projection_words.profile_fact_missing"
     rendered = tr(refused.value.translated_message, **context)
-    assert _COHABITATION_FACT in rendered
+    assert context["profile_facts"] in rendered and _COHABITATION_FACT not in rendered
     assert "aeat" not in rendered.lower() and "`" not in rendered
 
 

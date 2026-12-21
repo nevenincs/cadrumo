@@ -36,7 +36,7 @@ def test_missing_answers_never_inherit_setup_defaults_and_saved_false_is_preserv
         assert all(choice.label and not choice.label.startswith("flows.") for choice in question.choices)
         saved = profile_question_items(flow, {question.path: "false"})
         assert next(item for item in saved if item.question_id == question.question_id).saved_value == "false"
-        source = {question.id: question for section in flow.sections for question in section.questions}
+        source = {question.id: question for question in flow.answerable_questions()}
         for item in empty:
             original = source[item.question_id]
             assert item.prompt == tr(original.prompt)

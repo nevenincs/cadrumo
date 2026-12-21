@@ -12617,6 +12617,15 @@ operation:
         request:
           model:
             ProfilePatchValue:
+              field:
+                question_id:
+                  description: Egy question_id a user-profile.view ``questions`` oldaláról.
+                    A descendientes-count kérdésre adott 0 azt jelenti, hogy nincs
+                    leszármazott; magukat a leszármazottakat a user-profile.descendants
+                    rögzíti.
+                value:
+                  description: A válasz a kérdés által elfogadott formában, vagy üres
+                    szöveg a visszavonásához.
               summary: Egy kifejezetten megadott varázslóválasz, a kifejezetten üres
                 válasz is.
       plantilla-media:
@@ -12725,6 +12734,11 @@ operation:
               description: 'Kötelező, ha a ``cursor`` nagyobb, mint 0: az első oldal
                 által visszaadott record_revision. A megváltozott profilon végzett
                 folytatást elavultként elutasítja; olvass újra 0 ``cursor`` értékkel.'
+            limit:
+              description: Egy oldal legnagyobb elemszáma. Az oldal 20000 bájtnál
+                is véget ér, ezért a megadott értéktől függetlenül kevesebb elem is
+                lehet rajta (nagyjából 25 kérdés); a rövid oldal csak akkor az utolsó,
+                ha a next_cursor értéke null.
             page_kind:
               description: A ``facts`` a mentett adózói értékeket olvassa; a ``questions``
                 a mentett beállítási válaszokat párosítja kanonikus kérdésekkel, súgóval
