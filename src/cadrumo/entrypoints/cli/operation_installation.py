@@ -11,7 +11,6 @@ command boundary renders it in the envelope unchanged.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping
 from datetime import datetime
 from types import MappingProxyType
@@ -75,16 +74,17 @@ def run_installation_act[ReplyT: InstallationCompleted](
         CliOperationStillRunningError: The connection stopped answering after
             an act that changes records was sent, leaving its outcome unknown.
     """
+    from cadrumo_client.transport.client_event_loop import run_client_coroutine
     from cadrumo_client.transport.installation_client import (
         installed_connection_presence,
         open_installed_installation_client,
     )
 
-    presence = asyncio.run(installed_connection_presence())
+    presence = run_client_coroutine(installed_connection_presence())
     if presence is EndpointPresence.ABSENT:
         raise RefusalError(RefusalCode.UNAVAILABLE, check="installation_runtime_absent")
     try:
-        client = asyncio.run(open_installed_installation_client())
+        client = run_client_coroutine(open_installed_installation_client())
     except RefusalError as refusal:
         if refusal.reason not in _UNANSWERED_REFUSALS:
             raise

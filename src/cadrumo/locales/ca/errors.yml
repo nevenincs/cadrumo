@@ -1530,6 +1530,10 @@ errors:
     financial_edit_journal_purge: No s’ha pogut depurar de manera segura aquest diari
       antic d’edició financera. L’operació no està disponible. No s’ha carregat cap
       valor d’edició.
+    host_connections_exhausted: El teu ordinador s'ha quedat sense connexions de xarxa
+      disponibles per tal que Cadrumo pugui accedir als seus serveis en segon pla.
+      No s'ha enviat ni canviat res. Tanca alguns programes o espera un minut i torna-ho
+      a provar.
     justificante_import_invalid: No s'ha pogut llegir el PDF com a justificant de
       presentació de l'AEAT. No s'ha desat cap justificant. Tria un justificant de
       presentació llegible; una còpia de la declaració es compara per separat amb

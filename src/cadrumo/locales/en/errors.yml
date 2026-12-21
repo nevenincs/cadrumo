@@ -1388,6 +1388,9 @@ errors:
       read it again before saving.
     financial_edit_journal_purge: This legacy financial edit journal could not be
       safely purged. Its operation is unavailable. No edit value was loaded.
+    host_connections_exhausted: Your computer has no network connections left for
+      Cadrumo to reach its background services. Nothing was sent or changed. Close
+      some programs or wait a minute, then try again.
     justificante_import_invalid: The held PDF could not be read as an AEAT filing
       receipt. No receipt has been stored. Choose a readable filing receipt; a declaration
       copy is compared separately with `aeat app modelo reconcile import --kind declaration`.

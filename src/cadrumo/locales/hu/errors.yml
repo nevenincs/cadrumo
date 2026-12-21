@@ -1421,6 +1421,10 @@ errors:
     financial_edit_journal_purge: A korábbi pénzügyi szerkesztési napló biztonságos
       törlése nem sikerült. A művelet nem érhető el. Egyetlen szerkesztési érték sem
       lett betöltve.
+    host_connections_exhausted: A számítógépeden elfogytak a hálózati kapcsolatok,
+      így a Cadrumo nem éri el a háttérszolgáltatásait. Semmi sem lett elküldve, és
+      semmi sem módosult. Zárj be néhány programot, vagy várj egy percet, majd próbáld
+      újra.
     justificante_import_invalid: A meglévő PDF nem olvasható AEAT benyújtási igazolásként.
       Igazolás nem lett elmentve. Válassz olvasható benyújtási igazolást; a bevallás
       másolata külön hasonlítható össze az `aeat app modelo reconcile import --kind

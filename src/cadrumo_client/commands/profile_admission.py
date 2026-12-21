@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from uuid import UUID
 
@@ -37,6 +36,7 @@ from cadrumo_client.commands.sign_in_refusal_projection import (
     session_refusal_translation_key,
 )
 from cadrumo_client.contracts.sign_in_outcomes import ProfileReceiptRefusedError
+from cadrumo_client.transport.client_event_loop import run_client_coroutine
 from cadrumo_client.transport.credentials import open_installed_credential_client
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
@@ -183,7 +183,7 @@ def activate_profile(
     if credential_reference is not None:
         client = _open_profile_credential_client(bucket_id, credential_reference, root_selection, method, ctx)
     else:
-        client = asyncio.run(
+        client = run_client_coroutine(
             open_installed_client(profile_id=UUID(bucket_id), frontend=OperationFrontendProjection.CLI)
         )
     try:
@@ -228,7 +228,7 @@ def _open_profile_credential_client(
         raise CliRefusedBoundaryError(
             translated_message="cli.config.custody.errors.profile_credential_ref_requires_api_key"
         )
-    client = asyncio.run(
+    client = run_client_coroutine(
         open_installed_credential_client(
             profile_id=UUID(bucket_id),
             credential_reference=credential_reference,

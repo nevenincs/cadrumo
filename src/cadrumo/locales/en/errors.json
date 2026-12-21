@@ -699,6 +699,7 @@
 "errors.refused.credit_resolution_refused": "The resolution was not saved.",
 "errors.refused.credit_resolution_revision_conflict": "The resolution changed since you read it; read it again before saving.",
 "errors.refused.financial_edit_journal_purge": "This legacy financial edit journal could not be safely purged. Its operation is unavailable. No edit value was loaded.",
+"errors.refused.host_connections_exhausted": "Your computer has no network connections left for Cadrumo to reach its background services. Nothing was sent or changed. Close some programs or wait a minute, then try again.",
 "errors.refused.justificante_import_invalid": "The held PDF could not be read as an AEAT filing receipt. No receipt has been stored. Choose a readable filing receipt; a declaration copy is compared separately with `aeat app modelo reconcile import --kind declaration`.",
 "errors.refused.ledger_batch_plan_changed": "The movements changed since you reviewed this edit; review it again before saving.",
 "errors.refused.ledger_evidence_empty": "The evidence file is empty. Choose the document file itself and add it again.",
@@ -1133,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5f2c488c3a2e84eabdfa57a54f689beece61d4c9265783753d402f955605ecaf"
+"source_sha256": "44c0eff7c8678b71604620e64a98d4510ebf51cfc5402415941be0fd792e832d"
 }

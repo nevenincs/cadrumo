@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from contextlib import suppress
 from typing import TYPE_CHECKING, NoReturn
 from uuid import UUID
@@ -33,6 +32,7 @@ from cadrumo_client.commands.sign_in_refusal_projection import session_refusal_t
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.sign_in import HumanSignedOut
 from cadrumo_client.contracts.sign_in_outcomes import ProfileLoginOutcome, ProfileReceiptRefusedError
+from cadrumo_client.transport.client_event_loop import run_client_coroutine
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.installed_client import open_installed_client
@@ -260,7 +260,7 @@ def login_through_the_prompt(
     if target is None:
         raise _unknown_profile_refusal(target_name.strip() or target_name)
     _pin_render_language_to_target_bucket(ctx, bucket_id=target.bucket_id)
-    client = asyncio.run(
+    client = run_client_coroutine(
         open_installed_client(profile_id=UUID(target.bucket_id), frontend=OperationFrontendProjection.CLI)
     )
     try:
@@ -392,7 +392,9 @@ def _sign_out_profile(
     require_password: bool,
 ) -> HumanSignedOut:
     """Revoke one profile's human sign-in over its own runtime connection, proving the person first when asked."""
-    client = asyncio.run(open_installed_client(profile_id=UUID(selected), frontend=OperationFrontendProjection.CLI))
+    client = run_client_coroutine(
+        open_installed_client(profile_id=UUID(selected), frontend=OperationFrontendProjection.CLI)
+    )
     try:
         from cadrumo_client.commands.profile_binding import subscribe_profile_notices
 

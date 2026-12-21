@@ -699,6 +699,7 @@
 "errors.refused.credit_resolution_refused": "No s'ha desat la resolució.",
 "errors.refused.credit_resolution_revision_conflict": "La resolució ha canviat des que la vas llegir; torna a llegir-la abans de desar.",
 "errors.refused.financial_edit_journal_purge": "No s’ha pogut depurar de manera segura aquest diari antic d’edició financera. L’operació no està disponible. No s’ha carregat cap valor d’edició.",
+"errors.refused.host_connections_exhausted": "El teu ordinador s'ha quedat sense connexions de xarxa disponibles per tal que Cadrumo pugui accedir als seus serveis en segon pla. No s'ha enviat ni canviat res. Tanca alguns programes o espera un minut i torna-ho a provar.",
 "errors.refused.justificante_import_invalid": "No s'ha pogut llegir el PDF com a justificant de presentació de l'AEAT. No s'ha desat cap justificant. Tria un justificant de presentació llegible; una còpia de la declaració es compara per separat amb `aeat app modelo reconcile import --kind declaration`.",
 "errors.refused.ledger_batch_plan_changed": "Els moviments han canviat des que vas revisar aquesta edició; revisa-la de nou abans de desar.",
 "errors.refused.ledger_evidence_empty": "El fitxer de la prova és buit. Tria el fitxer del document i torna a afegir-lo.",
@@ -1133,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "293d97a27db83f183ac0d5052500fd1974772f81719c0aa36712ca4e5ed4725a"
+"source_sha256": "980b0e1257feab2cc117f23c4ee7906c99b29dde095e127cd1d79286cec73aa8"
 }

@@ -699,6 +699,7 @@
 "errors.refused.credit_resolution_refused": "A feloldás nem lett mentve.",
 "errors.refused.credit_resolution_revision_conflict": "A feloldás megváltozott, amióta elolvastad; olvasd be újra mentés előtt.",
 "errors.refused.financial_edit_journal_purge": "A korábbi pénzügyi szerkesztési napló biztonságos törlése nem sikerült. A művelet nem érhető el. Egyetlen szerkesztési érték sem lett betöltve.",
+"errors.refused.host_connections_exhausted": "A számítógépeden elfogytak a hálózati kapcsolatok, így a Cadrumo nem éri el a háttérszolgáltatásait. Semmi sem lett elküldve, és semmi sem módosult. Zárj be néhány programot, vagy várj egy percet, majd próbáld újra.",
 "errors.refused.justificante_import_invalid": "A meglévő PDF nem olvasható AEAT benyújtási igazolásként. Igazolás nem lett elmentve. Válassz olvasható benyújtási igazolást; a bevallás másolata külön hasonlítható össze az `aeat app modelo reconcile import --kind declaration` paranccsal.",
 "errors.refused.ledger_batch_plan_changed": "A tételek megváltoztak, mióta átnézted ezt a szerkesztést; nézd át újra mentés előtt.",
 "errors.refused.ledger_evidence_empty": "A bizonylatfájl üres. Válaszd ki magát a dokumentumfájlt, és add hozzá újra.",
@@ -1133,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6672f5f412bb14e05770365e3134b45604c9c3bd7d55143f145cb6d99eb6ba42"
+"source_sha256": "50afa53569fe17a26971a88b530cf9c52eafd44a638074d18fc4ff943bf8c764"
 }

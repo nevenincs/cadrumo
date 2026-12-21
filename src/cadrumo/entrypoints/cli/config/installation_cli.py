@@ -10,7 +10,6 @@ envelope, standard output, an argument or a log.
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import TYPE_CHECKING
 
@@ -30,6 +29,7 @@ from cadrumo_client.commands.secure_input import (
     select_machine_secret_channel,
 )
 from cadrumo_client.contracts.installation_requests import INSTALLATION_ACT_CONTRACTS, InstallationAct
+from cadrumo_client.transport.client_event_loop import run_client_coroutine
 
 from ...installation.served import (
     InstallationActInputV1,
@@ -159,7 +159,7 @@ def config_installation_act(
             else read_machine_secret_payload(InstallationActSecrets, selection=selection)
         )
         document = _act_input(act, confirmed=confirmed, secrets=secrets)
-        outcome: InstallationActOutcomeV1 = asyncio.run(
+        outcome: InstallationActOutcomeV1 = run_client_coroutine(
             perform_served_act(
                 document,
                 open_client=open_installed_installation_client,

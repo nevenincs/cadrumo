@@ -220,6 +220,17 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo_client.transport.client_event_loop.HostConnectionsExhaustedError",
+        ErrorCode(
+            code="REFUSED_HOST_CONNECTIONS_EXHAUSTED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.host_connections_exhausted",
+            retryable=True,
+            public_message_from_registry=True,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo_client.contracts.contracts.ShutdownIncompleteError",
         ErrorCode(
             code="REFUSED_LOCAL_RUNTIME_SHUTDOWN",

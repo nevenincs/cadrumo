@@ -12,6 +12,7 @@ from cadrumo.core.operations import OperationFrontendProjection
 from ..contracts.contracts import RefusalError
 from ..contracts.sign_in import SignInPresence
 from ..contracts.sign_in_outcomes import ProfileReceiptRefusedError
+from ..transport.client_event_loop import HostConnectionsExhaustedError, run_client_coroutine
 from ..transport.frontend_client import FrontendClient
 from ..transport.frontend_client_contracts import FrontendRefusedError
 from ..transport.installation_client import open_installed_installation_client
@@ -50,8 +51,8 @@ async def open_current_profile_client() -> FrontendClient | None:
 def bind_optional_current_profile(ctx: typer.Context) -> None:
     """Bind only a proven current sign-in, preserving unavailable bootstrap repair."""
     try:
-        client = asyncio.run(open_current_profile_client())
-    except (RefusalError, FrontendRefusedError, ProfileReceiptRefusedError) as error:
+        client = run_client_coroutine(open_current_profile_client())
+    except (RefusalError, FrontendRefusedError, ProfileReceiptRefusedError, HostConnectionsExhaustedError) as error:
         for field in ("async_cleanup_error", "cleanup_error"):
             cleanup = error.__dict__.get(field)
             if isinstance(cleanup, AsyncResourceCleanupError) and cleanup.resources:

@@ -8,11 +8,11 @@ sign-in that follows it would be.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from typing import NamedTuple
 
 from cadrumo_client.contracts.profile_selection import ActiveProfileReply
+from cadrumo_client.transport.client_event_loop import run_client_coroutine
 from cadrumo_client.transport.installation_client import InstallationClient, open_installed_installation_client
 
 
@@ -25,7 +25,7 @@ class LoginTarget(NamedTuple):
 
 def _asked[T](question: Callable[[InstallationClient], T]) -> T:
     """Open one sessionless connection, ask one question and close it."""
-    client = asyncio.run(open_installed_installation_client())
+    client = run_client_coroutine(open_installed_installation_client())
     try:
         return question(client)
     finally:

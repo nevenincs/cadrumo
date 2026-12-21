@@ -699,6 +699,7 @@
 "errors.refused.credit_resolution_refused": "No se guardó la resolución.",
 "errors.refused.credit_resolution_revision_conflict": "La resolución cambió desde que la leíste; vuelve a leerla antes de guardar.",
 "errors.refused.financial_edit_journal_purge": "No se pudo depurar de forma segura este diario antiguo de edición financiera. Su operación no está disponible. No se cargó ningún valor de edición.",
+"errors.refused.host_connections_exhausted": "Tu ordenador se ha quedado sin conexiones de red disponibles para que Cadrumo pueda acceder a sus servicios en segundo plano. No se ha enviado ni cambiado nada. Cierra algunos programas o espera un minuto y vuelve a intentarlo.",
 "errors.refused.justificante_import_invalid": "No se ha podido leer el PDF como justificante de presentación de la AEAT. No se ha guardado ningún justificante. Elige un justificante de presentación legible; una copia de la declaración se compara por separado con `aeat app modelo reconcile import --kind declaration`.",
 "errors.refused.ledger_batch_plan_changed": "Los movimientos cambiaron desde que revisaste esta edición; revísala de nuevo antes de guardar.",
 "errors.refused.ledger_evidence_empty": "El archivo de la prueba está vacío. Elige el propio archivo del documento y vuelve a añadirlo.",
@@ -1133,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4327eed4798017ac3803aa0ce1bfb565bc933ade5d3c1a4d8f674d03eeceffe9"
+"source_sha256": "bbf0a76302abc2cf7561300f82ca8530de25dcbb19acc8b609f554dbdde558cc"
 }
