@@ -6,8 +6,6 @@ import {
   head,
   page,
   dataRows,
-  button,
-  field,
   openLedger,
   openSetup,
   area,
@@ -166,32 +164,6 @@ test("Health's status says each count beside its label and names what the states
     ),
   );
   for (const gap of gaps) expect(gap).toBeLessThan(160);
-});
-
-test("a reset is previewed first and blocked by sealed declarations", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  await openSetup(target, "health");
-  const zone = target.locator(".ledger-health-reset");
-  const opener = button(zone, "desktop.ledger.health.reset");
-  // Folded until asked: nothing of the reset is in the tab order.
-  await expect(opener).toHaveAttribute("aria-expanded", "false");
-  await expect(field(zone, "desktop.ledger.health.reset_reason")).toBeHidden();
-  await opener.click();
-  await expect(opener).toHaveAttribute("aria-expanded", "true");
-  const dryRun = button(zone, "desktop.ledger.health.dry_run");
-  await expect(dryRun).toHaveAttribute("aria-disabled", "true");
-  await field(zone, "desktop.ledger.health.reset_reason").fill(
-    "Empezar de cero",
-  );
-  await dryRun.click();
-  const blocked = zone.locator(".ledger-health-reset-blocked");
-  await expect(blocked).toContainText(
-    label("desktop.ledger.health.reset_blocked"),
-  );
-  await expect(blocked).toContainText("303");
-  await expect(zone.locator(".ledger-health-reset-confirm")).toHaveCount(0);
 });
 
 for (const scheme of ["light", "dark"] as const)

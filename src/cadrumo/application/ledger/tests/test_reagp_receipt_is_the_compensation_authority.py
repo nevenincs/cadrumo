@@ -38,9 +38,7 @@ from ..classify_requests import LedgerClassifyPatch, LedgerClassifyRequest
 from ..evidence import MediaKind, PurchaseInvoiceEvidence
 from ..manual_update import attach_manual_transaction_evidence
 from .action_port_fakes import (
-    EmptyCalculationRepository,
     EmptyInvoiceRepository,
-    EmptyWorkUnitRepository,
     InMemoryAttachmentStore,
     InMemoryEventRepository,
     empty_usage_ratio_profile,
@@ -109,8 +107,6 @@ async def test_the_attached_receipt_is_the_authority_of_a_reagp_compensation(
         attachment_store=attachments,
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=empty_usage_ratio_profile,
-        work_unit_repository=EmptyWorkUnitRepository(bucket_id=_BUCKET),
-        calculation_repository=EmptyCalculationRepository(bucket_id=_BUCKET),
         purchase_invoice_evidence_records=(receipt,),
     )
     attached = attach_manual_transaction_evidence(

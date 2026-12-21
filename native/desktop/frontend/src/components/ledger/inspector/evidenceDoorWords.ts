@@ -35,8 +35,6 @@ export const RELEASE_CAUSE_WORDS: Record<PurchaseEvidenceReleaseCause, string> =
       "desktop.ledger.inspector.documents.release.cause.transaction_changed",
     transaction_not_editable:
       "desktop.ledger.inspector.documents.release.cause.transaction_not_editable",
-    finalized_calculation_reference:
-      "desktop.ledger.inspector.documents.release.cause.finalized_calculation_reference",
     evidence_confirmed_into_invoice:
       "desktop.ledger.inspector.documents.release.cause.evidence_confirmed_into_invoice",
     reference_has_no_stored_document:
@@ -52,8 +50,6 @@ export const RELEASE_STEP_WORDS: Record<
     "desktop.ledger.inspector.documents.release.next_step.reopen_transaction",
   restore_transaction:
     "desktop.ledger.inspector.documents.release.next_step.restore_transaction",
-  reopen_finalized_calculation:
-    "desktop.ledger.inspector.documents.release.next_step.reopen_finalized_calculation",
   link_movement_to_invoice:
     "desktop.ledger.inspector.documents.release.next_step.link_movement_to_invoice",
   detach_instead:

@@ -26,8 +26,6 @@ from .....domain.transactions.enums import BusinessClassification, TransactionDi
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ..buckets import BucketEventHistoryRepository
-from ..modelos_calculation import CalculationRevisionCatalogueRepository
-from ..modelos_work_units import WorkUnitCatalogueRepository
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 
@@ -87,8 +85,6 @@ def _seed(
         objects=profile.repository,
         transaction_repository=repository,
         bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-        work_unit_repository=WorkUnitCatalogueRepository(objects=profile.repository),
-        calculation_repository=CalculationRevisionCatalogueRepository(objects=profile.repository),
     ) as ports:
         created = create_manual_transaction(
             _seed_command(),
@@ -108,8 +104,6 @@ def counted(profile: TestRuntimeProfile) -> Iterator[_Counted]:
         objects=profile.repository,
         transaction_repository=repository,
         bucket_event_repository=BucketEventHistoryRepository(objects=profile.repository),
-        work_unit_repository=WorkUnitCatalogueRepository(objects=profile.repository),
-        calculation_repository=CalculationRevisionCatalogueRepository(objects=profile.repository),
     ) as ports:
         repository.loads = 0
         yield repository, transaction_id, ports

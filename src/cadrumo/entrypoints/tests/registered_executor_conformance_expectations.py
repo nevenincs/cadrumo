@@ -791,9 +791,6 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             "ledger.track", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, ("ledger.track",)
         ),
         RegisteredExecutorConformanceCase(
-            "ledger.sealed.read", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, ("ledger.sealed.read",)
-        ),
-        RegisteredExecutorConformanceCase(
             "ledger.search", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, ("ledger.search",)
         ),
         RegisteredExecutorConformanceCase(

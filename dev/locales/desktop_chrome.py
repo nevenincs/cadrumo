@@ -724,7 +724,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "stage_action",
             "drop_action",
         ),
-        "desktop.ledger.edit.lock.": ("sealed", "transfer", "income", "after_add", "derived", "needs_direction"),
+        "desktop.ledger.edit.lock.": ("transfer", "income", "after_add", "derived", "needs_direction"),
         "desktop.ledger.edit.held.": ("cannot_clear", "needs_classification"),
         "desktop.ledger.field.": (
             "booked_date",
@@ -760,7 +760,6 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
         "desktop.ledger.apply.blocker.": (
             "gone",
             "not_active",
-            "sealed",
             "action_and_edits",
             "exclude_and_classification",
             "suggestion_and_edits",
@@ -768,7 +767,6 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
             "suggestion_needs_share",
             "actions_conflict",
             "too_large",
-            "sealed_unread",
         ),
         "desktop.ledger.apply.action.": (
             "link",
@@ -795,7 +793,7 @@ _STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingP
         ),
         "desktop.ledger.batch.count.": ("applied", "unchanged", "refused", "conflict"),
         "desktop.ledger.batch.written.": ("applied", "unchanged", "refused", "conflict"),
-        "desktop.ledger.batch.cause.": ("not_active", "sealed", "invalid"),
+        "desktop.ledger.batch.cause.": ("not_active", "invalid"),
         "desktop.ledger.properties.group.": ("classification", "iva", "irpf", "counterparty", "notes", "group"),
         "desktop.ledger.apply.tally.": (
             "applied",

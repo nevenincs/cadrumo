@@ -44,7 +44,7 @@ from ...application.ledger.models import IsoDateText
 from ...core.decimal.grammar import is_non_negative_canonical_decimal, try_parse_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.bucket import BucketId
-from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId, WorkUnitId
+from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.json_contract import OutputRootSchema, OutputSchema
 from ...core.parsing.codes import IsoCurrencyCode
@@ -502,25 +502,6 @@ class LedgerReviewRowPayload(OutputSchema):
     transaction: TransactionPayload | None = None
 
 
-class LedgerRemovalBlockerPayload(OutputSchema):
-    """One modelo revision reference surfaced by ledger removal.
-
-    Mirrors :class:`LedgerRemovalBlocker`.  In
-    ``blocking_modelo_references`` the row names a finalized revision that
-    prevents removal because it still cites the transaction through
-    ``source_transaction_ids``.  In ``stale_draft_revision_references`` the same
-    shape is a non-blocking draft advisory that tells the operator which
-    borradores should be recalculated after removal.
-    """
-
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId
-    revision_state: str
-    modelo: str
-    filing_year: int
-    period: str
-
-
 class LedgerSplitChildIdPayload(OutputSchema):
     """One persisted split-child id, carrying both the full and short forms.
 
@@ -684,9 +665,6 @@ class LedgerRemoveResult(OutputSchema):
     """JSON envelope for ``aeat app ledger remove``.
 
     Mirrors :class:`LedgerTransactionRemovalReport`.
-    ``blocking_modelo_references`` is the hard finalized-revision guard;
-    ``stale_draft_revision_references`` is advisory evidence for borradores that
-    still cite the removed transaction and should be recalculated.
     """
 
     bucket_id: BucketId
@@ -697,8 +675,6 @@ class LedgerRemoveResult(OutputSchema):
     reason: str = ""
     cascaded_purchase_invoice_evidence_ids: list[str] = []
     cascaded_attachment_ids: list[str] = []
-    blocking_modelo_references: list[LedgerRemovalBlockerPayload] = []
-    stale_draft_revision_references: list[LedgerRemovalBlockerPayload] = []
     bucket_event_ids: list[str] = []
 
 
@@ -718,14 +694,10 @@ class LedgerResetResult(OutputSchema):
     reason: str = ""
     cascaded_purchase_invoice_evidence_ids: list[str] = []
     cascaded_attachment_ids: list[str] = []
-    blocking_modelo_references: list[LedgerRemovalBlockerPayload] = []
-    stale_draft_revision_references: list[LedgerRemovalBlockerPayload] = []
     bucket_event_ids: list[str] = []
     removed_transaction_count: NonNegativeInt = 0
     cascaded_purchase_invoice_evidence_count: NonNegativeInt = 0
     cascaded_attachment_count: NonNegativeInt = 0
-    blocking_modelo_reference_count: NonNegativeInt = 0
-    stale_draft_revision_reference_count: NonNegativeInt = 0
     bucket_event_count: NonNegativeInt = 0
     receipt_truncated: bool = False
 
@@ -1187,7 +1159,6 @@ __all__ = [
     "LedgerMutationResult",
     "LedgerPurchaseEvidenceReleaseResult",
     "LedgerReadinessIssuePayload",
-    "LedgerRemovalBlockerPayload",
     "LedgerRemoveResult",
     "LedgerResetResult",
     "LedgerRestoreResult",

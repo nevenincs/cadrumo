@@ -104,8 +104,6 @@ export type FieldScope = {
   locale: string;
   row: LedgerTransactionReviewProjection;
   changes: StagedRowChanges | undefined;
-  /** A finalized declaration cites the movement. */
-  sealed: boolean;
   /** What the ledger answers cannot change on the movement as staged; null
    * until it has answered about this movement. */
   transferLocked: readonly string[] | null;
@@ -130,11 +128,10 @@ export function fieldLock(
   scope: FieldScope,
   field: StageFieldName,
 ): string | null {
-  const { t, row, sealed, transferLocked } = scope;
+  const { t, row, transferLocked } = scope;
   const state = row.transaction.lifecycle_state;
   if (!takesChanges(state))
     return lockText(t, { kind: "not_active", lifecycle: state });
-  if (sealed) return lockText(t, { kind: "sealed" });
   if (transferLocked === null) return t("desktop.ledger.apply.reading");
   if (transferLocked.includes(field)) return lockText(t, { kind: "transfer" });
   return null;

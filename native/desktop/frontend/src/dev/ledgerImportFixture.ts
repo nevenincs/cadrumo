@@ -318,7 +318,6 @@ export function importOperations(
           own_account_id: bound,
           import_batch_id: null,
           issue: likely ? "duplicate" : null,
-          sealed: false,
           llm_rejected: false,
           idempotency_key: null,
           withholding: [],

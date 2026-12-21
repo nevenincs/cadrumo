@@ -452,7 +452,6 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         group_label: null,
         import_batch_id: null,
         issue: null,
-        sealed: false,
         llm_rejected: false,
         idempotency_key: null,
       });
@@ -883,15 +882,9 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
   function extract(request: JsonObject): JsonObject {
     const source = sourceOf(request);
     // A scan has no text for the labels: it cannot be read here at all.
-    if (
-      tools.readerMissing &&
-      source.record?.media_kind === "image"
-    )
+    if (tools.readerMissing && source.record?.media_kind === "image")
       throw readerRefusal();
-    if (
-      tools.noReadingModel &&
-      source.record?.media_kind === "image"
-    )
+    if (tools.noReadingModel && source.record?.media_kind === "image")
       throw noModelRefusal(tools.language);
     let reading = readingOf(source.reference);
     if (!reading) {
@@ -1300,7 +1293,6 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
             ? "pending"
             : "reviewed",
         bucket_event_ids: events(),
-        stale_finalized_revisions: [],
       },
     };
   }

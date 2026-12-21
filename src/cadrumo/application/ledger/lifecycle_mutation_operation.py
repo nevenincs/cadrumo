@@ -91,21 +91,6 @@ class LedgerLifecycleValidationRefusedError(CadrumoError):
             context["transaction_ids"] = ",".join(validation.transaction_ids)
         if validation.transaction_ids_omitted_count:
             context["transaction_ids_omitted_count"] = str(validation.transaction_ids_omitted_count)
-        if validation.blocking_reference is not None:
-            blocker = validation.blocking_reference
-            context.update(
-                {
-                    "work_unit_id": blocker.work_unit_id,
-                    "calculation_revision_id": blocker.calculation_revision_id,
-                    "modelo": blocker.modelo,
-                    "filing_year": str(blocker.filing_year),
-                    "period": blocker.period,
-                },
-            )
-            if blocker.revision_state is not None:
-                context["revision_state"] = blocker.revision_state
-        if validation.blocking_reference_count is not None:
-            context["blocking_reference_count"] = str(validation.blocking_reference_count)
         super().__init__(context=context)
 
 
@@ -369,8 +354,6 @@ class _LedgerLifecycleExecutor:
             source_command=source_command,
             transaction_repository=ports.transaction_repository,
             bucket_event_repository=ports.bucket_event_repository,
-            work_unit_repository=ports.work_unit_repository,
-            calculation_repository=ports.calculation_repository,
             operation=ports.operation,
         )
 
@@ -407,9 +390,8 @@ def _require_exact_ports(
 ) -> None:
     if ports.operation is not operation or ports.transaction_repository.bucket_id != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    for repository in (ports.invoice_repository, ports.work_unit_repository, ports.calculation_repository):
-        if getattr(repository, "bucket_id", None) != bucket_id:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if getattr(ports.invoice_repository, "bucket_id", None) != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
 async def _publish_refusal(

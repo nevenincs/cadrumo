@@ -7,11 +7,8 @@ import type {
   TransactionId,
 } from "./ledgerClassificationContract";
 import type {
-  CalculationRevisionId,
-  LedgerAttachmentStaleRevisionProjection,
   LedgerReviewStatus,
   LedgerTransactionProjection,
-  WorkUnitId,
 } from "./ledgerInvoiceContract";
 
 export type BucketEventId = string;
@@ -50,16 +47,12 @@ export type EurFiguresEffect = "rederived" | "withdrawn";
  * Why removing a movement's invoice link was refused.
  */
 export type InvoiceUnlinkCause =
-  | "link_not_found"
-  | "transaction_changed"
-  | "invoice_changed"
-  | "finalized_calculation_reference";
+  "link_not_found" | "transaction_changed" | "invoice_changed";
 
 /**
  * What the person can do about a refused unlink.
  */
-export type InvoiceUnlinkNextStep =
-  "reopen_transaction" | "reopen_invoice" | "reopen_finalized_calculation";
+export type InvoiceUnlinkNextStep = "reopen_transaction" | "reopen_invoice";
 
 /**
  * Bounded successful add receipt or a refusal proven before the write call.
@@ -216,13 +209,7 @@ export type LedgerBatchCounts = {
 export type LedgerBatchRowResult = {
   transaction_id: string;
   outcome: "applied" | "unchanged" | "refused" | "conflict";
-  cause:
-    | "changed_since_seen"
-    | "not_found"
-    | "not_active"
-    | "sealed"
-    | "invalid"
-    | null;
+  cause: "changed_since_seen" | "not_found" | "not_active" | "invalid" | null;
   messages: string[];
   changed_fields: (
     | "business_classification"
@@ -448,18 +435,6 @@ export type LedgerClassifyRequest = {
 };
 
 /**
- * The first finalized reference and recovery facts published by its guard.
- */
-export type LedgerLifecycleBlockerProjection = {
-  work_unit_id: string;
-  calculation_revision_id: string;
-  revision_state: string | null;
-  modelo: string;
-  filing_year: number;
-  period: string;
-};
-
-/**
  * Full canonical transaction, review classification, appended event, and
  * replaced state.
  */
@@ -533,8 +508,6 @@ export type LedgerLifecycleValidationProjection = {
   transaction_id: string | null;
   transaction_ids: string[];
   transaction_ids_omitted_count: number;
-  blocking_reference: LedgerLifecycleBlockerProjection | null;
-  blocking_reference_count: number | null;
 };
 
 /**
@@ -635,19 +608,6 @@ export type LedgerPropertySet = {
 };
 
 /**
- * One bounded finalized filing reference or stale-draft advisory citing a
- * removed transaction.
- */
-export type LedgerRemovalBlockerProjection = {
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  revision_state: string;
-  modelo: string;
-  filing_year: number;
-  period: string;
-};
-
-/**
  * Bounded, encrypted report preserving every canonical removal finding.
  */
 export type LedgerRemoveOperationResult = {
@@ -665,8 +625,6 @@ export type LedgerRemoveReportProjection = {
   reason: string;
   cascaded_purchase_invoice_evidence_ids: string[];
   cascaded_attachment_ids: string[];
-  blocking_modelo_references: LedgerRemovalBlockerProjection[];
-  stale_draft_revision_references: LedgerRemovalBlockerProjection[];
   bucket_event_ids: string[];
   transaction_id: TransactionId;
   removed: boolean;
@@ -729,12 +687,11 @@ export type LedgerSplitRequest = {
 };
 
 /**
- * Why the unlink was refused, what the person can do, and what blocks it.
+ * Why the unlink was refused and what the person can do.
  */
 export type LedgerUnlinkRefusal = {
   cause: InvoiceUnlinkCause;
   next_step: InvoiceUnlinkNextStep;
-  finalized_revisions: LedgerAttachmentStaleRevisionProjection[];
 };
 
 /**

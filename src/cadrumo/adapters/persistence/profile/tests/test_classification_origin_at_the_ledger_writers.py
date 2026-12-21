@@ -86,8 +86,6 @@ def _exclude(ledger: Ledger, transaction_id: str, *, actor: str) -> None:
         reason="synthetic exclusion",
         transaction_repository=ledger.ports.transaction_repository,
         bucket_event_repository=ledger.ports.bucket_event_repository,
-        work_unit_repository=ledger.ports.work_unit_repository,
-        calculation_repository=ledger.ports.calculation_repository,
         operation=ledger.ports.operation,
     )
 

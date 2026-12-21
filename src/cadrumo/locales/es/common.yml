@@ -2065,8 +2065,6 @@ desktop:
         exclude_and_classification: 'Excluidos y clasificados a la vez: {count}'
         gone: 'Eliminados o movidos desde que los leíste: {count}'
         not_active: 'No activos, y solo cambian los activos: {count}'
-        sealed: 'Bloqueados por una declaración finalizada: {count}'
-        sealed_unread: 'Sin saber si están bloqueados: {count}'
         suggestion_and_edits: 'Aprobación del modelo y ediciones a la vez: {count}'
         suggestion_and_rules: 'Aprobación del modelo y una aplicación de reglas que
           los incluye: {count}'
@@ -2074,7 +2072,6 @@ desktop:
           {count}'
         too_large: 'Demasiado grandes para enviar: {count}'
       blocker_fields: 'Campos: {fields}'
-      checking_locks: Comprobando qué movimientos están bloqueados · {done} de {total}
       close: Hecho
       conflict_choice: Qué conservar
       conflicts_description: Otra ventana guardó estos movimientos después de que
@@ -2531,7 +2528,6 @@ desktop:
       cause:
         invalid: el libro no acepta este valor
         not_active: solo se puede cambiar un movimiento activo
-        sealed: lo cita una declaración presentada
       count:
         applied: 'Por cambiar: {count}'
         conflict: 'Cambiados desde que los viste: {count}'
@@ -3132,7 +3128,6 @@ desktop:
         income: Un ingreso no lleva categoría de gasto
         needs_direction: Elige primero el sentido
         not_active: 'No activo: {state}. Solo cambian los movimientos activos.'
-        sealed: 'Bloqueado: lo usa una declaración finalizada'
         transfer: Los traspasos no llevan datos fiscales
       new_identity: Nueva referencia al guardar
       no_match: No hay coincidencias
@@ -3426,8 +3421,6 @@ desktop:
       rebuild: Reconstruir los enlaces
       rebuilt: 'Reconstruido. Enlaces actualizados: {links}.'
       reset: Zona de peligro · reiniciar el libro
-      reset_blocked: El reinicio está bloqueado
-      reset_blocker: Modelo {modelo} · {period} {year} · {state} cita movimientos
       reset_confirm: 'Reiniciar y quitar · movimientos: {movements}'
       reset_reason: Motivo
       reset_reason_hint: Queda en el registro de auditoría · hasta {limit} caracteres
@@ -3773,7 +3766,6 @@ desktop:
           cause:
             evidence_confirmed_into_invoice: Este documento se confirmó en una factura
               que este movimiento no tiene vinculada.
-            finalized_calculation_reference: Una declaración finalizada usa este movimiento.
             no_linked_purchase_evidence: Este movimiento no tiene vinculado ningún
               justificante de compra, o tiene otro.
             reference_has_no_stored_document: El vínculo apunta a una factura, no
@@ -3789,7 +3781,6 @@ desktop:
             detach_instead: Mejor quita el vínculo.
             link_movement_to_invoice: Vincula el movimiento a esa factura, o conserva
               el documento en el movimiento.
-            reopen_finalized_calculation: Reabre primero la declaración que lo usa.
             reopen_transaction: Vuelve a abrir el movimiento e inténtalo de nuevo.
             restore_transaction: Restaura primero el movimiento.
         search: Buscar documentos
@@ -3882,13 +3873,10 @@ desktop:
         transfer: Las transferencias entre tus cuentas no tienen factura.
         unlink: Quitar vínculo
         unlink_cause:
-          finalized_calculation_reference: Una declaración finalizada usa este movimiento
-            y su vínculo.
           invoice_changed: Los vínculos de la factura cambiaron desde que la abriste.
           link_not_found: El movimiento y la factura ya no están vinculados.
           transaction_changed: El movimiento cambió desde que lo abriste.
         unlink_next_step:
-          reopen_finalized_calculation: Reabre primero la declaración que lo usa.
           reopen_invoice: Vuelve a abrir la factura e inténtalo de nuevo.
           reopen_transaction: Vuelve a abrir el movimiento e inténtalo de nuevo.
         unlink_pending: El vínculo con {invoice} se quita al guardar
@@ -3988,18 +3976,15 @@ desktop:
         currency: Escribe tres letras, como EUR.
       remove:
         attachments: 'Adjuntos que se eliminan con él: {count}'
-        blocked: 'Lo usa una declaración finalizada, así que no se puede eliminar:'
         checking: Comprobando qué supone eliminarlo
         description: El libro ha comprobado qué arrastraría. No se elimina nada hasta
           que guardes.
         evidence: 'Facturas de compra que se eliminan con él: {count}'
         stage: Eliminar
-        stale: 'Borradores que quedan desfasados: {declarations}'
         title: Eliminar este movimiento
         unchecked: El libro no pudo comprobar la eliminación
       resize: Cambiar el ancho del inspector
       revert: Deshacer
-      sealed: Usado en {declarations}. Solo lectura.
       section:
         classify: Clasificar
         details: Detalles
@@ -4039,8 +4024,6 @@ desktop:
       skip:
         not_active: no activos
         personal: Personales
-        sealed: bloqueados
-        sealed_unread: sin saber si están bloqueados
         transfer: transferencias
       source_jurisdiction: Jurisdicción de origen
       split:
@@ -10546,10 +10529,6 @@ operation:
         trial:
           description: Prueba una regla sin guardar en algunos movimientos.
           name: Probar una regla de clasificación
-      sealed:
-        read:
-          description: Muestra los movimientos que has pedido.
-          name: Leer movimientos
       search:
         description: Busca palabras o importes en tus registros.
         name: Buscar en tus registros
@@ -14877,7 +14856,6 @@ tui:
         source_jurisdiction_required_irnr: Como contribuyente no residente, indica
           la jurisdicción de origen de este apunte.
         title: Añadir apunte
-      blocker: El Modelo {modelo} {period} {year} ({state}) cita este apunte.
       browse:
         account: Cuenta propia (acc-01)
         action:
@@ -14932,7 +14910,6 @@ tui:
         reading: Leyendo la página…
         reason_line: 'Motivo: {reason}'
         refused: 'El libro ha rechazado este cambio:'
-        remove_blocked: 'No se puede eliminar {entry}: lo cita una declaración finalizada.'
         remove_cascade: 'Justificantes eliminados con él: {evidence}. Adjuntos eliminados
           con él: {attachments}.'
         remove_confirm: Eliminar apunte
@@ -15032,8 +15009,6 @@ tui:
         required: Elige un ejercicio y un periodo.
       reset:
         again: Empezar de nuevo
-        blocked: 'No se puede restablecer el libro: hay declaraciones finalizadas
-          que citan sus apuntes.'
         cancelled: Restablecimiento cancelado. No se ha escrito nada.
         cannot_reset: Este libro no se puede restablecer mientras haya declaraciones
           que lo citen.
@@ -15066,7 +15041,6 @@ tui:
         lifecycle_state: Ordenar por estado
         modified_at: Ordenar por último cambio
         value_date: Ordenar por fecha valor
-      stale_drafts: 'Borradores de declaración que habría que recalcular: {count}'
       tool:
         add: Añadir apunte
         browse: Explorar apuntes
@@ -15245,9 +15219,6 @@ tui:
           attached: Adjuntado. El apunte tiene ahora {count} adjuntos.
           attachment: Adjunto {attachment}
           detached: Desvinculado. El apunte tiene ahora {count} adjuntos.
-          revision: Modelo {modelo} {period} {year} ({state})
-          stale: '{count} revisiones finalizadas de Modelo se calcularon antes de
-            este cambio y no lo incluyen:'
           unchanged: 'No ha cambiado nada: el apunte ya tenía exactamente estos adjuntos.'
         pending_empty: Ningún adjunto guardado está esperando a vincularse.
         pending_hint: Elige un adjunto pendiente para añadirlo a los identificadores

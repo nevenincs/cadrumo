@@ -32,19 +32,16 @@ from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.models import Transaction
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blocking_modelo_references,
     merge_identifier_tuple,
     require_actor,
     require_source_command,
     require_transaction,
     resolve_invoice_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
 )
 from .evidence_reference import EvidenceReferenceOutcome, classify_evidence_reference
 from .manual_update import command_from_patch, update_manual_transaction
 from .models import (
-    LedgerRemovalBlocker,
     ManualLedgerTransactionCommand,
     ManualLedgerTransactionPatch,
     ManualLedgerTransactionResult,
@@ -77,9 +74,6 @@ class PurchaseEvidenceReleaseCause(StrEnum):
     TRANSACTION_NOT_EDITABLE = "transaction_not_editable"
     """The movement is archived, stashed or split and takes no change."""
 
-    FINALIZED_CALCULATION_REFERENCE = "finalized_calculation_reference"
-    """A finalized calculation cites the movement, and the evidence is part of what it sealed."""
-
     EVIDENCE_CONFIRMED_INTO_INVOICE = "evidence_confirmed_into_invoice"
     """The evidence was confirmed into a canonical invoice the movement is not linked to."""
 
@@ -96,9 +90,6 @@ class PurchaseEvidenceReleaseNextStep(StrEnum):
     RESTORE_TRANSACTION = "restore_transaction"
     """Restore the movement to active before changing its evidence."""
 
-    REOPEN_FINALIZED_CALCULATION = "reopen_finalized_calculation"
-    """Reopen or amend the finalized calculation that cites the movement first."""
-
     LINK_MOVEMENT_TO_INVOICE = "link_movement_to_invoice"
     """Link the movement to the confirmed invoice first, so the release orphans nothing."""
 
@@ -111,9 +102,6 @@ _NEXT_STEP: dict[PurchaseEvidenceReleaseCause, PurchaseEvidenceReleaseNextStep] 
     PurchaseEvidenceReleaseCause.NO_LINKED_PURCHASE_EVIDENCE: PurchaseEvidenceReleaseNextStep.REOPEN_TRANSACTION,
     PurchaseEvidenceReleaseCause.TRANSACTION_CHANGED: PurchaseEvidenceReleaseNextStep.REOPEN_TRANSACTION,
     PurchaseEvidenceReleaseCause.TRANSACTION_NOT_EDITABLE: PurchaseEvidenceReleaseNextStep.RESTORE_TRANSACTION,
-    PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE: (
-        PurchaseEvidenceReleaseNextStep.REOPEN_FINALIZED_CALCULATION
-    ),
     PurchaseEvidenceReleaseCause.EVIDENCE_CONFIRMED_INTO_INVOICE: (
         PurchaseEvidenceReleaseNextStep.LINK_MOVEMENT_TO_INVOICE
     ),
@@ -128,7 +116,6 @@ class PurchaseEvidenceReleaseRefusedError(CadrumoError):
         self,
         cause: PurchaseEvidenceReleaseCause,
         *,
-        blockers: tuple[LedgerRemovalBlocker, ...] = (),
         invoice_ids: tuple[str, ...] = (),
     ) -> None:
         """Keep the typed cause, its next step and the facts that name what blocks it."""
@@ -138,7 +125,6 @@ class PurchaseEvidenceReleaseRefusedError(CadrumoError):
         )
         self.cause = cause
         self.next_step = _NEXT_STEP[cause]
-        self.blockers = blockers
         self.invoice_ids = invoice_ids
 
 
@@ -211,7 +197,7 @@ def _release_plan(
     disposition: PurchaseEvidenceDisposition,
     ports: LedgerActionPorts,
 ) -> _ReleasePlan:
-    """Decide every refusal from the stored movement, its evidence and its citing calculations."""
+    """Decide every refusal from the stored movement and its evidence."""
     evidence_id = current.purchase_invoice_evidence_id
     if evidence_id is None or evidence_id != expected_purchase_invoice_evidence_id:
         raise PurchaseEvidenceReleaseRefusedError(PurchaseEvidenceReleaseCause.NO_LINKED_PURCHASE_EVIDENCE)
@@ -219,19 +205,6 @@ def _release_plan(
         raise PurchaseEvidenceReleaseRefusedError(PurchaseEvidenceReleaseCause.TRANSACTION_CHANGED)
     if not takes_changes(current.lifecycle_state):
         raise PurchaseEvidenceReleaseRefusedError(PurchaseEvidenceReleaseCause.TRANSACTION_NOT_EDITABLE)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=transaction_modelo_source_ids(current),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    if blockers:
-        # The link is hashed into a sealed revision's row fingerprint and a
-        # recalculation takes the row's base and cuota from it, so releasing it
-        # under a finalized revision would change what that revision sealed.
-        raise PurchaseEvidenceReleaseRefusedError(
-            PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE, blockers=blockers
-        )
     invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load(
         operation=ports.operation
     )

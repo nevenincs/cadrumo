@@ -11,8 +11,6 @@ from pathlib import Path
 import pytest
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
-from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.batch_update import BatchUpdatePlan, plan_batch_update, write_batch_update
@@ -47,8 +45,6 @@ def _ports(secure_objects: SecureObjectRepository) -> Generator[LedgerActionPort
         objects=secure_objects,
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
-        calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
-        work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
     ) as ports:
         yield ports
 
@@ -193,7 +189,7 @@ def test_an_invalid_value_refuses_only_its_row_with_a_said_cause(
     assert stored[first.transaction_id] == first
 
 
-def test_a_row_a_finalized_declaration_cites_is_refused_as_sealed(
+def test_a_row_a_finalized_declaration_cites_is_applied_like_any_other(
     secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     sealed, free = _rows(secure_objects, 2, operation=operation)
@@ -202,7 +198,7 @@ def test_a_row_a_finalized_declaration_cites_is_refused_as_sealed(
     )
     properties = _business(_category(operation))
     plan = _plan(secure_objects, (_row(sealed, properties), _row(free, properties)), operation=operation)
-    assert [(row.outcome, row.cause) for row in plan.rows] == [("refused", "sealed"), ("applied", None)]
+    assert [(row.outcome, row.cause) for row in plan.rows] == [("applied", None), ("applied", None)]
 
 
 def test_a_restated_value_is_unchanged_and_writes_nothing(

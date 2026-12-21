@@ -79,8 +79,5 @@ def removal_preview_text(preview: LedgerRemoveOperationResult, label: str) -> st
                 evidence=len(report.cascaded_purchase_invoice_evidence_ids),
                 attachments=len(report.cascaded_attachment_ids),
             ),
-            tr("tui.ledger.entry_tools.stale_drafts", count=len(report.stale_draft_revision_references))
-            if report.stale_draft_revision_references
-            else "",
         )
     )

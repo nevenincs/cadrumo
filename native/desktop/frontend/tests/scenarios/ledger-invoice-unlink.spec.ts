@@ -105,13 +105,11 @@ async function save(target: Page) {
   });
 }
 
-/** A client transfer the scenario links to its issued invoice, in a month a
- * finalized declaration seals or in one it does not. */
-function linkedTransfer(sealed: boolean) {
+/** A client transfer the scenario links to its issued invoice. */
+function linkedTransfer() {
   const ledger = fixtureLedger();
   const movement = ledger.movements.find(
     (found) =>
-      found.sealed === sealed &&
       found.transaction.invoice_id !== null &&
       found.transaction.description.startsWith("TRANSFERENCIA "),
   )!;
@@ -152,7 +150,7 @@ async function stageUnlink(target: Page, number: string) {
 test("a saved link is removed from the movement's Invoice section, named in the review with both sides, and kept in the history", async ({
   page: target,
 }) => {
-  const transfer = linkedTransfer(false);
+  const transfer = linkedTransfer();
   await openLedger(target);
   await choosePeriod(target, fixtureYear, transfer.quarter);
   await inspect(target, transfer.description);
@@ -194,45 +192,4 @@ test("a saved link is removed from the movement's Invoice section, named in the 
   await expect(body(target).locator(".ledger-history")).toContainText(
     label("desktop.ledger.inspector.event.unlinked"),
   );
-});
-
-test("a link a finalized declaration seals is refused with its cause and the next step, and stays staged", async ({
-  page: target,
-}) => {
-  const transfer = linkedTransfer(true);
-  await openLedger(target);
-  await choosePeriod(target, fixtureYear, transfer.quarter);
-  await inspect(target, transfer.description);
-  const section = await stageUnlink(target, transfer.number);
-  await openReview(target);
-  await save(target);
-  const refused = review(target).locator("[data-outcome=refused]");
-  await expect(refused).toHaveCount(1);
-  await expect(refused).toContainText(
-    label(
-      "desktop.ledger.inspector.invoice.unlink_cause.finalized_calculation_reference",
-    ),
-  );
-  await expect(refused).toContainText(
-    label(
-      "desktop.ledger.inspector.invoice.unlink_next_step.reopen_finalized_calculation",
-    ),
-  );
-  await review(target).locator(".ledger-apply-done").click();
-  await expect(review(target)).toBeHidden();
-  // The link is still there, and so is its staged removal, to drop.
-  await expect(section.locator(".ledger-linked-invoice")).toContainText(
-    transfer.number,
-  );
-  const pending = section.locator(".ledger-invoice-unlinking");
-  await expect(pending).toBeVisible();
-  await pending
-    .getByRole("button", { name: label("desktop.ledger.inspector.drop") })
-    .click();
-  await expect(pending).toHaveCount(0);
-  await expect(
-    section.getByRole("button", {
-      name: label("desktop.ledger.inspector.invoice.unlink"),
-    }),
-  ).toBeVisible();
 });

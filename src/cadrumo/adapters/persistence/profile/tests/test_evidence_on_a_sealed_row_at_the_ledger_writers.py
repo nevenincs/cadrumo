@@ -2,14 +2,11 @@
 
 The ledger actions run over real secure storage, with a finalized revision
 citing the row. Linking evidence leaves the row's identity as it was, whichever
-mechanism stamped the row, and the attach is admitted and the cited revisions
-are reported as stale. Purchase evidence changes how a calculation reads the
+mechanism stamped the row, and the attach is admitted: whether the revision
+still matches is the revision's own comparison. Purchase evidence changes how a calculation reads the
 row, so the current fingerprint field set moves with it and the row becomes the
 linker's; a supplementary attachment moves neither. An identifier of only
 whitespace names no evidence: it links nothing and decides nothing.
-
-A confirmation that carries a reason is a change to the row, so it is refused
-on a sealed row, and the refusal names the field and shows no value.
 """
 
 from __future__ import annotations
@@ -30,9 +27,8 @@ from cadrumo.application.aggregation.ledger_filing_snapshot import (
 from cadrumo.application.ledger.attachment_mutation_operation import LedgerAttachRequest
 from cadrumo.application.ledger.manual_update import (
     attach_manual_transaction_evidence,
-    update_manual_transaction_fields,
 )
-from cadrumo.application.ledger.models import ManualLedgerTransactionPatch, ManualLedgerTransactionResult
+from cadrumo.application.ledger.models import ManualLedgerTransactionResult
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot
 from cadrumo.domain.transactions.classification_origin import ClassificationOrigin
@@ -135,7 +131,7 @@ def test_a_person_attaching_a_supplementary_document_to_a_sealed_row_moves_nothi
     snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
     before = ledger.row(row, operation=pinned_operation_for_tests())
 
-    result = _attach(
+    _attach(
         ledger, row, attachments=(store_attachment(ledger, b"supplementary"),), operation=pinned_operation_for_tests()
     )
 
@@ -149,7 +145,6 @@ def test_a_person_attaching_a_supplementary_document_to_a_sealed_row_moves_nothi
         ).is_stale
         is False
     )
-    assert len(result.stale_finalized_revisions) == 1
     assert after.classification_origin is origin_after_a_document
 
 
@@ -164,7 +159,7 @@ def test_a_person_linking_purchase_evidence_to_a_sealed_row_takes_it_and_reports
     snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
     before = ledger.row(row, operation=pinned_operation_for_tests())
 
-    result = _attach(ledger, row, evidence=invoice.invoice_id, operation=pinned_operation_for_tests())
+    _attach(ledger, row, evidence=invoice.invoice_id, operation=pinned_operation_for_tests())
 
     after = ledger.row(row, operation=pinned_operation_for_tests())
     assert after.purchase_invoice_evidence_id == invoice.invoice_id
@@ -179,7 +174,6 @@ def test_a_person_linking_purchase_evidence_to_a_sealed_row_takes_it_and_reports
         ).is_stale
         is True
     )
-    assert len(result.stale_finalized_revisions) == 1
     assert after.classification_origin is ClassificationOrigin.PERSON
 
 
@@ -229,37 +223,3 @@ def test_a_blank_identifier_alone_is_refused_and_stores_nothing(ledger: Ledger, 
         _attach(ledger, by_automation, evidence=blank, operation=pinned_operation_for_tests())
 
     assert ledger.stored(operation=pinned_operation_for_tests()) == before
-
-
-def test_a_confirmation_with_a_reason_is_refused_on_a_sealed_row_and_names_the_field_not_the_value(
-    ledger: Ledger,
-) -> None:
-    row = _sealed_hand_row(ledger)
-    snapshot = _seal(ledger, row, operation=pinned_operation_for_tests())
-    before = ledger.stored(operation=pinned_operation_for_tests())
-    reason = "synthetic reason that must not be echoed"
-
-    with pytest.raises(TransactionValidationError) as refused:
-        update_manual_transaction_fields(
-            bucket_id=BUCKET_ID,
-            transaction_id=row,
-            patch=ManualLedgerTransactionPatch.model_validate(
-                {"business_classification": BusinessClassification.BUSINESS, "notes": reason}
-            ),
-            actor=PERSON,
-            source_command="aeat app ledger classify",
-            ports=ledger.ports,
-        )
-
-    context = refused.value.context or {}
-    assert context["changed_fields"] == "notes"
-    assert "calculation_revision_id" in context
-    assert reason not in str(refused.value)
-    assert reason not in context.values()
-    assert ledger.stored(operation=pinned_operation_for_tests()) == before
-    assert (
-        evaluate_ledger_filing_staleness(
-            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
-        ).is_stale
-        is False
-    )

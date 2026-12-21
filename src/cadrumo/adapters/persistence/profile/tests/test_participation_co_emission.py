@@ -4,8 +4,7 @@ Reconstructs participation from REAL calculation revisions persisted through the
 production persistence helpers against a real encrypted SQLite store — no mocks. A
 revision over two ledger transactions verifies, then files; the test asserts a
 participation entry lands for every ``source_transaction_id``, that the filed
-entry carries the ``filing_record_id``, and that the lifecycle write-guard
-``blocking_modelo_references`` keeps returning the live-scan blockers unchanged.
+entry carries the ``filing_record_id``.
 """
 
 from __future__ import annotations
@@ -26,7 +25,6 @@ from cadrumo.adapters.persistence.profile.participation_index import Transaction
 from cadrumo.adapters.persistence.profile.prorrata_register import ProrrataRegisterRepository
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.ledger.actions_common import blocking_modelo_references
 from cadrumo.application.modelo.filing_revision_persistence import persist_filed_revision
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.period import Period
@@ -293,14 +291,6 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
             filed_index_a = participation_repo.load(TX_A)
             filed_index_b = participation_repo.load(TX_B)
 
-            # --- write-guard live-scan correctness is unchanged by the index ---
-            blockers = blocking_modelo_references(
-                bucket_id=BUCKET_ID,
-                transaction_ids=(TX_A,),
-                work_unit_repository=wu_repo,
-                calculation_repository=cr_repo,
-            )
-
         # The verified entry was replaced in place — still exactly one per transaction.
         assert len(filed_index_a.participations) == 1
         assert len(filed_index_b.participations) == 1
@@ -308,11 +298,6 @@ def test_verify_then_file_co_emits_participation_for_every_source_transaction(tm
         assert filed_entry.calculation_revision_id == revision.calculation_revision_id
         assert filed_entry.revision_state == "presentado"
         assert filed_entry.filing_record_id == filing_record.filing_record_id
-
-        # The live write-guard scan still returns the PRESENTADO revision as a blocker.
-        assert len(blockers) == 1
-        assert blockers[0].calculation_revision_id == revision.calculation_revision_id
-        assert blockers[0].revision_state == "presentado"
 
 
 def _bucket_event_repository():

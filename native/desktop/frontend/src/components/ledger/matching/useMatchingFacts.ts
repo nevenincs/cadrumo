@@ -1,9 +1,8 @@
-// What matching reads beside the period's movements: the invoice catalogue,
-// the links the two catalogues disagree about, and the declarations whose
-// sealed figures the ledger has moved under. Each is read once it is shown
-// and again when the page reads its movements again; a failed read is said
-// as failed, never as nothing to match. It lives in this hook's memory and
-// goes with the profile.
+// What matching reads beside the period's movements: the invoice catalogue
+// and the links the two catalogues disagree about. Each is read once it is
+// shown and again when the page reads its movements again; a failed read is
+// said as failed, never as nothing to match. It lives in this hook's memory
+// and goes with the profile.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LedgerCheckProjection } from "../../../shell/ledgerInvoiceContract";

@@ -204,17 +204,11 @@ declare global {
        * as a runtime that did not answer them; with `where`, only reads
        * whose request carries each of its values. */
       nextReads(definition: string, count: number, where?: JsonObject): void;
-      holdSealedReads(): void;
-      releaseSealedReads(): void;
-      pendingSealedReads(): number;
       /** The requests the page sent for `definition`, oldest first. */
       requests(definition: string): JsonObject[];
       /** Changes a stored movement's field, as another window saving it
        * would. */
       editElsewhere(id: string, field: string, value: string | null): void;
-      /** Seals a stored movement, as a declaration filed from another
-       * window that cites it would. */
-      sealElsewhere(id: string): void;
       /** Registers a quarter's declaration as presented, as one filed from
        * another window would. */
       fileElsewhere(modelo: string, year: number, period: string): void;
@@ -299,11 +293,8 @@ export function ledgerFixture(options: Options): LedgerPort {
   const queued: ("unknown" | "lost" | "saved_unread" | "refused")[] = [];
   // How many of the next reads of a definition answer nothing.
   const failingReads = new Map<string, number>();
-  let sealedReadsHeld: Promise<void> | null = null;
   let previewsHeld: Promise<void> | null = null;
   let releasePreviews = () => {};
-  let releaseSealedReads = () => {};
-  let pendingSealedReads = 0;
   // Every request the page sent, as it was sent.
   const sent: { definition: string; request: JsonObject }[] = [];
   // Reads that fail only where their request carries these values.
@@ -407,16 +398,6 @@ export function ledgerFixture(options: Options): LedgerPort {
           (failingReads.get(definition) ?? 0) + count,
         );
     },
-    holdSealedReads() {
-      sealedReadsHeld ??= new Promise<void>((resolve) => {
-        releaseSealedReads = () => {
-          sealedReadsHeld = null;
-          resolve();
-        };
-      });
-    },
-    releaseSealedReads: () => releaseSealedReads(),
-    pendingSealedReads: () => pendingSealedReads,
     requests: (definition) =>
       sent
         .filter((found) => found.definition === definition)
@@ -428,10 +409,6 @@ export function ledgerFixture(options: Options): LedgerPort {
         field
       ] = field === "notes" || field === "counterparty" ? (value ?? "") : value;
       movement.transaction.modified_at = now();
-    },
-    sealElsewhere(id) {
-      const movement = transactionOf(id);
-      if (movement) movement.sealed = true;
     },
     fileElsewhere: (modelo, year, period) =>
       invoiceWork.fileElsewhere(modelo, year, period),
@@ -471,19 +448,10 @@ export function ledgerFixture(options: Options): LedgerPort {
     nextWrites: (next) => ledgers.forEach((made) => made.nextWrites(next)),
     nextReads: (definition, count, where) =>
       ledgers.forEach((made) => made.nextReads(definition, count, where)),
-    holdSealedReads: () => ledgers.forEach((made) => made.holdSealedReads()),
-    releaseSealedReads: () =>
-      ledgers.forEach((made) => made.releaseSealedReads()),
-    pendingSealedReads: () =>
-      [...ledgers].reduce(
-        (total, made) => total + made.pendingSealedReads(),
-        0,
-      ),
     requests: (definition) =>
       [...ledgers].flatMap((made) => made.requests(definition)),
     editElsewhere: (id, field, value) =>
       ledgers.forEach((made) => made.editElsewhere(id, field, value)),
-    sealElsewhere: (id) => ledgers.forEach((made) => made.sealElsewhere(id)),
     fileElsewhere: (modelo, year, period) =>
       ledgers.forEach((made) => made.fileElsewhere(modelo, year, period)),
     holdPreviews: () => ledgers.forEach((made) => made.holdPreviews()),
@@ -926,14 +894,6 @@ export function ledgerFixture(options: Options): LedgerPort {
     await answer();
     if (definition === "ledger.update.batch.preview" && previewsHeld)
       await previewsHeld;
-    if (definition === "ledger.sealed.read" && sealedReadsHeld) {
-      pendingSealedReads++;
-      try {
-        await sealedReadsHeld;
-      } finally {
-        pendingSealedReads--;
-      }
-    }
     if (!isLedgerDefinition(definition)) return reject("not_admitted");
     if (
       typeof payload !== "object" ||
@@ -1226,10 +1186,7 @@ export function ledgerFixture(options: Options): LedgerPort {
             proposal.business_pct === null))
       )
         return refuse("ERROR_TRANSACTION_VALIDATION");
-      if (
-        movement &&
-        (movement.sealed || movement.transaction.lifecycle_state !== "ACTIVE")
-      )
+      if (movement && movement.transaction.lifecycle_state !== "ACTIVE")
         return refuse("ERROR_TRANSACTION_VALIDATION");
       reviews.delete(operation);
       if (decision === "apply" && movement) {

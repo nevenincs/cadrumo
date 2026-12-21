@@ -1139,11 +1139,6 @@ application:
         remove_linked_invoice: Invoice %{invoice_id} cannot be removed while movements
           %{linked_transaction_ids} link it. Unlink each with `aeat app ledger unlink
           <movement> %{invoice_id}`, then remove the invoice.
-        sealed_invoice_refused: Invoice %{invoice_id} was read by the Modelo %{modelo}
-          of %{filing_year} %{period} (%{revision_state}, revision %{calculation_revision_id}),
-          so this change is refused to keep those figures true. If it has not been
-          filed, discard that work with `aeat app modelo work discard` and calculate
-          again. If it has, issue a corrective invoice and file an amendment.
     linking:
       errors:
         linked_invoice_not_found: Invoice %{invoice_id} was not found after applying

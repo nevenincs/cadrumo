@@ -23,8 +23,6 @@ def _ports(
     operation: object,
     transaction_bucket: str = _BUCKET,
     invoice: object | None = None,
-    work_unit: object | None = None,
-    calculation: object | None = None,
 ) -> LedgerActionPorts:
     return LedgerActionPorts(
         operation=cast(Any, operation),
@@ -34,8 +32,6 @@ def _ports(
         attachment_store=cast(Any, object()),
         usage_ratio_profile=cast(Any, object()),
         usage_ratio_profile_loader=cast(Any, object()),
-        work_unit_repository=cast(Any, work_unit or SimpleNamespace(bucket_id=_BUCKET)),
-        calculation_repository=cast(Any, calculation or SimpleNamespace(bucket_id=_BUCKET)),
         purchase_invoice_evidence_records=(),
     )
 
@@ -60,11 +56,8 @@ def test_an_equal_but_different_registry_pin_is_refused() -> None:
     [
         {"transaction_bucket": _OTHER_BUCKET},
         {"invoice": SimpleNamespace(bucket_id=_OTHER_BUCKET)},
-        {"work_unit": SimpleNamespace(bucket_id=_OTHER_BUCKET)},
-        {"calculation": SimpleNamespace(bucket_id=_OTHER_BUCKET)},
-        {"calculation": SimpleNamespace()},
     ],
-    ids=["transactions", "invoices", "work-units", "calculations", "calculations-unbound"],
+    ids=["transactions", "invoices"],
 )
 def test_any_repository_outside_the_requested_bucket_is_refused(escaped: dict[str, Any]) -> None:
     operation = object()

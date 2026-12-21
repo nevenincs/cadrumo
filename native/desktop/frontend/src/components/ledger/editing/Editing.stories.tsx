@@ -13,7 +13,6 @@ import type { StageCell } from "../../../shell/ledgerStage";
 import { InlineNotices } from "../../panes/SidePaneNotices";
 import { PausedBanner, usePagePause, WritePauseContext } from "../WritePause";
 import { translator } from "../../../shell/strings";
-import { useSealedMovements } from "../useSealedMovements";
 import { TypedEditor } from "./CellEditor";
 import { ChangesTray } from "./ChangesTray";
 import { LeaveDialog } from "./LeaveDialog";
@@ -44,12 +43,6 @@ function Staged({ shape, edits = 2, locale }: StagedArgs) {
     reader: STORY_READER,
     afterReread: read.reread,
   });
-  const { sealedOf } = useSealedMovements(
-    port,
-    STORY_READER,
-    read.generation,
-    [],
-  );
   const editing = useLedgerEditing({
     port,
     period: read.window?.period ?? null,
@@ -62,7 +55,6 @@ function Staged({ shape, edits = 2, locale }: StagedArgs) {
     onGoToDraft: noop,
     locale,
     pause,
-    sealedOf,
   });
   // The changes are staged once, on the first movements read. The fixture
   // answers the staged check only for recorded questions, and this

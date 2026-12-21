@@ -10,8 +10,6 @@ from uuid import UUID
 import pytest
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
-from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.actions_lifecycle import reset_ledger_catalogue
 from cadrumo.application.ledger.models import LedgerSourceImportCommand
@@ -61,8 +59,6 @@ def test_reset_beyond_receipt_bound_previews_and_commits_with_a_summarised_recei
             dry_run=dry_run,
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
-            work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
-            calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
             occurred_at=datetime(_HORIZON, 5, 5, 10, 0, tzinfo=UTC),
             operation=operation,
         )

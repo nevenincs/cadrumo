@@ -75,7 +75,6 @@ export function LedgerPageBody({
     refreshYears,
     shownPeriod,
     importAction,
-    sealed,
     focusDraft,
     setFocusDraft,
     shownFields,
@@ -314,7 +313,6 @@ export function LedgerPageBody({
               onDraftFocused: () => setFocusDraft(null),
               shownFields,
               onFieldsShown: () => setShownFields(null),
-              sealed,
             }}
             view={view}
             onViewChange={onViewChange}

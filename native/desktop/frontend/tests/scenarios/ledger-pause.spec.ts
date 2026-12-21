@@ -1,18 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { captureUnrecordedQuestions } from "../support/stagedCheckCapture";
-import { servedPeriodName } from "../support/servedPeriods";
 import { label } from "../support/strings";
-import { fixtureYear } from "../../src/dev/fixtureDates";
-
-/** The year of the scenario ledger's date, whose periods the scenarios open. */
-const scenarioYear = fixtureYear;
 
 // The Ledger page's one write pause over the scenario's ledger: a write
 // whose outcome was not seen holds every write on the page, in any
 // section, until the person re-reads; a saved write whose answer was lost
 // is said as saved; the review of a link holds a link whose invoice it
-// could not read, and asks a tick for one in another currency; and the movements a finalized declaration seals are counted
-// as skipped.
+// could not read, and asks a tick for one in another currency.
 
 const page = (target: Page) => target.locator(".ledger-page");
 const grid = (target: Page) => page(target).getByRole("grid");
@@ -373,50 +367,6 @@ test("a link to an invoice in another currency names it and needs its tick", asy
   await expect(save).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("movements a finalized declaration seals are counted as skipped for the selection", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  await head(target).locator(".ledger-period").click();
-  const periods = target.getByRole("dialog", {
-    name: label("desktop.ledger.period.choose"),
-  });
-  const shown = periods.locator("[aria-live=polite]");
-  for (let guard = 0; guard < 40; guard += 1) {
-    const at = Number(await shown.textContent());
-    if (at === scenarioYear) break;
-    await periods
-      .getByRole("button", {
-        name: label(
-          at > scenarioYear
-            ? "desktop.ledger.period.year_previous"
-            : "desktop.ledger.period.year_next",
-        ),
-        exact: true,
-      })
-      .click();
-  }
-  await periods
-    .getByRole("group", {
-      name: label("desktop.ledger.period.of_year", { year: scenarioYear }),
-    })
-    .getByRole("button", {
-      name: servedPeriodName(scenarioYear, "1T"),
-      exact: true,
-    })
-    .click();
-  await expect(periods).toBeHidden();
-  await expect(dataRows(target).first()).toBeVisible();
-  // Every movement of the first quarter is cited by the filed Modelo 303.
-  await dataRows(target).nth(0).locator("input[type=checkbox]").click();
-  await dataRows(target).nth(1).locator("input[type=checkbox]").click();
-  if (!(await panel(target).isVisible()))
-    await target.keyboard.press("Alt+KeyI");
-  await expect(panel(target)).toContainText(
-    label("desktop.ledger.inspector.selection.skipped", { count: 2 }),
-  );
-});
-
 test("a rule save whose outcome is unknown stays held until the rule list answers, then closes as saved", async ({
   page: target,
 }) => {
@@ -596,103 +546,6 @@ test("a change staged again while writes were paused survives the re-read that f
   await expect(target.locator(".ledger-tray")).toBeVisible();
 });
 
-test("selected movements remain unread until their seal reads answer", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  await target.evaluate(() => window.__scenarioLedger!.holdSealedReads());
-  try {
-    await dataRows(target).nth(0).locator("input[type=checkbox]").click();
-    await dataRows(target).nth(1).locator("input[type=checkbox]").click();
-    if (!(await panel(target).isVisible()))
-      await target.keyboard.press("Alt+KeyI");
-    await expect
-      .poll(() =>
-        target.evaluate(() => window.__scenarioLedger!.pendingSealedReads()),
-      )
-      .toBeGreaterThan(0);
-    const form = panel(target)
-      .locator("form")
-      .filter({
-        // The field's name, followed while it reaches no movement by how many it leaves out.
-        has: target.getByText(
-          new RegExp(`^${label("desktop.ledger.column.notes")}( ·|$)`),
-        ),
-      });
-    await form.locator("input").fill("Test note");
-    await expect(form.getByRole("button")).toBeDisabled();
-    await target.evaluate(() => window.__scenarioLedger!.releaseSealedReads());
-    await expect(form.getByRole("button")).toBeEnabled();
-  } finally {
-    await target.evaluate(() => window.__scenarioLedger?.releaseSealedReads());
-  }
-});
-
-test("a changed selection waits for the read already asking about its movements", async ({
-  page: target,
-}) => {
-  await captureUnrecordedQuestions(target);
-  await target.goto(
-    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledgerRows=1200",
-  );
-  await target.locator("[data-rail=ledger]").click();
-  await expect(dataRows(target).first()).toBeVisible();
-  await target.evaluate(() => window.__scenarioLedger!.holdSealedReads());
-  try {
-    const selectShown = grid(target).getByRole("checkbox", {
-      name: label("desktop.ledger.select.shown"),
-    });
-    await selectShown.click();
-    // Every shown movement is asked in one read.
-    await expect
-      .poll(() =>
-        target.evaluate(() => window.__scenarioLedger!.pendingSealedReads()),
-      )
-      .toBe(1);
-    await selectShown.click();
-    await dataRows(target).nth(8).locator("input[type=checkbox]").click();
-    // The eighth was in that read: it is not asked again.
-    await target.waitForTimeout(300);
-    expect(
-      await target.evaluate(() =>
-        window.__scenarioLedger!.pendingSealedReads(),
-      ),
-    ).toBe(1);
-  } finally {
-    await target.evaluate(() => window.__scenarioLedger?.releaseSealedReads());
-  }
-  const asked = await target.evaluate(() =>
-    window.__scenarioLedger!.requests("ledger.sealed.read"),
-  );
-  expect(asked).toHaveLength(1);
-});
-
-test("a staged movement whose sealed state was not read is held as unread until it is read again", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  const row = rowOf(target, "PAPELERIA TRAZO");
-  const id = (await row.getAttribute("data-key"))!;
-  // Its sealed state fails to read twice: the page's own read, and the
-  // review's, which asks again what failed.
-  await ledgerControls.nextReads(target, "ledger.sealed.read", 2, {
-    transaction_ids: [id],
-  });
-  await typeInto(target, cellOf(row, "counterparty"), "Trazo Papelería SL");
-  await openReview(target);
-  const held = review(target).locator("[data-blocker=sealed_unread]");
-  await expect(held).toContainText(
-    label("desktop.ledger.apply.blocker.sealed_unread", { count: 1 }),
-  );
-  await expect(review(target).locator("[data-blocker=sealed]")).toHaveCount(0);
-  // Read again, it is known not to be sealed and may be saved.
-  await held.locator(".ledger-fix-reread-sealed").click();
-  await expect(held).toHaveCount(0);
-  await expect(
-    review(target).locator(".ledger-apply-save"),
-  ).not.toHaveAttribute("aria-disabled", "true");
-});
-
 test("a bulk save with an unknown outcome is counted, not listed by name, and its movements can be shown", async ({
   page: target,
 }) => {
@@ -730,54 +583,6 @@ test("a bulk save with an unknown outcome is counted, not listed by name, and it
   await expect(page(target).locator(".ledger-count")).toContainText(
     counted("desktop.ledger.selected"),
   );
-});
-
-test("the review reads the lock of every staged movement before it saves, the same each time", async ({
-  page: target,
-}) => {
-  // Twelve hundred locks are read in one read.
-  test.setTimeout(60_000);
-  await captureUnrecordedQuestions(target);
-  await target.goto(
-    "/scenarios.html?scenario=ledger&latency=0&bar=off&ledgerRows=1200",
-  );
-  await target.locator("[data-rail=ledger]").click();
-  await expect(dataRows(target).first()).toBeVisible();
-  await grid(target)
-    .getByRole("checkbox", { name: label("desktop.ledger.select.shown") })
-    .click();
-  await personalForAll(target);
-  const summaries: string[] = [];
-  for (let round = 0; round < 2; round += 1) {
-    await target.locator(".ledger-tray-review").click();
-    await expect(review(target)).toBeVisible();
-    await expect(
-      review(target).locator(".ledger-review-summary"),
-    ).not.toHaveText(label("desktop.ledger.apply.reading"), {
-      timeout: 60_000,
-    });
-    // No staged movement is held back for a lock the review did not read.
-    await expect(
-      review(target).locator("[data-blocker=sealed_unread]"),
-    ).toHaveCount(0);
-    summaries.push(
-      (await review(target).locator(".ledger-review-summary").textContent()) ??
-        "",
-    );
-    await target.keyboard.press("Escape");
-    await expect(review(target)).toHaveCount(0);
-  }
-  expect(summaries[1]).toBe(summaries[0]);
-  // The page and the review asked about every movement in bounded reads,
-  // never one read per movement.
-  const asked = await target.evaluate(() =>
-    window.__scenarioLedger!.requests("ledger.sealed.read"),
-  );
-  expect(asked.length).toBeLessThanOrEqual(3);
-  expect(
-    new Set(asked.flatMap((request) => request.transaction_ids as string[]))
-      .size,
-  ).toBe(1200);
 });
 
 test("an export lost before it wrote its file says the file is not where it was saved", async ({

@@ -3,8 +3,8 @@
 This module validates injected ledger persistence ports; builds
 :class:`~cadrumo.domain.buckets.event.BucketEvent` audit entries;
 mutates :class:`TransactionCatalogue` and :class:`InvoiceCatalogue` snapshots
-atomically; and verifies evidence, attachment, usage-ratio, and
-finalized-modelo blockers for the public ledger action services.
+atomically; and verifies evidence, attachment and usage-ratio references for the
+public ledger action services.
 """
 
 from __future__ import annotations
@@ -38,9 +38,6 @@ from ...domain.buckets.event import (
 from ...domain.buckets.event_repository import append_bucket_event, build_bucket_event
 from ...domain.buckets.protocols import BucketEventAppendRepositoryProtocol
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevisionState
-from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
-from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.transactions.enums import BusinessClassification
 from ...domain.transactions.errors import (
     TransactionAttachmentLinkedElsewhereError,
@@ -58,7 +55,6 @@ from .evidence_reference import (
     classify_evidence_reference,
 )
 from .models import (
-    LedgerRemovalBlocker,
     ManualLedgerTransactionCommand,
     ManualLedgerTransactionPatch,
     ManualLedgerTransactionResult,
@@ -75,17 +71,6 @@ from .protocols import (
 _BUCKET_EVENT_PAYLOAD_VERSION = 1
 
 EventSpec = tuple[BucketEventType, BucketEventObjectType, str, dict[str, str]]
-# Draft revisions do not block removal (the operator may legitimately prune a row
-# before finalising), but a draft that still cites the removed row will assert an
-# income/expense no longer in the books on the next verify/file. Surfacing a
-# non-blocking advisory keeps that under-declaration non-silent
-# (no-silent-under-declaration). DESCARTADO (discarded) drafts are excluded: they
-# are not live filings.
-_REMOVAL_ADVISORY_REVISION_STATES = frozenset(
-    {
-        CalculationRevisionState.BORRADOR,
-    },
-)
 
 
 def require_repository[RepositoryT](
@@ -245,200 +230,6 @@ def _typed_patch_value[T](patch: ManualLedgerTransactionPatch, field: str, value
     return adapter.validate_python(value)
 
 
-def blocking_modelo_references(
-    *,
-    bucket_id: str,
-    transaction_ids: tuple[str, ...],
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-) -> tuple[LedgerRemovalBlocker, ...]:
-    """Return finalized modelo revisions that still depend on these transactions.
-
-    Reads only each stored revision's state and cited transactions, never a
-    modelo's registry authority, filing year or edition.
-    """
-    if not transaction_ids:
-        return ()
-    wanted = set(transaction_ids)
-    work_units = require_repository(work_unit_repository, reason="the finalized-modelo guard").load()
-    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load_source_references()
-    blockers: list[LedgerRemovalBlocker] = []
-    for revision in revisions:
-        if revision.state not in SEALED_REVISION_STATES:
-            continue
-        if not wanted.intersection(revision.source_transaction_ids):
-            continue
-        work_unit = work_units.get(revision.work_unit_id)
-        if work_unit is None or work_unit.bucket_id != bucket_id:
-            continue
-        blockers.append(
-            LedgerRemovalBlocker(
-                work_unit_id=work_unit.work_unit_id,
-                calculation_revision_id=revision.calculation_revision_id,
-                revision_state=revision.state.value,
-                modelo=work_unit.modelo,
-                filing_year=work_unit.filing_year,
-                period=work_unit.period.registry_token,
-            ),
-        )
-    return tuple(
-        sorted(
-            blockers,
-            key=lambda blocker: (
-                blocker.modelo,
-                blocker.filing_year,
-                blocker.period,
-                blocker.calculation_revision_id,
-            ),
-        ),
-    )
-
-
-def draft_revision_advisories(
-    *,
-    bucket_id: str,
-    transaction_ids: tuple[str, ...],
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-) -> tuple[LedgerRemovalBlocker, ...]:
-    """Collect DRAFT (BORRADOR) revisions still citing the wanted transaction ids.
-
-    Removal proceeds for draft-cited rows, but the draft's
-    ``source_transaction_ids`` will still assert the removed row's income/expense
-    on the next verify/file. These advisory rows name each affected draft so the
-    operator can recalculate it (no-silent-under-declaration). Correctness rides
-    on the live revision-catalogue scan, never the derived participation index
-    (aeat-ledger-contract).
-    """
-    if not transaction_ids:
-        return ()
-    wanted = set(transaction_ids)
-    work_units = require_repository(work_unit_repository, reason="the draft-modelo advisory").load()
-    revisions = require_repository(calculation_repository, reason="the draft-modelo advisory").load_source_references()
-    advisories: list[LedgerRemovalBlocker] = []
-    for revision in revisions:
-        if revision.state not in _REMOVAL_ADVISORY_REVISION_STATES:
-            continue
-        if not wanted.intersection(revision.source_transaction_ids):
-            continue
-        work_unit = work_units.get(revision.work_unit_id)
-        if work_unit is None or work_unit.bucket_id != bucket_id:
-            continue
-        advisories.append(
-            LedgerRemovalBlocker(
-                work_unit_id=work_unit.work_unit_id,
-                calculation_revision_id=revision.calculation_revision_id,
-                revision_state=revision.state.value,
-                modelo=work_unit.modelo,
-                filing_year=work_unit.filing_year,
-                period=work_unit.period.registry_token,
-            ),
-        )
-    return tuple(
-        sorted(
-            advisories,
-            key=lambda advisory: (
-                advisory.modelo,
-                advisory.filing_year,
-                advisory.period,
-                advisory.calculation_revision_id,
-            ),
-        ),
-    )
-
-
-def blockers_by_source_transaction_id(
-    *,
-    bucket_id: str,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None,
-) -> dict[str, tuple[LedgerRemovalBlocker, ...]]:
-    """Map each source transaction id to the finalized-modelo blockers referencing it.
-
-    Computed once so a batch edit can look up the finalized-modelo guard per row
-    without reloading the work-unit and calculation repositories on every row
-    (the load-once half of the ``bulk_classify_from_csv`` batching contract).
-    """
-    work_units = require_repository(work_unit_repository, reason="the finalized-modelo guard").load()
-    revisions = require_repository(calculation_repository, reason="the finalized-modelo guard").load_source_references()
-    out: dict[str, list[LedgerRemovalBlocker]] = {}
-    for revision in revisions:
-        if revision.state not in SEALED_REVISION_STATES:
-            continue
-        work_unit = work_units.get(revision.work_unit_id)
-        if work_unit is None or work_unit.bucket_id != bucket_id:
-            continue
-        blocker = LedgerRemovalBlocker(
-            work_unit_id=work_unit.work_unit_id,
-            calculation_revision_id=revision.calculation_revision_id,
-            revision_state=revision.state.value,
-            modelo=work_unit.modelo,
-            filing_year=work_unit.filing_year,
-            period=work_unit.period.registry_token,
-        )
-        for txid in revision.source_transaction_ids:
-            out.setdefault(txid, []).append(blocker)
-    return {txid: tuple(found) for txid, found in out.items()}
-
-
-def transaction_modelo_source_ids(transaction: Transaction) -> tuple[str, ...]:
-    return tuple(
-        sorted({transaction.transaction_id, *(entry.previous_transaction_id for entry in transaction.edit_lineage)}),
-    )
-
-
-def catalogue_modelo_source_ids(catalogue: TransactionCatalogue) -> tuple[str, ...]:
-    return tuple(
-        sorted(
-            {
-                source_id
-                for transaction in catalogue.values()
-                for source_id in transaction_modelo_source_ids(transaction)
-            },
-        ),
-    )
-
-
-_EVIDENCE_MUTATION_FIELDS: frozenset[str] = frozenset(
-    {"purchase_invoice_evidence_id", "attachment_ids"},
-)
-
-
-def is_evidence_only_command(command: ManualLedgerTransactionCommand, current: Transaction) -> bool:
-    """Return whether ``command`` adds evidence provenance and changes nothing else.
-
-    An evidence-only mutation is exempt from the finalized-modelo write guard,
-    because it leaves what a finalized revision sealed. Three independent
-    project contracts establish that:
-
-    * :func:`~cadrumo.domain.transactions.models.derive_transaction_id` hashes the
-      provider identity, effective value date, amount, and narrative only, so an
-      evidence-only edit re-derives the SAME id. A finalized revision's
-      ``source_transaction_ids`` citation therefore keeps resolving.
-    * A finalized revision's casilla values and bundled ledger evidence are frozen
-      persisted snapshots; this write touches the transaction catalogue alone.
-
-    The exemption is deliberately the narrowest that unblocks the operator: it
-    requires at least one evidence field to differ AND every other value of the
-    row to match, so a value-affecting edit smuggled alongside an attachment
-    still meets the guard. The stamp naming the writer's mechanism is not a
-    value (an attach always stamps ``manual``), so it is not compared: a row a
-    rule stamped takes the same attach as one stamped by hand.
-
-    Linked purchase evidence is not inert to a calculation. A recalculation
-    takes the row's base and cuota from the invoice and counts an incoming row
-    as a refund, which is why the link is one of
-    :data:`~cadrumo.domain.transactions.classification_origin.CLASSIFICATION_DECISION_FIELDS`.
-    From fingerprint field-set version 5 the link is hashed, so a revision sealed
-    under that version reads as stale after the attach, which is true. The attach
-    is admitted anyway, and the caller reports the cited revisions as stale so the
-    operator recalculates, rather than silently accepting the write. A
-    supplementary attachment feeds no calculation and stays unhashed.
-    """
-    differing = set(ledger_values_differing_from_stored(command, current))
-    return bool(differing) and differing <= _EVIDENCE_MUTATION_FIELDS
-
-
 def ledger_values_differing_from_stored(
     command: ManualLedgerTransactionCommand, current: Transaction
 ) -> tuple[str, ...]:
@@ -461,36 +252,6 @@ def ledger_values_differing_from_stored(
 def command_changes_no_ledger_value(command: ManualLedgerTransactionCommand, current: Transaction) -> bool:
     """Return whether every value ``command`` carries compares equal to the stored row's."""
     return not ledger_values_differing_from_stored(command, current)
-
-
-def raise_finalized_modelo_blocked(
-    *,
-    operation: str,
-    transaction_ids: tuple[str, ...],
-    blockers: tuple[LedgerRemovalBlocker, ...],
-    changed_fields: tuple[str, ...] = (),
-) -> None:
-    """Refuse a write to rows finalized revisions cite.
-
-    ``changed_fields`` names, never shows, the row values the refused write
-    would have changed, so the operator can tell a note from a figure.
-    """
-    first = blockers[0]
-    context = {
-        "transaction_ids": ",".join(transaction_ids),
-        "calculation_revision_id": first.calculation_revision_id,
-        "work_unit_id": first.work_unit_id,
-        "modelo": first.modelo,
-        "filing_year": str(first.filing_year),
-        "period": first.period,
-        "blocking_reference_count": str(len(blockers)),
-    }
-    if changed_fields:
-        context["changed_fields"] = ",".join(changed_fields)
-    raise TransactionValidationError(
-        f"{operation} refused because finalized modelo revisions cite the transaction",
-        context=context,
-    )
 
 
 def transaction_catalogue_object_id(bucket_id: str) -> str:
@@ -1291,15 +1052,12 @@ def build_manual_ledger_result(
     bucket_id: str,
     transaction: Transaction,
     bucket_event_ids: tuple[str, ...],
-    *,
-    stale_finalized_revisions: tuple[LedgerRemovalBlocker, ...] = (),
 ) -> ManualLedgerTransactionResult:
     return ManualLedgerTransactionResult(
         ref=BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
         transaction=transaction,
         bucket_event_ids=bucket_event_ids,
-        stale_finalized_revisions=stale_finalized_revisions,
     )
 
 
-__all__ = ["blocking_modelo_references"]
+__all__: list[str] = []

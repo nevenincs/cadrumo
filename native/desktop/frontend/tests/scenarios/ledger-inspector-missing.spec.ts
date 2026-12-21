@@ -220,25 +220,6 @@ test("working a missing fact out needs the IVA category: without one the list op
   expect(await trayCount(target)).toBe(1);
 });
 
-test("a fix button on a movement a declaration uses says why it cannot change, never nothing", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  await choosePeriod(target, fixtureYear, "1T");
-  await inspect(target, "FIBRA HOGAR ALBOR");
-  const fixes = body(target)
-    .locator(".ledger-missing li")
-    .getByRole("button", { name: label("desktop.ledger.inspector.fix.go") });
-  await expect(fixes.first()).toBeVisible();
-  // Never disabled: a disabled control would say nothing.
-  await expect(fixes.first()).toBeEnabled();
-  await fixes.first().click();
-  await expect(toast(target)).toContainText(
-    label("desktop.ledger.edit.lock.sealed"),
-  );
-  await expect(body(target).locator("input:focus")).toHaveCount(0);
-});
-
 test("a movement's Por corregir status opens what it misses, with the IVA worked out from a category among the fixes", async ({
   page: target,
 }) => {

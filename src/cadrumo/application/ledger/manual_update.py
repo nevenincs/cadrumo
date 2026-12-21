@@ -38,18 +38,13 @@ from ...domain.transactions.models import (
     Transaction,
     TransactionCatalogue,
 )
-from ..aggregation.ledger_filing_snapshot import row_fingerprint
 from .action_ports import LedgerActionPorts
 from .actions_common import (
     EventSpec,
-    blocking_modelo_references,
     build_ledger_bucket_event,
     build_manual_ledger_result,
-    command_changes_no_ledger_value,
     command_matches_current,
     derive_evidence_event_ids,
-    is_evidence_only_command,
-    ledger_values_differing_from_stored,
     merge_identifier_tuple,
     mutation_signature,
     normalise_attachment_patch_ids,
@@ -57,7 +52,6 @@ from .actions_common import (
     optional_decimal,
     optional_patched,
     primary_lineage_event_id,
-    raise_finalized_modelo_blocked,
     replace_transaction_and_events,
     require_actor,
     require_source_command,
@@ -65,7 +59,6 @@ from .actions_common import (
     required_patched,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
     verify_evidence_references,
     verify_usage_ratio_reference,
     withheld_figures_event_payload,
@@ -81,7 +74,6 @@ from .actions_manual import (
 )
 from .eur_figures import EurFiguresRequest, EurFiguresWrite, eur_figures_after_write
 from .models import (
-    LedgerRemovalBlocker,
     ManualLedgerTransactionCommand,
     ManualLedgerTransactionPatch,
     ManualLedgerTransactionResult,
@@ -185,10 +177,8 @@ def detach_manual_transaction_attachments(
     second clearing convention into the ledger command shape.
 
     Detaching does NOT delete the attachment's bytes. The attachment is a
-    content-addressed secure object that other transactions and finalized
-    revisions may reference; this removes one transaction's reference to it, and
-    the stale-revision notices the caller already surfaces report where a
-    finalized revision used what is now detached.
+    content-addressed secure object that other transactions may reference;
+    this removes one transaction's reference to it.
 
     Returns a :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult`.
     """
@@ -277,10 +267,9 @@ def update_manual_transaction(
         catalogue = repository.load_by_ids((transaction_id,), operation=ports.operation)
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
-    blockers, evidence_only = _manual_update_preconditions(
+    _manual_update_preconditions(
         current=current,
         command=command,
-        ports=ports,
         transaction_id=transaction_id,
         evidence_authority=_evidence_authority,
     )
@@ -291,8 +280,6 @@ def update_manual_transaction(
         now=now,
         ports=ports,
         decides_classification=decides_classification,
-        finalized_blockers=blockers,
-        evidence_only=evidence_only,
     )
     if prepared is None:
         raise TransactionValidationError(
@@ -325,7 +312,6 @@ def update_manual_transaction(
         command.bucket_id,
         replacement,
         tuple(event.event_id for event in events),
-        stale_finalized_revisions=blockers if evidence_only else (),
     )
 
 
@@ -333,10 +319,9 @@ def _manual_update_preconditions(
     *,
     current: Transaction,
     command: ManualLedgerTransactionCommand,
-    ports: LedgerActionPorts,
     transaction_id: str,
     evidence_authority: bool,
-) -> tuple[tuple[LedgerRemovalBlocker, ...], bool]:
+) -> None:
     if not takes_changes(current.lifecycle_state):
         raise TransactionValidationError(
             "only active ledger transactions can be edited; archived, stashed, and split-parent rows are immutable",
@@ -354,21 +339,6 @@ def _manual_update_preconditions(
             "a generic ledger transaction update must not change purchase_invoice_evidence_id or attachment_ids",
             context={"transaction_id": transaction_id},
         )
-    blockers = blocking_modelo_references(
-        bucket_id=command.bucket_id,
-        transaction_ids=transaction_modelo_source_ids(current),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    # An evidence-only attachment cannot disturb a finalized revision (stable
-    # transaction id, unchanged row fingerprint, frozen bundled evidence), so it
-    # is exempt from the write guard — otherwise the documented remedy for an
-    # export evidence refusal would itself be blocked by the calculation that
-    # raised it. The cited revisions are reported back as stale so the operator
-    # is told to recalculate; the exemption never widens past evidence fields.
-    # The guard itself is held where the replacement is built, because what
-    # it protects is read from the replacement.
-    return blockers, is_evidence_only_command(command, current)
 
 
 def _require_expected_current_transaction(
@@ -382,15 +352,6 @@ def _require_expected_current_transaction(
             "transaction changed since it was opened; reopen it before editing",
             context={"transaction_id": current.transaction_id},
         )
-
-
-def _changed_sealed_write(
-    blockers: tuple[LedgerRemovalBlocker, ...],
-    evidence_only: bool,
-    command: ManualLedgerTransactionCommand,
-    current: Transaction,
-) -> bool:
-    return bool(blockers) and not evidence_only and not command_changes_no_ledger_value(command, current)
 
 
 def _verify_update_references(
@@ -456,8 +417,6 @@ def prepare_manual_transaction_update(
     currency_normalizer: CurrencyNormalizationService | None = None,
     ports: LedgerActionPorts,
     decides_classification: bool = False,
-    finalized_blockers: tuple[LedgerRemovalBlocker, ...] = (),
-    evidence_only: bool = False,
 ) -> tuple[Transaction, tuple[BucketEvent, ...]] | None:
     """Build a replacement transaction and bucket events for one in-memory edit.
 
@@ -472,23 +431,11 @@ def prepare_manual_transaction_update(
     contract). The lifecycle guard remains the caller's responsibility before
     invoking this builder.
 
-    ``finalized_blockers`` are the finalized revisions the caller found citing
-    the row. A write that would disturb one is refused here, for single and
-    bulk writes alike, once the replacement it would store is known.
-
     A write whose every value compares equal to the stored one stores the
     stored row itself, with only the origin and the stamp of the
     restatement replaced. Equal values can be written differently (``500``
-    for ``500.00``), a finalized revision's fingerprint hashes the written
-    form, and a confirmation must not make a sealed revision read as stale.
+    for ``500.00``), and a confirmation keeps the written form it confirms.
     """
-    if _changed_sealed_write(finalized_blockers, evidence_only, command, current):
-        # A command that differs from the stored row in a value is a changed write, refused
-        # before anything is built from it. One that compares equal is not admitted on that:
-        # it is judged below, on the row it would store.
-        _refuse_write_to_a_sealed_row(
-            current, finalized_blockers, changed_fields=ledger_values_differing_from_stored(command, current)
-        )
     require_declared_iva_category(command, ports=ports)
     replacement = transaction_from_command(
         command,
@@ -517,9 +464,6 @@ def prepare_manual_transaction_update(
         return None
     if restated:
         replacement = _stored_row_restated(current, replacement)
-    _require_finalized_revisions_undisturbed(
-        current, replacement, blockers=finalized_blockers, evidence_only=evidence_only, restated=restated
-    )
     _verify_update_references(command, current, replacement, ports)
     event_specs = _update_event_specs(
         current=current,
@@ -585,43 +529,6 @@ def _stored_row_restated(current: Transaction, rebuilt: Transaction) -> Transact
     Every value keeps the object and the written form it was stored with.
     """
     return current.model_copy(update={field: getattr(rebuilt, field) for field in _RESTATEMENT_RECORD_FIELDS})
-
-
-def _require_finalized_revisions_undisturbed(
-    current: Transaction,
-    replacement: Transaction,
-    *,
-    blockers: tuple[LedgerRemovalBlocker, ...],
-    evidence_only: bool,
-    restated: bool,
-) -> None:
-    """Refuse a write to a row a finalized revision cites, unless it leaves what the revision sealed.
-
-    A restatement is admitted when the row it would store keeps the identity
-    the revision cites and the fingerprint the revision sealed: that is what
-    this guard protects, so that is what the exemption is read from. Every
-    other write but an evidence-only one is refused.
-    """
-    if not blockers or evidence_only:
-        return
-    if (
-        restated
-        and replacement.transaction_id == current.transaction_id
-        and row_fingerprint(replacement) == row_fingerprint(current)
-    ):
-        return
-    _refuse_write_to_a_sealed_row(current, blockers)
-
-
-def _refuse_write_to_a_sealed_row(
-    current: Transaction, blockers: tuple[LedgerRemovalBlocker, ...], *, changed_fields: tuple[str, ...] = ()
-) -> None:
-    raise_finalized_modelo_blocked(
-        operation="ledger transaction update",
-        transaction_ids=transaction_modelo_source_ids(current),
-        blockers=blockers,
-        changed_fields=changed_fields,
-    )
 
 
 def update_manual_transaction_fields(

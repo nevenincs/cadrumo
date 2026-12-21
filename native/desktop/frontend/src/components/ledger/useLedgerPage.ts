@@ -27,7 +27,6 @@ import { useLedgerReadiness } from "../../shell/ledgerReadiness";
 import {
   EMPTY_STAGE,
   reduceStage,
-  movementsToTrack,
   reconcileMovementSelection,
   rekeyMovementSelection,
 } from "../../shell/ledgerStage";
@@ -59,7 +58,6 @@ import type { RulesArea } from "./setup/RulesSection";
 import type { SetupProps } from "./setup/setupProps";
 import { useLedgerGridRoom } from "./useLedgerGridRoom";
 import { useLedgerInspector } from "./useLedgerInspector";
-import { useSealedMovements } from "./useSealedMovements";
 
 /** Coordinates profile-bound ledger reads, staged work and cross-section actions. */
 export function useLedgerPage({
@@ -293,18 +291,6 @@ export function useLedgerPage({
   // One pause for every write on the page: a write whose outcome was not
   // observed holds them all until a re-read settles it.
   const pause = usePagePause({ reader, afterReread: reread });
-  // The movements the page acts on, whose participation it reads to know
-  // which a finalized declaration seals.
-  const sealedWanted = useMemo(
-    () => movementsToTrack(stage.content, movements.selection),
-    [movements.selection, stage.content],
-  );
-  const { sealed, unread, sealedOf } = useSealedMovements(
-    port,
-    reader,
-    periodWindow?.phase === "ready" ? periodWindow.generation : null,
-    sealedWanted,
-  );
   // The staged work of every section: the tray, the review and apply,
   // and the guard before leaving.
   const [focusDraft, setFocusDraft] = useState<DraftFocus | null>(null);
@@ -366,7 +352,6 @@ export function useLedgerPage({
     },
     locale,
     pause,
-    sealedOf,
     returnFocus: () => {
       if (section !== "movements" || !inspectorContext) return false;
       inspectorContext.focusActive();
@@ -656,8 +641,6 @@ export function useLedgerPage({
     importAction,
     exportAction,
     pause,
-    sealed,
-    unread,
     focusDraft,
     setFocusDraft,
     shownFields,

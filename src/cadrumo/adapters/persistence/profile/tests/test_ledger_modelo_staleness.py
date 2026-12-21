@@ -61,7 +61,6 @@ from .....domain.modelos.codes import ModeloCode
 from .....domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from .....domain.transactions.errors import TransactionValidationError
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -223,7 +222,7 @@ def bucket_id() -> str:
     return _BUCKET_ID
 
 
-def test_finalized_modelo_blocks_destructive_ledger_edit(
+def test_finalized_modelo_leaves_its_ledger_row_editable(
     secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     objects = secure_objects
@@ -255,18 +254,15 @@ def test_finalized_modelo_blocks_destructive_ledger_edit(
         operation=operation,
     )
 
-    # The row now feeds a VERIFICADO_COMPLETO revision: editing it is refused.
+    # The row now feeds a VERIFICADO_COMPLETO revision; the ledger edit asks it nothing.
     transaction_repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects)
     event_repository = BucketEventHistoryRepository(objects=objects)
-    with (
-        pytest.raises(TransactionValidationError, match="finalized modelo"),
-        ledger_ports_for_test(
-            bucket_id=_BUCKET_ID,
-            objects=objects,
-            transaction_repository=transaction_repository,
-            bucket_event_repository=event_repository,
-        ) as ports,
-    ):
+    with ledger_ports_for_test(
+        bucket_id=_BUCKET_ID,
+        objects=objects,
+        transaction_repository=transaction_repository,
+        bucket_event_repository=event_repository,
+    ) as ports:
         update_manual_transaction_fields(
             bucket_id=_BUCKET_ID,
             transaction_id=tx.transaction_id,
@@ -275,3 +271,5 @@ def test_finalized_modelo_blocks_destructive_ledger_edit(
             source_command="aeat app ledger update",
             ports=ports,
         )
+    stored = CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation)
+    assert stored.revisions[revision.calculation_revision_id] == revision

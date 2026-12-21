@@ -146,11 +146,6 @@ def test_without_a_published_or_declared_rate_the_invoice_stays_unconverted() ->
         line_eur_amounts_or_refuse(invoice, 0, invoice.lines[0])
 
 
-class _NoSealedRevisions:
-    def sealed_revisions(self) -> tuple[()]:
-        return ()
-
-
 class _UnusedTransactionReader(InMemoryLedgerReads):
     @override
     def load(self, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
@@ -184,7 +179,6 @@ def _lifecycle_ports(creation_ports: CatalogueCreationPorts) -> CatalogueLifecyc
         invoice_repository=creation_ports.invoice_repository,
         event_repository=creation_ports.event_repository,
         audit_commit=creation_ports.audit_commit,
-        sealed_revisions=_NoSealedRevisions(),
         documents=creation_ports.documents,
     )
 

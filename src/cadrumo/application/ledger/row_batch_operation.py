@@ -43,18 +43,15 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import (
-    blockers_by_source_transaction_id,
     replace_transactions_and_events,
     require_actor,
     require_recordable_reason,
     require_source_command,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
 )
 from .actions_lifecycle import reviewed_exclusion
 from .actions_manual import link_manual_transaction_invoice
-from .batch_update import batch_row_error_cause
 from .batch_update_contracts import LEDGER_BATCH_UPDATE_MAX_ROW_MESSAGES, LedgerBatchRowCause
 from .manual_update import attach_manual_transaction_evidence
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
@@ -79,11 +76,8 @@ from .row_batch_contracts import (
 from .validation_messages import ledger_refusal_sentence
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from ...domain.buckets.event import BucketEvent
     from ...domain.transactions.models import Transaction
-    from .models import LedgerRemovalBlocker
 
 _ROW_REFUSALS = (
     TransactionValidationError,
@@ -144,7 +138,6 @@ class LedgerRowBatchRun:
         self.written = 0
         """How many rows the run has stored so far."""
         self._staged: list[tuple[Transaction, Transaction, BucketEvent]] = []
-        self._exclusion_blockers: Mapping[str, tuple[LedgerRemovalBlocker, ...]] = {}
         self._now = now()
 
     def run(self) -> tuple[LedgerRowBatchRowResult, ...]:
@@ -168,15 +161,10 @@ class LedgerRowBatchRun:
         return tuple(self.results)
 
     def _prepare_exclusions(self, payload: LedgerExcludeBatchRequest) -> None:
-        """Validate the batch's actor and reason once and read the finalized-filing guard once."""
+        """Validate the batch's actor and reason once."""
         self.actor = require_actor(self.actor, operation="ledger review exclusion")
         require_recordable_reason(payload.reason, operation="ledger review exclusion")
         self.source_command = require_source_command(self.source_command, operation="ledger review exclusion")
-        self._exclusion_blockers = blockers_by_source_transaction_id(
-            bucket_id=self.bucket_id,
-            work_unit_repository=self.ports.work_unit_repository,
-            calculation_repository=self.ports.calculation_repository,
-        )
 
     def _write_staged(self) -> None:
         """Store every staged exclusion and its event as one unit guarded on the rows read."""
@@ -215,7 +203,7 @@ class LedgerRowBatchRun:
             stored, event_count = applier()
         except _ROW_REFUSALS as error:
             sentence = ledger_refusal_sentence(error, fallback=type(error).__name__)
-            return _refused(row.transaction_id, batch_row_error_cause(error), (sentence,))
+            return _refused(row.transaction_id, "invalid", (sentence,))
         if not event_count:
             return _unchanged(stored)
         if not isinstance(row, LedgerExcludeBatchRow):
@@ -253,11 +241,6 @@ class LedgerRowBatchRun:
         payload = self.payload
         if not isinstance(payload, LedgerExcludeBatchRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        blockers = tuple(
-            blocker
-            for source_id in transaction_modelo_source_ids(current)
-            for blocker in self._exclusion_blockers.get(source_id, ())
-        )
         replacement, event = reviewed_exclusion(
             current,
             bucket_id=self.bucket_id,
@@ -265,7 +248,6 @@ class LedgerRowBatchRun:
             reason=payload.reason,
             source_command=self.source_command,
             now=self._now,
-            blockers=blockers,
         )
         self._staged.append((current, replacement, event))
         return replacement, 1

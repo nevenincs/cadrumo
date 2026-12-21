@@ -363,18 +363,6 @@ def _ledger_batch_rows(
     return tuple(rows)
 
 
-def _ledger_sealed_read(ctx: PayloadContext) -> PayloadResult:
-    """Name one stored unsealed row and an id no movement has."""
-    ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
-    created = _seed_unprocessed_outgoing(
-        ctx, ports, booked_date=_days_ago(1), amount="33.00", description="conformance sealed read seed"
-    )
-    return ctx.request(
-        ctx.profile_subject,
-        {"profile_id": ctx.profile_id, "transaction_ids": (created.ref.transaction_id, "f" * 64)},
-    )
-
-
 def _ledger_search(ctx: PayloadContext) -> PayloadResult:
     """Look for a word one stored movement's description carries."""
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
@@ -1006,7 +994,6 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.split.manual": _ledger_split_manual,
     "ledger.merge": _ledger_merge,
     "ledger.update": _ledger_update,
-    "ledger.sealed.read": _ledger_sealed_read,
     "ledger.search": _ledger_search,
     LEDGER_BATCH_UPDATE_PREVIEW_OPERATION_DEFINITION_ID: _ledger_batch_update_preview,
     LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID: _ledger_batch_update,

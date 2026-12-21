@@ -20,7 +20,7 @@ import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { chordAria, chordText } from "@/shared/chords";
 import { INSPECTOR_CHORD } from "../ledgerChords";
-import { facts, listed, noted } from "../../../shell/compose";
+import { facts } from "../../../shell/compose";
 import type { LedgerPort } from "../../../shell/ledger";
 import { isTransactionPrefix } from "../../../shell/ledgerGrammar";
 import type { ClassifySelection } from "../../../shell/ledgerCommands";
@@ -60,13 +60,7 @@ import {
   lifecycleTakes,
   type InspectorSection,
 } from "./inspectorModel";
-import {
-  declarationName,
-  lifecycleName,
-  revisionStateLabel,
-  seals,
-  sectionNames,
-} from "./inspectorWords";
+import { lifecycleName, sectionNames } from "./inspectorWords";
 import { JumpIndex } from "./JumpIndex";
 import { useLedgerRead } from "./useInspectorReads";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
@@ -186,9 +180,6 @@ export function MovementInspector({
     key,
     prefix !== null,
   );
-  const tracked = track?.kind === "ready" ? track.result : null;
-  const sealing = (tracked?.participated_in ?? []).filter(seals);
-  const sealed = sealing.length > 0;
   const vocabulary = useVocabulary();
   const locks = useStagedCheck(
     port,
@@ -208,7 +199,6 @@ export function MovementInspector({
     locale,
     row,
     changes,
-    sealed,
     transferLocked: answer?.transfer_locked_fields ?? null,
     accounts,
     vocabulary,
@@ -303,7 +293,7 @@ export function MovementInspector({
   ).map((kind) => (
     <DropdownMenuItem
       key={kind}
-      disabled={!lifecycleTakes(kind, answer, sealed)}
+      disabled={!lifecycleTakes(kind, answer)}
       onSelect={() => onAction({ kind, ids: [id] })}
     >
       {lifecycleName(t, kind)}…
@@ -377,7 +367,7 @@ export function MovementInspector({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 icon="split"
-                disabled={!answer?.takes_changes || sealed}
+                disabled={!answer?.takes_changes}
                 onSelect={() => onSplit(row)}
               >
                 {t("desktop.ledger.inspector.action.split")}…
@@ -395,7 +385,7 @@ export function MovementInspector({
                 <DropdownMenuItem
                   icon="copy"
                   className="ledger-archive-duplicate"
-                  disabled={!lifecycleTakes("archive", answer, sealed)}
+                  disabled={!lifecycleTakes("archive", answer)}
                   onSelect={() =>
                     onAction({
                       kind: "archive",
@@ -470,28 +460,6 @@ export function MovementInspector({
             >
               {t("desktop.ledger.inspector.revert")}
             </Button>
-          </p>
-        )}
-        {sealed && (
-          <p className="flex items-start gap-1 text-sm text-muted-foreground">
-            <Icon name="lock" size="xs" className="mt-0.5" />
-            {t("desktop.ledger.inspector.sealed", {
-              declarations: listed(
-                t,
-                sealing.map((use) =>
-                  noted(
-                    t,
-                    declarationName(
-                      t,
-                      use.modelo,
-                      use.period.filing_year,
-                      use.period.code,
-                    ),
-                    revisionStateLabel(t, use),
-                  ),
-                ),
-              ),
-            })}
           </p>
         )}
       </div>

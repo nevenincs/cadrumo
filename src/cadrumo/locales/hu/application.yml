@@ -1189,12 +1189,6 @@ application:
           %{linked_transaction_ids} mozgások kapcsolódnak hozzá. Bontsd mindegyik
           kapcsolatát az `aeat app ledger unlink <mozgás> %{invoice_id}` paranccsal,
           majd töröld a számlát.
-        sealed_invoice_refused: A(z) %{invoice_id} számlát beolvasta a(z) %{modelo}
-          modell (%{filing_year} %{period}, %{revision_state}, %{calculation_revision_id}
-          változat), ezért ezt a módosítást elutasítottuk, hogy azok a számok igazak
-          maradjanak. Ha még nincs benyújtva, vesd el ezt a munkát az `aeat app modelo
-          work discard` paranccsal, és számolj újra. Ha már benyújtottad, állíts ki
-          helyesbítő számlát, és nyújts be önellenőrzést.
     linking:
       errors:
         linked_invoice_not_found: A(z) %{invoice_id} számla nem található a kapcsolás

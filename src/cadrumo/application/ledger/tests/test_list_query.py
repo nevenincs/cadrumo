@@ -147,8 +147,6 @@ def _page(repository: TransactionCatalogueRepositoryProtocol, query: LedgerTrans
             attachment_store=cast(Any, None),
             usage_ratio_profile=UsageRatioProfile(),
             usage_ratio_profile_loader=cast(Any, None),
-            work_unit_repository=cast(Any, None),
-            calculation_repository=cast(Any, None),
             purchase_invoice_evidence_records=(),
         )
         return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports, operation=operation)

@@ -7,7 +7,6 @@ import type {
   PublicPeriod,
 } from "./ledgerClassificationContract";
 import type { EntryOptionFamily } from "./ledgerInvoiceContract";
-import type { LedgerRemovalBlockerProjection } from "./ledgerMovementContract";
 
 export type DecimalRuleName =
   "amount" | "tax_amount" | "quantity" | "unit_price";
@@ -269,16 +268,12 @@ export type LedgerResetReportProjection = {
   reason: string;
   cascaded_purchase_invoice_evidence_ids: string[];
   cascaded_attachment_ids: string[];
-  blocking_modelo_references: LedgerRemovalBlockerProjection[];
-  stale_draft_revision_references: LedgerRemovalBlockerProjection[];
   bucket_event_ids: string[];
   removed_transaction_ids: string[];
   reset: boolean;
   removed_transaction_count: number;
   cascaded_purchase_invoice_evidence_count: number;
   cascaded_attachment_count: number;
-  blocking_modelo_reference_count: number;
-  stale_draft_revision_reference_count: number;
   bucket_event_count: number;
   receipt_truncated: boolean;
 };

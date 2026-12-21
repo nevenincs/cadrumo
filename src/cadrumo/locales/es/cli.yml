@@ -3856,9 +3856,6 @@ cli:
     attach:
       attachment_help: Id de adjunto seguro a enlazar con el movimiento; repetir para
         varios adjuntos
-      finalized_revision_stale: El justificante se guardó en el movimiento de tus
-        registros, pero el Modelo %{modelo} %{period} %{filing_year} se comprobó antes
-        de que existiera y conserva su conjunto de justificantes anterior.
       help: Adjunta un justificante existente a un movimiento de tus registros.
       id_help: Id del movimiento al que adjuntar el justificante
       purchase_invoice_evidence_help: Identificador de evidencia de factura de compra
@@ -4469,9 +4466,6 @@ cli:
     unlink:
       actor_help: Tu etiqueta, registrada en los eventos del bucket.
       errors:
-        finalized_calculation_reference: Un cálculo finalizado cita este movimiento,
-          y el vínculo forma parte de lo que selló. Reabre o rectifica primero el
-          cálculo finalizado.
         invoice_changed: Los vínculos de la factura cambiaron después de que la abrieras.
           Reabre la factura para ver sus vínculos actuales.
         link_not_found: Ni el movimiento ni la factura se citan entre sí. Reabre el

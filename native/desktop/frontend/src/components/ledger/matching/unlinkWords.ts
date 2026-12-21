@@ -10,9 +10,7 @@ import type {
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerTransactionProjection } from "../../../shell/ledgerInvoiceContract";
 import type { StageEvent, StagedAction } from "../../../shell/ledgerStage";
-import { facts } from "@/shell/compose";
 import type { Translate } from "../../../shell/strings";
-import { declarationName } from "../inspector/inspectorWords";
 
 /** Why a removal of a movement's invoice link was refused. */
 export const UNLINK_CAUSE_WORDS: Record<InvoiceUnlinkCause, string> = {
@@ -22,8 +20,6 @@ export const UNLINK_CAUSE_WORDS: Record<InvoiceUnlinkCause, string> = {
     "desktop.ledger.inspector.invoice.unlink_cause.transaction_changed",
   invoice_changed:
     "desktop.ledger.inspector.invoice.unlink_cause.invoice_changed",
-  finalized_calculation_reference:
-    "desktop.ledger.inspector.invoice.unlink_cause.finalized_calculation_reference",
 };
 
 /** What the person can do about a refused removal. */
@@ -32,8 +28,6 @@ export const UNLINK_STEP_WORDS: Record<InvoiceUnlinkNextStep, string> = {
     "desktop.ledger.inspector.invoice.unlink_next_step.reopen_transaction",
   reopen_invoice:
     "desktop.ledger.inspector.invoice.unlink_next_step.reopen_invoice",
-  reopen_finalized_calculation:
-    "desktop.ledger.inspector.invoice.unlink_next_step.reopen_finalized_calculation",
 };
 
 /** The typed refusal a refused removal carries in its detail, or null where
@@ -42,35 +36,24 @@ export function unlinkRefusalOf(detail: unknown): LedgerUnlinkRefusal | null {
   if (typeof detail !== "object" || detail === null) return null;
   const refusal = (detail as { refusal?: unknown }).refusal;
   if (typeof refusal !== "object" || refusal === null) return null;
-  const { cause, next_step, finalized_revisions } = refusal as Record<
-    string,
-    unknown
-  >;
+  const { cause, next_step } = refusal as Record<string, unknown>;
   return typeof cause === "string" &&
     Object.hasOwn(UNLINK_CAUSE_WORDS, cause) &&
     typeof next_step === "string" &&
-    Object.hasOwn(UNLINK_STEP_WORDS, next_step) &&
-    Array.isArray(finalized_revisions)
+    Object.hasOwn(UNLINK_STEP_WORDS, next_step)
     ? (refusal as LedgerUnlinkRefusal)
     : null;
 }
 
-/** A refused removal in words: its cause, the declarations that hold the
- * link where a finished one does, and what to do. */
+/** A refused removal in words: its cause, and what to do. */
 export function unlinkRefusalText(
   t: Translate,
   refusal: LedgerUnlinkRefusal,
 ): string {
-  const declarations = refusal.finalized_revisions.map((revision) =>
-    declarationName(t, revision.modelo, revision.filing_year, revision.period),
-  );
   return [
     t(UNLINK_CAUSE_WORDS[refusal.cause]),
-    declarations.length ? facts(t, declarations) : "",
     t(UNLINK_STEP_WORDS[refusal.next_step]),
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].join(" ");
 }
 
 /** The staged removal of `transaction`'s link to `invoice`, bound to the

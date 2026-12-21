@@ -3596,9 +3596,6 @@ cli:
     attach:
       attachment_help: Secure attachment id to link to the transaction; repeat for
         multiple attachments
-      finalized_revision_stale: The supporting document was stored on the transaction
-        in your records, but Modelo %{modelo} %{period} %{filing_year} was checked
-        before that document existed and keeps its earlier set of supporting documents.
       help: Attach an existing supporting document to a transaction in your records.
       id_help: Transaction id to attach the supporting document to
       purchase_invoice_evidence_help: Existing purchase-invoice evidence id supporting
@@ -4189,9 +4186,6 @@ cli:
     unlink:
       actor_help: Your label, recorded on bucket events.
       errors:
-        finalized_calculation_reference: A finalized calculation cites this movement,
-          and the link is part of what it sealed. Reopen or amend the finalized calculation
-          first.
         invoice_changed: The invoice's links changed after you opened it. Reopen the
           invoice to see its current links.
         link_not_found: Neither the movement nor the invoice cites the other anymore.

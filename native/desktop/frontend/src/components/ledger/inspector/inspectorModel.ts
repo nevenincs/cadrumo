@@ -149,8 +149,7 @@ export const SET_FOR_ALL_FIELDS = [
 export type SetForAllField = (typeof SET_FOR_ALL_FIELDS)[number];
 
 /** Why a movement is left out of a change set for all. */
-export type SkipReason =
-  "not_active" | "sealed" | "sealed_unread" | "transfer" | "personal";
+export type SkipReason = "not_active" | "transfer" | "personal";
 
 /** Why `field` set on `row` would be skipped, judged on the movement as it
  * will be once what is staged on it is saved. */
@@ -158,14 +157,9 @@ export function setSkip(
   field: SetForAllField,
   row: LedgerTransactionReviewProjection,
   check: StagedCheck,
-  sealed: ReadonlySet<string>,
-  /** Movements whose sealed state the page could not read. */
-  unread?: ReadonlySet<string>,
 ): SkipReason | null {
   const id = row.transaction.transaction_id;
   if (!takesChanges(row.transaction.lifecycle_state)) return "not_active";
-  if (sealed.has(id)) return "sealed";
-  if (unread?.has(id)) return "sealed_unread";
   // The ledger serves the exact fields a set for all leaves out of this
   // movement, and why; the window keeps no list of its own.
   const answer = check.rows.get(id);
@@ -192,8 +186,6 @@ export function setForAll(
   rows: ReadonlyMap<string, LedgerTransactionReviewProjection>,
   context: {
     check: StagedCheck;
-    sealed: ReadonlySet<string>;
-    unread?: ReadonlySet<string>;
     visible: ReadonlySet<string>;
   },
 ): SetForAll {
@@ -201,13 +193,7 @@ export function setForAll(
   for (const id of ids) {
     const row = rows.get(id);
     if (!row) continue;
-    const skip = setSkip(
-      field,
-      row,
-      context.check,
-      context.sealed,
-      context.unread,
-    );
+    const skip = setSkip(field, row, context.check);
     if (skip) {
       out.skipped[skip] = (out.skipped[skip] ?? 0) + 1;
       continue;
@@ -238,9 +224,8 @@ export type LifecycleAction = (typeof LIFECYCLE_KINDS)[number];
 export function lifecycleTakes(
   kind: LifecycleAction,
   answer: LedgerStagedRowAnswer | undefined,
-  sealed: boolean,
 ): boolean {
-  return !sealed && (answer?.lifecycle_actions.includes(kind) ?? false);
+  return answer?.lifecycle_actions.includes(kind) ?? false;
 }
 
 /** The staged action of one lifecycle change, by a stable id, so staging

@@ -22,7 +22,6 @@ import pytest
 
 from ....application.ledger.models import (
     LedgerCatalogueResetReport,
-    LedgerRemovalBlocker,
     LedgerTransactionRemovalReport,
 )
 from ....core.json_contract import strict_round_trip
@@ -37,20 +36,8 @@ _HEX_64_B = "b" * 64
 _HEX_64_C = "c" * 64
 
 
-def _blocker() -> LedgerRemovalBlocker:
-    return LedgerRemovalBlocker(
-        work_unit_id=_HEX_64_A,
-        calculation_revision_id=_HEX_64_B,
-        revision_state="borrador",
-        modelo="130",
-        filing_year=2026,
-        period="1T",
-    )
-
-
 def _populated_removal_report() -> LedgerTransactionRemovalReport:
-    """A removal report with every advisory/blocker collection non-empty."""
-    blocker = _blocker()
+    """A removal report with every collection non-empty."""
     return LedgerTransactionRemovalReport(
         bucket_id="bucket-0001",
         transaction_id=_HEX_64_C,
@@ -60,15 +47,12 @@ def _populated_removal_report() -> LedgerTransactionRemovalReport:
         reason="duplicate row",
         cascaded_purchase_invoice_evidence_ids=("ev-1",),
         cascaded_attachment_ids=("att-1",),
-        blocking_modelo_references=(blocker,),
-        stale_draft_revision_references=(blocker,),
         bucket_event_ids=("evt-1",),
     )
 
 
 def _populated_reset_report() -> LedgerCatalogueResetReport:
-    """A reset report with every advisory/blocker collection non-empty."""
-    blocker = _blocker()
+    """A reset report with every collection non-empty."""
     return LedgerCatalogueResetReport(
         bucket_id="bucket-0001",
         removed_transaction_ids=(_HEX_64_C,),
@@ -78,8 +62,6 @@ def _populated_reset_report() -> LedgerCatalogueResetReport:
         reason="full reset",
         cascaded_purchase_invoice_evidence_ids=("ev-1",),
         cascaded_attachment_ids=("att-1",),
-        blocking_modelo_references=(blocker,),
-        stale_draft_revision_references=(blocker,),
         bucket_event_ids=("evt-1",),
     )
 
@@ -111,26 +93,12 @@ def test_reset_report_fields_are_subset_of_payload() -> None:
 
 
 def test_remove_report_dump_validates_against_payload_and_round_trips() -> None:
-    """The handler's strict_round_trip(Payload, report) path must not raise.
-
-    Mirrors ``_ledger_lifecycle_cli.ledger_remove`` exactly and asserts the
-    non-blocking ``stale_draft_revision_references`` advisory survives the
-    boundary populated, not silently dropped.
-    """
+    """The handler's strict_round_trip(Payload, report) path must not raise."""
     report = _populated_removal_report()
     payload = strict_round_trip(LedgerRemoveResult, report)
 
     assert payload.transaction_id == _HEX_64_C
-    assert len(payload.stale_draft_revision_references) == 1
-    advisory = payload.stale_draft_revision_references[0]
-    assert advisory.work_unit_id == _HEX_64_A
-    assert advisory.calculation_revision_id == _HEX_64_B
-    assert advisory.revision_state == "borrador"
-    assert advisory.modelo == "130"
-    assert advisory.filing_year == 2026
-    assert advisory.period == "1T"
-    # Blocking references must remain distinct from the draft advisory.
-    assert len(payload.blocking_modelo_references) == 1
+    assert payload.cascaded_attachment_ids == ["att-1"]
 
 
 def test_reset_report_dump_validates_against_payload_and_round_trips() -> None:
@@ -139,8 +107,4 @@ def test_reset_report_dump_validates_against_payload_and_round_trips() -> None:
     payload = strict_round_trip(LedgerResetResult, report)
 
     assert payload.removed_transaction_ids == [_HEX_64_C]
-    assert len(payload.stale_draft_revision_references) == 1
-    advisory = payload.stale_draft_revision_references[0]
-    assert advisory.revision_state == "borrador"
-    assert advisory.modelo == "130"
-    assert len(payload.blocking_modelo_references) == 1
+    assert payload.cascaded_attachment_ids == ["att-1"]

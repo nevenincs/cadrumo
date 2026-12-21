@@ -68,8 +68,6 @@ class RowCommitHarness:
             attachment_store=cast(Any, object()),
             usage_ratio_profile=cast(Any, object()),
             usage_ratio_profile_loader=cast(Any, object()),
-            work_unit_repository=cast(Any, SimpleNamespace(bucket_id=str(profile_id))),
-            calculation_repository=cast(Any, SimpleNamespace(bucket_id=str(profile_id))),
             purchase_invoice_evidence_records=(),
         )
 

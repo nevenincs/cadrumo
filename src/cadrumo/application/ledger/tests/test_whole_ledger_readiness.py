@@ -36,8 +36,6 @@ def _ports(operation: PinnedAuthorityOperation, catalogue: TransactionCatalogue)
         attachment_store=cast(Any, None),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=empty_usage_ratio_profile,
-        work_unit_repository=cast(Any, None),
-        calculation_repository=cast(Any, None),
         purchase_invoice_evidence_records=(),
     )
 

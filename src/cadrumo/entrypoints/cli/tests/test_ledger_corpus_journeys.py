@@ -307,18 +307,19 @@ def test_reclassify_retains_classification_event_chain(invoke_cli: Callable[...,
 
 
 @pytest.mark.usefixtures("bbva_world")
-def test_modification_refused_when_row_feeds_finalized_modelo(
+def test_modification_accepted_when_row_feeds_finalized_modelo(
     *, operation: PinnedAuthorityOperation, invoke_cli: Callable[..., Result]
 ) -> None:
-    """Once a verified modelo revision cites a ledger row, the CLI
-    refuses to edit that row (finalized-modelo blocking guard).
+    """A verified modelo revision citing a ledger row leaves the row editable.
+
+    The ledger is data a calculation reads; the edit asks no declaration
+    anything, and the revision stays exactly as it was stored.
     """
     from datetime import UTC, datetime
     from decimal import Decimal
 
     from ....adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
     from ....adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
-    from ....application.ledger.actions_common import blocking_modelo_references
     from ....core.bucket_pointer import resolve_active_bucket_id
     from ....core.period import Period
     from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -411,39 +412,12 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
         operation=operation,
     )
 
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=(tx,),
-        work_unit_repository=WorkUnitCatalogueRepository(),
-        calculation_repository=CalculationRevisionCatalogueRepository(),
-    )
-    assert len(blockers) == 1
-    assert blockers[0].work_unit_id == work_unit_id
-    assert blockers[0].calculation_revision_id == revision_id
-    assert blockers[0].modelo == "303"
-    before = load_active_catalogue()
-    refused = invoke_corpus_cli(
+    sealed = CalculationRevisionCatalogueRepository().load(operation=operation).revisions[revision_id]
+    accepted = invoke_corpus_cli(
         ["--format", "json", "app", "ledger", "update", tx, "--notes", "tweak"], invoke_cli=invoke_cli
     )
-    assert refused.exit_code != 0, refused.output
-    assert json.loads(refused.output)["error"]["code"] == "REFUSED_CLI_BOUNDARY", refused.output
-    assert load_active_catalogue() == before
-
-    # The same edit succeeds when the fixture's cited revision is a draft.
-    # This proves the finalized guard caused the refusal without exposing an
-    # arbitrary exception context through the operation's public result.
-    revisions = CalculationRevisionCatalogueRepository().load(operation=operation)
-    sealed = revisions.revisions[revision_id]
-    draft = CalculationRevision.model_validate(
-        {**sealed.model_dump(), "state": CalculationRevisionState.BORRADOR, "verified_at": None, "verified_by": None}
-    )
-    CalculationRevisionCatalogueRepository().save(
-        CalculationRevisionCatalogue(revisions={revision_id: draft}), operation=operation
-    )
-    released = invoke_corpus_cli(
-        ["--format", "json", "app", "ledger", "update", tx, "--notes", "tweak"], invoke_cli=invoke_cli
-    )
-    assert released.exit_code == 0, released.output
+    assert accepted.exit_code == 0, accepted.output
+    assert CalculationRevisionCatalogueRepository().load(operation=operation).revisions[revision_id] == sealed
 
 
 # --- Split a mixed invoice into business + personal children -----------------------

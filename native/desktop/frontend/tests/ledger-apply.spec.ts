@@ -38,7 +38,6 @@ import {
   reduceStage,
   reconcileMovementSelection,
   rekeyMovementSelection,
-  movementsToTrack,
   type StagedAction,
   type StagedContent,
 } from "../src/shell/ledgerStage";
@@ -52,7 +51,6 @@ import {
   type FakeAnswer,
 } from "./support/ledger";
 import { planRecorded } from "./support/stagedCheck";
-import { readSealed } from "../src/components/ledger/useSealedMovements";
 import { readWindow } from "../src/shell/ledgerWindow";
 import {
   fixtureDay,
@@ -625,36 +623,16 @@ test("created draft selections follow returned stored ids and removed drafts lea
   }
   selection = reconcileMovementSelection(selection, stage.content.drafts);
   expect([...selection]).toEqual([A, ...created]);
-  expect(movementsToTrack(stage.content, selection)).toEqual([A, ...created]);
   expect(report.reread).toEqual(created);
   expect(stage.content.drafts).toEqual([]);
-  const { port: storedPort, calls } = fakePort((call) =>
-    call.kind === "submit" && call.definition === "ledger.list"
-      ? {
-          settle: listPage(
-            created.map((id) => movement(id)),
-            created.length,
-            0,
-            250,
-          ),
-        }
-      : {
-          settle: {
-            profile_id: "p",
-            rows: (
-              (call.kind === "submit" &&
-                (call.payload as { transaction_ids?: string[] })
-                  .transaction_ids) ||
-              []
-            ).map((id) => ({
-              transaction_id: id,
-              state: "open",
-              seal_count: 0,
-              seals: [],
-            })),
-          },
-        },
-  );
+  const { port: storedPort } = fakePort(() => ({
+    settle: listPage(
+      created.map((id) => movement(id)),
+      created.length,
+      0,
+      250,
+    ),
+  }));
   const listed = await readWindow(storedPort, null);
   expect(listed.kind).toBe("read");
   if (listed.kind !== "read") throw new Error("stored window was not read");
@@ -664,17 +642,6 @@ test("created draft selections follow returned stored ids and removed drafts lea
   expect(inspectable.map((row) => row.transaction.transaction_id)).toEqual(
     created,
   );
-  const sealed = await readSealed(
-    storedPort,
-    inspectable.map((row) => row.transaction.transaction_id),
-  );
-  expect([...sealed.values()]).toEqual([false, false]);
-  expect(
-    calls.filter(
-      (call) =>
-        call.kind === "submit" && call.definition === "ledger.sealed.read",
-    ),
-  ).toHaveLength(1);
   // Removing an unsaved draft also retires its selection without removing an offscreen stored handle.
   expect([
     ...reconcileMovementSelection(new Set([drafts[0]!.key, A]), []),

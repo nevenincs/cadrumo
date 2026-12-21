@@ -778,8 +778,6 @@ DESKTOP_LEDGER_CATALOGUE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.health.rebuild",
         "desktop.ledger.health.rebuilt",
         "desktop.ledger.health.reset",
-        "desktop.ledger.health.reset_blocked",
-        "desktop.ledger.health.reset_blocker",
         "desktop.ledger.health.reset_confirm",
         "desktop.ledger.health.reset_reason",
         "desktop.ledger.health.reset_reason_hint",

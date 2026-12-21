@@ -20,8 +20,6 @@ from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.categories.spending_category_catalogue import spending_category_tokens
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
-from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.usage_ratios.model import UsageRatioProfile
@@ -187,8 +185,6 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
         attachment_store=UnusedAttachmentStore(),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=unused_ratio_loader,
-        work_unit_repository=ProfileOnlyCatalogueRepository[WorkUnitCatalogue](str(_PROFILE)),
-        calculation_repository=ProfileOnlyCatalogueRepository[CalculationRevisionCatalogue](str(_PROFILE)),
         purchase_invoice_evidence_records=(),
     )
 
@@ -277,8 +273,6 @@ async def test_an_unknown_category_is_refused_with_an_accepted_example_before_an
         attachment_store=UnusedAttachmentStore(),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=unused_ratio_loader,
-        work_unit_repository=ProfileOnlyCatalogueRepository[WorkUnitCatalogue](str(_PROFILE)),
-        calculation_repository=ProfileOnlyCatalogueRepository[CalculationRevisionCatalogue](str(_PROFILE)),
         purchase_invoice_evidence_records=(),
     )
     events = RecordingEvents()

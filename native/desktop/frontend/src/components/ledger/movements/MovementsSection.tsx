@@ -149,10 +149,7 @@ export type SectionEditing = {
    * focus once they are drawn. */
   shownFields?: { column: ColumnId; ids: readonly string[] } | null;
   onFieldsShown?: () => void;
-  /** Movements a finalized declaration cites, where the page knows. */
-  sealed?: ReadonlySet<string>;
 };
-const NO_SEALED: ReadonlySet<string> = new Set();
 
 /**
  * The Movements section: the readiness strip, the toolbar and the grid of
@@ -696,7 +693,6 @@ export function MovementsSection({
     byId,
     stage,
     onStage,
-    sealed: pageEditing.sealed ?? NO_SEALED,
     drawnRows,
     drawnColumns: order,
     withYear: period === null,
@@ -1382,7 +1378,6 @@ export function MovementsSection({
           port={port}
           request={acting}
           rows={byId}
-          sealed={pageEditing.sealed ?? NO_SEALED}
           onStage={onStage}
           onClose={() => setActing(null)}
           onClosed={backToGrid}

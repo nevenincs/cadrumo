@@ -8,8 +8,6 @@ from decimal import Decimal
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
-from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.manual_update import update_manual_transaction
@@ -68,9 +66,7 @@ def test_update_manual_transaction_refuses_finalized_modelo_reference(
             bucket_id=BUCKET_ID,
             objects=secure_objects,
             bucket_event_repository=event_repository,
-            calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
             transaction_repository=transaction_repository,
-            work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         ) as ports,
     ):
         update_manual_transaction(

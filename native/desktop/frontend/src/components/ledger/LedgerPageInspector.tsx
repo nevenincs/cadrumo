@@ -29,8 +29,6 @@ export function LedgerPageInspector({
     inspectorPanel,
     openInspector,
     closeInspector,
-    sealed,
-    unread,
     editing,
     openRuleFromSelection,
     inspectorShown,
@@ -50,8 +48,6 @@ export function LedgerPageInspector({
           generation={periodWindow.generation}
           stage={stage}
           onStage={editing.onStage}
-          sealed={sealed}
-          unread={unread}
           selection={movements.selection}
           onSelection={movements.setSelection}
           context={inspectorContext}

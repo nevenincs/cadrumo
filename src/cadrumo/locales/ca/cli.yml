@@ -3834,9 +3834,6 @@ cli:
     attach:
       attachment_help: Id d'adjunt segur a enllaçar amb el moviment; repetir per a
         diversos adjunts
-      finalized_revision_stale: El justificant es va desar al moviment dels teus registres,
-        però el Modelo %{modelo} %{period} %{filing_year} es va comprovar abans que
-        existís i conserva el conjunt de justificants anterior.
       help: Adjunta un justificant existent a un moviment dels teus registres.
       id_help: Id del moviment al qual adjuntar el justificant
       purchase_invoice_evidence_help: Identificador d'evidència de factura de compra
@@ -4451,9 +4448,6 @@ cli:
     unlink:
       actor_help: La teva etiqueta, registrada als esdeveniments del bucket.
       errors:
-        finalized_calculation_reference: Un càlcul finalitzat cita aquest moviment,
-          i el vincle forma part del que va segellar. Reobre o esmena primer el càlcul
-          finalitzat.
         invoice_changed: Els vincles de la factura han canviat des que la vas obrir.
           Reobre la factura per veure els seus vincles actuals.
         link_not_found: Ni el moviment ni la factura es citen mútuament. Reobre el

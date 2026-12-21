@@ -3803,9 +3803,6 @@ cli:
     attach:
       attachment_help: A tranzakcióhoz csatolandó biztonságos melléklet azonosítója;
         több melléklet esetén ismételd meg.
-      finalized_revision_stale: A bizonylat bekerült a nyilvántartás tranzakciójához,
-        de a Modelo %{modelo} %{period} %{filing_year} ellenőrzése a bizonylat létrejötte
-        előtt történt, ezért a korábbi bizonylatcsomagot őrzi.
       help: Meglévő bizonylat csatolása egy tranzakcióhoz a nyilvántartásban.
       id_help: A tranzakció azonosítója, amelyhez a bizonylatot csatolod.
       purchase_invoice_evidence_help: A tranzakciót alátámasztó, beszerzési számlához
@@ -4422,9 +4419,6 @@ cli:
     unlink:
       actor_help: A címkéd, amelyet a bucket-eseményekhez rögzítünk.
       errors:
-        finalized_calculation_reference: Egy lezárt számítás hivatkozik erre a tételre,
-          és a kapcsolat része annak, amit lezárt. Előbb nyisd meg vagy módosítsd
-          a lezárt számítást.
         invoice_changed: A számla kapcsolatai megváltoztak, mióta megnyitottad. Nyisd
           meg újra a számlát, hogy lásd a jelenlegi kapcsolatait.
         link_not_found: A tétel és a számla már nem hivatkozik egymásra. Nyisd meg

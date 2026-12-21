@@ -45,7 +45,6 @@ const NEXT_STEP: Record<
   no_linked_purchase_evidence: "reopen_transaction",
   transaction_changed: "reopen_transaction",
   transaction_not_editable: "restore_transaction",
-  finalized_calculation_reference: "reopen_finalized_calculation",
   evidence_confirmed_into_invoice: "link_movement_to_invoice",
   reference_has_no_stored_document: "detach_instead",
 };
@@ -117,7 +116,6 @@ export function purchaseReleaseOperations(
         refusal: {
           cause,
           next_step: NEXT_STEP[cause],
-          finalized_revisions: [],
           invoice_ids: [],
         },
       });
@@ -132,7 +130,6 @@ export function purchaseReleaseOperations(
       refuse("no_linked_purchase_evidence");
     if (t.modified_at !== expectedModified) refuse("transaction_changed");
     if (t.lifecycle_state !== "ACTIVE") refuse("transaction_not_editable");
-    if (movement.sealed) refuse("finalized_calculation_reference");
     const record = ledger.evidence.find(
       (candidate) => candidate.evidence_id === expectedEvidence,
     );

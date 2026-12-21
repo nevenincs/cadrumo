@@ -21,8 +21,6 @@ from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.iva.schema import IvaCategory
-from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
-from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -239,8 +237,6 @@ def _ports(
         attachment_store=cast(Any, attachment_store),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=lambda **_kwargs: UsageRatioProfile(),
-        work_unit_repository=cast(Any, _EmptyRepository(WorkUnitCatalogue())),
-        calculation_repository=cast(Any, _EmptyRepository(CalculationRevisionCatalogue())),
         purchase_invoice_evidence_records=(),
     )
 

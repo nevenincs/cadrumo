@@ -2037,15 +2037,12 @@ desktop:
         exclude_and_classification: 'Egyszerre kizárva és besorolva: {count}'
         gone: 'Beolvasás óta törölve vagy áthelyezve: {count}'
         not_active: 'Nem aktív, csak aktív tétel módosítható: {count}'
-        sealed: 'Véglegesített bevallás miatt zárolva: {count}'
-        sealed_unread: 'Nem tudni, zárolt-e: {count}'
         suggestion_and_edits: 'Modell-jóváhagyás és szerkesztés együtt: {count}'
         suggestion_and_rules: 'Modell-jóváhagyás és rájuk is kiterjedő szabályalkalmazás:
           {count}'
         suggestion_needs_share: 'Vegyes jóváhagyás, add meg az arányt: {count}'
         too_large: 'Túl nagy a küldéshez: {count}'
       blocker_fields: 'Mezők: {fields}'
-      checking_locks: Annak ellenőrzése, mely tételek zároltak · {done} / {total}
       close: Kész
       conflict_choice: Mit tartasz meg
       conflicts_description: Egy másik ablak elmentette ezeket a tételeket, miután
@@ -2507,7 +2504,6 @@ desktop:
       cause:
         invalid: a könyv nem fogadja el ezt az értéket
         not_active: csak aktív mozgás módosítható
-        sealed: egy benyújtott bevallás hivatkozik rá
       count:
         applied: 'Változik: {count}'
         conflict: 'Módosult, mióta megnézted: {count}'
@@ -3117,7 +3113,6 @@ desktop:
         income: A bevételnek nincs költségkategóriája
         needs_direction: Előbb válaszd ki az irányt
         not_active: 'Nem aktív: {state}. Csak aktív tétel módosítható.'
-        sealed: 'Zárolva: egy véglegesített bevallás használja'
         transfer: Átvezetésnek nincs adóadata
       new_identity: Mentéskor új hivatkozást kap
       no_match: Nincs találat
@@ -3406,9 +3401,6 @@ desktop:
       rebuild: Kapcsolatok újraépítése
       rebuilt: 'Újraépítve. Frissített kapcsolatok: {links}.'
       reset: Veszélyzóna · a napló alaphelyzetbe állítása
-      reset_blocked: Az alaphelyzetbe állítás tiltott
-      reset_blocker: '{modelo}-s nyomtatvány · {period} {year} · {state} tételekre
-        hivatkozik'
       reset_confirm: 'Alaphelyzet és eltávolítás · tételek: {movements}'
       reset_reason: Indok
       reset_reason_hint: A naplóban megmarad · legfeljebb {limit} karakter
@@ -3755,7 +3747,6 @@ desktop:
           cause:
             evidence_confirmed_into_invoice: Ezt a dokumentumot egy olyan számlához
               erősítették meg, amely nincs ehhez a tételhez kapcsolva.
-            finalized_calculation_reference: Egy lezárt bevallás használja ezt a tételt.
             no_linked_purchase_evidence: Ehhez a tételhez nincs beszerzési bizonylat
               kapcsolva, vagy másik van.
             reference_has_no_stored_document: A kapcsolat egy számlára mutat, nem
@@ -3771,7 +3762,6 @@ desktop:
             detach_instead: Inkább bontsd a kapcsolatot.
             link_movement_to_invoice: Kapcsold a tételt ahhoz a számlához, vagy tartsd
               meg a dokumentumot a tételen.
-            reopen_finalized_calculation: Előbb nyisd meg újra az ezt használó bevallást.
             reopen_transaction: Nyisd meg újra a tételt, és próbáld újra.
             restore_transaction: Előbb állítsd vissza a tételt.
         search: Dokumentumok keresése
@@ -3864,13 +3854,10 @@ desktop:
         transfer: A saját számláid közötti átvezetésnek nincs számlája.
         unlink: Kapcsolat eltávolítása
         unlink_cause:
-          finalized_calculation_reference: Egy lezárt bevallás használja ezt a tételt
-            és a kapcsolatát.
           invoice_changed: A számla kapcsolatai megváltoztak, mióta megnyitottad.
           link_not_found: A tétel és a számla már nincs összekapcsolva.
           transaction_changed: A tétel megváltozott, mióta megnyitottad.
         unlink_next_step:
-          reopen_finalized_calculation: Előbb nyisd meg újra az ezt használó bevallást.
           reopen_invoice: Nyisd meg újra a számlát, és próbáld újra.
           reopen_transaction: Nyisd meg újra a tételt, és próbáld újra.
         unlink_pending: 'A kapcsolat ezzel: {invoice} mentéskor megszűnik'
@@ -3969,18 +3956,15 @@ desktop:
         currency: Írj három betűt, például EUR.
       remove:
         attachments: 'Vele törölt csatolmányok: {count}'
-        blocked: 'Egy véglegesített bevallás használja, ezért nem törölhető:'
         checking: 'Ellenőrzés: mivel jár a törlés'
         description: A főkönyv ellenőrizte, mit vinne magával. Semmi sem törlődik,
           amíg nem mentesz.
         evidence: 'Vele törölt beszerzési számlák: {count}'
         stage: Törlés
-        stale: 'Elavuló tervezetek: {declarations}'
         title: Tétel törlése
         unchecked: A főkönyv nem tudta ellenőrizni a törlést
       resize: Részletek panel átméretezése
       revert: Visszavonás
-      sealed: 'Felhasználva: {declarations}. Csak olvasható.'
       section:
         classify: Besorolás
         details: Részletek
@@ -4020,8 +4004,6 @@ desktop:
       skip:
         not_active: nem aktív
         personal: magán
-        sealed: zárolt
-        sealed_unread: nem tudni, zárolt-e
         transfer: átvezetés
       source_jurisdiction: Forrás szerinti joghatóság
       split:
@@ -10443,10 +10425,6 @@ operation:
         trial:
           description: Kipróbál egy nem mentett szabályt néhány tételen.
           name: Besorolási szabály kipróbálása
-      sealed:
-        read:
-          description: Megmutatja a kért tételeket.
-          name: Tételek beolvasása
       search:
         description: Szavakat vagy összegeket keres a nyilvántartásodban.
         name: Keresés a nyilvántartásban
@@ -14675,7 +14653,6 @@ tui:
         source_jurisdiction_required_irnr: Nem rezidens adózóként add meg a tétel
           forrás joghatóságát.
         title: Tétel hozzáadása
-      blocker: A(z) {modelo} Modelo ({period} {year}, {state}) hivatkozik erre a tételre.
       browse:
         account: Saját számla (acc-01)
         action:
@@ -14729,8 +14706,6 @@ tui:
         reading: Az oldal olvasása…
         reason_line: 'Indoklás: {reason}'
         refused: 'A napló elutasította a módosítást:'
-        remove_blocked: '{entry} nem törölhető: egy véglegesített bevallás hivatkozik
-          rá.'
         remove_cascade: 'Vele törölt bizonylatok: {evidence}. Vele törölt mellékletek:
           {attachments}.'
         remove_confirm: Tétel törlése
@@ -14829,8 +14804,6 @@ tui:
         required: Válassz adóévet és időszakot.
       reset:
         again: Újrakezdés
-        blocked: 'A napló nem állítható alaphelyzetbe: véglegesített bevallások hivatkoznak
-          a tételeire.'
         cancelled: Megszakítva. Semmi sem lett rögzítve.
         cannot_reset: Ez a napló nem állítható alaphelyzetbe, amíg bevallások hivatkoznak
           rá.
@@ -14863,7 +14836,6 @@ tui:
         lifecycle_state: Rendezés állapot szerint
         modified_at: Rendezés utolsó módosítás szerint
         value_date: Rendezés értéknap szerint
-      stale_drafts: 'Újraszámolandó bevallás-tervezetek: {count}'
       tool:
         add: Tétel hozzáadása
         browse: Tételek böngészése
@@ -15040,9 +15012,6 @@ tui:
           attached: Csatolva. A tételnek most {count} melléklete van.
           attachment: '{attachment} melléklet'
           detached: Leválasztva. A tételnek most {count} melléklete van.
-          revision: Modelo {modelo} {period} {year} ({state})
-          stale: '{count} lezárt Modelo-változat ezen módosítás előtt készült, és
-            nem tartalmazza:'
           unchanged: 'Nem változott semmi: a tételnek már pontosan ezek a mellékletei
             voltak.'
         pending_empty: Egyetlen tárolt melléklet sem vár kapcsolásra.

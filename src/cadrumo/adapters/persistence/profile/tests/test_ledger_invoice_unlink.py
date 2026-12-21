@@ -358,19 +358,16 @@ def test_an_invoice_whose_links_changed_since_it_was_opened_is_refused(profile: 
     assert refusal.next_step is InvoiceUnlinkNextStep.REOPEN_INVOICE
 
 
-def test_a_link_a_finalized_calculation_sealed_is_refused_naming_the_revision(profile: _Profile) -> None:
+def test_a_link_a_finalized_calculation_cites_is_removed(profile: _Profile) -> None:
     transaction_id, invoice = _linked(profile, "sealed", operation=pinned_operation_for_tests())
     with profile.ports() as ports:
         persist_verified_revision_citing_transaction(
             profile.objects, transaction_id=transaction_id, bucket_id=_BUCKET, operation=ports.operation
         )
 
-    refusal = _refused(profile, transaction_id, invoice.invoice_id, operation=pinned_operation_for_tests())
+    _unlink(profile, transaction_id, invoice.invoice_id, operation=pinned_operation_for_tests())
 
-    assert refusal.cause is InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE
-    assert refusal.next_step is InvoiceUnlinkNextStep.REOPEN_FINALIZED_CALCULATION
-    assert len(refusal.blockers) == 1
-    assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id == invoice.invoice_id
+    assert profile.row(transaction_id, operation=pinned_operation_for_tests()).invoice_id is None
 
 
 def test_a_link_held_only_by_the_movement_is_removed(profile: _Profile) -> None:
@@ -458,6 +455,7 @@ async def _execute(
     invoice_id: str,
     *,
     invoice_selector: str | None = None,
+    expected_links: tuple[str, ...] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str | OperationRefusalEvidence, LedgerUnlinkExecutionResult, _Recorder]:
     with profile.ports() as ports:
@@ -482,7 +480,9 @@ async def _execute(
                     invoice_id=invoice_selector or invoice_id,
                     expected_modified_at=profile.row(transaction_id, operation=operation).modified_at.isoformat(),
                     expected_invoice_linked_transaction_ids=(
-                        () if stored_invoice is None else stored_invoice.linked_transaction_ids
+                        expected_links
+                        if expected_links is not None
+                        else (() if stored_invoice is None else stored_invoice.linked_transaction_ids)
                     ),
                     actor="synthetic-person",
                 ),
@@ -522,15 +522,21 @@ async def test_the_registered_unlink_records_the_update_and_serves_the_unlinked_
 
 @pytest.mark.asyncio
 async def test_the_registered_unlink_returns_a_typed_refusal_with_no_effect(profile: _Profile) -> None:
-    transaction_id, invoice = _linked(profile, "operation-sealed", operation=pinned_operation_for_tests())
+    transaction_id, invoice = _linked(profile, "operation-moved", operation=pinned_operation_for_tests())
+    seen = profile.invoice(invoice.invoice_id, operation=pinned_operation_for_tests()).linked_transaction_ids
+    other = _movement(profile, "operation-moved-other", operation=pinned_operation_for_tests())
     with profile.ports() as ports:
-        persist_verified_revision_citing_transaction(
-            profile.objects, transaction_id=transaction_id, bucket_id=_BUCKET, operation=ports.operation
+        link_manual_transaction_invoice(
+            bucket_id=_BUCKET,
+            transaction_id=other,
+            invoice_id=invoice.invoice_id,
+            ports=ports,
+            operation=pinned_operation_for_tests(),
         )
     before = profile.stored(operation=pinned_operation_for_tests())
 
     outcome, operand, recorder = await _execute(
-        profile, transaction_id, invoice.invoice_id, operation=pinned_operation_for_tests()
+        profile, transaction_id, invoice.invoice_id, expected_links=seen, operation=pinned_operation_for_tests()
     )
 
     assert isinstance(outcome, OperationRefusalEvidence)
@@ -538,9 +544,8 @@ async def test_the_registered_unlink_returns_a_typed_refusal_with_no_effect(prof
     assert recorder.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
     refusal = operand.result.refusal
     assert refusal is not None
-    assert refusal.cause is InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE
-    assert refusal.next_step is InvoiceUnlinkNextStep.REOPEN_FINALIZED_CALCULATION
-    assert len(refusal.finalized_revisions) == 1
+    assert refusal.cause is InvoiceUnlinkCause.INVOICE_CHANGED
+    assert refusal.next_step is InvoiceUnlinkNextStep.REOPEN_INVOICE
     assert profile.stored(operation=pinned_operation_for_tests()) == before
 
 

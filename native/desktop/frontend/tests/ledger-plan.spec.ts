@@ -18,7 +18,6 @@ import {
   EMPTY_CONTENT,
   EMPTY_STAGE,
   newDraft,
-  movementsToTrack,
   reduceStage,
   type Draft,
   type StagedAction,
@@ -66,29 +65,6 @@ const stepKinds = (plan: LedgerPlan) =>
   plan.steps.map((step) =>
     step.kind === "action" ? `action:${step.action.kind}` : step.kind,
   );
-
-test("a selected new draft is never read as a stored movement's filing participation", () => {
-  const draft = newDraft();
-  const saved = hexId("a");
-  const changed = hexId("b");
-  const content = staged(
-    { [changed]: { description: set("changed") } },
-    [],
-    [draft],
-  );
-  expect(movementsToTrack(content, new Set([draft.key, saved]))).toEqual([
-    saved,
-    changed,
-  ]);
-  expect(content.drafts).toEqual([draft]);
-  // Once an apply removes the draft, its old selection is still not a stored handle.
-  expect(
-    movementsToTrack(
-      { ...content, drafts: [] },
-      new Set([draft.key, saved, "af", "", "ABC", "f".repeat(65)]),
-    ),
-  ).toEqual([saved, "af", changed]);
-});
 
 test("every field routes by the operation that accepts it, and by set or clear", () => {
   type Case = [StageFieldName, "set" | "clear", boolean, string];
@@ -501,15 +477,13 @@ test("an action and an edit on the same row hold the row; exclude names the clas
   });
 });
 
-test("sealed, inactive and vanished rows hold their changes", () => {
-  const S = hexId("s");
+test("inactive and vanished rows hold their changes", () => {
   const I = hexId("i");
   const G = hexId("g");
   const R = hexId("r");
   const plan = planRecorded(
     staged(
       {
-        [S]: { category_id: set("telefono") },
         [I]: { notes: set("x") },
         [G]: { notes: set("y") },
       },
@@ -517,14 +491,11 @@ test("sealed, inactive and vanished rows hold their changes", () => {
     ),
     {
       ...contextOf(
-        business(S),
         movement(I, { lifecycle_state: "ARCHIVED" }),
         movement(R, { lifecycle_state: "STASHED" }),
       ),
-      sealed: new Set([S]),
     },
   );
-  expect(blockersOf(plan, S)).toEqual(["sealed"]);
   expect(blockersOf(plan, I)).toEqual(["not_active"]);
   expect(blockersOf(plan, G)).toEqual(["gone"]);
   // Restoring a set-aside row is what makes it editable.
@@ -1142,31 +1113,6 @@ test("Mixed names the category's configured usage ratio, through the batch, and 
     unseen.kind === "staged" &&
       unseen.event.cells.some((cell) => cell.field === "usage_ratio_id"),
   ).toBe(false);
-});
-
-test("a movement whose sealed state was not read is held, neither sealed nor savable", () => {
-  const read = business(hexId("r211"));
-  const unread = business(hexId("r212"));
-  const sealed = business(hexId("r213"));
-  const id = (row: LedgerTransactionReviewProjection) =>
-    row.transaction.transaction_id;
-  const content = staged({
-    [id(read)]: { notes: set("Read") },
-    [id(unread)]: { notes: set("Unread") },
-    [id(sealed)]: { notes: set("Sealed") },
-  });
-  const plan = planRecorded(content, {
-    ...contextOf(read, unread, sealed),
-    sealed: new Set([id(sealed)]),
-    unread: new Set([id(unread), id(sealed)]),
-  });
-  expect(blockersOf(plan, id(read))).toEqual([]);
-  expect(blockersOf(plan, id(unread))).toEqual(["sealed_unread"]);
-  // Read as sealed, it is sealed, whatever an older read left unread.
-  expect(blockersOf(plan, id(sealed))).toEqual(["sealed"]);
-  expect(plan.summary.blockers).toMatchObject({ sealed_unread: 1, sealed: 1 });
-  expect(plan.summary.together).toBe(1);
-  expect(plan.held.rows.sort()).toEqual([id(unread), id(sealed)].sort());
 });
 
 test("a classification edit and the IVA derivation on one row compose in order, and the ledger's blockers hold the row with its words", () => {

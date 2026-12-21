@@ -138,8 +138,6 @@ export function SelectionInspector({
   generation,
   stage,
   onStage,
-  sealed,
-  unread,
   locale,
   onClearSelection,
   onKeepVisible,
@@ -159,9 +157,6 @@ export function SelectionInspector({
   generation: number | string;
   stage: StageState;
   onStage: (event: StageEvent) => void;
-  sealed: ReadonlySet<string>;
-  /** Movements whose sealed state the page could not read. */
-  unread: ReadonlySet<string>;
   locale: string;
   onClearSelection: () => void;
   onKeepVisible: () => void;
@@ -276,12 +271,7 @@ export function SelectionInspector({
       say(t("desktop.ledger.apply.read_failed"));
       return;
     }
-    const found = setForAll(field, value, ids, rows, {
-      check,
-      sealed,
-      unread,
-      visible,
-    });
+    const found = setForAll(field, value, ids, rows, { check, visible });
     const skipped = listed(
       t,
       Object.entries(found.skipped).map(([reason, count]) =>
@@ -317,18 +307,8 @@ export function SelectionInspector({
         say(t("desktop.ledger.apply.read_failed"));
         return;
       }
-      const before = planApply(content, {
-        rows,
-        check,
-        sealed,
-        unread,
-      }).summary;
-      const after = planApply(next, {
-        rows,
-        check: after_,
-        sealed,
-        unread,
-      }).summary;
+      const before = planApply(content, { rows, check }).summary;
+      const after = planApply(next, { rows, check: after_ }).summary;
       const writes = after.oneAtATime - before.oneAtATime;
       if (writes > COST_WARNING_WRITES) {
         setHeld({
@@ -355,8 +335,6 @@ export function SelectionInspector({
   ) => {
     const preview = setForAll(field, "x", ids, rows, {
       check: checked.current ?? NOTHING_CHECKED,
-      sealed,
-      unread,
       visible,
     });
     const skipped = Object.values(preview.skipped).reduce(
@@ -703,8 +681,6 @@ export function SelectionInspector({
           ).map(([field, value, setValue, max]) => {
             const preview = setForAll(field, value || "x", ids, rows, {
               check: checked.current ?? NOTHING_CHECKED,
-              sealed,
-              unread,
               visible,
             });
             const skipped = Object.values(preview.skipped).reduce(

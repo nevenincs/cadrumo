@@ -243,7 +243,6 @@ export function HealthSection({
   const whole = checked?.kind === "done" ? checked.result : null;
   const report =
     dryRun?.call.kind === "done" ? dryRun.call.result.report : null;
-  const blocked = report ? report.blocking_modelo_references.length > 0 : false;
   const dryRunCurrent = dryRun !== null && dryRun.reason === reason.trim();
 
   return (
@@ -557,37 +556,7 @@ export function HealthSection({
           </Button>
         </div>
         {dryRun && <CallLine call={dryRun.call} />}
-        {report && blocked && (
-          <Alert
-            tone="danger"
-            role="alert"
-            icon={<Icon name="lock" />}
-            className="ledger-health-reset-blocked"
-          >
-            <span className="font-medium">
-              {t("desktop.ledger.health.reset_blocked")}
-            </span>
-            <span>
-              {t("desktop.ledger.health.reset_would", {
-                movements: report.removed_transaction_count,
-                documents: report.cascaded_purchase_invoice_evidence_count,
-              })}
-            </span>
-            <ul className="list-disc pl-4">
-              {report.blocking_modelo_references.map((found) => (
-                <li key={found.calculation_revision_id}>
-                  {t("desktop.ledger.health.reset_blocker", {
-                    modelo: found.modelo,
-                    year: found.filing_year,
-                    period: found.period,
-                    state: found.revision_state,
-                  })}
-                </li>
-              ))}
-            </ul>
-          </Alert>
-        )}
-        {report && !blocked && (
+        {report && (
           <Alert tone="warning" icon={<Icon name="alert" />}>
             <span>
               {t("desktop.ledger.health.reset_would", {

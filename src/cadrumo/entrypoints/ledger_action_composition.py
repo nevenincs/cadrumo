@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..application.ledger.evidence import PurchaseInvoiceEvidence
     from ..application.ledger.rental_link_admission import LedgerLinkReader
-    from .calculation_revision_composition import CalculationRevisionPersistenceBinding
 
 
 class _ActionEvidenceRecords:
@@ -64,13 +63,8 @@ def compose_ledger_action_ports(
     bucket_id: str,
     operation: PinnedAuthorityOperation,
     objects: SecureObjectRepository | None = None,
-    calculation_persistence: CalculationRevisionPersistenceBinding | None = None,
 ) -> LedgerActionPorts:
     """Build the complete explicit persistence bundle for ``bucket_id``.
-
-    ``calculation_persistence`` is the binding the caller already resolved for
-    this profile, store and operation; without it the profile record is read
-    again for the taxpayer identity.
 
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
@@ -80,28 +74,14 @@ def compose_ledger_action_ports(
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
     from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
-    from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.usage_ratios import load_usage_ratios
     from ..adapters.persistence.storage.attachment import AttachmentStore
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..core.config import load_settings
-    from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
 
     settings = load_settings()
     objects = objects if objects is not None else secure_object_repository_for_bucket(bucket_id, settings)
-    if calculation_persistence is None:
-        calculation_persistence = bind_calculation_revision_persistence_from_profile(
-            bucket_id=bucket_id,
-            objects=objects,
-            operation=operation,
-        )
-    elif (
-        calculation_persistence.bucket_id != bucket_id
-        or calculation_persistence.objects is not objects
-        or calculation_persistence.operation is not operation
-    ):
-        raise ValueError("calculation persistence is bound to another profile, store or operation")
 
     def load_pinned_usage_ratios(
         *,
@@ -127,8 +107,6 @@ def compose_ledger_action_ports(
         attachment_store=AttachmentStore(objects=objects, bucket_id=bucket_id),
         usage_ratio_profile=load_pinned_usage_ratios(bucket_id=bucket_id, operation=operation),
         usage_ratio_profile_loader=load_pinned_usage_ratios,
-        work_unit_repository=WorkUnitCatalogueRepository(bucket_id=bucket_id),
-        calculation_repository=calculation_persistence.calculation_repository(),
         purchase_invoice_evidence_records=_ActionEvidenceRecords(bucket_id),
         state_tally_reader=transaction_repository,
         month_totals_reader=transaction_repository,

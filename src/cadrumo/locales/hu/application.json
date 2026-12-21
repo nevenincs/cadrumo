@@ -508,7 +508,6 @@
 "application.invoices.lifecycle.errors.invoice_id_required": "Számlaazonosító megadása kötelező.",
 "application.invoices.lifecycle.errors.invoice_not_found": "A katalógusban nem található számla: %{invoice_id}.",
 "application.invoices.lifecycle.errors.remove_linked_invoice": "A(z) %{invoice_id} számla nem törölhető, amíg a(z) %{linked_transaction_ids} mozgások kapcsolódnak hozzá. Bontsd mindegyik kapcsolatát az `aeat app ledger unlink <mozgás> %{invoice_id}` paranccsal, majd töröld a számlát.",
-"application.invoices.lifecycle.errors.sealed_invoice_refused": "A(z) %{invoice_id} számlát beolvasta a(z) %{modelo} modell (%{filing_year} %{period}, %{revision_state}, %{calculation_revision_id} változat), ezért ezt a módosítást elutasítottuk, hogy azok a számok igazak maradjanak. Ha még nincs benyújtva, vesd el ezt a munkát az `aeat app modelo work discard` paranccsal, és számolj újra. Ha már benyújtottad, állíts ki helyesbítő számlát, és nyújts be önellenőrzést.",
 "application.invoices.linking.errors.linked_invoice_not_found": "A(z) %{invoice_id} számla nem található a kapcsolás alkalmazása után.",
 "application.invoices.linking.errors.transaction_not_found": "A(z) %{transaction_id} tranzakció nem található a tranzakciós katalógusban.",
 "application.invoices.wizard.errors.build_failed": "a számlavarázsló elutasította: %{detail}",
@@ -2811,5 +2810,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "eff7d96b8cb6c1f5a0698f2fc217a1bcecc1d1a69feeb59f5d5d2259f63adced"
+"source_sha256": "b6907e174bf7953d3441fe6ecffb2e26ab66125057489cfe3753a867e455de2f"
 }

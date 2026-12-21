@@ -23,7 +23,6 @@ import {
   DECIDED,
   FRACTION,
   invalid,
-  SEALED_MESSAGE,
   shortest,
   text,
   UPDATE_REQUIRED,
@@ -98,7 +97,6 @@ export function entryOperations(
     });
     if (movement.transaction.lifecycle_state !== "ACTIVE")
       return refused("Only an active movement can be updated.");
-    if (movement.sealed) return refused(SEALED_MESSAGE);
     const next: LedgerTransactionProjection = { ...movement.transaction };
     let group = movement.group_label;
     let account = movement.own_account_id;
@@ -256,7 +254,7 @@ export function entryOperations(
     if (rate !== null && (!FRACTION.test(rate) || !shortest(rate)))
       return invalid();
     const movement = resolve(ledger, request.transaction_id);
-    if (movement.sealed || movement.transaction.lifecycle_state !== "ACTIVE")
+    if (movement.transaction.lifecycle_state !== "ACTIVE")
       return {
         outcome: "validation_error",
         profile_id: LEDGER_FIXTURE_PROFILE_ID,
@@ -266,11 +264,7 @@ export function entryOperations(
         review_status: null,
         bucket_event_ids: [],
         validation_kind: "input",
-        validation_messages: [
-          movement.sealed
-            ? SEALED_MESSAGE
-            : "Only an active movement can be classified.",
-        ],
+        validation_messages: ["Only an active movement can be classified."],
       };
     const values: Record<string, string | null> = {};
     for (const field of fields as string[]) {
@@ -348,7 +342,6 @@ export function entryOperations(
       }
       if (movement.transaction.lifecycle_state !== "ACTIVE")
         return fail("Only an active movement can be classified.");
-      if (movement.sealed) return fail(SEALED_MESSAGE);
       const values: Record<string, string | null> = { classification };
       for (const column of header)
         if (
@@ -524,7 +517,6 @@ export function entryOperations(
       own_account_id: account,
       import_batch_id: null,
       issue: null,
-      sealed: false,
       llm_rejected: false,
       withholding: [],
       idempotency_key: key,

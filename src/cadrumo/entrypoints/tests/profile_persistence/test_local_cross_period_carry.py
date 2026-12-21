@@ -186,15 +186,13 @@ def _seed_130(
 
 def _seed_2t_130_income(repos_: FileFlowRepos, *, operation: PinnedAuthorityOperation) -> str:
     """Fund positive 2T through the real manual ledger writer and isolated store."""
-    wu_repo, cr_repo, _fr_repo, _vr_repo, bv_repo = repos_
+    _wu_repo, _cr_repo, _fr_repo, _vr_repo, bv_repo = repos_
     transactions = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bv_repo.secure_object_repository)
     with ledger_ports_for_test(
         bucket_id=_BUCKET_ID,
         objects=bv_repo.secure_object_repository,
         transaction_repository=transactions,
         bucket_event_repository=bv_repo,
-        work_unit_repository=wu_repo,
-        calculation_repository=cr_repo,
     ) as ports:
         created = create_manual_transaction(
             ManualLedgerTransactionCommand(

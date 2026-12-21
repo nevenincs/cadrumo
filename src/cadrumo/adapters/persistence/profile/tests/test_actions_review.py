@@ -231,8 +231,6 @@ def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
             reason="private purchase",
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
-            work_unit_repository=ports.work_unit_repository,
-            calculation_repository=ports.calculation_repository,
             occurred_at=datetime(2026, 5, 6, 8, 0, tzinfo=UTC),
             operation=operation,
         )

@@ -471,26 +471,6 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
             return
         self._settle_without_write()
         self.query_one("#ledger-flow-status", Static).update("")
-        report = preview.report
-        if report.blocking_modelo_references:
-            self.query_one("#ledger-refusal", Static).update(
-                joined(
-                    (
-                        tr("tui.ledger.entry_tools.browse.remove_blocked", entry=label),
-                        *(
-                            tr(
-                                "tui.ledger.entry_tools.blocker",
-                                modelo=item.modelo,
-                                year=item.filing_year,
-                                period=item.period,
-                                state=item.revision_state,
-                            )
-                            for item in report.blocking_modelo_references
-                        ),
-                    )
-                )
-            )
-            return
         confirmed = request.model_copy(update={"dry_run": False})
         self._confirm(
             title=tr("tui.ledger.entry_tools.browse.action.remove"),

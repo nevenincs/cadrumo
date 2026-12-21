@@ -16,8 +16,6 @@ from ...domain.buckets.event import BucketEvent
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.modelos.calculation_revision import CalculationRevision
-from ...domain.modelos.work_unit import WorkUnit
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from .catalogue_creation_ports import (
     CatalogueInvoiceAuditCommitPort,
@@ -26,14 +24,6 @@ from .catalogue_creation_ports import (
 )
 from .catalogue_read_projection import CatalogueInvoiceSnapshot
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts, InvoiceDocumentManifestReader
-
-
-class SealedRevisionReaderPort(Protocol):
-    """Read the sealed revisions of one bucket with the work unit each belongs to."""
-
-    def sealed_revisions(self) -> tuple[tuple[CalculationRevision, WorkUnit], ...]:
-        """Return every sealed revision whose work unit is in this bucket."""
-        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +73,6 @@ class CatalogueLifecyclePorts:
     invoice_repository: CatalogueInvoiceRepositoryPort
     event_repository: CatalogueInvoiceEventRepositoryPort
     audit_commit: CatalogueInvoiceAuditCommitPort
-    sealed_revisions: SealedRevisionReaderPort
     #: The profile's document manifests, so a changed or removed invoice is served with its documents.
     documents: InvoiceDocumentManifestReader
     correction_commit: InvoiceCorrectionCommitPort | None = None
@@ -108,4 +97,4 @@ class CatalogueLifecyclePortsFactory(Protocol):
         ...
 
 
-__all__ = ["CatalogueLifecyclePorts", "CatalogueLifecyclePortsFactory", "SealedRevisionReaderPort"]
+__all__ = ["CatalogueLifecyclePorts", "CatalogueLifecyclePortsFactory"]

@@ -46,15 +46,12 @@ from ....domain.buckets.event_repository import (
     bucket_event_history_write,
 )
 from ....domain.buckets.protocols import BucketEventAppendRepositoryProtocol
-from ....domain.calculations.registry.tax_id_format import SubjectTaxId
 from ....domain.currency.errors import ExchangeRateProviderError
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import ExchangeRateProvider
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.errors import InvoicePersistenceError, InvoiceValidationError
 from ....domain.invoices.models import Invoice
-from ....domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevision
-from ....domain.modelos.work_unit import WorkUnit
 from ....domain.transactions.models import TransactionCatalogue
 from ..storage.attachment import AttachmentStore
 from ..storage.errors import SecureObjectRevisionConflictError, StorageError
@@ -64,11 +61,9 @@ from .buckets import BucketEventHistoryRepository
 from .catalogue_reads import build_invoice_catalogue_read_ports
 from .confirmation_records import ConfirmationRecordRepository
 from .invoices import InvoiceCatalogueRepository
-from .modelos_calculation import CalculationRevisionCatalogueRepository
 
 if TYPE_CHECKING:
     from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from .modelos_work_units import WorkUnitCatalogueRepository
 from .percepciones_observations import PercepcionObservationRepositoryAdapter
 from .retencion_observations import RetencionObservationRepositoryAdapter
 from .transactions import TransactionCatalogueRepository
@@ -595,28 +590,6 @@ class CatalogueDocumentAssociationAdapter:
         raise AssertionError("invoice dissociation exhausted without a conflict")
 
 
-@dataclass(frozen=True, slots=True)
-class CatalogueSealedRevisionReaderAdapter:
-    """Read the sealed revisions of one bucket from its modelo repositories."""
-
-    bucket_id: str
-    work_unit_repository: WorkUnitCatalogueRepository
-    calculation_repository: CalculationRevisionCatalogueRepository
-    operation: PinnedAuthorityOperation
-
-    def sealed_revisions(self) -> tuple[tuple[CalculationRevision, WorkUnit], ...]:
-        """Scan the live catalogues, never a derived index, as the ledger guard does."""
-        work_units = self.work_unit_repository.load()
-        sealed: list[tuple[CalculationRevision, WorkUnit]] = []
-        for revision in self.calculation_repository.load(operation=self.operation).values():
-            if revision.state not in SEALED_REVISION_STATES:
-                continue
-            work_unit = work_units.get(revision.work_unit_id)
-            if work_unit is not None and work_unit.bucket_id == self.bucket_id:
-                sealed.append((revision, work_unit))
-        return tuple(sealed)
-
-
 def build_catalogue_document_association(
     *, bucket_id: str, operation: PinnedAuthorityOperation
 ) -> CatalogueDocumentAssociationAdapter:
@@ -666,15 +639,9 @@ def build_catalogue_lifecycle_ports(
     *,
     bucket_id: str,
     operation: PinnedAuthorityOperation,
-    taxpayer_tax_id: SubjectTaxId | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
 ) -> CatalogueLifecyclePorts:
     """Bind read, mutation, and audit adapters for one invoice bucket.
-
-    ``taxpayer_tax_id`` is the profile's own tax identity. The sealed-revision
-    scan decodes every stored calculation revision, and an M303 rectificativa
-    cannot be decoded without it, so a bucket holding one refuses every invoice
-    correction when the scan runs without.
 
     ``mutation_writer`` admits every commit the bundle makes: the invoice, its
     audit event and any other secure object all share one fenced repository.
@@ -699,15 +666,6 @@ def build_catalogue_lifecycle_ports(
             event_repository=event_repository,
             operation=operation,
         ),
-        sealed_revisions=CatalogueSealedRevisionReaderAdapter(
-            bucket_id=normalized_bucket_id,
-            work_unit_repository=WorkUnitCatalogueRepository(objects=objects),
-            calculation_repository=CalculationRevisionCatalogueRepository(
-                objects=objects,
-                m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
-            ),
-            operation=operation,
-        ),
         documents=documents,
         correction_commit=CatalogueCorrectionCommitAdapter(
             objects=objects,
@@ -726,7 +684,6 @@ __all__ = [
     "CatalogueCreationEventRepositoryAdapter",
     "CatalogueCreationInvoiceRepositoryAdapter",
     "CatalogueCreationRateProviderAdapter",
-    "CatalogueSealedRevisionReaderAdapter",
     "build_catalogue_creation_ports",
     "build_catalogue_document_association",
     "build_catalogue_lifecycle_ports",

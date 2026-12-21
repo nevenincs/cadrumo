@@ -8,12 +8,10 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
-from ...core.filing_year import FilingYear
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.transactions.enums import BusinessClassification, TransactionLifecycleState
 from ..review.filter import LedgerReviewStatus
-from .models import LedgerRemovalBlocker
 from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_ARCHIVE_OPERATION_DEFINITION_ID = "ledger.archive"
@@ -75,31 +73,6 @@ class LedgerLifecycleMutationRequest(BaseModel):
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
 
-class LedgerLifecycleBlockerProjection(BaseModel):
-    """The first finalized reference and recovery facts published by its guard."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-
-    work_unit_id: Hex64Str
-    calculation_revision_id: Hex64Str
-    revision_state: str | None = Field(default=None, min_length=1, max_length=64)
-    modelo: str = Field(min_length=1, max_length=16)
-    filing_year: FilingYear
-    period: str = Field(min_length=1, max_length=16)
-
-    @classmethod
-    def from_blocker(cls, blocker: LedgerRemovalBlocker) -> LedgerLifecycleBlockerProjection:
-        """Retain the canonical blocker without widening its recovery facts."""
-        return cls(
-            work_unit_id=blocker.work_unit_id,
-            calculation_revision_id=blocker.calculation_revision_id,
-            revision_state=blocker.revision_state,
-            modelo=blocker.modelo,
-            filing_year=blocker.filing_year,
-            period=blocker.period,
-        )
-
-
 class LedgerLifecycleValidationProjection(BaseModel):
     """Bounded canonical refusal details, including available safe recovery keys."""
 
@@ -109,16 +82,6 @@ class LedgerLifecycleValidationProjection(BaseModel):
     transaction_id: Hex64Str | None = None
     transaction_ids: _RecoveryTransactionIds = ()
     transaction_ids_omitted_count: int = Field(default=0, ge=0)
-    blocking_reference: LedgerLifecycleBlockerProjection | None = None
-    blocking_reference_count: int | None = Field(default=None, ge=1)
-
-    @model_validator(mode="after")
-    def _coherent_blocker_facts(self) -> LedgerLifecycleValidationProjection:
-        if self.blocking_reference is None and self.blocking_reference_count is not None:
-            raise ValueError("lifecycle refusal blocker count requires its canonical blocker")
-        if self.blocking_reference is not None and self.blocking_reference_count is None:
-            raise ValueError("lifecycle refusal blocker requires the canonical reference count")
-        return self
 
 
 class LedgerLifecycleReplacedStateProjection(BaseModel):
@@ -195,7 +158,6 @@ __all__ = [
     "LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE",
     "LEDGER_RESTORE_OPERATION_DEFINITION_ID",
     "LEDGER_STASH_OPERATION_DEFINITION_ID",
-    "LedgerLifecycleBlockerProjection",
     "LedgerLifecycleExecutionResult",
     "LedgerLifecycleMutationProjection",
     "LedgerLifecycleMutationRequest",

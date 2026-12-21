@@ -30,8 +30,6 @@ from .....domain.transactions.enums import (
 )
 from .....domain.transactions.errors import TransactionNotFoundError
 from ...storage.sql.secure_objects import SecureObjectRepository
-from ..modelos_calculation import CalculationRevisionCatalogueRepository
-from ..modelos_work_units import WorkUnitCatalogueRepository
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -85,8 +83,6 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
     transactions, events = repositories(secure_objects)
     seeded = _seed(transactions, operation=operation)
     others = transactions.load_by_ids(seeded[4:], operation=operation).transactions
-    work_units = WorkUnitCatalogueRepository(objects=secure_objects)
-    calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     with ledger_ports_for_test(
@@ -94,8 +90,6 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
         objects=secure_objects,
         transaction_repository=transactions,
         bucket_event_repository=events,
-        work_unit_repository=work_units,
-        calculation_repository=calculations,
     ) as ports:
         archived = archive_manual_transaction(
             bucket_id=BUCKET_ID, transaction_id=seeded[0], actor="synthetic-person", reason="duplicado", ports=ports
@@ -118,8 +112,6 @@ def test_each_transition_writes_its_own_row_and_reads_no_other(
             reason="gasto personal",
             transaction_repository=transactions,
             bucket_event_repository=events,
-            work_unit_repository=work_units,
-            calculation_repository=calculations,
             operation=operation,
         )
         with pytest.raises(TransactionNotFoundError):

@@ -3,9 +3,9 @@
 // `ledger.update.batch` writes it when the plan it finds is the one the
 // preview answered. Each row's outcome follows from the synthetic movement
 // alone, so a scenario knows it in advance: a movement it does not hold is
-// gone, one changed since the page read it is a conflict, one not active or
-// sealed is refused, a cleared required property is refused, and one
-// already holding every value is unchanged. Everything it answers is
+// gone, one changed since the page read it is a conflict, one not active is
+// refused, a cleared required property is refused, and one already holding
+// every value is unchanged. Everything it answers is
 // synthetic.
 
 import type { JsonObject, JsonValue } from "../shell/ledger";
@@ -24,7 +24,7 @@ import {
   MovementActionInvalid,
   MovementActionStopped,
 } from "./ledgerMovementActionFixture";
-import { FRACTION, SEALED_MESSAGE } from "./ledgerRequestFixture";
+import { FRACTION } from "./ledgerRequestFixture";
 
 /** The properties a batch edit may set but never clear. */
 const REQUIRED: readonly LedgerPropertySetField[] = [
@@ -166,13 +166,6 @@ export function batchOperations(
           outcome: "refused",
           cause: "not_active",
           messages: ["Only an active movement can be updated."],
-        } as const;
-      if (movement.sealed)
-        return {
-          ...base,
-          outcome: "refused",
-          cause: "sealed",
-          messages: [SEALED_MESSAGE],
         } as const;
       // A row carries at most four sentences, as the contract bounds it.
       const messages = row.fields

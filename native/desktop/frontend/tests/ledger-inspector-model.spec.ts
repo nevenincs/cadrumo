@@ -28,8 +28,6 @@ import type { LedgerTransactionReviewProjection } from "../src/shell/ledgerReadC
 // What the movement inspector works out without drawing. No page is
 // opened.
 
-const NONE: ReadonlySet<string> = new Set();
-
 /** The recorded answer about every one of `rows` with `content` staged. */
 const checkOf = (
   content: StagedContent,
@@ -141,27 +139,6 @@ test("the selection's tax fields wait for a classification, stored or staged", (
   ).toBe(true);
 });
 
-test("set for all skips a movement whose sealed state was not read, and counts it apart", () => {
-  const read = movement(hexId("rea"), { business_classification: "BUSINESS" });
-  const unread = movement(hexId("unr"), {
-    business_classification: "BUSINESS",
-  });
-  const rows = new Map(
-    [read, unread].map((row) => [row.transaction.transaction_id, row]),
-  );
-  const ids = [...rows.keys()];
-  const found = setForAll("notes", "x", ids, rows, {
-    check: checkOf(EMPTY_CONTENT, [read, unread]),
-    sealed: NONE,
-    unread: new Set([unread.transaction.transaction_id]),
-    visible: new Set(ids),
-  });
-  expect(found.cells.map((cell) => cell.id)).toEqual([
-    read.transaction.transaction_id,
-  ]);
-  expect(found.skipped).toEqual({ sealed_unread: 1 });
-});
-
 test("set for all skips what cannot take it, and counts hidden movements apart", () => {
   const business = movement(hexId("biz"), {
     business_classification: "BUSINESS",
@@ -194,7 +171,6 @@ test("set for all skips what cannot take it, and counts hidden movements apart",
   );
   const context = {
     check: checkOf(EMPTY_CONTENT, [...rows.values()]),
-    sealed: NONE,
     visible,
   };
   const found = setForAll(
@@ -226,11 +202,10 @@ test("set for all skips what cannot take it, and counts hidden movements apart",
   // A group label is no tax fact: Personal and unclassified rows take it.
   const labels = setForAll("group_label", "Oficina", ids, rows, {
     check: checkOf(EMPTY_CONTENT, [...rows.values()]),
-    sealed: new Set([business.transaction.transaction_id]),
     visible,
   });
-  expect(labels.skipped).toEqual({ sealed: 1, not_active: 1 });
-  expect(labels.cells).toHaveLength(4);
+  expect(labels.skipped).toEqual({ not_active: 1 });
+  expect(labels.cells).toHaveLength(5);
 });
 
 test("set for all judges a movement as staged: a staged Personal skips tax fields", () => {
@@ -249,7 +224,6 @@ test("set for all judges a movement as staged: a staged Personal skips tax field
     new Map([[id, row]]),
     {
       check: checkOf(content, [row]),
-      sealed: NONE,
       visible: new Set([id]),
     },
   );
@@ -277,7 +251,7 @@ test("set for all leaves out exactly the fields the ledger serves for a movement
       ],
     ]),
   };
-  const context = { check, sealed: NONE, visible: new Set([id]) };
+  const context = { check, visible: new Set([id]) };
   const rows = new Map([[id, row]]);
   const iva = setForAll(
     "iva_category",
@@ -313,7 +287,6 @@ test("set-for-all cells plan as one bulk save", () => {
     byId,
     {
       check: checkOf(EMPTY_CONTENT, rows),
-      sealed: NONE,
       visible: new Set(byId.keys()),
     },
   );
@@ -325,14 +298,13 @@ test("set-for-all cells plan as one bulk save", () => {
   expect(plan.summary.oneAtATime).toBe(0);
 });
 
-test("a lifecycle action waits for the ledger's answer and the seal", () => {
+test("a lifecycle action waits for the ledger's answer", () => {
   const offers = (
     ...lifecycle_actions: LedgerStagedRowAnswer["lifecycle_actions"]
   ) => ({ lifecycle_actions }) as LedgerStagedRowAnswer;
-  expect(lifecycleTakes("archive", offers("archive"), false)).toBe(true);
-  expect(lifecycleTakes("archive", offers("archive"), true)).toBe(false);
-  expect(lifecycleTakes("restore", offers("archive"), false)).toBe(false);
-  expect(lifecycleTakes("archive", undefined, false)).toBe(false);
+  expect(lifecycleTakes("archive", offers("archive"))).toBe(true);
+  expect(lifecycleTakes("restore", offers("archive"))).toBe(false);
+  expect(lifecycleTakes("archive", undefined)).toBe(false);
 });
 
 test("a merge needs every active part of the split, and nothing else", () => {

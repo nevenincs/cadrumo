@@ -114,7 +114,6 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.ledger.rule_operation",
     "cadrumo.application.ledger.rule_remove_operation",
     "cadrumo.application.ledger.rule_trial_operation",
-    "cadrumo.application.ledger.sealed_read_operation",
     "cadrumo.application.search.ledger_search_operation",
     "cadrumo.application.ledger.split_check_operation",
     "cadrumo.application.ledger.split_operation",

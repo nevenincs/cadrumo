@@ -15,7 +15,6 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.transactions.errors import TransactionValidationError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
@@ -36,7 +35,6 @@ from .removal_receipt_projection import (
     MAX_LEDGER_REMOVAL_RECEIPT_REASON_LENGTH,
     LedgerRemovalReceiptIdentities,
     LedgerRemovalReceiptProjection,
-    project_removal_blockers,
 )
 
 LEDGER_RESET_OPERATION_DEFINITION_ID = "ledger.reset"
@@ -61,8 +59,6 @@ class LedgerResetReportProjection(LedgerRemovalReceiptProjection):
     removed_transaction_count: _ReceiptCount = 0
     cascaded_purchase_invoice_evidence_count: _ReceiptCount = 0
     cascaded_attachment_count: _ReceiptCount = 0
-    blocking_modelo_reference_count: _ReceiptCount = 0
-    stale_draft_revision_reference_count: _ReceiptCount = 0
     bucket_event_count: _ReceiptCount = 0
     receipt_truncated: bool = False
 
@@ -72,8 +68,6 @@ class LedgerResetReportProjection(LedgerRemovalReceiptProjection):
             (self.removed_transaction_count, self.removed_transaction_ids),
             (self.cascaded_purchase_invoice_evidence_count, self.cascaded_purchase_invoice_evidence_ids),
             (self.cascaded_attachment_count, self.cascaded_attachment_ids),
-            (self.blocking_modelo_reference_count, self.blocking_modelo_references),
-            (self.stale_draft_revision_reference_count, self.stale_draft_revision_references),
             (self.bucket_event_count, self.bucket_event_ids),
         )
         if any(count < len(items) for count, items in pairs):
@@ -93,8 +87,6 @@ def _project_report(report: LedgerCatalogueResetReport) -> LedgerResetReportProj
         report.removed_transaction_ids,
         report.cascaded_purchase_invoice_evidence_ids,
         report.cascaded_attachment_ids,
-        report.blocking_modelo_references,
-        report.stale_draft_revision_references,
         report.bucket_event_ids,
     )
     return LedgerResetReportProjection(
@@ -106,14 +98,10 @@ def _project_report(report: LedgerCatalogueResetReport) -> LedgerResetReportProj
         reason=report.reason,
         cascaded_purchase_invoice_evidence_ids=_sample(report.cascaded_purchase_invoice_evidence_ids),
         cascaded_attachment_ids=_sample(report.cascaded_attachment_ids),
-        blocking_modelo_references=project_removal_blockers(_sample(report.blocking_modelo_references)),
-        stale_draft_revision_references=project_removal_blockers(_sample(report.stale_draft_revision_references)),
         bucket_event_ids=_sample(report.bucket_event_ids),
         removed_transaction_count=len(report.removed_transaction_ids),
         cascaded_purchase_invoice_evidence_count=len(report.cascaded_purchase_invoice_evidence_ids),
         cascaded_attachment_count=len(report.cascaded_attachment_ids),
-        blocking_modelo_reference_count=len(report.blocking_modelo_references),
-        stale_draft_revision_reference_count=len(report.stale_draft_revision_references),
         bucket_event_count=len(report.bucket_event_ids),
         receipt_truncated=any(len(items) > MAX_LEDGER_REMOVAL_RECEIPT_ITEMS for items in collections),
     )
@@ -177,8 +165,6 @@ class LedgerResetExecutor:
                 transaction_repository=ports.transaction_repository,
                 bucket_event_repository=ports.bucket_event_repository,
                 invoice_repository=ports.invoice_repository,
-                work_unit_repository=ports.work_unit_repository,
-                calculation_repository=ports.calculation_repository,
                 operation=context.authority_operation,
             )
 
@@ -194,19 +180,6 @@ class LedgerResetExecutor:
 
         async def commit() -> str:
             async with context.cancellation.irreversible_section():
-                # Fresh COMMIT authority fences both preflight and mutation.
-                # The canonical dry run performs no writes.
-                preflight = await asyncio.to_thread(reset, dry_run=True)
-                if preflight.blocking_modelo_references:
-                    raise TransactionValidationError(
-                        "ledger catalogue reset refused because finalized modelo revisions cite transactions",
-                        context={
-                            "blocking_reference_count": str(len(preflight.blocking_modelo_references)),
-                        },
-                    )
-                # The canonical action re-loads and re-checks every guard while
-                # committing, so a concurrent filing change cannot slip past
-                # the non-mutating preflight.
                 await context.events.effect(OperationEffect.UNKNOWN)
                 report = await asyncio.to_thread(reset, dry_run=False)
                 await context.events.effect(OperationEffect.UPDATED if report.reset else OperationEffect.NONE)

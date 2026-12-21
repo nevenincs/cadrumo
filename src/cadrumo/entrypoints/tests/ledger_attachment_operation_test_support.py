@@ -12,13 +12,12 @@ from pydantic import BaseModel
 
 from ...adapters.persistence.profile.tests.remove_draft_revision_support import seed_revision_citing_transaction
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
-from ...application.ledger.actions_common import blocking_modelo_references, build_manual_ledger_result
+from ...application.ledger.actions_common import build_manual_ledger_result
 from ...application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
     LedgerAttachmentOperationId,
     LedgerAttachmentProjection,
-    LedgerAttachmentStaleRevisionProjection,
     LedgerAttachRequest,
     LedgerDetachRequest,
 )
@@ -57,7 +56,6 @@ class LedgerAttachmentOperationConformanceCase:
     profile_id: UUID
     transaction_id: str
     attachment_id: str
-    finalized_revision_id: str
     transaction_before: Transaction
     attachment_before: Attachment
     history_before: BucketEventHistoryCatalogue
@@ -108,7 +106,7 @@ def prepare_ledger_attachment_operation_conformance_case(
             source_command="registered attachment operation conformance seed",
         ),
     )
-    finalized_revision_id = seed_revision_citing_transaction(
+    seed_revision_citing_transaction(
         secure_object_repository_for_active_bucket(),
         transaction_id=transaction_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -162,7 +160,6 @@ def prepare_ledger_attachment_operation_conformance_case(
         profile_id=profile_id,
         transaction_id=transaction_id,
         attachment_id=attachment.attachment_id,
-        finalized_revision_id=finalized_revision_id,
         transaction_before=transaction_before,
         attachment_before=attachment_before,
         history_before=history_before,
@@ -243,22 +240,12 @@ def assert_ledger_attachment_operation_conformance_result(
     assert projection.bucket_event_ids == event_ids
 
     _assert_attachment_manifest_after(case, ports)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=(case.transaction_id,),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    assert tuple(blocker.calculation_revision_id for blocker in blockers) == (case.finalized_revision_id,)
-    stale_projection = tuple(LedgerAttachmentStaleRevisionProjection.from_blocker(blocker) for blocker in blockers)
-    assert projection.stale_finalized_revisions == stale_projection
 
     canonical_payload = ledger_transaction_result_payload(
         build_manual_ledger_result(
             bucket_id,
             transaction,
             event_ids,
-            stale_finalized_revisions=blockers,
         ),
         authority=operation,
     )
@@ -268,7 +255,6 @@ def assert_ledger_attachment_operation_conformance_result(
         transaction=LedgerTransactionProjection.from_payload(canonical_payload.transaction),
         review_status=canonical_payload.review_status,
         bucket_event_ids=event_ids,
-        stale_finalized_revisions=stale_projection,
     )
     assert projection == expected_projection
 

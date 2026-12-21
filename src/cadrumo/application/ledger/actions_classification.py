@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from ...domain.transactions.classification_rule import LedgerClassificationRule
     from ...domain.transactions.models import TransactionCatalogue
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-    from .models import LedgerRemovalBlocker
     from .rule_repository import LedgerClassificationRuleRepositoryProtocol
 
 from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
@@ -50,14 +49,12 @@ from ...domain.transactions.models import Transaction
 from ...domain.transactions.state_tally import TransactionStateTally, tallied_count
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blockers_by_source_transaction_id,
     normalise_timestamp,
     replace_transaction,
     replace_transactions_and_events,
     require_transaction,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
 )
 from .classify_patch import build_bulk_row_classification_patch
 from .id_resolution import resolve_stored_transaction_id, resolve_transaction_id
@@ -258,7 +255,6 @@ def _apply_one_bulk_classify_row(
     actor: str,
     source_command: str,
     now: datetime,
-    blockers_by_txid: dict[str, tuple[LedgerRemovalBlocker, ...]],
     ports: LedgerActionPorts,
     stored_id: str | TransactionIdPrefixError,
 ) -> _BulkRowOutcome:
@@ -295,8 +291,6 @@ def _apply_one_bulk_classify_row(
         patch = build_bulk_row_classification_patch(
             row, provided_patch_columns, current=current, operation=ports.operation
         )
-        source_ids = transaction_modelo_source_ids(current)
-        blockers = tuple(b for txid in source_ids for b in blockers_by_txid.get(txid, ()))
         command = command_from_patch(
             bucket_id=bucket_id,
             current=current,
@@ -313,7 +307,6 @@ def _apply_one_bulk_classify_row(
             ports=ports,
             # Every row of the table states a classification, changed or not.
             decides_classification=True,
-            finalized_blockers=blockers,
         )
         if prepared is None:
             # field-for-field identical â€” classification already applied.
@@ -352,11 +345,6 @@ def _apply_bulk_classify_rows(
     now = normalise_timestamp(None)
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     event_repo = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    blockers_by_txid = blockers_by_source_transaction_id(
-        bucket_id=bucket_id,
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
     stored_ids: list[str | TransactionIdPrefixError] = []
     for _idx, row, _columns in parsed_rows:
         try:
@@ -380,7 +368,6 @@ def _apply_bulk_classify_rows(
                 actor=actor,
                 source_command=source_command,
                 now=now,
-                blockers_by_txid=blockers_by_txid,
                 ports=ports,
                 stored_id=stored_id,
             )

@@ -184,13 +184,8 @@ def _require_owned_ledger_profile(
 
 
 def _require_dependency_profiles(ports: LedgerLlmOperationPorts, profile: str) -> None:
-    for repository in (
-        ports.ledger.invoice_repository,
-        ports.ledger.work_unit_repository,
-        ports.ledger.calculation_repository,
-    ):
-        if getattr(repository, "bucket_id", None) != profile:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if getattr(ports.ledger.invoice_repository, "bucket_id", None) != profile:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     if any(record.bucket_id != profile for record in ports.ledger.purchase_invoice_evidence_records):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 

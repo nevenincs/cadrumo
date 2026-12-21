@@ -21,7 +21,6 @@ from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 
 from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
-from ....application.ledger.attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from ....application.ledger.invoice_unlink import InvoiceUnlinkCause, InvoiceUnlinkNextStep, InvoiceUnlinkRefusedError
 from ....application.ledger.manual_read import ledger_transaction_payload
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
@@ -40,7 +39,6 @@ from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.tests.rental_link_rows import rental_row
 from .. import ledger_commands as commands
 from .. import operation_ledger_unlink as unlink_bridge
@@ -58,17 +56,6 @@ def _transaction(*, authority: GovernedFactSource) -> LedgerTransactionProjectio
     return LedgerTransactionProjection.from_payload(
         ledger_transaction_payload(rental_row(provider_id="unlink-target"), authority=authority),
         language=OutputLanguage.EN,
-    )
-
-
-def _stale_revision() -> LedgerAttachmentStaleRevisionProjection:
-    return LedgerAttachmentStaleRevisionProjection(
-        work_unit_id="a" * 64,
-        calculation_revision_id="b" * 64,
-        revision_state="FINALIZADA",
-        modelo="303",
-        filing_year=filing_year_envelope().horizon,
-        period="1T",
     )
 
 
@@ -200,7 +187,6 @@ def test_an_unlink_reads_both_records_then_submits_their_expected_facts(
         (InvoiceUnlinkCause.LINK_NOT_FOUND, InvoiceUnlinkNextStep.REOPEN_TRANSACTION),
         (InvoiceUnlinkCause.TRANSACTION_CHANGED, InvoiceUnlinkNextStep.REOPEN_TRANSACTION),
         (InvoiceUnlinkCause.INVOICE_CHANGED, InvoiceUnlinkNextStep.REOPEN_INVOICE),
-        (InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE, InvoiceUnlinkNextStep.REOPEN_FINALIZED_CALCULATION),
     ],
 )
 def test_a_refusal_raises_the_operator_words_for_its_cause(
@@ -211,13 +197,12 @@ def test_a_refusal_raises_the_operator_words_for_its_cause(
 ) -> None:
     transaction = _transaction(authority=authority_operation)
     invoice = _invoice()
-    finalized_revisions = (_stale_revision(),) if cause is InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE else ()
     result = LedgerUnlinkOperationResult(
         outcome="refused",
         profile_id=_PROFILE,
         transaction_id=transaction.transaction_id,
         invoice_id=invoice.invoice_id,
-        refusal=LedgerUnlinkRefusal(cause=cause, next_step=next_step, finalized_revisions=finalized_revisions),
+        refusal=LedgerUnlinkRefusal(cause=cause, next_step=next_step),
     )
     _, emitted = _bind(
         monkeypatch,

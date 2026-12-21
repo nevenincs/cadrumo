@@ -13,9 +13,7 @@ event. The link's own event stays in the history: the history is appended to,
 never rewritten.
 
 Every reason the unlink cannot go ahead is a typed refusal naming its cause and
-the next step, decided before anything is written. A finalized calculation that
-cites the movement sealed the link (the movement's filing snapshot carries its
-``invoice_id``), so that is refused until the calculation is reopened.
+the next step, decided before anything is written.
 
 Core types: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
 :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
@@ -37,7 +35,6 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.transaction_linking import unlink_invoice_transaction_catalogues
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blocking_modelo_references,
     build_ledger_bucket_event,
     normalise_timestamp,
     require_actor,
@@ -45,9 +42,7 @@ from .actions_common import (
     resolve_bucket_event_repository,
     resolve_invoice_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
 )
-from .models import LedgerRemovalBlocker
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import TransactionRowWriterProtocol
 
@@ -72,9 +67,6 @@ class InvoiceUnlinkCause(StrEnum):
     INVOICE_CHANGED = "invoice_changed"
     """The invoice's links changed after the person opened it."""
 
-    FINALIZED_CALCULATION_REFERENCE = "finalized_calculation_reference"
-    """A finalized calculation cites the movement, and the link is part of what it sealed."""
-
 
 class InvoiceUnlinkNextStep(StrEnum):
     """What the person can do about a refused unlink."""
@@ -85,30 +77,25 @@ class InvoiceUnlinkNextStep(StrEnum):
     REOPEN_INVOICE = "reopen_invoice"
     """Reopen the invoice to see its current links, then decide again."""
 
-    REOPEN_FINALIZED_CALCULATION = "reopen_finalized_calculation"
-    """Reopen or amend the finalized calculation that cites the movement first."""
-
 
 _NEXT_STEP: dict[InvoiceUnlinkCause, InvoiceUnlinkNextStep] = {
     InvoiceUnlinkCause.LINK_NOT_FOUND: InvoiceUnlinkNextStep.REOPEN_TRANSACTION,
     InvoiceUnlinkCause.TRANSACTION_CHANGED: InvoiceUnlinkNextStep.REOPEN_TRANSACTION,
     InvoiceUnlinkCause.INVOICE_CHANGED: InvoiceUnlinkNextStep.REOPEN_INVOICE,
-    InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE: InvoiceUnlinkNextStep.REOPEN_FINALIZED_CALCULATION,
 }
 
 
 class InvoiceUnlinkRefusedError(CadrumoError):
     """An invoice unlink refused before any write."""
 
-    def __init__(self, cause: InvoiceUnlinkCause, *, blockers: tuple[LedgerRemovalBlocker, ...] = ()) -> None:
-        """Keep the typed cause, its next step and the finalized revisions that block it."""
+    def __init__(self, cause: InvoiceUnlinkCause) -> None:
+        """Keep the typed cause and its next step."""
         super().__init__(
             f"invoice unlink refused: {cause.value}",
             context={"cause": cause.value, "next_step": _NEXT_STEP[cause].value},
         )
         self.cause = cause
         self.next_step = _NEXT_STEP[cause]
-        self.blockers = blockers
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +150,6 @@ def unlink_manual_transaction_invoice(
         invoice_id=invoice_id,
         expected_modified_at=expected_modified_at,
         expected_invoice_linked_transaction_ids=expected_invoice_linked_transaction_ids,
-        ports=ports,
     )
     # The movement may pay other invoices too; the first of them becomes the one it names.
     citing = invoices_repo.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id]
@@ -214,7 +200,6 @@ def unlink_manual_transaction_invoice(
             invoice_id=invoice_id,
             expected_modified_at=expected_modified_at,
             expected_invoice_linked_transaction_ids=expected_invoice_linked_transaction_ids,
-            ports=ports,
         )
         raise InvoiceUnlinkRefusedError(InvoiceUnlinkCause.TRANSACTION_CHANGED) from conflict
     transaction = updated_transactions.get(current.transaction_id)
@@ -233,9 +218,8 @@ def _plan(
     invoice_id: str,
     expected_modified_at: datetime,
     expected_invoice_linked_transaction_ids: tuple[str, ...],
-    ports: LedgerActionPorts,
 ) -> Transaction:
-    """Decide every refusal from the stored movement, invoice and citing calculations."""
+    """Decide every refusal from the stored movement and invoice."""
     current = transactions.get(transaction_id)
     invoice = invoices.get(invoice_id)
     if current is None or invoice is None or invoice.bucket_id not in (None, bucket_id):
@@ -246,15 +230,4 @@ def _plan(
         raise InvoiceUnlinkRefusedError(InvoiceUnlinkCause.TRANSACTION_CHANGED)
     if sorted(invoice.linked_transaction_ids) != sorted(expected_invoice_linked_transaction_ids):
         raise InvoiceUnlinkRefusedError(InvoiceUnlinkCause.INVOICE_CHANGED)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=transaction_modelo_source_ids(current),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    if blockers:
-        # The movement's filing snapshot carries its invoice_id and the invoice
-        # side pairs the movement as its payment, so removing the link under a
-        # finalized revision would change what that revision sealed.
-        raise InvoiceUnlinkRefusedError(InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE, blockers=blockers)
     return current

@@ -17,7 +17,6 @@ import {
   type StageState,
 } from "../../../shell/ledgerStage";
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
-import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { WritePause } from "../WritePause";
 import { ChangesTray, TRAY_HEIGHT } from "./ChangesTray";
 import { stageTally } from "./editingModel";
@@ -50,7 +49,6 @@ export function useLedgerEditing({
   onGoToDraft,
   locale,
   pause,
-  sealedOf,
   returnFocus,
 }: {
   port: LedgerPort;
@@ -69,11 +67,6 @@ export function useLedgerEditing({
   locale: string;
   /** The page's one write pause. */
   pause: WritePause;
-  /** Which of `ids` a finalized declaration cites, read where not known. */
-  sealedOf: (
-    ids: readonly string[],
-    progress?: SealedProgress,
-  ) => Promise<SealedRead>;
   /** Puts the focus back on the grid's active cell: false where the page
    * draws no grid. */
   returnFocus?: () => boolean;
@@ -177,7 +170,6 @@ export function useLedgerEditing({
     afterApply,
     rebase,
     pause,
-    sealedOf,
     locale,
   });
 

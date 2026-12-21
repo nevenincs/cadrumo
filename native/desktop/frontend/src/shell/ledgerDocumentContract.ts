@@ -10,7 +10,6 @@ import type {
   PublicNamedScalar,
   PublicPeriod,
   TransactionId,
-  WorkUnitId,
 } from "./ledgerInvoiceContract";
 import type { PreconditionVerdictSnapshot } from "./ledgerInvoiceImportContract";
 import type { PageCursor, PageLimit } from "./ledgerInvoiceReadContract";
@@ -658,6 +657,8 @@ export type OperationVerifyWorkStepV1 = {
   work_unit_id: WorkUnitId;
   words: string;
 };
+
+export type WorkUnitId = string;
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

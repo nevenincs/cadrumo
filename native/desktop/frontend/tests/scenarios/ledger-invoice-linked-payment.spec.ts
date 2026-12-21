@@ -36,13 +36,12 @@ const statusField = (target: Page) =>
     })
     .and(editor(target).locator("select"));
 
-/** An issued invoice the scenario's ledger holds, unsealed, and the client
+/** An issued invoice the scenario's ledger holds, and the client
  * transfer linked to it. */
 function issuedAndItsTransfer() {
   const ledger = fixtureLedger();
   const movement = ledger.movements.find(
     (found) =>
-      !found.sealed &&
       found.transaction.invoice_id !== null &&
       found.transaction.description.startsWith("TRANSFERENCIA "),
   )!;

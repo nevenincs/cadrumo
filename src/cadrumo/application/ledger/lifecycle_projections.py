@@ -29,7 +29,6 @@ from .lifecycle_contracts import (
     LEDGER_LIFECYCLE_MAX_VALIDATION_MESSAGE_LENGTH,
     LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE,
     LEDGER_RESTORE_OPERATION_DEFINITION_ID,
-    LedgerLifecycleBlockerProjection,
     LedgerLifecycleExecutionResult,
     LedgerLifecycleMutationProjection,
     LedgerLifecycleOperationId,
@@ -129,36 +128,6 @@ def _transaction_recovery_facts(context: dict[str, object] | None) -> tuple[tupl
     return transaction_ids, omitted_count
 
 
-def _blocker_projection_from_context(
-    context: dict[str, object],
-) -> tuple[LedgerLifecycleBlockerProjection | None, int | None]:
-    required = ("work_unit_id", "calculation_revision_id", "modelo", "filing_year", "period")
-    if not all(key in context for key in required):
-        return None, None
-    filing_year = context["filing_year"]
-    count = context.get("blocking_reference_count")
-    if (
-        not isinstance(filing_year, str)
-        or not filing_year.isdigit()
-        or not isinstance(count, str)
-        or not count.isdigit()
-    ):
-        return None, None
-    # The canonical lifecycle guard publishes blocker locators and count, but not
-    # its revision state. Preserve that value only when another guard supplies it.
-    blocker = LedgerLifecycleBlockerProjection.model_validate(
-        {
-            "work_unit_id": context["work_unit_id"],
-            "calculation_revision_id": context["calculation_revision_id"],
-            "modelo": context["modelo"],
-            "filing_year": int(filing_year),
-            "period": context["period"],
-            **({"revision_state": context["revision_state"]} if isinstance(context.get("revision_state"), str) else {}),
-        },
-    )
-    return blocker, int(count)
-
-
 def project_lifecycle_validation_from_error(
     error: Exception,
     *,
@@ -168,18 +137,11 @@ def project_lifecycle_validation_from_error(
     message = _bounded_validation_message(error)
     context = error.context if isinstance(error, CadrumoError) else None
     transaction_ids, omitted_count = _transaction_recovery_facts(context)
-    blocker: LedgerLifecycleBlockerProjection | None = None
-    blocker_count: int | None = None
-    if context is not None:
-        blocker, blocker_count = _blocker_projection_from_context(context)
-
     return LedgerLifecycleValidationProjection(
         messages=(message,),
         transaction_id=transaction_id,
         transaction_ids=transaction_ids,
         transaction_ids_omitted_count=omitted_count,
-        blocking_reference=blocker,
-        blocking_reference_count=blocker_count,
     )
 
 

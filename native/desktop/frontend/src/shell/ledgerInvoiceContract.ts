@@ -3,8 +3,6 @@
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type { FileToken } from "./ledger";
 
-export type CalculationRevisionId = string;
-
 /**
  * The existing catalogue readback fields, excluding full source paths.
  */
@@ -752,7 +750,7 @@ export type LedgerAttachmentOperationResult = {
 };
 
 /**
- * Full public transaction projection, mutation events, and stale revisions.
+ * Full public transaction projection and mutation events.
  */
 export type LedgerAttachmentProjection = {
   profile_id: string;
@@ -760,19 +758,6 @@ export type LedgerAttachmentProjection = {
   transaction: LedgerTransactionProjection;
   review_status: LedgerReviewStatus;
   bucket_event_ids: string[];
-  stale_finalized_revisions: LedgerAttachmentStaleRevisionProjection[];
-};
-
-/**
- * Every finalized revision that will not receive the changed evidence.
- */
-export type LedgerAttachmentStaleRevisionProjection = {
-  work_unit_id: WorkUnitId;
-  calculation_revision_id: CalculationRevisionId;
-  revision_state: string;
-  modelo: string;
-  filing_year: number;
-  period: string;
 };
 
 /**
@@ -943,12 +928,11 @@ export type LedgerPreflightIssueReason =
   | "invoice_iva_category_unresolved";
 
 /**
- * Why the release was refused, what the person can do, and what blocks it.
+ * Why the release was refused and what the person can do.
  */
 export type LedgerPurchaseEvidenceReleaseRefusal = {
   cause: PurchaseEvidenceReleaseCause;
   next_step: PurchaseEvidenceReleaseNextStep;
-  finalized_revisions: LedgerAttachmentStaleRevisionProjection[];
   invoice_ids: string[];
 };
 
@@ -1169,7 +1153,6 @@ export type PurchaseEvidenceReleaseCause =
   | "no_linked_purchase_evidence"
   | "transaction_changed"
   | "transaction_not_editable"
-  | "finalized_calculation_reference"
   | "evidence_confirmed_into_invoice"
   | "reference_has_no_stored_document";
 
@@ -1179,7 +1162,6 @@ export type PurchaseEvidenceReleaseCause =
 export type PurchaseEvidenceReleaseNextStep =
   | "reopen_transaction"
   | "restore_transaction"
-  | "reopen_finalized_calculation"
   | "link_movement_to_invoice"
   | "detach_instead";
 
@@ -1204,8 +1186,6 @@ export type TransactionDirection =
 export type TransactionId = string;
 
 export type UncountedCause = "direction" | "currency" | "split";
-
-export type WorkUnitId = string;
 
 /** Each ledger definition's registered request and result, as the runtime's
  * contract names them; a request names the profile the host fills. */

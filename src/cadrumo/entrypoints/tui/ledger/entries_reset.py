@@ -44,20 +44,6 @@ def reset_preview_lines(preview: LedgerResetOperationResult) -> tuple[str, ...]:
             attachments=report.cascaded_attachment_count,
         ),
     ]
-    if report.stale_draft_revision_references:
-        lines.append(tr("tui.ledger.entry_tools.stale_drafts", count=report.stale_draft_revision_reference_count))
-    if report.blocking_modelo_references:
-        lines.append(tr("tui.ledger.entry_tools.reset.blocked"))
-        lines.extend(
-            tr(
-                "tui.ledger.entry_tools.blocker",
-                modelo=item.modelo,
-                year=item.filing_year,
-                period=item.period,
-                state=item.revision_state,
-            )
-            for item in report.blocking_modelo_references
-        )
     return tuple(lines)
 
 
@@ -171,7 +157,7 @@ class LedgerResetScreen(LedgerConfirmationFlowScreen):
 
     def _may_reset(self) -> bool:
         preview = self.preview
-        return preview is not None and self.previewed is not None and not preview.report.blocking_modelo_references
+        return preview is not None and self.previewed is not None
 
     def _hold(self, busy: bool) -> None:
         self.busy = busy

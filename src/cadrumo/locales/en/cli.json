@@ -1877,7 +1877,6 @@
 "cli.ledger.archive.reason_help": "Reason recorded in lifecycle history",
 "cli.ledger.archive.yes_help": "Confirm archiving the transaction",
 "cli.ledger.attach.attachment_help": "Secure attachment id to link to the transaction; repeat for multiple attachments",
-"cli.ledger.attach.finalized_revision_stale": "The supporting document was stored on the transaction in your records, but Modelo %{modelo} %{period} %{filing_year} was checked before that document existed and keeps its earlier set of supporting documents.",
 "cli.ledger.attach.help": "Attach an existing supporting document to a transaction in your records.",
 "cli.ledger.attach.id_help": "Transaction id to attach the supporting document to",
 "cli.ledger.attach.purchase_invoice_evidence_help": "Existing purchase-invoice evidence id supporting the transaction.",
@@ -2209,7 +2208,6 @@
 "cli.ledger.track.help": "Show the event history for one transaction in your records",
 "cli.ledger.track.transaction_id_help": "Id of the transaction to inspect",
 "cli.ledger.unlink.actor_help": "Your label, recorded on bucket events.",
-"cli.ledger.unlink.errors.finalized_calculation_reference": "A finalized calculation cites this movement, and the link is part of what it sealed. Reopen or amend the finalized calculation first.",
 "cli.ledger.unlink.errors.invoice_changed": "The invoice's links changed after you opened it. Reopen the invoice to see its current links.",
 "cli.ledger.unlink.errors.link_not_found": "Neither the movement nor the invoice cites the other anymore. Reopen the movement to see its current link.",
 "cli.ledger.unlink.errors.transaction_changed": "The movement changed after you opened it. Reopen the movement to see its current link.",
@@ -2551,5 +2549,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3a28df08790c1747fbada3d5fcb0bb799f24a7f6f6a8bd86146f9e8b0d1f4895"
+"source_sha256": "ef48037e82c77ad60ac0839c5cff45e6610109e95463566a076bf7468fb0824e"
 }

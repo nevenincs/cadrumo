@@ -43,9 +43,7 @@ from ..actions_classification import (
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..rule_repository import LedgerClassificationRuleRepositoryProtocol
 from .action_port_fakes import (
-    EmptyCalculationRepository,
     EmptyInvoiceRepository,
-    EmptyWorkUnitRepository,
     InMemoryAttachmentStore,
     InMemoryEventRepository,
     empty_usage_ratio_profile,
@@ -95,8 +93,6 @@ class ClassificationScenario:
             attachment_store=InMemoryAttachmentStore(),
             usage_ratio_profile=UsageRatioProfile(),
             usage_ratio_profile_loader=empty_usage_ratio_profile,
-            work_unit_repository=EmptyWorkUnitRepository(bucket_id=BUCKET),
-            calculation_repository=EmptyCalculationRepository(bucket_id=BUCKET),
             purchase_invoice_evidence_records=(),
         )
 

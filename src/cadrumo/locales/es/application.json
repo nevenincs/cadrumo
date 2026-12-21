@@ -508,7 +508,6 @@
 "application.invoices.lifecycle.errors.invoice_id_required": "Se requiere un identificador de factura.",
 "application.invoices.lifecycle.errors.invoice_not_found": "Factura del catálogo no encontrada: %{invoice_id}.",
 "application.invoices.lifecycle.errors.remove_linked_invoice": "No se puede eliminar la factura %{invoice_id} mientras siga vinculada a los movimientos %{linked_transaction_ids}. Desvincula cada uno con `aeat app ledger unlink <movimiento> %{invoice_id}` y elimina después la factura.",
-"application.invoices.lifecycle.errors.sealed_invoice_refused": "La factura %{invoice_id} la leyó el Modelo %{modelo} de %{filing_year} %{period} (%{revision_state}, revisión %{calculation_revision_id}), así que se rechaza este cambio para que esas cifras sigan siendo ciertas. Si no se ha presentado, descarta ese trabajo con `aeat app modelo work discard` y vuelve a calcular. Si se ha presentado, emite una factura rectificativa y presenta una complementaria o sustitutiva.",
 "application.invoices.linking.errors.linked_invoice_not_found": "No se encontró la factura %{invoice_id} después de aplicar el enlace.",
 "application.invoices.linking.errors.transaction_not_found": "No se encontró la transacción %{transaction_id} en el catálogo de transacciones.",
 "application.invoices.wizard.errors.build_failed": "el asistente de facturas rechazó: %{detail}",
@@ -2811,5 +2810,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e302e459b2353880805949aa8ce9ce377b88a4ee625417a7259d43d00a356db7"
+"source_sha256": "b4948ab2e1e655bc84a3b0c38cd65fac95e3b9c1f04224a4ed0cc14115104188"
 }

@@ -3,7 +3,7 @@
 Every row is resolved against one decrypted
 :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`: a movement that is gone
 or changed since the person saw it is a conflict, one that cannot take changes
-or that a finalized declaration seals is refused with its cause, and every other
+is refused with its cause, and every other
 row is built through the same canonical replacement a single correction uses.
 The plan's digest binds what each row would become and what it held, so a
 write happens only for the plan the person reviewed, in one guarded save of the
@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
@@ -32,13 +31,11 @@ from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blockers_by_source_transaction_id,
     display_decimal,
     replace_transaction,
     replace_transactions_and_events,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    transaction_modelo_source_ids,
 )
 from .batch_update_contracts import (
     LEDGER_BATCH_UPDATE_MAX_ROW_MESSAGES,
@@ -57,15 +54,8 @@ from .manual_update import command_from_patch, prepare_manual_transaction_update
 from .models import ManualLedgerTransactionPatch
 from .validation_messages import ledger_refusal_sentence
 
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from .models import LedgerRemovalBlocker
-
 _ROW_REFUSALS = (CadrumoError, ValidationError, ValueError)
 _CATEGORY_NEEDS_BUSINESS_LOCALE_KEY = "errors.error.ledger_category_needs_business_classification"
-_SEALED_CONTEXT_KEY = "calculation_revision_id"
-"""The context a finalized-declaration refusal names its blocking revision under."""
 
 
 class LedgerBatchPlanChangedError(CadrumoError):
@@ -144,12 +134,6 @@ def _refusal(transaction_id: str, cause: LedgerBatchRowCause, messages: tuple[st
     )
 
 
-def batch_row_error_cause(error: Exception) -> LedgerBatchRowCause:
-    """Name a row refusal ``sealed`` when a finalized declaration blocks it, else ``invalid``."""
-    context = error.context if isinstance(error, CadrumoError) else None
-    return "sealed" if context is not None and _SEALED_CONTEXT_KEY in context else "invalid"
-
-
 def _require_category_bearing(replacement: Transaction) -> None:
     """Refuse a spending category on a movement that would not be business-bearing.
 
@@ -179,7 +163,6 @@ def _plan_row(
     actor: str,
     source_command: str,
     now: datetime,
-    blockers_by_txid: Mapping[str, tuple[LedgerRemovalBlocker, ...]],
     ports: LedgerActionPorts,
 ) -> _RowPlan:
     transaction_id = row.transaction_id
@@ -202,7 +185,6 @@ def _plan_row(
             source_command=source_command,
             operation=ports.operation,
         )
-        blockers = tuple(b for txid in transaction_modelo_source_ids(current) for b in blockers_by_txid.get(txid, ()))
         prepared = prepare_manual_transaction_update(
             current=current,
             command=command,
@@ -212,13 +194,12 @@ def _plan_row(
             # A stated base or cuota decides how the movement is taxed, as it does in a single correction.
             decides_classification="business_classification" in fields
             or not LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES.isdisjoint(fields),
-            finalized_blockers=blockers,
         )
         if prepared is not None and "category_id" in fields:
             _require_category_bearing(prepared[0])
     except _ROW_REFUSALS as error:
         sentence = ledger_refusal_sentence(error, fallback=type(error).__name__)
-        return _RowPlan(_refusal(transaction_id, batch_row_error_cause(error), (sentence,)), working)
+        return _RowPlan(_refusal(transaction_id, "invalid", (sentence,)), working)
     if prepared is None:
         unchanged = LedgerBatchRowResult(
             transaction_id=transaction_id,
@@ -283,11 +264,6 @@ def plan_batch_update(
 ) -> BatchUpdatePlan:
     """Resolve every row against the stored rows the batch names, read once by key, writing nothing."""
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    blockers_by_txid = blockers_by_source_transaction_id(
-        bucket_id=bucket_id,
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
     named = {row.transaction_id for row in rows}
     while True:
         opened = repository.load_by_ids(named, operation=ports.operation)
@@ -302,7 +278,6 @@ def plan_batch_update(
                 actor=actor,
                 source_command=source_command,
                 now=now,
-                blockers_by_txid=blockers_by_txid,
                 ports=ports,
             )
             working = planned.working
@@ -353,7 +328,6 @@ def write_batch_update(
 __all__ = [
     "BatchUpdatePlan",
     "LedgerBatchPlanChangedError",
-    "batch_row_error_cause",
     "plan_batch_update",
     "plan_digest",
     "property_set_of",

@@ -221,8 +221,6 @@ class _Case:
                 operation=authority,
                 transaction_repository=self.repository,
                 invoice_repository=named,
-                work_unit_repository=named,
-                calculation_repository=named,
                 purchase_invoice_evidence_records=(),
             ),
         )
@@ -411,7 +409,7 @@ async def test_acquisition_uses_exact_captured_row_and_review_projector_binds_in
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "repository_name",
-    ["transaction_repository", "invoice_repository", "work_unit_repository", "calculation_repository"],
+    ["transaction_repository", "invoice_repository"],
 )
 async def test_foreign_dependent_repository_refuses_before_provider(
     monkeypatch: pytest.MonkeyPatch,

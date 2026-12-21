@@ -162,15 +162,12 @@ export type EditSubject =
       kind: "row";
       row: LedgerTransactionReviewProjection;
       changes: StagedRowChanges | undefined;
-      /** A finalized declaration cites it. */
-      sealed: boolean;
     }
   | { kind: "draft"; draft: Draft };
 
 /** Why a cell takes no edit. */
 export type LockReason =
   | { kind: "not_active"; lifecycle: string }
-  | { kind: "sealed" }
   | { kind: "transfer" }
   | { kind: "income" }
   | { kind: "needs_direction" }
@@ -194,7 +191,6 @@ export function lockReason(
   }
   const state = subject.row.transaction.lifecycle_state;
   if (!takesChanges(state)) return { kind: "not_active", lifecycle: state };
-  if (subject.sealed) return { kind: "sealed" };
   const field = columnField(column, subject.row);
   const direction = effectiveFacts(subject.row, subject.changes).direction;
   if (field && lockedByDirection(direction, field)) return { kind: "transfer" };

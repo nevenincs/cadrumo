@@ -14,12 +14,6 @@ from cadrumo.adapters.persistence.profile.buckets import (
     BucketEventHistoryRepository,
 )
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_calculation import (
-    CalculationRevisionCatalogueRepository,
-)
-from cadrumo.adapters.persistence.profile.modelos_work_units import (
-    WorkUnitCatalogueRepository,
-)
 from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import (
     LedgerEvidenceRepositoryAdapter,
 )
@@ -46,12 +40,6 @@ from cadrumo.domain.calculations.registry.authority import (
     bundled_indexed_authority,
 )
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
-from cadrumo.domain.modelos.protocols import (
-    CalculationRevisionCatalogueRepositoryProtocol,
-)
-from cadrumo.domain.modelos.work_unit_repository import (
-    WorkUnitCatalogueRepositoryProtocol,
-)
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.ledger_walk import every_transaction
 from cadrumo.domain.transactions.models import Transaction
@@ -78,8 +66,6 @@ def ledger_ports_for_test(
     attachment_store: AttachmentStoreProtocol | None = None,
     usage_ratio_profile: UsageRatioProfile | None = None,
     usage_ratio_profile_loader: UsageRatioProfileLoader | None = None,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     purchase_invoice_evidence_records: tuple[PurchaseInvoiceEvidence, ...] | None = None,
 ) -> Generator[LedgerActionPorts]:
     """Yield test ledger ports while the authority operation lease is live.
@@ -125,16 +111,6 @@ def ledger_ports_for_test(
             if usage_ratio_profile is not None
             else resolved_usage_ratio_profile_loader(bucket_id=bucket_id, operation=operation)
         )
-        resolved_work_unit_repository: WorkUnitCatalogueRepositoryProtocol = (
-            work_unit_repository
-            if work_unit_repository is not None
-            else WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects)
-        )
-        resolved_calculation_repository: CalculationRevisionCatalogueRepositoryProtocol = (
-            calculation_repository
-            if calculation_repository is not None
-            else CalculationRevisionCatalogueRepository(bucket_id=bucket_id, objects=objects)
-        )
         resolved_purchase_invoice_evidence_records: tuple[PurchaseInvoiceEvidence, ...] = (
             purchase_invoice_evidence_records
             if purchase_invoice_evidence_records is not None
@@ -155,8 +131,6 @@ def ledger_ports_for_test(
             attachment_store=resolved_attachment_store,
             usage_ratio_profile=resolved_usage_ratio_profile,
             usage_ratio_profile_loader=resolved_usage_ratio_profile_loader,
-            work_unit_repository=resolved_work_unit_repository,
-            calculation_repository=resolved_calculation_repository,
             purchase_invoice_evidence_records=resolved_purchase_invoice_evidence_records,
             activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
         )

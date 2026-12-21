@@ -19,7 +19,6 @@ from ...operations.registry import (
 )
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
-from ..removal_receipt_projection import LedgerRemovalBlockerProjection
 from ..remove_operation import (
     LEDGER_REMOVE_OPERATION_DEFINITION_ID,
     LedgerRemoveOperationResult,
@@ -68,14 +67,6 @@ def _access_context(
 
 
 def _report(*, bucket_id: str = str(_PROFILE)) -> LedgerRemoveReportProjection:
-    blocker = LedgerRemovalBlockerProjection(
-        work_unit_id="b" * 64,
-        calculation_revision_id="c" * 64,
-        revision_state="FINALIZED",
-        modelo="303",
-        filing_year=2025,
-        period="1T",
-    )
     return LedgerRemoveReportProjection(
         bucket_id=bucket_id,
         transaction_id="a" * 64,
@@ -84,19 +75,15 @@ def _report(*, bucket_id: str = str(_PROFILE)) -> LedgerRemoveReportProjection:
         reason="review all filing references",
         cascaded_purchase_invoice_evidence_ids=("d" * 64,),
         cascaded_attachment_ids=("e" * 64,),
-        blocking_modelo_references=(blocker,),
-        stale_draft_revision_references=(blocker,),
         bucket_event_ids=("f" * 64,),
     )
 
 
-def test_registered_result_roundtrips_complete_blockers_advisories_and_cascades() -> None:
+def test_registered_result_roundtrips_its_cascades() -> None:
     _registry()
     result = LedgerRemoveOperationResult(profile_id=_PROFILE, report=_report())
 
     assert LedgerRemoveOperationResult.model_validate_json(result.model_dump_json()) == result
-    assert result.report.blocking_modelo_references[0].calculation_revision_id == "c" * 64
-    assert result.report.stale_draft_revision_references[0].work_unit_id == "b" * 64
     assert result.report.cascaded_purchase_invoice_evidence_ids == ("d" * 64,)
     assert result.report.cascaded_attachment_ids == ("e" * 64,)
     assert result.report.bucket_event_ids == ("f" * 64,)

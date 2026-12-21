@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from cadrumo.adapters.persistence.profile.tests.remove_draft_revision_support import seed_revision_citing_transaction
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
-from cadrumo.application.ledger.actions_common import blocking_modelo_references, build_manual_ledger_result
+from cadrumo.application.ledger.actions_common import build_manual_ledger_result
 from cadrumo.application.ledger.manual_read import ledger_transaction_result_payload
 from cadrumo.application.ledger.transaction_projection import LedgerTransactionProjection
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
@@ -37,7 +37,7 @@ from cadrumo.entrypoints.cli.ledger_results import (
     LedgerStashResult,
 )
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
-from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
+from cadrumo.tests.cli_envelope import unwrap_cli_result
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     NativeCliProfileFixture,
     RuntimeFailureObservation,
@@ -126,15 +126,6 @@ def _assert_lifecycle_event(
     assert event.payload_version == 1
     assert dict(event.payload) == payload
     return event.event_id
-
-
-def _assert_no_lifecycle_write(
-    before: BucketEventHistoryCatalogue,
-    after: BucketEventHistoryCatalogue,
-    *,
-    bucket_id: str,
-) -> None:
-    assert not _added_events(before, after)
 
 
 @dataclass(frozen=True)
@@ -237,13 +228,12 @@ def _apply_transition(
         assert view_payload["transaction"] == payload["transaction"]
 
 
-def _finalized_revision_blocks_archive(
+def _archive_under_a_finalized_revision(
     session: _Session, transaction_id: str, *, operation: PinnedAuthorityOperation
 ) -> None:
-    """A finalized revision citing the transaction refuses archiving with its reference and writes nothing."""
+    """A finalized revision citing the transaction leaves archiving it to the ledger alone."""
     assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
-    ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    finalized_revision_id = seed_revision_citing_transaction(
+    seed_revision_citing_transaction(
         secure_object_repository_for_active_bucket(),
         transaction_id=transaction_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -251,67 +241,20 @@ def _finalized_revision_blocks_archive(
         bucket_id=session.bucket_id,
         operation=session.authority_operation,
     )
-    blockers = blocking_modelo_references(
-        bucket_id=session.bucket_id,
-        transaction_ids=(transaction_id,),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    assert len(blockers) == 1
-    blocker = blockers[0]
-    assert blocker.calculation_revision_id == finalized_revision_id
-    before_blocked_transaction = every_transaction(ports.transaction_repository, operation=operation).get(
-        transaction_id
-    )
-    assert before_blocked_transaction is not None
-    history_before_block = ports.bucket_event_repository.load()
-
-    refused = invoke_native_profile_revealing(
-        session.profile,
-        "app",
-        "ledger",
-        "archive",
+    _apply_transition(
+        session,
         transaction_id,
-        "--yes",
-        "--actor",
-        _ACTOR,
-        "--reason",
-        "blocked by sealed filing",
-    )
-    assert refused.exit_code == 2, refused.output
-    document = require_error_document(refused.output)
-    assert document["command"] == "ledger.archive"
-    error = cast("dict[str, object]", document["error"])
-    assert error["category"] == "REFUSED"
-    assert error["code"] == "REFUSED_LEDGER_LIFECYCLE_VALIDATION"
-    context = cast("dict[str, object]", error["context"])
-    assert context["transaction_id"] == transaction_id
-    assert context["transaction_ids"] == transaction_id
-    assert "transaction_ids_omitted_count" not in context
-    assert context["blocking_reference_count"] == "1"
-    assert context["work_unit_id"] == blocker.work_unit_id
-    assert context["calculation_revision_id"] == blocker.calculation_revision_id
-    assert "revision_state" not in context
-    assert context["modelo"] == blocker.modelo
-    assert context["filing_year"] == str(blocker.filing_year)
-    assert context["period"] == blocker.period
-    assert (
-        context["validation_messages"]
-        == "ledger transaction lifecycle transition refused because finalized modelo revisions cite the transaction"
-    )
-
-    assert _reauthenticate(session.profile, authority_operation=session.authority_operation) == session.bucket_id
-    ports = compose_ledger_action_ports(bucket_id=session.bucket_id, operation=session.authority_operation)
-    after_blocked_transaction = every_transaction(ports.transaction_repository, operation=operation).get(transaction_id)
-    assert after_blocked_transaction == before_blocked_transaction
-    _assert_no_lifecycle_write(
-        history_before_block,
-        ports.bucket_event_repository.load(),
-        bucket_id=session.bucket_id,
+        verb="archive",
+        result_schema=LedgerArchiveResult,
+        event_type=BucketEventType.LEDGER_TRANSACTION_ARCHIVED,
+        prior_state=TransactionLifecycleState.ACTIVE,
+        next_state=TransactionLifecycleState.ARCHIVED,
+        reason="archive under a finalized revision",
+        operation=operation,
     )
 
 
-def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_refusal(
+def test_native_lifecycle_commands_preserve_full_results_history_under_a_finalized_revision(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
@@ -418,7 +361,7 @@ def test_native_lifecycle_commands_preserve_full_results_history_and_blocker_ref
                 reason=reason,
                 operation=authority_operation,
             )
-        _finalized_revision_blocks_archive(session, transaction_id, operation=authority_operation)
+        _archive_under_a_finalized_revision(session, transaction_id, operation=authority_operation)
 
         returned_definitions = {
             observation.definition_id

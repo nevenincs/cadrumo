@@ -13,8 +13,6 @@ from typing import TYPE_CHECKING, Protocol
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...domain.attachments.protocols import AttachmentStoreProtocol
-from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
-from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.usage_ratios.model import UsageRatioProfile
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -41,8 +39,6 @@ class LedgerActionPorts(LedgerReadPorts):
     attachment_store: AttachmentStoreProtocol
     usage_ratio_profile: UsageRatioProfile
     usage_ratio_profile_loader: UsageRatioProfileLoader
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol
     purchase_invoice_evidence_records: Iterable[PurchaseInvoiceEvidence]
     #: Counts the stored rows by plain state without decrypting them. Without it,
     #: or while its tally is incomplete, counts are taken from decoded rows.
@@ -78,9 +74,8 @@ def require_exact_ledger_action_ports(
     """Refuse ports whose profile bucket or registry pin escaped the request."""
     if ports.operation is not operation or ports.transaction_repository.bucket_id != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    for repository in (ports.invoice_repository, ports.work_unit_repository, ports.calculation_repository):
-        if getattr(repository, "bucket_id", None) != bucket_id:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if getattr(ports.invoice_repository, "bucket_id", None) != bucket_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
 __all__ = ["LedgerActionPorts", "LedgerActionPortsFactory", "require_exact_ledger_action_ports"]

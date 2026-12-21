@@ -20,11 +20,6 @@ export const LEDGER_FIXTURE_PROFILE_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const LEDGER_FIXTURE_TODAY = fixtureDay(10, 23);
 /** The year of the fixture's today, which the ledger is made for. */
 const FIXTURE_YEAR = String(fixtureYear);
-/** The quarter a finalized Modelo 303 revision cites: its rows are sealed. */
-export const SEALED_PERIOD = {
-  filing_year: Number(FIXTURE_YEAR),
-  code: "1T",
-} as const;
 
 /** One movement, with the facts the product keeps beside its projection. */
 export type FixtureMovement = {
@@ -33,8 +28,6 @@ export type FixtureMovement = {
   own_account_id: string | null;
   import_batch_id: string | null;
   issue: "original-file" | "gap" | "duplicate" | "parser" | null;
-  /** Cited by a finalized revision: writes that change it are refused. */
-  sealed: boolean;
   /** The person rejected a model's proposal for it. */
   llm_rejected: boolean;
   /** The idempotency key a manual add carried, if any. */
@@ -671,7 +664,6 @@ export function fixtureLedger(
       own_account_id: account,
       import_batch_id: `import-${FIXTURE_YEAR}-${String(month).padStart(2, "0")}`,
       issue: extra.issue ?? null,
-      sealed: month <= 3,
       llm_rejected: extra.llm_rejected ?? false,
       idempotency_key: null,
       withholding: [],
@@ -980,7 +972,6 @@ export function fixtureLedger(
     push(kind, date, amountCents);
     const earlier = movements.at(-1)!;
     const year = date.slice(0, 4);
-    earlier.sealed = false;
     earlier.import_batch_id = `import-${year}-${date.slice(5, 7)}`;
     if (!bound) earlier.own_account_id = null;
   }
@@ -1152,7 +1143,6 @@ export function largeLedger(extra = LARGE_LEDGER_EXTRA): FixtureLedger {
         taxable_base: null,
         iva_amount: null,
       },
-      sealed: false,
     });
   }
   ledger.movements.sort(

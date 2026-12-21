@@ -14,8 +14,6 @@ from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTE
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
-from ...core.filing_year import FilingYear
-from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
@@ -64,7 +62,7 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_e
 from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import attach_manual_transaction_evidence, detach_manual_transaction_attachments
-from .models import LedgerRemovalBlocker, ManualLedgerTransactionResult
+from .models import ManualLedgerTransactionResult
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
 from .transaction_projection import LedgerTransactionProjection
@@ -149,33 +147,8 @@ class LedgerDetachRequest(BaseModel):
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
 
-class LedgerAttachmentStaleRevisionProjection(BaseModel):
-    """Every finalized revision that will not receive the changed evidence."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId
-    revision_state: str = Field(min_length=1, max_length=64)
-    modelo: str = Field(min_length=1, max_length=16)
-    filing_year: FilingYear
-    period: str = Field(min_length=1, max_length=16)
-
-    @classmethod
-    def from_blocker(cls, blocker: LedgerRemovalBlocker) -> LedgerAttachmentStaleRevisionProjection:
-        """Preserve all canonical blocker facts for the operator notice."""
-        return cls(
-            work_unit_id=blocker.work_unit_id,
-            calculation_revision_id=blocker.calculation_revision_id,
-            revision_state=blocker.revision_state,
-            modelo=blocker.modelo,
-            filing_year=blocker.filing_year,
-            period=blocker.period,
-        )
-
-
 class LedgerAttachmentProjection(BaseModel):
-    """Full public transaction projection, mutation events, and stale revisions."""
+    """Full public transaction projection and mutation events."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -184,10 +157,6 @@ class LedgerAttachmentProjection(BaseModel):
     transaction: LedgerTransactionProjection
     review_status: LedgerReviewStatus
     bucket_event_ids: _EventIds
-    stale_finalized_revisions: Annotated[
-        tuple[LedgerAttachmentStaleRevisionProjection, ...],
-        Field(max_length=4096),
-    ] = ()
 
 
 class LedgerAttachmentOperationResult(BaseModel):
@@ -453,7 +422,7 @@ def operation_projection(
     language: OutputLanguage,
     authority: GovernedFactSource,
 ) -> LedgerAttachmentProjection:
-    """Copy the full canonical transaction result and all finalized-revision facts."""
+    """Copy the full canonical transaction result."""
     canonical = ledger_transaction_result_payload(result, authority=authority)
     if (
         canonical.bucket_id != str(profile_id)
@@ -468,10 +437,6 @@ def operation_projection(
         transaction=LedgerTransactionProjection.from_payload(canonical.transaction, language=language),
         review_status=canonical.review_status,
         bucket_event_ids=result.bucket_event_ids,
-        stale_finalized_revisions=tuple(
-            LedgerAttachmentStaleRevisionProjection.from_blocker(blocker)
-            for blocker in result.stale_finalized_revisions
-        ),
     )
 
 
@@ -633,7 +598,6 @@ __all__ = [
     "LedgerAttachmentOperationId",
     "LedgerAttachmentOperationResult",
     "LedgerAttachmentProjection",
-    "LedgerAttachmentStaleRevisionProjection",
     "LedgerAttachmentValidationRefusedError",
     "LedgerDetachExecutor",
     "LedgerDetachRequest",

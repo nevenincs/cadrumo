@@ -28,8 +28,6 @@ from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..buckets import BucketEventHistoryRepository
-from ..modelos_calculation import CalculationRevisionCatalogueRepository
-from ..modelos_work_units import WorkUnitCatalogueRepository
 from ..transactions import TransactionCatalogueRepository
 from .date_index_inventory import all_date_index_rows, day_counted_rows
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -96,8 +94,6 @@ def _remove(
         dry_run=dry_run,
         transaction_repository=transactions,
         bucket_event_repository=events,
-        work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
-        calculation_repository=CalculationRevisionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
         occurred_at=_occurred(),
         operation=operation,
     )

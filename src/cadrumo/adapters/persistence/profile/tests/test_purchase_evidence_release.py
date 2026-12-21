@@ -334,7 +334,7 @@ def test_a_movement_changed_since_it_was_opened_is_refused(profile: _Profile) ->
 
 
 @pytest.mark.parametrize("disposition", ["detach", "keep_as_document"])
-def test_a_movement_a_finalized_calculation_cites_is_refused_naming_the_revision(
+def test_a_movement_a_finalized_calculation_cites_releases_its_evidence(
     profile: _Profile, disposition: PurchaseEvidenceDisposition
 ) -> None:
     _store_evidence(profile, evidence_id="0a0a0a0a0a0a0a0a", marker=b"sealed")
@@ -346,7 +346,7 @@ def test_a_movement_a_finalized_calculation_cites_is_refused_naming_the_revision
             profile.objects, transaction_id=row, bucket_id=_BUCKET, operation=ports.operation
         )
 
-    refusal = _refused(
+    _release(
         profile,
         row,
         disposition=disposition,
@@ -354,9 +354,7 @@ def test_a_movement_a_finalized_calculation_cites_is_refused_naming_the_revision
         operation=pinned_operation_for_tests(),
     )
 
-    assert refusal.cause is PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE
-    assert refusal.next_step is PurchaseEvidenceReleaseNextStep.REOPEN_FINALIZED_CALCULATION
-    assert len(refusal.blockers) == 1
+    assert profile.row(row, operation=pinned_operation_for_tests()).purchase_invoice_evidence_id is None
 
 
 def test_detaching_evidence_confirmed_into_an_invoice_the_movement_does_not_link_is_refused(

@@ -24,7 +24,6 @@ from ...application.ledger.attachment_mutation_operation import (
     LedgerAttachRequest,
     LedgerDetachRequest,
 )
-from ...application.ledger.notices import stale_finalized_revision_notices
 from ...application.ledger.transaction_projection import LedgerTransactionProjection
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language as active_output_language
@@ -134,7 +133,7 @@ def emit_ledger_attachment_result[ResultSchema: OutputSchema](
     command: str,
     result_schema: type[ResultSchema],
 ) -> None:
-    """Preserve the established ledger mutation quintet and stale-revision notices."""
+    """Preserve the established ledger mutation quintet."""
     transaction_payload = TransactionPayload.model_validate_json(projection.transaction.model_dump_json())
     result = result_schema.model_validate(
         {
@@ -156,7 +155,6 @@ def emit_ledger_attachment_result[ResultSchema: OutputSchema](
             f"{tr('cli.ledger.labels.description')}\t{transaction_payload.description}",
             f"{tr('cli.ledger.labels.review_status')}\t{projection.review_status}",
         ],
-        notices=stale_finalized_revision_notices(projection.stale_finalized_revisions),
     )
 
 

@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
-import { listed } from "@/shell/compose";
 import { ledgerFailure, type LedgerPort } from "../../../shell/ledger";
 import type { LedgerRemoveOperationResult } from "../../../shell/ledgerMovementContract";
 import { EMPTY_CONTENT, type StageEvent } from "../../../shell/ledgerStage";
@@ -28,7 +27,7 @@ import {
   lifecycleTakes,
   type LifecycleAction,
 } from "./inspectorModel";
-import { declarationName, lifecycleName } from "./inspectorWords";
+import { lifecycleName } from "./inspectorWords";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 /** The action a dialog stages, on the movements it names. */
@@ -52,14 +51,12 @@ const NOTHING_ASKED: readonly string[] = [];
 /**
  * Stages a lifecycle change, a removal or a merge, with one reason for
  * all. A removal first asks the ledger what it would take with it and
- * what stops it, which changes nothing; a movement a finalized declaration
- * cites cannot be removed. Nothing is saved here.
+ * what stops it, which changes nothing. Nothing is saved here.
  */
 export function ActionDialog({
   port,
   request,
   rows,
-  sealed,
   onStage,
   onClose,
   onClosed,
@@ -68,7 +65,6 @@ export function ActionDialog({
   port: LedgerPort;
   request: ActionRequest;
   rows: ReadonlyMap<string, LedgerTransactionReviewProjection>;
-  sealed: ReadonlySet<string>;
   onStage: (event: StageEvent) => void;
   onClose: () => void;
   /** Called as the dialog closes, to hand focus back. */
@@ -132,18 +128,11 @@ export function ActionDialog({
     ? request.ids.filter(
         (id) =>
           rows.has(id) &&
-          lifecycleTakes(
-            request.kind,
-            checked.current?.rows.get(id),
-            sealed.has(id),
-          ),
+          lifecycleTakes(request.kind, checked.current?.rows.get(id)),
       )
     : [];
   const skipped =
     lifecycle && checked.current ? request.ids.length - takes.length : 0;
-  const blocked =
-    preview?.kind === "ready" &&
-    preview.report.blocking_modelo_references.length > 0;
 
   let title: string;
   if (request.kind === "remove")
@@ -160,7 +149,7 @@ export function ActionDialog({
 
   const ready =
     request.kind === "remove"
-      ? preview?.kind === "ready" && !blocked
+      ? preview?.kind === "ready"
       : request.kind === "merge"
         ? request.ids.length >= 2
         : takes.length > 0;
@@ -252,61 +241,20 @@ export function ActionDialog({
           )}
           {preview?.kind === "ready" && (
             <div className="ledger-remove-preview grid gap-2 text-sm">
-              {blocked ? (
-                <Alert tone="danger" role="alert" icon={<Icon name="lock" />}>
-                  <span className="grid gap-1">
-                    {t("desktop.ledger.inspector.remove.blocked")}
-                    <ul className="grid gap-0.5">
-                      {preview.report.blocking_modelo_references.map(
-                        (found) => (
-                          <li key={found.calculation_revision_id}>
-                            {declarationName(
-                              t,
-                              found.modelo,
-                              found.filing_year,
-                              found.period,
-                            )}
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  </span>
-                </Alert>
-              ) : (
-                <ul className="grid gap-1">
-                  <li>
-                    {t("desktop.ledger.inspector.remove.evidence", {
-                      count:
-                        preview.report.cascaded_purchase_invoice_evidence_ids
-                          .length,
-                    })}
-                  </li>
-                  <li>
-                    {t("desktop.ledger.inspector.remove.attachments", {
-                      count: preview.report.cascaded_attachment_ids.length,
-                    })}
-                  </li>
-                  {preview.report.stale_draft_revision_references.length >
-                    0 && (
-                    <li>
-                      {t("desktop.ledger.inspector.remove.stale", {
-                        declarations: listed(
-                          t,
-                          preview.report.stale_draft_revision_references.map(
-                            (found) =>
-                              declarationName(
-                                t,
-                                found.modelo,
-                                found.filing_year,
-                                found.period,
-                              ),
-                          ),
-                        ),
-                      })}
-                    </li>
-                  )}
-                </ul>
-              )}
+              <ul className="grid gap-1">
+                <li>
+                  {t("desktop.ledger.inspector.remove.evidence", {
+                    count:
+                      preview.report.cascaded_purchase_invoice_evidence_ids
+                        .length,
+                  })}
+                </li>
+                <li>
+                  {t("desktop.ledger.inspector.remove.attachments", {
+                    count: preview.report.cascaded_attachment_ids.length,
+                  })}
+                </li>
+              </ul>
             </div>
           )}
           <div className="grid gap-1">

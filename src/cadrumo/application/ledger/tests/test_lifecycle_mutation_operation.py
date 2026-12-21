@@ -49,8 +49,6 @@ from ....core.external_constants import DEFAULT_OUTPUT_LANGUAGE
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
-from ....domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -241,8 +239,6 @@ def _ports_factory(
             attachment_store=cast(AttachmentStoreProtocol, object()),
             usage_ratio_profile=cast(UsageRatioProfile, object()),
             usage_ratio_profile_loader=cast(UsageRatioProfileLoader, object()),
-            work_unit_repository=cast(WorkUnitCatalogueRepositoryProtocol, bucket_repo),
-            calculation_repository=cast(CalculationRevisionCatalogueRepositoryProtocol, bucket_repo),
             purchase_invoice_evidence_records=(),
         )
 
@@ -321,27 +317,17 @@ async def test_canonical_success_is_fenced_and_result_is_published_afterward(
 
 
 @pytest.mark.asyncio
-async def test_prewrite_finalized_blocker_refusal_preserves_typed_recovery_facts(
+async def test_prewrite_validation_refusal_preserves_the_named_transactions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     operation_id = LEDGER_ARCHIVE_OPERATION_DEFINITION_ID
     effects: list[OperationEffect] = []
     stored: list[LedgerLifecycleExecutionResult] = []
     context = _context(effects, operation_id=operation_id, stored=stored)
-    blocker_context = {
-        "transaction_ids": _TRANSACTION_ID + "," + ("b" * 64),
-        "work_unit_id": "c" * 64,
-        "calculation_revision_id": "d" * 64,
-        "modelo": "303",
-        "filing_year": "2026",
-        "period": "1T",
-        "blocking_reference_count": "2",
-    }
+    refusal_context = {"transaction_ids": _TRANSACTION_ID + "," + ("b" * 64)}
 
     def blocked(**_kwargs: object) -> object:
-        raise TransactionValidationError(
-            "archive refused because a finalized revision cites the row", context=blocker_context
-        )
+        raise TransactionValidationError("archive refused because the row is already archived", context=refusal_context)
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(
@@ -354,18 +340,12 @@ async def test_prewrite_finalized_blocker_refusal_preserves_typed_recovery_facts
 
     assert isinstance(completed, OperationRefusalEvidence)
     assert completed.refusal_code == LEDGER_LIFECYCLE_VALIDATION_REFUSAL_CODE
-    assert completed.detail_ref == "d" * 64
     assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
     refusal = stored[0].result
     assert refusal.outcome == "validation_error"
     assert refusal.validation is not None
     assert refusal.validation.transaction_id == _TRANSACTION_ID
     assert refusal.validation.transaction_ids == (_TRANSACTION_ID, "b" * 64)
-    assert refusal.validation.blocking_reference is not None
-    assert refusal.validation.blocking_reference.work_unit_id == "c" * 64
-    assert refusal.validation.blocking_reference.calculation_revision_id == "d" * 64
-    assert refusal.validation.blocking_reference.revision_state is None
-    assert refusal.validation.blocking_reference_count == 2
 
 
 @pytest.mark.asyncio
@@ -423,10 +403,9 @@ async def test_prefix_refusal_happens_before_commit_and_publishes_none(
     refusal = stored[0].result
     assert refusal.validation is not None
     assert refusal.validation.transaction_id is None
-    assert refusal.validation.blocking_reference is None
 
 
-def test_request_is_closed_and_refusal_projection_requires_complete_blocker_facts() -> None:
+def test_request_is_closed_and_refusal_projection_requires_a_message() -> None:
     request = LedgerLifecycleMutationRequest(
         profile_id=_PROFILE,
         transaction_id=_TRANSACTION_ID[:12],
@@ -437,10 +416,7 @@ def test_request_is_closed_and_refusal_projection_requires_complete_blocker_fact
     with pytest.raises(ValidationError):
         LedgerLifecycleMutationRequest.model_validate({**request.model_dump(), "unexpected": "value"})
     with pytest.raises(ValidationError):
-        LedgerLifecycleValidationProjection(
-            messages=("finalized revision blocks this action",),
-            blocking_reference_count=1,
-        )
+        LedgerLifecycleValidationProjection.model_validate({"messages": ()})
 
 
 def test_terminal_projector_binds_exact_success_and_refusal_receipts() -> None:

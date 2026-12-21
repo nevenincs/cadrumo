@@ -28,9 +28,7 @@ from ....domain.usage_ratios.model import UsageRatioProfile
 from ..action_ports import LedgerActionPorts
 from ..manual_read import summarize_manual_transactions
 from .action_port_fakes import (
-    EmptyCalculationRepository,
     EmptyInvoiceRepository,
-    EmptyWorkUnitRepository,
     InMemoryAttachmentStore,
     InMemoryEventRepository,
     empty_usage_ratio_profile,
@@ -88,8 +86,6 @@ def _summarise(*transactions: Transaction, operation: PinnedAuthorityOperation):
         attachment_store=InMemoryAttachmentStore(),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=empty_usage_ratio_profile,
-        work_unit_repository=EmptyWorkUnitRepository(bucket_id=_BUCKET),
-        calculation_repository=EmptyCalculationRepository(bucket_id=_BUCKET),
         purchase_invoice_evidence_records=(),
     )
     return summarize_manual_transactions(

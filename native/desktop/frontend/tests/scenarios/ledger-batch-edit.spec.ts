@@ -34,8 +34,6 @@ const controls = {
         window.__scenarioLedger!.editElsewhere(key!, name!, set!),
       [id, field, value] as const,
     ),
-  sealElsewhere: (target: Page, id: string) =>
-    target.evaluate((key) => window.__scenarioLedger!.sealElsewhere(key), id),
   holdPreviews: (target: Page) =>
     target.evaluate(() => window.__scenarioLedger!.holdPreviews()),
   releasePreviews: (target: Page) =>
@@ -186,7 +184,7 @@ test("one category for several movements is saved by one batch edit whose previe
   await expect(tray(target)).toHaveCount(0);
 });
 
-test("a movement changed and one sealed while the preview was asked are shown apart, and only the others are saved", async ({
+test("a movement changed while the preview was asked is shown apart, and only the others are saved", async ({
   page: target,
 }) => {
   await openLedger(target);
@@ -206,15 +204,11 @@ test("a movement changed and one sealed while the preview was asked are shown ap
     "true",
   );
   await controls.editElsewhere(target, keys[1]!, "notes", "Revisado fuera");
-  await controls.sealElsewhere(target, keys[2]!);
   await controls.releasePreviews(target);
 
   const counts = await previewed(target);
   await expect(counts).toContainText(
-    label("desktop.ledger.batch.count.applied", { count: 1 }),
-  );
-  await expect(counts).toContainText(
-    label("desktop.ledger.batch.count.refused", { count: 1 }),
+    label("desktop.ledger.batch.count.applied", { count: 2 }),
   );
   await expect(counts).toContainText(
     label("desktop.ledger.batch.count.conflict", { count: 1 }),
@@ -223,11 +217,10 @@ test("a movement changed and one sealed while the preview was asked are shown ap
   await expect(
     unwritten.locator("[data-cause=changed_since_seen]"),
   ).toContainText(label("desktop.ledger.apply.refusal.changed_since_seen"));
-  await expect(unwritten.locator("[data-cause=sealed]")).toBeVisible();
 
   await saveAndWait(target);
   await expect(review(target).locator(".ledger-batch-written")).toContainText(
-    label("desktop.ledger.batch.written.applied", { count: 1 }),
+    label("desktop.ledger.batch.written.applied", { count: 2 }),
   );
   // The partial outcome is shown, with a way to read the ledger again.
   await expect(

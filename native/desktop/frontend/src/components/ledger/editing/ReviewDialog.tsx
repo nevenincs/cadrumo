@@ -78,7 +78,7 @@ import {
   Outcomes,
   SummaryTable,
 } from "./ReviewOutcomes";
-import { lockProgress, titleOf } from "./reviewLabels";
+import { titleOf } from "./reviewLabels";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 type Apply = ReturnType<typeof useLedgerApply>;
@@ -688,8 +688,6 @@ export function ReviewDialog({
         ? planApply(content, {
             rows: state.rows,
             check: checked.current,
-            sealed: state.sealed,
-            unread: state.unread,
             outputLanguage: locale as OutputLanguage,
           })
         : null,
@@ -770,9 +768,7 @@ export function ReviewDialog({
         className="ledger-apply-reading flex items-center gap-2 text-muted-foreground"
       >
         <Spinner />
-        {state.phase === "reading" && state.locks
-          ? lockProgress(t, locale, state.locks)
-          : t("desktop.ledger.apply.reading")}
+        {t("desktop.ledger.apply.reading")}
       </div>
     );
   } else if (state.phase === "failed" || (state.phase === "ready" && !plan)) {
@@ -925,10 +921,7 @@ export function ReviewDialog({
           onStage={onStage}
           onShowRows={onShowRows}
           onGoToDraft={onGoToDraft}
-          onRereadSealed={() => void apply.rereadSealed()}
           port={port}
-          locks={state.phase === "ready" ? state.locks : null}
-          locale={locale}
         />
         <BatchPreviewSection preview={preview} rows={rows} />
         <LinkChanges

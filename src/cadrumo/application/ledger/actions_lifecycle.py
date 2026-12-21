@@ -22,8 +22,6 @@ from ...core.external_constants import CLASSIFIED_BY_MANUAL
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
-from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.classification_origin import with_classification_origin, written_classification_origin
 from ...domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
@@ -34,14 +32,10 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.execution_actor import actor_label_is_automation
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blocking_modelo_references,
     build_ledger_bucket_event,
     build_manual_ledger_result,
-    catalogue_modelo_source_ids,
-    draft_revision_advisories,
     normalise_timestamp,
     open_transaction,
-    raise_finalized_modelo_blocked,
     remove_transaction_and_events,
     replace_transaction_and_events,
     require_actor,
@@ -54,12 +48,10 @@ from .actions_common import (
     save_transaction_catalogue_and_events,
     save_transaction_catalogue_invoices_and_events,
     transaction_catalogue_object_id,
-    transaction_modelo_source_ids,
     withheld_figures_event_payload,
 )
 from .models import (
     LedgerCatalogueResetReport,
-    LedgerRemovalBlocker,
     LedgerTransactionRemovalReport,
     ManualLedgerTransactionResult,
 )
@@ -145,11 +137,7 @@ def restore_manual_transaction(
     ``ARCHIVED -> ACTIVE`` through the single-writer
     :func:`_transition_manual_transaction_lifecycle` primitive, so it
     inherits that primitive's atomic catalogue-plus-event persistence, its
-    lifecycle-lineage append, and the finalized-modelo guard: a row cited by a
-    sealed (``VERIFICADO_COMPLETO`` / ``PRESENTADO`` /
-    ``PRESENTADO_SUPERSEDIDO``) calculation revision is refused so a restore
-    cannot silently change the input basis of an already-filed period. Split
-    and merged lineage stays out of scope - only
+    and lifecycle-lineage append. Split and merged lineage stays out of scope - only
     :func:`~cadrumo.application.ledger.actions_split_merge.split_transaction` /
     :func:`~cadrumo.application.ledger.actions_split_merge.merge_transactions` move those rows.
 
@@ -166,8 +154,7 @@ def restore_manual_transaction(
     Raises:
         TransactionValidationError: when the row is already active (with an
             instructive message), when the row is part of split lineage, when
-            restoring it would count a merge's money twice, or when a
-            finalized-modelo reference blocks the restore.
+            restoring it would count a merge's money twice.
         TransactionNotFoundError: when no transaction matches ``transaction_id``.
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
@@ -217,18 +204,16 @@ def reviewed_exclusion(
     reason: str,
     source_command: str,
     now: datetime,
-    blockers: tuple[LedgerRemovalBlocker, ...],
 ) -> tuple[Transaction, BucketEvent]:
     """Return what reviewed-excluding ``current`` stores: the replaced row and its audit event.
 
-    ``actor`` and ``source_command`` are already validated; ``blockers`` are the
-    finalized declarations citing the row. Every refusal fires before anything
-    is stored, so a caller can write one row or many with the result.
+    ``actor`` and ``source_command`` are already validated. Every refusal fires
+    before anything is stored, so a caller can write one row or many with the
+    result.
 
     Raises:
-        TransactionValidationError: when the row is not ``ACTIVE``, when it is
-            already ``REVIEWED_EXCLUDED``, or when a finalized-modelo reference
-            blocks the exclusion.
+        TransactionValidationError: when the row is not ``ACTIVE`` or is
+            already ``REVIEWED_EXCLUDED``.
     """
     if not takes_changes(current.lifecycle_state):
         raise TransactionValidationError(
@@ -244,12 +229,6 @@ def reviewed_exclusion(
         raise TransactionValidationError(
             "ledger transaction is already reviewed-excluded",
             context={"bucket_id": bucket_id, "transaction_id": current.transaction_id},
-        )
-    if blockers:
-        raise_finalized_modelo_blocked(
-            operation="ledger transaction review exclusion",
-            transaction_ids=transaction_modelo_source_ids(current),
-            blockers=blockers,
         )
     event = build_ledger_bucket_event(
         bucket_id=bucket_id,
@@ -300,8 +279,6 @@ def mark_transaction_reviewed_excluded(
     source_command: str = "aeat app ledger exclude",
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
     operation: PinnedAuthorityOperation,
 ) -> ManualLedgerTransactionResult:
@@ -315,18 +292,12 @@ def mark_transaction_reviewed_excluded(
     tax aggregation. The operator re-includes it by re-classifying the row
     (``aeat app ledger classify``).
 
-    The finalized-modelo guard refuses the exclusion when the row is cited by a
-    sealed (``VERIFICADO_COMPLETO`` / ``PRESENTADO`` / ``PRESENTADO_SUPERSEDIDO``)
-    calculation revision, so an exclusion cannot silently change the input basis
-    of an already-filed period.
-
     Returns a :class:`~cadrumo.application.ledger.models.ManualLedgerTransactionResult`
     carrying the uniform mutation quintet.
 
     Raises:
-        TransactionValidationError: when the row is not ``ACTIVE``, when it is
-            already ``REVIEWED_EXCLUDED``, or when a finalized-modelo reference
-            blocks the exclusion.
+        TransactionValidationError: when the row is not ``ACTIVE`` or is
+            already ``REVIEWED_EXCLUDED``.
         TransactionNotFoundError: when no transaction matches ``transaction_id``.
     """
     now = normalise_timestamp(occurred_at)
@@ -336,12 +307,6 @@ def mark_transaction_reviewed_excluded(
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
     current = require_transaction(repository.load_by_ids((transaction_id,), operation=operation), transaction_id)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=transaction_modelo_source_ids(current),
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
     replacement, event = reviewed_exclusion(
         current,
         bucket_id=bucket_id,
@@ -349,7 +314,6 @@ def mark_transaction_reviewed_excluded(
         reason=reason,
         source_command=trimmed_source_command,
         now=now,
-        blockers=blockers,
     )
     replace_transaction_and_events(
         transaction_repository=repository,
@@ -373,16 +337,13 @@ def remove_manual_transaction(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None = None,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
     operation: PinnedAuthorityOperation,
 ) -> LedgerTransactionRemovalReport:
-    """Remove one bucket-scoped ledger transaction after finalized-modelo checks.
+    """Remove one bucket-scoped ledger transaction.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerTransactionRemovalReport`
-    indicating whether the transaction was removed or blocked by a
-    finalized-modelo reference.
+    indicating whether the transaction was removed or, for a dry run, would be.
     """
     now = normalise_timestamp(occurred_at)
     trimmed_actor = require_actor(actor, operation="ledger removal")
@@ -391,19 +352,6 @@ def remove_manual_transaction(
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
     current = open_transaction(repository, transaction_id, operation=operation)
-    guard_ids = transaction_modelo_source_ids(current)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=guard_ids,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
-    draft_advisories = draft_revision_advisories(
-        bucket_id=bucket_id,
-        transaction_ids=guard_ids,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
     invoices = None
     purchase_evidence_ids: tuple[str, ...] = ()
     updated_invoice_catalogue: InvoiceCatalogue | None = None
@@ -421,24 +369,6 @@ def remove_manual_transaction(
             transaction_id=current.transaction_id,
         )
     attachment_ids = tuple(sorted(current.attachment_ids))
-    if blockers:
-        if not dry_run:
-            raise_finalized_modelo_blocked(
-                operation="ledger transaction removal",
-                transaction_ids=transaction_modelo_source_ids(current),
-                blockers=blockers,
-            )
-        return LedgerTransactionRemovalReport(
-            bucket_id=bucket_id,
-            transaction_id=current.transaction_id,
-            dry_run=dry_run,
-            actor=trimmed_actor,
-            reason=reason.strip(),
-            cascaded_purchase_invoice_evidence_ids=purchase_evidence_ids,
-            cascaded_attachment_ids=attachment_ids,
-            blocking_modelo_references=blockers,
-            stale_draft_revision_references=draft_advisories,
-        )
     if dry_run:
         return LedgerTransactionRemovalReport(
             bucket_id=bucket_id,
@@ -448,7 +378,6 @@ def remove_manual_transaction(
             reason=reason.strip(),
             cascaded_purchase_invoice_evidence_ids=purchase_evidence_ids,
             cascaded_attachment_ids=attachment_ids,
-            stale_draft_revision_references=draft_advisories,
         )
 
     events = _removal_events(
@@ -487,7 +416,6 @@ def remove_manual_transaction(
         reason=reason.strip(),
         cascaded_purchase_invoice_evidence_ids=purchase_evidence_ids,
         cascaded_attachment_ids=attachment_ids,
-        stale_draft_revision_references=draft_advisories,
         bucket_event_ids=tuple(event.event_id for event in events),
     )
 
@@ -629,8 +557,6 @@ def _catalogue_reset_report(
     reason: str,
     purchase_evidence_ids: tuple[str, ...],
     attachment_ids: tuple[str, ...],
-    blockers: tuple[LedgerRemovalBlocker, ...] = (),
-    draft_advisories: tuple[LedgerRemovalBlocker, ...] = (),
     reset: bool = False,
     event_ids: tuple[str, ...] = (),
 ) -> LedgerCatalogueResetReport:
@@ -644,8 +570,6 @@ def _catalogue_reset_report(
         reason=reason,
         cascaded_purchase_invoice_evidence_ids=purchase_evidence_ids,
         cascaded_attachment_ids=attachment_ids,
-        blocking_modelo_references=blockers,
-        stale_draft_revision_references=draft_advisories,
         bucket_event_ids=event_ids,
     )
 
@@ -659,17 +583,8 @@ def _catalogue_reset_preview(
     reason: str,
     purchase_evidence_ids: tuple[str, ...],
     attachment_ids: tuple[str, ...],
-    blockers: tuple[LedgerRemovalBlocker, ...],
-    draft_advisories: tuple[LedgerRemovalBlocker, ...],
-    guard_ids: tuple[str, ...],
 ) -> LedgerCatalogueResetReport | None:
-    """Resolve finalized-reference refusal and dry-run report before any writes."""
-    if blockers and not dry_run:
-        raise_finalized_modelo_blocked(
-            operation="ledger catalogue reset",
-            transaction_ids=guard_ids,
-            blockers=blockers,
-        )
+    """Return the dry-run report, or nothing when the reset is to be written."""
     if not dry_run:
         return None
     return _catalogue_reset_report(
@@ -680,8 +595,6 @@ def _catalogue_reset_preview(
         reason=reason,
         purchase_evidence_ids=purchase_evidence_ids,
         attachment_ids=attachment_ids,
-        blockers=blockers,
-        draft_advisories=draft_advisories,
     )
 
 
@@ -695,12 +608,10 @@ def reset_ledger_catalogue(
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol | None = None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol | None = None,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None = None,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol | None = None,
     occurred_at: datetime | None = None,
     operation: PinnedAuthorityOperation,
 ) -> LedgerCatalogueResetReport:
-    """Reset one bucket's ledger catalogue after finalized-modelo checks.
+    """Reset one bucket's ledger catalogue.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerCatalogueResetReport`.
     """
@@ -713,19 +624,6 @@ def reset_ledger_catalogue(
     # A reset removes every row and releases the invoices, evidence and attachments each one holds.
     catalogue = every_transaction(repository, operation=operation)
     removed_ids = tuple(sorted(catalogue.transactions))
-    guard_ids = catalogue_modelo_source_ids(catalogue)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=guard_ids,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
-    draft_advisories = draft_revision_advisories(
-        bucket_id=bucket_id,
-        transaction_ids=guard_ids,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
     invoices, invoice_catalogue, purchase_evidence_ids, updated_invoice_catalogue = _reset_invoice_context(
         bucket_id=bucket_id,
         catalogue=catalogue,
@@ -742,9 +640,6 @@ def reset_ledger_catalogue(
         reason=reason.strip(),
         purchase_evidence_ids=purchase_evidence_ids,
         attachment_ids=attachment_ids,
-        blockers=blockers,
-        draft_advisories=draft_advisories,
-        guard_ids=guard_ids,
     )
     if preview is not None:
         return preview
@@ -783,7 +678,6 @@ def reset_ledger_catalogue(
         reason=reason.strip(),
         purchase_evidence_ids=purchase_evidence_ids,
         attachment_ids=attachment_ids,
-        draft_advisories=draft_advisories,
         reset=True,
         event_ids=tuple(event.event_id for event in events),
     )
@@ -877,18 +771,6 @@ def _transition_manual_transaction_lifecycle(
                 "current_state": current.lifecycle_state.value,
                 "requested_state": state.value,
             },
-        )
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=transaction_modelo_source_ids(current),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    if blockers:
-        raise_finalized_modelo_blocked(
-            operation="ledger transaction lifecycle transition",
-            transaction_ids=transaction_modelo_source_ids(current),
-            blockers=blockers,
         )
     event = build_ledger_bucket_event(
         bucket_id=bucket_id,

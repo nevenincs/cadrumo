@@ -52,7 +52,7 @@ test("a reply is lost over sixteen mebibytes of bytes, not of characters", () =>
 
 test("a write whose settlement was not seen can be observed, and a read is never unknown", async () => {
   const movement = fixtureLedger().movements.find(
-    (found) => !found.sealed && found.transaction.lifecycle_state === "ACTIVE",
+    (found) => found.transaction.lifecycle_state === "ACTIVE",
   )!;
   const port = ledgerFixture({
     say: () => undefined,
@@ -158,7 +158,7 @@ test("the scenario's readiness check asks what the product's does: a usage ratio
 
 test("a model review names its movement by the full id, as the registered request decodes it", async () => {
   const movement = fixtureLedger().movements.find(
-    (found) => !found.sealed && found.transaction.lifecycle_state === "ACTIVE",
+    (found) => found.transaction.lifecycle_state === "ACTIVE",
   )!;
   const id = movement.transaction.transaction_id;
   const port = ledgerFixture({

@@ -125,7 +125,6 @@ def catalogue_member_result(bucket_id: str, transaction: Transaction) -> ManualL
         ref=BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
         transaction=transaction,
         bucket_event_ids=(),
-        stale_finalized_revisions=(),
     )
 
 

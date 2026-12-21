@@ -287,14 +287,11 @@ test("each batch row settles as the ledger said: written, already so, refused wi
     }),
   ).toEqual({ kind: "unchanged" });
   expect(
-    batchRowOutcome(
-      A,
-      notWritten(A, "refused", "sealed", ["A filed declaration cites it."]),
-    ),
+    batchRowOutcome(A, notWritten(A, "refused", "invalid", ["Not valid."])),
   ).toEqual({
     kind: "refused",
-    reason: "sealed",
-    messages: ["A filed declaration cites it."],
+    reason: "invalid",
+    messages: ["Not valid."],
     detail: null,
   });
   const stale = batchRowOutcome(
@@ -358,7 +355,7 @@ test("a batch that met another plan than the reviewed one writes nothing and ask
   );
   const fresh = answerOf(
     "plan_changed",
-    [notWritten(A, "refused", "sealed", ["A filed declaration cites it."])],
+    [notWritten(A, "refused", "invalid", ["Not valid."])],
     FRESH,
   );
   const { port } = fakePort(() => ({
@@ -375,7 +372,7 @@ test("a batch that met another plan than the reviewed one writes nothing and ask
   expect(row.outcome).toEqual({
     kind: "refused",
     reason: BATCH_PLAN_CHANGED,
-    messages: ["A filed declaration cites it."],
+    messages: ["Not valid."],
     detail: null,
   });
   expect(report.steps[0]!.batch?.plan_digest).toBe(FRESH);
@@ -445,13 +442,13 @@ test("a paste asks about each selected movement with its own stamp and stages on
   // A row the ledger would refuse or find changed stages nothing.
   const refusing = [
     answerOf("previewed", [
-      notWritten(M, "refused", "sealed", ["Sealed."]),
+      notWritten(M, "refused", "invalid", ["Not valid."]),
       notWritten(U, "conflict", "changed_since_seen"),
     ]),
   ];
   expect(pasteCells(set_, refusing, rows)).toEqual([]);
   expect(unwrittenRows(refusing).map((row) => row.cause)).toEqual([
-    "sealed",
+    "invalid",
     "changed_since_seen",
   ]);
 });
@@ -473,7 +470,7 @@ test("an undo writes each written row's earlier values back on the movement as i
       batch: answerOf("applied", [
         applied(A, ["category_id"], props(["category_id"]), NEW_A),
         applied(U, ["notes"], props(["notes"], { notes: "Antes" })),
-        notWritten(M, "refused", "sealed", ["Sealed."]),
+        notWritten(M, "refused", "invalid", ["Not valid."]),
       ]),
     },
   ] satisfies Parameters<typeof undoCells>[0];

@@ -560,43 +560,20 @@ def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_histo
     assert objects.content_epoch() == after_epoch
 
 
-@pytest.mark.parametrize("concurrent", (False, True), ids=("already-finalized", "finalized-before-commit"))
-def test_figure_update_refuses_a_movement_cited_by_a_finalized_calculation(
-    objects: SecureObjectRepository,
-    operation: PinnedAuthorityOperation,
-    monkeypatch: pytest.MonkeyPatch,
-    concurrent: bool,
+def test_figure_update_corrects_an_invoice_whose_movement_a_finalized_calculation_cites(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    old_id, first, _ = _linked_payments(objects, operation=operation)
-    before: str | None = None
-
-    def seal() -> None:
-        nonlocal before
-        persist_verified_revision_citing_transaction(
-            objects, transaction_id=first, bucket_id=_BUCKET, operation=operation
-        )
-        before = objects.content_epoch()
-
-    if concurrent:
-        apply = SecureObjectRepository.apply_batch
-
-        def seal_before_commit(self, writes, deletions=(), **guards):
-            if before is None and guards.get("expected_content_epoch") is not None:
-                seal()
-            return apply(self, writes, deletions, **guards)
-
-        monkeypatch.setattr(SecureObjectRepository, "apply_batch", seal_before_commit)
-    else:
-        seal()
+    old_id, first, second = _linked_payments(objects, operation=operation)
+    persist_verified_revision_citing_transaction(objects, transaction_id=first, bucket_id=_BUCKET, operation=operation)
     events, operands = RecordingEvents(), RecordingOperands("correction")
 
-    with pytest.raises(InvoiceValidationError) as refusal:
-        _figure_update(old_id, operation=operation, events=events, operands=operands)
+    _figure_update(old_id, operation=operation, events=events, operands=operands)
 
-    assert refusal.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
-    assert objects.content_epoch() == before
-    assert events.effects == ([OperationEffect.UNKNOWN, OperationEffect.NONE] if concurrent else [])
-    assert operands.stored == []
+    (result,) = operands.stored
+    assert isinstance(result, InvoiceUpdateResult)
+    assert result.corrected_from_invoice_id == old_id
+    assert result.invoice.invoice_id != old_id
+    assert result.invoice.linked_transaction_ids == (first, second)
 
 
 def test_figure_update_refuses_when_the_displayed_invoice_has_new_links(

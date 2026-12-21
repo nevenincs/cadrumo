@@ -1877,7 +1877,6 @@
 "cli.ledger.archive.reason_help": "Motiu registrat a l'historial de cicle de vida",
 "cli.ledger.archive.yes_help": "Confirma l'arxivament del moviment",
 "cli.ledger.attach.attachment_help": "Id d'adjunt segur a enllaçar amb el moviment; repetir per a diversos adjunts",
-"cli.ledger.attach.finalized_revision_stale": "El justificant es va desar al moviment dels teus registres, però el Modelo %{modelo} %{period} %{filing_year} es va comprovar abans que existís i conserva el conjunt de justificants anterior.",
 "cli.ledger.attach.help": "Adjunta un justificant existent a un moviment dels teus registres.",
 "cli.ledger.attach.id_help": "Id del moviment al qual adjuntar el justificant",
 "cli.ledger.attach.purchase_invoice_evidence_help": "Identificador d'evidència de factura de compra existent que acredita el moviment.",
@@ -2209,7 +2208,6 @@
 "cli.ledger.track.help": "Mostrar l'historial d'esdeveniments d'un moviment dels teus registres",
 "cli.ledger.track.transaction_id_help": "Id del moviment a inspeccionar",
 "cli.ledger.unlink.actor_help": "La teva etiqueta, registrada als esdeveniments del bucket.",
-"cli.ledger.unlink.errors.finalized_calculation_reference": "Un càlcul finalitzat cita aquest moviment, i el vincle forma part del que va segellar. Reobre o esmena primer el càlcul finalitzat.",
 "cli.ledger.unlink.errors.invoice_changed": "Els vincles de la factura han canviat des que la vas obrir. Reobre la factura per veure els seus vincles actuals.",
 "cli.ledger.unlink.errors.link_not_found": "Ni el moviment ni la factura es citen mútuament. Reobre el moviment per veure el seu vincle actual.",
 "cli.ledger.unlink.errors.transaction_changed": "El moviment ha canviat des que el vas obrir. Reobre el moviment per veure el seu vincle actual.",
@@ -2551,5 +2549,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9f82b99c51363ebbb21290162d100dd84a506b523bcd3cc8c17da8196ae32753"
+"source_sha256": "f6c5744beab91cee5771c45ed435734dcb0c7fa2c19ab763e70f0cc21c19028a"
 }

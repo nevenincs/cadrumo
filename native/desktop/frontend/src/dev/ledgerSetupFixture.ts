@@ -194,7 +194,7 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
     let noMatch = 0;
     for (const movement of ledger.movements) {
       const t = movement.transaction;
-      if (t.lifecycle_state !== "ACTIVE" || movement.sealed) continue;
+      if (t.lifecycle_state !== "ACTIVE") continue;
       if (period !== null && !inPeriod(movement, period)) continue;
       const open =
         t.business_classification === "NOT_YET_PROCESSED" ||
@@ -677,31 +677,14 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
 
   // ---- Health and reset ----------------------------------------------------
 
-  // A sealed movement belongs to a declaration filed in the scenario's year.
-  const sealedYear = Number(today.slice(0, 4));
-  const sealedBlockers = () =>
-    ledger.movements.some((movement) => movement.sealed)
-      ? [
-          {
-            work_unit_id: hex64(`work-unit:303:${sealedYear}:1T`),
-            calculation_revision_id: hex64(`revision:303:${sealedYear}:1T`),
-            revision_state: "PRESENTADO",
-            modelo: "303",
-            filing_year: sealedYear,
-            period: "1T",
-          },
-        ]
-      : [];
   function reset(request: JsonObject): JsonObject {
     fromKeys(request, ["reason", "dry_run", "actor"]);
     const reason = request.reason ?? "";
     if (typeof reason !== "string" || reason.length > 4096) invalid();
     const dryRun = request.dry_run === true;
-    const blockers = sealedBlockers();
     const report = (removed: string[], done: boolean): JsonObject => {
       const evidenceIds = ledger.evidence.map((found) => found.evidence_id);
       const attachmentIds = ledger.evidence.map((found) => found.attachment_id);
-      const staleReferences: JsonObject[] = [];
       const eventIds = done ? events() : [];
       return {
         profile_id: profileId,
@@ -712,16 +695,12 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
           reason,
           cascaded_purchase_invoice_evidence_ids: evidenceIds,
           cascaded_attachment_ids: attachmentIds,
-          blocking_modelo_references: blockers,
-          stale_draft_revision_references: staleReferences,
           bucket_event_ids: eventIds,
           removed_transaction_ids: removed,
           reset: done,
           removed_transaction_count: removed.length,
           cascaded_purchase_invoice_evidence_count: evidenceIds.length,
           cascaded_attachment_count: attachmentIds.length,
-          blocking_modelo_reference_count: blockers.length,
-          stale_draft_revision_reference_count: staleReferences.length,
           bucket_event_count: eventIds.length,
           receipt_truncated: false,
         },
@@ -731,8 +710,6 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
       (movement) => movement.transaction.transaction_id,
     );
     if (dryRun) return report(ids, false);
-    // A reset that finalized revisions cite is refused before it writes.
-    if (blockers.length) throw new SetupStopped("ERROR_TRANSACTION_VALIDATION");
     ledger.movements.splice(0);
     ledger.evidence.splice(0);
     return report(ids, true);
@@ -957,8 +934,7 @@ export function setupOperations(ledger: FixtureLedger, tools: Tools) {
       return {
         profile_id: profileId,
         transaction_count: ledger.movements.length,
-        participation_count: ledger.movements.filter((found) => found.sealed)
-          .length,
+        participation_count: 0,
         revision_count: 2,
         stale_removed_count: 0,
       };

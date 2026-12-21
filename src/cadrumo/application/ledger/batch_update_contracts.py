@@ -88,7 +88,7 @@ LEDGER_PROPERTY_SET_UNCLEARABLE_FIELD_NAMES = frozenset({"business_classificatio
 """Properties a batch edit may replace but never blank."""
 
 LedgerBatchRowOutcome = Literal["applied", "unchanged", "refused", "conflict"]
-LedgerBatchRowCause = Literal["changed_since_seen", "not_found", "not_active", "sealed", "invalid"]
+LedgerBatchRowCause = Literal["changed_since_seen", "not_found", "not_active", "invalid"]
 """Why a row was not written: ``conflict`` carries the first two, ``refused`` the others."""
 
 _PropertyFields = Annotated[

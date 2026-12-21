@@ -96,7 +96,6 @@ from cadrumo.core.secure_object_write import SecureObjectWriteUnit
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, operation_performed_role
-from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.classification import TransactionKind
@@ -378,7 +377,7 @@ def test_invoice_rekey_after_workflow_publishes_only_a_refusal(
     ]
 
 
-def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(
+def test_an_invoice_a_verified_revision_read_is_rekeyed_and_the_revision_stays_as_verified(
     m347: _M347, operation: PinnedAuthorityOperation
 ) -> None:
     revision = _calculate(m347.work_unit)
@@ -386,16 +385,11 @@ def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(
     assert report.granted_verificado_completo, report.findings
     sealed = m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id]
     assert sealed.state is CalculationRevisionState.VERIFICADO_COMPLETO
-    assert sealed.ledger_filing_evidence is not None
 
-    with pytest.raises(InvoiceValidationError) as refused:
-        _rekey_invoice(m347, operation=operation)
-    assert refused.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
-    assert m347.invoices.load(operation=operation).invoices == {
-        m347.first.invoice_id: m347.first,
-        m347.second.invoice_id: m347.second,
-    }
-    assert _verify_m347(m347, revision) == report
+    rekeyed = _rekey_invoice(m347, operation=operation)
+
+    assert rekeyed.invoice_id != m347.first.invoice_id
+    assert m347.first.invoice_id not in m347.invoices.load(operation=operation).invoices
     assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
 
 
@@ -782,27 +776,28 @@ def test_m347_removal_is_reported_and_recalculating_gives_the_worked_figure(
     assert _verify_m347(m347, recalculated).granted_verificado_completo is True
 
 
-def test_m347_untouched_draft_is_granted_and_a_sealed_revision_refuses_the_write(
+def test_m347_untouched_draft_is_granted_and_a_sealed_revision_leaves_the_invoice_writable(
     m347: _M347, operation: PinnedAuthorityOperation
 ) -> None:
     """The control for every refusal here, and the limit of the gate.
 
-    A grant seals the revision and verify then returns its report unchanged, so the
-    invoice is held at the write, as the participation guard holds a ledger row.
+    A grant seals the revision and verify then returns its report unchanged. The
+    invoice catalogue is data the calculation read, so removing an invoice is a
+    write the revision does not hold.
     """
     revision = _calculate(m347.work_unit)
     granted = _verify_m347(m347, revision)
     assert granted.granted_verificado_completo is True
     assert not _with_key(granted, _DRIFT_KEY)
 
-    with pytest.raises(CadrumoError) as refused:
-        remove_catalogue_invoice(
-            bucket_id=_BUCKET,
-            invoice_id=m347.second.invoice_id,
-            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
-        )
-    assert "sealed_invoice_refused" in str(refused.value.translated_message)
-    assert _verify_m347(m347, revision).verification_report_id == granted.verification_report_id
+    sealed = m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id]
+    remove_catalogue_invoice(
+        bucket_id=_BUCKET,
+        invoice_id=m347.second.invoice_id,
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
+    )
+    assert m347.second.invoice_id not in m347.invoices.load(operation=operation).invoices
+    assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
 
 
 def test_m347_blocked_draft_cannot_be_exported_or_filed(

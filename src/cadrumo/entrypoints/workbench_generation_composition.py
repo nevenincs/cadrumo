@@ -163,6 +163,7 @@ def _secure_read_door(
     from ..adapters.persistence.profile.m232_related_party_records import Modelo232RelatedPartyStoreAdapter
     from ..adapters.persistence.profile.modelo_reconciliation import ModeloReconciliationRecordRepository
     from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+    from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
     from ..adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..application.modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
@@ -183,9 +184,7 @@ def _secure_read_door(
     )
 
     def read_door() -> SecureProfileWorkbenchGenerationReadDoorV1:
-        ledger_action_ports = compose_ledger_action_ports(
-            bucket_id=profile_id, operation=operation, objects=objects, calculation_persistence=calculation_binding
-        )
+        ledger_action_ports = compose_ledger_action_ports(bucket_id=profile_id, operation=operation, objects=objects)
         return SecureProfileWorkbenchGenerationReadDoorV1(
             profile_id=profile_id,
             operation=operation,
@@ -193,8 +192,8 @@ def _secure_read_door(
                 profile_id,
                 profile_decode_context=operation.profile_decode_context(),
             ),
-            work_unit_repository=ledger_action_ports.work_unit_repository,
-            calculation_repository=ledger_action_ports.calculation_repository,
+            work_unit_repository=WorkUnitCatalogueRepository(bucket_id=profile_id),
+            calculation_repository=calculation_binding.calculation_repository(),
             filing_repository=ModeloRecordCatalogueRepository(bucket_id=profile_id),
             clock=now,
             account_session_reader=account_session_reader,

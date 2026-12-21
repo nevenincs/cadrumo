@@ -164,5 +164,5 @@ def test_full_load_and_manual_listing_equal_the_fully_validated_oracle(
         assert [row.model_dump(mode="json") for row in rows] == [row.model_dump(mode="json") for row in expected]
         assert [row.model_fields_set for row in rows] == [row.model_fields_set for row in expected]
         assert all(row.ref.bucket_id == _BUCKET_ID for row in rows)
-        assert all(row.bucket_event_ids == () and row.stale_finalized_revisions == () for row in rows)
+        assert all(row.bucket_event_ids == () for row in rows)
     assert all(row.transaction is loaded.transactions[row.ref.transaction_id] for row in listed_from_held_catalogue)

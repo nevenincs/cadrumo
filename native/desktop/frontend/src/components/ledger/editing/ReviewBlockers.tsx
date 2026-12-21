@@ -8,7 +8,6 @@ import { PercentEditor } from "@/components/editors/PercentEditor";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Icon } from "@/components/ui/icon";
-import { Spinner } from "@/components/ui/spinner";
 import { facts, listed } from "@/shell/compose";
 import type { LedgerPort } from "../../../shell/ledger";
 import { classifyCells } from "../../../shell/ledgerCommands";
@@ -31,8 +30,7 @@ import {
 } from "../suggestions/SuggestionsProvider";
 import { pointsText } from "./editingModel";
 import { fieldName } from "./editingWords";
-import type { LockProgress } from "./useLedgerApply";
-import { lockProgress, titleOf } from "./reviewLabels";
+import { titleOf } from "./reviewLabels";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 // ---- Needs you first -------------------------------------------------------
@@ -50,8 +48,6 @@ function BlockerFixes({
   onStage,
   onShowRows,
   onGoToDraft,
-  onRereadSealed,
-  checking,
   shareRefusal,
 }: {
   kind: PlanBlocker["kind"];
@@ -61,10 +57,6 @@ function BlockerFixes({
   onStage: (event: StageEvent) => void;
   onShowRows: (ids: string[], fields?: readonly string[]) => void;
   onGoToDraft: (key: string, fields?: readonly string[]) => void;
-  /** Reads again the sealed state the review could not read. */
-  onRereadSealed: () => void;
-  /** That read is under way. */
-  checking: boolean;
   port: LedgerPort;
   /** The sentence the check served for a share no percentage reads. */
   shareRefusal: LedgerPlan["shareRefusal"];
@@ -247,27 +239,6 @@ function BlockerFixes({
             <span className="text-sm text-foreground">{shareError}</span>
           )}
         </form>
-      );
-    case "sealed_unread":
-      return (
-        <>
-          <Button
-            key="reread-sealed"
-            variant="outline"
-            size="xs"
-            className="ledger-fix-reread-sealed"
-            aria-disabled={checking || undefined}
-            onClick={() => !checking && onRereadSealed()}
-          >
-            {checking ? <Spinner /> : <Icon name="sync" />}
-            {t("desktop.ledger.paused.reread")}
-          </Button>
-          {button(
-            t("desktop.ledger.apply.fix.drop_changes"),
-            dropEdits(false),
-            "drop-changes",
-          )}
-        </>
       );
     case "derive_and_figures":
     case "derive_category_differs":
@@ -485,9 +456,6 @@ export function NeedsYouFirst({
   onStage,
   onShowRows,
   onGoToDraft,
-  onRereadSealed,
-  locks,
-  locale,
 }: {
   port: LedgerPort;
   plan: LedgerPlan;
@@ -496,10 +464,6 @@ export function NeedsYouFirst({
   onStage: (event: StageEvent) => void;
   onShowRows: (ids: string[], fields?: readonly string[]) => void;
   onGoToDraft: (key: string, fields?: readonly string[]) => void;
-  onRereadSealed: () => void;
-  /** While the locks not read are read again, how far it has got. */
-  locks: LockProgress | null;
-  locale: string;
 }) {
   const t = useStrings();
   const byKind = new Map<PlanBlocker["kind"], Held[]>();
@@ -554,21 +518,10 @@ export function NeedsYouFirst({
                 onStage={onStage}
                 onShowRows={onShowRows}
                 onGoToDraft={onGoToDraft}
-                onRereadSealed={onRereadSealed}
                 port={port}
-                checking={locks !== null}
                 shareRefusal={plan.shareRefusal}
               />
             </div>
-            {kind === "sealed_unread" && locks && (
-              <p
-                role="status"
-                className="ledger-locks-progress flex items-center gap-2 text-sm text-muted-foreground"
-              >
-                <Spinner />
-                {lockProgress(t, locale, locks)}
-              </p>
-            )}
             {servedFix(held[0]!.blocker) && (
               <p className="text-sm text-muted-foreground">
                 {servedFix(held[0]!.blocker)}

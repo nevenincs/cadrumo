@@ -86,6 +86,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.contribuyente.inventory.records import InventoryLedgerDocument
 from cadrumo.domain.deadlines.models import IVARegime, TaxpayerProfile
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
+from cadrumo.domain.iva.schema import IvaCategory
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from cadrumo.domain.modelos.filing_kind_evidence import FilingKindEvidenceBasis
@@ -726,7 +727,7 @@ def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
             value_date=date(YEAR, 2, 20),
             category=SpendingCategory.from_registry("material_oficina"),
             taxable_base=Decimal("500.00"),
-        ).model_copy(update={"taxable_base": None}),
+        ).model_copy(update={"taxable_base": None, "iva_category": IvaCategory("domestic_general")}),
     )
     TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
         TransactionCatalogue.from_transactions(transactions, authority=pinned_operation_for_tests()),

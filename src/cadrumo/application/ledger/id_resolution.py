@@ -43,7 +43,6 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionIdPrefixError
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from .actions_common import transaction_modelo_source_ids
 from .protocols import TransactionRowWriterProtocol
 
 MINIMUM_DISPLAY_ID_WIDTH = 8
@@ -172,14 +171,13 @@ def _resolve_normalised_transaction_id(prefix: str, normalized: str, transaction
 def _lineage_handles(transaction: Transaction) -> tuple[str, ...]:
     """Return every id that addresses ``transaction`` across its edit lineage.
 
-    Reuses the finalized-modelo guard's lineage walker
-    (:func:`cadrumo.application.ledger.actions_common.transaction_modelo_source_ids`)
-    so the read-side handle set and the write-side guard set are computed
-    by one authority: the transaction's own current id plus every
-    ``previous_transaction_id`` recorded in its
+    The transaction's own current id plus every ``previous_transaction_id``
+    recorded in its
     :class:`cadrumo.domain.transactions.lineage_models.TransactionEditLineageEntry` chain.
     """
-    return transaction_modelo_source_ids(transaction)
+    return tuple(
+        sorted({transaction.transaction_id, *(entry.previous_transaction_id for entry in transaction.edit_lineage)}),
+    )
 
 
 def _lineage_match_heirs(normalized: str, catalogue: TransactionCatalogue) -> set[str]:
@@ -217,8 +215,7 @@ def resolve_lineage_transaction_id(prefix: str, catalogue: TransactionCatalogue)
     This is a read-side lookup convenience over the authoritative
     content-addressed id: the id is never frozen across an edit, and the
     content hash stays the single storage/audit authority. The lineage
-    chain is the same substrate the finalized-modelo guard already walks,
-    so no new storage is introduced.
+    chain is already stored on each row, so no new storage is introduced.
 
     Args:
         prefix: A user-supplied prefix or full id. Lowercase hex.

@@ -4,7 +4,7 @@ The tool acts on the entry chosen in Entries and says how to choose one when
 none is. Pending attachments can be picked from the queue; an attach or detach
 is reviewed before it is sent, a detach asks once more, and unlinking keeps the
 stored file. Each outcome reports the entry's attachments as the operation
-returned them, and any finalized Modelo revision that will not see the change.
+returned them.
 """
 
 from __future__ import annotations
@@ -96,23 +96,6 @@ def attachment_outcome(result: LedgerAttachmentOperationResult) -> EvidenceFiles
         tr("tui.ledger.evidence_files.attachments.outcome.attachment", attachment=short_identity(item))
         for item in attached
     )
-    if projection.stale_finalized_revisions:
-        lines.append(
-            tr(
-                "tui.ledger.evidence_files.attachments.outcome.stale",
-                count=len(projection.stale_finalized_revisions),
-            )
-        )
-        lines.extend(
-            tr(
-                "tui.ledger.evidence_files.attachments.outcome.revision",
-                modelo=revision.modelo,
-                year=revision.filing_year,
-                period=revision.period,
-                state=revision.revision_state,
-            )
-            for revision in projection.stale_finalized_revisions
-        )
     return EvidenceFilesOutcomeV1(lines=tuple(lines))
 
 

@@ -13,8 +13,6 @@ import pytest
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.models import LedgerSourceImportCommand
@@ -64,8 +62,6 @@ def _ports(secure_objects: SecureObjectRepository) -> Generator[LedgerActionPort
         transaction_repository=transaction_repository,
         bucket_event_repository=event_repository,
         invoice_repository=InvoiceCatalogueRepository(objects=secure_objects),
-        work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
-        calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
     ) as ports:
         yield ports
 
@@ -120,17 +116,16 @@ def test_exclude_batch_answers_every_row_and_writes_only_the_seen_active_rows(
     assert [(row.outcome, row.cause) for row in first] == [
         ("applied", None),
         ("conflict", "changed_since_seen"),
-        ("refused", "sealed"),
+        ("applied", None),
         ("conflict", "not_found"),
         ("applied", None),
     ]
-    assert first[2].messages
     excluded = {
         txid
         for txid, row in catalogue.transactions.items()
         if row.business_classification is BusinessClassification.REVIEWED_EXCLUDED
     }
-    assert excluded == {seen[0]["transaction_id"], seen[3]["transaction_id"]}
+    assert excluded == {seen[0]["transaction_id"], seen[2]["transaction_id"], seen[3]["transaction_id"]}
 
     replay = LedgerExcludeBatchRequest.model_validate(
         {

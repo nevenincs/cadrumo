@@ -12,6 +12,8 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
+from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.participation_index import TransactionParticipationIndexRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -278,8 +280,10 @@ def _read_encrypted_oracle(
             register_reader=lambda revision: revision.activity_asset_consumption,
             invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
             bucket_id=bucket_id,
-            revisions=ports.calculation_repository.load(operation=authority_operation).revisions,
-            work_units=ports.work_unit_repository.load(),
+            revisions=CalculationRevisionCatalogueRepository(bucket_id=bucket_id)
+            .load(operation=authority_operation)
+            .revisions,
+            work_units=WorkUnitCatalogueRepository(bucket_id=bucket_id).load(),
             transactions=catalogue,
         )
         manual = get_manual_transaction(

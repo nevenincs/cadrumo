@@ -1998,15 +1998,12 @@ desktop:
         exclude_and_classification: 'Excluded and classified together: {count}'
         gone: 'Removed or moved since you read them: {count}'
         not_active: 'Not active, and only active movements change: {count}'
-        sealed: 'Locked by a finalised declaration: {count}'
-        sealed_unread: 'Not known whether locked: {count}'
         suggestion_and_edits: 'A model approval and edits together: {count}'
         suggestion_and_rules: 'A model approval and a rules apply that names them:
           {count}'
         suggestion_needs_share: 'Mixed approvals, enter a share to approve: {count}'
         too_large: 'Too large to send: {count}'
       blocker_fields: 'Fields: {fields}'
-      checking_locks: Checking which movements are locked · {done} of {total}
       close: Done
       conflict_choice: What to keep
       conflicts_description: Another window saved these movements after you read them.
@@ -2460,7 +2457,6 @@ desktop:
       cause:
         invalid: the ledger does not accept this value
         not_active: only an active movement can be changed
-        sealed: a filed declaration cites it
       count:
         applied: 'To change: {count}'
         conflict: 'Changed since you saw them: {count}'
@@ -3066,7 +3062,6 @@ desktop:
         income: Income takes no spending category
         needs_direction: Choose the direction first
         not_active: 'Not active: {state}. Only active movements change.'
-        sealed: 'Locked: a finalised declaration uses it'
         transfer: Transfers take no tax fields
       new_identity: New reference after saving
       no_match: Nothing matches
@@ -3355,8 +3350,6 @@ desktop:
       rebuild: Rebuild the links
       rebuilt: Rebuilt. {links} links updated.
       reset: Danger zone · reset the ledger
-      reset_blocked: Reset is blocked
-      reset_blocker: Modelo {modelo} · {period} {year} · {state} cites movements
       reset_confirm: 'Reset and remove · movements: {movements}'
       reset_reason: Reason
       reset_reason_hint: Kept in the audit trail · up to {limit} characters
@@ -3698,7 +3691,6 @@ desktop:
           cause:
             evidence_confirmed_into_invoice: This document was confirmed into an invoice
               this movement isn't linked to.
-            finalized_calculation_reference: A finished declaration uses this movement.
             no_linked_purchase_evidence: This movement has no purchase document linked,
               or a different one.
             reference_has_no_stored_document: The link names an invoice, not a stored
@@ -3714,7 +3706,6 @@ desktop:
             detach_instead: Remove the link instead.
             link_movement_to_invoice: Link the movement to that invoice, or keep the
               document on the movement.
-            reopen_finalized_calculation: Reopen the declaration that uses it first.
             reopen_transaction: Open the movement again and retry.
             restore_transaction: Restore the movement first.
         search: Search documents
@@ -3806,13 +3797,10 @@ desktop:
         transfer: Transfers between your own accounts have no invoice.
         unlink: Remove link
         unlink_cause:
-          finalized_calculation_reference: A finished declaration uses this movement
-            and its link.
           invoice_changed: The invoice's links changed since you opened it.
           link_not_found: The movement and the invoice are no longer linked.
           transaction_changed: The movement changed since you opened it.
         unlink_next_step:
-          reopen_finalized_calculation: Reopen the declaration that uses it first.
           reopen_invoice: Open the invoice again and retry.
           reopen_transaction: Open the movement again and retry.
         unlink_pending: The link to {invoice} is removed when you save
@@ -3910,18 +3898,15 @@ desktop:
         currency: Write three letters, such as EUR.
       remove:
         attachments: 'Attachments removed with it: {count}'
-        blocked: 'A finalised declaration uses it, so it cannot be removed:'
         checking: Checking what removing it takes
         description: The ledger checked what this would take with it. Nothing is removed
           until you save.
         evidence: 'Purchase invoices removed with it: {count}'
         stage: Remove
-        stale: 'Drafts that go out of date: {declarations}'
         title: Remove this movement
         unchecked: The ledger could not check the removal
       resize: Resize the inspector
       revert: Revert
-      sealed: Used in {declarations}. Read-only.
       section:
         classify: Classify
         details: Details
@@ -3961,8 +3946,6 @@ desktop:
       skip:
         not_active: not active
         personal: Personal
-        sealed: locked
-        sealed_unread: not known whether locked
         transfer: transfers
       source_jurisdiction: Source jurisdiction
       split:
@@ -10173,10 +10156,6 @@ operation:
         trial:
           description: Try an unsaved rule on some movements.
           name: Try a classification rule
-      sealed:
-        read:
-          description: Show the movements you asked for.
-          name: Read movements
       search:
         description: Search your records for words or amounts.
         name: Search your records
@@ -14277,7 +14256,6 @@ tui:
         source_jurisdiction_required_irnr: As a non-resident taxpayer, give the source
           jurisdiction of this entry.
         title: Add entry
-      blocker: Modelo {modelo} {period} {year} ({state}) cites this entry.
       browse:
         account: Own account (acc-01)
         action:
@@ -14332,8 +14310,6 @@ tui:
         reading: Reading the page…
         reason_line: 'Reason: {reason}'
         refused: 'The ledger refused this change:'
-        remove_blocked: '{entry} cannot be removed: a finalized declaration cites
-          it.'
         remove_cascade: 'Evidence removed with it: {evidence}. Attachments removed
           with it: {attachments}.'
         remove_confirm: Remove entry
@@ -14430,7 +14406,6 @@ tui:
         required: Choose a filing year and a period.
       reset:
         again: Start again
-        blocked: 'The ledger cannot be reset: finalized declarations cite its entries.'
         cancelled: Reset cancelled. Nothing was written.
         cannot_reset: This ledger cannot be reset while declarations cite it.
         cascade: 'Evidence removed with them: {evidence}. Attachments removed with
@@ -14462,7 +14437,6 @@ tui:
         lifecycle_state: Sort by state
         modified_at: Sort by last change
         value_date: Sort by value date
-      stale_drafts: 'Draft declarations that would need recalculating: {count}'
       tool:
         add: Add entry
         browse: Browse entries
@@ -14636,9 +14610,6 @@ tui:
           attached: Attached. The entry now has {count} attachments.
           attachment: Attachment {attachment}
           detached: Detached. The entry now has {count} attachments.
-          revision: Modelo {modelo} {period} {year} ({state})
-          stale: '{count} finalized Modelo revisions were calculated before this change
-            and do not include it:'
           unchanged: 'Nothing changed: the entry already held exactly these attachments.'
         pending_empty: No stored attachment is waiting to be linked.
         pending_hint: Choose a pending attachment to add it to the identities to attach,

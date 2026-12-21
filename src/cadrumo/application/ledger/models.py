@@ -25,12 +25,11 @@ from ...core.external_constants import (
     DEFAULT_OUTPUT_LANGUAGE,
     OutputLanguage,
 )
-from ...core.filing_year import FilingYear, FourDigitYear
+from ...core.filing_year import FourDigitYear
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.hex import Hex64Str
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
-from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.identity.transaction_ids import TransactionId, TransactionIdReference
 from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -519,22 +518,13 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
 
 
 class ManualLedgerTransactionResult(BaseModel):
-    """Backend result for a persisted manual ledger transaction mutation.
-
-    ``stale_finalized_revisions`` is populated only by an evidence-only
-    attachment that landed on a row a finalized revision cites. Those revisions
-    bundled their ledger evidence BEFORE the attachment, so their frozen bundles
-    no longer show the proof the row now carries: the operator must recalculate
-    for the evidence to reach a draft. The field is structured provenance for the
-    caller to project into an operator notice, never a refusal.
-    """
+    """Backend result for a persisted manual ledger transaction mutation."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     ref: BucketTransactionRef
     transaction: Transaction
     bucket_event_ids: tuple[str, ...] = ()
-    stale_finalized_revisions: tuple[LedgerRemovalBlocker, ...] = ()
 
 
 IsoDateText = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
@@ -972,19 +962,6 @@ class LedgerStatusReport(BaseModel):
     ready: bool | None = None
 
 
-class LedgerRemovalBlocker(BaseModel):
-    """Finalized modelo revision that prevents ledger transaction removal."""
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    work_unit_id: WorkUnitId
-    calculation_revision_id: CalculationRevisionId
-    revision_state: str = Field(min_length=1)
-    modelo: str = Field(min_length=1, max_length=16)
-    filing_year: FilingYear
-    period: str = Field(min_length=1, max_length=16)
-
-
 class LedgerTransactionRemovalReport(BaseModel):
     """Backend report for one bucket-local ledger transaction removal."""
 
@@ -998,12 +975,6 @@ class LedgerTransactionRemovalReport(BaseModel):
     reason: str = ""
     cascaded_purchase_invoice_evidence_ids: tuple[str, ...] = ()
     cascaded_attachment_ids: tuple[str, ...] = ()
-    blocking_modelo_references: tuple[LedgerRemovalBlocker, ...] = ()
-    # DRAFT (BORRADOR) revisions that still cite the removed row. Removal
-    # proceeds, but each named draft will assert an income/expense no longer in
-    # the books until recalculated; surfaced as a non-blocking advisory, kept
-    # distinct from ``blocking_modelo_references`` (no-silent-under-declaration).
-    stale_draft_revision_references: tuple[LedgerRemovalBlocker, ...] = ()
     bucket_event_ids: tuple[str, ...] = ()
 
 
@@ -1020,12 +991,6 @@ class LedgerCatalogueResetReport(BaseModel):
     reason: str = ""
     cascaded_purchase_invoice_evidence_ids: tuple[str, ...] = ()
     cascaded_attachment_ids: tuple[str, ...] = ()
-    blocking_modelo_references: tuple[LedgerRemovalBlocker, ...] = ()
-    # DRAFT (BORRADOR) revisions that still cite a reset row. Reset proceeds, but
-    # each named draft will assert an income/expense no longer in the books until
-    # recalculated; surfaced as a non-blocking advisory, kept distinct from
-    # ``blocking_modelo_references`` (no-silent-under-declaration).
-    stale_draft_revision_references: tuple[LedgerRemovalBlocker, ...] = ()
     bucket_event_ids: tuple[str, ...] = ()
 
 
@@ -1246,7 +1211,6 @@ __all__ = [
     "LedgerExportResult",
     "LedgerImportDiagnosticReport",
     "LedgerImportOperationResult",
-    "LedgerRemovalBlocker",
     "LedgerReviewQuery",
     "LedgerReviewQueryResult",
     "LedgerReviewRow",

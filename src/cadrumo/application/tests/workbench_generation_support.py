@@ -363,8 +363,6 @@ def ledger_ports(
         attachment_store=cast(Any, _EmptyAttachmentStore()),
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=cast(Any, None),
-        work_unit_repository=cast(Any, None),
-        calculation_repository=cast(Any, None),
         purchase_invoice_evidence_records=(),
     )
 

@@ -19,7 +19,6 @@ from ...operations.registry import (
 )
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
-from ..removal_receipt_projection import LedgerRemovalBlockerProjection
 from ..reset_operation import (
     LEDGER_RESET_OPERATION_DEFINITION_ID,
     LedgerResetOperationResult,
@@ -64,14 +63,6 @@ def _access_context(
 
 
 def _report(*, bucket_id: str = str(_PROFILE)) -> LedgerResetReportProjection:
-    blocker = LedgerRemovalBlockerProjection(
-        work_unit_id="b" * 64,
-        calculation_revision_id="c" * 64,
-        revision_state="FINALIZED",
-        modelo="303",
-        filing_year=2025,
-        period="1T",
-    )
     return LedgerResetReportProjection(
         bucket_id=bucket_id,
         removed_transaction_ids=("a" * 64,),
@@ -80,14 +71,10 @@ def _report(*, bucket_id: str = str(_PROFILE)) -> LedgerResetReportProjection:
         reason="reset contaminated import",
         cascaded_purchase_invoice_evidence_ids=("d" * 64,),
         cascaded_attachment_ids=("e" * 64,),
-        blocking_modelo_references=(blocker,),
-        stale_draft_revision_references=(blocker,),
         bucket_event_ids=("f" * 64,),
         removed_transaction_count=1,
         cascaded_purchase_invoice_evidence_count=1,
         cascaded_attachment_count=1,
-        blocking_modelo_reference_count=1,
-        stale_draft_revision_reference_count=1,
         bucket_event_count=1,
     )
 
@@ -100,8 +87,6 @@ def test_registered_result_roundtrips_all_reset_findings() -> None:
     assert result.report.removed_transaction_ids == ("a" * 64,)
     assert result.report.cascaded_purchase_invoice_evidence_ids == ("d" * 64,)
     assert result.report.cascaded_attachment_ids == ("e" * 64,)
-    assert result.report.blocking_modelo_references[0].calculation_revision_id == "c" * 64
-    assert result.report.stale_draft_revision_references[0].work_unit_id == "b" * 64
     assert result.report.bucket_event_ids == ("f" * 64,)
 
 

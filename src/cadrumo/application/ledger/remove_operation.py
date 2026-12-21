@@ -34,7 +34,6 @@ from .read_access import resolve_ledger_request_access
 from .removal_receipt_projection import (
     MAX_LEDGER_REMOVAL_RECEIPT_REASON_LENGTH,
     LedgerRemovalReceiptProjection,
-    project_removal_blockers,
 )
 
 LEDGER_REMOVE_OPERATION_DEFINITION_ID = "ledger.remove"
@@ -59,8 +58,6 @@ def _project_report(report: LedgerTransactionRemovalReport) -> LedgerRemoveRepor
         reason=report.reason,
         cascaded_purchase_invoice_evidence_ids=report.cascaded_purchase_invoice_evidence_ids,
         cascaded_attachment_ids=report.cascaded_attachment_ids,
-        blocking_modelo_references=project_removal_blockers(report.blocking_modelo_references),
-        stale_draft_revision_references=project_removal_blockers(report.stale_draft_revision_references),
         bucket_event_ids=report.bucket_event_ids,
     )
 
@@ -128,8 +125,6 @@ class LedgerRemoveExecutor:
                 transaction_repository=ports.transaction_repository,
                 bucket_event_repository=ports.bucket_event_repository,
                 invoice_repository=ports.invoice_repository,
-                work_unit_repository=ports.work_unit_repository,
-                calculation_repository=ports.calculation_repository,
                 operation=context.authority_operation,
             )
 

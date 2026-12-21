@@ -15,9 +15,6 @@ from cadrumo.adapters.persistence.storage.master_key.active_session import (
     current_active_bucket_session,
 )
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
-from cadrumo.application.ledger.action_ports import LedgerActionPorts
-from cadrumo.application.ledger.actions_common import blocking_modelo_references
-from cadrumo.application.ledger.attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from cadrumo.application.ledger.manual_read import ledger_transaction_result_payload
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionResult
 from cadrumo.application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -160,33 +157,6 @@ def _assert_event(
     return event.event_id
 
 
-def _expected_stale_notice(blocker: LedgerAttachmentStaleRevisionProjection) -> dict[str, object]:
-    from cadrumo.core.i18n.render import tr
-
-    return {
-        "severity": "warning",
-        "code": "ledger.attach.finalized_revision_stale",
-        "message": tr(
-            "cli.ledger.attach.finalized_revision_stale",
-            modelo=blocker.modelo,
-            filing_year=str(blocker.filing_year),
-            period=blocker.period,
-            locale="en",
-        ),
-        "action": None,
-        "context": {
-            "work_unit_id": blocker.work_unit_id,
-            "calculation_revision_id": blocker.calculation_revision_id,
-            "revision_state": blocker.revision_state,
-            "modelo": blocker.modelo,
-            "filing_year": str(blocker.filing_year),
-            "period": blocker.period,
-            "reason": "finalized_revision_predates_evidence",
-            "actionability": "finalized_revision_has_no_safe_recovery_action",
-        },
-    }
-
-
 def _expected_session_scoped_auth_notice() -> dict[str, object]:
     from cadrumo.core.i18n.render import tr
 
@@ -199,27 +169,8 @@ def _expected_session_scoped_auth_notice() -> dict[str, object]:
     }
 
 
-def _assert_stale_notice_and_blocker(
-    result: Result,
-    *,
-    bucket_id: str,
-    transaction_id: str,
-    finalized_revision_id: str,
-    ports: LedgerActionPorts,
-) -> None:
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=(transaction_id,),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
-    )
-    assert tuple(blocker.calculation_revision_id for blocker in blockers) == (finalized_revision_id,)
-    stale_projection = tuple(LedgerAttachmentStaleRevisionProjection.from_blocker(item) for item in blockers)
-    assert len(stale_projection) == 1
-    assert unwrap_envelope_notices(result.output) == [
-        _expected_stale_notice(stale_projection[0]),
-        _expected_session_scoped_auth_notice(),
-    ]
+def _assert_only_the_session_notice(result: Result) -> None:
+    assert unwrap_envelope_notices(result.output) == [_expected_session_scoped_auth_notice()]
 
 
 def test_native_attach_detach_preserve_full_results_history_and_historical_manifest(
@@ -265,7 +216,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
                 source_command="native encrypted attachment fixture",
             ),
         )
-        finalized_revision_id = seed_revision_citing_transaction(
+        seed_revision_citing_transaction(
             secure_object_repository_for_active_bucket(),
             transaction_id=transaction_id,
             state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -330,13 +281,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             event_ids=(attach_event_id,),
             authority=authority_operation,
         )
-        _assert_stale_notice_and_blocker(
-            attached,
-            bucket_id=bucket_id,
-            transaction_id=transaction_id,
-            finalized_revision_id=finalized_revision_id,
-            ports=ports,
-        )
+        _assert_only_the_session_notice(attached)
         assert linked_manifest != manifest_before
 
         close_active_bucket_session()
@@ -389,13 +334,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             event_ids=(detach_event_id,),
             authority=authority_operation,
         )
-        _assert_stale_notice_and_blocker(
-            detached,
-            bucket_id=bucket_id,
-            transaction_id=transaction_id,
-            finalized_revision_id=finalized_revision_id,
-            ports=ports,
-        )
+        _assert_only_the_session_notice(detached)
 
         returned_definitions = {
             observation.definition_id

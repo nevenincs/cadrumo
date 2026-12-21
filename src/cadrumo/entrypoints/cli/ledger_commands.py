@@ -831,9 +831,7 @@ def _unlink_refusal(error: InvoiceUnlinkRefusedError) -> typer.BadParameter:
         return bad(tr("cli.ledger.unlink.errors.link_not_found"))
     if cause is InvoiceUnlinkCause.TRANSACTION_CHANGED:
         return bad(tr("cli.ledger.unlink.errors.transaction_changed"))
-    if cause is InvoiceUnlinkCause.INVOICE_CHANGED:
-        return bad(tr("cli.ledger.unlink.errors.invoice_changed"))
-    return bad(tr("cli.ledger.unlink.errors.finalized_calculation_reference"))
+    return bad(tr("cli.ledger.unlink.errors.invoice_changed"))
 
 
 def ledger_unlink(

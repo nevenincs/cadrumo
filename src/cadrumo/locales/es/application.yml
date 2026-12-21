@@ -1203,12 +1203,6 @@ application:
           siga vinculada a los movimientos %{linked_transaction_ids}. Desvincula cada
           uno con `aeat app ledger unlink <movimiento> %{invoice_id}` y elimina después
           la factura.
-        sealed_invoice_refused: La factura %{invoice_id} la leyó el Modelo %{modelo}
-          de %{filing_year} %{period} (%{revision_state}, revisión %{calculation_revision_id}),
-          así que se rechaza este cambio para que esas cifras sigan siendo ciertas.
-          Si no se ha presentado, descarta ese trabajo con `aeat app modelo work discard`
-          y vuelve a calcular. Si se ha presentado, emite una factura rectificativa
-          y presenta una complementaria o sustitutiva.
     linking:
       errors:
         linked_invoice_not_found: No se encontró la factura %{invoice_id} después

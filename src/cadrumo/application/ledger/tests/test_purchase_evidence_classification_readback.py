@@ -31,9 +31,7 @@ from ..manual_read import ledger_transaction_payload
 from ..manual_update import attach_manual_transaction_evidence
 from ..transaction_projection import LedgerTransactionProjection
 from .action_port_fakes import (
-    EmptyCalculationRepository,
     EmptyInvoiceRepository,
-    EmptyWorkUnitRepository,
     InMemoryAttachmentStore,
     InMemoryEventRepository,
     empty_usage_ratio_profile,
@@ -101,8 +99,6 @@ async def test_attach_then_classify_projects_deduction_and_preserves_invoice_aut
         attachment_store=attachments,
         usage_ratio_profile=UsageRatioProfile(),
         usage_ratio_profile_loader=empty_usage_ratio_profile,
-        work_unit_repository=EmptyWorkUnitRepository(bucket_id=_BUCKET),
-        calculation_repository=EmptyCalculationRepository(bucket_id=_BUCKET),
         purchase_invoice_evidence_records=(evidence,),
     )
     attached = attach_manual_transaction_evidence(

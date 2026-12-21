@@ -3,19 +3,16 @@
 // `ledger.history.typed`, `ledger.remove`, the four lifecycle operations,
 // `ledger.split.manual`, `ledger.merge`, `ledger.classify.iva-derive`,
 // `ledger.allocate` and `ledger.unlink`. A request its contract would not decode is refused
-// before anything runs; a movement a finalized revision cites, or one that
-// is not active, is refused as the product refuses it. Results are the flat
+// before anything runs; a movement that is not active is refused as the
+// product refuses it. Results are the flat
 // projections the host passes on. Everything it answers is synthetic.
 
 import type { JsonObject, JsonValue } from "../shell/ledger";
-import type { LedgerParticipationProjection } from "../shell/ledgerMovementCheckContract";
 import type {
   InvoiceUnlinkCause,
   InvoiceUnlinkNextStep,
-  LedgerRemovalBlockerProjection,
 } from "../shell/ledgerMovementContract";
 import {
-  SEALED_PERIOD,
   cents,
   money,
   movementId,
@@ -80,12 +77,6 @@ const UNLINK_NEXT_STEP: Record<InvoiceUnlinkCause, InvoiceUnlinkNextStep> = {
   link_not_found: "reopen_transaction",
   transaction_changed: "reopen_transaction",
   invoice_changed: "reopen_invoice",
-  finalized_calculation_reference: "reopen_finalized_calculation",
-};
-const SEALING_REVISION = {
-  modelo: "303",
-  filing_year: SEALED_PERIOD.filing_year,
-  period: SEALED_PERIOD.code,
 };
 
 const object = (value: JsonValue | undefined): JsonObject | null =>
@@ -145,31 +136,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
   };
   const groupOf = (id: string) =>
     groups.find((group) => group.parent === id || group.children.includes(id));
-  const sealingReference = (
-    movement: FixtureMovement,
-  ): LedgerRemovalBlockerProjection => ({
-    work_unit_id: hex64(`work-unit:303:${movement.transaction.transaction_id}`),
-    calculation_revision_id: hex64("revision:303:2026:1T"),
-    revision_state: "presentado",
-    ...SEALING_REVISION,
-  });
-  const participation = (
-    movement: FixtureMovement,
-  ): LedgerParticipationProjection[] | null =>
-    movement.sealed
-      ? [
-          {
-            calculation_revision_id: hex64("revision:303:2026:1T"),
-            work_unit_id: hex64("work-unit:303:2026:1T"),
-            modelo: "303",
-            filing_year: SEALED_PERIOD.filing_year,
-            period: { ...SEALED_PERIOD },
-            revision_state: "presentado",
-            filing_record_id: hex64("filing:303:2026:1T"),
-            justificante_reference: null,
-          },
-        ]
-      : null;
   const projected = (movement: FixtureMovement) =>
     ({ ...movement.transaction }) as unknown as JsonValue;
   const reviewOf = (classification: string) =>
@@ -223,44 +189,7 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
             import_fingerprint: hex64(`fingerprint:${t.transaction_id}`),
           }
         : null,
-      participated_in: participation(movement) as unknown as JsonValue,
-    };
-  }
-
-  // The product's one-load answer of which movements a finalized declaration seals.
-  function sealedRead(request: JsonObject): JsonObject {
-    only(request, ["transaction_ids"]);
-    const ids = request.transaction_ids;
-    if (
-      !Array.isArray(ids) ||
-      ids.length < 1 ||
-      ids.length > 2000 ||
-      new Set(ids).size !== ids.length ||
-      !ids.every((id) => typeof id === "string" && id.length > 0)
-    )
-      return invalid();
-    return {
-      profile_id: profileId,
-      rows: (ids as string[]).map((id) => {
-        const movement = ledger.movements.find(
-          (found) => found.transaction.transaction_id === id,
-        );
-        if (!movement)
-          return {
-            transaction_id: id,
-            state: "not_found",
-            seal_count: 0,
-            seals: [],
-          };
-        return movement.sealed
-          ? {
-              transaction_id: id,
-              state: "sealed",
-              seal_count: 1,
-              seals: [sealingReference(movement)],
-            }
-          : { transaction_id: id, state: "open", seal_count: 0, seals: [] };
-      }) as unknown as JsonValue,
+      participated_in: null,
     };
   }
 
@@ -366,8 +295,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
     if (typeof dry !== "boolean") return invalid();
     const movement = find(request.transaction_id);
     const t = movement.transaction;
-    const blocking = movement.sealed ? [sealingReference(movement)] : [];
-    if (!dry && blocking.length) stopped("ERROR_TRANSACTION_VALIDATION");
     const evidence = t.purchase_invoice_evidence_id
       ? [t.purchase_invoice_evidence_id]
       : [];
@@ -389,8 +316,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
         reason: why,
         cascaded_purchase_invoice_evidence_ids: evidence,
         cascaded_attachment_ids: [...t.attachment_ids],
-        blocking_modelo_references: blocking as unknown as JsonValue,
-        stale_draft_revision_references: [],
         bucket_event_ids: dry ? [] : events(),
       },
     };
@@ -414,14 +339,8 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
         transaction_id: t.transaction_id,
         transaction_ids: [],
         transaction_ids_omitted_count: 0,
-        blocking_reference: movement.sealed
-          ? (sealingReference(movement) as unknown as JsonValue)
-          : null,
-        blocking_reference_count: movement.sealed ? 1 : null,
       },
     });
-    if (movement.sealed)
-      return refused("A finalized declaration cites this movement.");
     const state = t.lifecycle_state;
     let next = state;
     let classification = t.business_classification;
@@ -517,7 +436,7 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
     });
     const movement = find(request.transaction_id);
     const t = movement.transaction;
-    if (t.lifecycle_state !== "ACTIVE" || movement.sealed)
+    if (t.lifecycle_state !== "ACTIVE")
       return stopped("ERROR_TRANSACTION_VALIDATION");
     const total = parts.reduce((sum, part) => sum + cents(part.amount), 0);
     if (total !== cents(t.amount))
@@ -575,7 +494,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
           own_account_id: movement.own_account_id,
           import_batch_id: null,
           issue: null,
-          sealed: false,
           llm_rejected: false,
           idempotency_key: null,
           withholding: [],
@@ -669,10 +587,8 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
       classification: null,
       validation_messages: [message],
     });
-    if (t.lifecycle_state !== "ACTIVE" || movement.sealed)
-      return refused(
-        "Only an active movement that no finalized declaration cites takes figures.",
-      );
+    if (t.lifecycle_state !== "ACTIVE")
+      return refused("Only an active movement takes figures.");
     if (
       t.business_classification !== "BUSINESS" &&
       t.business_classification !== "MIXED"
@@ -749,7 +665,7 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
     if (!share || !CANONICAL.test(share) || Number(share) > 1) return invalid();
     const movement = find(request.transaction_id);
     const t = movement.transaction;
-    if (t.lifecycle_state !== "ACTIVE" || movement.sealed)
+    if (t.lifecycle_state !== "ACTIVE")
       return stopped("ERROR_TRANSACTION_VALIDATION");
     const classification =
       Number(share) === 1
@@ -815,10 +731,7 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
       !expectedLinked.every((id) => typeof id === "string")
     )
       return invalid();
-    const refuse = (
-      cause: InvoiceUnlinkCause,
-      finalized_revisions: LedgerRemovalBlockerProjection[] = [],
-    ): never => {
+    const refuse = (cause: InvoiceUnlinkCause): never => {
       throw new MovementActionStopped("REFUSED_LEDGER_UNLINK", {
         outcome: "refused",
         profile_id: profileId,
@@ -832,7 +745,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
         refusal: {
           cause,
           next_step: UNLINK_NEXT_STEP[cause],
-          finalized_revisions: finalized_revisions as unknown as JsonValue,
         },
       });
     };
@@ -860,10 +772,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
       sorted(expectedLinked as string[])
     )
       return refuse("invoice_changed");
-    if (movement.sealed)
-      return refuse("finalized_calculation_reference", [
-        sealingReference(movement),
-      ]);
     t.invoice_id = null;
     t.modified_at = now();
     const remaining = invoice.linked_transaction_ids.filter(
@@ -909,7 +817,6 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
 
   const reads: Record<string, (request: JsonObject) => JsonObject> = {
     "ledger.track": track,
-    "ledger.sealed.read": sealedRead,
     "ledger.history.typed": historyTyped,
   };
   const writes: Record<string, (request: JsonObject) => JsonObject> = {

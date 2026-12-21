@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { userEvent, waitFor } from "storybook/test";
-import { SEALED_PERIOD } from "@/dev/fixtures/ledger";
 import { typeAsAPerson } from "@/dev/personTyping";
 import {
   STORY_PERIOD,
@@ -14,7 +13,6 @@ import {
 import type { LedgerPeriod } from "../../../shell/ledgerGrammar";
 import type { PropertySet } from "../../../shell/ledgerPlan";
 import { MatchQueue } from "../matching/MatchQueue";
-import { useSealedMovements } from "../useSealedMovements";
 import { ActionDialog, type ActionRequest } from "./ActionDialog";
 import { LedgerInspector } from "./LedgerInspector";
 import type { SectionInspectorContext } from "./inspectorContext";
@@ -31,15 +29,6 @@ import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerRea
 
 const noop = () => undefined;
 
-/** The quarter a finalized declaration cites, and the months of it, which the
- * sealed movements fall in. */
-const SEALED_STORY_PERIOD: LedgerPeriod = {
-  year: SEALED_PERIOD.filing_year,
-  code: SEALED_PERIOD.code,
-};
-const SEALED_STORY_MONTHS = ["01", "02", "03"].map(
-  (month) => `${SEALED_PERIOD.filing_year}-${month}`,
-);
 const NOT_FOCUSED: InspectorFocus = { section: null, index: false, tick: 0 };
 
 type Args = {
@@ -65,12 +54,6 @@ function Inspector({
   const [panelMode, setPanelMode] = useState(mode);
   const [width, setWidth] = useState<number | null>(null);
   const [copied, setCopied] = useState<PropertySet | null>(null);
-  const { sealed, unread } = useSealedMovements(
-    port,
-    STORY_READER,
-    read.generation,
-    [...selection],
-  );
   const context: SectionInspectorContext | null = read.rows
     ? {
         visible: new Set(
@@ -104,8 +87,6 @@ function Inspector({
             generation={read.window.generation}
             stage={stage}
             onStage={onStage}
-            sealed={sealed}
-            unread={unread}
             selection={selection}
             onSelection={setSelection}
             context={context}
@@ -222,17 +203,6 @@ export const Transfer: Story = {
     selected: storyMovementIds(
       (m) => m.transaction.direction === "INTERNAL_TRANSFER",
       1,
-    ),
-  },
-};
-export const Sealed: Story = {
-  name: "A movement a filed declaration cites",
-  args: {
-    period: SEALED_STORY_PERIOD,
-    selected: storyMovementIds(
-      (m) => m.sealed && m.transaction.direction === "OUTGOING",
-      1,
-      SEALED_STORY_MONTHS,
     ),
   },
 };
@@ -458,18 +428,11 @@ export const SplitBusinessPartAdvised: StoryObj<SplitArgs> = {
 type ActionArgs = {
   request: (ids: string[]) => ActionRequest;
   ids: string[];
-  period?: LedgerPeriod;
 };
 
-function Action({ request, ids, period }: ActionArgs) {
+function Action({ request, ids }: ActionArgs) {
   const port = useLedgerPort();
-  const read = useLedgerRead(port, period);
-  const { sealed } = useSealedMovements(
-    port,
-    STORY_READER,
-    read.generation,
-    ids,
-  );
+  const read = useLedgerRead(port);
   const rows = new Map(
     (read.rows ?? []).map((row) => [row.transaction.transaction_id, row]),
   );
@@ -478,7 +441,6 @@ function Action({ request, ids, period }: ActionArgs) {
       port={port}
       request={request(ids)}
       rows={rows}
-      sealed={sealed}
       onStage={noop}
       onClose={noop}
       say={noop}
@@ -494,9 +456,8 @@ const action = (
       m.transaction.direction === "OUTGOING",
     2,
   ),
-  period?: LedgerPeriod,
 ): StoryObj<ActionArgs> => ({
-  args: { request, ids, period },
+  args: { request, ids },
   render: (args) => <Action {...args} />,
 });
 
@@ -513,18 +474,6 @@ export const ActionRemove: StoryObj<ActionArgs> = {
   ...action(
     (ids) => ({ kind: "remove", id: ids[0] ?? "" }),
     [...storyMovementIds((m) => m.transaction.invoice_id === null, 1)],
-  ),
-};
-export const ActionRemoveSealed: StoryObj<ActionArgs> = {
-  name: "Remove a movement a filed declaration cites",
-  ...action(
-    (ids) => ({ kind: "remove", id: ids[0] ?? "" }),
-    storyMovementIds(
-      (m) => m.sealed && m.transaction.direction === "OUTGOING",
-      1,
-      SEALED_STORY_MONTHS,
-    ),
-    SEALED_STORY_PERIOD,
   ),
 };
 export const ActionMerge: StoryObj<ActionArgs> = {

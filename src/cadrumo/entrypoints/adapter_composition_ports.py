@@ -127,26 +127,11 @@ def build_invoice_lifecycle_ports(
     operation: PinnedAuthorityOperation,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
 ) -> CatalogueLifecyclePorts:
-    """Bind the invoice lifecycle bundle with the profile's own tax identity.
-
-    The sealed-revision scan decodes every stored calculation revision, and an
-    M303 rectificativa decodes only against the taxpayer it was filed for, so the
-    identity is resolved from this profile's record the way the ledger bundle
-    resolves it. A profile with no usable tax identity is scanned without one.
-    """
+    """Bind the invoice lifecycle bundle for one profile."""
     from ..adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
-    from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-    from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
 
-    normalized_bucket_id = bucket_id.strip()
-    binding = bind_calculation_revision_persistence_from_profile(
-        bucket_id=normalized_bucket_id,
-        objects=secure_object_repository_for_bucket(normalized_bucket_id),
-        operation=operation,
-    )
     return build_catalogue_lifecycle_ports(
-        bucket_id=normalized_bucket_id,
-        taxpayer_tax_id=binding.taxpayer_tax_id,
+        bucket_id=bucket_id.strip(),
         mutation_writer=mutation_writer,
         operation=operation,
     )

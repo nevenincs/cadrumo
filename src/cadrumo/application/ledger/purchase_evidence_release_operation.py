@@ -41,7 +41,6 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .models import ManualLedgerTransactionResult
@@ -117,23 +116,17 @@ class LedgerPurchaseEvidenceReleaseRequest(BaseModel):
 
 
 class LedgerPurchaseEvidenceReleaseRefusal(BaseModel):
-    """Why the release was refused, what the person can do, and what blocks it."""
+    """Why the release was refused and what the person can do."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     cause: PurchaseEvidenceReleaseCause
     next_step: PurchaseEvidenceReleaseNextStep
-    finalized_revisions: Annotated[tuple[LedgerAttachmentStaleRevisionProjection, ...], Field(max_length=4096)] = ()
-    """The finalized calculations that cite the movement, for ``finalized_calculation_reference``."""
     invoice_ids: Annotated[tuple[_InvoiceId, ...], Field(max_length=256)] = ()
     """The canonical invoices the evidence was confirmed into, for ``evidence_confirmed_into_invoice``."""
 
     @model_validator(mode="after")
     def _facts_match_cause(self) -> LedgerPurchaseEvidenceReleaseRefusal:
-        if (self.cause is PurchaseEvidenceReleaseCause.FINALIZED_CALCULATION_REFERENCE) != bool(
-            self.finalized_revisions
-        ):
-            raise ValueError("only a finalized-calculation refusal names the citing revisions")
         if (self.cause is PurchaseEvidenceReleaseCause.EVIDENCE_CONFIRMED_INTO_INVOICE) != bool(self.invoice_ids):
             raise ValueError("only a confirmed-invoice refusal names the invoices")
         return self
@@ -307,9 +300,6 @@ async def _publish_refusal(
         refusal=LedgerPurchaseEvidenceReleaseRefusal(
             cause=refusal.cause,
             next_step=refusal.next_step,
-            finalized_revisions=tuple(
-                LedgerAttachmentStaleRevisionProjection.from_blocker(blocker) for blocker in refusal.blockers
-            ),
             invoice_ids=refusal.invoice_ids,
         ),
     )

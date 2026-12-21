@@ -508,7 +508,6 @@
 "application.invoices.lifecycle.errors.invoice_id_required": "An invoice id is required.",
 "application.invoices.lifecycle.errors.invoice_not_found": "Catalogue invoice not found: %{invoice_id}.",
 "application.invoices.lifecycle.errors.remove_linked_invoice": "Invoice %{invoice_id} cannot be removed while movements %{linked_transaction_ids} link it. Unlink each with `aeat app ledger unlink <movement> %{invoice_id}`, then remove the invoice.",
-"application.invoices.lifecycle.errors.sealed_invoice_refused": "Invoice %{invoice_id} was read by the Modelo %{modelo} of %{filing_year} %{period} (%{revision_state}, revision %{calculation_revision_id}), so this change is refused to keep those figures true. If it has not been filed, discard that work with `aeat app modelo work discard` and calculate again. If it has, issue a corrective invoice and file an amendment.",
 "application.invoices.linking.errors.linked_invoice_not_found": "Invoice %{invoice_id} was not found after applying the link update.",
 "application.invoices.linking.errors.transaction_not_found": "Transaction %{transaction_id} was not found in the transaction catalogue.",
 "application.invoices.wizard.errors.build_failed": "invoice wizard refused: %{detail}",
@@ -2811,5 +2810,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "27ba8798712f6fb89437ad87dc10b84a5048310e6a9ad534da8c56807c5d6ab9"
+"source_sha256": "872a39182a99869c9bfcd1ced8392636923aae56c4521b8a916ffd1153201fca"
 }

@@ -67,14 +67,10 @@ const labels: ChoiceLabels & { mixedShare: (share: string) => string } = {
   noAccount: "Sin cuenta",
   mixedShare: (share) => `Mixto ${share}`,
 };
-const rowSubject = (
-  row: LedgerTransactionReviewProjection,
-  sealed = false,
-): EditSubject => ({
+const rowSubject = (row: LedgerTransactionReviewProjection): EditSubject => ({
   kind: "row",
   row,
   changes: undefined,
-  sealed,
 });
 
 test("each column stages the field it shows, and a new movement the field it fills", () => {
@@ -241,9 +237,6 @@ test("a cell takes no edit where nothing could save it, with the reason", () => 
     kind: "not_active",
     lifecycle: "ARCHIVED",
   });
-  expect(lockReason("notes", rowSubject(movement(C), true))).toEqual({
-    kind: "sealed",
-  });
   expect(lockReason("eur", rowSubject(movement(C)))).toEqual({
     kind: "derived",
   });
@@ -257,7 +250,6 @@ test("a cell takes no edit where nothing could save it, with the reason", () => 
       kind: "row",
       row: movement(C),
       changes: { direction: { kind: "set", value: "INTERNAL_TRANSFER" } },
-      sealed: false,
     }),
   ).toEqual({ kind: "transfer" });
 });

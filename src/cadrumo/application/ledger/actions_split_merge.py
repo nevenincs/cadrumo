@@ -21,8 +21,6 @@ from ...core.hashing import sha256_hex
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.currency.service import eur_at_rate
-from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
-from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.renta.actividad_asset.claims import current_revisions
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
@@ -40,10 +38,8 @@ from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from .action_ports import LedgerActionPorts
 from .actions_common import (
-    blocking_modelo_references,
     build_ledger_bucket_event,
     normalise_timestamp,
-    raise_finalized_modelo_blocked,
     replace_transactions_and_events,
     require_actor,
     require_recordable_reason,
@@ -51,7 +47,6 @@ from .actions_common import (
     require_transaction,
     resolve_bucket_event_repository,
     resolve_row_writing_transaction_repository,
-    transaction_modelo_source_ids,
     withheld_figures_event_payload,
 )
 from .fx_value_consistency import require_consistent_fx_value
@@ -114,7 +109,6 @@ def split_transaction(
     Pre-conditions:
 
     - Parent must be in ACTIVE lifecycle state.
-    - Parent must not be referenced by a finalized modelo calculation.
     - Parent must not be the acquisition of an activity asset, except the one
       asset ``released_asset_id`` names, which its own form moves onto a part.
     - At least two children must be supplied.
@@ -162,8 +156,6 @@ def split_transaction(
         source_command=trimmed_source_command,
         reason=reason,
         now=now,
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
         activity_asset_history=ports.activity_asset_history,
         released_asset_id=released_asset_id,
         operation=ports.operation,
@@ -347,8 +339,6 @@ def _build_split_state(
     source_command: str,
     reason: str,
     now: datetime,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     activity_asset_history: ActivityAssetHistoryRepository | None,
     released_asset_id: str | None,
     operation: PinnedAuthorityOperation,
@@ -362,12 +352,6 @@ def _build_split_state(
     is defined once.
     """
     parent = resolve_active_split_parent(catalogue, bucket_id=bucket_id, transaction_id=transaction_id)
-    _reject_split_with_finalized_modelo_blockers(
-        parent=parent,
-        bucket_id=bucket_id,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
     _reject_split_of_asset_acquisition(
         parent=parent,
         activity_asset_history=activity_asset_history,
@@ -484,8 +468,6 @@ def split_transaction_with_classified_children(
         source_command=trimmed_source_command,
         reason=reason,
         now=now,
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
         activity_asset_history=ports.activity_asset_history,
         released_asset_id=released_asset_id,
         operation=ports.operation,
@@ -584,36 +566,6 @@ def resolve_active_split_parent(
     return parent
 
 
-def _reject_split_with_finalized_modelo_blockers(
-    *,
-    parent: Transaction,
-    bucket_id: str,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-) -> None:
-    """Refuse the split if any finalized modelo calculation references the parent.
-
-    The blocking-references probe walks the work-unit + calculation
-    catalogues for any verified-complete or filed revision whose
-    source-transaction set contains the parent (or any synthetic
-    successor). A non-empty blocker list maps directly to the
-    operator-facing "transaction frozen by filed modelo" error.
-    """
-    transaction_ids = transaction_modelo_source_ids(parent)
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=transaction_ids,
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
-    if blockers:
-        raise_finalized_modelo_blocked(
-            operation="ledger split",
-            transaction_ids=transaction_ids,
-            blockers=blockers,
-        )
-
-
 def _reject_split_of_asset_acquisition(
     *,
     parent: Transaction,
@@ -665,8 +617,8 @@ def require_splittable_child_count(
     Checked here rather than inside :func:`_build_split_state` even though the
     builder owns every other child-shape rule, because this one is answerable
     from the caller's own arguments. Deferring it would make an operator pay an
-    encrypted-storage load, and would let a missing-parent or finalized-revision
-    refusal answer first when the count is the thing they can actually fix.
+    encrypted-storage load, and would let a missing-parent refusal answer first
+    when the count is the thing they can actually fix.
 
     Raises:
         TransactionValidationError: When fewer than two children are supplied.
@@ -870,8 +822,6 @@ def merge_transactions(
     - The parent recorded in each child's lineage is in SPLIT state.
     - The cohort is complete - the children supplied must equal the
       parent's recorded sibling set (no partial re-merge).
-    - Neither the parent nor any child is referenced by a finalized
-      modelo calculation.
 
     Effect:
 
@@ -924,13 +874,6 @@ def merge_transactions(
         bucket_id=bucket_id,
         split_group_id=split_group_id,
         child_transaction_ids=child_transaction_ids,
-    )
-
-    _reject_merge_with_finalized_modelo_blockers(
-        bucket_id=bucket_id,
-        members=(parent, *children),
-        work_unit_repository=ports.work_unit_repository,
-        calculation_repository=ports.calculation_repository,
     )
 
     sorted_child_ids = tuple(sorted(child_transaction_ids))
@@ -1001,30 +944,6 @@ def merge_transactions(
         parent_transaction=parent_after,
         bucket_event_id=event.event_id,
     )
-
-
-def _reject_merge_with_finalized_modelo_blockers(
-    *,
-    bucket_id: str,
-    members: tuple[Transaction, ...],
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-) -> None:
-    blocking_pool: list[str] = []
-    for member in members:
-        blocking_pool.extend(transaction_modelo_source_ids(member))
-    blockers = blocking_modelo_references(
-        bucket_id=bucket_id,
-        transaction_ids=tuple(blocking_pool),
-        work_unit_repository=work_unit_repository,
-        calculation_repository=calculation_repository,
-    )
-    if blockers:
-        raise_finalized_modelo_blocked(
-            operation="ledger merge",
-            transaction_ids=tuple(blocking_pool),
-            blockers=blockers,
-        )
 
 
 def build_merged_transaction(

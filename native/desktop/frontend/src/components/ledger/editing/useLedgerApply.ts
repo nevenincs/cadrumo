@@ -37,22 +37,14 @@ import {
 } from "../../../shell/ledgerWindow";
 import { readLedgerKeyed } from "../useLedgerPages";
 import { useStrings, type Translate } from "../../../shell/strings";
-import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { Finding, WritePause } from "../WritePause";
 import { askedConflicts, type AskedConflict } from "./editingModel";
 import { actionText } from "./ReviewActions";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
-/** How far a read of the staged movements' locks has got. */
-export type LockProgress = { done: number; total: number };
-
 export type ReviewState =
   | { phase: "closed" }
-  | {
-      phase: "reading";
-      /** Once the rows are read, the locks being read. */
-      locks: LockProgress | null;
-    }
+  | { phase: "reading" }
   | { phase: "failed"; failure: LedgerReadFailure }
   | {
       phase: "ready";
@@ -64,13 +56,6 @@ export type ReviewState =
       /** The invoices staged links name, read for the review; null where
        * the catalogue could not be read. */
       invoices: CatalogueInvoiceSnapshot[] | null;
-      /** The staged movements a finalized declaration cites, as read. */
-      sealed: ReadonlySet<string>;
-      /** The staged movements whose sealed state could not be read: held
-       * back until a read answers for them. */
-      unread: ReadonlySet<string>;
-      /** While those are read again, how far it has got. */
-      locks: LockProgress | null;
     }
   | {
       phase: "applying";
@@ -280,7 +265,6 @@ export function useLedgerApply({
   afterApply,
   rebase,
   pause,
-  sealedOf,
   locale,
 }: {
   port: LedgerPort;
@@ -301,11 +285,6 @@ export function useLedgerApply({
   ) => void;
   /** The page's one write pause. */
   pause: WritePause;
-  /** Which of `ids` a finalized declaration cites, read where not known. */
-  sealedOf: (
-    ids: readonly string[],
-    progress?: SealedProgress,
-  ) => Promise<SealedRead>;
   locale: string;
 }) {
   const t = useStrings();
@@ -318,7 +297,7 @@ export function useLedgerApply({
   const open = useCallback(async () => {
     asked.current += 1;
     const mine = asked.current;
-    setState({ phase: "reading", locks: null });
+    setState({ phase: "reading" });
     const staged = latest.current;
     const before = read();
     const answer = await readStaged(port, period, staged, before);
@@ -332,56 +311,14 @@ export function useLedgerApply({
       staged,
     );
     const invoices = await readInvoices(port, staged);
-    const { sealed, unread } = await sealedOf(
-      [...stagedMovements(staged)],
-      (done, total) => {
-        if (asked.current !== mine) return;
-        setState((current) =>
-          current.phase === "reading"
-            ? { ...current, locks: { done, total } }
-            : current,
-        );
-      },
-    );
     if (asked.current !== mine) return;
     setState({
       phase: "ready",
       rows: answer.rows,
       conflicts,
       invoices,
-      sealed,
-      unread,
-      locks: null,
     });
-  }, [port, period, read, sealedOf]);
-
-  /** Reads again the sealed state the review could not read. */
-  const rereadSealed = useCallback(async () => {
-    if (state.phase !== "ready" || state.unread.size === 0 || state.locks)
-      return;
-    const mine = asked.current;
-    const showing = (locks: LockProgress) =>
-      setState((current) =>
-        current.phase === "ready" && asked.current === mine
-          ? { ...current, locks }
-          : current,
-      );
-    showing({ done: 0, total: state.unread.size });
-    const found = await sealedOf([...state.unread], (done, total) =>
-      showing({ done, total }),
-    );
-    if (asked.current !== mine) return;
-    setState((current) =>
-      current.phase === "ready"
-        ? {
-            ...current,
-            sealed: new Set([...current.sealed, ...found.sealed]),
-            unread: found.unread,
-            locks: null,
-          }
-        : current,
-    );
-  }, [state, sealedOf]);
+  }, [port, period, read]);
 
   /** Reads the catalogue again where the review could not read it. */
   const rereadInvoices = useCallback(async () => {
@@ -580,6 +517,5 @@ export function useLedgerApply({
     apply,
     paused,
     rereadInvoices,
-    rereadSealed,
   };
 }

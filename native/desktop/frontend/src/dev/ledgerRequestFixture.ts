@@ -43,8 +43,6 @@ export const OWN_ACCOUNT_SECRETS = [
   "bank_city",
   "bank_country_code",
 ];
-export const SEALED_MESSAGE =
-  "A finalized Modelo 303 revision for 2026 1T cites this movement; correct it through an amendment.";
 
 /** A rejected call, shaped as the host rejects one: its code, operation and
  * reason are the error's own fields, as `ledgerFailure` reads them. */

@@ -15,8 +15,6 @@ import pytest
 
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-from ....adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
-from ....adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.attachment import AttachmentStore
 from ....adapters.persistence.storage.sql.secure_object_records import SecureObjectDeletion
@@ -101,11 +99,6 @@ def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
             attachment_store=AttachmentStore(bucket_id=profile.bucket_id, objects=profile.repository),
             usage_ratio_profile=UsageRatioProfile(),
             usage_ratio_profile_loader=lambda **_kwargs: UsageRatioProfile(),
-            work_unit_repository=WorkUnitCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository),
-            calculation_repository=CalculationRevisionCatalogueRepository(
-                bucket_id=profile.bucket_id,
-                objects=profile.repository,
-            ),
             purchase_invoice_evidence_records=(),
         )
         add_command = _manual_command(profile.bucket_id, "worker add")

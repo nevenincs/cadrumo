@@ -2062,8 +2062,6 @@ desktop:
         exclude_and_classification: 'Exclosos i classificats alhora: {count}'
         gone: 'Eliminats o moguts des que els vas llegir: {count}'
         not_active: 'No actius, i només canvien els actius: {count}'
-        sealed: 'Bloquejats per una declaració finalitzada: {count}'
-        sealed_unread: 'Sense saber si estan bloquejats: {count}'
         suggestion_and_edits: 'Aprovació del model i edicions alhora: {count}'
         suggestion_and_rules: 'Aprovació del model i una aplicació de regles que els
           inclou: {count}'
@@ -2071,7 +2069,6 @@ desktop:
           {count}'
         too_large: 'Massa grans per enviar: {count}'
       blocker_fields: 'Camps: {fields}'
-      checking_locks: Comprovant quins moviments estan bloquejats · {done} de {total}
       close: Fet
       conflict_choice: Què conservar
       conflicts_description: Una altra finestra va desar aquests moviments després
@@ -2529,7 +2526,6 @@ desktop:
       cause:
         invalid: el llibre no accepta aquest valor
         not_active: només es pot canviar un moviment actiu
-        sealed: el cita una declaració presentada
       count:
         applied: 'Per canviar: {count}'
         conflict: 'Canviats des que els vas veure: {count}'
@@ -3137,7 +3133,6 @@ desktop:
         income: Un ingrés no porta categoria de despesa
         needs_direction: Tria primer el sentit
         not_active: 'No actiu: {state}. Només canvien els moviments actius.'
-        sealed: 'Bloquejat: l''usa una declaració finalitzada'
         transfer: Els traspassos no porten dades fiscals
       new_identity: Nova referència en desar
       no_match: Cap coincidència
@@ -3427,8 +3422,6 @@ desktop:
       rebuild: Reconstrueix els enllaços
       rebuilt: 'Reconstruït. Enllaços actualitzats: {links}.'
       reset: Zona de perill · reinicia el llibre
-      reset_blocked: El reinici està bloquejat
-      reset_blocker: Model {modelo} · {period} {year} · {state} cita moviments
       reset_confirm: 'Reinicia i treu · moviments: {movements}'
       reset_reason: Motiu
       reset_reason_hint: Queda al registre d'auditoria · fins a {limit} caràcters
@@ -3774,8 +3767,6 @@ desktop:
           cause:
             evidence_confirmed_into_invoice: Aquest document es va confirmar en una
               factura que aquest moviment no té vinculada.
-            finalized_calculation_reference: Una declaració finalitzada fa servir
-              aquest moviment.
             no_linked_purchase_evidence: Aquest moviment no té cap justificant de
               compra vinculat, o en té un altre.
             reference_has_no_stored_document: L'enllaç apunta a una factura, no a
@@ -3791,7 +3782,6 @@ desktop:
             detach_instead: Desvincula'l en lloc d'això.
             link_movement_to_invoice: Vincula el moviment a aquesta factura, o conserva
               el document al moviment.
-            reopen_finalized_calculation: Reobre primer la declaració que el fa servir.
             reopen_transaction: Torna a obrir el moviment i torna-ho a provar.
             restore_transaction: Restaura primer el moviment.
         search: Cerca documents
@@ -3884,13 +3874,10 @@ desktop:
         transfer: Les transferències entre els teus comptes no tenen factura.
         unlink: Treu el vincle
         unlink_cause:
-          finalized_calculation_reference: Una declaració finalitzada fa servir aquest
-            moviment i el seu vincle.
           invoice_changed: Els vincles de la factura han canviat des que l'has oberta.
           link_not_found: El moviment i la factura ja no estan vinculats.
           transaction_changed: El moviment ha canviat des que l'has obert.
         unlink_next_step:
-          reopen_finalized_calculation: Reobre primer la declaració que el fa servir.
           reopen_invoice: Torna a obrir la factura i torna-ho a provar.
           reopen_transaction: Torna a obrir el moviment i torna-ho a provar.
         unlink_pending: El vincle amb {invoice} es treu en desar
@@ -3988,18 +3975,15 @@ desktop:
         currency: Escriu tres lletres, com EUR.
       remove:
         attachments: 'Adjunts que s''eliminen amb ell: {count}'
-        blocked: 'El fa servir una declaració finalitzada, així que no es pot eliminar:'
         checking: Comprovant què implica eliminar-lo
         description: El llibre ha comprovat què arrossegaria. No s'elimina res fins
           que desis.
         evidence: 'Factures de compra que s''eliminen amb ell: {count}'
         stage: Elimina
-        stale: 'Esborranys que queden desfasats: {declarations}'
         title: Elimina aquest moviment
         unchecked: El llibre no ha pogut comprovar l'eliminació
       resize: Canvia l'amplada de l'inspector
       revert: Desfés
-      sealed: Usat a {declarations}. Només lectura.
       section:
         classify: Classifica
         details: Detalls
@@ -4039,8 +4023,6 @@ desktop:
       skip:
         not_active: no actius
         personal: Personals
-        sealed: bloquejats
-        sealed_unread: sense saber si estan bloquejats
         transfer: transferències
       source_jurisdiction: Jurisdicció d'origen
       split:
@@ -10497,10 +10479,6 @@ operation:
         trial:
           description: Prova una regla sense desar en alguns moviments.
           name: Provar una regla de classificació
-      sealed:
-        read:
-          description: Mostra els moviments que has demanat.
-          name: Llegir moviments
       search:
         description: Cerca paraules o imports als teus registres.
         name: Cercar als teus registres
@@ -14767,7 +14745,6 @@ tui:
         source_jurisdiction_required_irnr: Com a contribuent no resident, indica la
           jurisdicció d'origen d'aquest apunt.
         title: Afegeix un apunt
-      blocker: El Modelo {modelo} {period} {year} ({state}) cita aquest apunt.
       browse:
         account: Compte propi (acc-01)
         action:
@@ -14822,7 +14799,6 @@ tui:
         reading: Llegint la pàgina…
         reason_line: 'Motiu: {reason}'
         refused: 'El llibre ha rebutjat aquest canvi:'
-        remove_blocked: 'No es pot eliminar {entry}: el cita una declaració finalitzada.'
         remove_cascade: 'Justificants eliminats amb ell: {evidence}. Adjunts eliminats
           amb ell: {attachments}.'
         remove_confirm: Elimina l'apunt
@@ -14919,8 +14895,6 @@ tui:
         required: Tria un exercici i un període.
       reset:
         again: Torna a començar
-        blocked: 'No es pot restablir el llibre: hi ha declaracions finalitzades que
-          citen els seus apunts.'
         cancelled: Restabliment cancel·lat. No s'ha escrit res.
         cannot_reset: Aquest llibre no es pot restablir mentre hi hagi declaracions
           que el citin.
@@ -14953,7 +14927,6 @@ tui:
         lifecycle_state: Ordena per estat
         modified_at: Ordena per darrer canvi
         value_date: Ordena per data valor
-      stale_drafts: 'Esborranys de declaració que caldria recalcular: {count}'
       tool:
         add: Afegeix un apunt
         browse: Explora els apunts
@@ -15131,9 +15104,6 @@ tui:
           attached: Adjuntat. L'apunt té ara {count} adjunts.
           attachment: Adjunt {attachment}
           detached: Desvinculat. L'apunt té ara {count} adjunts.
-          revision: Modelo {modelo} {period} {year} ({state})
-          stale: '{count} revisions finalitzades de Modelo es van calcular abans d''aquest
-            canvi i no l''inclouen:'
           unchanged: 'No ha canviat res: l''apunt ja tenia exactament aquests adjunts.'
         pending_empty: Cap adjunt desat no està esperant a vincular-se.
         pending_hint: Tria un adjunt pendent per afegir-lo als identificadors que

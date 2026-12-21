@@ -7,8 +7,9 @@ change: equal figures can be written differently (``500`` for ``500.00``), the
 revision's fingerprint hashes the written form, and a confirmation that stored
 the restated form would make the sealed revision read as stale. So the stored
 row is kept exactly and only who decided, and the stamp of the confirmation,
-are replaced. A write that does change a value of such a row is refused as it
-always was, by single and by bulk classification alike.
+are replaced. A write that does change a value of such a row is taken, by
+single and by bulk classification alike, and the revision's own comparison then
+reads the row as changed.
 
 Linking purchase-invoice evidence is not a document beside the row: a
 calculation takes the row's figures from the invoice. Whoever links it is
@@ -47,7 +48,6 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot
 from cadrumo.domain.transactions.classification_origin import ClassificationOrigin
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
-from cadrumo.domain.transactions.errors import TransactionValidationError
 from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -238,35 +238,29 @@ def test_a_bulk_confirmation_of_a_sealed_row_is_admitted_as_a_single_one_is(ledg
     ],
     ids=["class", "category", "one-fact-among-restated-figures", "figures"],
 )
-def test_a_write_that_changes_a_value_of_a_sealed_row_is_refused_and_stores_nothing(
+def test_a_write_that_changes_a_value_of_a_sealed_row_is_taken_and_the_revision_reads_it_as_changed(
     ledger: Ledger, change: dict[str, object]
 ) -> None:
     row, snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
     before = ledger.stored(operation=pinned_operation_for_tests())
 
-    with pytest.raises(TransactionValidationError) as refused:
-        _confirm(ledger, row, change)
+    _confirm(ledger, row, change)
 
-    # The refusal names the finalized revision that cites the row.
-    assert "calculation_revision_id" in (refused.value.context or {})
-    assert ledger.stored(operation=pinned_operation_for_tests()) == before
-    assert (
-        evaluate_ledger_filing_staleness(
-            snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
-        ).is_stale
-        is False
-    )
+    assert ledger.stored(operation=pinned_operation_for_tests()) != before
+    assert evaluate_ledger_filing_staleness(
+        snapshot, every_transaction(ledger.transactions, operation=pinned_operation_for_tests())
+    ).is_stale
 
 
-def test_a_bulk_row_that_changes_a_value_of_a_sealed_row_is_refused_as_a_single_write_is(ledger: Ledger) -> None:
+def test_a_bulk_row_that_changes_a_value_of_a_sealed_row_is_taken_as_a_single_write_is(ledger: Ledger) -> None:
     row, _snapshot = _sealed_row_automation_classified(ledger, operation=pinned_operation_for_tests())
     before = ledger.stored(operation=pinned_operation_for_tests())
 
     result = _bulk(ledger, row, BusinessClassification.PERSONAL)
 
-    assert (result.applied, result.skipped) == (0, 0)
-    assert len(result.failures) == 1
-    assert ledger.stored(operation=pinned_operation_for_tests()) == before
+    assert (result.applied, result.skipped) == (1, 0)
+    assert not result.failures
+    assert ledger.stored(operation=pinned_operation_for_tests()) != before
 
 
 def test_a_person_restating_their_own_sealed_row_in_canonical_text_writes_nothing(ledger: Ledger) -> None:

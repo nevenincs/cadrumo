@@ -60,7 +60,6 @@ from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import build_manual_ledger_result, resolve_invoice_repository
-from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from .export_link_operation_ports import resolve_export_link_access
 from .id_resolution import resolve_stored_transaction_id
 from .invoice_unlink import (
@@ -128,20 +127,12 @@ class LedgerUnlinkRequest(BaseModel):
 
 
 class LedgerUnlinkRefusal(BaseModel):
-    """Why the unlink was refused, what the person can do, and what blocks it."""
+    """Why the unlink was refused and what the person can do."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     cause: InvoiceUnlinkCause
     next_step: InvoiceUnlinkNextStep
-    finalized_revisions: Annotated[tuple[LedgerAttachmentStaleRevisionProjection, ...], Field(max_length=4096)] = ()
-    """The finalized calculations that cite the movement, for ``finalized_calculation_reference``."""
-
-    @model_validator(mode="after")
-    def _facts_match_cause(self) -> LedgerUnlinkRefusal:
-        if (self.cause is InvoiceUnlinkCause.FINALIZED_CALCULATION_REFERENCE) != bool(self.finalized_revisions):
-            raise ValueError("only a finalized-calculation refusal names the citing revisions")
-        return self
 
 
 class LedgerUnlinkResult(BaseModel):
@@ -336,9 +327,6 @@ async def _publish_refusal(
         refusal=LedgerUnlinkRefusal(
             cause=refusal.cause,
             next_step=refusal.next_step,
-            finalized_revisions=tuple(
-                LedgerAttachmentStaleRevisionProjection.from_blocker(blocker) for blocker in refusal.blockers
-            ),
         ),
     )
     execution_result = LedgerUnlinkExecutionResult(result=result)

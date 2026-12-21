@@ -161,8 +161,6 @@ export type MovementEditingInput = {
   byId: ReadonlyMap<string, LedgerTransactionReviewProjection>;
   stage: StageState;
   onStage: (event: StageEvent) => void;
-  /** Movements a finalized declaration cites, where the page knows them. */
-  sealed: ReadonlySet<string>;
   /** The drawn rows' keys, new movements first, and the drawn columns. */
   drawnRows: readonly string[];
   drawnColumns: readonly ColumnId[];
@@ -195,7 +193,6 @@ export function useMovementEditing(input: MovementEditingInput) {
     byId,
     stage,
     onStage,
-    sealed,
     drawnRows,
     drawnColumns,
     withYear,
@@ -230,16 +227,9 @@ export function useMovementEditing(input: MovementEditingInput) {
       const draft = drafts.get(key);
       if (draft) return { kind: "draft", draft };
       const row = byId.get(key);
-      return row
-        ? {
-            kind: "row",
-            row,
-            changes: content.rows[key],
-            sealed: sealed.has(key),
-          }
-        : undefined;
+      return row ? { kind: "row", row, changes: content.rows[key] } : undefined;
     },
-    [drafts, byId, content.rows, sealed],
+    [drafts, byId, content.rows],
   );
 
   // ---- Marks -----------------------------------------------------------------

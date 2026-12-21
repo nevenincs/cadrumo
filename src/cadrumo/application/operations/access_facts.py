@@ -105,8 +105,6 @@ _LOCAL_READS: Final = (
     "ledger.track",
     # A preview runs the batch plan against the stored rows and commits nothing.
     "ledger.update.batch.preview",
-    # Which movements a finalized declaration seals, read once for a selection.
-    "ledger.sealed.read",
     # Ranks the profile's movements, invoices and documents for one query; keeps no index.
     "ledger.search",
     "ledger.view",

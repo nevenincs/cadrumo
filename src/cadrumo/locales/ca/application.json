@@ -508,7 +508,6 @@
 "application.invoices.lifecycle.errors.invoice_id_required": "Cal un identificador de factura.",
 "application.invoices.lifecycle.errors.invoice_not_found": "Factura del catàleg no trobada: %{invoice_id}.",
 "application.invoices.lifecycle.errors.remove_linked_invoice": "No es pot eliminar la factura %{invoice_id} mentre continuï vinculada als moviments %{linked_transaction_ids}. Desvincula'n cadascun amb `aeat app ledger unlink <moviment> %{invoice_id}` i elimina després la factura.",
-"application.invoices.lifecycle.errors.sealed_invoice_refused": "La factura %{invoice_id} la va llegir el Model %{modelo} de %{filing_year} %{period} (%{revision_state}, revisió %{calculation_revision_id}), així que es rebutja aquest canvi perquè aquestes xifres continuïn sent certes. Si no s'ha presentat, descarta aquest treball amb `aeat app modelo work discard` i torna a calcular. Si s'ha presentat, emet una factura rectificativa i presenta una complementària o substitutiva.",
 "application.invoices.linking.errors.linked_invoice_not_found": "No s'ha trobat la factura %{invoice_id} després d'aplicar l'enllaç.",
 "application.invoices.linking.errors.transaction_not_found": "No s'ha trobat la transacció %{transaction_id} al catàleg de transaccions.",
 "application.invoices.wizard.errors.build_failed": "l'assistent de factures ha rebutjat: %{detail}",
@@ -2811,5 +2810,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "40c6714910e25a0013fadd4883a2cdafd0ff4d51254298051642af176db0fab2"
+"source_sha256": "0dcf82d93459c39246ebc9c51d77d231c2bbe0589b081247245de72e8ed8d634"
 }

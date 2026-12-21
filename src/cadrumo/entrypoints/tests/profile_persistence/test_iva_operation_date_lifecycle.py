@@ -43,7 +43,6 @@ from ....application.modelo.export_contracts import ModeloExportCommand
 from ....application.modelo.filing_actions import file_modelo_revision
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from ....core.casilla_id import CasillaId, validated_casilla_id
-from ....core.errors.hierarchy import CadrumoError
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.deadlines.models import M303RegimeComposition, M303TaxTerritory, ModeloIVAProfile
@@ -497,34 +496,31 @@ def _sealed_with_invoice(
     return revision, invoice, report
 
 
-def _refused_edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: PinnedAuthorityOperation) -> None:
-    with pytest.raises(CadrumoError) as refused:
-        update_catalogue_invoice(
-            bucket_id=BUCKET_ID,
-            invoice_id=invoice.invoice_id,
-            patch=patch,
-            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
-            occurred_at=_AT,
-            authority=operation,
-        )
-    assert "sealed_invoice_refused" in str(refused.value.translated_message)
+def _edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: PinnedAuthorityOperation) -> Invoice:
+    return update_catalogue_invoice(
+        bucket_id=BUCKET_ID,
+        invoice_id=invoice.invoice_id,
+        patch=patch,
+        ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
+        occurred_at=_AT,
+        authority=operation,
+    ).invoice
 
 
-def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(
+def test_a_verified_revision_leaves_the_invoice_editable_and_exports_its_figures(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation, operation=operation)
         first = _export(revision.calculation_revision_id, tmp_path / "before.txt")
 
-        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
+        edited = _edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
 
-        stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository).load(operation=operation)
-        assert stored.get(invoice.invoice_id) == invoice
+        assert edited.operation_date == date(2026, 4, 2)
         assert _export(revision.calculation_revision_id, tmp_path / "after.txt") == first
 
 
-def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
+def test_a_filed_revision_keeps_its_history_through_an_invoice_edit_and_removal(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
@@ -536,14 +532,14 @@ def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
         assert filed is not None
         assert filed.state is CalculationRevisionState.PRESENTADO
 
-        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
-        with pytest.raises(CadrumoError) as removal:
-            remove_catalogue_invoice(
-                bucket_id=BUCKET_ID,
-                invoice_id=invoice.invoice_id,
-                ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
-            )
-        assert "sealed_invoice_refused" in str(removal.value.translated_message)
+        edited = _edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
+        remove_catalogue_invoice(
+            bucket_id=BUCKET_ID,
+            invoice_id=edited.invoice_id,
+            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
+        )
+        stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).load(operation=operation)
+        assert stored.get(edited.invoice_id) is None
         assert repository.load(operation=operation).get(revision.calculation_revision_id) == filed
 
 

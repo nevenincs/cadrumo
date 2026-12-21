@@ -625,16 +625,6 @@ export function stagedMovements(content: StagedContent): Set<string> {
   return ids;
 }
 
-/** Selected and staged stored movements whose filing participation can be read. */
-export function movementsToTrack(
-  content: StagedContent,
-  selection: ReadonlySet<string>,
-): string[] {
-  return [...new Set([...selection, ...stagedMovements(content)])].filter(
-    isTransactionPrefix,
-  );
-}
-
 /** Follow the identity returned for a selected movement, preserving other selections. */
 export function rekeyMovementSelection(
   selection: ReadonlySet<string>,
