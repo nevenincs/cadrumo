@@ -72,6 +72,7 @@ from ...domain.modelos.calculation_revision import (
 from ...domain.modelos.calculation_revision_aggregate import (
     CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY,
     CalculationRevisionAggregateContext,
+    m303_rectificativa_snapshots,
 )
 from ...domain.modelos.calculation_revision_amendment import (
     CalculationRevisionAmendmentIdentity,
@@ -477,15 +478,7 @@ def _amendment_aggregate_context(
         justificantes=justificantes,
         # The upsert revalidates every stored rectificativa, not only this
         # period's, so each Modelo 303 work unit needs its own snapshot.
-        registry_snapshots={
-            unit.work_unit_id: operation.snapshot(
-                Modelo("303").value,
-                filing_year=unit.filing_year,
-                period=unit.period.registry_token,
-            )
-            for unit in work_units.values()
-            if unit.modelo == form_for_role("iva.periodic", authority=operation)
-        },
+        registry_snapshots=m303_rectificativa_snapshots(work_units, operation=operation),
         expected_taxpayer_tax_id=taxpayer_tax_id,
     )
 

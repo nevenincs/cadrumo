@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "La factura no indica cap import retingut.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "El proveïdor no és resident a Espanya; les retencions sobre pagaments a no residents es declaren a l'Impost sobre la Renda de no Residents.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "Amb aquest tractament d'IVA i aquest tipus de factura, la retenció no és una obligació teva com a pagador que reté (retenidor); la retenció d'una factura emesa per tu és un crèdit al teu favor.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "Has indicat una data d'exigibilitat sense l'identificador del fet que la determina; afegeix l'identificador o treu la data.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "Has indicat un identificador d'exigibilitat sense la seva data; afegeix la data o treu l'identificador.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "L'any de meritació de les dades de l'immoble del Model 180 no coincideix amb l'any de la retenció.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Només l'arrendament urbà porta dades de l'immoble del Model 180; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "Un arrendament urbà necessita les dades de l'immoble que declara el resum anual del Model 180.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Només els rendiments del treball, d'activitats professionals i els premis porten dades del perceptor del Model 190; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "Els rendiments del treball, d'activitats professionals i els premis necessiten les dades del perceptor que declara el resum anual del Model 190.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Només els rendiments del capital mobiliari porten dades de pagament pendent del Model 193; treu-les per a aquest tipus de renda.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "Has indicat una data de pagament sense l'identificador del pagament; afegeix l'identificador o treu la data.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "Has indicat un identificador de pagament sense la data del pagament; afegeix la data o treu l'identificador.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "source_jurisdiction %{source_jurisdiction} queda fora de l'àmbit de font que declara la revisió seleccionada del Model 210; l'art. 13 del TRLIRNR només admet rendes obtingudes en territori espanyol.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "L'operació entrant de font espanyola no té una classificació explícita de renda del Model 210; la projecció de l'IRNR mai no infereix un codi oficial de tipus de renda a partir de irpf_category.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "source_jurisdiction no està resolta (`None`) en una candidata entrant del Model 210; l'art. 13 del TRLIRNR només admet rendes de font espanyola en aquesta projecció de l'IRNR.",
@@ -5611,6 +5621,7 @@
 "mcp.notice.field_required": "aquest camp és obligatori",
 "mcp.notice.field_unknown": "la sol·licitud no té aquest camp",
 "mcp.notice.formulas_detail": "Les files són resums sense l'expressió: llegeix-la amb ``query=casilla``, ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``",
+"mcp.notice.idempotency_key_spent": "Aquesta idempotency_key ja s'ha utilitzat en l'operació {operation_id}, així que ara no s'ha executat res: el resultat és el registre d'aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per executar-la de nou, envia una idempotency_key nova.",
 "mcp.notice.key_profile_note": "Omet-lo: la clau d'aquesta sessió pertany a un sol perfil, que ja està emplenat.",
 "mcp.notice.keychain_remedy": "Aquest servidor s'executa en un inici de sessió de Windows sense credencials, així que no pot usar el magatzem protegit de credencials i no es pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la sessió a l'escriptori i que executi Cadrumo i aquest agent des d'aquest inici de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.modelo_not_in_support": "el model %{modelo} no és a la matriu de capacitats",
@@ -10935,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5d47e604d16e3de9dd039af38f9db97932ea739f60c0ed87536c22fe8384ce40"
+"source_sha256": "66b8998cc33b9893aeac7d4d3a64c2ff11f851d024449f592d31ff87179872c6"
 }

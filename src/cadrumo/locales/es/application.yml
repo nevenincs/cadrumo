@@ -41,16 +41,9 @@ application:
       window_empty: 'No hay ninguna retención que declarar en el Modelo %{modelo}
         de %{period}: no consta ningún pago del periodo que la lleve. Registra la
         factura recibida y su pago. No se ha guardado nada.'
-      window_empty_lease: 'No hay ninguna retención que declarar en el Modelo %{modelo}
-        de %{period}: no consta ningún pago de alquiler del periodo que la lleve.
-        Si pagaste el alquiler de un local con retención, registra la factura recibida
-        y su pago. Si no pagaste ninguno, añade %{answer} a «%{question}» en tu perfil.
-        No se ha guardado nada.'
-      window_empty_work: 'No hay ninguna retención que declarar en el Modelo %{modelo}
-        de %{period}: no consta ningún pago del periodo que la lleve. Si pagaste a
-        profesionales o a trabajadores con retención, registra la factura recibida
-        y su pago. Si no pagaste nada sujeto a retención, añade %{answer} a «%{question}»
-        en tu perfil. No se ha guardado nada.'
+      window_unplaced: 'No se puede calcular el Modelo %{modelo} de %{period}: sus
+        únicas retenciones están en registros que no indican a qué casilla van. %{findings}
+        Corrígelos y vuelve a calcular. No se ha guardado nada.'
   auth:
     acquisition_lock:
       errors:
@@ -1249,9 +1242,11 @@ application:
       local_calculation_refund_undecided: El Modelo 303 anterior está calculado pero
         no presentado, y en ese periodo puedes pedir la devolución en lugar de compensar
         (art. 115 LIVA). Registra en el Saldo de IVA lo que declaró esa autoliquidación.
-      local_evidence_unreadable: Existe un registro anterior del Modelo 303, pero
+      local_evidence_unreadable: 'Existe un registro anterior del Modelo 303, pero
         no puede leerse como prueba de compensación anterior y no hay ninguna observación
-        disponible de la cartera de la AEAT.
+        disponible de la cartera de la AEAT. Para seguir, indica el saldo inicial
+        de IVA a compensar del periodo anterior: el que quedó sin compensar en tu
+        última declaración del modelo 303, o cero si no quedó ninguno.'
       local_recurrence_requires_override: La cartera de la AEAT no está disponible;
         la recurrencia local requiere una anulación expresa del contribuyente antes
         de generar el resultado automático.
@@ -1259,7 +1254,10 @@ application:
         a trasladar de cero.
       no_usable_authority: 'No hay saldo a compensar de periodos anteriores del modelo
         303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una
-        declaración anterior, ni un saldo inicial que hayas registrado.'
+        declaración anterior, ni un saldo inicial que hayas registrado. Para seguir,
+        indica el saldo inicial de IVA a compensar del periodo anterior: el que quedó
+        sin compensar en tu última declaración del modelo 303, o cero si no quedó
+        ninguno.'
       stale_wallet_local_recurrence_requires_override: La observación de la cartera
         de la AEAT está desactualizada; la recurrencia local requiere una anulación
         expresa del contribuyente antes de generar el resultado automático.
@@ -2490,6 +2488,15 @@ application:
         what_to_do: 'No presentes esta declaración: no corresponde cuando no se ha
           pagado nada sujeto a retención. Si pagaste algo, quita el periodo de tu
           perfil, registra la factura y su pago, y vuelve a calcular.'
+      withholding_period_unstated_empty:
+        what: No consta ninguna retención en este periodo y tu perfil no indica que
+          no pagaras nada sujeto a retención, así que las cifras son cero. La declaración
+          queda calculada, pero no puede comprobarse, exportarse ni registrarse como
+          presentada hasta que lo indiques.
+        what_to_do: 'Si en el periodo no pagaste nada sujeto a retención, añade el
+          periodo a esa pregunta de tu perfil: entonces no se presenta declaración.
+          Si pagaste algo, registra la factura recibida y su pago. Después, vuelve
+          a calcular.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: no se ha podido calcular su dotación, así que
         no se incluye.'
@@ -2881,6 +2888,8 @@ application:
         Ceuta y Melilla para su fecha. Comprueba la base y la retención de la factura.
       withholding_period_attested_empty: 'Modelo {modelo}, del {start} al {end}: tu
         perfil indica que no hubo pagos sujetos a retención.'
+      withholding_period_unstated_empty: 'Modelo {modelo}, del {start} al {end}: no
+        consta ninguna retención y «{field}» de tu perfil no incluye este periodo.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: apellidos y nombre

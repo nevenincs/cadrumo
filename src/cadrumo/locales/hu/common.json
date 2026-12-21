@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "A számlán nem szerepel levont összeg.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "A szállító nem spanyol illetőségű; a nem belföldi illetőségűeknek teljesített kifizetések levonását a nem belföldi illetőségűek jövedelemadójában kell bevallani.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "Ennél az áfakezelésnél és számlatípusnál a levonás nem olyan tartozás, amellyel neked, a levonást végző kifizetőnek kellene tartoznod; az általad kiállított számlán szereplő levonás a javadra szóló jóváírás.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "Esedékességi dátumot adtál meg az esedékességet megalapozó esemény azonosítója nélkül; add meg az azonosítót, vagy töröld a dátumot.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "Esedékességi azonosítót adtál meg a dátuma nélkül; add meg a dátumot, vagy töröld az azonosítót.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "A Modelo 180 ingatlanadatainak elszámolási éve eltér a levonás évétől.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Csak a városi ingatlan bérbeadása tartalmaz Modelo 180 ingatlanadatokat; ennél a jövedelemtípusnál töröld őket.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "A városi ingatlan bérbeadásához meg kell adnod az ingatlan adatait, amelyeket a Modelo 180 éves összesítő bevall.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Csak a munkaviszonyból, szakmai tevékenységből származó jövedelem és a nyeremények tartalmaznak Modelo 190 kedvezményezetti adatokat; ennél a jövedelemtípusnál töröld őket.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "A munkaviszonyból, szakmai tevékenységből származó jövedelemhez és a nyereményekhez meg kell adnod a kedvezményezett adatait, amelyeket a Modelo 190 éves összesítő bevall.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Csak az ingó tőkéből származó jövedelem tartalmaz Modelo 193 függő kifizetési adatokat; ennél a jövedelemtípusnál töröld őket.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "Kifizetési dátumot adtál meg a kifizetés azonosítója nélkül; add meg az azonosítót, vagy töröld a dátumot.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "Kifizetési azonosítót adtál meg a kifizetés dátuma nélkül; add meg a dátumot, vagy töröld az azonosítót.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "A(z) %{source_jurisdiction} source_jurisdiction kívül esik a kiválasztott Modelo 210 változat által meghatározott forrás-hatókörön; a TRLIRNR 13. cikke csak spanyolországi forrású jövedelmet enged.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "A spanyol forrású bejövő tranzakcióhoz nincs kifejezett M210-es jövedelem-besorolás; az IRNR-projekció soha nem következtet hivatalos tipo-renta kódra az irpf_category mezőből.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "Az M210-es jelölt bejövő tétel source_jurisdiction értéke nincs feloldva (`None`); a TRLIRNR 13. cikke csak a spanyol forrású jövedelmet engedi ebbe az IRNR-projekcióba.",
@@ -5611,6 +5621,7 @@
 "mcp.notice.field_required": "ez a mező kötelező",
 "mcp.notice.field_unknown": "a kérésnek nincs ilyen mezője",
 "mcp.notice.formulas_detail": "A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``, ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period`` értékekkel olvasd",
+"mcp.notice.idempotency_key_spent": "Ezt az idempotency_key-t már felhasználták a(z) {operation_id} műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
 "mcp.notice.key_profile_note": "Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz tartozik, amely ki van töltve.",
 "mcp.notice.keychain_remedy": "Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen be az asztalon, és onnan, az asztali bejelentkezésből futtassa a Cadrumót és ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.modelo_not_in_support": "a(z) %{modelo} modell nincs a képességmátrixban",
@@ -10935,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "45a47b31d40518f6a03f7d7929f6b0106d4945218f81849bffb65011adc9ec9b"
+"source_sha256": "226a957d44fbf276f26a606a404c127ebefe71cf12f38a3cbb99f0e010f172b4"
 }

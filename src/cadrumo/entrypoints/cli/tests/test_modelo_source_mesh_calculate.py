@@ -16,7 +16,6 @@ from cadrumo.adapters.persistence.profile.transactions import TransactionCatalog
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
-from cadrumo.core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import revision_selected_for
 from cadrumo.domain.categories.spending_category import SpendingCategory
@@ -241,8 +240,8 @@ def test_work_calculate_modelo_100_routes_autonoma_auto_ledger_expenses(
     assert Decimal(casilla_values["0224"]) == Decimal("9600.00")
 
 
-def test_work_calculate_modelo_111_no_retenciones_quarter_names_profile_attestation_path(tmp_path: Path) -> None:
-    """A no-observation M111 quarter is not filed blank; the CLI names the attestation path."""
+def test_work_calculate_modelo_111_no_retenciones_quarter_waits_on_the_profile_attestation(tmp_path: Path) -> None:
+    """A no-observation M111 quarter calculates at zero, and its verification waits on the profile's statement."""
 
     # Modelo 111 readiness demands an explicit colegio-concertado attestation
     # (preflight.py:280), and the export producer refuses without it
@@ -280,11 +279,14 @@ def test_work_calculate_modelo_111_no_retenciones_quarter_names_profile_attestat
         )
         shown = cli(profile, "config", "profile", "view", PROFILE_LABEL)
 
-    assert calculated.exit_code != 0, calculated.output
-    error = json.loads(calculated.output)["error"]
-    _assert_empty_retenciones_window_refusal(error, modelo="111", period="2T")
-    # The words offer the profile answer rather than naming a command.
-    assert "--" not in error["message"]
+    assert calculated.exit_code == 0, calculated.output
+    payload = unwrap_schema_envelope(calculated.output)
+    assert {Decimal(payload["casilla_values"][box]) for box in ("07", "08", "09", "28", "30")} == {Decimal("0")}
+    assert any(
+        "does not list the period" in notice.get("context", {}).get("detail", "")
+        for notice in unwrap_envelope_notices(calculated.output)
+        if notice["code"] == "modelo.work.calculate.source_advisory"
+    )
 
     assert attested.exit_code == 0, attested.output
     assert shown.exit_code == 0, shown.output
@@ -302,7 +304,7 @@ def test_work_calculate_modelo_115_explicit_no_relevant_payment_attestation_mate
         q3_work_unit = create_115_work_unit(profile, year=ACTIVITY_YEAR, period="3T")
         q4_work_unit = create_115_work_unit(profile, year=ACTIVITY_YEAR, period="4T")
 
-        refused = cli(
+        unstated = cli(
             profile,
             "--format",
             "json",
@@ -312,8 +314,13 @@ def test_work_calculate_modelo_115_explicit_no_relevant_payment_attestation_mate
             "calculate",
             str(q3_work_unit["work_unit_id"]),
         )
+        assert unstated.exit_code == 0, unstated.output
+        unstated_payload = unwrap_schema_envelope(unstated.output)
+        unstated_revision_id = unstated_payload["calculation_revision_id"]
+        assert isinstance(unstated_revision_id, str)
+        # The zero is not proven until the profile states the quarter, so it is not checked.
+        refused = cli(profile, "--format", "json", "app", "modelo", "work", "verify", unstated_revision_id)
         assert refused.exit_code != 0, refused.output
-        _assert_empty_retenciones_window_refusal(json.loads(refused.output)["error"], modelo="115", period="3T")
 
         attested = cli(
             profile,
@@ -405,14 +412,18 @@ def test_work_calculate_modelo_115_classified_rent_row_requires_perceptor_eviden
             "04=0",
         )
 
-    assert calculated.exit_code != 0, calculated.output
+    assert calculated.exit_code == 0, calculated.output
     # A ledger rent row is not a retención: without the perceptor's evidence the
-    # window holds none, so it is refused rather than calculated as zero.
-    _assert_empty_retenciones_window_refusal(json.loads(calculated.output)["error"], modelo="115", period="1T")
+    # window holds none, so its zero waits on the profile's statement.
+    assert any(
+        "does not list the period" in notice.get("context", {}).get("detail", "")
+        for notice in unwrap_envelope_notices(calculated.output)
+        if notice["code"] == "modelo.work.calculate.source_advisory"
+    )
 
 
-def test_work_calculate_refuses_invalid_supplied_input_before_an_empty_retenciones_window(tmp_path: Path) -> None:
-    """A malformed supplied value is reported as such, not hidden behind the empty-window refusal."""
+def test_work_calculate_refuses_invalid_supplied_input_on_an_empty_retenciones_window(tmp_path: Path) -> None:
+    """A malformed supplied value is reported as such on a window that holds no retención."""
     with operator_profile(tmp_path) as profile:
         work_unit = create_115_work_unit(profile, year=ACTIVITY_YEAR)
         calculated = cli(
@@ -432,25 +443,6 @@ def test_work_calculate_refuses_invalid_supplied_input_before_an_empty_retencion
     error = json.loads(calculated.output)["error"]
     assert error["code"] == "REFUSED_MODELO_CALCULATE_CASILLA_INPUT", error
     assert error["context"]["effect"] == "none"
-
-
-def _assert_empty_retenciones_window_refusal(error: dict[str, object], *, modelo: str, period: str) -> None:
-    """Assert the typed refusal of a withholding period that holds no retención."""
-    assert error["code"] == "REFUSED_RETENCIONES_WINDOW_EMPTY", error
-    assert error["category"] == "REFUSED"
-    context = STR_KEYED_MAPPING_ADAPTER.validate_python(error["context"])
-    assert context["modelo"] == modelo
-    assert context["effect"] == "none"
-    action = STR_KEYED_MAPPING_ADAPTER.validate_python(error["action"])
-    assert action["failed_condition_id"] == "aggregation.retenciones.observations.present"
-    assert action["no_recovery_outcome"] == "operator_decision"
-    assert action["action"] is None
-    (evidence,) = OBJECT_TUPLE_ADAPTER.validate_python(action["evidence"])
-    values = STR_KEYED_MAPPING_ADAPTER.validate_python(STR_KEYED_MAPPING_ADAPTER.validate_python(evidence)["values"])
-    assert values["modelo"] == modelo
-    assert values["period"] == period
-    assert values["source_kind"] == "retenciones_aggregation"
-    assert modelo in str(error["message"])
 
 
 def test_work_calculate_modelo_180_refuses_a_perceptor_row_field_before_parsing_its_value(tmp_path: Path) -> None:

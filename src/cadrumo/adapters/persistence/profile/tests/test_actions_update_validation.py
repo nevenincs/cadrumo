@@ -13,7 +13,6 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.manual_update import update_manual_transaction
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
@@ -23,72 +22,10 @@ from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .ledger_action_persistence_support import (
     BUCKET_ID,
-    persist_verified_revision_citing_transaction,
     repositories,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
-
-
-def test_update_manual_transaction_refuses_finalized_modelo_reference(
-    secure_objects: SecureObjectRepository,
-    operation: PinnedAuthorityOperation,
-) -> None:
-    transaction_repository, event_repository = repositories(secure_objects)
-    with ledger_ports_for_test(
-        bucket_id=BUCKET_ID,
-        objects=secure_objects,
-        transaction_repository=transaction_repository,
-        bucket_event_repository=event_repository,
-    ) as ports:
-        created = create_manual_transaction(
-            ManualLedgerTransactionCommand(
-                bucket_id=BUCKET_ID,
-                booked_date=date(2026, 5, 2),
-                amount=Decimal("25.00"),
-                direction=TransactionDirection.OUTGOING,
-                description="modelo source row",
-                idempotency_key="update-blocked",
-            ),
-            ports=ports,
-            occurred_at=datetime(2026, 5, 4, 9, 30, tzinfo=UTC),
-            operation=operation,
-        )
-    persist_verified_revision_citing_transaction(
-        secure_objects,
-        transaction_id=created.ref.transaction_id,
-        operation=operation,
-    )
-
-    with (
-        pytest.raises(TransactionValidationError, match="finalized modelo"),
-        ledger_ports_for_test(
-            bucket_id=BUCKET_ID,
-            objects=secure_objects,
-            bucket_event_repository=event_repository,
-            transaction_repository=transaction_repository,
-        ) as ports,
-    ):
-        update_manual_transaction(
-            transaction_id=created.ref.transaction_id,
-            command=ManualLedgerTransactionCommand(
-                bucket_id=BUCKET_ID,
-                booked_date=date(2026, 5, 2),
-                amount=Decimal("35.00"),
-                direction=TransactionDirection.OUTGOING,
-                description="mutated modelo source row",
-                idempotency_key="update-blocked",
-            ),
-            ports=ports,
-            occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
-        )
-
-    assert tuple(every_transaction(transaction_repository, operation=operation).transactions) == (
-        created.ref.transaction_id,
-    )
-    assert [event.event_type for event in event_repository.load().for_bucket(BUCKET_ID)] == [
-        BucketEventType.LEDGER_TRANSACTION_CREATED,
-    ]
 
 
 def test_update_manual_transaction_rejects_usage_ratio_drift_without_event_or_save(

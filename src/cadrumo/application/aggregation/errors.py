@@ -90,6 +90,17 @@ class RetencionesWindowEmptyError(OperationNextStepErrorMixin, AggregationError)
     """
 
 
+class RetencionesWindowUnplacedError(OperationNextStepErrorMixin, AggregationError):
+    """Raised when a withholding period's only retenciones are on records it cannot place.
+
+    A received invoice states a retención, or the ledger pays a prize that bears
+    one, and the record does not say enough to put it in a box. Calculating
+    would leave every retenciones box unworked, and the caller cannot supply
+    them, so nothing is calculated. Its words name the modelo and period and
+    every record that needs putting right; they never name a command.
+    """
+
+
 class UnacceptedLedgerRegistryValueError(AggregationError):
     """Raised when a ledger row carries a registry value the operation's pinned authority does not accept.
 
@@ -123,5 +134,6 @@ __all__ = [
     "AggregationUnsupportedModeloError",
     "AggregationValidationError",
     "RetencionesWindowEmptyError",
+    "RetencionesWindowUnplacedError",
     "UnacceptedLedgerRegistryValueError",
 ]

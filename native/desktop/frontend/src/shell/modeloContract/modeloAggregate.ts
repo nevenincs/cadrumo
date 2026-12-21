@@ -132,6 +132,9 @@ export type ModeloAggregateWindowBaseline = {
  * `refusal_defects` names every defect that keeps the invoice's retención out
  * of capture, as stable untranslated tokens in the projection's sweep order; a
  * frontend renders their explanations in the operator's language.
+ * `refusal_evidence_defects` names, the same way, every defect in the caller's
+ * withholding evidence, so one refusal reports the invoice and the evidence
+ * together.
  */
 export type ModeloInvoiceWithholdingCaptureProjection = {
   outcome: "captured" | "refused";
@@ -145,6 +148,7 @@ export type ModeloInvoiceWithholdingCaptureProjection = {
   withholding_window: ModeloInvoiceWithholdingWindow | null;
   refusal_reason: string | null;
   refusal_defects: InvoiceRetencionProjectionDefect[] | null;
+  refusal_evidence_defects: WithholdingEvidenceDefect[] | null;
   refusal_accepted_modelos: string[] | null;
 };
 
@@ -476,6 +480,24 @@ export type ReceivedInvoiceWithholdingFindingKind =
   | "received_invoice_rent_rate_unrecognised"
   | "received_invoice_invoice_incomplete"
   | "received_invoice_partly_paid";
+
+/**
+ * Why caller-supplied withholding evidence cannot become a capture command.
+ *
+ * Each member is a stable, untranslated token naming one missing or forbidden
+ * fact, so a refusal can list every defect in one pass.
+ */
+export type WithholdingEvidenceDefect =
+  | "payment_event_id_missing"
+  | "payment_occurred_on_missing"
+  | "exigibility_event_id_missing"
+  | "exigibility_occurred_on_missing"
+  | "modelo_180_property_missing"
+  | "modelo_180_property_forbidden"
+  | "modelo_180_accrual_year_mismatch"
+  | "modelo_190_detail_missing"
+  | "modelo_190_detail_forbidden"
+  | "modelo_193_pending_payment_forbidden";
 
 /**
  * Income kinds with a distinct recognition treatment.

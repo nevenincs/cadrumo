@@ -244,6 +244,10 @@ class ProfileHandler(Protocol):
         """Revalidate leases without requiring a frontend call."""
         ...
 
+    def settle_earlier_boot_operations(self) -> None:
+        """Release what an earlier boot left running, once the endpoint is owned and before any connection."""
+        ...
+
     @property
     def lifecycle_wake(self) -> ChannelWake:
         """Return the flag set when the wait for the next lifecycle pass must be decided again."""

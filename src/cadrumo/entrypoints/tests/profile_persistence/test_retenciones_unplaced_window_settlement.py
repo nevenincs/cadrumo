@@ -1,13 +1,13 @@
-"""A withholding quarter with no retención settles the calculate operation as a refusal.
+"""A withholding quarter whose only retención cannot be placed settles the calculate operation as a refusal.
 
-APP-QA's build e621263e8c settled modelo.work.calculate FAILED on
-ERROR_FINANCIAL_AGGREGATION_VALIDATION twice from the retenciones resolver: a
-quarter of the periodic work-withholding return with no retención recorded and
-no attestation that none was paid. That is the person's to state, so submitted
-as the window submits it, the production calculate definition under a real
-supervisor settles REFUSED on the retenciones refusal's code with no effect,
-because it is refused before anything is written, writes no revision, and its
-served detail opens the profile answer that states it.
+A received invoice states a retención and the movement paying it does not say
+whether it pays rent or an activity's fee, so no retenciones box of the
+periodic work-withholding return can be worked out, and the caller cannot
+supply them. Submitted as the window submits it, the production calculate
+definition under a real supervisor settles REFUSED on the unplaced-window code
+with no effect, because it is refused before anything is written; it writes no
+revision, its served words name the invoice, and its next step opens the
+movement that needs its kind stated.
 
 Real encrypted store, real published authority, real calculation engine. No doubles.
 """
@@ -23,13 +23,18 @@ import pytest
 from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
+from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.aggregation.errors import RetencionesWindowEmptyError
-from cadrumo.application.calculations.m111_no_retenciones import M111_NO_RETENCIONES_PROFILE_PATH
+from cadrumo.application.aggregation.errors import RetencionesWindowUnplacedError
+from cadrumo.application.aggregation.tests.received_invoice_withholding_support import (
+    NATURAL_PERSON_PROFESSIONAL_NIF,
+    professional_fee_quarter,
+)
 from cadrumo.application.modelo.calculation_operation import (
     build_modelo_work_calculate_definition,
     build_modelo_work_calculate_registration,
@@ -40,7 +45,7 @@ from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.application.operations.error_detail import OperationErrorDetailKind
 from cadrumo.application.operations.models import OperationRequest
-from cadrumo.application.operations.next_step import OperationOpenProfileFieldStepV1
+from cadrumo.application.operations.next_step import OperationOpenMovementStepV1
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
@@ -56,11 +61,12 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _BUCKET = "44444444-4444-4444-8444-444444440111"
-_T0 = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
+_T0 = datetime(filing_year_envelope().horizon, 4, 2, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -69,7 +75,7 @@ def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
         yield profile.repository
 
 
-def test_a_work_withholding_quarter_with_no_retencion_settles_refused_with_the_door_to_its_answer(
+def test_a_quarter_whose_only_retencion_is_unplaced_settles_refused_with_nothing_written(
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     *,
@@ -81,6 +87,13 @@ def test_a_work_withholding_quarter_with_no_retencion_settles_refused_with_the_d
     seed_ready_profile(
         bucket_id=_BUCKET, at=_T0, facts=(UserProfileFact(path="withholding.has_employees", value=True),)
     )
+    invoices, movements = professional_fee_quarter(
+        year, tax_id=NATURAL_PERSON_PROFESSIONAL_NIF, irpf_category=None, bucket_id=_BUCKET, authority=operation
+    )
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(invoices, operation=operation)
+    TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects).save(movements, operation=operation)
+    (invoice,) = invoices.values()
+    (movement,) = movements.values()
     work_units = WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
     events = BucketEventHistoryRepository(objects=secure_objects)
@@ -126,13 +139,17 @@ def test_a_work_withholding_quarter_with_no_retencion_settles_refused_with_the_d
             )
         )
 
-    refusal = get_registered_error_code(RetencionesWindowEmptyError)
+    refusal = get_registered_error_code(RetencionesWindowUnplacedError)
+    assert refusal.code == "REFUSED_RETENCIONES_WINDOW_UNPLACED"
     assert receipt.condition is OperationTerminalCondition.REFUSED, receipt
     assert receipt.refusal_ref == refusal.code
     assert receipt.failure_error_code is None
     assert receipt.effect is OperationEffect.NONE
     assert detail.kind is OperationErrorDetailKind.REGISTERED_ERROR
     assert detail.error_code == refusal.code
-    assert isinstance(detail.next_step, OperationOpenProfileFieldStepV1)
-    assert detail.next_step.path == M111_NO_RETENCIONES_PROFILE_PATH
+    assert detail.refusal_words is not None
+    assert invoice.invoice_number in detail.refusal_words
+    assert str(modelo) in detail.refusal_words
+    assert isinstance(detail.next_step, OperationOpenMovementStepV1)
+    assert detail.next_step.transaction_id == movement.transaction_id
     assert not calculations.load(operation=operation).revisions

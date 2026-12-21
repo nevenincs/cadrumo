@@ -18,9 +18,11 @@ from cadrumo_client.contracts.contracts import RefusalCode
 from ....application.aggregation.invoice_retencion import (
     InvoiceRetencionProjectionDefect,
     InvoiceWithholdingDefectsError,
+    InvoiceWithholdingEvidenceError,
     InvoiceWithholdingEvidenceRequest,
 )
 from ....application.aggregation.service import PerModeloAggregationCommand, PerModeloAggregationContributor
+from ....application.aggregation.withholding_producer import WithholdingEvidenceDefect
 from ....application.aggregation.withholding_recognition import (
     WithholdingIncomeKind,
     WithholdingRecipientTaxRegime,
@@ -95,6 +97,7 @@ def _projection(
     profile_id: UUID = _PROFILE,
     refusal_reason: str | None = None,
     refusal_defects: tuple[InvoiceRetencionProjectionDefect, ...] | None = None,
+    refusal_evidence_defects: tuple[WithholdingEvidenceDefect, ...] | None = None,
 ) -> ModeloInvoiceWithholdingCaptureProjection:
     captured = outcome == "captured"
     return ModeloInvoiceWithholdingCaptureProjection.model_construct(
@@ -109,6 +112,7 @@ def _projection(
         withholding_window=_window() if captured else None,
         refusal_reason=refusal_reason,
         refusal_defects=refusal_defects,
+        refusal_evidence_defects=refusal_evidence_defects,
     )
 
 
@@ -216,9 +220,82 @@ def test_bridge_raises_every_invoice_defect_as_the_registered_defects_error(
     assert refused.value.context["defect_reasons"]
 
 
+_EVIDENCE_DEFECTS = (
+    WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING,
+    WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING,
+)
+
+
+def test_bridge_raises_every_evidence_defect_as_the_registered_evidence_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Evidence-only defects settle under the evidence code and reach the operator explained, not as a bare token."""
+    _bind(
+        monkeypatch,
+        RegisteredOperationCompletion(
+            operation_id=_OPERATION_ID,
+            projection=_projection(
+                outcome="refused",
+                refusal_reason="invoice_withholding_evidence_defects",
+                refusal_evidence_defects=_EVIDENCE_DEFECTS,
+            ),
+            effect=OperationEffect.NONE,
+            terminal_condition=OperationTerminalCondition.REFUSED,
+            refusal_code=MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE,
+        ),
+    )
+
+    with pytest.raises(InvoiceWithholdingEvidenceError) as refused:
+        _read()
+
+    assert not isinstance(refused.value, InvoiceWithholdingDefectsError)
+    assert refused.value.evidence_defects == _EVIDENCE_DEFECTS
+    assert refused.value.refusal_code == "payment_event_id_missing,modelo_190_detail_missing"
+    assert refused.value.context is not None
+    reasons = str(refused.value.context["defect_reasons"])
+    assert "payment_event_id_missing" not in reasons
+    assert "modelo_190_detail_missing" not in reasons
+
+
+def test_bridge_raises_invoice_and_evidence_defects_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refusal carrying both lists keeps the defects error and explains every defect of either kind."""
+    defects = (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
+    _bind(
+        monkeypatch,
+        RegisteredOperationCompletion(
+            operation_id=_OPERATION_ID,
+            projection=_projection(
+                outcome="refused",
+                refusal_reason="invoice_withholding_defects",
+                refusal_defects=defects,
+                refusal_evidence_defects=_EVIDENCE_DEFECTS,
+            ),
+            effect=OperationEffect.NONE,
+            terminal_condition=OperationTerminalCondition.REFUSED,
+            refusal_code=MODELO_INVOICE_WITHHOLDING_DEFECTS_REFUSAL_CODE,
+        ),
+    )
+
+    with pytest.raises(InvoiceWithholdingDefectsError) as refused:
+        _read()
+
+    assert refused.value.defects == defects
+    assert refused.value.evidence_defects == _EVIDENCE_DEFECTS
+    assert refused.value.refusal_code == "no_retencion_declared,payment_event_id_missing,modelo_190_detail_missing"
+
+
 @pytest.mark.parametrize(
     "mismatch",
-    ["profile", "period", "terminal", "refusal_code", "effect", "defects_code", "captured_defects"],
+    [
+        "profile",
+        "period",
+        "terminal",
+        "refusal_code",
+        "effect",
+        "defects_code",
+        "captured_defects",
+        "captured_evidence_defects",
+    ],
 )
 def test_bridge_rejects_a_projection_or_receipt_that_disagrees_with_the_capture(
     monkeypatch: pytest.MonkeyPatch,
@@ -248,6 +325,8 @@ def test_bridge_rejects_a_projection_or_receipt_that_disagrees_with_the_capture(
         condition = OperationTerminalCondition.REFUSED
         effect = OperationEffect.NONE
         refusal_code = MODELO_INVOICE_WITHHOLDING_CAPTURE_REFUSAL_CODE
+    elif mismatch == "captured_evidence_defects":
+        projection = _projection().model_copy(update={"refusal_evidence_defects": _EVIDENCE_DEFECTS})
     elif mismatch == "captured_defects":
         projection = _projection().model_copy(
             update={"refusal_defects": (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)}

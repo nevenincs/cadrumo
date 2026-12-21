@@ -155,7 +155,7 @@ def test_the_pre_calculation_check_refuses_the_window_resolve_refuses_with_the_s
     )
     context = _m180_context(_m180_retenciones_revision())
 
-    refusal = resolver.empty_window_refusal(context)
+    refusal = resolver.unworkable_window_refusal(context)
     with pytest.raises(RetencionesWindowEmptyError) as raised:
         resolver.resolve(context)
 
@@ -170,5 +170,5 @@ def test_the_pre_calculation_check_refuses_nothing_when_the_revision_reads_no_re
     )
     context = _m180_context(_m180_retenciones_revision().model_copy(update={"bindings": ()}))
 
-    assert resolver.empty_window_refusal(context) is None
+    assert resolver.unworkable_window_refusal(context) is None
     assert not resolver.resolve(context).binding_values

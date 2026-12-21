@@ -18,6 +18,31 @@ aggregation:
       not_a_retenedor_liability: Con este tratamiento de IVA y este tipo de factura,
         la retención no es algo que debas como pagador que retiene (retenedor); la
         retención de una factura que has emitido es un crédito a tu favor.
+    evidence_defects:
+      exigibility_event_id_missing: Has indicado una fecha de exigibilidad sin el
+        identificador del hecho que la determina; añade el identificador o quita la
+        fecha.
+      exigibility_occurred_on_missing: Has indicado un identificador de exigibilidad
+        sin su fecha; añade la fecha o quita el identificador.
+      modelo_180_accrual_year_mismatch: El año de devengo de los datos del inmueble
+        del Modelo 180 no coincide con el año de la retención.
+      modelo_180_property_forbidden: Solo el arrendamiento urbano lleva datos del
+        inmueble del Modelo 180; quítalos para este tipo de renta.
+      modelo_180_property_missing: Un arrendamiento urbano necesita los datos del
+        inmueble que declara el resumen anual del Modelo 180.
+      modelo_190_detail_forbidden: Solo los rendimientos del trabajo, de actividades
+        profesionales y los premios llevan datos del perceptor del Modelo 190; quítalos
+        para este tipo de renta.
+      modelo_190_detail_missing: Los rendimientos del trabajo, de actividades profesionales
+        y los premios necesitan los datos del perceptor que declara el resumen anual
+        del Modelo 190.
+      modelo_193_pending_payment_forbidden: Solo los rendimientos del capital mobiliario
+        llevan datos de pago pendiente del Modelo 193; quítalos para este tipo de
+        renta.
+      payment_event_id_missing: Has indicado una fecha de pago sin el identificador
+        del pago; añade el identificador o quita la fecha.
+      payment_occurred_on_missing: Has indicado un identificador de pago sin la fecha
+        del pago; añade la fecha o quita el identificador.
   irnr_income_ledger:
     diagnostics:
       foreign_source_out_of_scope: source_jurisdiction %{source_jurisdiction} queda
@@ -7621,6 +7646,10 @@ mcp:
     field_unknown: la solicitud no tiene ese campo
     formulas_detail: 'Las filas son resúmenes sin la expresión: léela con ``query=casilla``,
       ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``'
+    idempotency_key_spent: 'Esta idempotency_key ya se usó en la operación {operation_id},
+      así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación,
+      aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una
+      idempotency_key nueva.'
     key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
       que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin

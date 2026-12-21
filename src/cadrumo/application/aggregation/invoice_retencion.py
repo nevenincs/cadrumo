@@ -75,7 +75,12 @@ from .withholding_observation_service import (
     WithholdingWindowBaseline,
     WithholdingWindowScope,
 )
-from .withholding_producer import WithholdingEvidenceCaptureCommand
+from .withholding_producer import (
+    WithholdingEvidenceCaptureCommand,
+    WithholdingEvidenceDefect,
+    require_no_withholding_evidence_defects,
+    withholding_dated_evidence_defects,
+)
 from .withholding_recognition import (
     WithholdingDatedEvent,
     WithholdingIncomeKind,
@@ -170,14 +175,79 @@ _DEFECT_REASON_LOCALE_KEYS: Final[dict[InvoiceRetencionProjectionDefect, str]] =
 }
 """The operator-facing explanation of each defect, one canonical key per member."""
 
+_EVIDENCE_DEFECT_REASON_LOCALE_KEYS: Final[dict[WithholdingEvidenceDefect, str]] = {
+    WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.payment_event_id_missing"
+    ),
+    WithholdingEvidenceDefect.PAYMENT_OCCURRED_ON_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing"
+    ),
+    WithholdingEvidenceDefect.EXIGIBILITY_EVENT_ID_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing"
+    ),
+    WithholdingEvidenceDefect.EXIGIBILITY_OCCURRED_ON_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing"
+    ),
+    WithholdingEvidenceDefect.MODELO_180_PROPERTY_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing"
+    ),
+    WithholdingEvidenceDefect.MODELO_180_PROPERTY_FORBIDDEN: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden"
+    ),
+    WithholdingEvidenceDefect.MODELO_180_ACCRUAL_YEAR_MISMATCH: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch"
+    ),
+    WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing"
+    ),
+    WithholdingEvidenceDefect.MODELO_190_DETAIL_FORBIDDEN: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden"
+    ),
+    WithholdingEvidenceDefect.MODELO_193_PENDING_PAYMENT_FORBIDDEN: (
+        "aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden"
+    ),
+}
+"""The operator-facing explanation of each evidence defect, one canonical key per member."""
+
+
+def _defect_reasons(
+    defects: tuple[InvoiceRetencionProjectionDefect, ...],
+    evidence_defects: tuple[WithholdingEvidenceDefect, ...],
+) -> str:
+    return " ".join(
+        (
+            *(render_tr(_DEFECT_REASON_LOCALE_KEYS[defect]) for defect in defects),
+            *(render_tr(_EVIDENCE_DEFECT_REASON_LOCALE_KEYS[defect]) for defect in evidence_defects),
+        )
+    )
+
 
 class InvoiceWithholdingEvidenceError(CadrumoError):
-    """Payload-free refusal while making invoice evidence capture-ready."""
+    """Payload-free refusal while making invoice evidence capture-ready.
 
-    def __init__(self, refusal_code: str) -> None:
-        """Build a refusal that carries only its stable reason token."""
+    When the refusal names caller-evidence defects, ``evidence_defects`` holds
+    their stable tokens and the context carries each one's explanation in the
+    operator's language; it holds no evidence figure or identity.
+    """
+
+    def __init__(
+        self,
+        refusal_code: str,
+        *,
+        evidence_defects: tuple[WithholdingEvidenceDefect, ...] = (),
+    ) -> None:
+        """Build a refusal that carries only its stable reason token and evidence defect tokens."""
         super().__init__(f"invoice withholding evidence refused: {refusal_code}")
         self.refusal_code = refusal_code
+        self._evidence_defects = evidence_defects
+        if evidence_defects:
+            evidence_reasons: dict[str, object] = {"defect_reasons": _defect_reasons((), evidence_defects)}
+            self.context = evidence_reasons
+
+    @property
+    def evidence_defects(self) -> tuple[WithholdingEvidenceDefect, ...]:
+        """Every caller-evidence defect this refusal names, in sweep order."""
+        return self._evidence_defects
 
     @property
     def terminal_precondition_verdict(self) -> PreconditionVerdict:
@@ -193,20 +263,25 @@ class InvoiceWithholdingEvidenceError(CadrumoError):
 class InvoiceWithholdingDefectsError(InvoiceWithholdingEvidenceError):
     """Refusal naming every defect that keeps an invoice's retención out of capture.
 
-    ``refusal_code`` joins every defect token in the projection's order, so a
-    one-defect refusal keeps the exact code it always carried and a transport
-    that shows only the code still shows every defect. The context carries
-    each defect's explanation in the operator's language beside the registered
-    refusal message; it holds no invoice figure or identity.
+    ``refusal_code`` joins every defect token in the projection's order, then
+    every caller-evidence defect found beside them, so a one-defect refusal
+    keeps the exact code it always carried and a transport that shows only the
+    code still shows every defect. The context carries each defect's
+    explanation in the operator's language beside the registered refusal
+    message; it holds no invoice figure or identity.
     """
 
-    def __init__(self, defects: tuple[InvoiceRetencionProjectionDefect, ...]) -> None:
-        """Build the refusal from the projection's complete defect tuple."""
-        super().__init__(",".join(defect.value for defect in defects))
+    def __init__(
+        self,
+        defects: tuple[InvoiceRetencionProjectionDefect, ...],
+        *,
+        evidence_defects: tuple[WithholdingEvidenceDefect, ...] = (),
+    ) -> None:
+        """Build the refusal from the projection's complete defect tuple and any evidence defects."""
+        super().__init__(",".join((*(defect.value for defect in defects), *(d.value for d in evidence_defects))))
         self._defects = defects
-        reasons: dict[str, object] = {
-            "defect_reasons": " ".join(render_tr(_DEFECT_REASON_LOCALE_KEYS[defect]) for defect in defects),
-        }
+        self._evidence_defects = evidence_defects
+        reasons: dict[str, object] = {"defect_reasons": _defect_reasons(defects, evidence_defects)}
         self.context = reasons
 
     @property
@@ -252,10 +327,14 @@ class InvoiceWithholdingEvidenceRequest(BaseModel):
     @model_validator(mode="after")
     def _dated_evidence_is_complete(self) -> Self:
         """Keep each underlying event atomic at the public transport edge."""
-        if (self.payment_event_id is None) != (self.payment_occurred_on is None):
-            raise ValueError("payment evidence requires both event id and date")
-        if (self.exigibility_event_id is None) != (self.exigibility_occurred_on is None):
-            raise ValueError("exigibility evidence requires both event id and date")
+        require_no_withholding_evidence_defects(
+            withholding_dated_evidence_defects(
+                payment_event_id=self.payment_event_id,
+                payment_occurred_on=self.payment_occurred_on,
+                exigibility_event_id=self.exigibility_event_id,
+                exigibility_occurred_on=self.exigibility_occurred_on,
+            )
+        )
         return self
 
 

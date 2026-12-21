@@ -129,6 +129,8 @@ class ReceivedInvoiceWithholdingFinding:
     """The euro retención the period declares of a partly paid invoice; ``None`` for every other finding."""
     outstanding_retencion: Decimal | None = None
     """The euro retención no payment up to the period's end recognises; ``None`` for every other finding."""
+    transaction_ids: tuple[str, ...] = ()
+    """The paying movements the finding is put right on; empty where the invoice itself needs correcting."""
 
     @property
     def blocking(self) -> bool:
@@ -238,6 +240,7 @@ def _finding(
     kind: ReceivedInvoiceWithholdingFindingKind,
     modelo: str | None,
     legal_refs: tuple[LegalRefId, ...] = (),
+    transaction_ids: tuple[str, ...] = (),
 ) -> ReceivedInvoiceWithholdingFinding:
     return ReceivedInvoiceWithholdingFinding(
         invoice_id=invoice.invoice_id,
@@ -247,6 +250,7 @@ def _finding(
         kind=kind,
         modelo=modelo,
         legal_refs=legal_refs,
+        transaction_ids=transaction_ids,
     )
 
 
@@ -479,7 +483,12 @@ def _assess_invoice(
         # to an IS supplier falls due on its date, and needs its kind to know so.
         return _Assessment(invoice, None, None, None, ())
     if income_kind is None or target is None:
-        return held(ReceivedInvoiceWithholdingFindingKind.INCOME_KIND_UNDECLARED, None)
+        # The kind is read from the paying movements, so they are where it is stated.
+        undeclared = ReceivedInvoiceWithholdingFindingKind.INCOME_KIND_UNDECLARED
+        transaction_ids = tuple(payment.transaction_id for payment in payments)
+        return _Assessment(
+            invoice, None, _finding(invoice, undeclared, None, transaction_ids=transaction_ids), None, ()
+        )
     return _assess_recipient(invoice, payments, income_kind, target, authority=authority)
 
 

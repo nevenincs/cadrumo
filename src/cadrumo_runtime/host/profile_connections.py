@@ -58,6 +58,7 @@ from .bootstrap_reset import RuntimeBootstrapMixin
 from .credential_prune import CredentialPruneReport, CredentialPruneSkipped, prune_owned_credentials
 from .door_admission import ProfileConnectionDoorMixin, RuntimeDoorAdmission
 from .door_key_sessions import ProfileConnectionDoorKeyMixin
+from .earlier_boot_settlement import settle_earlier_boot_operations
 from .enrollment_connections import RuntimeEnrollmentConnections
 from .first_operation_models import prepare_first_operation_models
 from .installation_door import RuntimeInstallationDoorMixin
@@ -623,6 +624,15 @@ class RuntimeProfileConnections(
         see :func:`prune_owned_credentials`.
         """
         return prune_owned_credentials(self.root)
+
+    def settle_earlier_boot_operations(self) -> None:
+        """Settle the operations an earlier boot of this root left holding their subjects, without raising.
+
+        The transport calls it once it owns the endpoint and before it accepts
+        a connection, so no worker of this boot exists yet; see
+        :func:`settle_earlier_boot_operations`.
+        """
+        settle_earlier_boot_operations(self.root)
 
     def poll(self) -> None:
         """Run a lifecycle pass when one is called for or due, never racing custody containment or shutdown."""

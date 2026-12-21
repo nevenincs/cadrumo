@@ -323,6 +323,8 @@ class CalculationNoteSentence(StrEnum):
     """A received invoice's linked payments cover part of it, so part of its retención is declared."""
     WITHHOLDING_PERIOD_ATTESTED_EMPTY = "withholding_period_attested_empty"
     """The profile states the period paid nothing subject to retención: its figures are zero and no return is due."""
+    WITHHOLDING_PERIOD_UNSTATED_EMPTY = "withholding_period_unstated_empty"
+    """The period holds no retención and the profile question naming periods without one does not list it."""
     PRIZE_PAYMENT_WITHHOLDING_UNCAPTURED = "prize_payment_withholding_uncaptured"
     """A paid prize the ledger records bears retención, and no captured allocation declares it."""
     M347_PROVINCIA_UNRECORDED = "m347_provincia_unrecorded"
@@ -589,7 +591,10 @@ class CalculationSourceIssue(BaseModel):
     declared in proportion to the payments linked to it, and
     ``withholding_period_attested_empty`` a withholding period whose zero rests on
     the profile's statement that it paid nothing subject to retención; neither
-    withholds anything.
+    withholds anything. ``withholding_period_unstated_empty`` is a withholding
+    period that holds no retención while the profile does not state that it paid
+    nothing subject to one: its figures are zero, and it withholds checking,
+    exporting and filing until the profile states the period.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the
@@ -644,6 +649,7 @@ class CalculationSourceIssue(BaseModel):
         "prior_period_unfiled",
         "withholding_invoice_partly_paid",
         "withholding_period_attested_empty",
+        "withholding_period_unstated_empty",
         "advisory_binding_value",
         "credit_source_disagreement",
         "credit_cross_check_absent",

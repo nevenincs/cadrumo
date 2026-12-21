@@ -137,6 +137,11 @@ CalculationSourceDiagnosticReason = Literal[
     # its zero rests on that statement. Nothing is missing, unlike "source_issue";
     # the note says the zero's basis and that no return is presented for it.
     "withholding_period_attested_empty",
+    # A withholding period that holds no retención while the profile does not state that it
+    # paid nothing subject to one (RIRPF art. 108.1). Its figures are materialised as zero, so
+    # the declaration is calculated; checking, exporting and recording wait until the profile
+    # states the period, since an empty record cannot tell an unpaid period from a missing payment.
+    "withholding_period_unstated_empty",
     # A received invoice whose linked payments cover part of it, so its retención
     # is declared in that proportion. The figure is complete for the payments
     # recorded; the note names the invoice and the share left out, because a

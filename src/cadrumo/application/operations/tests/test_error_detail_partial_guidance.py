@@ -34,7 +34,7 @@ def _unaddressable(_language: OutputLanguage) -> OperationNextStepV1:
 
 def _refusal(*, further: bool) -> RetencionesWindowEmptyError:
     return RetencionesWindowEmptyError(
-        tr("application.aggregation.retenciones.window_empty_work"),
+        tr("application.aggregation.retenciones.window_empty"),
         context={"modelo": "111", "period": "1T", "filing_year": _HORIZON - 1},
         next_step=_served if further else _unaddressable,
         further_steps=(_unaddressable,) if further else (),

@@ -10,7 +10,10 @@ quarter; a monthly filer is refused before anything is written.
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
+from enum import StrEnum
+from typing import Final
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -60,6 +63,129 @@ class WithholdingProducerError(CadrumoError):
         self.refusal_code = refusal_code
 
 
+class WithholdingEvidenceDefect(StrEnum):
+    """Why caller-supplied withholding evidence cannot become a capture command.
+
+    Each member is a stable, untranslated token naming one missing or
+    forbidden fact, so a refusal can list every defect in one pass.
+    """
+
+    PAYMENT_EVENT_ID_MISSING = "payment_event_id_missing"
+    """A payment date was given without the payment event's identifier."""
+
+    PAYMENT_OCCURRED_ON_MISSING = "payment_occurred_on_missing"
+    """A payment event identifier was given without its date."""
+
+    EXIGIBILITY_EVENT_ID_MISSING = "exigibility_event_id_missing"
+    """An exigibility date was given without the exigibility event's identifier."""
+
+    EXIGIBILITY_OCCURRED_ON_MISSING = "exigibility_occurred_on_missing"
+    """An exigibility event identifier was given without its date."""
+
+    MODELO_180_PROPERTY_MISSING = "modelo_180_property_missing"
+    """Urban rent carries no Modelo 180 property detail."""
+
+    MODELO_180_PROPERTY_FORBIDDEN = "modelo_180_property_forbidden"
+    """Income other than urban rent carries Modelo 180 property detail."""
+
+    MODELO_180_ACCRUAL_YEAR_MISMATCH = "modelo_180_accrual_year_mismatch"
+    """The Modelo 180 property accrual year differs from the recognition year."""
+
+    MODELO_190_DETAIL_MISSING = "modelo_190_detail_missing"
+    """Work, professional or prize income carries no Modelo 190 annual detail."""
+
+    MODELO_190_DETAIL_FORBIDDEN = "modelo_190_detail_forbidden"
+    """Income outside work, professional and prizes carries Modelo 190 annual detail."""
+
+    MODELO_193_PENDING_PAYMENT_FORBIDDEN = "modelo_193_pending_payment_forbidden"
+    """Income other than ordinary movable capital carries Modelo 193 pending-payment evidence."""
+
+
+_DEFECT_DESCRIPTIONS: Final[dict[WithholdingEvidenceDefect, str]] = {
+    WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING: "payment evidence requires both event id and date",
+    WithholdingEvidenceDefect.PAYMENT_OCCURRED_ON_MISSING: "payment evidence requires both event id and date",
+    WithholdingEvidenceDefect.EXIGIBILITY_EVENT_ID_MISSING: "exigibility evidence requires both event id and date",
+    WithholdingEvidenceDefect.EXIGIBILITY_OCCURRED_ON_MISSING: "exigibility evidence requires both event id and date",
+    WithholdingEvidenceDefect.MODELO_180_PROPERTY_MISSING: "urban rent requires Modelo 180 property detail",
+    WithholdingEvidenceDefect.MODELO_180_PROPERTY_FORBIDDEN: (
+        "income other than urban rent forbids Modelo 180 property detail"
+    ),
+    WithholdingEvidenceDefect.MODELO_180_ACCRUAL_YEAR_MISMATCH: (
+        "Modelo 180 accrual year must match the recognition year"
+    ),
+    WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING: (
+        "work, professional and prize income require Modelo 190 annual detail"
+    ),
+    WithholdingEvidenceDefect.MODELO_190_DETAIL_FORBIDDEN: (
+        "income other than work, professional and prizes forbids Modelo 190 annual detail"
+    ),
+    WithholdingEvidenceDefect.MODELO_193_PENDING_PAYMENT_FORBIDDEN: (
+        "only ordinary movable capital can carry Modelo 193 pending-payment evidence"
+    ),
+}
+
+_INCOME_KINDS_WITH_MODELO_190_DETAIL: Final[frozenset[WithholdingIncomeKind]] = frozenset(
+    {WithholdingIncomeKind.WORK, WithholdingIncomeKind.PROFESSIONAL, WithholdingIncomeKind.PRIZE}
+)
+
+
+def withholding_dated_evidence_defects(
+    *,
+    payment_event_id: str | None,
+    payment_occurred_on: date | None,
+    exigibility_event_id: str | None,
+    exigibility_occurred_on: date | None,
+) -> tuple[WithholdingEvidenceDefect, ...]:
+    """Name every half-supplied underlying event: each needs both its identifier and its date."""
+    defects: list[WithholdingEvidenceDefect] = []
+    if payment_event_id is None and payment_occurred_on is not None:
+        defects.append(WithholdingEvidenceDefect.PAYMENT_EVENT_ID_MISSING)
+    if payment_event_id is not None and payment_occurred_on is None:
+        defects.append(WithholdingEvidenceDefect.PAYMENT_OCCURRED_ON_MISSING)
+    if exigibility_event_id is None and exigibility_occurred_on is not None:
+        defects.append(WithholdingEvidenceDefect.EXIGIBILITY_EVENT_ID_MISSING)
+    if exigibility_event_id is not None and exigibility_occurred_on is None:
+        defects.append(WithholdingEvidenceDefect.EXIGIBILITY_OCCURRED_ON_MISSING)
+    return tuple(defects)
+
+
+def withholding_income_kind_detail_defects(
+    *,
+    income_kind: WithholdingIncomeKind,
+    applicable_year: int,
+    modelo_180_accrual_year: int | None,
+    has_modelo_190_detail: bool,
+    has_modelo_193_pending_payment: bool,
+) -> tuple[WithholdingEvidenceDefect, ...]:
+    """Name every annual detail the income kind requires but lacks, or forbids but carries.
+
+    ``modelo_180_accrual_year`` is the accrual year of the supplied Modelo 180
+    property detail, or ``None`` when no property detail was supplied.
+    """
+    defects: list[WithholdingEvidenceDefect] = []
+    is_rent = income_kind is WithholdingIncomeKind.URBAN_RENT
+    if is_rent and modelo_180_accrual_year is None:
+        defects.append(WithholdingEvidenceDefect.MODELO_180_PROPERTY_MISSING)
+    if not is_rent and modelo_180_accrual_year is not None:
+        defects.append(WithholdingEvidenceDefect.MODELO_180_PROPERTY_FORBIDDEN)
+    if modelo_180_accrual_year is not None and modelo_180_accrual_year != applicable_year:
+        defects.append(WithholdingEvidenceDefect.MODELO_180_ACCRUAL_YEAR_MISMATCH)
+    requires_modelo_190_detail = income_kind in _INCOME_KINDS_WITH_MODELO_190_DETAIL
+    if requires_modelo_190_detail and not has_modelo_190_detail:
+        defects.append(WithholdingEvidenceDefect.MODELO_190_DETAIL_MISSING)
+    if not requires_modelo_190_detail and has_modelo_190_detail:
+        defects.append(WithholdingEvidenceDefect.MODELO_190_DETAIL_FORBIDDEN)
+    if income_kind is not WithholdingIncomeKind.ORDINARY_MOVABLE_CAPITAL and has_modelo_193_pending_payment:
+        defects.append(WithholdingEvidenceDefect.MODELO_193_PENDING_PAYMENT_FORBIDDEN)
+    return tuple(defects)
+
+
+def require_no_withholding_evidence_defects(defects: tuple[WithholdingEvidenceDefect, ...]) -> None:
+    """Raise one validation error naming every defect, for a model validator to surface."""
+    if defects:
+        raise ValueError("; ".join(f"{_DEFECT_DESCRIPTIONS[defect]} [{defect.value}]" for defect in defects))
+
+
 class WithholdingEvidenceCaptureCommand(BaseModel):
     """One explicit allocation and its underlying recognition evidence.
 
@@ -93,25 +219,17 @@ class WithholdingEvidenceCaptureCommand(BaseModel):
 
     @model_validator(mode="after")
     def _annual_detail_matches_income_kind(self) -> WithholdingEvidenceCaptureCommand:
-        is_rent = self.recognition_evidence.income_kind is WithholdingIncomeKind.URBAN_RENT
-        if is_rent != (self.modelo_180_property is not None):
-            raise ValueError("urban rent requires Modelo 180 property detail and other income forbids it")
-        if self.modelo_180_property is not None and (
-            self.modelo_180_property.accrual_year != self.recognition_evidence.applicable_year
-        ):
-            raise ValueError("Modelo 180 accrual year must match the recognition year")
-        requires_modelo_190_detail = self.recognition_evidence.income_kind in {
-            WithholdingIncomeKind.WORK,
-            WithholdingIncomeKind.PROFESSIONAL,
-            WithholdingIncomeKind.PRIZE,
-        }
-        if requires_modelo_190_detail != (self.modelo_190_detail is not None):
-            raise ValueError(
-                "work, professional and prize income require Modelo 190 annual detail and other income forbids it"
+        require_no_withholding_evidence_defects(
+            withholding_income_kind_detail_defects(
+                income_kind=self.recognition_evidence.income_kind,
+                applicable_year=self.recognition_evidence.applicable_year,
+                modelo_180_accrual_year=(
+                    None if self.modelo_180_property is None else self.modelo_180_property.accrual_year
+                ),
+                has_modelo_190_detail=self.modelo_190_detail is not None,
+                has_modelo_193_pending_payment=self.modelo_193_pending_payment is not None,
             )
-        is_capital = self.recognition_evidence.income_kind is WithholdingIncomeKind.ORDINARY_MOVABLE_CAPITAL
-        if not is_capital and self.modelo_193_pending_payment is not None:
-            raise ValueError("only ordinary movable capital can carry Modelo 193 pending-payment evidence")
+        )
         return self
 
 
@@ -390,6 +508,10 @@ def _modelo_193_capital_detail(
 __all__ = [
     "WithholdingEvidenceCaptureCommand",
     "WithholdingEvidenceCaptureResult",
+    "WithholdingEvidenceDefect",
     "WithholdingProducer",
     "WithholdingProducerError",
+    "require_no_withholding_evidence_defects",
+    "withholding_dated_evidence_defects",
+    "withholding_income_kind_detail_defects",
 ]

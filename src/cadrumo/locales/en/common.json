@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "The invoice shows no withheld amount.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "The supplier is not resident in Spain; withholding on payments to non-residents is declared under non-resident income tax.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "With this IVA treatment and invoice type, the withholding is not something you owe as the payer who withholds; withholding on an invoice you issued is a credit in your favour.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "An exigibility date is given without the exigibility event's identifier; add the identifier or remove the date.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "An exigibility identifier is given without the exigibility date; add the date or remove the identifier.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "The accrual year of the Modelo 180 property details differs from the year of the withholding.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Only urban rent carries Modelo 180 property details; remove them for this kind of income.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "Urban rent needs the property details that the Modelo 180 annual summary declares.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Only work, professional and prize income carries Modelo 190 recipient details; remove them for this kind of income.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "Work, professional and prize income needs the recipient details that the Modelo 190 annual summary declares.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Only income from movable capital carries Modelo 193 pending-payment details; remove them for this kind of income.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "A payment date is given without the payment's identifier; add the identifier or remove the date.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "A payment identifier is given without the payment date; add the date or remove the identifier.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "source_jurisdiction %{source_jurisdiction} is outside the source scope the selected Modelo 210 revision declares; TRLIRNR Art. 13 admits only Spanish-source income.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "Spanish-source incoming transaction has no explicit Modelo 210 income classification; the IRNR projection never infers an official tipo-renta code from irpf_category.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "source_jurisdiction is unresolved (None) on an incoming Modelo 210 candidate; TRLIRNR Art. 13 admits only Spanish-source income to this IRNR projection.",
@@ -5611,6 +5621,7 @@
 "mcp.notice.field_required": "this field is required",
 "mcp.notice.field_unknown": "the request has no such field",
 "mcp.notice.formulas_detail": "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and the same modelo, filing_year and period",
+"mcp.notice.idempotency_key_spent": "This idempotency_key was already spent on operation {operation_id}, so nothing ran now: the result is that operation's record, even if something has changed since. To run it again, send a new idempotency_key.",
 "mcp.notice.key_profile_note": "Leave it out: this session's key belongs to one profile, which is filled in.",
 "mcp.notice.keychain_remedy": "This server runs in a Windows logon without credentials, so it cannot use the protected credential store and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any other secret",
 "mcp.notice.modelo_not_in_support": "modelo %{modelo} is not in the support matrix",
@@ -10935,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "74da116063947d0a4b918aa3322015d30230ed0e015a730612ed09a03e3e8ccc"
+"source_sha256": "9820cc91493899a73c73ec728856c0d78eea2b5944b7ed9246f7d18b4c41661a"
 }

@@ -432,6 +432,7 @@ export type CalculationNoteSentence =
   | "withholding_invoice_incomplete"
   | "withholding_invoice_partly_paid"
   | "withholding_period_attested_empty"
+  | "withholding_period_unstated_empty"
   | "prize_payment_withholding_uncaptured"
   | "m347_provincia_unrecorded"
   | "m347_provincia_unstated"

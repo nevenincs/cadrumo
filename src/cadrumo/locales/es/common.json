@@ -7,6 +7,16 @@
 "aggregation.invoice_retencion.defects.no_retencion_declared": "La factura no muestra ningún importe retenido.",
 "aggregation.invoice_retencion.defects.non_resident_supplier": "El proveedor no es residente en España; las retenciones sobre pagos a no residentes se declaran en el Impuesto sobre la Renta de no Residentes.",
 "aggregation.invoice_retencion.defects.not_a_retenedor_liability": "Con este tratamiento de IVA y este tipo de factura, la retención no es algo que debas como pagador que retiene (retenedor); la retención de una factura que has emitido es un crédito a tu favor.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_event_id_missing": "Has indicado una fecha de exigibilidad sin el identificador del hecho que la determina; añade el identificador o quita la fecha.",
+"aggregation.invoice_retencion.evidence_defects.exigibility_occurred_on_missing": "Has indicado un identificador de exigibilidad sin su fecha; añade la fecha o quita el identificador.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_accrual_year_mismatch": "El año de devengo de los datos del inmueble del Modelo 180 no coincide con el año de la retención.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_forbidden": "Solo el arrendamiento urbano lleva datos del inmueble del Modelo 180; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.modelo_180_property_missing": "Un arrendamiento urbano necesita los datos del inmueble que declara el resumen anual del Modelo 180.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_forbidden": "Solo los rendimientos del trabajo, de actividades profesionales y los premios llevan datos del perceptor del Modelo 190; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.modelo_190_detail_missing": "Los rendimientos del trabajo, de actividades profesionales y los premios necesitan los datos del perceptor que declara el resumen anual del Modelo 190.",
+"aggregation.invoice_retencion.evidence_defects.modelo_193_pending_payment_forbidden": "Solo los rendimientos del capital mobiliario llevan datos de pago pendiente del Modelo 193; quítalos para este tipo de renta.",
+"aggregation.invoice_retencion.evidence_defects.payment_event_id_missing": "Has indicado una fecha de pago sin el identificador del pago; añade el identificador o quita la fecha.",
+"aggregation.invoice_retencion.evidence_defects.payment_occurred_on_missing": "Has indicado un identificador de pago sin la fecha del pago; añade la fecha o quita el identificador.",
 "aggregation.irnr_income_ledger.diagnostics.foreign_source_out_of_scope": "source_jurisdiction %{source_jurisdiction} queda fuera del ámbito de fuente que declara la revisión seleccionada del Modelo 210; el art. 13 del TRLIRNR solo admite rentas obtenidas en territorio español.",
 "aggregation.irnr_income_ledger.diagnostics.incomplete_m210_classification": "La operación entrante de fuente española no tiene una clasificación expresa de renta del Modelo 210; la proyección del IRNR nunca infiere un código oficial de tipo de renta desde irpf_category.",
 "aggregation.irnr_income_ledger.diagnostics.source_jurisdiction_unresolved": "source_jurisdiction no está resuelta (`None`) en una candidata entrante al Modelo 210; el art. 13 del TRLIRNR solo admite rentas de fuente española en esta proyección del IRNR.",
@@ -5611,6 +5621,7 @@
 "mcp.notice.field_required": "este campo es obligatorio",
 "mcp.notice.field_unknown": "la solicitud no tiene ese campo",
 "mcp.notice.formulas_detail": "Las filas son resúmenes sin la expresión: léela con ``query=casilla``, ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``",
+"mcp.notice.idempotency_key_spent": "Esta idempotency_key ya se usó en la operación {operation_id}, así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación, aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
 "mcp.notice.key_profile_note": "Omítelo: la clave de esta sesión pertenece a un solo perfil, que ya está rellenado.",
 "mcp.notice.keychain_remedy": "Este servidor se ejecuta en un inicio de sesión de Windows sin credenciales, así que no puede usar el almacén protegido de credenciales y no se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie sesión en el escritorio y que ejecute Cadrumo y este agente desde ese inicio de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.modelo_not_in_support": "el modelo %{modelo} no está en la matriz de capacidades",
@@ -10935,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "df7f8e741e69d70bf97d578e252d02ff7f4d3c5b2e17e05524e8a20041287275"
+"source_sha256": "4edf26ea6470d18eba47b2c90083d319f3433210972c6b9cf1555d67a78d9be4"
 }

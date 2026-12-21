@@ -37,7 +37,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .calculation_action_ports import CalculationActionPortsFactory
 from .calculation_advisory_projection import ModeloCalculationAdvisories
-from .calculation_bucket_actions import refuse_blocked_ledger_preflight, refuse_empty_retenciones_window
+from .calculation_bucket_actions import refuse_blocked_ledger_preflight, refuse_unworkable_retenciones_window
 from .calculation_projection import ModeloCalculationSnapshot
 from .m303_ordinary_filing_evidence_authoring import resolve_ordinary_m303_filing_instance_evidence
 from .metadata_projection import ModeloWorkMetadataSnapshot
@@ -429,10 +429,10 @@ class ModeloWorkCalculateExecutor:
             ),
             task_name="modelo-work-calculate-ledger-preflight",
         )
-        # So is a withholding period with no retención and no answer saying none was paid.
+        # So is a withholding period whose retenciones boxes no record could fill.
         profile = await await_cancellation_complete(
             asyncio.to_thread(
-                refuse_empty_retenciones_window,
+                refuse_unworkable_retenciones_window,
                 prepared.work_unit.work_unit_id,
                 ports=prepared.ports,
                 profile=profile,
