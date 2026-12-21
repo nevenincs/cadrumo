@@ -45,6 +45,7 @@ def compose_ledger_read_ports(*, bucket_id: str, operation: PinnedAuthorityOpera
     """Bind only the transaction, event and invoice repositories used by ledger reads."""
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 
@@ -54,6 +55,7 @@ def compose_ledger_read_ports(*, bucket_id: str, operation: PinnedAuthorityOpera
         transaction_repository=TransactionCatalogueRepository(bucket_id=bucket_id),
         bucket_event_repository=BucketEventHistoryRepository(objects=objects),
         invoice_repository=InvoiceCatalogueRepository(bucket_id=bucket_id),
+        month_result_store=LedgerMonthResultStore(objects, bucket_id),
     )
 
 
@@ -76,6 +78,7 @@ def compose_ledger_action_ports(
     from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
     from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
     from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -137,6 +140,7 @@ def compose_ledger_action_ports(
                 invoice_repository.require_row_layout,
             ),
         ),
+        month_result_store=LedgerMonthResultStore(objects, bucket_id),
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
     )

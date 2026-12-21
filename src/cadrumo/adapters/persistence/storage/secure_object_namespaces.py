@@ -1297,8 +1297,10 @@ LEDGER_READINESS_REPORT_NAMESPACE = SecureObjectNamespaceDefinition(
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
     # One object per checked period holding the readiness report the check
-    # served, written with the plain codes of its issues.
-    object_key_grammar="ledger-readiness:{bucket_id}:{period}",
+    # served, written with the plain codes of its issues, and one per calendar
+    # month of filing dates and kind of read holding what that read derived from
+    # the month's rows.
+    object_key_grammar="ledger-readiness:{bucket_id}:{period}; ledger-month-{kind}:{bucket_id}:{month}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
 )

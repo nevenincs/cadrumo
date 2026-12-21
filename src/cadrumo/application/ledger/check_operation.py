@@ -30,6 +30,7 @@ from ..operations.second_process_read import reads_in_second_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
+from .check_months import read_whole_ledger_check
 from .check_query import LedgerCheckV1, read_ledger_check
 from .manual_read import LedgerSelectionNeedsPeriodError
 from .preflight import LedgerPreflightIssue, LedgerPreflightIssueReason, bucket_profile_record
@@ -160,16 +161,28 @@ class LedgerCheckExecutor:
                 or ports.operation is not operation
             ):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            check = read_ledger_check(
-                bucket_id=bucket_id,
-                ports=InvoiceCatalogueReadPorts(
-                    invoice_reader=ports.invoice_repository,
-                    transaction_reader=ports.transaction_repository,
-                ),
-                profile_record=bucket_profile_record(bucket_id, operation=operation),
-                operation=operation,
-                period=payload.period.to_period() if payload.period is not None else None,
-                state_tally_reader=ports.state_tally_reader,
+            read_ports = InvoiceCatalogueReadPorts(
+                invoice_reader=ports.invoice_repository,
+                transaction_reader=ports.transaction_repository,
+            )
+            profile_record = bucket_profile_record(bucket_id, operation=operation)
+            check = (
+                read_ledger_check(
+                    bucket_id=bucket_id,
+                    ports=read_ports,
+                    profile_record=profile_record,
+                    operation=operation,
+                    period=payload.period.to_period(),
+                )
+                if payload.period is not None
+                else read_whole_ledger_check(
+                    bucket_id=bucket_id,
+                    ports=read_ports,
+                    store=ports.month_result_store,
+                    profile_record=profile_record,
+                    operation=operation,
+                    state_tally_reader=ports.state_tally_reader,
+                )
             )
             return LedgerCheckProjection.from_check(check, profile_id=payload.profile_id, period=payload.period)
 

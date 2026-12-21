@@ -35,12 +35,14 @@ from .actions_common import (
     resolve_bucket_event_repository,
     resolve_transaction_repository,
 )
+from .export_months import export_table_from_months
 from .export_readable import readable_export_table, readable_sheet_title
 from .manual_read import LedgerSelectionNeedsPeriodError
 from .models import (
     LedgerExportCommand,
     LedgerExportResult,
 )
+from .month_results import MonthResultStore
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
     BucketEventHistoryCoCommitWriterProtocol,
@@ -81,6 +83,7 @@ def export_ledger_transactions(
     invoices: Mapping[str, Invoice] | None = None,
     own_account_labels: Mapping[str, str] | None = None,
     ledger_state: LedgerExportStateReader,
+    month_results: MonthResultStore | None = None,
     operation: PinnedAuthorityOperation,
 ) -> LedgerExportResult:
     """Export rows for a :class:`~cadrumo.application.ledger.models.LedgerExportCommand`.
@@ -108,6 +111,11 @@ def export_ledger_transactions(
     label; the file and the report name a movement's account by that label,
     never by its identity, and leave it blank for a movement bound to none.
 
+    ``month_results`` keeps each month's movements as the file writes them. An
+    export of every period then reads again only the months written since and
+    the movements an invoice concerns; without it, or while its months do not
+    hold every stored row, every row is read.
+
     Returns:
         :class:`~cadrumo.application.ledger.models.LedgerExportResult`: The export outcome.
 
@@ -123,29 +131,51 @@ def export_ledger_transactions(
         raise InternalInvariantError("a ledger export records its event through the keyed row writer")
     event_repository = resolve_bucket_event_repository(bucket_id=command.bucket_id, repository=bucket_event_repository)
     revision = ledger_state.load_revision()
-    transactions = tuple(
-        transaction
-        for period in _export_periods(command, ledger_state=ledger_state, operation=operation)
-        for transaction in _ledger_export_transactions(
-            _period_rows(repository, period, operation=operation),
-            include_inactive=command.include_inactive,
-            period=period,
-        )
-    )
-    if ledger_state.load_revision() != revision:
-        raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
     labels = own_account_labels or {}
-    transaction_ids = tuple(transaction.transaction_id for transaction in transactions)
-    fieldnames, cells = readable_export_table(
-        transactions,
-        invoices=invoices or {},
-        paid_invoices=_paid_invoices(repository, bucket_id=command.bucket_id, invoices=invoices, operation=operation),
-        own_account_labels=labels,
-        language=command.language,
-        include_inactive=command.include_inactive,
-        typed=command.export_format is ExportSerializationFormat.XLSX,
-        authority=operation,
-    )
+    typed = command.export_format is ExportSerializationFormat.XLSX
+    stamps = month_results.month_stamps() if month_results is not None and command.period is None else None
+    if month_results is not None and stamps is not None:
+        transaction_ids, fieldnames, cells = export_table_from_months(
+            stamps,
+            store=month_results,
+            repository=repository,
+            invoices=invoices or {},
+            paid_invoices=_paid_invoices(
+                repository, bucket_id=command.bucket_id, invoices=invoices, operation=operation
+            ),
+            own_account_labels=labels,
+            language=command.language,
+            include_inactive=command.include_inactive,
+            typed=typed,
+            operation=operation,
+        )
+        if ledger_state.load_revision() != revision:
+            raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
+    else:
+        transactions = tuple(
+            transaction
+            for period in _export_periods(command, ledger_state=ledger_state, operation=operation)
+            for transaction in _ledger_export_transactions(
+                _period_rows(repository, period, operation=operation),
+                include_inactive=command.include_inactive,
+                period=period,
+            )
+        )
+        if ledger_state.load_revision() != revision:
+            raise LedgerPersistenceConflictError("transaction catalogue changed while the export read it")
+        transaction_ids = tuple(transaction.transaction_id for transaction in transactions)
+        fieldnames, cells = readable_export_table(
+            transactions,
+            invoices=invoices or {},
+            paid_invoices=_paid_invoices(
+                repository, bucket_id=command.bucket_id, invoices=invoices, operation=operation
+            ),
+            own_account_labels=labels,
+            language=command.language,
+            include_inactive=command.include_inactive,
+            typed=typed,
+            authority=operation,
+        )
     serialized = serialize_tabular_rows(
         cells,
         fieldnames=fieldnames,

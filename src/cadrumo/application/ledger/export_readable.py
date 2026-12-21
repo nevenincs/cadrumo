@@ -45,7 +45,7 @@ Text files write them in the requested language's marks.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -123,29 +123,48 @@ def readable_export_table(
     as numbers and dates as dates, for a workbook; otherwise both are written
     in ``language``.
     """
-    converts = any(transaction.raw.currency != DEFAULT_CURRENCY for transaction in transactions)
+    cells = tuple(
+        export_row_cells(
+            transaction,
+            invoices=invoices,
+            paid=paid_invoices.get(transaction.transaction_id, ()),
+            own_account_labels=own_account_labels,
+            language=language,
+            typed=typed,
+            authority=authority,
+        )
+        for transaction in transactions
+    )
+    return export_table(
+        cells,
+        language=language,
+        include_inactive=include_inactive,
+        converts=any(movement_converts(transaction) for transaction in transactions),
+    )
+
+
+def movement_converts(transaction: Transaction) -> bool:
+    """Whether a movement is in another currency than the euro, which gives the file its euro column."""
+    return transaction.raw.currency != DEFAULT_CURRENCY
+
+
+def export_table(
+    cells: Iterable[Mapping[str, TabularCell]], *, language: OutputLanguage, include_inactive: bool, converts: bool
+) -> tuple[tuple[str, ...], tuple[dict[str, TabularCell], ...]]:
+    """Return the file's headings and its rows keyed by heading, from each movement's cells by column.
+
+    ``cells`` holds, per movement, what :func:`export_row_cells` returns.
+    ``converts`` states whether any movement of the file converts to euros.
+    """
     columns = tuple(
         (column, key)
         for column, key in _COLUMNS
         if (include_inactive or column != _LIFECYCLE_COLUMN) and (converts or column != _EUR_COLUMN)
     )
     headings = tuple(tr(key, locale=language.value) for _, key in columns)
-    rows = tuple(
-        {heading: cells[column] for (column, _), heading in zip(columns, headings, strict=True)}
-        for cells in (
-            _cells(
-                transaction,
-                invoices=invoices,
-                paid=paid_invoices.get(transaction.transaction_id, ()),
-                own_account_labels=own_account_labels,
-                language=language,
-                typed=typed,
-                authority=authority,
-            )
-            for transaction in transactions
-        )
+    return headings, tuple(
+        {heading: row[column] for (column, _), heading in zip(columns, headings, strict=True)} for row in cells
     )
-    return headings, rows
 
 
 def readable_sheet_title(language: OutputLanguage) -> str:
@@ -207,7 +226,7 @@ def _total(amounts: Sequence[Decimal | None]) -> Decimal | None:
     return sum((amount for amount in amounts if amount is not None), Decimal("0"))
 
 
-def _cells(
+def export_row_cells(
     transaction: Transaction,
     *,
     invoices: Mapping[str, Invoice],
@@ -217,6 +236,11 @@ def _cells(
     typed: bool,
     authority: GovernedFactSource,
 ) -> dict[str, TabularCell]:
+    """Return one movement's cells by column, every column of the file among them.
+
+    A movement that names no invoice and pays none reads neither ``invoices``
+    nor ``paid`` nor ``authority``.
+    """
     raw = transaction.raw
     iva = (
         _paid_iva_facts(transaction.transaction_id, paid, authority=authority) if paid else _own_iva_facts(transaction)
@@ -293,4 +317,14 @@ def _invoice_name(invoice: Invoice | None) -> str:
     return invoice.invoice_number
 
 
-__all__ = ["readable_export_table", "readable_sheet_title"]
+EXPORT_COLUMNS: Final[tuple[str, ...]] = tuple(column for column, _ in _COLUMNS)
+"""Every column a movement's cells are keyed by, in the file's order."""
+
+__all__ = [
+    "EXPORT_COLUMNS",
+    "export_row_cells",
+    "export_table",
+    "movement_converts",
+    "readable_export_table",
+    "readable_sheet_title",
+]

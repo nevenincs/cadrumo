@@ -6,10 +6,11 @@ Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
+from .month_results import MonthResultStore
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -88,6 +89,9 @@ class LedgerReadPorts:
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol
     invoice_repository: LinkedInvoiceReader
+    #: Keeps what a read derived from each month's rows, so it reads again only
+    #: the months written since. Without it every row asked for is read.
+    month_result_store: MonthResultStore | None = field(default=None, kw_only=True)
 
 
 class LedgerReadPortsFactory(Protocol):

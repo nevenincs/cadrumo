@@ -25,7 +25,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
@@ -513,33 +513,66 @@ def preflight_transaction_catalogue(
         repository=movement_reader,
         operation=operation,
     )
-    issues: list[LedgerPreflightIssue] = []
-    checked = 0
-    linked_invoices = {invoice.invoice_id: invoice for invoice in invoices}
-    for transaction in _period_transactions(period=resolved_period, transactions=transactions):
-        checked += 1
-        issues.extend(
-            issues_for_transaction(
-                transaction,
-                period=resolved_period,
-                operation=operation,
-                censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
-                missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
-                linked_invoices=linked_invoices,
-                paid_by_invoice=transaction.transaction_id in invoice_side.payments.paid_transaction_ids,
-                one_stop_shop_unregistered_on=(
-                    one_stop_shop_unregistered_on
-                    if one_stop_shop_unregistered_on is not None
-                    else profile_one_stop_shop_unregistered_on(None)
-                ),
-            ),
-        )
+    checked = period_row_issues(
+        transactions,
+        period=resolved_period,
+        operation=operation,
+        linked_invoices={invoice.invoice_id: invoice for invoice in invoices},
+        paid_transaction_ids=invoice_side.payments.paid_transaction_ids,
+        one_stop_shop_unregistered_on=one_stop_shop_unregistered_on,
+        censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
+        missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+    )
+    issues = [issue for _transaction, found in checked for issue in found]
     issues.extend(invoice_side_preflight_issues(invoice_side, cash_accounting_enrolled=cash_accounting_enrolled))
     return LedgerPreflightReport(
         bucket_id=bucket_id,
         period=resolved_period,
-        checked_transaction_count=checked,
+        checked_transaction_count=len(checked),
         issues=tuple(issues),
+    )
+
+
+def period_row_issues(
+    transactions: TransactionCatalogue,
+    *,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+    linked_invoices: InvoiceLookup,
+    paid_transaction_ids: Collection[str],
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
+    censo_ratio_mismatch_detail: str | None = None,
+    missing_home_office_afectacion_detail: str | None = None,
+) -> tuple[tuple[Transaction, tuple[LedgerPreflightIssue, ...]], ...]:
+    """Return each active row of ``transactions`` filed in ``period`` with the issues found on it, in report order.
+
+    ``transactions`` is a :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
+    ``paid_transaction_ids`` are the movements an invoice names as its
+    payment. A row that names no invoice and is named by none reads neither
+    ``linked_invoices`` nor ``paid_transaction_ids``, so what is found on it
+    depends on nothing but the row, the period, the authority and the
+    one-stop-shop registration.
+    """
+    unregistered_on = (
+        one_stop_shop_unregistered_on
+        if one_stop_shop_unregistered_on is not None
+        else profile_one_stop_shop_unregistered_on(None)
+    )
+    return tuple(
+        (
+            transaction,
+            issues_for_transaction(
+                transaction,
+                period=period,
+                operation=operation,
+                censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
+                missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+                linked_invoices=linked_invoices,
+                paid_by_invoice=transaction.transaction_id in paid_transaction_ids,
+                one_stop_shop_unregistered_on=unregistered_on,
+            ),
+        )
+        for transaction in _period_transactions(period=period, transactions=transactions)
     )
 
 
@@ -1473,6 +1506,7 @@ __all__ = [
     "LedgerPreflightReport",
     "bucket_profile_record",
     "load_period_preflight_catalogue",
+    "period_row_issues",
     "preflight_ledger_tax_readiness",
     "preflight_transaction_catalogue",
     "served_preflight_language",

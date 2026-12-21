@@ -59,6 +59,7 @@ from .entry_option_families import LEDGER_LINK_FIELDS, served_link_fields
 from .entry_options_operation import ENTRY_OPTION_LABEL_PREFIX
 from .linked_invoice_classification import linked_invoice_classification
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
+from .list_months import listed_page_from_months
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload_fields
 from .protocols import InvoiceCitingMovementsReaderProtocol
@@ -351,36 +352,64 @@ class LedgerListExecutor:
                 operation=LEDGER_LIST_OPERATION_DEFINITION_ID,
                 profile_id=payload.profile_id,
             )
-            page = query_ledger_transaction_list(
-                LedgerTransactionListQuery(
-                    spec=payload.filter_spec(),
-                    group=payload.group,
-                    by_group=payload.by_group,
-                    limit=position.limit,
-                    after=position.after,
-                    sort_by=payload.sort_by,
-                    sort_order=payload.sort_order,
-                    exclude_llm_rejected=payload.exclude_llm_rejected,
-                ),
-                bucket_id=bucket_id,
-                ports=ports,
-                operation=operation,
+            query = LedgerTransactionListQuery(
+                spec=payload.filter_spec(),
+                group=payload.group,
+                by_group=payload.by_group,
+                limit=position.limit,
+                after=position.after,
+                sort_by=payload.sort_by,
+                sort_order=payload.sort_order,
+                exclude_llm_rejected=payload.exclude_llm_rejected,
             )
-            if page.bucket_id != bucket_id:
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            listed = tuple(item.transaction for item in page.results)
-            # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
-            invoices = listed_movement_invoices(listed, ports=ports, operation=operation)
-            withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
-            return LedgerListProjection(
-                profile_id=payload.profile_id,
-                items=ledger_list_rows(
-                    listed,
-                    withholding=withholding,
+
+            def list_rows(
+                movements: Sequence[Transaction], with_invoices: bool
+            ) -> tuple[LedgerTransactionReviewProjection, ...]:
+                if not with_invoices:
+                    return ledger_list_rows(movements, language=payload.output_language, operation=operation)
+                # Only what these rows are linked to is read: a page costs the same whatever the ledger holds.
+                invoices = listed_movement_invoices(movements, ports=ports, operation=operation)
+                return ledger_list_rows(
+                    movements,
+                    withholding=listed_movement_withholding(
+                        movements, bucket_id=bucket_id, ports=ports, invoices=invoices
+                    ),
                     invoices=invoices,
                     language=payload.output_language,
                     operation=operation,
-                ),
+                )
+
+            kept = listed_page_from_months(
+                query,
+                bucket_id=bucket_id,
+                ports=ports,
+                store=ports.month_result_store,
+                language=payload.output_language,
+                list_rows=list_rows,
+                operation=operation,
+            )
+            if kept is not None:
+                items, total, next_after = kept
+                return LedgerListProjection(
+                    profile_id=payload.profile_id,
+                    items=items,
+                    next_cursor=(
+                        None
+                        if next_after is None
+                        else encode_page_cursor(
+                            next_after, operation=LEDGER_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
+                        )
+                    ),
+                    total=total,
+                    by_group=payload.by_group,
+                )
+            page = query_ledger_transaction_list(query, bucket_id=bucket_id, ports=ports, operation=operation)
+            if page.bucket_id != bucket_id:
+                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            return LedgerListProjection(
+                profile_id=payload.profile_id,
+                items=list_rows(tuple(item.transaction for item in page.results), True),
                 next_cursor=(
                     None
                     if page.next_after is None

@@ -848,7 +848,8 @@ def test_check_reads_each_period_through_its_own_window_and_never_the_whole_ledg
 ) -> None:
     """A period's check names its window's rows from the index, re-validates them and reads the invoices' movements.
 
-    Every period is read one year at a time.
+    Every period is read a month at a time, once: a repeated check reads no
+    month again, only the rows an invoice concerns.
 
     The one-sided link on a 2029 row cites an invoice that is not stored, so no
     invoice leads to it: a 2030 check does not read it, and the check of every
@@ -874,8 +875,15 @@ def test_check_reads_each_period_through_its_own_window_and_never_the_whole_ledg
     observer = _Observer(widen=False, repositories=[])
     every = _check(None, authority_operation)(observer)
     assert isinstance(every, LedgerCheckProjection)
-    assert observer.calls() == Counter(transaction_ids_in_window=3, load_fully_validated_by_ids=3, load_by_ids=1), (
-        "a check of every period reads each tallied year once and never the whole ledger"
+    first = observer.calls()
+    observer = _Observer(widen=False, repositories=[])
+    assert _check(None, authority_operation)(observer) == every
+    again = Counter(transaction_ids_in_window=3, load_fully_validated_by_ids=3, load_by_ids=1)
+    assert observer.calls() == again, (
+        "a repeated check of every period reads, for each tallied year, only the rows an invoice concerns"
+    )
+    assert set(first - again) == {"load_fully_validated_by_ids"}, (
+        "the first check of every period reads each month's rows once, by key, and never the whole ledger"
     )
     assert [(link.transaction_id, link.invoice_id) for link in every.link_inconsistencies] == one_sided
     assert every.ready is False

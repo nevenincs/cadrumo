@@ -195,6 +195,7 @@ class LedgerExportExecutor:
                     invoices=invoices,
                     own_account_labels=own_account_labels,
                     ledger_state=original,
+                    month_results=ports.month_result_store,
                     operation=context.authority_operation,
                 )
             return LedgerExportProjection.model_validate(

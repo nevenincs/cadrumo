@@ -404,6 +404,33 @@ def _selected_facets(query: LedgerTransactionListQuery) -> tuple[tuple[Transacti
     return tuple(stated)
 
 
+def plain_date_window(query: LedgerTransactionListQuery) -> tuple[date, date, bool, tuple[date, str] | None] | None:
+    """Return the window, direction and start of a listing the filing-date index alone places.
+
+    That is a date-ordered listing that keeps every row of its period: no
+    filter, text, group, import or issue. ``None`` for any other selection.
+    """
+    period = query.spec.period
+    if (
+        (period is not None and not period.has_date_span())
+        or query.by_group
+        or query.exclude_llm_rejected
+        or query.spec.text is not None
+        or query.sort_by not in (None, LedgerSortField.DATE)
+        or query.spec.clauses
+        or query.group is not None
+        or query.spec.issue is not None
+        or query.spec.import_id is not None
+    ):
+        return None
+    return (
+        period.start_date if period is not None else date.min,
+        period.end_date if period is not None else date.max,
+        _date_descending(query),
+        _dated_after(query),
+    )
+
+
 def _dated_page(
     query: LedgerTransactionListQuery, bucket_id: str, ports: LedgerReadPorts, *, operation: PinnedAuthorityOperation
 ) -> LedgerTransactionListPageV1 | None:
@@ -527,5 +554,6 @@ __all__ = [
     "LedgerTransactionListPageV1",
     "LedgerTransactionListQuery",
     "latest_llm_decision_is_rejection",
+    "plain_date_window",
     "query_ledger_transaction_list",
 ]
