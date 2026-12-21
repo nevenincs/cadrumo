@@ -36,6 +36,10 @@ from ..ledger_list import project_ledger_list
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
+_BOOKED = date(2024, 4, 10)
+#: A listing sorted on any axis but the filing date reads one period's rows, so every listing names the booked year.
+_PERIOD_SPEC = LedgerReviewFilterSpec.from_strings(["period=0A", f"year={_BOOKED.year}"])
+
 
 def _transaction(
     *,
@@ -43,11 +47,11 @@ def _transaction(
     amount: Decimal,
     description: str,
     created_at: datetime,
-    value_date: date | None = date(2024, 4, 10),
+    value_date: date | None = _BOOKED,
 ) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
-        booked_date=date(2024, 4, 10),
+        booked_date=_BOOKED,
         value_date=value_date,
         amount=amount,
         currency="EUR",
@@ -97,9 +101,7 @@ def _ordered(
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation)
         return [
             query_ledger_transaction_list(
-                LedgerTransactionListQuery(
-                    spec=LedgerReviewFilterSpec.from_strings([]), sort_by=sort_by, sort_order=sort_order
-                ),
+                LedgerTransactionListQuery(spec=_PERIOD_SPEC, sort_by=sort_by, sort_order=sort_order),
                 bucket_id=profile.bucket_id,
                 ports=ports,
                 operation=operation,
@@ -277,7 +279,7 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=authority_operation)
         canonical_page = query_ledger_transaction_list(
             LedgerTransactionListQuery(
-                spec=LedgerReviewFilterSpec.from_strings([]),
+                spec=_PERIOD_SPEC,
                 sort_by=LedgerSortField.AMOUNT,
                 sort_order=LedgerSortOrder.ASC,
             ),
@@ -331,7 +333,7 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
         ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=authority_operation)
         canonical_page = query_ledger_transaction_list(
             LedgerTransactionListQuery(
-                spec=LedgerReviewFilterSpec.from_strings([]),
+                spec=_PERIOD_SPEC,
                 sort_by=LedgerSortField.AMOUNT,
                 sort_order=LedgerSortOrder.ASC,
             ),

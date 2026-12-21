@@ -74,9 +74,11 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
         TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
             TransactionCatalogue.from_transactions(rows, authority=operation), operation=operation
         )
+        # An amount-ordered listing reads one period's rows: the year the rows were booked in.
+        year = rows[0].raw.booked_date.year
         page = query_ledger_transaction_list(
             LedgerTransactionListQuery(
-                spec=LedgerReviewFilterSpec.from_strings([]),
+                spec=LedgerReviewFilterSpec.from_strings(["period=0A", f"year={year}"]),
                 sort_by=LedgerSortField.AMOUNT,
                 sort_order=LedgerSortOrder.ASC,
             ),
