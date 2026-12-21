@@ -287,7 +287,6 @@ def plan_batch_update(
         bucket_id=bucket_id,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
-        operation=ports.operation,
     )
     named = {row.transaction_id for row in rows}
     while True:

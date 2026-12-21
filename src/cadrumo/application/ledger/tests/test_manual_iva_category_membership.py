@@ -200,6 +200,9 @@ class _EmptyRepository:
     def load(self, **_kwargs: object) -> object:
         return self.catalogue
 
+    def load_source_references(self) -> tuple[()]:
+        return ()
+
 
 def _command(
     *,

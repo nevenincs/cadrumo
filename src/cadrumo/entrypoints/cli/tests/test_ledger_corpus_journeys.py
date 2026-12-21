@@ -416,7 +416,6 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
         transaction_ids=(tx,),
         work_unit_repository=WorkUnitCatalogueRepository(),
         calculation_repository=CalculationRevisionCatalogueRepository(),
-        operation=operation,
     )
     assert len(blockers) == 1
     assert blockers[0].work_unit_id == work_unit_id

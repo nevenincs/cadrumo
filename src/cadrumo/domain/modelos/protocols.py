@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from ...core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
     from ..calculations.registry.authority import PinnedAuthorityOperation
     from .calculation_revision import CalculationRevisionCatalogue
+    from .calculation_revision_source_reference import CalculationRevisionSourceReference
     from .filing_record import ModeloRecordCatalogue
     from .participation_index import TransactionRevisionParticipationIndex
     from .verification_report import VerificationReportCatalogue
@@ -52,6 +53,14 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """Return whether the stored catalogue is already known to hold no relation override.
 
         ``False`` means unknown: the caller must read the catalogue to find out.
+        """
+        ...
+
+    def load_source_references(self) -> tuple[CalculationRevisionSourceReference, ...]:
+        """Return each stored revision's state and the ledger transactions it cites.
+
+        Reads no registry authority, filing year or edition, so a ledger write
+        that guards sealed declarations never depends on modelo authority.
         """
         ...
 

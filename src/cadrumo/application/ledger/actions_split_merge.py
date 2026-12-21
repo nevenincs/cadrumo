@@ -367,7 +367,6 @@ def _build_split_state(
         bucket_id=bucket_id,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     _reject_split_of_asset_acquisition(
         parent=parent,
@@ -591,7 +590,6 @@ def _reject_split_with_finalized_modelo_blockers(
     bucket_id: str,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse the split if any finalized modelo calculation references the parent.
 
@@ -607,7 +605,6 @@ def _reject_split_with_finalized_modelo_blockers(
         transaction_ids=transaction_ids,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(
@@ -934,7 +931,6 @@ def merge_transactions(
         members=(parent, *children),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
-        operation=ports.operation,
     )
 
     sorted_child_ids = tuple(sorted(child_transaction_ids))
@@ -1013,7 +1009,6 @@ def _reject_merge_with_finalized_modelo_blockers(
     members: tuple[Transaction, ...],
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-    operation: PinnedAuthorityOperation,
 ) -> None:
     blocking_pool: list[str] = []
     for member in members:
@@ -1023,7 +1018,6 @@ def _reject_merge_with_finalized_modelo_blockers(
         transaction_ids=tuple(blocking_pool),
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
-        operation=operation,
     )
     if blockers:
         raise_finalized_modelo_blocked(

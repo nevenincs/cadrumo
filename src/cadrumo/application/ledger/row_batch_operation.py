@@ -176,7 +176,6 @@ class LedgerRowBatchRun:
             bucket_id=self.bucket_id,
             work_unit_repository=self.ports.work_unit_repository,
             calculation_repository=self.ports.calculation_repository,
-            operation=self.ports.operation,
         )
 
     def _write_staged(self) -> None:
