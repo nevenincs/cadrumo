@@ -81,6 +81,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "autonomic_deducciones_not_enrolled"
     | "withholding_detail_absent"
     | "withholding_period_attested_empty"
+    | "withholding_period_unstated_empty"
     | "withholding_invoice_partly_paid"
     | "m347_declarado_provincia_unrecorded"
     | "declared_party_name_unresolved"

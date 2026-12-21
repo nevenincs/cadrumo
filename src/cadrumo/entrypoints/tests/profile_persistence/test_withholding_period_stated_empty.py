@@ -1,11 +1,15 @@
-"""A work-withholding quarter with nothing paid: calculated at zero when stated, and read as uncalculated when not.
+"""A work-withholding quarter with nothing recorded calculates at zero, and is released once the profile states it.
 
 The production calculate and revision-read definitions run under a real
 supervisor over the real encrypted store and the published authority. A quarter
 the profile states paid nothing subject to retención calculates every box at
-zero, its provenance naming that statement. An unstated one is refused, and the
-revision read that follows says the declaration holds no calculation yet, rather
-than that a choice of revision matched nothing.
+zero, its provenance naming that statement, and nothing withholds checking it.
+An unstated one calculates the same zeros (RIRPF art. 108.1: no return is
+presented for such a quarter, but one is due where income was paid without
+retención, which empty records cannot tell apart), and its note withholds
+checking, exporting and recording until the profile states the quarter. Before
+any calculation, the revision read says the declaration holds no calculation
+yet, rather than that a choice of revision matched nothing.
 """
 
 from __future__ import annotations
@@ -27,6 +31,10 @@ from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.calculations.m111_no_retenciones import M111_NO_RETENCIONES_PROFILE_PATH
+from cadrumo.application.modelo.calculation_note_gate import (
+    ModeloCalculationBlockedError,
+    require_work_unit_calculation_unblocked,
+)
 from cadrumo.application.modelo.calculation_operation import (
     build_modelo_work_calculate_definition,
     build_modelo_work_calculate_registration,
@@ -57,6 +65,8 @@ from cadrumo.core.operations import OperationTerminalCondition, profile_operatio
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.form_codes import form_for_role
+from cadrumo.domain.modelos.calculation_revision import CalculationRevision
+from cadrumo.domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.tests.dependency_operation_gating_support import (
@@ -112,24 +122,24 @@ def _work_unit(
     return unit, f"profile:{_BUCKET}:{M111_NO_RETENCIONES_PROFILE_PATH}:{year}:1T"
 
 
-def test_a_stated_quarter_calculates_at_zero_with_the_statement_in_its_provenance(
-    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
-) -> None:
-    unit, statement = _work_unit(secure_objects, stated=True, operation=operation)
-    calculations = CalculationRevisionCatalogueRepository(objects=secure_objects)
+def _calculate(
+    objects: SecureObjectRepository, tmp_path: Path, unit: WorkUnit, *, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
+    """Settle the production calculate definition on ``unit`` and return the one revision it wrote."""
+    calculations = CalculationRevisionCatalogueRepository(objects=objects)
     with calculation_ports_for_test(
         bucket_id=_BUCKET,
-        work_unit_repository=WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects),
+        work_unit_repository=WorkUnitCatalogueRepository(bucket_id=_BUCKET, objects=objects),
         calculation_repository=calculations,
-        bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
+        bucket_event_repository=BucketEventHistoryRepository(objects=objects),
     ) as ports:
         definition = build_modelo_work_calculate_definition(
             calculation_action_ports_factory=lambda **_composition: ports,
-            attachment_store_factory=lambda _bucket_id: AttachmentStore(objects=secure_objects),
+            attachment_store_factory=lambda _bucket_id: AttachmentStore(objects=objects),
         )
         supervisor, _projections = supervisor_with_projections(
             tmp_path=tmp_path,
-            profile_objects=secure_objects,
+            profile_objects=objects,
             authority_operation=operation,
             registry=OperationRegistry(
                 definitions=(definition,),
@@ -153,10 +163,54 @@ def test_a_stated_quarter_calculates_at_zero_with_the_statement_in_its_provenanc
         assert asyncio.run(settle()) is OperationTerminalCondition.SUCCEEDED
 
     (revision,) = calculations.load(operation=operation).revisions.values()
+    return revision
+
+
+def _assert_every_box_zero(revision: CalculationRevision) -> None:
     boxes = {str(casilla): value for casilla, value in revision.casilla_values.items()}
     assert {boxes[number] for number in ("07", "08", "09", "28", "30")} == {Decimal("0")}
+
+
+def test_a_stated_quarter_calculates_at_zero_with_the_statement_in_its_provenance(
+    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    unit, statement = _work_unit(secure_objects, stated=True, operation=operation)
+
+    revision = _calculate(secure_objects, tmp_path, unit, operation=operation)
+
+    _assert_every_box_zero(revision)
     assert statement in {row.source_ref for row in revision.source_provenance}
-    assert "withholding_period_attested_empty" in {issue.reason for issue in revision.source_issues}
+    reasons = {issue.reason for issue in revision.source_issues}
+    assert "withholding_period_attested_empty" in reasons
+    assert "withholding_period_unstated_empty" not in reasons
+    # The zero is proven, so its note withholds nothing.
+    for action in ("verify", "export", "file"):
+        require_work_unit_calculation_unblocked(work_unit=unit, revision=revision, action=action, operation=operation)
+
+
+def test_an_unstated_quarter_calculates_at_zero_and_waits_for_the_profile_before_it_is_checked(
+    secure_objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    unit, statement = _work_unit(secure_objects, stated=False, operation=operation)
+
+    revision = _calculate(secure_objects, tmp_path, unit, operation=operation)
+
+    _assert_every_box_zero(revision)
+    assert statement not in {row.source_ref for row in revision.source_provenance}
+    (note,) = [issue for issue in revision.source_issues if issue.reason == "withholding_period_unstated_empty"]
+    assert note.fact is not None
+    assert note.fact.sentence is CalculationNoteSentence.WITHHOLDING_PERIOD_UNSTATED_EMPTY
+    assert dict(note.fact.values)["field"] == M111_NO_RETENCIONES_PROFILE_PATH
+    assert "withholding_period_attested_empty" not in {issue.reason for issue in revision.source_issues}
+    for action in ("verify", "export", "file"):
+        with pytest.raises(ModeloCalculationBlockedError) as blocked:
+            require_work_unit_calculation_unblocked(
+                work_unit=unit, revision=revision, action=action, operation=operation
+            )
+        assert (
+            blocked.value.translated_message
+            == "application.modelo.calc_diagnostic.withholding_period_unstated_empty.what"
+        )
 
 
 def test_reading_the_calculation_of_an_uncalculated_declaration_says_none_exists_yet(

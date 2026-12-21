@@ -40,18 +40,10 @@ application:
         forrásadó-levonás (retención): az időszakban nincs rögzítve olyan kifizetés,
         amely levonással járt. Rögzítsd a kapott számlát és a kifizetését. Semmi sem
         lett mentve.'
-      window_empty_lease: 'A Modelo %{modelo} bevallásban %{period} időszakra nincs
-        bevallandó forrásadó-levonás (retención): az időszakban nincs rögzítve olyan
-        bérleti díj kifizetése, amely levonással járt. Ha levonással fizetted egy
-        üzlethelyiség bérleti díját, rögzítsd a kapott számlát és a kifizetését. Ha
-        nem fizettél ilyet, add hozzá a profilodban a(z) „%{question}” mezőhöz ezt:
-        %{answer}. Semmi sem lett mentve.'
-      window_empty_work: 'A Modelo %{modelo} bevallásban %{period} időszakra nincs
-        bevallandó forrásadó-levonás (retención): az időszakban nincs rögzítve olyan
-        kifizetés, amely levonással járt. Ha levonással fizettél szakembereknek vagy
-        munkavállalóknak, rögzítsd a kapott számlát és a kifizetését. Ha semmi levonásköteleset
-        nem fizettél, add hozzá a profilodban a(z) „%{question}” mezőhöz ezt: %{answer}.
-        Semmi sem lett mentve.'
+      window_unplaced: 'A Modelo %{modelo} bevallás %{period} időszakra nem számítható
+        ki: a forrásadó-levonásai (retención) csak olyan nyilvántartásokban szerepelnek,
+        amelyekből nem derül ki, melyik mezőbe tartoznak. %{findings} Javítsd ki őket,
+        majd számolj újra. Semmi sem lett mentve.'
   auth:
     acquisition_lock:
       errors:
@@ -2452,6 +2444,15 @@ application:
         what_to_do: 'Ne nyújtsd be ezt a bevallást: nem kell benyújtani, ha semmi
           levonásköteleset nem fizettél. Ha mégis fizettél, vedd ki az időszakot a
           profilodból, rögzítsd a számlát és a kifizetését, majd számolj újra.'
+      withholding_period_unstated_empty:
+        what: Ebben az időszakban nincs rögzítve forrásadó-levonás (retención), és
+          a profilod nem jelzi, hogy semmi levonásköteleset nem fizettél, ezért az
+          összegek nullák. A bevallás ki van számítva, de amíg ezt meg nem adod, nem
+          ellenőrizhető, nem exportálható és nem rögzíthető benyújtottként.
+        what_to_do: 'Ha az időszakban semmi levonásköteleset nem fizettél, add hozzá
+          az időszakot ehhez a profilkérdéshez: ilyenkor nem kell bevallást benyújtani.
+          Ha fizettél valamit, rögzítsd a kapott számlát és a kifizetését. Ezután
+          számolj újra.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: az értékcsökkenési leírása nem számítható ki,
         ezért nem szerepel benne.'
@@ -2846,6 +2847,9 @@ application:
         Ellenőrizd a számla alapját és levonását.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} és {end} között:
         a profilod szerint nem volt levonásköteles kifizetés.'
+      withholding_period_unstated_empty: 'Modelo {modelo}, {start} és {end} között:
+        nincs rögzítve forrásadó-levonás, és a profilod „{field}” mezője nem tartalmazza
+        ezt az időszakot.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: vezetéknév és keresztnév

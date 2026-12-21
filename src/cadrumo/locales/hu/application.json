@@ -18,8 +18,7 @@
 "application.actividad_asset.served.handoff.unnamed_element": "egy név nélküli elem",
 "application.actividad_asset.served.opening_remedy": "A kiszámításhoz add meg ezt: „{field}”.",
 "application.aggregation.retenciones.window_empty": "A Modelo %{modelo} bevallásban %{period} időszakra nincs bevallandó forrásadó-levonás (retención): az időszakban nincs rögzítve olyan kifizetés, amely levonással járt. Rögzítsd a kapott számlát és a kifizetését. Semmi sem lett mentve.",
-"application.aggregation.retenciones.window_empty_lease": "A Modelo %{modelo} bevallásban %{period} időszakra nincs bevallandó forrásadó-levonás (retención): az időszakban nincs rögzítve olyan bérleti díj kifizetése, amely levonással járt. Ha levonással fizetted egy üzlethelyiség bérleti díját, rögzítsd a kapott számlát és a kifizetését. Ha nem fizettél ilyet, add hozzá a profilodban a(z) „%{question}” mezőhöz ezt: %{answer}. Semmi sem lett mentve.",
-"application.aggregation.retenciones.window_empty_work": "A Modelo %{modelo} bevallásban %{period} időszakra nincs bevallandó forrásadó-levonás (retención): az időszakban nincs rögzítve olyan kifizetés, amely levonással járt. Ha levonással fizettél szakembereknek vagy munkavállalóknak, rögzítsd a kapott számlát és a kifizetését. Ha semmi levonásköteleset nem fizettél, add hozzá a profilodban a(z) „%{question}” mezőhöz ezt: %{answer}. Semmi sem lett mentve.",
+"application.aggregation.retenciones.window_unplaced": "A Modelo %{modelo} bevallás %{period} időszakra nem számítható ki: a forrásadó-levonásai (retención) csak olyan nyilvántartásokban szerepelnek, amelyekből nem derül ki, melyik mezőbe tartoznak. %{findings} Javítsd ki őket, majd számolj újra. Semmi sem lett mentve.",
 "application.auth.acquisition_lock.errors.acquire_failed": "Az AEAT hitelesítési zárat nem sikerült beszerezni az elavult zár helyreállítása után.",
 "application.auth.acquisition_lock.errors.lock_held": "Egy másik AEAT-hitelesítési művelet már folyamatban van ennél a profilnál. Ne indíts el egy második Cl@ve-kérést; várd meg az előző befejezését.",
 "application.auth.certificate.health.file_missing": "A konfigurált tanúsítványfájl (%{path}) nem létezik. Állítsd vissza a fájlt, vagy futtasd a `cadrumo-runtime config auth configure --provider certificate --file ÚTVONAL` parancsot.",
@@ -1079,6 +1078,8 @@
 "application.modelo.calc_diagnostic.withholding_invoice_partly_paid.what_to_do": "Ha a többit már kifizetted, kapcsold azt a kifizetést a számlához, és számolj újra. Ha nem, nincs teendőd: a többit akkor kell bevallani, amikor kifizeted.",
 "application.modelo.calc_diagnostic.withholding_period_attested_empty.what": "A profilod szerint ebben az időszakban semmi olyat nem fizettél, amely e forrásadó-levonás (retención) alá esik, ezért az összegek nullák.",
 "application.modelo.calc_diagnostic.withholding_period_attested_empty.what_to_do": "Ne nyújtsd be ezt a bevallást: nem kell benyújtani, ha semmi levonásköteleset nem fizettél. Ha mégis fizettél, vedd ki az időszakot a profilodból, rögzítsd a számlát és a kifizetését, majd számolj újra.",
+"application.modelo.calc_diagnostic.withholding_period_unstated_empty.what": "Ebben az időszakban nincs rögzítve forrásadó-levonás (retención), és a profilod nem jelzi, hogy semmi levonásköteleset nem fizettél, ezért az összegek nullák. A bevallás ki van számítva, de amíg ezt meg nem adod, nem ellenőrizhető, nem exportálható és nem rögzíthető benyújtottként.",
+"application.modelo.calc_diagnostic.withholding_period_unstated_empty.what_to_do": "Ha az időszakban semmi levonásköteleset nem fizettél, add hozzá az időszakot ehhez a profilkérdéshez: ilyenkor nem kell bevallást benyújtani. Ha fizettél valamit, rögzítsd a kapott számlát és a kifizetését. Ezután számolj újra.",
 "application.modelo.calc_diagnostic_fact.accrual_unavailable": "{element}: az értékcsökkenési leírása nem számítható ki, ezért nem szerepel benne.",
 "application.modelo.calc_diagnostic_fact.activity_undeclared": "{element}: a vásárlásához nincs tevékenységtípus, és egy másik eszközöd mezőgazdasági, ezért nem mezőgazdaságiként számít.",
 "application.modelo.calc_diagnostic_fact.advisory_imputation_period_ungrounded": "A(z) {box} mező: {amount} összeg függőben van, mert nincs megerősítve, melyik időszakhoz tartozik. A tevékenység bevételei és kiadásai a teljesítéskor számítanak, a levonás pedig a jövedelmével együtt (RIRPF 79. cikk), a nyilvántartásod viszont minden tételt a bankba érkezés napjával datál, ami csak akkor helyes, ha a pénzforgalmi elszámolást választottad (RIRPF 7.2. cikk; LIRPF 14.1.b cikk).",
@@ -1223,6 +1224,7 @@
 "application.modelo.calc_diagnostic_fact.withholding_invoice_recipient_unknown": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz, de az adószámából (NIF) nem derül ki, hogy a kiállító IRPF vagy társasági adó (Impuesto sobre Sociedades) alá tartozik. Ellenőrizd a számla adószámát.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rent_rate_unrecognised": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz egy bérleti díjra, amely sem az általános bérleti levonási kulcsnak, sem a Ceuta és Melilla területére vonatkozó kulcsnak nem felel meg a számla napján. Ellenőrizd a számla alapját és levonását.",
 "application.modelo.calc_diagnostic_fact.withholding_period_attested_empty": "Modelo {modelo}, {start} és {end} között: a profilod szerint nem volt levonásköteles kifizetés.",
+"application.modelo.calc_diagnostic_fact.withholding_period_unstated_empty": "Modelo {modelo}, {start} és {end} között: nincs rögzítve forrásadó-levonás, és a profilod „{field}” mezője nem tartalmazza ezt az időszakot.",
 "application.modelo.calc_diagnostic_words.household_leaf.apellidos_nombre": "vezetéknév és keresztnév",
 "application.modelo.calc_diagnostic_words.household_leaf.birth_date": "születési dátum",
 "application.modelo.calc_diagnostic_words.household_leaf.convivencia_mitad_periodo": "hogy legalább az év felében együtt élt-e veled",
@@ -2804,5 +2806,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "409f5ab9166b1595c49259047adcfd39123d60f1b34e7d7680133cbecc02458e"
+"source_sha256": "673f08acb205facea12c01d3f14c0c12c0a71c96b22b7ee1cbc03f6c4efa9c19"
 }

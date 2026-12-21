@@ -152,16 +152,18 @@ def test_the_calculation_keeps_its_figures_and_carries_the_note(operation: Pinne
         invoice_catalogue=invoice_catalogue_ports(build_invoice_catalogue((invoice,)), movements),
     )
 
-    resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET,
-            modelo="111",
-            filing_year=_YEAR,
-            period=Period.from_year_and_code(_YEAR, "1T"),
-            revision=published_snapshot("111", filing_year=_YEAR, period="1T").revision,
-            operation=operation,
-        )
+    context = CalculationSourceContext(
+        bucket_id=_BUCKET,
+        modelo="111",
+        filing_year=_YEAR,
+        period=Period.from_year_and_code(_YEAR, "1T"),
+        revision=published_snapshot("111", filing_year=_YEAR, period="1T").revision,
+        operation=operation,
     )
+
+    # A partly paid invoice names only its declared share, so it never stops the calculation.
+    assert resolver.unworkable_window_refusal(context) is None
+    resolution = resolver.resolve(context)
 
     assert resolution.unresolved_binding_ids == ()
     assert {Decimal("500.00"), Decimal("75.00")} <= set(resolution.binding_values.values())

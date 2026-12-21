@@ -10,7 +10,6 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, ClassVar
 
 from ...core.aggregation import BindingSourceKind, CalculationSourceLineageRole
-from ...core.i18n.render import tr as render
 from ...core.i18n.translatable import Translatable as tr
 from ...core.modelo import Modelo
 from ...core.period import Period
@@ -23,14 +22,13 @@ from ...domain.calculations.registry.retenciones_bindings import (
 )
 from ...domain.filing.declared_party_name_filing import PartyNameRefusals
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
-from ...domain.user_profile.labels import profile_field_label_key
 from ..calculations.m111_no_retenciones import M111_NO_RETENCIONES_PROFILE_PATH, is_m111_no_retenciones_period
 from ..calculations.m115_no_relevant_payments import (
     M115_NO_RELEVANT_PAYMENT_PROFILE_PATH,
     is_m115_no_relevant_payment_period,
 )
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader, InvoiceSourcePersistenceError
-from .errors import RetencionesWindowEmptyError
+from .errors import RetencionesWindowEmptyError, RetencionesWindowUnplacedError
 from .ledger_payment_withholding import (
     UncapturedPrizePayment,
     captured_ledger_transaction_ids,
@@ -84,7 +82,6 @@ from .withholding_modelo_routing import annual_source_observations_modelo, invoi
 from .withholding_party_names import PerceptorReference, declare_perceptors, perceptor_name_refusal_diagnostics
 
 if TYPE_CHECKING:
-    from ...core.external_constants import OutputLanguage
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.ids import BindingId
     from ...domain.calculations.registry.schema import ModeloRevision
@@ -320,14 +317,19 @@ class RetencionesAggregationSourceResolver:
             authority=authority,
         )
 
-    def empty_window_refusal(self, context: CalculationSourceContext) -> RetencionesWindowEmptyError | None:
-        """Return the refusal :meth:`resolve` raises for ``context``'s window, without resolving it.
+    def unworkable_window_refusal(
+        self, context: CalculationSourceContext
+    ) -> RetencionesWindowEmptyError | RetencionesWindowUnplacedError | None:
+        """Return the refusal a calculation of ``context``'s window meets before anything is written, or ``None``.
 
-        The window is refused when it holds no stored or invoice-stated
-        retención, no finding about one, no paid prize awaiting capture, and is
-        not a period the profile states paid nothing subject to it. A store
-        that cannot be read is not judged here: :meth:`resolve` reports it as
-        degraded.
+        A window holding no stored and no invoice-stated retención is refused when
+        a received invoice states one it cannot place or a paid prize awaits
+        capture: every retenciones box would stay unworked, and the caller cannot
+        supply them. An empty window is refused only for a modelo with no profile
+        detail recording a period without retenciones, since nothing could clear
+        its zero; an empty Modelo 111 or 115 window calculates at zero, proven
+        only once the profile states the period. A store that cannot be read is
+        not judged here: :meth:`resolve` reports it as degraded.
         """
         try:
             stored = self.load_calculation_observations(
@@ -338,9 +340,8 @@ class RetencionesAggregationSourceResolver:
             )
         except (RetencionObservationPersistenceError, *STORAGE_DEGRADATION_ERRORS):
             return None
-        if stored is None or stored or self._attested_empty_profile_path(context) is not None:
+        if stored is None or stored:
             return None
-        # Each reading is taken only while the window can still be empty, so a held invoice spares the prize read.
         movements = self._movements_read_once()
         invoices = self.invoice_stated_withholding(
             bucket_id=context.bucket_id,
@@ -350,15 +351,19 @@ class RetencionesAggregationSourceResolver:
             authority=context.operation,
             movements=movements,
         )
-        if invoices.observations or invoices.findings:
+        if invoices.observations:
             return None
-        if self.uncaptured_prize_withholding(
+        prizes = self.uncaptured_prize_withholding(
             modelo=context.modelo,
             period=context.period,
             stored=stored,
             authority=context.operation,
             movements=movements,
-        ):
+        )
+        unplaced = tuple(finding for finding in invoices.findings if finding.blocking)
+        if unplaced or prizes:
+            return _unplaced_window_refusal(context, unplaced, prizes)
+        if invoices.findings or _attestation_door(context) is not None:
             return None
         return _empty_window_refusal(context)
 
@@ -388,10 +393,17 @@ class RetencionesAggregationSourceResolver:
             return M115_NO_RELEVANT_PAYMENT_PROFILE_PATH
         return None
 
-    def _attested_empty_resolution(
-        self, context: CalculationSourceContext, profile_path: str
+    def _empty_window_resolution(
+        self, context: CalculationSourceContext, profile_path: str, *, stated: bool
     ) -> CalculationSourceResolution:
-        """Materialise the zero the profile detail at ``profile_path`` proves, resting its provenance on that detail."""
+        """Materialise an empty window's zero, resting it on the profile detail at ``profile_path`` once it is stated.
+
+        Stated, the profile's answer is the zero's terminal origin. Unstated,
+        nothing proves it: the store's silence cannot tell a period that paid
+        nothing subject to retención from one whose payment is missing, so the
+        zero is an empty fold with no terminal origin, and its note withholds
+        checking, exporting and filing until the profile states the period.
+        """
         with source_context_operation(context) as operation:
             aggregation = self.aggregate(context.modelo, (), period=context.period, operation=operation)
             try:
@@ -400,19 +412,11 @@ class RetencionesAggregationSourceResolver:
                 )
             except InvoiceSourcePersistenceError as exc:
                 return self._degraded(exc)
-        source_ref = f"profile:{context.bucket_id}:{profile_path}:{context.filing_year}:{context.period.registry_token}"
-        return CalculationSourceResolution(
-            resolver_id=self.resolver_id,
-            owned_sources=self.owned_sources,
-            binding_values=resolve_retenciones_aggregation_binding_values(
-                context.revision, aggregation, authority=context.operation
-            ),
-            row_binding_values=rows,
-            diagnostics=(
-                *name_diagnostics,
-                _attested_empty_diagnostic(self.resolver_id, context, source_ref=source_ref),
-            ),
-            provenance=(
+        window = f"{context.filing_year}:{context.period.registry_token}"
+        if stated:
+            source_ref = f"profile:{context.bucket_id}:{profile_path}:{window}"
+            note = _attested_empty_diagnostic(self.resolver_id, context, source_ref=source_ref)
+            provenance = (
                 CalculationSourceProvenance(
                     resolver_id=self.resolver_id,
                     resolved_binding_source=BindingSourceKind.RETENCIONES_AGGREGATION,
@@ -423,7 +427,22 @@ class RetencionesAggregationSourceResolver:
                     parent_source_ref=None,
                     terminal_origin=TerminalOriginClass.PROFILE_FIELD,
                 ),
+            )
+        else:
+            source_ref = f"retenciones_window:{context.modelo}:{window}"
+            note = _unstated_empty_diagnostic(
+                self.resolver_id, context, profile_path=profile_path, source_ref=source_ref
+            )
+            provenance = ()
+        return CalculationSourceResolution(
+            resolver_id=self.resolver_id,
+            owned_sources=self.owned_sources,
+            binding_values=resolve_retenciones_aggregation_binding_values(
+                context.revision, aggregation, authority=context.operation
             ),
+            row_binding_values=rows,
+            diagnostics=(*name_diagnostics, note),
+            provenance=provenance,
         )
 
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
@@ -473,10 +492,12 @@ class RetencionesAggregationSourceResolver:
                 diagnostics=findings,
             )
         if not observations:
-            profile_path = self._attested_empty_profile_path(context)
-            if profile_path is not None:
-                return self._attested_empty_resolution(context, profile_path)
-            raise _empty_window_refusal(context)
+            door = _attestation_door(context)
+            if door is None:
+                raise _empty_window_refusal(context)
+            return self._empty_window_resolution(
+                context, door, stated=self._attested_empty_profile_path(context) is not None
+            )
         with source_context_operation(context) as operation:
             aggregation = self.aggregate(
                 context.modelo,
@@ -547,87 +568,87 @@ class _MovementsReadOnce:
         return self._reader.load_by_ids(sorted(paying), operation=operation)
 
 
-def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindowEmptyError:
-    """Refuse a withholding period that holds no retención, offering the profile detail that records none.
+def _attestation_door(context: CalculationSourceContext) -> str | None:
+    """Return the profile detail that records a period of ``context``'s modelo without retenciones, or ``None``.
 
-    Modelo 111 and Modelo 115 each have a profile detail saying the period paid
-    nothing subject to retención, and a period recorded there calculates at zero,
-    so it is the door: the words name that question and the answer it takes for
-    this period. Any other withholding modelo has no such detail, and its
-    words say only what is missing.
+    Modelo 111 and Modelo 115 each have one; no other withholding modelo does.
+    """
+    if context.modelo == form_for_role("withholding.work_periodic", authority=context.operation):
+        return M111_NO_RETENCIONES_PROFILE_PATH
+    if context.modelo == form_for_role("withholding.lease_periodic", authority=context.operation):
+        return M115_NO_RELEVANT_PAYMENT_PROFILE_PATH
+    return None
+
+
+def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindowEmptyError:
+    """Refuse a period of a withholding modelo with no attestation door that holds no retención.
+
+    Without a profile detail saying the period paid nothing subject to
+    retención, a zero could never be cleared, so the words say only what is
+    missing.
     """
     from ..modelo.work_form_wording import period_words
     from ..operations.error_detail import served_words_language
 
-    modelo = str(context.modelo)
-    language = served_words_language()
-    period = period_words(context.period, language)
-    if context.modelo == form_for_role("withholding.work_periodic", authority=context.operation):
-        return _refusal_with_words(
-            tr("application.aggregation.retenciones.window_empty_work"),
-            source=context,
-            context={
-                "modelo": modelo,
-                "period": period,
-                **_attestation_question(context, M111_NO_RETENCIONES_PROFILE_PATH, language),
-            },
-            profile_path=M111_NO_RETENCIONES_PROFILE_PATH,
-        )
-    if context.modelo == form_for_role("withholding.lease_periodic", authority=context.operation):
-        return _refusal_with_words(
-            tr("application.aggregation.retenciones.window_empty_lease"),
-            source=context,
-            context={
-                "modelo": modelo,
-                "period": period,
-                **_attestation_question(context, M115_NO_RELEVANT_PAYMENT_PROFILE_PATH, language),
-            },
-            profile_path=M115_NO_RELEVANT_PAYMENT_PROFILE_PATH,
-        )
-    return _refusal_with_words(
-        tr("application.aggregation.retenciones.window_empty"),
-        source=context,
-        context={"modelo": modelo, "period": period},
-        profile_path=None,
-    )
-
-
-def _attestation_question(
-    context: CalculationSourceContext, profile_path: str, language: OutputLanguage
-) -> dict[str, str]:
-    """Name the profile question at ``profile_path`` and the answer that states ``context``'s period paid nothing."""
-    section, _, field = profile_path.partition(".")
-    label_key = profile_field_label_key(section, field)
-    return {
-        "question": render(label_key, locale=language.value),
-        "answer": f"{context.filing_year}:{context.period.registry_token}",
-        "profile_path": profile_path,
-    }
-
-
-def _refusal_with_words(
-    message: tr,
-    *,
-    source: CalculationSourceContext,
-    context: dict[str, str],
-    profile_path: str | None,
-) -> RetencionesWindowEmptyError:
-    """Build the refusal from its words, the facts they name and the profile detail that answers it."""
-    from ..modelo.profile_readiness_gate import open_profile_path_step
-
     return RetencionesWindowEmptyError(
-        message,
-        context=context,
+        tr("application.aggregation.retenciones.window_empty"),
+        context={"modelo": str(context.modelo), "period": period_words(context.period, served_words_language())},
         precondition_verdict=aggregation_no_recovery_verdict(
             AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT,
             facts={
-                "modelo": str(source.modelo),
-                "filing_year": str(source.filing_year),
-                "period": source.period.registry_token,
+                "modelo": str(context.modelo),
+                "filing_year": str(context.filing_year),
+                "period": context.period.registry_token,
                 "source_kind": "retenciones_aggregation",
             },
         ),
-        next_step=None if profile_path is None else open_profile_path_step(profile_path),
+        next_step=None,
+    )
+
+
+def _unplaced_window_refusal(
+    context: CalculationSourceContext,
+    findings: tuple[ReceivedInvoiceWithholdingFinding, ...],
+    prizes: tuple[UncapturedPrizePayment, ...],
+) -> RetencionesWindowUnplacedError:
+    """Refuse a window whose only retenciones sit on records it cannot place, naming each record in a sentence.
+
+    Where exactly one record is named and it is one movement, the refusal opens
+    that movement in the Libro.
+    """
+    from ..ledger.period_options import ledger_quarter_holding
+    from ..modelo.calculation_notes import note_fact_text
+    from ..modelo.calculation_preparation import open_movement_step
+    from ..modelo.work_form_wording import period_words
+    from ..operations.error_detail import served_words_language
+
+    language = served_words_language()
+    facts = (*(_finding_fact(finding) for finding in findings), *(_prize_fact(payment) for payment in prizes))
+    steps = (
+        *((finding.transaction_ids, None) for finding in findings),
+        *(((payment.transaction_id,), ledger_quarter_holding(payment.paid_on)) for payment in prizes),
+    )
+    next_step = None
+    if len(steps) == 1 and len(steps[0][0]) == 1:
+        (transaction_id,), period = steps[0]
+        next_step = open_movement_step(transaction_id, period=period)
+    return RetencionesWindowUnplacedError(
+        tr("application.aggregation.retenciones.window_unplaced"),
+        context={
+            "modelo": str(context.modelo),
+            "period": period_words(context.period, language),
+            "findings": " ".join(note_fact_text(fact, locale=language.value) for fact in facts),
+        },
+        precondition_verdict=aggregation_no_recovery_verdict(
+            AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT,
+            facts={
+                "modelo": str(context.modelo),
+                "filing_year": str(context.filing_year),
+                "period": context.period.registry_token,
+                "source_kind": "retenciones_aggregation",
+            },
+        ),
+        next_step=next_step,
     )
 
 
@@ -681,6 +702,37 @@ def _attested_empty_diagnostic(
     )
 
 
+def _unstated_empty_diagnostic(
+    resolver_id: str, context: CalculationSourceContext, *, profile_path: str, source_ref: str
+) -> CalculationSourceDiagnostic:
+    """Say the zero rests on nothing yet, and name the profile question that settles it.
+
+    RIRPF art. 108.1: no negative return is presented for a period in which no
+    income subject to retención was paid, while one is due where such income
+    was paid without retención. Empty records cannot tell the two apart, so the
+    zero waits for the person's statement before it is checked or filed.
+    """
+    return CalculationSourceDiagnostic(
+        reason="withholding_period_unstated_empty",
+        source_kind="retenciones_aggregation",
+        resolver_id=resolver_id,
+        source_ref=source_ref,
+        message=(
+            f"Modelo {context.modelo} {context.filing_year} {context.period.registry_token} holds no retención "
+            f"and {profile_path} does not list the period; its retention values are materialised as zero, "
+            "unproven until the profile states that nothing subject to retención was paid."
+        ),
+        fact=CalculationNoteFact.of(
+            CalculationNoteSentence.WITHHOLDING_PERIOD_UNSTATED_EMPTY,
+            modelo=str(context.modelo),
+            start=context.period.start_date.isoformat(),
+            end=context.period.end_date.isoformat(),
+            field=profile_path,
+        ),
+        legal_refs=("rd-439-2007:art-108",),
+    )
+
+
 def _partly_paid_diagnostic(
     resolver_id: str, finding: ReceivedInvoiceWithholdingFinding
 ) -> CalculationSourceDiagnostic:
@@ -728,12 +780,17 @@ def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFin
             f"received invoice {finding.invoice_id} states a retención that reaches no declaration: "
             f"{finding.kind.value}"
         ),
-        fact=CalculationNoteFact.of(
-            _FINDING_SENTENCES[finding.kind],
-            invoice=finding.invoice_number,
-            counterparty=finding.counterparty_name,
-            amount=finding.retencion,
-        ),
+        fact=_finding_fact(finding),
+    )
+
+
+def _finding_fact(finding: ReceivedInvoiceWithholdingFinding) -> CalculationNoteFact:
+    """State which received invoice holds a retención no declaration takes, and why."""
+    return CalculationNoteFact.of(
+        _FINDING_SENTENCES[finding.kind],
+        invoice=finding.invoice_number,
+        counterparty=finding.counterparty_name,
+        amount=finding.retencion,
     )
 
 
@@ -753,12 +810,17 @@ def _uncaptured_prize_diagnostic(resolver_id: str, payment: UncapturedPrizePayme
             f"ledger movement {payment.transaction_id} pays a prize that reaches no declaration: "
             f"{CalculationNoteSentence.PRIZE_PAYMENT_WITHHOLDING_UNCAPTURED.value}"
         ),
-        fact=CalculationNoteFact.of(
-            CalculationNoteSentence.PRIZE_PAYMENT_WITHHOLDING_UNCAPTURED,
-            rows=(payment.transaction_id,),
-            row_date=payment.paid_on.isoformat(),
-            amount=payment.net_paid,
-        ),
+        fact=_prize_fact(payment),
+    )
+
+
+def _prize_fact(payment: UncapturedPrizePayment) -> CalculationNoteFact:
+    """State the date and amount of a paid prize no captured allocation declares."""
+    return CalculationNoteFact.of(
+        CalculationNoteSentence.PRIZE_PAYMENT_WITHHOLDING_UNCAPTURED,
+        rows=(payment.transaction_id,),
+        row_date=payment.paid_on.isoformat(),
+        amount=payment.net_paid,
     )
 
 

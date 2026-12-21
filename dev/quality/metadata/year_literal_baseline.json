@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11275,
+  "count": 11269,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -3770,11 +3770,6 @@
     "src/cadrumo/application/aggregation/tests/test_terminal_origin_audit.py: year date: date(2025, 1, 1)",
     "src/cadrumo/application/aggregation/tests/test_terminal_origin_registration_default_live.py: year bound: filing_year=2025",
     "src/cadrumo/application/aggregation/tests/test_terminal_origin_registration_default_live.py: year date: datetime(2026, 5, 21, 10, 0, 0, tzinfo=UTC)",
-    "src/cadrumo/application/aggregation/tests/test_terminal_preconditions.py: year argument: Period.from_year_and_code(2026, '1T')",
-    "src/cadrumo/application/aggregation/tests/test_terminal_preconditions.py: year bound: filing_year=2026",
-    "src/cadrumo/application/aggregation/tests/test_terminal_preconditions.py: year bound: year_from=2026",
-    "src/cadrumo/application/aggregation/tests/test_terminal_preconditions.py: year date: date(2026, 1, 1)",
-    "src/cadrumo/application/aggregation/tests/test_terminal_preconditions.py: year text: '2026'",
     "src/cadrumo/application/aggregation/tests/test_unaccepted_ledger_registry_value_error.py: date text: '2026-06-30'",
     "src/cadrumo/application/aggregation/tests/test_unaccepted_ledger_registry_value_error.py: year date: date(2026, 6, 30)",
     "src/cadrumo/application/aggregation/tests/test_undeclared_activity_advisory.py: year argument: Period.from_year_and_code(2026, '2T')",
@@ -9354,7 +9349,6 @@
     "src/cadrumo/entrypoints/tests/profile_persistence/test_retencion_soportada_absence_m100.py: year date: datetime(2026, 4, 1, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_retencion_soportada_absence_m100.py: year date: datetime(2026, 4, 2, 9, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_retencion_soportada_absence_m100.py: year text: '2025'",
-    "src/cadrumo/entrypoints/tests/profile_persistence/test_retenciones_empty_window_settlement.py: year date: datetime(2026, 4, 2, 9, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_review_prior_filing_staleness.py: year argument: Period.from_year_and_code(2026, '1T')",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_review_prior_filing_staleness.py: year bound: filing_year=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_review_prior_filing_staleness.py: year bound: filing_year=2026",

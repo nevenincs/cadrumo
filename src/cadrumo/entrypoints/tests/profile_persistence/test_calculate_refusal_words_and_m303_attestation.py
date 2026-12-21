@@ -43,7 +43,6 @@ from cadrumo.application.operations.frontend_requests import (
     OperationResultProjectionSuccessV1,
 )
 from cadrumo.application.operations.models import OperationRequest
-from cadrumo.application.operations.next_step import OperationOpenProfileFieldStepV1
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.core.hashing import content_hash_hex
 from cadrumo.core.operations import OperationTerminalCondition
@@ -174,16 +173,22 @@ def test_a_later_130_quarter_without_its_earlier_one_says_which_return_is_missin
     assert verdict is not None and verdict.target_operation_ids
 
 
-def test_a_111_quarter_with_nothing_recorded_names_the_profile_answer_it_lacks(tmp_path: Path) -> None:
+def test_a_111_quarter_with_nothing_recorded_calculates_and_names_the_profile_answer_it_waits_on(
+    tmp_path: Path,
+) -> None:
     employer = (UserProfileFact(path="withholding.has_employees", value=True),)
     with seeded_operator_work(
         tmp_path, modelo="111", filing_year=_YEAR, period_code="4T", extra_facts=employer
     ) as work:
-        detail = _Runtime(tmp_path, work).refused_calculation(work)
+        condition, calculated = _Runtime(tmp_path, work).settle(
+            MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
+            work.work_unit_id,
+            _calculation(work),
+            ModeloWorkCalculatePublicResultV3,
+        )
 
-    assert detail.message_key == "application.aggregation.retenciones.window_empty_work"
-    assert detail.refusal_words is not None and "111" in detail.refusal_words and "%{" not in detail.refusal_words
-    assert isinstance(detail.next_step, OperationOpenProfileFieldStepV1)
+    assert condition is OperationTerminalCondition.SUCCEEDED
+    assert "withholding_period_unstated_empty" in {row.reason for row in calculated.advisories.source_diagnostics}
 
 
 def test_the_last_303_period_names_the_registered_attestation_and_calculates_with_its_reference(

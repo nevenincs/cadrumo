@@ -39,16 +39,9 @@ application:
       window_empty: 'There is no withholding to declare on Modelo %{modelo} for %{period}:
         no payment in the period that carried one is recorded. Record the received
         invoice and its payment. Nothing has been saved.'
-      window_empty_lease: 'There is no withholding to declare on Modelo %{modelo}
-        for %{period}: no rent payment in the period is recorded as bearing any. If
-        you paid rent for business premises with withholding, record the received
-        invoice and its payment. If you paid none, add %{answer} to “%{question}”
-        in your profile. Nothing was saved.'
-      window_empty_work: 'There is no withholding to declare on Modelo %{modelo} for
-        %{period}: no payment in the period is recorded as bearing any. If you paid
-        professionals or employees with withholding, record the received invoice and
-        its payment. If you paid nothing subject to withholding, add %{answer} to
-        “%{question}” in your profile. Nothing was saved.'
+      window_unplaced: 'Modelo %{modelo} for %{period} cannot be calculated: its only
+        withholdings are on records that do not say which box they belong in. %{findings}
+        Put them right and calculate again. Nothing was saved.'
   auth:
     acquisition_lock:
       errors:
@@ -2376,6 +2369,14 @@ application:
         what_to_do: 'Do not file this return: none is due when nothing subject to
           withholding was paid. If you did pay something, remove the period from your
           profile, record the invoice and its payment, and calculate again.'
+      withholding_period_unstated_empty:
+        what: No withholding is recorded in this period and your profile does not
+          say you paid nothing subject to withholding, so the figures are zero. This
+          declaration is calculated, but it cannot be checked, exported or recorded
+          as filed until you say so.
+        what_to_do: 'If you paid nothing subject to withholding in the period, add
+          the period to that profile question: no return is filed then. If you paid
+          something, record the received invoice and its payment. Then calculate again.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: its depreciation charge could not be worked
         out, so it is not included.'
@@ -2748,6 +2749,8 @@ application:
         Check the invoice's base and withholding.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} to {end}: your
         profile says no payment was subject to withholding.'
+      withholding_period_unstated_empty: 'Modelo {modelo}, {start} to {end}: no withholding
+        is recorded, and “{field}” in your profile does not list this period.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: surnames and name

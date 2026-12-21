@@ -41,16 +41,9 @@ application:
       window_empty: 'No hi ha cap retenció per declarar al Model %{modelo} de %{period}:
         no consta cap pagament del període que en porti. Registra la factura rebuda
         i el seu pagament. No s''ha desat res.'
-      window_empty_lease: 'No hi ha cap retenció per declarar al Model %{modelo} de
-        %{period}: no consta cap pagament de lloguer del període que en porti. Si
-        vas pagar el lloguer d''un local amb retenció, registra la factura rebuda
-        i el seu pagament. Si no en vas pagar cap, afegeix %{answer} a «%{question}»
-        al teu perfil. No s''ha desat res.'
-      window_empty_work: 'No hi ha cap retenció per declarar al Model %{modelo} de
-        %{period}: no consta cap pagament del període que en porti. Si vas pagar professionals
-        o treballadors amb retenció, registra la factura rebuda i el seu pagament.
-        Si no vas pagar res subjecte a retenció, afegeix %{answer} a «%{question}»
-        al teu perfil. No s''ha desat res.'
+      window_unplaced: 'No es pot calcular el Model %{modelo} de %{period}: les seves
+        úniques retencions són en registres que no indiquen a quina casella van. %{findings}
+        Corregeix-los i torna a calcular. No s''ha desat res.'
   auth:
     acquisition_lock:
       errors:
@@ -2484,6 +2477,15 @@ application:
         what_to_do: 'No presentis aquesta declaració: no correspon quan no s''ha pagat
           res subjecte a retenció. Si vas pagar alguna cosa, treu el període del teu
           perfil, registra la factura i el seu pagament, i torna a calcular.'
+      withholding_period_unstated_empty:
+        what: No consta cap retenció en aquest període i el teu perfil no indica que
+          no vas pagar res subjecte a retenció, així que les xifres són zero. La declaració
+          queda calculada, però no es pot comprovar, exportar ni registrar com a presentada
+          fins que ho indiquis.
+        what_to_do: 'Si en el període no vas pagar res subjecte a retenció, afegeix
+          el període a aquesta pregunta del teu perfil: aleshores no es presenta declaració.
+          Si vas pagar alguna cosa, registra la factura rebuda i el seu pagament.
+          Després, torna a calcular.'
     calc_diagnostic_fact:
       accrual_unavailable: '{element}: no s''ha pogut calcular la seva dotació, de
         manera que no s''inclou.'
@@ -2879,6 +2881,8 @@ application:
         a la seva data. Comprova la base i la retenció de la factura.
       withholding_period_attested_empty: 'Model {modelo}, del {start} al {end}: el
         teu perfil indica que no hi va haver pagaments subjectes a retenció.'
+      withholding_period_unstated_empty: 'Model {modelo}, del {start} al {end}: no
+        consta cap retenció i «{field}» del teu perfil no inclou aquest període.'
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: cognoms i nom

@@ -33,7 +33,6 @@ from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     bound_test_profile_record,
     upsert_test_profile_facts,
 )
-from cadrumo.application.aggregation.errors import RetencionesWindowEmptyError
 from cadrumo.application.aggregation.invoice_retencion import InvoiceWithholdingEvidenceRequest
 from cadrumo.application.aggregation.withholding_observation_service import WithholdingMutationMode
 from cadrumo.application.aggregation.withholding_recognition import (
@@ -62,6 +61,7 @@ from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, 
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind, IvaCategory
+from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
 from cadrumo.entrypoints.adapter_composition_ports import build_retencion_observation_ports
 from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
@@ -218,6 +218,10 @@ def _m111_capture_profile_preparer(
 
 
 def _calculate_m111(bucket_id: str, period: Period) -> dict[str, Decimal]:
+    return dict(_calculate_m111_revision(bucket_id, period).casilla_values)
+
+
+def _calculate_m111_revision(bucket_id: str, period: Period) -> CalculationRevision:
     objects = secure_object_repository_for_bucket(bucket_id)
     with bundled_indexed_authority().operation() as operation:
         snapshot = operation.snapshot("111", filing_year=period.filing_year, period="1T")
@@ -240,7 +244,7 @@ def _calculate_m111(bucket_id: str, period: Period) -> dict[str, Decimal]:
             ports=build_calculation_action_ports(bucket_id=bucket_id, operation=operation),
             clock=_T1,
         )
-    return dict(result.revision.casilla_values)
+    return result.revision
 
 
 def test_received_invoice_routes_through_aggregate_cli_into_m111(
@@ -728,14 +732,15 @@ def test_producer_without_retention_is_excluded_from_m111(
     :func:`test_producer_created_invoice_routes_through_aggregate_cli_into_m111`
     -- only ``retention_rate``/``retention_amount`` differ (both ``None``,
     the pre-#66 state). The capture is refused for ``no_retencion_declared``,
-    so the per-perceptor store stays empty and the M111 calculate path refuses
-    for want of any observation rather than emitting an all-blank filing.
+    so the per-perceptor store stays empty and the M111 calculation holds an
+    unproven zero: every box is zero and its note withholds checking, exporting
+    and filing until the profile states that nothing subject to retención was
+    paid.
 
-    The refusal is the mutation signal. Its companion above calculates
-    successfully and moves the casillas, so the two outcomes still discriminate:
+    The note is the mutation signal. Its companion above calculates the
+    retención into the casillas, so the two outcomes still discriminate:
     routing a retención produces values, routing an invoice without one produces
-    no observation at all. Asserting zeroed casillas here would instead require
-    the silent zero the resolver deliberately refuses.
+    no observation at all and a zero that is never silent.
     """
     with native_api_cli_session(
         tmp_path,
@@ -786,13 +791,7 @@ def test_producer_without_retention_is_excluded_from_m111(
             )
             assert stored == ()
 
-            with pytest.raises(RetencionesWindowEmptyError) as exc_info:
-                _calculate_m111(str(session.profile_id), _M111_PERIOD)
+            revision = _calculate_m111_revision(str(session.profile_id), _M111_PERIOD)
 
-    assert exc_info.value.translated_message == "application.aggregation.retenciones.window_empty_work"
-    context = exc_info.value.context
-    assert context is not None, "the refusal must carry its context, not just a message"
-    assert context["modelo"] == "111"
-    assert not hasattr(exc_info.value, "suggestion")
-    verdict = exc_info.value.terminal_precondition_verdict
-    assert verdict is not None, "the refusal must carry its typed precondition verdict"
+    assert {revision.casilla_values[box] for box in ("07", "08", "09", "28", "30")} == {Decimal("0")}
+    assert "withholding_period_unstated_empty" in {issue.reason for issue in revision.source_issues}

@@ -97,15 +97,18 @@ _AGGREGATION_FAILURE_TOTALITY: dict[str, _CarrierContract] = {
         AggregationPreconditionCondition.PER_MODELO_MODELO_SUPPORTED,
         (("modelo", "modelo"), ("supported_modelos", "'|'.join(supported)")),
     ),
-    "modelo_bindings_retenciones:_refusal_with_words:1": _contract(
-        AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT,
-        (
-            ("modelo", "str(source.modelo)"),
-            ("filing_year", "str(source.filing_year)"),
-            ("period", "source.period.registry_token"),
-            ("source_kind", "'retenciones_aggregation'"),
-        ),
-    ),
+    **{
+        f"modelo_bindings_retenciones:{builder}:1": _contract(
+            AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT,
+            (
+                ("modelo", "str(context.modelo)"),
+                ("filing_year", "str(context.filing_year)"),
+                ("period", "context.period.registry_token"),
+                ("source_kind", "'retenciones_aggregation'"),
+            ),
+        )
+        for builder in ("_empty_window_refusal", "_unplaced_window_refusal")
+    },
 }
 
 _ATTACHMENT_MODULES: tuple[ModuleType, ...] = (
@@ -153,6 +156,7 @@ def _aggregation_carriers() -> dict[str, ast.Call]:
                     "AggregationUnsupportedModeloError",
                     "AggregationValidationError",
                     "RetencionesWindowEmptyError",
+                    "RetencionesWindowUnplacedError",
                 }:
                     verdict = next(
                         (keyword.value for keyword in node.keywords if keyword.arg == "precondition_verdict"),
@@ -288,21 +292,22 @@ def test_unsupported_modelo_has_an_exact_application_state_operator_decision_ver
 
 def test_missing_retenciones_observations_has_an_exact_application_state_operator_decision_verdict() -> None:
     with bundled_indexed_authority().operation() as operation:
+        year = operation.supported_filing_years().horizon
         context = CalculationSourceContext(
             bucket_id="operator",
-            modelo="111",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
+            modelo="180",
+            filing_year=year,
+            period=Period.from_year_and_code(year, "0A"),
             revision=ModeloRevision(
-                id="test-111-terminal-preconditions",
-                localization_key="test.schema.revision.test-111-terminal-preconditions.label",
-                valid_from=date(2026, 1, 1),
-                period_selector=PeriodSelector(year_from=2026, periods=("1T",)),
+                id="test-180-terminal-preconditions",
+                localization_key="test.schema.revision.test-180-terminal-preconditions.label",
+                valid_from=date(year, 1, 1),
+                period_selector=PeriodSelector(year_from=year, periods=("0A",)),
                 legal_refs=("ley-35-2006:art-99",),
                 source_refs=("test-terminal-preconditions",),
                 bindings=(
                     BindingDefinition(
-                        id="test-111-retenciones-binding",
+                        id="test-180-retenciones-binding",
                         provider={
                             "kind": "retenciones_aggregation",
                             **{
@@ -328,9 +333,9 @@ def test_missing_retenciones_observations_has_an_exact_application_state_operato
         raised.value,
         condition=AggregationPreconditionCondition.RETENCIONES_OBSERVATIONS_PRESENT,
         facts={
-            "modelo": "111",
-            "filing_year": "2026",
-            "period": "1T",
+            "modelo": "180",
+            "filing_year": str(year),
+            "period": "0A",
             "source_kind": "retenciones_aggregation",
         },
     )
