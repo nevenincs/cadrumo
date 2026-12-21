@@ -1189,9 +1189,11 @@ application:
         not filed, and its period lets you ask for a refund instead of carrying the
         credit forward (LIVA art. 115). Record in the IVA balance what that return
         declared.
-      local_evidence_unreadable: A previous Modelo 303 record exists, but it cannot
+      local_evidence_unreadable: 'A previous Modelo 303 record exists, but it cannot
         be read as evidence of credit carried forward and no AEAT wallet observation
-        is available.
+        is available. To continue, state the opening IVA balance to carry forward
+        from the previous period: the amount your last Modelo 303 left to offset,
+        or zero if none was left.'
       local_recurrence_requires_override: The AEAT wallet is unavailable; the local
         recurrence requires an express taxpayer override before the automatic result
         is produced.
@@ -1199,7 +1201,9 @@ application:
         to carry forward.
       no_usable_authority: 'There is no usable balance to offset from earlier Modelo
         303 periods: no reading of your AEAT wallet, no earlier return and no opening
-        balance you recorded.'
+        balance you recorded. To continue, state the opening IVA balance to carry
+        forward from the previous period: the amount your last Modelo 303 left to
+        offset, or zero if none was left.'
       stale_wallet_local_recurrence_requires_override: The AEAT wallet observation
         is stale; the local recurrence requires an express taxpayer override before
         the automatic result is produced.

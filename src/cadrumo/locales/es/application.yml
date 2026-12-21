@@ -1255,9 +1255,11 @@ application:
       local_calculation_refund_undecided: El Modelo 303 anterior está calculado pero
         no presentado, y en ese periodo puedes pedir la devolución en lugar de compensar
         (art. 115 LIVA). Registra en el Saldo de IVA lo que declaró esa autoliquidación.
-      local_evidence_unreadable: Existe un registro anterior del Modelo 303, pero
+      local_evidence_unreadable: 'Existe un registro anterior del Modelo 303, pero
         no puede leerse como prueba de compensación anterior y no hay ninguna observación
-        disponible de la cartera de la AEAT.
+        disponible de la cartera de la AEAT. Para seguir, indica el saldo inicial
+        de IVA a compensar del periodo anterior: el que quedó sin compensar en tu
+        última declaración del modelo 303, o cero si no quedó ninguno.'
       local_recurrence_requires_override: La cartera de la AEAT no está disponible;
         la recurrencia local requiere una anulación expresa del contribuyente antes
         de generar el resultado automático.
@@ -1265,7 +1267,10 @@ application:
         a trasladar de cero.
       no_usable_authority: 'No hay saldo a compensar de periodos anteriores del modelo
         303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una
-        declaración anterior, ni un saldo inicial que hayas registrado.'
+        declaración anterior, ni un saldo inicial que hayas registrado. Para seguir,
+        indica el saldo inicial de IVA a compensar del periodo anterior: el que quedó
+        sin compensar en tu última declaración del modelo 303, o cero si no quedó
+        ninguno.'
       stale_wallet_local_recurrence_requires_override: La observación de la cartera
         de la AEAT está desactualizada; la recurrencia local requiere una anulación
         expresa del contribuyente antes de generar el resultado automático.

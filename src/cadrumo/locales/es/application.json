@@ -525,10 +525,10 @@
 "application.iva_wallet.decision_reason.local_calculation_only": "El saldo a compensar que llega del Modelo 303 anterior solo procede de tu propio cálculo, porque esa declaración no consta como presentada. Para comprobar, presentar o exportar esta, registra como presentada la declaración anterior, o indica en el Saldo de IVA el importe que declaró.",
 "application.iva_wallet.decision_reason.local_calculation_redeme_unstated": "El Modelo 303 anterior está calculado pero no presentado, y no consta si estás inscrito en el Registro de devolución mensual (REDEME), así que no se sabe si su saldo se compensa. Indica tu inscripción en el REDEME o registra en el Saldo de IVA lo que declaró esa autoliquidación.",
 "application.iva_wallet.decision_reason.local_calculation_refund_undecided": "El Modelo 303 anterior está calculado pero no presentado, y en ese periodo puedes pedir la devolución en lugar de compensar (art. 115 LIVA). Registra en el Saldo de IVA lo que declaró esa autoliquidación.",
-"application.iva_wallet.decision_reason.local_evidence_unreadable": "Existe un registro anterior del Modelo 303, pero no puede leerse como prueba de compensación anterior y no hay ninguna observación disponible de la cartera de la AEAT.",
+"application.iva_wallet.decision_reason.local_evidence_unreadable": "Existe un registro anterior del Modelo 303, pero no puede leerse como prueba de compensación anterior y no hay ninguna observación disponible de la cartera de la AEAT. Para seguir, indica el saldo inicial de IVA a compensar del periodo anterior: el que quedó sin compensar en tu última declaración del modelo 303, o cero si no quedó ninguno.",
 "application.iva_wallet.decision_reason.local_recurrence_requires_override": "La cartera de la AEAT no está disponible; la recurrencia local requiere una anulación expresa del contribuyente antes de generar el resultado automático.",
 "application.iva_wallet.decision_reason.local_recurrence_zero": "La recurrencia local del Modelo 303 establece una compensación a trasladar de cero.",
-"application.iva_wallet.decision_reason.no_usable_authority": "No hay saldo a compensar de periodos anteriores del modelo 303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una declaración anterior, ni un saldo inicial que hayas registrado.",
+"application.iva_wallet.decision_reason.no_usable_authority": "No hay saldo a compensar de periodos anteriores del modelo 303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una declaración anterior, ni un saldo inicial que hayas registrado. Para seguir, indica el saldo inicial de IVA a compensar del periodo anterior: el que quedó sin compensar en tu última declaración del modelo 303, o cero si no quedó ninguno.",
 "application.iva_wallet.decision_reason.stale_wallet_local_recurrence_requires_override": "La observación de la cartera de la AEAT está desactualizada; la recurrencia local requiere una anulación expresa del contribuyente antes de generar el resultado automático.",
 "application.iva_wallet.decision_reason.stale_wallet_no_local_recurrence": "La observación de la cartera de la AEAT está desactualizada y no hay recurrencia local alternativa disponible.",
 "application.iva_wallet.decision_reason.taxpayer_override": "Se ha seleccionado la anulación expresa del contribuyente; la explicación que registraste por separado indica su fundamento.",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "fc67edf99f7781a4a0310422c692b68c54d9f5124a8c6ca140f15a72b6d0fd4f"
+"source_sha256": "203cc88e73db51c57cf5eb90478a803da3b88ccefbd89bc80470f7b636a7bb29"
 }

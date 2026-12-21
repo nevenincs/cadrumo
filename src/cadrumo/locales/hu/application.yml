@@ -1242,8 +1242,11 @@ application:
         nincs benyújtva, és abban az időszakban visszatérítést kérhetsz a továbbvitel
         helyett (LIVA 115. cikk). Rögzítsd az IVA-egyenlegben, amit az a bevallás
         tartalmazott.
-      local_evidence_unreadable: Létezik korábbi Modelo 303 rekord, de nem olvasható
+      local_evidence_unreadable: 'Létezik korábbi Modelo 303 rekord, de nem olvasható
         korábbi compensación bizonyítékaként, és nem áll rendelkezésre AEAT tárcamegfigyelés.
+        A folytatáshoz add meg az előző időszakból áthozott, kompenzálandó nyitó ÁFA-egyenleget:
+        azt az összeget, amelyet az utolsó Modelo 303 bevallásod kompenzálásra hagyott,
+        vagy nullát, ha nem maradt ilyen.'
       local_recurrence_requires_override: Az AEAT tárca nem érhető el; a helyi ismétlődéshez
         az adózó kifejezett felülbírálata szükséges az automatikus eredmény előállítása
         előtt.
@@ -1251,7 +1254,10 @@ application:
         összeget állapít meg.
       no_usable_authority: 'Nincs felhasználható, korábbi Modelo 303 időszakokból
         áthozott kompenzálandó egyenleg: nincs beolvasott AEAT-tárcaadat, korábbi
-        bevallás, sem általad rögzített nyitóegyenleg.'
+        bevallás, sem általad rögzített nyitóegyenleg. A folytatáshoz add meg az előző
+        időszakból áthozott, kompenzálandó nyitó ÁFA-egyenleget: azt az összeget,
+        amelyet az utolsó Modelo 303 bevallásod kompenzálásra hagyott, vagy nullát,
+        ha nem maradt ilyen.'
       stale_wallet_local_recurrence_requires_override: Az AEAT tárcamegfigyelés elavult;
         a helyi ismétlődéshez az adózó kifejezett felülbírálata szükséges az automatikus
         eredmény előállítása előtt.

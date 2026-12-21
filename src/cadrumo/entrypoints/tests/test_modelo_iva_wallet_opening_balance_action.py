@@ -26,6 +26,7 @@ from ...application.operations.frontend_requests import (
 )
 from ...application.operations.next_step import OperationOpenIvaWalletOpeningBalanceStepV1
 from ...application.operator_surface.action_targets import resolve_recorded_precondition_action
+from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.operator_action_enums import ActionArgumentStatus, ActionConditionality
 from ...core.period import Period
@@ -155,3 +156,11 @@ def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_c
     assert bound["period"].value == _CARRIED_FROM_CODE
     assert bound["amount"].status is ActionArgumentStatus.MISSING
     assert served.missing_argument_names == ("amount",)
+
+    # A caller without the window reads the registered operation that records the balance from the
+    # served verdict, and the sentence it is shown says what to record rather than only what is missing.
+    assert verdict.target_operation_ids == ("modelo.iva-wallet.seed",)
+    assert detail.refusal_words_language is not None
+    assert detail.refusal_words == tr(
+        "application.iva_wallet.decision_reason.no_usable_authority", locale=detail.refusal_words_language.value
+    )

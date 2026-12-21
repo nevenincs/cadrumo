@@ -525,10 +525,10 @@
 "application.iva_wallet.decision_reason.local_calculation_only": "The credit carried from the previous Modelo 303 comes only from your own calculation, because that return is not recorded as filed. To check, file or export this one, record the previous return as filed, or state in the IVA balance the amount it declared.",
 "application.iva_wallet.decision_reason.local_calculation_redeme_unstated": "The previous Modelo 303 is calculated but not filed, and whether you are in the monthly refund register (REDEME) is not stated, so it is not known whether its credit carries forward. State your REDEME inscription or record in the IVA balance what that return declared.",
 "application.iva_wallet.decision_reason.local_calculation_refund_undecided": "The previous Modelo 303 is calculated but not filed, and its period lets you ask for a refund instead of carrying the credit forward (LIVA art. 115). Record in the IVA balance what that return declared.",
-"application.iva_wallet.decision_reason.local_evidence_unreadable": "A previous Modelo 303 record exists, but it cannot be read as evidence of credit carried forward and no AEAT wallet observation is available.",
+"application.iva_wallet.decision_reason.local_evidence_unreadable": "A previous Modelo 303 record exists, but it cannot be read as evidence of credit carried forward and no AEAT wallet observation is available. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.local_recurrence_requires_override": "The AEAT wallet is unavailable; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.local_recurrence_zero": "The local Modelo 303 recurrence establishes a zero compensación to carry forward.",
-"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from earlier Modelo 303 periods: no reading of your AEAT wallet, no earlier return and no opening balance you recorded.",
+"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from earlier Modelo 303 periods: no reading of your AEAT wallet, no earlier return and no opening balance you recorded. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.stale_wallet_local_recurrence_requires_override": "The AEAT wallet observation is stale; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.stale_wallet_no_local_recurrence": "The AEAT wallet observation is stale and no alternative local recurrence is available.",
 "application.iva_wallet.decision_reason.taxpayer_override": "The express taxpayer override was selected; your separately recorded explanation states its basis.",
@@ -2804,5 +2804,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bb40afff954cb701136b9e3bfc7a55aebcb4d68967b3e0a5ab0e6c7a557744e9"
+"source_sha256": "d126dab66c93ff29c939cf0741b965f04ff449be973940796af48e3568404190"
 }
