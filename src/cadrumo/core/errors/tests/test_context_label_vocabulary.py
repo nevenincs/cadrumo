@@ -55,6 +55,7 @@ _DIAGNOSTIC_KEYS = frozenset(
         "refusal_code",
         "source_kind",
         "profile_path",
+        "repository",
     }
 )
 
