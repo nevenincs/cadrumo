@@ -72,7 +72,7 @@ def profile_question_items(
     ``facts`` are the record's stored facts, read for what an answer stated per
     ejercicio states for each year.
     """
-    questions = {question.id: question for section in flow.sections for question in section.questions}
+    questions = {question.id: question for question in flow.answerable_questions()}
     ejercicio_answers = profile_field_ejercicio_answers(flow, facts)
     answers = {
         key: values.get(question.profile_key) or None

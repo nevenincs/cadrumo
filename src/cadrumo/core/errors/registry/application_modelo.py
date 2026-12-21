@@ -108,6 +108,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.projection.ModeloProjectProfileFactsMissingError",
+        ErrorCode(
+            code="REFUSED_MODELO_PROJECT_PROFILE_FACTS_MISSING",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.modelo_project_profile_facts_missing",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.projection.ModeloProjectQuarterIncompleteError",
         ErrorCode(
             code="REFUSED_MODELO_PROJECT_QUARTER_INCOMPLETE",

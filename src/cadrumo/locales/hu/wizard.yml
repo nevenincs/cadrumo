@@ -134,6 +134,9 @@ wizard:
       convivencia:
         prompt: Ez a leszármazó veled él?
       count:
+        answer_help: 'Válaszolj 0-val, ha nincs egy sem. Ha vannak leszármazottaid,
+          vedd fel mindegyiket a Leszármazottak részben: a szám onnan származik, itt
+          nem módosítható.'
         help: 'Számold meg a gyermekeket, akik után igénybe veheted a leszármazók
           utáni minimumot (LIRPF 58. cikk): 25 év alattiak (vagy bármely életkorú
           fogyatékos), akik veled élnek.'
@@ -707,6 +710,11 @@ wizard:
           opcionális)
       address-postcode:
         prompt: Adóügyi lakcím irányítószáma
+      iae-epigraph:
+        help: A gazdasági tevékenységek adójának (IAE) az a csoportja vagy epigrafusa,
+          amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási
+          bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.
+        prompt: Mi a tevékenységed IAE-epigrafusa? (opcionális)
       iva-regime:
         choices:
           exento:

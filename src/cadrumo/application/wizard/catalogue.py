@@ -20,6 +20,7 @@ from ...domain.contribuyente.renta_codes import (
     RentaMaritalStatus,
     RentaSexCode,
 )
+from .descendant_count_question import build_descendant_count_question
 from .imputation_election import CRITERION_PROFILE_PATH, CRITERION_QUESTION_ID
 from .models import (
     WizardChoice,
@@ -30,6 +31,7 @@ from .models import (
 from .setup_family_sections import build_family_section
 from .setup_identity_sections import (
     build_activity_section,
+    build_iae_epigraph_question,
     build_identity_section,
     build_preferences_section,
     build_residence_section,
@@ -658,6 +660,10 @@ def build_setup_flow(operation: PinnedAuthorityOperation) -> WizardFlow:
             _preferencias_section,
         ),
         answers_model=SetupAnswers,
+        questions_off_the_walk=(
+            build_iae_epigraph_question(_has_activity),
+            build_descendant_count_question(_natural_person),
+        ),
     )
 
 

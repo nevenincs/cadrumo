@@ -131,6 +131,19 @@ class WizardFlow(BaseModel):
     description: tr
     sections: tuple[WizardSection, ...] = Field(min_length=1)
     answers_model: type[BaseModel]
+    questions_off_the_walk: tuple[WizardQuestion, ...] = ()
+    """Questions a profile patch answers by id but the paged walk never asks.
+
+    What such a question states belongs to a section kept as rows, which has a
+    door of its own, so the walk leaves it there and the answers model holds no
+    field for it. It is answerable by id, so a caller told the fact is missing
+    can state it.
+    """
+
+    def answerable_questions(self) -> tuple[WizardQuestion, ...]:
+        """Return every question a patch may answer by id: the walk's own, then the ones off it."""
+        walked = (question for section in self.sections for question in section.questions)
+        return (*walked, *self.questions_off_the_walk)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -154,11 +167,10 @@ class WizardFlow(BaseModel):
         """Question ids must be unique across the entire flow."""
         seen: set[str] = set()
         duplicates: list[str] = []
-        for section in self.sections:
-            for question in section.questions:
-                if question.id in seen:
-                    duplicates.append(question.id)
-                seen.add(question.id)
+        for question in self.answerable_questions():
+            if question.id in seen:
+                duplicates.append(question.id)
+            seen.add(question.id)
         if duplicates:
             raise ValueError(f"WizardFlow {self.id!r} has duplicate question ids: {', '.join(sorted(duplicates))}")
         return self
@@ -186,22 +198,13 @@ class WizardFlow(BaseModel):
         Change the rule here and the sibling silently keeps enforcing the old
         one; they are linked by this note and nothing else.
         """
-        seen: dict[str, int] = {}
-        index = 0
-        for section in self.sections:
-            for question in section.questions:
-                seen[question.id] = index
-                index += 1
-
-        order = 0
+        seen = {question.id: index for index, question in enumerate(self.answerable_questions())}
         bad: list[str] = []
-        for section in self.sections:
-            for question in section.questions:
-                for condition in iter_conditions(question.visible_when):
-                    target_index = seen.get(condition.question_id)
-                    if target_index is None or target_index >= order:
-                        bad.append(f"{question.id}->{condition.question_id}")
-                order += 1
+        for order, question in enumerate(self.answerable_questions()):
+            for condition in iter_conditions(question.visible_when):
+                target_index = seen.get(condition.question_id)
+                if target_index is None or target_index >= order:
+                    bad.append(f"{question.id}->{condition.question_id}")
         if bad:
             raise ValueError(
                 f"WizardFlow {self.id!r} has visible_when references that do not resolve "
@@ -235,18 +238,20 @@ def _walk_translatables(flow: WizardFlow) -> list[tuple[tr, str]]:
     for section in flow.sections:
         result.append((section.title, f"{flow.id}.{section.id}.title"))
         for question in section.questions:
-            result.append((question.prompt, f"{flow.id}.{section.id}.{question.id}.prompt"))
-            if question.help is not None:
-                result.append((question.help, f"{flow.id}.{section.id}.{question.id}.help"))
-            for choice in question.choices:
-                result.append((choice.label, f"{flow.id}.{section.id}.{question.id}.choices.{choice.value}.label"))
-                if choice.description is not None:
-                    result.append(
-                        (
-                            choice.description,
-                            f"{flow.id}.{section.id}.{question.id}.choices.{choice.value}.description",
-                        ),
-                    )
+            result.extend(_question_translatables(question, f"{flow.id}.{section.id}.{question.id}"))
+    for question in flow.questions_off_the_walk:
+        result.extend(_question_translatables(question, f"{flow.id}.{question.id}"))
+    return result
+
+
+def _question_translatables(question: WizardQuestion, location: str) -> list[tuple[tr, str]]:
+    result: list[tuple[tr, str]] = [(question.prompt, f"{location}.prompt")]
+    if question.help is not None:
+        result.append((question.help, f"{location}.help"))
+    for choice in question.choices:
+        result.append((choice.label, f"{location}.choices.{choice.value}.label"))
+        if choice.description is not None:
+            result.append((choice.description, f"{location}.choices.{choice.value}.description"))
     return result
 
 

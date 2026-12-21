@@ -121,8 +121,17 @@ class ProfilePatchValue(BaseModel):
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    question_id: str = Field(min_length=1, max_length=128)
-    value: str = Field(max_length=PROFILE_TEXT_MAX_LENGTH, repr=False)
+    question_id: str = Field(
+        min_length=1,
+        max_length=128,
+        description="A question_id from the questions page of user-profile.view. descendientes-count answered 0 states "
+        "that there are no descendants; the descendants themselves are recorded with user-profile.descendants.",
+    )
+    value: str = Field(
+        max_length=PROFILE_TEXT_MAX_LENGTH,
+        repr=False,
+        description="The answer in the form the question takes, or an empty text to withdraw it.",
+    )
 
 
 class ProfilePatchOperationRequest(BaseModel):

@@ -279,8 +279,7 @@ def test_the_vocabulary_is_the_flow_the_command_line_is_built_from_and_the_patch
         assert vocabulary["logical_generation"] == operation.generation.logical_generation
         stored = {
             question.id
-            for section in flow.sections
-            for question in section.questions
+            for question in flow.answerable_questions()
             if (question.profile_key is not None and question.profile_key)
         }
         asked_only = {

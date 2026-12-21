@@ -1530,6 +1530,8 @@ errors:
       létre vagy válassz ki egy profilt, és próbáld újra.
     modelo_project_invalid_decimal_override: Egy előrejelzési felülírás nem érvényes
       decimális összeg.
+    modelo_project_profile_facts_missing: Az előrejelzés nem készül el, amíg a profilból
+      hiányoznak az éves bevalláshoz szükséges adatok.
     modelo_project_quarter_incomplete: A vetítés nem készül el, amíg egy kiszámított
       negyedéves bevallásból hiányzik egy rovat, amelyet a vetítés beolvas.
     modelo_project_region_unstated: Az előrejelzéshez szükség van arra a régióra,

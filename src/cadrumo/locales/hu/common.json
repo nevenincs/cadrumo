@@ -7055,6 +7055,8 @@
 "operation.definition.user-profile.imputation-election.set.name": "Jövedelem-hozzárendelés megadása",
 "operation.definition.user-profile.patch.description": "Egyszerre több profilválaszt ment.",
 "operation.definition.user-profile.patch.name": "Profilválaszok mentése",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.question_id.description": "Egy question_id a user-profile.view ``questions`` oldaláról. A descendientes-count kérdésre adott 0 azt jelenti, hogy nincs leszármazott; magukat a leszármazottakat a user-profile.descendants rögzíti.",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.value.description": "A válasz a kérdés által elfogadott formában, vagy üres szöveg a visszavonásához.",
 "operation.definition.user-profile.patch.request.model.ProfilePatchValue.summary": "Egy kifejezetten megadott varázslóválasz, a kifejezetten üres válasz is.",
 "operation.definition.user-profile.plantilla-media.description": "Rögzíti egy év átlagos létszámát.",
 "operation.definition.user-profile.plantilla-media.name": "Átlagos létszám",
@@ -7092,6 +7094,7 @@
 "operation.definition.user-profile.view.request.field.cursor.description": "Az első visszaadandó elem indexe. Az első oldalhoz hagyd 0-n. A folytatás (a ``cursor`` nagyobb, mint 0) az előző oldal next_cursor értékét adja át, és a profilt is rögzítenie kell az expected_revision és az expected_content_digest értékkel.",
 "operation.definition.user-profile.view.request.field.expected_content_digest.description": "Kötelező, ha a ``cursor`` nagyobb, mint 0: az első oldal által visszaadott content_digest, az expected_revision mellett elküldve.",
 "operation.definition.user-profile.view.request.field.expected_revision.description": "Kötelező, ha a ``cursor`` nagyobb, mint 0: az első oldal által visszaadott record_revision. A megváltozott profilon végzett folytatást elavultként elutasítja; olvass újra 0 ``cursor`` értékkel.",
+"operation.definition.user-profile.view.request.field.limit.description": "Egy oldal legnagyobb elemszáma. Az oldal 20000 bájtnál is véget ér, ezért a megadott értéktől függetlenül kevesebb elem is lehet rajta (nagyjából 25 kérdés); a rövid oldal csak akkor az utolsó, ha a next_cursor értéke null.",
 "operation.definition.user-profile.view.request.field.page_kind.description": "A ``facts`` a mentett adózói értékeket olvassa; a ``questions`` a mentett beállítási válaszokat párosítja kanonikus kérdésekkel, súgóval és választási lehetőségekkel (alapértékek nélkül). A ``questions`` a beállítás skaláris mezőit fedi le, nem az összes profiladatot és nem az adókötelezettségeket. A ``status`` csak az alapvető beállítási készenlétet írja le. A ``preferences`` csak a mentett kimeneti nyelvet olvassa. A family_rows a tárolt leszármazotti és felmenői sorokat olvassa a megfogalmazásukkal, valamint a háztartásra vonatkozó kérdéseket, amelyeket a beállítás ennek a profilnak felvet, mindegyikhez a megadott válasszal. Olvasd el a tényleges adatokat, mielőtt kérdezel a felhasználótól.",
 "operation.definition.user-profile.view.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.user-profile.view.request.model.ProfileViewHouseholdDraft.summary": "Egy háztartássor válaszai, amelyeket az operátor begépelt, de nem mentett el.",
@@ -10970,5 +10973,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ebee5619b813a84b6552bd67a15ff70138aba067b1f3c34cf026ad62f2183034"
+"source_sha256": "7d9ae4cee03f7e4d1cf4dba34c8bc667409616b0336cf5e486d8ed2ca8287bd4"
 }

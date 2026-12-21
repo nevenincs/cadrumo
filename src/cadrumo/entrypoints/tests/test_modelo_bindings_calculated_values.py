@@ -24,12 +24,17 @@ from ...application.modelo.query_read_contracts import (
     ModeloBindingResolvedRowV1,
     ModeloBindingsResolveProjection,
     ModeloBindingsResolveRequest,
+    ModeloQueryReadPorts,
 )
 from ...application.modelo.query_read_operation import read_modelo_bindings_resolve
 from ...application.modelo.typed_binding_validation import resolve_typed_bindings
+from ...application.modelo.typed_query_contracts import ModeloBindingValueInvalidError
 from ...application.operations.public_period import PublicPeriod
 from ...core.authority_grade import RegistryAuthorityGrade
+from ...core.errors.error_codes import public_error_context
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ..modelo_query_read_operation_composition import build_modelo_query_read_ports
 from .modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
@@ -150,3 +155,29 @@ def test_another_period_does_not_borrow_the_calculated_one(work: SeededOperatorW
 
     assert preview.calculation is None
     assert all(row.calculated is None for row in preview.bindings)
+
+
+def test_an_override_of_an_undeclared_binding_is_refused_by_its_name_and_never_its_value(
+    work: SeededOperatorWork,
+) -> None:
+    unknown = ModeloBindingOverride(binding_id="modelo-130-no-such-binding", value="private-figure")
+
+    with pytest.raises(ModeloBindingValueInvalidError) as refused:
+        resolve_typed_bindings(_request(work, overrides=(unknown,)), build_modelo_query_read_ports, work.operation)
+
+    context = public_error_context(refused.value)
+    assert context is not None
+    assert context["binding_id"] == unknown.binding_id
+    assert unknown.value not in str(context) and unknown.value not in str(refused.value)
+
+
+def test_a_registry_refusal_with_no_override_sent_is_not_blamed_on_a_binding_value(work: SeededOperatorWork) -> None:
+    failure = RegistryValidationError("the stored calculation cites an edition the registry refuses")
+
+    def failing_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ModeloQueryReadPorts:
+        raise failure
+
+    with pytest.raises(RegistryValidationError) as refused:
+        resolve_typed_bindings(_request(work), failing_ports, work.operation)
+
+    assert refused.value is failure

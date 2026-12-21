@@ -69,13 +69,15 @@ from ...domain.calculations.registry.schema_references import TemporalProjection
 from ...domain.calculations.registry.temporal import select_revision_metadata
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
+from ...domain.user_profile.field_path_labels import PROFILE_FIELD_PATH_LIST_SEPARATOR, profile_field_paths_label
 from ..aggregation.retencion_soportada_source import RetencionSoportadaSourceResolver
 from ..aggregation.source_mesh import (
     CalculationSourceContext,
     CalculationSourceResolution,
 )
 from ..aggregation.source_resolution_operations import merge_source_resolutions
-from ..operations.next_step import OperationNextStepErrorMixin
+from ..operations.error_detail import served_words_language
+from ..operations.next_step import OperationNextStepErrorMixin, is_profile_field_path
 from ..operator_actions.models import PreconditionVerdict
 from ..user_profile.projections import fact_value
 from .calculate_input_validation import (
@@ -94,7 +96,7 @@ from .preconditions import build_modelo_precondition_failure_for_scenario
 from .printed_boxes import PrintedBoxes, snapshot_printed_boxes
 from .profile_binding import resolve_profile_sourced_bindings
 from .profile_derived_facts import derived_household_group
-from .profile_readiness_gate import load_modelo_work_profile
+from .profile_readiness_gate import load_modelo_work_profile, open_profile_path_step
 from .projection_declaration import (
     ProjectionDeclaration,
     modelo_projection_available,
@@ -154,6 +156,7 @@ _VERB_BASELINE_BOOLEAN_BINDINGS: Mapping[str, bool] = {
 }
 _REGION_BINDING_ID = "renta-profile-tax-residence-ccaa"
 """The value source that carries the filer's tax-residence region into the annual return."""
+_REGION_PROFILE_PATH = "tax_residence.ccaa"
 
 
 class ModeloProjectionError(TerminalPreconditionErrorMixin[object], CadrumoError):
@@ -221,6 +224,16 @@ class ModeloProjectQuarterIncompleteError(OperationNextStepErrorMixin, ModeloPro
     quarter's own form says are open, and the error serves a step that opens
     that quarter, where they are given. Nothing a catalogue action can supply
     puts it right from here, so it carries no precondition verdict.
+    """
+
+
+class ModeloProjectProfileFactsMissingError(OperationNextStepErrorMixin, ModeloProjectionError):
+    """Raised when the annual figures read profile facts the profile does not state.
+
+    The sentence names the facts by their profile labels. The context carries
+    their schema paths and the ids of the setup questions that state them, so
+    a caller answers them through the profile patch, and the steps open each
+    fact's own field.
     """
 
 
@@ -822,6 +835,7 @@ def _raise_if_required_projection_inputs_unresolved(
     *,
     absent_profile_binding_ids: tuple[BindingId, ...],
     declaration: ProjectionDeclaration,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Name the missing evidence or profile facts that block the required annual figures."""
     required = (
@@ -859,10 +873,35 @@ def _raise_if_required_projection_inputs_unresolved(
     )
     if not fact_paths:
         return
-    raise ModeloProjectionError(
+    raise _profile_facts_missing(tuple(fact_paths), operation=operation)
+
+
+def _answered_by(fact_paths: tuple[str, ...], *, operation: PinnedAuthorityOperation) -> dict[str, object]:
+    """The coordinates a caller answers ``fact_paths`` by: their paths and the ids of the questions that ask them."""
+    from ..wizard.profile_path_questions import profile_question_ids
+
+    question_ids = profile_question_ids(fact_paths, operation=operation)
+    return {
+        "profile_fields": PROFILE_FIELD_PATH_LIST_SEPARATOR.join(fact_paths),
+        **({"question_ids": ", ".join(question_ids)} if question_ids else {}),
+    }
+
+
+def _profile_facts_missing(
+    fact_paths: tuple[str, ...], *, operation: PinnedAuthorityOperation
+) -> ModeloProjectProfileFactsMissingError:
+    """The refusal naming ``fact_paths`` by label, by path and by the question that answers each."""
+    steps = tuple(open_profile_path_step(path) for path in fact_paths if is_profile_field_path(path))
+    return ModeloProjectProfileFactsMissingError(
         translated_message="application.modelo.projection_words.profile_fact_missing",
-        context={"profile_facts": ", ".join(fact_paths), "casilla_produced": False},
-        precondition_verdict=profile_facts_verdict(tuple(fact_paths), modelo="100"),
+        context={
+            "profile_facts": profile_field_paths_label(fact_paths, locale=served_words_language().value),
+            **_answered_by(fact_paths, operation=operation),
+            "casilla_produced": False,
+        },
+        precondition_verdict=profile_facts_verdict(fact_paths, modelo="100"),
+        next_step=steps[0] if steps else None,
+        further_steps=steps[1:],
     )
 
 
@@ -1110,7 +1149,9 @@ def _binding_overrides_with_region(
     return overrides
 
 
-def _projection_region(ccaa: str | None, *, profile: ModeloWorkProfile | None) -> str:
+def _projection_region(
+    ccaa: str | None, *, profile: ModeloWorkProfile | None, operation: PinnedAuthorityOperation
+) -> str:
     """The region the projection is made for: the caller's own, else the profile's tax residence.
 
     Refuses when neither states one. The region selects the autonomous-community
@@ -1118,11 +1159,12 @@ def _projection_region(ccaa: str | None, *, profile: ModeloWorkProfile | None) -
     """
     if ccaa is not None:
         return ccaa
-    stated = fact_value(None if profile is None else profile.record, "tax_residence.ccaa")
+    stated = fact_value(None if profile is None else profile.record, _REGION_PROFILE_PATH)
     if stated is not None and stated.strip():
         return stated
     raise ModeloProjectRegionUnstatedError(
         translated_message="application.modelo.projection_words.region_unstated",
+        context=_answered_by((_REGION_PROFILE_PATH,), operation=operation),
         precondition_verdict=build_modelo_precondition_failure_for_scenario(
             subject_leaf_key="modelo.project",
             scenario_id="modelo.project.region.unstated",
@@ -1167,7 +1209,7 @@ def project_modelo_100_from_m130(
         declaration, year=year, target_revision_id=str(m100_snapshot.revision.id), operation=operation
     )
     profile = load_modelo_work_profile(bucket_id=bucket_id, profile_decode_context=operation.profile_decode_context())
-    region = _projection_region(ccaa, profile=profile)
+    region = _projection_region(ccaa, profile=profile, operation=operation)
     annual = _m130_annual_projection(year, declaration=declaration, ports=ports, operation=operation)
 
     extra_inputs = validate_casilla_input_ids(
@@ -1271,6 +1313,7 @@ def project_modelo_100_from_m130(
         m100_snapshot.revision,
         absent_profile_binding_ids=absent_profile_binding_ids,
         declaration=declaration,
+        operation=operation,
     )
     return _projection_service_result(
         year=year,
@@ -1291,6 +1334,7 @@ __all__ = [
     "ModeloProjectM130Accumulated",
     "ModeloProjectNoM130RevisionsError",
     "ModeloProjectNoM130UnitsError",
+    "ModeloProjectProfileFactsMissingError",
     "ModeloProjectQuarterIncompleteError",
     "ModeloProjectRegionUnstatedError",
     "ModeloProjectRegistryEdition",

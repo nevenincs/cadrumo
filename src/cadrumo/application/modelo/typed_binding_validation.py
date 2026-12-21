@@ -193,7 +193,7 @@ def _require_declared_binding_overrides(
 ) -> None:
     for override in overrides:
         if override.binding_id not in declarations:
-            raise ModeloBindingValueInvalidError()
+            raise ModeloBindingValueInvalidError(binding_id=override.binding_id)
 
 
 def _read_human_binding_preview(
@@ -203,10 +203,9 @@ def _read_human_binding_preview(
     operation: PinnedAuthorityOperation,
     snapshot: RegistrySnapshot,
 ) -> ModeloBindingsResolveProjection:
-    try:
-        human = read_modelo_bindings_resolve(payload, factory, operation=operation)
-    except RegistryValidationError:
-        raise ModeloBindingValueInvalidError() from None
+    # Every override is already known to name a declared binding, so a registry refusal raised here is about the
+    # stored calculation or the authority; it keeps its own code rather than blaming a value nobody sent.
+    human = read_modelo_bindings_resolve(payload, factory, operation=operation)
     if snapshot.revision.id != human.revision:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
     return human
