@@ -12,6 +12,8 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.buckets.event import BucketEventType
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.transactions.models import TransactionCatalogue
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
@@ -24,11 +26,12 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .action_ports import LedgerActionPortsFactory
+from .action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from .history_query import LedgerHistoryQuery, read_whole_ledger_history
 from .id_resolution import resolve_lineage_transaction
 from .list_query import LLM_DECISION_EVENT_TYPES
 from .manual_read import get_manual_transaction, ledger_transaction_result_payload
+from .models import ManualLedgerTransactionResult
 from .read_access import resolve_ledger_request_read_access
 from .transaction_projection import LedgerTransactionProjection
 
@@ -65,6 +68,24 @@ class LedgerViewProjection(BaseModel):
     latest_llm_rejection: LedgerViewRejectionProjection | None
 
 
+def read_selected_manual_transaction(
+    ports_factory: LedgerActionPortsFactory,
+    *,
+    bucket_id: str,
+    prefix: str,
+    operation: PinnedAuthorityOperation,
+) -> tuple[LedgerActionPorts, str, TransactionCatalogue, ManualLedgerTransactionResult]:
+    """Bind one profile's ledger ports and read the transaction a current or superseded handle selects."""
+    ports = ports_factory(bucket_id=bucket_id, operation=operation)
+    if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    selected, catalogue = resolve_lineage_transaction(prefix, ports.transaction_repository, operation=operation)
+    result = get_manual_transaction(
+        bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
+    )
+    return ports, selected, catalogue, result
+
+
 class LedgerViewExecutor:
     """Read the canonical current transaction and edit-lineage decision facts."""
 
@@ -83,14 +104,8 @@ class LedgerViewExecutor:
 
         def read() -> LedgerViewProjection:
             operation = context.authority_operation
-            ports = self._ports(bucket_id=bucket_id, operation=operation)
-            if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            selected, catalogue = resolve_lineage_transaction(
-                payload.transaction_prefix, ports.transaction_repository, operation=operation
-            )
-            result = get_manual_transaction(
-                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
+            ports, selected, catalogue, result = read_selected_manual_transaction(
+                self._ports, bucket_id=bucket_id, prefix=payload.transaction_prefix, operation=operation
             )
             canonical = ledger_transaction_result_payload(result, authority=operation)
             if canonical.bucket_id != bucket_id or canonical.transaction_id != selected:

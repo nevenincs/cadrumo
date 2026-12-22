@@ -22,8 +22,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
-from .id_resolution import resolve_lineage_transaction
-from .manual_read import get_manual_transaction, ledger_transaction_payload, ledger_transaction_tracking_payload
+from .manual_read import ledger_transaction_payload, ledger_transaction_tracking_payload
 from .participation_read import TransactionParticipationIndexRepositoryFactory, get_transaction_participation
 from .read_access import resolve_ledger_request_read_access
 from .tracking_projection import (
@@ -32,6 +31,7 @@ from .tracking_projection import (
     LedgerTrackingProjection,
 )
 from .transaction_projection import LedgerTransactionProjection
+from .view_operation import read_selected_manual_transaction
 
 LEDGER_TRACK_OPERATION_DEFINITION_ID = "ledger.track"
 
@@ -90,14 +90,8 @@ class LedgerTrackExecutor:
 
         def read() -> LedgerTrackProjection:
             operation = context.authority_operation
-            ports = self._ports(bucket_id=bucket_id, operation=operation)
-            if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            selected, catalogue = resolve_lineage_transaction(
-                payload.transaction_prefix, ports.transaction_repository, operation=operation
-            )
-            result = get_manual_transaction(
-                bucket_id=bucket_id, transaction_id=selected, ports=ports, catalogue=catalogue, operation=operation
+            _ports, selected, _catalogue, result = read_selected_manual_transaction(
+                self._ports, bucket_id=bucket_id, prefix=payload.transaction_prefix, operation=operation
             )
             if result.ref.bucket_id != bucket_id or result.ref.transaction_id != selected:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
