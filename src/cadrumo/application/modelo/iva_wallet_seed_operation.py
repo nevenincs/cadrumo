@@ -38,6 +38,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .iva_wallet_amount_words import AmountWords, require_amount_words, worded_amount
 from .iva_wallet_mutation import (
     IvaWalletCanonicalAmount,
+    IvaWalletPeriodPayload,
     IvaWalletTaxpayerNif,
     bind_iva_wallet_profile_ports,
     build_iva_wallet_mutation_definition,
@@ -48,7 +49,7 @@ from .iva_wallet_mutation import (
     validate_iva_wallet_amount,
 )
 from .iva_wallet_seed import ModeloIvaWalletSeedError, seed_iva_compensation_period_for_bucket
-from .iva_wallet_seed_ports import ModeloIvaWalletSeedPortsFactory
+from .iva_wallet_seed_ports import ModeloIvaWalletSeedPorts, ModeloIvaWalletSeedPortsFactory
 
 MODELO_IVA_WALLET_SEED_OPERATION_DEFINITION_ID = "modelo.iva-wallet.seed"
 _COMMIT_PHASE = f"{MODELO_IVA_WALLET_SEED_OPERATION_DEFINITION_ID}.commit"
@@ -189,6 +190,30 @@ def _require_seed_authority(
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
+def bind_iva_wallet_period_ports[PayloadT: BaseModel](
+    request: OperationRequest[PayloadT],
+    context: OperationExecutorContext,
+    payload: IvaWalletPeriodPayload,
+    *,
+    definition_id: str,
+    factory: ModeloIvaWalletSeedPortsFactory,
+) -> ModeloIvaWalletSeedPorts:
+    """Admit one profile and period wallet write, pin its 303 authority and bind the profile's ports."""
+    if request.definition_id != definition_id:
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    require_operation_profile(request, context, payload.profile_id)
+
+    period = payload.period.to_period()
+    operation = context.authority_operation
+    operation.snapshot(
+        "303",
+        filing_year=period.filing_year,
+        period=period.registry_token,
+        grade=operation.reachable_authority_grade("303", filing_year=period.filing_year, period=period.registry_token),
+    )
+    return bind_iva_wallet_profile_ports(factory, profile_id=str(payload.profile_id), operation=operation)
+
+
 class ModeloIvaWalletSeedExecutor:
     """Run the existing canonical seed service inside one profile worker."""
 
@@ -204,21 +229,15 @@ class ModeloIvaWalletSeedExecutor:
         """Seed one period behind fresh access, pinned authority and COMMIT custody."""
         payload = request.payload
         profile_id = str(payload.profile_id)
-        if request.definition_id != MODELO_IVA_WALLET_SEED_OPERATION_DEFINITION_ID:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        require_operation_profile(request, context, payload.profile_id)
-
+        ports = bind_iva_wallet_period_ports(
+            request,
+            context,
+            request.payload,
+            definition_id=MODELO_IVA_WALLET_SEED_OPERATION_DEFINITION_ID,
+            factory=self._factory,
+        )
         period = payload.period.to_period()
         operation = context.authority_operation
-        operation.snapshot(
-            "303",
-            filing_year=period.filing_year,
-            period=period.registry_token,
-            grade=operation.reachable_authority_grade(
-                "303", filing_year=period.filing_year, period=period.registry_token
-            ),
-        )
-        ports = bind_iva_wallet_profile_ports(self._factory, profile_id=profile_id, operation=operation)
 
         async def commit_and_publish() -> str:
             async with context.cancellation.irreversible_section():
@@ -298,6 +317,7 @@ __all__ = [
     "ModeloIvaWalletSeedProjection",
     "ModeloIvaWalletSeedReport",
     "ModeloIvaWalletSeedRequest",
+    "bind_iva_wallet_period_ports",
     "build_modelo_iva_wallet_seed_definition",
     "build_modelo_iva_wallet_seed_registration",
     "project_modelo_iva_wallet_seed_result",

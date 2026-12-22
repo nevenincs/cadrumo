@@ -31,7 +31,6 @@ from ..operations.error_detail import served_words_language
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
-from ..operations.profile_guard import require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -41,7 +40,6 @@ from .iva_wallet_amount_words import AmountWords, require_amount_words, worded_a
 from .iva_wallet_mutation import (
     IvaWalletCanonicalAmount,
     IvaWalletTaxpayerNif,
-    bind_iva_wallet_profile_ports,
     build_iva_wallet_mutation_definition,
     iva_wallet_result_exceeds_limit,
     put_iva_wallet_mutation_report,
@@ -50,6 +48,7 @@ from .iva_wallet_mutation import (
     validate_iva_wallet_amount,
 )
 from .iva_wallet_seed import ModeloIvaWalletSeedError, record_iva_compensation_override_for_bucket
+from .iva_wallet_seed_operation import bind_iva_wallet_period_ports
 from .iva_wallet_seed_ports import ModeloIvaWalletSeedPortsFactory
 
 MODELO_IVA_WALLET_OVERRIDE_OPERATION_DEFINITION_ID = "modelo.iva-wallet.override"
@@ -217,23 +216,15 @@ class ModeloIvaWalletOverrideExecutor:
         """Record one override behind fresh access, pinned authority and COMMIT custody."""
         payload = request.payload
         profile_id = str(payload.profile_id)
-        if request.definition_id != MODELO_IVA_WALLET_OVERRIDE_OPERATION_DEFINITION_ID:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        require_operation_profile(request, context, payload.profile_id)
-
+        ports = bind_iva_wallet_period_ports(
+            request,
+            context,
+            request.payload,
+            definition_id=MODELO_IVA_WALLET_OVERRIDE_OPERATION_DEFINITION_ID,
+            factory=self._factory,
+        )
         period = payload.period.to_period()
         operation = context.authority_operation
-        operation.snapshot(
-            "303",
-            filing_year=period.filing_year,
-            period=period.registry_token,
-            grade=operation.reachable_authority_grade(
-                "303", filing_year=period.filing_year, period=period.registry_token
-            ),
-        )
-        ports = bind_iva_wallet_profile_ports(
-            self._factory, profile_id=profile_id, operation=context.authority_operation
-        )
 
         async def commit_and_publish() -> str:
             async with context.cancellation.irreversible_section():
