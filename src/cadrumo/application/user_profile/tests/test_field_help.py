@@ -181,7 +181,8 @@ def test_the_overview_help_is_the_producer_output_for_the_active_language() -> N
                     **{
                         path: lines
                         for path, lines in profile_field_help(flow, locale=locale).items()
-                        if not schema.entity_types_of(*section_field_key(path).split("."))
+                        for s, f in [section_field_key(path).split(".")]
+                        if not frozenset(schema.field(f"{s}.{f}").entity_types or schema.section(s).entity_types)
                     },
                 }
             served = {

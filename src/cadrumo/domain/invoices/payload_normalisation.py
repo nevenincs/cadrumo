@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
-from types import MappingProxyType
 from typing import Final, NamedTuple
 
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
@@ -58,7 +57,6 @@ from .errors import InvoiceValidationError
 from .validation_pass import answer_once, answer_once_per_edition
 
 __all__ = [
-    "DATED_FIELD_FACTS",
     "LEGAL_MENTION_FACTS",
     "canonical_invoice_number",
     "normalise_invoice_enum_fields",
@@ -342,14 +340,6 @@ _DATED_ENUM_FACTS: Final[dict[type, tuple[str, ...]]] = {
     IssuerIncreaseElection: _LEGAL_CLASSIFICATION_FACTS,
     IssuerMinoracionElection: _LEGAL_CLASSIFICATION_FACTS,
 }
-
-#: The governed facts each dated payload field's coercion resolves, by field.
-DATED_FIELD_FACTS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
-    {
-        **{rule.field: _DATED_ENUM_FACTS[rule.enum] for rule in _ENUM_FIELD_RULES if rule.enum in _DATED_ENUM_FACTS},
-        "travel_agency_mediation": _TRAVEL_AGENCY_MEDIATION_FACTS,
-    }
-)
 
 
 def _coerce_legal_mentions_structural(payload: dict[str, object]) -> None:

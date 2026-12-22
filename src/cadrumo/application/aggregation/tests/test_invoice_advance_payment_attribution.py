@@ -26,9 +26,13 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFac
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_boundary import authority_context
-from ....domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
 from ....domain.invoices.catalogue import InvoiceCatalogue
-from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria, resolve_iva_rate_token
+from ....domain.invoices.enums import (
+    PaymentStatus,
+    invoice_class_ordinaria,
+    require_invoice_operation_date_role,
+    resolve_iva_rate_token,
+)
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.lookup import coexisting_tier_rates
 from ....domain.iva.schema import InvoiceKind, IvaRateKind, spanish_eu_member_state

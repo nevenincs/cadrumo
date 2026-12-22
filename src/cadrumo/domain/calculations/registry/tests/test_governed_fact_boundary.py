@@ -37,7 +37,6 @@ from ..governed_fact_boundary import (
     cache_for_authority,
     create_governed_dataclass,
     create_governed_model,
-    dump_governed_model,
     dump_governed_model_json,
     fill_governed_defaults,
     load_governed_model,
@@ -369,7 +368,7 @@ def test_explicit_authority_context_and_coded_enum_serialization() -> None:
             child=_ChildModel(label="OK"),
             coded=_SampleCodedEnum.BETA,
         )
-        dumped = dump_governed_model(model, authority=authority, mode="json")
+        dumped = dict(model.model_dump(mode="json", context=authority_context(authority)))
         assert dumped["coded"] == "B2"
 
         dumped_json = dump_governed_model_json(model, authority=authority)

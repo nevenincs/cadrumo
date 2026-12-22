@@ -638,23 +638,6 @@ def require_invoice_class(
     ).require_invoice_class(value)
 
 
-def require_invoice_operation_date_role(
-    value: object,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> InvoiceOperationDateRole:
-    """Return an operation-date role only when fact 0141 declares it.
-
-    Core types:
-    :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.GovernedFactSource`.
-    """
-    return resolve_invoice_legal_classification_catalogue(
-        effective_date=effective_date,
-        authority=authority,
-    ).require_operation_date_role(value)
-
-
 def invoice_class_ordinaria(
     *,
     effective_date: date | None = None,
@@ -835,7 +818,6 @@ __all__ = [
     "invoice_class_simplificada",
     "operation_performed_role",
     "require_invoice_class",
-    "require_invoice_operation_date_role",
     "require_issuer_increase_election",
     "require_issuer_minoracion_election",
     "require_rectification_cause",

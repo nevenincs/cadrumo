@@ -425,9 +425,6 @@ def test_a_movement_edited_while_the_model_reads_it_leaves_its_proposal_stale(qu
     stale = stored.items[0]
     assert stale.proposal is not None
     assert stale.proposal.movement_revision_id == read_revision
-    assert not stale.proposal_is_current(
-        movement_revision_id(queue.catalogue(operation=pinned_operation_for_tests()).transactions[queue.movements[0]])
-    )
 
 
 def test_a_movement_replaced_before_or_while_it_is_read_fails_as_not_found(queue: _Queue) -> None:

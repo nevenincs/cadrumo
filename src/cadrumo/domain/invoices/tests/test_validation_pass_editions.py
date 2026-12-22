@@ -189,29 +189,6 @@ def test_a_span_holds_its_day_and_stays_inside_one_year(operation: PinnedAuthori
             assert span.first.year == span.last.year == year
 
 
-@pytest.mark.parametrize("field", sorted(payload_normalisation.DATED_FIELD_FACTS))
-def test_a_dated_field_coercion_resolves_only_the_facts_it_names(
-    recording: PinnedAuthorityOperation, field: str
-) -> None:
-    envelope = recording.supported_filing_years()
-    facts = payload_normalisation.DATED_FIELD_FACTS[field]
-    with invoice_validation_pass(recording) as memo:
-        for year in (envelope.floor - 1, envelope.horizon):
-            _RECORDED.clear()
-            _outcome(
-                lambda year=year: payload_normalisation.normalise_invoice_enum_fields(
-                    {"issued_at": date(year, 6, 30), field: "not-a-registry-token"},
-                    authority=recording,
-                    memo=memo,
-                )
-            )
-            # The IVA category and invoice legal-classification catalogues are kept per edition and
-            # generation, so once an earlier read of this generation warmed them the coercion reads no
-            # fact here; the facts those catalogues read are checked by the registry's catalogue tests.
-            assert _RECORDED or field == "iva_category" or facts == INVOICE_LEGAL_CLASSIFICATION_FACTS
-            assert {query.fact_id for query in _RECORDED} <= set(facts)
-
-
 @pytest.mark.parametrize(
     "name",
     [

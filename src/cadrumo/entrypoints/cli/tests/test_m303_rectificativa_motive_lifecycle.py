@@ -75,7 +75,6 @@ from ....domain.modelos.calculation_revision_amendment import (
     CalculationRevisionAmendmentIdentity,
     M303RectificativaMotive,
     m303_rectificativa_motive_is_applicable,
-    m303_rectificativa_record_design_from_snapshot,
 )
 from ....domain.modelos.errors import ModeloExportError, ModeloValidationError
 from ....domain.modelos.filing_record import (
@@ -88,6 +87,7 @@ from ....domain.modelos.filing_record import (
     ModeloRecordCatalogue,
     derive_filing_record_id,
 )
+from ....domain.modelos.tests.rectificativa_record_design_support import m303_rectificativa_record_design_from_snapshot
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ....domain.user_profile.values import (
     ProfileSetupState,

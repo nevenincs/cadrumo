@@ -12,7 +12,7 @@ from ...calculations.registry.authority import PinnedAuthorityOperation, bundled
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.schema_references import SourceReference
 from ...calculations.registry.temporal import RevisionSelectionMetadata
-from ..calculation_revision_amendment import m303_rectificativa_record_design_from_snapshot
+from .rectificativa_record_design_support import m303_rectificativa_record_design_from_snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 

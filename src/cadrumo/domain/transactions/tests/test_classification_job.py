@@ -161,9 +161,6 @@ def test_a_run_counts_its_attempts_and_a_stale_item_keeps_the_proposal_it_had() 
     running = ClassificationJobItem.pending(_movement("a")).transitioned(ClassificationItemState.RUNNING)
     assert running.attempt == 1
     proposed = running.transitioned(ClassificationItemState.PROPOSED, proposal=_proposal("rev-1"))
-    assert proposed.proposal_is_current("rev-1")
-    assert not proposed.proposal_is_current("rev-2")
-    assert not proposed.proposal_is_current(None)
 
     stale = proposed.transitioned(ClassificationItemState.STALE)
     assert stale.proposal == _proposal("rev-1")

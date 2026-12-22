@@ -16,7 +16,7 @@ from ....core.time.clock import frozen_clock
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.published_authority import published_snapshot
-from ..calculation_revision_amendment import m303_rectificativa_record_design_from_snapshot
+from .rectificativa_record_design_support import m303_rectificativa_record_design_from_snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 

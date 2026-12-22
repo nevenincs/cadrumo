@@ -645,12 +645,6 @@ class ProfileSchemaDefinition(BaseModel):
                     raise UserProfileValidationError(f"{owner}: entity_types {unknown!r} are not declared entity types")
         return self
 
-    def entity_types_of(self, section_key: str, field_key: str) -> frozenset[str]:
-        """Return the entity types a field concerns, empty when it concerns every one."""
-        return frozenset(
-            self.field(f"{section_key}.{field_key}").entity_types or self.section(section_key).entity_types
-        )
-
     def row_references(self) -> tuple[tuple[str, str, str], ...]:
         """Return each declared row reference as ``(section, field, referenced section)``, in schema order."""
         return tuple(

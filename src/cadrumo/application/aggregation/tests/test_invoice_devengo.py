@@ -19,8 +19,7 @@ from typing import Any
 import pytest
 
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from cadrumo.domain.calculations.registry.invoice_legal_classification import require_invoice_operation_date_role
-from cadrumo.domain.invoices.enums import resolve_iva_rate_token
+from cadrumo.domain.invoices.enums import require_invoice_operation_date_role, resolve_iva_rate_token
 
 from ....core.aggregation import InvoiceDevengoRank
 from ....core.period import Period

@@ -18,7 +18,7 @@ This module provides the shared base primitives for those boundaries:
   defaults, perform structural parsing, recursively validate nested governed
   models/dataclasses, and run model-level governed-fact checks.
 - :func:`authority_context`, :func:`authority_from_context`,
-  :func:`require_authority_from_context`, :func:`dump_governed_model`, and
+  :func:`require_authority_from_context`, and
   :func:`dump_governed_model_json`: explicit-authority serialization context
   helpers for coded enums and tokens.
 - :class:`GovernedProjectionCache`, :func:`cache_for_authority`,
@@ -603,26 +603,6 @@ def load_governed_model_json[ModelT: BaseModel](
     return validate_governed_model(instance, authority=selected, validator=validator, recursive=recursive)
 
 
-def dump_governed_model(
-    model: BaseModel,
-    *,
-    authority: GovernedFactSource,
-    mode: Literal["python", "json"] = "python",
-    by_alias: bool = False,
-    exclude_none: bool = False,
-    extra_context: Mapping[str, object] | None = None,
-) -> dict[str, object]:
-    """Dump ``model`` with ``authority`` supplied explicitly in Pydantic serialization context."""
-    selected = require_explicit_authority(authority, subject=f"dump_governed_model({type(model).__name__})")
-    dumped = model.model_dump(
-        mode=mode,
-        by_alias=by_alias,
-        exclude_none=exclude_none,
-        context=authority_context(selected, extra=extra_context),
-    )
-    return dict(dumped)
-
-
 def dump_governed_model_json(
     model: BaseModel,
     *,
@@ -879,7 +859,6 @@ __all__ = [
     "cache_for_authority",
     "create_governed_dataclass",
     "create_governed_model",
-    "dump_governed_model",
     "dump_governed_model_json",
     "fill_governed_defaults",
     "load_governed_model",

@@ -56,15 +56,6 @@ def _notice_codes(overview: ProfileOverview) -> set[str]:
     return {notice.code for notice in overview.notices}
 
 
-def test_the_schema_restricts_the_entity_declarations_this_relies_on() -> None:
-    """The registry declares what concerns an entity; the projection reads it."""
-    schema = published_profile_schema()
-    assert schema.entity_types_of(_BOARD_SECRETARY, "nif") == {"legal_entity"}
-    assert schema.entity_types_of("taxpayer_type", "regimen_socimi") == {"legal_entity"}
-    assert schema.entity_types_of(_ATTRIBUTION_SOCIOS, "nif") == {"attribution_entity"}
-    assert schema.entity_types_of("identity", "tax_id") == frozenset()
-
-
 def test_a_natural_person_is_offered_no_entity_declaration(authority_operation: PinnedAuthorityOperation) -> None:
     overview = _overview(UserProfileFact(path=_ENTITY_TYPE, value="natural_person"), authority=authority_operation)
 

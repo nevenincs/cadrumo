@@ -310,17 +310,6 @@ class ClassificationJobItem(BaseModel):
             failure_cause=failure_cause,
         )
 
-    def proposal_is_current(self, movement_revision_id: str | None) -> bool:
-        """Return whether this item's proposal was made against ``movement_revision_id``.
-
-        ``None`` means the movement no longer exists, so no proposal is current.
-        """
-        return (
-            self.proposal is not None
-            and movement_revision_id is not None
-            and self.proposal.movement_revision_id == movement_revision_id
-        )
-
 
 class ClassificationJobStatus(StrEnum):
     """Where a job stands as a whole."""

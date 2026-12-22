@@ -18,7 +18,6 @@ from ..errors import RegistryValidationError
 from ..form_codes import RegistryCodedEnum, resolve_form_codes
 from ..governed_fact_boundary import (
     authority_context,
-    dump_governed_model,
     dump_governed_model_json,
 )
 from .fact_scope import outside_governed_fact_validation
@@ -96,7 +95,7 @@ def test_explicit_authority_code_for_and_model_round_trip_work_outside_ambient_s
         stored = '{"situacion":"2"}'
         lease = _Lease.model_validate_json(stored, context=authority_context(operation))
         assert lease.situacion is SituacionInmueble.BASQUE_COUNTRY_OR_NAVARRE
-        assert dump_governed_model(lease, authority=operation, mode="json") == {"situacion": "2"}
+        assert dict(lease.model_dump(mode="json", context=authority_context(operation))) == {"situacion": "2"}
         assert json.loads(dump_governed_model_json(lease, authority=operation)) == json.loads(stored)
 
         with pytest.raises(PydanticSerializationError) as exc_info:

@@ -189,7 +189,9 @@ def test_schema_field_coverage_is_complete_in_the_projection(operation: PinnedAu
         f"{section.key}.{field.key}"
         for section in schema.sections
         for field in section.fields
-        if schema.entity_types_of(section.key, field.key)
+        if frozenset(
+            schema.field(f"{section.key}.{field.key}").entity_types or schema.section(section.key).entity_types
+        )
     }
     assert restricted, "no field is restricted to an entity type, which would make the carve-out vacuous"
     # The record's tax identifier is a DNI, so a detail printed only on another

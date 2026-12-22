@@ -191,15 +191,6 @@ def forms_for_role(role: str, *, authority: GovernedFactSource) -> frozenset[str
     return resolve_form_codes(_ROLE_ROUTING_FACT, authority=authority).codes(role)
 
 
-def form_for_role_in_scope(role: str) -> str | None:
-    """Return the form that holds ``role`` for a model validator, or ``None`` outside every scope.
-
-    Only a validator may use this reader; see :func:`form_codes_in_scope`.
-    """
-    codes = form_codes_in_scope(_ROLE_ROUTING_FACT)
-    return None if codes is None else codes.code(role)
-
-
 def differs_from_role_for(value: object, role: str, *, authority: GovernedFactSource) -> bool:
     """Return whether ``authority`` names another form than ``value`` for ``role``."""
     selected = require_explicit_authority(authority, subject=f"differs_from_role_for({role})")
@@ -216,17 +207,6 @@ def differs_from_role(value: object, role: str) -> bool:
     """Return whether the scope's registry names another form than ``value`` for ``role``."""
     authority = governed_facts_in_scope()
     return authority is not None and differs_from_role_for(value, role, authority=authority)
-
-
-def holds_role_in_scope(value: object, role: str) -> bool:
-    """Return whether the scope's registry names ``value`` as the form for ``role``.
-
-    Outside every scope there is nothing to decide, so the answer is ``False``;
-    a validator that enforces a form's shape uses this, so a scope-free client
-    does not apply the shape to every form.
-    """
-    authority = governed_facts_in_scope()
-    return authority is not None and holds_role_for(value, role, authority=authority)
 
 
 def form_role_validator(role: str) -> Callable[[str], str]:
@@ -342,10 +322,8 @@ __all__ = [
     "exceeds_form_bound",
     "exceeds_form_bound_for",
     "form_codes_in_scope",
-    "form_for_role_in_scope",
     "form_role_validator",
     "holds_role_for",
-    "holds_role_in_scope",
     "require_form_fit",
     "require_form_fit_for",
     "require_form_width",
