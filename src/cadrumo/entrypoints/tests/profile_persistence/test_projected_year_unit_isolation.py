@@ -4,9 +4,7 @@ A Modelo 303 for the year before its oldest edition is created through the
 production door; the registry carries the nearest edition across that year, so
 the unit exists like any other. While it is held, a first-quarter Modelo 130 of
 the same profile still calculates and builds its form, and the 303 form itself
-builds and says the year is carried from another edition. The guard a ledger
-write runs against sealed declarations reads each stored revision's state and
-cited transactions without any modelo authority. Real behaviour
+builds and says the year is carried from another edition. Real behaviour
 throughout: an isolated encrypted profile, the bundled authority, the production
 creation door, calculation and form service, with every year taken from the
 published registry.
