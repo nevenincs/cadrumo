@@ -90,7 +90,7 @@ class _ReviewRegistration:
     registration: OperationPublicDefinitionRegistrationV1
 
 
-def _review_request_or_refusal(
+def review_request_or_refusal(
     request: OperationReviewProjectionVersionHeader | OperationReviewProjectionRequestV1,
 ) -> OperationReviewProjectionReferenceV1 | OperationReviewProjectionRefusalV1:
     """Validate the versioned request envelope before reading durable state."""
@@ -125,7 +125,7 @@ def _review_is_expired(interaction: OperationInteractionRequest, clock: Callable
     return interaction.expires_at is not None and clock() > interaction.expires_at
 
 
-async def _load_review_context(
+async def load_review_context(
     reader: OperationObservationReader,
     reference: OperationReviewProjectionReferenceV1,
     clock: Callable[[], datetime],
@@ -172,7 +172,7 @@ def _review_response_schema_is_current(
     )
 
 
-def _lookup_review_registration(
+def lookup_review_registration(
     registry: OperationRegistry,
     context: _ReviewContext,
 ) -> _ReviewRegistration | OperationReviewProjectionRefusalV1:
@@ -199,7 +199,7 @@ def _lookup_review_registration(
     return _ReviewRegistration(context=context, registration=registration)
 
 
-async def _resolve_review_projection[ReviewProjectionT: BaseModel](
+async def resolve_review_projection[ReviewProjectionT: BaseModel](
     registry: OperationRegistry,
     operands: OperationSecureReferenceStore,
     bound: _ReviewRegistration,
@@ -260,7 +260,7 @@ class _RefreshRegistration:
     adapter: OperationWorkspaceRefreshAdapter
 
 
-def _refresh_request_or_refusal(
+def refresh_request_or_refusal(
     request: OperationWorkspaceRefreshTargetVersionHeader | OperationWorkspaceRefreshTargetRequestV1,
 ) -> OperationWorkspaceRefreshTargetRequestV1 | OperationWorkspaceRefreshTargetRefusalV1:
     """Validate the refresh-target request envelope before reading state."""
@@ -277,7 +277,7 @@ def _refresh_request_or_refusal(
     return request
 
 
-async def _load_refresh_context(
+async def load_refresh_context(
     reader: OperationObservationReader,
     request: OperationWorkspaceRefreshTargetRequestV1,
 ) -> _RefreshContext | OperationWorkspaceRefreshTargetRefusalV1:
@@ -309,7 +309,7 @@ async def _load_refresh_context(
     return _RefreshContext(request=request, snapshot=snapshot, receipt=receipt)
 
 
-def _lookup_refresh_registration(
+def lookup_refresh_registration(
     registry: OperationRegistry,
     context: _RefreshContext,
 ) -> _RefreshRegistration | OperationWorkspaceRefreshTargetRefusalV1:
@@ -344,7 +344,7 @@ def _lookup_refresh_registration(
     return _RefreshRegistration(context=context, registration=registration, adapter=adapter)
 
 
-async def _resolve_refresh_target[RefreshTargetT: BaseModel](
+async def resolve_refresh_target[RefreshTargetT: BaseModel](
     registry: OperationRegistry,
     bound: _RefreshRegistration,
     target_type: type[RefreshTargetT],
@@ -393,7 +393,7 @@ class _ResultRegistration:
     projector: OperationResultProjector | None
 
 
-def _result_request_or_refusal(
+def result_request_or_refusal(
     request: OperationResultProjectionVersionHeader | OperationResultProjectionRequestV1,
 ) -> OperationResultProjectionRequestV1 | OperationResultProjectionRefusalV1:
     """Validate the result-projection request envelope before reading state."""
@@ -410,7 +410,7 @@ def _result_request_or_refusal(
     return request
 
 
-async def _load_result_context(
+async def load_result_context(
     reader: OperationObservationReader,
     request: OperationResultProjectionRequestV1,
 ) -> _ResultContext | OperationResultProjectionRefusalV1:
@@ -452,7 +452,7 @@ async def _load_result_context(
     return _ResultContext(request=request, snapshot=snapshot, receipt=receipt, result_ref=result_ref)
 
 
-def _lookup_result_registration(
+def lookup_result_registration(
     registry: OperationRegistry,
     context: _ResultContext,
 ) -> _ResultRegistration | OperationResultProjectionRefusalV1:
@@ -493,7 +493,7 @@ def _lookup_result_registration(
     return _ResultRegistration(context=context, registration=registration, projector=registration.result_projector)
 
 
-def _result_digest_or_refusal(
+def result_digest_or_refusal(
     context: _ResultContext,
 ) -> ContentDigest | OperationResultProjectionRefusalV1:
     """Validate the persisted result reference as the canonical digest type."""
@@ -506,7 +506,7 @@ def _result_digest_or_refusal(
         )
 
 
-async def _resolve_result_projection[ResultProjectionT: BaseModel](
+async def resolve_result_projection[ResultProjectionT: BaseModel](
     registry: OperationRegistry,
     operands: OperationSecureReferenceStore,
     bound: _ResultRegistration,
@@ -595,18 +595,3 @@ def _result_projection_refusal(
     requested_version: int | None,
 ) -> OperationResultProjectionRefusalV1:
     return OperationResultProjectionRefusalV1(code=code, requested_version=requested_version, diagnostic_ref=None)
-
-
-load_refresh_context = _load_refresh_context
-load_result_context = _load_result_context
-load_review_context = _load_review_context
-lookup_refresh_registration = _lookup_refresh_registration
-lookup_result_registration = _lookup_result_registration
-lookup_review_registration = _lookup_review_registration
-refresh_request_or_refusal = _refresh_request_or_refusal
-resolve_refresh_target = _resolve_refresh_target
-resolve_result_projection = _resolve_result_projection
-resolve_review_projection = _resolve_review_projection
-result_digest_or_refusal = _result_digest_or_refusal
-result_request_or_refusal = _result_request_or_refusal
-review_request_or_refusal = _review_request_or_refusal
