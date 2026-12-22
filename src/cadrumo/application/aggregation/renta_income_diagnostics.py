@@ -594,13 +594,37 @@ def _excess_pays_another_invoice(
     return comparison.exceeds and any(row.transaction_id in several for row in receipts)
 
 
+class CollectionWindow(NamedTuple):
+    """The window a collection is reported in, and the criterion that carries an accrual into it."""
+
+    start: date
+    end: date
+    criteria: ImputationCriteria
+
+    def concerns(self, invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource) -> bool:
+        """Return whether the invoice accrues in the window or is carried into it, or a receipt is banked in it."""
+        days = [row.raw.value_date or row.raw.booked_date for row in receipts]
+        accrual = invoice_accrual_date(invoice, authority=authority)
+        if accrual is not None:
+            days.append(accrual)
+            entry = accrual_entry_date(accrual, self.criteria, through_year=self.end.year, authority=authority)
+            days.extend(() if entry is None else (entry,))
+        return any(self.start <= day <= self.end for day in days)
+
+
 def overpaid_invoice_issues(
-    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue,
+    *,
+    bucket_id: str,
+    window: CollectionWindow,
+    authority: GovernedFactSource,
 ) -> tuple[RentaIncomeLedgerAggregationIssue, ...]:
     """Refuse to place receipts that together exceed what their invoice leaves to be paid.
 
     An excess across currencies is the exchange difference of the collection, unless
-    a receipt also pays another invoice, whose income the excess then holds.
+    a receipt also pays another invoice, whose income the excess then holds. A receipt
+    divided among its invoices reaches here as its parts, so that is one that could not be.
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
 
@@ -615,6 +639,8 @@ def overpaid_invoice_issues(
     for invoice_id, receipts in collected.items():
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
+            continue
+        if not window.concerns(invoice, receipts, authority=authority):
             continue
         comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
         if comparison is None or not (
@@ -641,7 +667,12 @@ def _overpaid_receipt_issues(
 
 
 def collection_exchange_differences(
-    transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue,
+    *,
+    bucket_id: str,
+    window: CollectionWindow,
+    authority: GovernedFactSource,
 ) -> tuple[CollectionExchangeDifference, ...]:
     """Return what collecting each issued invoice in another currency gained or lost on its EUR value.
 
@@ -658,6 +689,8 @@ def collection_exchange_differences(
     for invoice_id, receipts in collected.items():
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
+            continue
+        if not window.concerns(invoice, receipts, authority=authority):
             continue
         comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
         difference = None if comparison is None else comparison.exchange_difference

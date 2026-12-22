@@ -508,8 +508,7 @@ aggregation:
         de tu perfil.
       overpaid_invoice: Lo cobrado por su factura supera lo que queda por cobrar,
         y ningún dato indica a qué corresponde el resto. Si un solo cobro pagó varias
-        facturas, divide el movimiento y vincula cada parte a su factura. Si la diferencia
-        viene del tipo de cambio, indica tú la cifra de la casilla.
+        facturas, divide el movimiento y vincula cada parte a su factura.
       rectificativa_with_receipt: Hay un cobro vinculado a esta rectificativa, lo
         que contradice leerla como una reducción de lo devengado. Revisa qué movimiento
         está vinculado a la rectificativa.

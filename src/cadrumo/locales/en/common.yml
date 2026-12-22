@@ -476,8 +476,7 @@ aggregation:
         apply under RIRPF art. 7.2. Check the imputation criterion in your profile.
       overpaid_invoice: The money received for its invoice exceeds what is left to
         collect, and nothing states what the rest is for. If one receipt paid several
-        invoices, split the movement and link each part to its invoice. If the difference
-        comes from the exchange rate, state the box's figure yourself.
+        invoices, split the movement and link each part to its invoice.
       rectificativa_with_receipt: A receipt is linked to this corrective invoice,
         which contradicts reading it as a reduction of the accrued figure. Check which
         movement is linked to the corrective invoice.

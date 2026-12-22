@@ -18,7 +18,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.models import Transaction
 from ..enums import PaymentStatus
-from ..linked_payment import linked_payment, payment_groups
+from ..linked_payment import linked_payment, payment_groups, shared_payment_parts
 from ..models import Invoice
 from .payment_matching_support import build_invoice, build_movement
 
@@ -159,4 +159,38 @@ def test_payment_groups_join_invoices_through_a_shared_movement_and_keep_others_
             (("SYN-11", "SYN-12"), (shared.transaction_id,)),
             (("SYN-13",), (alone.transaction_id,)),
         ]
+    )
+
+
+@pytest.mark.parametrize("cash", ["1815.00", "1500.00", "1900.00"])
+def test_the_parts_of_a_shared_payment_are_the_shares_each_invoice_reads(cash: str) -> None:
+    """1210.00 and 605.00 are owed: paid whole, 315.00 short and 85.00 over, the parts follow the coverage."""
+    transfer = _in("cobro", cash)
+    invoices = [_issued("2026-001", "1000.00", transfer), _issued("2026-002", "500.00", transfer)]
+    held = {transfer.transaction_id: transfer}
+    parts = shared_payment_parts(invoices, held, authority=_pinned())
+    assert sum(part.amount for part in parts) == Decimal(cash)
+    sharing = {each.invoice_id: each for each in invoices}
+    assert {part.invoice_id: part.amount for part in parts} == {
+        each.invoice_id: linked_payment(each, held, authority=_pinned(), sharing=sharing).covered for each in invoices
+    }
+    assert {part.in_eur for part in parts} == {False}
+
+
+def test_a_movement_is_never_divided_onto_an_invoice_it_is_not_linked_to() -> None:
+    """1500.00 for the first invoice alone would have to pay 290.00 of the second, so nothing is divided."""
+    alone = _in("solo", "1500.00")
+    both = _in("ambas", "315.00")
+    invoices = [_issued("2026-001", "1000.00", alone, both), _issued("2026-002", "500.00", both)]
+    held = {each.transaction_id: each for each in (alone, both)}
+    assert shared_payment_parts(invoices, held, authority=_pinned()) == ()
+
+
+def test_a_payment_of_one_invoice_has_no_parts() -> None:
+    transfer = _in("cobro", "1210.00")
+    assert (
+        shared_payment_parts(
+            [_issued("2026-001", "1000.00", transfer)], {transfer.transaction_id: transfer}, authority=_pinned()
+        )
+        == ()
     )

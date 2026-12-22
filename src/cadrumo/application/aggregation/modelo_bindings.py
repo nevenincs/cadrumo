@@ -118,6 +118,7 @@ from .renta_imputation import (
     declared_imputation_criteria,
     imputation_blocking_diagnostics,
     ledger_sum_outcome,
+    linked_accrual_date,
 )
 from .renta_income_diagnostics import (
     accrued_withholding_unpaid_diagnostics,
@@ -139,7 +140,12 @@ from .renta_income_ledger import (
     instalment_basis_observations,
     payment_dated_renta_m100_income_observations,
 )
-from .renta_income_models import RentaIncomeLedgerAggregationIssue, RentaIncomeLedgerAggregationIssueReason
+from .renta_income_models import (
+    RentaIncomeLedgerAggregationIssue,
+    RentaIncomeLedgerAggregationIssueReason,
+    RentaIncomeObservation,
+)
+from .renta_shared_receipts import divide_shared_receipts, with_shared_payment_rows
 from .renta_unplaced_rows import unplaced_row_diagnostics, unplaced_rows
 from .retencion_rate_advisory import (
     inferred_actividad_retencion_rate_advisory_observations,
@@ -644,7 +650,9 @@ class LedgerRentaIncomeAggregationSourceResolver:
         # its figure out. An excluded row and a row that suffered nothing both
         # contribute nothing, so the difference has to travel beside the value.
         derivation = ledger_renta_withholding_derivation_partition(context.revision, aggregation.observations)
-        source_transaction_ids = sorted_ids(aggregation.observations, lambda observation: observation.transaction_id)
+        source_transaction_ids = sorted_ids(
+            _one_per_movement(aggregation.observations), lambda observation: observation.transaction_id
+        )
         diagnostics = (
             self._ledger_screening_diagnostics(context, aggregation, criteria, applicability)
             + self._imputation_diagnostics(context, aggregation, criteria, binding_values, unresolved_rows)
@@ -871,24 +879,46 @@ class LedgerRentaIncomeAggregationSourceResolver:
         if criteria.unsettled(context.filing_year, authority=context.operation) is None:
             return ()
 
+        end = context.period.end_date
+        accruing = [
+            invoice
+            for invoice in invoices.values()
+            if (accrual := linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=context.operation))
+            is not None
+            and start <= accrual <= end
+        ]
+        linked = {row_id for invoice in accruing for row_id in invoice.linked_transaction_ids}
+        reader = self._ports.transaction_reader
+        # A receipt paying several invoices settles each by its part, as the income rows read it.
+        divided = divide_shared_receipts(
+            with_shared_payment_rows(
+                reader.load_by_ids(sorted(linked), operation=context.operation),
+                invoices,
+                reader,
+                bucket_id=context.bucket_id,
+                operation=context.operation,
+            ),
+            invoices,
+            bucket_id=context.bucket_id,
+            authority=context.operation,
+        )
+
         def receipts(invoice: Invoice) -> tuple[Transaction, ...]:
-            if not invoice.linked_transaction_ids:
-                return ()
-            transactions = self._ports.transaction_reader.load_by_ids(
-                invoice.linked_transaction_ids, operation=context.operation
-            )
             return tuple(
-                row for row_id in invoice.linked_transaction_ids if (row := transactions.get(row_id)) is not None
+                row
+                for row_id in invoice.linked_transaction_ids
+                if (row := divided.transactions.get(row_id)) is not None
             )
 
+        held_parts = [part for part, movement in divided.sources.items() if movement.transaction_id in held_rows]
         return criterion_dependent_invoices(
-            invoices.values(),
+            (divided.invoices.invoices[invoice.invoice_id] for invoice in accruing),
             receipts,
             kind=InvoiceKind.ISSUED,
             bucket_id=context.bucket_id,
             start=start,
-            end=context.period.end_date,
-            held_rows=held_rows,
+            end=end,
+            held_rows=(*held_rows, *held_parts),
             authority=context.operation,
         )
 
@@ -1010,7 +1040,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 for accrued in (*aggregation.accrued_unpaid, *aggregation.rectificativa_corrections)
             )
             + source_provenance_for(
-                aggregation.observations,
+                _one_per_movement(aggregation.observations),
                 lambda observation: CalculationSourceProvenance(
                     resolver_id=self.resolver_id,
                     resolved_binding_source=BindingSourceKind.LEDGER_RENTA_INCOME_AGGREGATION,
@@ -1023,6 +1053,14 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 ),
             )
         )
+
+
+def _one_per_movement(observations: Sequence[RentaIncomeObservation]) -> tuple[RentaIncomeObservation, ...]:
+    """Return the first observation of each movement: one that pays several invoices has one for each."""
+    first: dict[str, RentaIncomeObservation] = {}
+    for observation in observations:
+        first.setdefault(observation.transaction_id, observation)
+    return tuple(first.values())
 
 
 def _unrouted_observation_diagnostics(

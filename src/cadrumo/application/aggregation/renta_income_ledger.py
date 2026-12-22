@@ -59,6 +59,7 @@ from .renta_imputation import (
 )
 from .renta_income_classification import classify_income_transaction
 from .renta_income_diagnostics import (
+    CollectionWindow,
     RectificativaReading,
     accrued_unpaid_income,
     accrued_without_eur_value,
@@ -75,6 +76,7 @@ from .renta_income_models import (
     RentaIncomeObservation,
     UnadmittedActivityIncome,
 )
+from .renta_shared_receipts import DividedReceipts, divide_shared_receipts, with_shared_payment_rows
 
 # Registry authority: selected Renta income model, target, selector, and binding
 # declarations are consumed through RegistryQueryService
@@ -153,6 +155,71 @@ def _invoices_linked_from_either_side(
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in linked})
 
 
+def _receipts_by_the_invoice_they_pay(
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue | None,
+    *,
+    bucket_id: str,
+    divides: bool,
+    authority: GovernedFactSource,
+) -> DividedReceipts:
+    """Read each link from either record and, where payments are shared out, each shared receipt by invoice."""
+    linked = _invoices_linked_from_either_side(invoices, window=transactions)
+    if not divides:
+        return DividedReceipts(transactions, linked)
+    return divide_shared_receipts(transactions, linked, bucket_id=bucket_id, authority=authority)
+
+
+def _told_of_stored_row[RowT: (RentaIncomeObservation, RentaIncomeLedgerAggregationIssue)](
+    row: RowT, receipts: DividedReceipts
+) -> RowT:
+    """Return ``row`` under the id of the stored movement it was read from."""
+    source = receipts.sources.get(row.transaction_id)
+    return row if source is None else row.model_copy(update={"transaction_id": source.transaction_id})
+
+
+def _told_of_stored_movements(
+    aggregation: RentaIncomeLedgerAggregation, receipts: DividedReceipts
+) -> RentaIncomeLedgerAggregation:
+    """Name the stored movement wherever the aggregation names a part of one.
+
+    A receipt whose parts raise the same issue is reported once, by its whole amount.
+    """
+    if not receipts.sources:
+        return aggregation
+    issues: dict[tuple[str, str, str], RentaIncomeLedgerAggregationIssue] = {}
+    for issue in aggregation.issues:
+        source = receipts.sources.get(issue.transaction_id)
+        told = _told_of_stored_row(issue, receipts)
+        if source is not None and told.movement is not None:
+            told = told.model_copy(update={"movement": NamedMovement.of(source)})
+        issues.setdefault((told.transaction_id, told.reason.value, str(told.unplaced_by)), told)
+    casillas = aggregation.casilla_aggregation
+    return aggregation.model_copy(
+        update={
+            "observations": tuple(_told_of_stored_row(row, receipts) for row in aggregation.observations),
+            "issues": tuple(issues.values()),
+            "casilla_aggregation": casillas.model_copy(
+                update={
+                    "provenance": tuple(
+                        each.model_copy(update={"transaction_ids": _stored_ids(each.transaction_ids, receipts)})
+                        for each in casillas.provenance
+                    )
+                }
+            ),
+            "exchange_differences": tuple(
+                each.model_copy(update={"transaction_ids": _stored_ids(each.transaction_ids, receipts)})
+                for each in aggregation.exchange_differences
+            ),
+            "rental_tag_missing": tuple(dict.fromkeys(map(receipts.source_id, aggregation.rental_tag_missing))),
+        }
+    )
+
+
+def _stored_ids(transaction_ids: Sequence[str], receipts: DividedReceipts) -> tuple[str, ...]:
+    return tuple(sorted({receipts.source_id(each) for each in transaction_ids}))
+
+
 def aggregate_renta_income_ledger_from_repositories(
     *,
     bucket_id: str,
@@ -188,7 +255,9 @@ def aggregate_renta_income_ledger_from_repositories(
             operation=authority,
         )
         return aggregate_renta_income_ledger(
-            touching,
+            with_shared_payment_rows(
+                touching, invoices, ports.transaction_reader, bucket_id=bucket_id, operation=authority
+            ),
             invoices,
             bucket_id=bucket_id,
             period=period,
@@ -323,7 +392,10 @@ def aggregate_renta_income_ledger(
     fraccionados (RD 439/2007 art. 110.2).
     """
     window = cumulative_year_to_date_window(period)
-    resolved_invoices = _invoices_linked_from_either_side(invoices, window=transactions)
+    receipts = _receipts_by_the_invoice_they_pay(
+        transactions, invoices, bucket_id=bucket_id, divides=criteria is not None, authority=authority
+    )
+    transactions, resolved_invoices = receipts.transactions, receipts.invoices
 
     observations, issues = _classify_window_rows(
         transactions,
@@ -368,13 +440,25 @@ def aggregate_renta_income_ledger(
             *(
                 ()
                 if criteria is None
-                else overpaid_invoice_issues(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority)
+                else overpaid_invoice_issues(
+                    transactions,
+                    resolved_invoices,
+                    bucket_id=bucket_id,
+                    window=CollectionWindow(window.start, window.end, criteria),
+                    authority=authority,
+                )
             ),
         ),
         casilla_aggregation=casilla_aggregation,
         exchange_differences=()
         if criteria is None
-        else collection_exchange_differences(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority),
+        else collection_exchange_differences(
+            transactions,
+            resolved_invoices,
+            bucket_id=bucket_id,
+            window=CollectionWindow(window.start, window.end, criteria),
+            authority=authority,
+        ),
         accrued_unpaid=()
         if criteria is None
         else accrued_unpaid_income(
@@ -399,7 +483,7 @@ def aggregate_renta_income_ledger(
             authority=authority,
         ),
     )
-    return validate_governed_model(aggregation, authority=authority)
+    return validate_governed_model(_told_of_stored_movements(aggregation, receipts), authority=authority)
 
 
 def _held_past_cut_off(
@@ -457,7 +541,9 @@ def aggregate_renta_m100_income_ledger_from_repositories(
             operation=authority,
         )
         return aggregate_renta_m100_income_ledger(
-            touching,
+            with_shared_payment_rows(
+                touching, invoices, ports.transaction_reader, bucket_id=bucket_id, operation=authority
+            ),
             invoices,
             bucket_id=bucket_id,
             period=period,
@@ -551,7 +637,10 @@ def aggregate_renta_m100_income_ledger(
         )
     window_start = date(period.filing_year, 1, 1)
     window_end = date(period.filing_year, 12, 31)
-    resolved_invoices = _invoices_linked_from_either_side(invoices, window=transactions)
+    receipts = _receipts_by_the_invoice_they_pay(
+        transactions, invoices, bucket_id=bucket_id, divides=criteria is not None, authority=authority
+    )
+    transactions, resolved_invoices = receipts.transactions, receipts.invoices
 
     # The classifier is retargeted to the selected annual destination.
     projected = _project_income_onto_casilla(
@@ -601,13 +690,25 @@ def aggregate_renta_m100_income_ledger(
             *(
                 ()
                 if criteria is None
-                else overpaid_invoice_issues(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority)
+                else overpaid_invoice_issues(
+                    transactions,
+                    resolved_invoices,
+                    bucket_id=bucket_id,
+                    window=CollectionWindow(window_start, window_end, criteria),
+                    authority=authority,
+                )
             ),
         ),
         casilla_aggregation=casilla_aggregation,
         exchange_differences=()
         if criteria is None
-        else collection_exchange_differences(transactions, resolved_invoices, bucket_id=bucket_id, authority=authority),
+        else collection_exchange_differences(
+            transactions,
+            resolved_invoices,
+            bucket_id=bucket_id,
+            window=CollectionWindow(window_start, window_end, criteria),
+            authority=authority,
+        ),
         accrued_unpaid=()
         if criteria is None
         else accrued_unpaid_income(
@@ -632,7 +733,7 @@ def aggregate_renta_m100_income_ledger(
             authority=authority,
         ),
     )
-    return validate_governed_model(aggregation, authority=authority)
+    return validate_governed_model(_told_of_stored_movements(aggregation, receipts), authority=authority)
 
 
 def _m100_income_casilla_aggregation(
@@ -673,14 +774,25 @@ def payment_dated_renta_m100_income_observations(
             context={"period": str(period)},
         )
     require_catalogue_reads_bound_to(ports, bucket_id=bucket_id)
-    paid = ports.transaction_reader.partition_by_date_range(
-        period.start_date, period.end_date, operation=authority
-    ).in_window
-    projected = _project_income_onto_casilla(
-        paid,
-        invoices=_invoices_linked_from_either_side(
-            _load_income_invoices(ports=ports, operation=authority), window=paid
+    invoices = _load_income_invoices(ports=ports, operation=authority)
+    receipts = _receipts_by_the_invoice_they_pay(
+        with_shared_payment_rows(
+            ports.transaction_reader.partition_by_date_range(
+                period.start_date, period.end_date, operation=authority
+            ).in_window,
+            invoices,
+            ports.transaction_reader,
+            bucket_id=bucket_id,
+            operation=authority,
         ),
+        invoices,
+        bucket_id=bucket_id,
+        divides=True,
+        authority=authority,
+    )
+    projected = _project_income_onto_casilla(
+        receipts.transactions,
+        invoices=receipts.invoices,
         bucket_id=bucket_id,
         window_start=date(period.filing_year, 1, 1),
         window_end=date(period.filing_year, 12, 31),
@@ -690,7 +802,8 @@ def payment_dated_renta_m100_income_observations(
         allocate_part_payments=True,
         authority=authority,
     )
-    return _screen_rental_activity(projected.observations, paid, rental).observations
+    screened = _screen_rental_activity(projected.observations, receipts.transactions, rental)
+    return tuple(_told_of_stored_row(row, receipts) for row in screened.observations)
 
 
 def instalment_basis_observations(
@@ -899,7 +1012,10 @@ def aggregate_renta_m131_agrario_income_ledger(
             tr("aggregation.renta_ledger.errors.unsupported_period"),
             context={"period": str(period)},
         )
-    resolved_invoices = _invoices_linked_from_either_side(invoices, window=transactions)
+    receipts = _receipts_by_the_invoice_they_pay(
+        transactions, invoices, bucket_id=bucket_id, divides=criteria is not None, authority=operation
+    )
+    transactions, resolved_invoices = receipts.transactions, receipts.invoices
     projected = _project_income_onto_casilla(
         transactions,
         invoices=resolved_invoices,
@@ -938,7 +1054,7 @@ def aggregate_renta_m131_agrario_income_ledger(
             target_casilla_id=target_casilla_id,
         ),
     )
-    return validate_governed_model(aggregation, authority=operation)
+    return validate_governed_model(_told_of_stored_movements(aggregation, receipts), authority=operation)
 
 
 def _unadmitted_activity_income(

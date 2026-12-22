@@ -187,7 +187,7 @@
 "aggregation.renta_income_ledger.unplaced.accrual_unknown": "Aquest ingrés s'imputa per meritació, i ni el moviment ni una factura vinculada indiquen quan es va meritar (art. 7 RIRPF). Vincula la factura emesa o indica la data de meritació del moviment.",
 "aggregation.renta_income_ledger.unplaced.capital_subsidy_schedule_unknown": "Una subvenció de capital s'imputa al ritme de l'amortització de l'element que finança, i no està vinculada a cap element del teu registre. Vincula-la a aquest element.",
 "aggregation.renta_income_ledger.unplaced.election_not_open": "El criteri d'imputació declarat per a aquest exercici no es pot aplicar segons l'art. 7.2 RIRPF. Revisa el criteri d'imputació del teu perfil.",
-"aggregation.renta_income_ledger.unplaced.overpaid_invoice": "El que s'ha cobrat per la seva factura supera el que queda per cobrar, i cap dada indica a què correspon la resta. Si un sol cobrament va pagar diverses factures, divideix el moviment i vincula cada part a la seva factura. Si la diferència ve del tipus de canvi, indica tu la xifra de la casella.",
+"aggregation.renta_income_ledger.unplaced.overpaid_invoice": "El que s'ha cobrat per la seva factura supera el que queda per cobrar, i cap dada indica a què correspon la resta. Si un sol cobrament va pagar diverses factures, divideix el moviment i vincula cada part a la seva factura.",
 "aggregation.renta_income_ledger.unplaced.rectificativa_with_receipt": "Hi ha un cobrament vinculat a aquesta rectificativa, cosa que contradiu llegir-la com una reducció del que s'ha meritat. Revisa quin moviment està vinculat a la rectificativa.",
 "aggregation.renta_income_ledger.unplaced.uncomputed_across_change": "Amb el canvi de criteri d'imputació aquest ingrés no es computaria en cap exercici, i l'art. 7.4 RIRPF no ho permet. Revisa el criteri declarat o la data del moviment.",
 "aggregation.renta_ledger.errors.annual_period_required": "Es requereix un període anual per als totals de Renda dels teus registres.",
@@ -10926,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "76becbf60cbbf3d29904242a464830a3c4805196826c7d691b46f612ed8d956c"
+"source_sha256": "d08a62bdc0011fd2fed41d6d4f280241d031b942078ce85ce278d681392c1ff6"
 }

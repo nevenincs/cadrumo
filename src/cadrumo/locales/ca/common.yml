@@ -507,8 +507,7 @@ aggregation:
       overpaid_invoice: El que s'ha cobrat per la seva factura supera el que queda
         per cobrar, i cap dada indica a què correspon la resta. Si un sol cobrament
         va pagar diverses factures, divideix el moviment i vincula cada part a la
-        seva factura. Si la diferència ve del tipus de canvi, indica tu la xifra de
-        la casella.
+        seva factura.
       rectificativa_with_receipt: Hi ha un cobrament vinculat a aquesta rectificativa,
         cosa que contradiu llegir-la com una reducció del que s'ha meritat. Revisa
         quin moviment està vinculat a la rectificativa.

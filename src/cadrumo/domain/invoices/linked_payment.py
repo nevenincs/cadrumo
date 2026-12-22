@@ -352,12 +352,108 @@ def payment_groups(
     return tuple(groups)
 
 
+@dataclass(frozen=True, slots=True)
+class PaymentPart:
+    """The part of one movement that pays one invoice of its payment group."""
+
+    transaction_id: str
+    invoice_id: str
+    #: The part over the movement's whole value: 1 when the movement pays this invoice alone.
+    fraction: Decimal
+    #: The part in the currency the group's figures meet in.
+    amount: Decimal
+    #: Whether :attr:`amount` is the part's EUR value rather than a figure in the movement's own currency.
+    in_eur: bool
+
+
+def _parts_of_group(group: _Group, figures: _Figures) -> tuple[PaymentPart, ...] | None:
+    """Divide each movement among the invoices it is linked to so that each invoice receives its share.
+
+    The movements linked to the fewest invoices are placed first, so one that pays
+    several takes what they leave. ``None`` when the links cannot carry the shares:
+    a movement would have to pay an invoice it is not linked to.
+    """
+    tolerance = INVOICE_MATCH_TOLERANCE * len(group.invoices)
+    unpaid = {each.invoice_id: _share(each.invoice_id, group, figures) for each in group.invoices}
+    linked = {
+        key: [
+            each for each in group.invoices if key in each.linked_transaction_ids or row.invoice_id == each.invoice_id
+        ]
+        for key, row in group.counted.items()
+    }
+    placed: dict[tuple[str, str], Decimal] = {}
+    values: dict[str, Decimal] = {}
+    for key, movement in sorted(
+        group.counted.items(), key=lambda item: (len(linked[item[0]]), item[1].raw.booked_date, item[0])
+    ):
+        value = _eur_value(movement) if figures.in_eur else movement.raw.amount
+        if value is None or value <= 0:
+            return None
+        values[key] = left = value
+        for each in linked[key]:
+            part = min(left, unpaid[each.invoice_id])
+            if part <= 0:
+                continue
+            placed[key, each.invoice_id] = part
+            unpaid[each.invoice_id] -= part
+            left -= part
+        if left > tolerance:
+            return None
+    # The cents a payment settled within the tolerance leaves complete the invoice's last part.
+    for invoice_id, missing in unpaid.items():
+        if missing == 0:
+            continue
+        carrying = [key for key in placed if key[1] == invoice_id]
+        if missing > tolerance or not carrying:
+            return None
+        placed[carrying[-1]] += missing
+    return tuple(
+        PaymentPart(
+            transaction_id=key,
+            invoice_id=invoice_id,
+            fraction=min(amount / values[key], Decimal(1)),
+            amount=amount,
+            in_eur=figures.in_eur,
+        )
+        for (key, invoice_id), amount in placed.items()
+    )
+
+
+def shared_payment_parts(
+    invoices: Sequence[Invoice], transactions: Mapping[str, Transaction], *, authority: GovernedFactSource
+) -> tuple[PaymentPart, ...]:
+    """Divide the movements of each payment group of several invoices among the invoices they pay.
+
+    Each invoice receives the share :func:`linked_payment` reads for it, so a reader
+    that needs one movement per invoice agrees with the invoice's own coverage. A
+    group is left out, and its movements stay whole, when no stated conversion joins
+    its figures or its links cannot carry the shares.
+    """
+    parts: list[PaymentPart] = []
+    for members, movements in payment_groups(invoices, transactions):
+        if len(members) == 1:
+            continue
+        rows = {movement.transaction_id: movement for movement in movements}
+        sharing = {each.invoice_id: each for each in members}
+        read: set[str] = set()
+        for invoice in members:
+            if invoice.invoice_id in read:
+                continue
+            group = _payment_group(invoice, rows, sharing)
+            read.update(each.invoice_id for each in group.invoices)
+            figures = _figures(group, authority=authority) if len(group.invoices) > 1 else None
+            parts.extend(() if figures is None else _parts_of_group(group, figures) or ())
+    return tuple(parts)
+
+
 __all__ = [
     "LinkedMovement",
     "LinkedPayment",
     "PaymentCoverage",
+    "PaymentPart",
     "UncountedCause",
     "linked_payment",
     "payment_groups",
+    "shared_payment_parts",
     "supported_payment_status",
 ]

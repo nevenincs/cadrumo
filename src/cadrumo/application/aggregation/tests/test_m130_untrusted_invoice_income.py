@@ -11,8 +11,8 @@ Worked invoice: 1.000,00 base + 210,00 IVA - 150,00 retencion leaves 1.060,00 to
   rather than asking for the criterion.
 - Banked above the invoice by a foreign transfer converted at another day's rate, the invoice
   is paid: box 01 is its 1.000,00 and a note states the exchange difference.
-- One transfer of 2.130,00 for two such invoices exceeds the one the movement can name, in
-  whatever currency it arrived: the excess is the other invoice's income, not the exchange's.
+- One transfer of 2.130,00 in euro for two such invoices pays both and leaves 10,00 that no
+  document explains, so it waits like the first.
 """
 
 from __future__ import annotations
@@ -157,7 +157,6 @@ def test_an_invoice_whose_figures_contradict_its_category_leaves_the_banked_cash
 @pytest.mark.parametrize(
     ("eur", "currency", "numbers"),
     [
-        pytest.param("2130.00", "GBP", ("F-1", "F-2"), id="one-foreign-transfer-for-two-invoices"),
         pytest.param("2130.00", "EUR", ("F-1", "F-2"), id="one-transfer-for-two-invoices"),
         pytest.param("1071.74", "EUR", ("F-1",), id="same-currency"),
     ],
