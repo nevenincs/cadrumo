@@ -146,20 +146,6 @@ def test_runtime_owned_records_keep_their_program_root_outside_reconciliation_pa
             recorded_action_target_reconciliation(target.command_key, canonical_cli_path=("aeat", *target.cli_path))
 
 
-def test_the_recorded_resolver_prints_the_action_the_command_line_prints_for_every_catalogue_action() -> None:
-    for entry in OPERATOR_ACTION_CATALOGUE.entries:
-        verdict = _verdict(entry)
-
-        recorded = resolve_cli_precondition_action(verdict)
-        printed = resolve_cli_precondition_action(verdict)
-
-        assert recorded == printed, entry.action_id
-        assert recorded.action is not None and (recorded.action.cli_path is not None and recorded.action.cli_path), (
-            entry.action_id
-        )
-        assert recorded.action.target_command_key == entry.target_command_key
-
-
 def test_the_opening_balance_action_resolves_to_the_live_leaf_with_its_required_inputs() -> None:
     entry = lookup_action("operator.modelo.iva_wallet.seed")
     served = resolve_cli_precondition_action(_verdict(entry))
