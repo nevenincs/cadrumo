@@ -334,36 +334,6 @@ def project_oss_ioss_invoices_from_repositories(
     )
 
 
-def oss_ioss_candidates_from_repositories(
-    *,
-    period: Period,
-    ports: InvoiceCatalogueReadPorts,
-    operation: PinnedAuthorityOperation,
-) -> tuple[OssIossLedgerCandidate, ...]:
-    """Return only the Modelo 369 candidates for the period.
-
-    The narrow accessor for callers that aggregate but emit no diagnostics.
-    Delegates to :func:`project_oss_ioss_invoices_from_repositories` rather
-    than repeating its selection, so the two cannot attribute a period
-    differently.
-
-    Args:
-        period: Filing period whose date span filters issued invoices.
-        ports: Required application-owned catalogue read capabilities for the
-            composed profile bucket.
-        operation: Existing generation-pinned authority operation.
-
-    Returns:
-        A tuple of :class:`OssIossLedgerCandidate` rows projected from issued
-        invoices devengando in the period.
-    """
-    return project_oss_ioss_invoices_from_repositories(
-        period=period,
-        ports=ports,
-        operation=operation,
-    ).candidates
-
-
 def _projected_rate_diagnostics(
     observations: Sequence[OssIossLedgerObservation],
     *,
@@ -655,6 +625,5 @@ class OssIossLedgerSourceResolver:
 
 __all__ = [
     "OssIossLedgerSourceResolver",
-    "oss_ioss_candidates_from_repositories",
     "project_oss_ioss_invoices_from_repositories",
 ]
