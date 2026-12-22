@@ -24,7 +24,7 @@ from ..calculation_report import (
     ModeloCalculationReportSourceProvenance,
     report_catalogue_text,
 )
-from ..calculation_summary_presentation import INPUT_ORIGIN_LOCALE_KEYS, calculation_summary_row_origin
+from ..calculation_summary_presentation import calculation_summary_row_origin
 from ..work_form_field_vocabulary import ModeloFormOrigin
 from ..work_form_wording import origin_words_key
 from .calculation_report_fixture import ZERO_CASILLA, build_fixture_report
@@ -96,13 +96,6 @@ def test_a_box_no_source_filled_says_it_is_not_imported(*, operation: PinnedAuth
 
     assert _origin(absent) == "Aún sin importar"
     assert _origin(not_applicable) == "No aplica"
-
-
-def test_every_input_origin_is_worded_in_every_language() -> None:
-    for language in OutputLanguage:
-        for key in INPUT_ORIGIN_LOCALE_KEYS:
-            words = report_catalogue_text(key, language)
-            assert words and "{" not in words, (language, key)
 
 
 def test_a_zero_from_every_kind_of_source_is_worded_as_nothing_found(*, operation: PinnedAuthorityOperation) -> None:

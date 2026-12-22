@@ -65,7 +65,7 @@ def calculate_as_filer_enters(
         row_attestations=bundle.row_attestations,
         m210_official_tipo_renta_code=bundle.m210_official_tipo_renta_code,
         m210_gross_income_source_mode=bundle.m210_gross_income_source_mode,
-        binding_values=bundle.optional_binding_values(),
+        binding_values=bundle.binding_values or None,
         enum_binding_values=bundle.optional_enum_binding_values(),
         borrador_snapshot_id=bundle.borrador_snapshot_id,
         relation_values=bundle.optional_relation_values(),

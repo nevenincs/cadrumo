@@ -292,10 +292,6 @@ class WorkCalculateInputBundle:
             row_attestations=row_attestations,
         )
 
-    def optional_binding_values(self) -> Mapping[BindingId, Decimal] | None:
-        """Return decimal binding values using the calculation-service optional contract."""
-        return self.binding_values or None
-
     def optional_enum_binding_values(self) -> Mapping[BindingId, str] | None:
         """Return enum binding values using the calculation-service optional contract."""
         return self.enum_binding_values or None

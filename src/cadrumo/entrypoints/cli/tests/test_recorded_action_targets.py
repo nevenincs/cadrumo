@@ -40,7 +40,6 @@ from ....application.operator_surface.action_targets import (
     ACTION_TARGETS,
     ActionTarget,
     recorded_action_target_reconciliation,
-    resolve_recorded_precondition_action,
 )
 from ....application.operator_surface.manifest import ReconciledOperatorLeaf
 from ....application.user_profile.tests.persona_profile_facts import persona_facts_beneath
@@ -151,7 +150,7 @@ def test_the_recorded_resolver_prints_the_action_the_command_line_prints_for_eve
     for entry in OPERATOR_ACTION_CATALOGUE.entries:
         verdict = _verdict(entry)
 
-        recorded = resolve_recorded_precondition_action(verdict)
+        recorded = resolve_cli_precondition_action(verdict)
         printed = resolve_cli_precondition_action(verdict)
 
         assert recorded == printed, entry.action_id
@@ -163,7 +162,7 @@ def test_the_recorded_resolver_prints_the_action_the_command_line_prints_for_eve
 
 def test_the_opening_balance_action_resolves_to_the_live_leaf_with_its_required_inputs() -> None:
     entry = lookup_action("operator.modelo.iva_wallet.seed")
-    served = resolve_recorded_precondition_action(_verdict(entry))
+    served = resolve_cli_precondition_action(_verdict(entry))
     (leaf,) = operator_surface_target_reconciliation(entry.target_command_key).leaves
 
     assert served.action is not None
@@ -203,7 +202,7 @@ def test_each_real_opening_balance_refusal_records_an_action_that_resolves_to_th
     carry_period = Period.from_year_and_code(envelope.horizon, "1T")
 
     for reason_code in sorted(IVA_WALLET_OPENING_BALANCE_SCENARIOS):
-        served = resolve_recorded_precondition_action(
+        served = resolve_cli_precondition_action(
             _refused_wallet_verdict(reason_code, carry_period, operation=operation)
         )
         (leaf,) = operator_surface_target_reconciliation("modelo.iva_wallet.seed").leaves
@@ -241,7 +240,7 @@ def test_each_real_override_refusal_records_an_action_prefilled_with_the_period_
                 local_amount=local_amount,
                 authority=operation,
             )
-        served = resolve_recorded_precondition_action(refused.value.precondition_failure.verdict)
+        served = resolve_cli_precondition_action(refused.value.precondition_failure.verdict)
         (leaf,) = operator_surface_target_reconciliation("modelo.iva_wallet.override").leaves
 
         assert served.action is not None, reason_code
@@ -277,7 +276,7 @@ def test_a_carry_from_a_calculated_return_records_the_override_prefilled_at_veri
                     local_amount=Decimal("0"),
                     authority=operation,
                 )
-            served = resolve_recorded_precondition_action(refused.value.precondition_failure.verdict)
+            served = resolve_cli_precondition_action(refused.value.precondition_failure.verdict)
 
             assert served.action is not None, reason_code
             assert served.action.action_id == "operator.modelo.iva_wallet.override", reason_code
@@ -343,7 +342,7 @@ def test_an_unclassified_m349_invoice_note_opens_the_live_invoice_update_with_th
     verdict = note_record_verdict(diagnostic.reason, diagnostic.fact)
     assert verdict is not None
 
-    served = resolve_recorded_precondition_action(verdict)
+    served = resolve_cli_precondition_action(verdict)
     (leaf,) = operator_surface_target_reconciliation("ledger.invoice.update").leaves
 
     assert served.action is not None
@@ -373,7 +372,7 @@ def test_a_ledger_hold_naming_a_movement_opens_its_reclassification_with_the_mov
         names_movement=True,
     )
 
-    served = resolve_recorded_precondition_action(held.verdict)
+    served = resolve_cli_precondition_action(held.verdict)
     (leaf,) = operator_surface_target_reconciliation("ledger.classify").leaves
 
     assert served.action is not None
@@ -403,7 +402,7 @@ def test_a_ledger_hold_over_the_whole_period_rechecks_that_period(
         names_movement=False,
     )
 
-    served = resolve_recorded_precondition_action(held.verdict)
+    served = resolve_cli_precondition_action(held.verdict)
     (leaf,) = operator_surface_target_reconciliation("ledger.preflight").leaves
 
     assert served.action is not None
@@ -440,7 +439,7 @@ def test_a_real_missing_profile_facts_refusal_records_an_action_that_resolves_to
     verdict = refused.value.terminal_precondition_verdict
     assert verdict is not None
 
-    served = resolve_recorded_precondition_action(verdict)
+    served = resolve_cli_precondition_action(verdict)
 
     assert served.action is not None, "the refusal names no action"
     assert served.action.action_id == "operator.profile.edit"

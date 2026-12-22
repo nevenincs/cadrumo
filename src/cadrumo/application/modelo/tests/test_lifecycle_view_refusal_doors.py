@@ -6,7 +6,8 @@ import pytest
 
 from ....core.operator_action_enums import ActionArgumentStatus
 from ...operator_actions.catalogue import lookup_action
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..lifecycle_view_refusal_doors import verification_reports_verdict
 from ..refusal_door_verdicts import VERIFICATION_REPORT_LIST_ACTION_ID
 
@@ -19,7 +20,7 @@ def test_the_verification_reports_door_binds_the_revision_from_the_evidence_its_
     """The catalogue reads the revision from condition evidence, so the verdict states that evidence."""
     verdict = verification_reports_verdict("approved_verification_report", _REVISION_ID)
 
-    door = resolve_recorded_precondition_action(verdict)
+    door = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
 
     assert door.action is not None
     assert door.action.action_id == VERIFICATION_REPORT_LIST_ACTION_ID

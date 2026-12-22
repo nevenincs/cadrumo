@@ -15,9 +15,8 @@ the serialized action carries the executable together with its path.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from cadrumo_client.contracts.command_program import CommandProgram
 
@@ -33,17 +32,11 @@ from .manifest import (
     SurfaceExposureInventoryRow,
     reconcile_operator_surface_inventory,
 )
-from .precondition_action import resolve_precondition_action
-
-if TYPE_CHECKING:
-    from ...core.json_contract import ResolvedActionReference, ResolvedPreconditionAction
-    from ..operator_actions.models import PreconditionVerdict
 
 __all__ = [
     "ACTION_TARGETS",
     "ActionTarget",
     "recorded_action_target_reconciliation",
-    "resolve_recorded_precondition_action",
 ]
 
 _PROVENANCE: Final = "recorded action target"
@@ -463,43 +456,4 @@ def recorded_action_target_reconciliation(
         surface_exposures=(
             SurfaceExposureInventoryRow(subject_leaf_key=command_key, exposed=True, provenance=_PROVENANCE),
         ),
-    )
-
-
-def resolve_recorded_precondition_action(
-    verdict: PreconditionVerdict,
-    /,
-    *,
-    canonical_cli_path: Callable[[str], tuple[str, ...] | None] | None = None,
-) -> ResolvedPreconditionAction:
-    """Resolve a verdict's recovery action against the recorded action targets.
-
-    A caller that owns a live command graph may supply its full canonical path
-    for each action. A caller without that graph uses the recorded owner and
-    path suffix, so cross-program remedies retain their actual executable.
-    """
-    resolved_paths: dict[str, tuple[str, ...]] = {}
-
-    def reconcile(command_key: str, /) -> OperatorSurfaceReconciliation:
-        path = None if canonical_cli_path is None else canonical_cli_path(command_key)
-        target = next((item for item in ACTION_TARGETS if item.command_key == command_key), None)
-        if target is None:
-            raise LookupError(f"unknown command schema identity: {command_key}")
-        resolved_paths[command_key] = (target.program.executable_name, *target.cli_path) if path is None else path
-        return recorded_action_target_reconciliation(command_key, canonical_cli_path=path)
-
-    def with_path(action: ResolvedActionReference) -> ResolvedActionReference:
-        action_path = resolved_paths.get(action.target_command_key)
-        return action if action_path is None else action.model_copy(update={"cli_path": action_path})
-
-    resolved = resolve_precondition_action(verdict, target_reconciliation=reconcile)
-    if resolved.action is None:
-        return resolved
-    return resolved.model_copy(
-        update={
-            "action": with_path(resolved.action),
-            "alternative_actions": tuple(
-                item.model_copy(update={"action": with_path(item.action)}) for item in resolved.alternative_actions
-            ),
-        }
     )

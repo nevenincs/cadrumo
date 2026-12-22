@@ -24,7 +24,8 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...operations.error_detail import build_operation_error_detail
 from ...operator_actions.models import PreconditionVerdict
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..preconditions import ATTEST_PRIOR_VALUE_ACTION_ID
 from ..printed_boxes import snapshot_printed_boxes
 from ..work_missing_input import ModeloWorkMissingInputError, input_required, override_admitted
@@ -120,7 +121,7 @@ def test_an_unstated_carry_serves_the_statement_only_when_no_earlier_return_is_h
         assert verdict["action"]["action_id"] == "operator.modelo.work.override"
         recorded = refusal.terminal_precondition_verdict
         assert isinstance(recorded, PreconditionVerdict)
-        resolved = resolve_recorded_precondition_action(recorded)
+        resolved = resolve_precondition_action(recorded, target_reconciliation=recorded_action_target_reconciliation)
         if not attestable:
             assert resolved.alternative_actions == ()
             continue

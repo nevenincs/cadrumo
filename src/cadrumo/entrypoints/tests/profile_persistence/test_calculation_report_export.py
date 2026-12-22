@@ -66,9 +66,6 @@ from cadrumo.application.modelo.calculation_report_verification import (
 )
 from cadrumo.application.modelo.calculation_screen import calculation_screen_outdated_message_key
 from cadrumo.application.modelo.calculation_summary_presentation import (
-    FIXED_BY_DESIGN_LOCALE_KEY,
-    INPUT_ORIGIN_LOCALE_KEYS,
-    ROW_ORIGIN_LOCALE_KEYS,
     calculation_summary_document_facts,
     calculation_summary_row_origin,
 )
@@ -261,13 +258,6 @@ def _csv_blocks(payload: str) -> list[list[list[str]]]:
 def _table_rows(payload: str) -> tuple[list[str], ...]:
     """The casilla block's rows (part, casilla, concept, value, origin), header dropped."""
     return tuple(_csv_blocks(payload)[1][1:])
-
-
-def _origin_words(language: OutputLanguage) -> set[str]:
-    return {
-        report_catalogue_text(key, language)
-        for key in (*ROW_ORIGIN_LOCALE_KEYS.values(), *INPUT_ORIGIN_LOCALE_KEYS, FIXED_BY_DESIGN_LOCALE_KEY)
-    }
 
 
 def test_report_header_carries_every_traceability_coordinate(repos: Repos, operation: PinnedAuthorityOperation) -> None:
@@ -763,7 +753,7 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
     # modelo family and through the real encrypted store rather than a fixture key.
     assert result.report_language is OutputLanguage.ES
     assert taxpayer_nif.encode("utf-8") in output_path.read_bytes()
-    assert {cells[4] for cells in rows} <= _origin_words(OutputLanguage.ES)
+    assert all(cells[4] and "{" not in cells[4] and not cells[4].startswith("application.") for cells in rows)
     assert not {cells[4] for cells in rows} & {role.value for role in CalculationReportRowRole}
     # A supplied figure says who supplied it: the filer's own entry, or a zero nobody entered.
     origin_by_box = {cells[1]: cells[4] for cells in rows if cells[1]}

@@ -12,7 +12,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from ....application.operator_surface.action_targets import resolve_recorded_precondition_action
+from ....application.operator_surface.action_targets import recorded_action_target_reconciliation
+from ....application.operator_surface.precondition_action import resolve_precondition_action
 from ....core.operator_action_enums import (
     ActionArgumentSource,
     ActionArgumentStatus,
@@ -101,7 +102,9 @@ def test_the_export_door_resolves_to_the_live_export_command(operation: PinnedAu
     _, step = _abort(obligation, today=obligation.opens_on - timedelta(days=1), operation=operation)
     assert step.precondition_verdict is not None
 
-    resolved = resolve_recorded_precondition_action(step.precondition_verdict)
+    resolved = resolve_precondition_action(
+        step.precondition_verdict, target_reconciliation=recorded_action_target_reconciliation
+    )
 
     assert resolved.action is not None
     assert resolved.action.action_id == "operator.modelo.export"

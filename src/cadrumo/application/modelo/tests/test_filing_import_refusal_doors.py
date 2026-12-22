@@ -28,7 +28,8 @@ from ....tests.aeat_literal_fixtures import justificante_cotejo_url
 from ...cli_exception_preconditions import nested_terminal_precondition_verdict
 from ...operator_actions.catalogue import lookup_action
 from ...operator_actions.models import PreconditionVerdict
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from .. import registry_helpers
 from ..action_errors import ExternalModeloImportError, ModeloLocalObservationError
 from ..external_import_actions import (
@@ -119,7 +120,7 @@ def _assert_import_door(error: BaseException, *, resolved: set[str], missing: se
     assert set(verdict.missing_argument_names) == missing
     # The door resolves against the catalogue as every frontend resolves it: each
     # bound argument carries the source its catalogue entry declares.
-    door = resolve_recorded_precondition_action(verdict)
+    door = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
     assert door.action is not None
     assert door.action.action_id == _IMPORT_ACTION
     declared = {item.argument_name: item.source for item in lookup_action(_IMPORT_ACTION).argument_specifications}

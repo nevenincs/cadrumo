@@ -30,7 +30,8 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.errors import ModeloExportError
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...operations.error_detail import build_operation_error_detail
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..action_errors import (
     ModeloChargeAccountMissingError,
     ModeloExportPeriodUnmappableError,
@@ -136,7 +137,7 @@ def test_a_missing_account_is_a_refusal_whose_door_is_adding_an_account(
     assert evidence.values["account_role"] == role
     assert detail.context_mapping()["account_role"] == role
 
-    resolved = resolve_recorded_precondition_action(verdict)
+    resolved = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
     assert resolved.action is not None
     assert resolved.action.cli_path is not None
     assert resolved.action.cli_path[-4:] == ("app", "ledger", "account", "add")

@@ -21,7 +21,8 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.modelos.calculation_revision_sources import DISAGREEMENT_REASONS
 from ...operations.error_detail import build_operation_error_detail
 from ...operations.next_step import OperationCalculateWorkStepV1, OperationOpenWorkStepV1
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..calculation_note_gate import ModeloCalculationBlockedError, require_work_unit_calculation_unblocked
 from ..calculation_notes import GATE_REFUSED_REASONS
 from ..preconditions import build_modelo_precondition_failure_for_scenario
@@ -73,7 +74,7 @@ def test_a_stale_screen_names_calculating_the_declaration_again(
     assert error.terminal_precondition_verdict is not None
     assert error.terminal_precondition_verdict.failed_condition_id == f"{_LEAVES[action]}.calculation_notes.clear"
 
-    resolved = resolve_recorded_precondition_action(verdict)
+    resolved = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
     assert resolved.action is not None and resolved.action.cli_path is not None
     assert resolved.action.cli_path[-3:] == ("modelo", "work", "calculate")
     assert not resolved.missing_argument_names

@@ -26,7 +26,8 @@ from ...calculations.cross_period_models import (
     CrossPeriodDependencyRequirement,
 )
 from ...operator_actions.catalogue import lookup_action
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..precondition_action_bindings import AlternativeActionArguments
 from ..preconditions import (
     ATTEST_PRIOR_VALUE_ACTION_ID,
@@ -217,7 +218,9 @@ def _attestable_failure(leaf: str, blocker: CrossPeriodCleanStateBlocker) -> Mod
 def test_the_attestable_refusal_resolves_both_doors_against_their_command_leaves(
     leaf: str, blocker: CrossPeriodCleanStateBlocker, primary_target: str
 ) -> None:
-    resolved = resolve_recorded_precondition_action(_attestable_failure(leaf, blocker).verdict)
+    resolved = resolve_precondition_action(
+        _attestable_failure(leaf, blocker).verdict, target_reconciliation=recorded_action_target_reconciliation
+    )
 
     assert resolved.action is not None
     assert resolved.action.target_command_key == primary_target

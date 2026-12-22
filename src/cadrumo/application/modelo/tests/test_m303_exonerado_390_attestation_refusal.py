@@ -16,7 +16,8 @@ from ....core.operator_action_enums import ActionArgumentStatus, ActionCondition
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.error_detail import build_operation_error_detail
-from ...operator_surface.action_targets import resolve_recorded_precondition_action
+from ...operator_surface.action_targets import recorded_action_target_reconciliation
+from ...operator_surface.precondition_action import resolve_precondition_action
 from ..action_errors import M303Exonerado390AttestationUnadmissibleError
 from ..m303_exonerado_390_applicability_attestation import m303_exonerado_390_filing_evidence_reference
 from ..m303_exonerado_390_attestation_refusal import (
@@ -92,7 +93,7 @@ def test_a_period_cause_is_served_and_names_its_door(reason: PeriodAttestationRe
             if item.status is ActionArgumentStatus.RESOLVED
         }
         assert resolved_values == {"year": period.filing_year, "period": period.registry_token}
-        resolved = resolve_recorded_precondition_action(verdict)
+        resolved = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
         assert resolved.action is not None and resolved.action.cli_path is not None
         assert resolved.action.cli_path[-3:] == ("modelo", "work", "attest-m303-exonerado-390")
         assert set(resolved.missing_argument_names) == {"observed_at"}

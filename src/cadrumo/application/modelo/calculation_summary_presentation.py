@@ -144,7 +144,7 @@ ROW_ORIGIN_LOCALE_KEYS: Final[Mapping[CalculationReportRowRole, str]] = MappingP
 """How each derived row's role is said in words, as the CSV states how a figure was obtained.
 
 Total over every role but :attr:`CalculationReportRowRole.INPUT`: a supplied
-figure says who supplied it instead, through :data:`INPUT_ORIGIN_LOCALE_KEYS`.
+figure says who supplied it instead.
 """
 
 _ENTERED_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.ENTERED)
@@ -171,19 +171,6 @@ _SOURCED_ZERO_ORIGIN_LOCALE_KEYS: Final[Mapping[SourceFamily, str]] = MappingPro
 )
 """Words for a zero a source holds nothing for, naming the kind of source that was read."""
 _UNSOURCED_ZERO_ORIGIN_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.origin_source_zero.unknown"
-INPUT_ORIGIN_LOCALE_KEYS: Final[tuple[str, ...]] = (
-    _ENTERED_ORIGIN_LOCALE_KEY,
-    _OVERRIDES_ORIGIN_LOCALE_KEY,
-    _IMPORTED_ORIGIN_LOCALE_KEY,
-    _HELD_ZERO_ORIGIN_LOCALE_KEY,
-    _UNENTERED_ORIGIN_LOCALE_KEY,
-    _NOT_IMPORTED_ORIGIN_LOCALE_KEY,
-    _NOT_APPLICABLE_ORIGIN_LOCALE_KEY,
-    *_SOURCED_ORIGIN_LOCALE_KEYS.values(),
-    *_SOURCED_ZERO_ORIGIN_LOCALE_KEYS.values(),
-    _UNSOURCED_ZERO_ORIGIN_LOCALE_KEY,
-)
-"""The words a supplied figure can carry, the ones the declaration's own form shows beside a box."""
 
 
 class CalculationSummaryFact(BaseModel):
@@ -492,7 +479,6 @@ def build_calculation_summary_presentation(
 
 
 __all__ = [
-    "INPUT_ORIGIN_LOCALE_KEYS",
     "REVISION_STATE_LOCALE_KEYS",
     "ROW_ORIGIN_LOCALE_KEYS",
     "VERIFICATION_OUTCOME_LOCALE_KEYS",
