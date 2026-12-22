@@ -735,7 +735,7 @@ def filed_observation_source_metadata(
     return metadata
 
 
-def _filed_observation_identity_key(observation: FiledObservationProtocol) -> tuple[str, int, str, str]:
+def filed_observation_identity_key(observation: FiledObservationProtocol) -> tuple[str, int, str, str]:
     return (
         observation.modelo,
         observation.ejercicio,
@@ -744,17 +744,13 @@ def _filed_observation_identity_key(observation: FiledObservationProtocol) -> tu
     )
 
 
-def _justificante_csvs_for_observation(
+def justificante_csvs_for_observation(
     observation: FiledObservationProtocol,
     justificante_csvs_by_observation: Mapping[tuple[str, int, str, str], tuple[str, ...]] | None,
 ) -> tuple[str, ...]:
     if justificante_csvs_by_observation is None:
         return ()
-    return justificante_csvs_by_observation.get(_filed_observation_identity_key(observation), ())
-
-
-filed_observation_identity_key = _filed_observation_identity_key
-justificante_csvs_for_observation = _justificante_csvs_for_observation
+    return justificante_csvs_by_observation.get(filed_observation_identity_key(observation), ())
 
 
 __all__ = [
