@@ -22,7 +22,6 @@ from ..calculations.registry.governed_fact_boundary import (
     authority_context,
     authority_from_context,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .errors import InvoiceValidationError
@@ -194,15 +193,6 @@ def load_business_premises_lease(
     return lease.validate_governed_facts(selected)
 
 
-def validate_business_premises_lease(
-    lease: BusinessPremisesLease,
-    *,
-    authority: GovernedFactSource,
-) -> BusinessPremisesLease:
-    """Govern-validate one already-constructed :class:`BusinessPremisesLease` against ``authority``."""
-    return validate_governed_model(lease, authority=authority)
-
-
 def _lease_from_inputs(
     *,
     lease_selected: bool,
@@ -300,5 +290,4 @@ __all__ = [
     "normalise_legacy_business_premises_lease",
     "normalise_legacy_business_premises_lease_structural",
     "require_situacion_inmueble",
-    "validate_business_premises_lease",
 ]

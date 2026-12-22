@@ -34,9 +34,7 @@ from ..calculations.registry.authority_artifact import AuthorityComponentCodecEr
 from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.governed_fact_boundary import (
     load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.renta_expense_policy import renta_expense_policy_declarations
@@ -324,15 +322,6 @@ class RentaDeductibilityResult(_RentaStrictFrozenModel):
         return self
 
 
-def validate_renta_deductibility_result(
-    result: RentaDeductibilityResult,
-    *,
-    authority: GovernedFactSource,
-) -> RentaDeductibilityResult:
-    """Validate an existing :class:`RentaDeductibilityResult` against ``authority``."""
-    return validate_governed_model(result, authority=authority)
-
-
 def create_renta_deductibility_result(
     *,
     authority: GovernedFactSource,
@@ -340,26 +329,6 @@ def create_renta_deductibility_result(
 ) -> RentaDeductibilityResult:
     """Construct and govern-validate a :class:`RentaDeductibilityResult`."""
     return load_governed_model(RentaDeductibilityResult, fields, authority=authority)
-
-
-def load_renta_deductibility_result(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> RentaDeductibilityResult:
-    """Decode and govern-validate a :class:`RentaDeductibilityResult` from raw data."""
-    return load_governed_model(RentaDeductibilityResult, data, authority=authority, strict=strict)
-
-
-def load_renta_deductibility_result_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> RentaDeductibilityResult:
-    """Decode and govern-validate a :class:`RentaDeductibilityResult` from JSON."""
-    return load_governed_model_json(RentaDeductibilityResult, payload, authority=authority, strict=strict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -541,15 +510,6 @@ class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
         return self
 
 
-def validate_renta_deductible_expense_observation(
-    observation: RentaDeductibleExpenseObservation,
-    *,
-    authority: GovernedFactSource,
-) -> RentaDeductibleExpenseObservation:
-    """Validate an existing :class:`RentaDeductibleExpenseObservation` against ``authority``."""
-    return validate_governed_model(observation, authority=authority)
-
-
 def create_renta_deductible_expense_observation(
     *,
     authority: GovernedFactSource,
@@ -574,22 +534,6 @@ def load_renta_deductible_expense_observation(
     return load_governed_model(
         RentaDeductibleExpenseObservation,
         data,
-        authority=authority,
-        defaults=renta_observation_defaults,
-        strict=strict,
-    )
-
-
-def load_renta_deductible_expense_observation_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> RentaDeductibleExpenseObservation:
-    """Decode and govern-validate a :class:`RentaDeductibleExpenseObservation` from JSON."""
-    return load_governed_model_json(
-        RentaDeductibleExpenseObservation,
-        payload,
         authority=authority,
         defaults=renta_observation_defaults,
         strict=strict,
@@ -1310,10 +1254,7 @@ __all__ = [
     "create_renta_deductibility_result",
     "create_renta_deductible_expense_observation",
     "evaluate_renta_deductibility",
-    "load_renta_deductibility_result",
-    "load_renta_deductibility_result_json",
     "load_renta_deductible_expense_observation",
-    "load_renta_deductible_expense_observation_json",
     "normalize_spending_category",
     "renta_first_slice_expense_routing",
     "renta_first_slice_regularization_routing",
@@ -1322,6 +1263,4 @@ __all__ = [
     "select_deductibility_profile",
     "split_regularization_refund",
     "statutory_cap_trims",
-    "validate_renta_deductibility_result",
-    "validate_renta_deductible_expense_observation",
 ]

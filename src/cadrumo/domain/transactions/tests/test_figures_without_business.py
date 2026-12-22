@@ -26,7 +26,7 @@ from ..classification_effects import fields_refused_by_classification
 from ..classification_origin import ClassificationOrigin
 from ..enums import BusinessClassification, TransactionDirection
 from ..errors import TransactionFiguresWithoutBusinessError, TransactionValidationError
-from ..m210_income_classification import create_m210_income_classification
+from ..m210_income_classification import load_m210_income_classification
 from ..models import (
     Transaction,
     TransactionCatalogue,
@@ -105,11 +105,13 @@ def _row(
 def _figure(name: str, operation: PinnedAuthorityOperation) -> object:
     """A value each refused field validly takes on a business row."""
     if name == "m210_income_classification":
-        return create_m210_income_classification(
+        return load_m210_income_classification(
+            {
+                "official_tipo_renta_code": "01",
+                "gross_income_amount": Decimal("1000.00"),
+                "applicable_rate": Decimal("0.19"),
+            },
             authority=operation,
-            official_tipo_renta_code="01",
-            gross_income_amount=Decimal("1000.00"),
-            applicable_rate=Decimal("0.19"),
         )
     return {
         "category_id": "material_oficina",

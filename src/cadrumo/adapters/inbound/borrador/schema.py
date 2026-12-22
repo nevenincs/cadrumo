@@ -15,7 +15,6 @@ project a profile into :class:`BorradorExtractionProfile`.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -31,9 +30,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_boundary import (
     load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..pdf.extracted_casilla import ExtractedCasilla
@@ -173,32 +170,3 @@ def create_inbound_borrador_observation(
     payload = dict(fields)
     payload.setdefault("modelo", form_for_role("renta.annual", authority=selected))
     return load_governed_model(InboundBorradorObservation, payload, authority=selected)
-
-
-def load_inbound_borrador_observation(
-    data: Mapping[str, object],
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> InboundBorradorObservation:
-    """Load and validate an :class:`InboundBorradorObservation` mapping against ``authority``."""
-    return load_governed_model(InboundBorradorObservation, data, authority=authority, strict=strict)
-
-
-def load_inbound_borrador_observation_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> InboundBorradorObservation:
-    """Load and validate an :class:`InboundBorradorObservation` JSON payload against ``authority``."""
-    return load_governed_model_json(InboundBorradorObservation, payload, authority=authority, strict=strict)
-
-
-def validate_inbound_borrador_observation(
-    observation: InboundBorradorObservation,
-    *,
-    authority: GovernedFactSource,
-) -> InboundBorradorObservation:
-    """Validate an existing :class:`InboundBorradorObservation` against ``authority``."""
-    return validate_governed_model(observation, authority=authority)

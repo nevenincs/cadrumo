@@ -571,21 +571,6 @@ def decode_user_profile_record(
     return record
 
 
-def decode_user_profile_snapshot(
-    payload: bytes | str | Mapping[str, object],
-    *,
-    context: ProfileDecodeContext,
-) -> UserProfileSnapshot:
-    """Decode an immutable profile snapshot against the operation-pinned schema."""
-    checked = context_for_schema(context)
-    _, decode_context_type = authority_context_types()
-    if not isinstance(checked, decode_context_type):
-        raise TypeError("decoding a profile snapshot requires ProfileDecodeContext")
-    if isinstance(payload, Mapping):
-        return UserProfileSnapshot.model_validate(payload, context=checked)
-    return UserProfileSnapshot.model_validate_json(payload, context=checked)
-
-
 __all__ = [
     "PROFILE_CONTEXT_KEY",
     "PROFILE_FACT_PATH_MAX_LENGTH",
@@ -600,7 +585,6 @@ __all__ = [
     "create_user_profile_record",
     "declared_provenance_sources",
     "decode_user_profile_record",
-    "decode_user_profile_snapshot",
     "new_profile_id",
     "profile_context_extra",
     "restore_profile_fact_value",

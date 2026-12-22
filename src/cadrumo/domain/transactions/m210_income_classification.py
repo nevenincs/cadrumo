@@ -27,7 +27,6 @@ from ..calculations.registry.form_codes import resolve_form_codes
 from ..calculations.registry.governed_fact_boundary import (
     load_governed_model,
     require_explicit_authority,
-    validate_governed_model,
 )
 from .errors import TransactionValidationError
 
@@ -289,15 +288,6 @@ def _m210_governed_defaults(authority: GovernedFactSource) -> dict[str, object]:
     return {"payer_mode": default_m210_payer_mode(authority=authority)}
 
 
-def create_m210_income_classification(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> M210IncomeClassification:
-    """Construct and govern-validate one :class:`M210IncomeClassification` against ``authority``."""
-    return load_m210_income_classification(fields, authority=authority)
-
-
 def load_m210_income_classification(
     data: object,
     *,
@@ -314,22 +304,11 @@ def load_m210_income_classification(
     )
 
 
-def validate_m210_income_classification(
-    classification: M210IncomeClassification,
-    *,
-    authority: GovernedFactSource,
-) -> M210IncomeClassification:
-    """Govern-validate one :class:`M210IncomeClassification` against ``authority``."""
-    return validate_governed_model(classification, authority=authority)
-
-
 __all__ = [
     "M210IncomeClassification",
-    "create_m210_income_classification",
     "default_m210_payer_mode",
     "load_m210_income_classification",
     "m210_payer_modes",
     "required_m210_payer_mode_for_code",
     "resolve_m210_payer_mode",
-    "validate_m210_income_classification",
 ]

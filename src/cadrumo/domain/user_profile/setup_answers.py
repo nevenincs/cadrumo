@@ -43,9 +43,7 @@ from ..calculations.registry.governed_fact_boundary import (
     authority_from_context,
     fill_governed_defaults,
     load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
@@ -325,7 +323,7 @@ class SetupAnswers(BaseModel):
 
     # ── residence ────────────────────────────────────────────────────────
     # Structural parsing stays scope-free with an empty sentinel; explicit
-    # boundaries (create_setup_answers / load_setup_answers / validate_setup_answers)
+    # boundaries (create_setup_answers and the governed-model loaders)
     # resolve the governed default via setup_answers_defaults(authority).
     tax_residence_ccaa: CCAA | Literal[""] = ""
     tax_residence_jurisdiction_scope: str = ""
@@ -969,50 +967,11 @@ def setup_answers_defaults(authority: GovernedFactSource) -> dict[str, object]:
     return {"tax_residence_ccaa": default_ccaa(authority=selected)}
 
 
-def validate_setup_answers(answers: SetupAnswers, *, authority: GovernedFactSource) -> SetupAnswers:
-    """Validate and normalize ``answers`` against an explicit ``authority``."""
-    return validate_governed_model(answers, authority=authority, recursive=False)
-
-
 def create_setup_answers(*, authority: GovernedFactSource, **fields: object) -> SetupAnswers:
     """Construct :class:`SetupAnswers`, fill governed defaults, and validate against ``authority``."""
     selected = require_explicit_authority(authority, subject="create_setup_answers")
     merged = fill_governed_defaults(fields, authority=selected, defaults=setup_answers_defaults)
     return load_governed_model(SetupAnswers, merged, authority=selected, recursive=False)
-
-
-def load_setup_answers(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> SetupAnswers:
-    """Load :class:`SetupAnswers` from a mapping/object and validate against ``authority``."""
-    return load_governed_model(
-        SetupAnswers,
-        data,
-        authority=authority,
-        defaults=setup_answers_defaults,
-        strict=strict,
-        recursive=False,
-    )
-
-
-def load_setup_answers_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> SetupAnswers:
-    """Load :class:`SetupAnswers` from JSON text/bytes and validate against ``authority``."""
-    return load_governed_model_json(
-        SetupAnswers,
-        payload,
-        authority=authority,
-        defaults=setup_answers_defaults,
-        strict=strict,
-        recursive=False,
-    )
 
 
 __all__ = [
@@ -1022,8 +981,5 @@ __all__ = [
     "WHOLE_EJERCICIO_PROFILE_PATHS",
     "SetupAnswers",
     "create_setup_answers",
-    "load_setup_answers",
-    "load_setup_answers_json",
     "setup_answers_defaults",
-    "validate_setup_answers",
 ]

@@ -1793,22 +1793,6 @@ def validate_invoice_line(
     return line.validate_governed_facts(selected, memo=memo)
 
 
-def create_invoice(
-    *,
-    authority: GovernedFactSource,
-    memo: GovernedValidationMemo | None = None,
-    write_admission: bool = False,
-    **fields: object,
-) -> Invoice:
-    """Construct and govern-validate one :class:`Invoice` against ``authority``."""
-    return load_invoice(
-        fields,
-        authority=authority,
-        memo=memo,
-        write_admission=write_admission,
-    )
-
-
 def load_invoice(
     data: object,
     *,

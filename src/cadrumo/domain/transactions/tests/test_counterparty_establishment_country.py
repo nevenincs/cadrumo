@@ -38,7 +38,7 @@ from ...calculations.registry.eu_member_state_catalogue import require_eu_member
 from ...iva.establishment import StatedCountryCodeStatus, stated_country_code_status, territorial_scope_for_country
 from ...iva.schema import IvaTerritorialScope
 from ..enums import TransactionDirection
-from ..models import Transaction, create_transaction, load_transaction, load_transaction_json
+from ..models import Transaction, load_transaction, load_transaction_json
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
@@ -59,30 +59,32 @@ def _transaction(
     booked: date = date(2026, 4, 10),
     authority: PinnedAuthorityOperation,
 ) -> Transaction:
-    return create_transaction(
-        authority=authority,
-        raw=RawTransaction(
-            provider_transaction_id="row-1",
-            booked_date=booked,
-            value_date=booked,
-            amount=Decimal("100.00"),
-            currency="EUR",
-            counterparty="Acme Inc",
-            description="Consultancy",
-            provenance=RawProvenance(
-                source_path=Path(__file__),
-                source_sha256="a" * 64,
-                source_row_index=1,
-                source_format=SourceFormat.CSV,
-                ingested_at=datetime(2026, 4, 14, 9, 0, tzinfo=UTC),
-                provider_name="CSV provider",
+    return load_transaction(
+        {
+            "raw": RawTransaction(
+                provider_transaction_id="row-1",
+                booked_date=booked,
+                value_date=booked,
+                amount=Decimal("100.00"),
+                currency="EUR",
+                counterparty="Acme Inc",
+                description="Consultancy",
+                provenance=RawProvenance(
+                    source_path=Path(__file__),
+                    source_sha256="a" * 64,
+                    source_row_index=1,
+                    source_format=SourceFormat.CSV,
+                    ingested_at=datetime(2026, 4, 14, 9, 0, tzinfo=UTC),
+                    provider_name="CSV provider",
+                ),
+                raw_fields={},
             ),
-            raw_fields={},
-        ),
-        direction=TransactionDirection.INCOMING,
-        source_jurisdiction=None,
-        group_label=None,
-        counterparty_country=counterparty_country,
+            "direction": TransactionDirection.INCOMING,
+            "source_jurisdiction": None,
+            "group_label": None,
+            "counterparty_country": counterparty_country,
+        },
+        authority=authority,
     )
 
 

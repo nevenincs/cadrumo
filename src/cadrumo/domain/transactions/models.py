@@ -1413,15 +1413,6 @@ def _fill_governed_defaults_for_mapping(data: object, *, authority: GovernedFact
     return payload
 
 
-def create_transaction(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> Transaction:
-    """Construct and govern-validate one :class:`Transaction` against ``authority``."""
-    return load_transaction(fields, authority=authority)
-
-
 def load_transaction(
     data: object,
     *,
@@ -1463,15 +1454,6 @@ def validate_transaction(
     """Govern-validate one :class:`Transaction` against ``authority``."""
     selected = require_explicit_authority(authority, subject="validate_transaction")
     return validate_governed_model(transaction, authority=selected)
-
-
-def create_transaction_catalogue(
-    *,
-    authority: GovernedFactSource,
-    transactions: object = (),
-) -> TransactionCatalogue:
-    """Construct and govern-validate one :class:`TransactionCatalogue` against ``authority``."""
-    return load_transaction_catalogue(transactions, authority=authority)
 
 
 def load_transaction_catalogue(

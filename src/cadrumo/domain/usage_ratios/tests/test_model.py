@@ -18,6 +18,7 @@ from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 
+from ...calculations.registry.governed_fact_boundary import load_governed_model_json
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ...categories.proportionality import ProportionalityKind
@@ -29,9 +30,7 @@ from ..model import (
     UsageRatioReference,
     create_usage_ratio_profile,
     eligible_usage_ratio_categories,
-    load_usage_ratio_profile_json,
     resolve_user_ratio,
-    validate_usage_ratio_profile,
     validate_usage_ratio_reference,
 )
 
@@ -42,7 +41,7 @@ def test_empty_profile_round_trips_json(operation: PinnedAuthorityOperation) -> 
     """An empty profile survives JSON round-trip unchanged under explicit authority."""
     with outside_governed_fact_validation():
         profile = create_usage_ratio_profile(authority=operation)
-        reloaded = load_usage_ratio_profile_json(profile.model_dump_json(), authority=operation)
+        reloaded = load_governed_model_json(UsageRatioProfile, profile.model_dump_json(), authority=operation)
     assert reloaded == profile
     assert reloaded.ratios == {}
 
@@ -54,7 +53,7 @@ def test_single_ratio_round_trips(operation: PinnedAuthorityOperation) -> None:
             authority=operation,
             ratios={SpendingCategory.from_registry("suministros_home_office_luz"): Decimal("0.21")},
         )
-        reloaded = load_usage_ratio_profile_json(profile.model_dump_json(), authority=operation)
+        reloaded = load_governed_model_json(UsageRatioProfile, profile.model_dump_json(), authority=operation)
     assert reloaded == profile
     assert reloaded.ratios[SpendingCategory.from_registry("suministros_home_office_luz")] == Decimal("0.21")
 
@@ -84,7 +83,7 @@ def test_invalid_ratio_values_rejected(
 def test_unknown_category_key_rejected_from_json(operation: PinnedAuthorityOperation) -> None:
     """JSON payloads naming a non-enum category fail governed validation."""
     with outside_governed_fact_validation(), pytest.raises(RegistryValidationError, match=r"is not declared"):
-        load_usage_ratio_profile_json('{"ratios": {"telefonia_turbo": "0.5"}}', authority=operation)
+        load_governed_model_json(UsageRatioProfile, '{"ratios": {"telefonia_turbo": "0.5"}}', authority=operation)
 
 
 def test_ineligible_category_rejected(operation: PinnedAuthorityOperation) -> None:
@@ -129,17 +128,6 @@ def test_with_ratio_returns_new_profile(operation: PinnedAuthorityOperation) -> 
     assert original.ratios == {}
     assert updated.ratios == {SpendingCategory.from_registry("suministros_home_office_luz"): Decimal("0.21")}
     assert updated is not original
-
-
-def test_validate_usage_ratio_profile_is_idempotent(operation: PinnedAuthorityOperation) -> None:
-    """Explicit validation returns the validated profile and works outside ambient scope."""
-    with outside_governed_fact_validation():
-        created = create_usage_ratio_profile(
-            authority=operation,
-            ratios={SpendingCategory.from_registry("suministros_home_office_luz"): Decimal("0.21")},
-        )
-        validated = validate_usage_ratio_profile(created, authority=operation)
-    assert validated is created
 
 
 def test_without_ratio_is_noop_on_unset(operation: PinnedAuthorityOperation) -> None:

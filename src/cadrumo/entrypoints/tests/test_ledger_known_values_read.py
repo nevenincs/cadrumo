@@ -63,7 +63,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
     OpeningHistoryStatus,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from ...domain.transactions.m210_income_classification import create_m210_income_classification
+from ...domain.transactions.m210_income_classification import load_m210_income_classification
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..invoice_inspection_composition import build_invoice_inspection_read_ports
@@ -406,13 +406,15 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The nonresident payer and asset read from the classification; references read from the revisions."""
-    classification = create_m210_income_classification(
+    classification = load_m210_income_classification(
+        {
+            "official_tipo_renta_code": "01",
+            "gross_income_amount": Decimal("100"),
+            "applicable_rate": Decimal("0.19"),
+            "payer_id": "PAGADOR-7",
+            "asset_or_right_id": "BIEN-3",
+        },
         authority=authority_operation,
-        official_tipo_renta_code="01",
-        gross_income_amount=Decimal("100"),
-        applicable_rate=Decimal("0.19"),
-        payer_id="PAGADOR-7",
-        asset_or_right_id="BIEN-3",
     )
     _save_movements(
         (

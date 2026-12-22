@@ -13,7 +13,7 @@ from decimal import Decimal
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import PaymentStatus, resolve_iva_rate_slot
-from cadrumo.domain.invoices.models import Invoice, InvoiceLine, create_invoice, derive_invoice_id
+from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id, load_invoice
 from cadrumo.domain.iva.schema import IvaCategory
 
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -60,30 +60,32 @@ def intra_community_invoice(
         currency="EUR",
         grand_total=base_total,
     )
-    return create_invoice(
-        authority=authority,
-        invoice_id=invoice_id,
-        bucket_id=bucket_id,
-        kind=InvoiceKind.ISSUED,
-        invoice_number=invoice_number,
-        issued_at=issued_at,
-        counterparty_name="EU Customer GmbH",
-        counterparty_tax_id=counterparty_tax_id,
-        counterparty_country=counterparty_country,
-        base_total=base_total,
-        iva_total=Decimal("0"),
-        grand_total=base_total,
-        currency="EUR",
-        lines=(
-            InvoiceLine(
-                description="Intra-community supply",
-                quantity=Decimal("1"),
-                unit_price=base_total,
-                subtotal=base_total,
-                iva_rate=resolve_iva_rate_slot(Decimal("0"), date.today(), authority=authority),
-                iva_amount=Decimal("0"),
+    return load_invoice(
+        {
+            "invoice_id": invoice_id,
+            "bucket_id": bucket_id,
+            "kind": InvoiceKind.ISSUED,
+            "invoice_number": invoice_number,
+            "issued_at": issued_at,
+            "counterparty_name": "EU Customer GmbH",
+            "counterparty_tax_id": counterparty_tax_id,
+            "counterparty_country": counterparty_country,
+            "base_total": base_total,
+            "iva_total": Decimal("0"),
+            "grand_total": base_total,
+            "currency": "EUR",
+            "lines": (
+                InvoiceLine(
+                    description="Intra-community supply",
+                    quantity=Decimal("1"),
+                    unit_price=base_total,
+                    subtotal=base_total,
+                    iva_rate=resolve_iva_rate_slot(Decimal("0"), date.today(), authority=authority),
+                    iva_amount=Decimal("0"),
+                ),
             ),
-        ),
-        payment_status=PaymentStatus.PENDING,
-        iva_category=IvaCategory("intra_community_supply"),
+            "payment_status": PaymentStatus.PENDING,
+            "iva_category": IvaCategory("intra_community_supply"),
+        },
+        authority=authority,
     )

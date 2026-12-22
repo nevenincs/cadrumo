@@ -32,7 +32,7 @@ from pydantic import ValidationError
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..enums import TransactionDirection
-from ..models import Transaction, create_transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -46,31 +46,33 @@ def operation() -> Iterator[GovernedFactSource]:
 
 
 def _transaction(*, iva_rate: Decimal | None, authority: GovernedFactSource) -> Transaction:
-    return create_transaction(
-        authority=authority,
-        raw=RawTransaction(
-            provider_transaction_id="row-1",
-            booked_date=date(2026, 4, 10),
-            value_date=date(2026, 4, 10),
-            amount=Decimal("121.00"),
-            currency="EUR",
-            counterparty="Acme SL",
-            description="Consultancy",
-            provenance=RawProvenance(
-                source_path=Path(__file__),
-                source_sha256="a" * 64,
-                source_row_index=1,
-                source_format=SourceFormat.CSV,
-                ingested_at=datetime(2026, 4, 14, 9, 0, tzinfo=UTC),
-                provider_name="CSV provider",
+    return load_transaction(
+        {
+            "raw": RawTransaction(
+                provider_transaction_id="row-1",
+                booked_date=date(2026, 4, 10),
+                value_date=date(2026, 4, 10),
+                amount=Decimal("121.00"),
+                currency="EUR",
+                counterparty="Acme SL",
+                description="Consultancy",
+                provenance=RawProvenance(
+                    source_path=Path(__file__),
+                    source_sha256="a" * 64,
+                    source_row_index=1,
+                    source_format=SourceFormat.CSV,
+                    ingested_at=datetime(2026, 4, 14, 9, 0, tzinfo=UTC),
+                    provider_name="CSV provider",
+                ),
+                raw_fields={},
             ),
-            raw_fields={},
-        ),
-        direction=TransactionDirection.OUTGOING,
-        source_jurisdiction=None,
-        group_label=None,
-        taxable_base=Decimal("100.00"),
-        iva_rate=iva_rate,
+            "direction": TransactionDirection.OUTGOING,
+            "source_jurisdiction": None,
+            "group_label": None,
+            "taxable_base": Decimal("100.00"),
+            "iva_rate": iva_rate,
+        },
+        authority=authority,
     )
 
 

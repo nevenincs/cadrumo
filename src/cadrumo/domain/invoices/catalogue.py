@@ -401,22 +401,6 @@ def _validate_stored_invoice(
     return invoice
 
 
-def create_invoice_catalogue(
-    *,
-    authority: GovernedFactSource,
-    invoices: object = (),
-    memo: GovernedValidationMemo | None = None,
-    write_admission: bool = False,
-) -> InvoiceCatalogue:
-    """Construct and govern-validate one :class:`InvoiceCatalogue` against ``authority``."""
-    return load_invoice_catalogue(
-        invoices,
-        authority=authority,
-        memo=memo,
-        write_admission=write_admission,
-    )
-
-
 def load_invoice_catalogue(
     data: object,
     *,

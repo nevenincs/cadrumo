@@ -34,7 +34,7 @@ from ....core.resources.bundled_data import bundled_path
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind
 from ..enums import PaymentStatus
-from ..models import Invoice, InvoiceLine, create_invoice
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -81,7 +81,10 @@ def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
         "payment_status": PaymentStatus.PAID,
     }
     payload.update(overrides)
-    return create_invoice(authority=authority, **payload)
+    return load_invoice(
+        payload,
+        authority=authority,
+    )
 
 
 def test_an_invoice_can_state_both_parties_domicilio(operation: GovernedFactSource) -> None:

@@ -44,7 +44,7 @@ from ...calculations.registry.tests.authored_editions import filing_year_envelop
 from ...iva.schema import InvoiceKind, IvaCategory
 from ..enums import InvoiceClass, PaymentStatus
 from ..errors import InvoiceValidationError
-from ..models import Invoice, InvoiceLine, create_invoice
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -101,7 +101,10 @@ def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
         "iva_category": IvaCategory("intra_community_supply"),
     }
     payload.update(overrides)
-    return create_invoice(authority=authority, **payload)
+    return load_invoice(
+        payload,
+        authority=authority,
+    )
 
 
 def test_a_simplificada_entrega_intracomunitaria_is_refused_regardless_of_tax_id(

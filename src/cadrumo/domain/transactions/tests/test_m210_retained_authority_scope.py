@@ -18,7 +18,7 @@ from ...calculations.registry.governed_fact_scope import (
 from ...calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ..errors import TransactionValidationError
 from ..m210_income_classification import (
-    create_m210_income_classification,
+    load_m210_income_classification,
     resolve_m210_payer_mode,
 )
 
@@ -48,11 +48,13 @@ def test_m210_model_and_payer_mode_resolution_reuse_the_leased_published_generat
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _unexpected_bundle)
 
     payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=authority_operation)
-    classification = create_m210_income_classification(
+    classification = load_m210_income_classification(
+        {
+            "official_tipo_renta_code": "01",
+            "gross_income_amount": Decimal("1000.00"),
+            "applicable_rate": Decimal("0.19"),
+        },
         authority=authority_operation,
-        official_tipo_renta_code="01",
-        gross_income_amount=Decimal("1000.00"),
-        applicable_rate=Decimal("0.19"),
     )
 
     assert classification.official_tipo_renta_code == "01"
@@ -72,10 +74,12 @@ def test_m210_model_and_payer_mode_resolution_refuse_candidate_scope_without_bun
     with pytest.raises(TransactionValidationError):
         resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=candidate)
     with pytest.raises((ValidationError, TransactionValidationError), match="published generation-pinned authority"):
-        create_m210_income_classification(
+        load_m210_income_classification(
+            {
+                "official_tipo_renta_code": "01",
+                "gross_income_amount": Decimal("1000.00"),
+                "applicable_rate": Decimal("0.19"),
+                "payer_mode": payer_mode,
+            },
             authority=candidate,
-            official_tipo_renta_code="01",
-            gross_income_amount=Decimal("1000.00"),
-            applicable_rate=Decimal("0.19"),
-            payer_mode=payer_mode,
         )

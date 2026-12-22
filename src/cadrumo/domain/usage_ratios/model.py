@@ -32,10 +32,7 @@ from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.governed_fact_boundary import (
     cache_for_authority,
     create_governed_model,
-    load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
@@ -56,11 +53,8 @@ __all__ = [
     "UsageRatioReference",
     "create_usage_ratio_profile",
     "eligible_usage_ratio_categories",
-    "load_usage_ratio_profile",
-    "load_usage_ratio_profile_json",
     "resolve_user_ratio",
     "validate_usage_ratio_bound",
-    "validate_usage_ratio_profile",
     "validate_usage_ratio_reference",
 ]
 
@@ -244,15 +238,6 @@ class UsageRatioProfile(BaseModel):
         return self.model_copy(update={"ratios": MappingProxyType(new_ratios)})
 
 
-def validate_usage_ratio_profile(
-    profile: UsageRatioProfile,
-    *,
-    authority: GovernedFactSource,
-) -> UsageRatioProfile:
-    """Validate an existing :class:`UsageRatioProfile` against ``authority``."""
-    return validate_governed_model(profile, authority=authority)
-
-
 def create_usage_ratio_profile(
     *,
     authority: GovernedFactSource,
@@ -262,26 +247,6 @@ def create_usage_ratio_profile(
     if ratios is None:
         return create_governed_model(UsageRatioProfile, authority=authority)
     return create_governed_model(UsageRatioProfile, authority=authority, ratios=ratios)
-
-
-def load_usage_ratio_profile(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> UsageRatioProfile:
-    """Decode and govern-validate a :class:`UsageRatioProfile` from raw data."""
-    return load_governed_model(UsageRatioProfile, data, authority=authority, strict=strict)
-
-
-def load_usage_ratio_profile_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> UsageRatioProfile:
-    """Decode and govern-validate a :class:`UsageRatioProfile` from JSON."""
-    return load_governed_model_json(UsageRatioProfile, payload, authority=authority, strict=strict)
 
 
 def resolve_user_ratio(profile: UsageRatioProfile, category: SpendingCategory) -> Decimal | None:

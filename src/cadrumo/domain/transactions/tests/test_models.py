@@ -30,7 +30,6 @@ from ..import_fingerprints import (
 from ..lineage_models import ClassificationHistoryEntry, DecisionProvenance
 from ..models import (
     Transaction,
-    create_transaction,
     derive_transaction_id,
     load_transaction,
     load_transaction_json,
@@ -152,27 +151,31 @@ def test_direction_enum_round_trips_through_json(operation: GovernedFactSource) 
 def test_business_pct_is_only_allowed_for_mixed_transactions(operation: GovernedFactSource) -> None:
     """business_pct must be constrained to MIXED transactions in the 0..1 range."""
     with pytest.raises(ValidationError):
-        create_transaction(
+        load_transaction(
+            {
+                "transaction_id": "x" * 64,
+                "raw": _sample_raw(),
+                "direction": TransactionDirection.OUTGOING,
+                "group_label": None,
+                "source_jurisdiction": "ES",
+                "business_classification": BusinessClassification.BUSINESS,
+                "business_pct": Decimal("0.2"),
+            },
             authority=operation,
-            transaction_id="x" * 64,
-            raw=_sample_raw(),
-            direction=TransactionDirection.OUTGOING,
-            group_label=None,
-            source_jurisdiction="ES",
-            business_classification=BusinessClassification.BUSINESS,
-            business_pct=Decimal("0.2"),
         )
 
     with pytest.raises(ValidationError):
-        create_transaction(
+        load_transaction(
+            {
+                "transaction_id": "x" * 64,
+                "raw": _sample_raw(),
+                "direction": TransactionDirection.OUTGOING,
+                "group_label": None,
+                "source_jurisdiction": "ES",
+                "business_classification": BusinessClassification.MIXED,
+                "business_pct": Decimal("1.2"),
+            },
             authority=operation,
-            transaction_id="x" * 64,
-            raw=_sample_raw(),
-            direction=TransactionDirection.OUTGOING,
-            group_label=None,
-            source_jurisdiction="ES",
-            business_classification=BusinessClassification.MIXED,
-            business_pct=Decimal("1.2"),
         )
 
     mixed = load_transaction(
