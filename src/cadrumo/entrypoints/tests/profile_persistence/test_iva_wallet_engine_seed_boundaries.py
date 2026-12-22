@@ -21,7 +21,7 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from cadrumo.application.modelo.iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     bundled_indexed_authority,
@@ -63,7 +63,7 @@ def test_no_seed_no_override_303_calculate_blocks_missing_in_scope_prior_history
             snapshot, operation=operation
         )
         with (
-            pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+            pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
             calculation_ports_for_test(
                 bucket_id=BUCKET_ID,
                 work_unit_repository=work_repo,
@@ -122,7 +122,7 @@ def test_in_scope_period_rejects_supplied_first_period_zero_decision(
 
             for supplied_decision in (None, report.decision):
                 with (
-                    pytest.raises(ModeloIvaWalletReconciliationBlocked),
+                    pytest.raises(ModeloIvaWalletReconciliationBlockedError),
                     calculation_ports_for_test(
                         bucket_id=BUCKET_ID,
                         work_unit_repository=work_repo,
@@ -203,7 +203,7 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
             )
 
             with (
-                pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+                pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
                 calculation_ports_for_test(
                     bucket_id=BUCKET_ID,
                     work_unit_repository=work_repo,
@@ -234,7 +234,7 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
                 IvaWalletDecisionRepository(operation=operation).load_decision(taxpayer_nif, period(TARGET_YEAR, "1T"))
                 == first_decision
             )
-            with pytest.raises(ModeloIvaWalletReconciliationBlocked):
+            with pytest.raises(ModeloIvaWalletReconciliationBlockedError):
                 require_persisted_iva_compensation_decision_matches_revision(
                     work_unit,
                     first_revision,
@@ -332,7 +332,7 @@ def test_explicit_nonzero_binding_conflicts_with_prior_zero_seed(
         )
 
         with (
-            pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+            pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
             calculation_ports_for_test(
                 bucket_id=BUCKET_ID,
                 work_unit_repository=work_repo,

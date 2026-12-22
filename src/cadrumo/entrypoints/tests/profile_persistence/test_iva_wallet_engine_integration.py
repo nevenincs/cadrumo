@@ -27,7 +27,7 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from cadrumo.application.modelo.iva_wallet_gate import resolve_iva_compensation_decision_for_calculation
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.application.modelo.verification_finding_contracts import DECLARED_OPENING_BALANCE_CARRIED_KEY
 from cadrumo.application.modelo.work_form_findings import ModeloFormIssue
@@ -194,7 +194,7 @@ def test_no_seed_303_calculate_with_prior_filed_history_stays_safely_blocked(
             snapshot, operation=operation
         )
         with (
-            pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+            pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
             calculation_ports_for_test(
                 bucket_id=work_unit.bucket_id,
                 work_unit_repository=work_repo,
@@ -267,7 +267,7 @@ def test_missing_wallet_filed_history_decision_blocks_real_modelo_303_engine(
         )
         with (
             pytest.raises(
-                ModeloIvaWalletReconciliationBlocked,
+                ModeloIvaWalletReconciliationBlockedError,
                 match="filed_history_requires_override",
             ) as exc_info,
             calculation_ports_for_test(

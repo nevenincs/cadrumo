@@ -57,7 +57,7 @@ from ...workflow.errors import WorkflowInputMismatchError
 from ..action_errors import ModeloAggregationBindingError
 from ..calculation_source_guards import reject_caller_overrides_of_source_bindings
 from ..iva_wallet_binding import apply_iva_compensation_decision_binding
-from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from ..revision_replay_inputs import informational_casilla_replay_inputs
 from ..verification_gate_findings import iva_wallet_error_verification_finding
 from ..verification_predicates import evaluate_verification_predicates
@@ -473,7 +473,7 @@ def test_iva_wallet_blocked_exception_carries_translated_message_key(
         divergence="filed_history_only",
         reason_identity="filed_history_requires_override",
     )
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised:
         apply_iva_compensation_decision_binding(
             "303",
             _FILING_YEAR,
@@ -524,7 +524,7 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
     decision = _blocked_wallet_decision(divergence=divergence, reason_identity=reason_identity)
     backend: dict[BindingId, Decimal] = {}
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -551,7 +551,7 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
 
 def test_iva_wallet_unsupported_decision_type_is_localised() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(

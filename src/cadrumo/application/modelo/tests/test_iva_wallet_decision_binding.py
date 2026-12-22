@@ -20,7 +20,7 @@ from ....domain.iva_compensation.reconciliation import (
     IvaCompensationReconciliationDecision,
 )
 from ..iva_wallet_binding import apply_iva_compensation_decision_binding
-from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 
 pytestmark = [pytest.mark.usefixtures("authority_operation"), pytest.mark.unit, pytest.mark.hex_application]
 
@@ -39,7 +39,7 @@ _M303_REPERCUTIDO_GENERAL_CUOTA_BINDING: BindingId = "modelo-303-iva-repercutido
 
 def test_wallet_missing_taxpayer_is_an_application_owned_no_action_outcome() -> None:
     """A wallet decision without taxpayer identity carries no CLI recovery prose."""
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised:
         _apply(taxpayer_nif=None, decision=_decision())
 
     verdict = raised.value.terminal_precondition_verdict
@@ -115,7 +115,7 @@ def _apply(
         )
 
 
-def _assert_missing_wallet_decision_error(exc: ModeloIvaWalletReconciliationBlocked) -> None:
+def _assert_missing_wallet_decision_error(exc: ModeloIvaWalletReconciliationBlockedError) -> None:
     if exc.translated_message is None:
         assert "requires a persisted IVA wallet" in str(exc)
         return
@@ -135,7 +135,7 @@ def test_non_blocking_iva_wallet_decision_supplies_modelo_303_binding() -> None:
 
 def test_blocked_iva_wallet_decision_refuses_modelo_303_automatic_calculation() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -162,7 +162,7 @@ def test_blocked_iva_wallet_decision_refuses_modelo_303_automatic_calculation() 
 
 
 def test_blocked_wallet_refusal_precedes_caller_binding_conflict() -> None:
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
         _apply(
             caller_binding_values={_M303_PRIOR_COMPENSATION_BINDING: Decimal("800")},
             decision=_decision(blocked=True, amount=None),
@@ -178,7 +178,7 @@ def test_target_mismatch_refusal_precedes_missing_taxpayer_identity() -> None:
         update={"target_period": Period.from_year_and_code(_YEAR, "1T")},
     )
 
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
         _apply(taxpayer_nif=None, decision=wrong_period)
 
     assert exc_info.value.translated_message == "application.modelo.errors.iva_wallet_target_mismatch"
@@ -186,7 +186,7 @@ def test_target_mismatch_refusal_precedes_missing_taxpayer_identity() -> None:
 
 def test_caller_binding_conflict_with_wallet_decision_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -208,7 +208,7 @@ def test_caller_binding_conflict_with_wallet_decision_is_refused() -> None:
 
 def test_modelo_303_prior_compensation_binding_without_wallet_decision_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -239,7 +239,7 @@ def test_modelo_303_without_prior_compensation_binding_can_calculate_without_wal
 
 def test_modelo_303_prior_compensation_casilla_without_wallet_decision_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -261,7 +261,7 @@ def test_modelo_303_prior_compensation_casilla_without_wallet_decision_is_refuse
 
 def test_modelo_303_backend_prior_compensation_casilla_without_wallet_decision_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -283,7 +283,7 @@ def test_modelo_303_backend_prior_compensation_casilla_without_wallet_decision_i
 
 def test_modelo_303_wallet_decision_for_other_taxpayer_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -305,7 +305,7 @@ def test_modelo_303_wallet_decision_for_other_taxpayer_is_refused() -> None:
 
 def test_modelo_303_prior_compensation_casilla_conflict_with_wallet_decision_is_refused() -> None:
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -326,7 +326,7 @@ def test_modelo_303_prior_compensation_casilla_conflict_with_wallet_decision_is_
 
 
 def test_backend_prior_compensation_casilla_conflict_with_wallet_decision_is_refused() -> None:
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
         _apply(
             backend_casilla_inputs={_M303_PRIOR_COMPENSATION_CASILLA: Decimal("800")},
             decision=_decision(),

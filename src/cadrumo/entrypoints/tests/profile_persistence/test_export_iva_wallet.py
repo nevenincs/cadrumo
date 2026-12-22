@@ -35,7 +35,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.filing_actions import file_modelo_revision
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.core.config import Settings
 from cadrumo.core.period import Period
@@ -84,7 +84,9 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_blocked(
     IvaWalletDecisionRepository(operation=operation).save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
 
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked, match="stale_wallet_local_recurrence_requires_override"),
+        pytest.raises(
+            ModeloIvaWalletReconciliationBlockedError, match="stale_wallet_local_recurrence_requires_override"
+        ),
         bundled_indexed_authority().operation() as operation,
     ):
         export_modelo_revision(
@@ -122,7 +124,7 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_filed_histo
     )
 
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked, match="filed_history_requires_override"),
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError, match="filed_history_requires_override"),
         bundled_indexed_authority().operation() as operation,
     ):
         export_modelo_revision(
@@ -167,7 +169,7 @@ def test_export_modelo_303_uses_injected_wallet_decision_repository(
     try:
         with (
             pytest.raises(
-                ModeloIvaWalletReconciliationBlocked, match="stale_wallet_local_recurrence_requires_override"
+                ModeloIvaWalletReconciliationBlockedError, match="stale_wallet_local_recurrence_requires_override"
             ),
             bundled_indexed_authority().operation() as operation,
         ):
@@ -316,7 +318,7 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
 
     try:
         with (
-            pytest.raises(ModeloIvaWalletReconciliationBlocked, match="stale_wallet_no_local_recurrence"),
+            pytest.raises(ModeloIvaWalletReconciliationBlockedError, match="stale_wallet_no_local_recurrence"),
             bundled_indexed_authority().operation() as operation,
         ):
             file_modelo_revision(

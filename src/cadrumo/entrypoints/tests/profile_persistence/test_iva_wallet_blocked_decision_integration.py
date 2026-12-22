@@ -29,7 +29,7 @@ from cadrumo.application.calculations.tests.filing_evidence import general_m303_
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
@@ -172,7 +172,7 @@ def _assert_blocked_wallet_decision_refuses_real_modelo_303_calculation(
     # `decision.divergence` assertion each caller makes; this asserts the
     # refusal the operator actually receives.
     expected_reason_key = _BLOCKED_REASON_KEY_BY_DIVERGENCE[expected_divergence]
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as blocked:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as blocked:
         seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
         _calculate_modelo_revision(
             work_unit.work_unit_id,
@@ -270,7 +270,7 @@ def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(
                 operation=operation,
             )
 
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
             seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)
             _calculate_modelo_revision(
                 work_unit.work_unit_id,
@@ -376,7 +376,7 @@ def test_persisted_blocked_wallet_decision_is_replayed_by_modelo_303_calculation
             )
 
         with pytest.raises(
-            ModeloIvaWalletReconciliationBlocked,
+            ModeloIvaWalletReconciliationBlockedError,
             match="application\\.iva_wallet\\.decision_reason\\.wallet_local_recurrence_divergence",
         ):
             seed_m303_period_cuotas(work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=operation)

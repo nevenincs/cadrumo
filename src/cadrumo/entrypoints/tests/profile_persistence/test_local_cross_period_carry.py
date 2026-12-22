@@ -77,7 +77,7 @@ from ....application.modelo.calculation_note_gate import (
 from ....application.modelo.calculation_source_mesh_actions import resolve_bucket_source_mesh
 from ....application.modelo.credit_resolution import credit_resolution_for_finding, find_finding
 from ....application.modelo.credit_resolution_repository import store_credit_resolution
-from ....application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from ....application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -839,7 +839,7 @@ def test_existing_activity_m303_1t_missing_prior_filing_blocks_wallet_zero(
     )
 
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked),
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError),
         calculation_ports_for_test(
             bucket_id=_BUCKET_ID,
             work_unit_repository=wu_repo,
@@ -979,7 +979,7 @@ def test_unreadable_prior_303_observation_cannot_prove_a_first_period_zero(
     )
 
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as blocked,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as blocked,
         calculation_ports_for_test(
             bucket_id=_BUCKET_ID,
             work_unit_repository=wu_repo,

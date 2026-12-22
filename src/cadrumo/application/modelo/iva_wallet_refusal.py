@@ -100,9 +100,6 @@ class ModeloIvaWalletReconciliationBlockedError(OperationNextStepErrorMixin, Mod
         return failure
 
 
-ModeloIvaWalletReconciliationBlocked = ModeloIvaWalletReconciliationBlockedError
-
-
 class ModeloIvaWalletAuthorityUnavailableError(ModeloIvaWalletReconciliationBlockedError):
     """Raised when the registry the wallet gate reads cannot be read for the work unit.
 

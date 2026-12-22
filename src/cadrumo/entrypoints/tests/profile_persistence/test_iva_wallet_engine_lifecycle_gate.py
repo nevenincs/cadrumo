@@ -26,7 +26,7 @@ from cadrumo.application.modelo.iva_wallet_gate import (
     require_persisted_iva_compensation_decision_matches_revision,
     resolve_iva_compensation_decision_for_calculation,
 )
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.lifecycle_clock_gate import ModeloLifecycleClockPrecedesError
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.application.operations.next_step import OperationOpenIvaWalletOpeningBalanceStepV1
@@ -186,7 +186,7 @@ def test_modelo_303_lifecycle_gate_requires_persisted_wallet_authority(
             compensation_amount=Decimal("1200.00"), operation=operation
         )
 
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
             _require_persisted_iva_compensation_decision_matches_revision(work_unit, revision)
 
         assert exc_info.value.translated_message == "application.modelo.errors.iva_wallet_not_seeded"
@@ -221,7 +221,7 @@ def test_modelo_303_lifecycle_gate_rejects_wallet_authority_amount_drift(
             compensation_amount=Decimal("1200.00"), operation=operation
         )
 
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info:
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info:
             _require_persisted_iva_compensation_decision_matches_revision(work_unit, revision)
         assert exc_info.value.translated_message == "application.modelo.errors.iva_wallet_amount_mismatch"
         assert exc_info.value.context is not None
@@ -323,7 +323,7 @@ def test_persisted_wallet_ages_before_lifecycle_use(
                 profile_values={"identity.tax_id": TAXPAYER_NIF},
             )
             assert isinstance(refreshed, IvaCompensationReconciliationDecision) and refreshed.blocked
-            with pytest.raises(ModeloIvaWalletReconciliationBlocked):
+            with pytest.raises(ModeloIvaWalletReconciliationBlockedError):
                 _require_persisted_iva_compensation_decision_matches_revision(work_unit, revision)
             decision = IvaWalletDecisionRepository(operation=operation).load_decision(TAXPAYER_NIF, work_unit.period)
             assert decision is not None and decision.stale_wallet and decision.blocked

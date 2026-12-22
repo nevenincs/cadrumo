@@ -25,7 +25,7 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from cadrumo.application.modelo.filing_actions import file_modelo_revision
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import Settings
@@ -522,7 +522,7 @@ def test_local_filed_303_compensation_updates_wallet_balance_but_next_period_sti
         snapshot_2t = snapshot_303()
         work_unit_2t = create_modelo_303_work_unit(snapshot_2t, work_unit_repository=work_repo, operation=operation)
         with (
-            pytest.raises(ModeloIvaWalletReconciliationBlocked) as exc_info,
+            pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
             calculation_ports_for_test(
                 bucket_id=BUCKET_ID,
                 work_unit_repository=work_repo,

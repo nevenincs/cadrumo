@@ -34,7 +34,7 @@ from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from cadrumo.application.modelo.iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.iva_wallet_seed import (
     ModeloIvaWalletOverrideSealedError,
     record_iva_compensation_override_for_bucket,
@@ -261,7 +261,7 @@ def test_a_negative_last_quarter_refuses_because_a_refund_is_allowed(
         _store_profile(filing_year, activity_start=date(filing_year, 10, 1))
         quarters = _Quarters(operation=operation)
         quarters.calculate(filing_year, "4T", repercutido=Decimal("210.00"), soportado=_SOPORTADO, operation=operation)
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked, match="local_calculation_refund_undecided"):
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError, match="local_calculation_refund_undecided"):
             quarters.calculate(
                 filing_year + 1, "1T", repercutido=Decimal("840.00"), soportado=_SOPORTADO, operation=operation
             )
@@ -302,7 +302,7 @@ def test_checking_a_quarter_carried_from_a_calculation_refuses_with_the_iva_bala
         revision_4t = quarters.calculate(
             filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation
         )
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked, match="local_calculation_only") as refused:
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError, match="local_calculation_only") as refused:
             require_persisted_iva_compensation_decision_matches_revision(
                 quarters.work_unit(filing_year, "4T"),
                 revision_4t,
@@ -418,7 +418,7 @@ def test_checking_a_quarter_after_a_calculated_zero_names_the_cause_and_both_way
         revision_2t = quarters.calculate(
             filing_year, "2T", repercutido=_SECOND_QUARTER_REPERCUTIDO, soportado=_SOPORTADO, operation=operation
         )
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked) as refused:
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as refused:
             _check_carry(quarters.work_unit(filing_year, "2T"), revision_2t, operation)
         finding = iva_wallet_error_verification_finding(
             refused.value, work_unit=quarters.work_unit(filing_year, "2T"), operation=operation
@@ -545,20 +545,20 @@ def _record_balance(filing_year: int, quarter: str, amount: Decimal, operation: 
     )
 
 
-def _bound(refused: ModeloIvaWalletReconciliationBlocked) -> dict[str, object]:
+def _bound(refused: ModeloIvaWalletReconciliationBlockedError) -> dict[str, object]:
     verdict = refused.precondition_failure.verdict
     return {item.argument_name: item.value for item in verdict.argument_bindings if item.value is not None}
 
 
 def _refusal(quarters: _Quarters, filing_year: int, quarter: str, operation: PinnedAuthorityOperation):
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as refused:
+    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as refused:
         quarters.calculate(
             filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
         )
     return refused.value
 
 
-def _words(refused: ModeloIvaWalletReconciliationBlocked) -> str:
+def _words(refused: ModeloIvaWalletReconciliationBlockedError) -> str:
     detail = build_operation_error_detail(refused)
     assert detail is not None
     assert detail.refusal_words is not None

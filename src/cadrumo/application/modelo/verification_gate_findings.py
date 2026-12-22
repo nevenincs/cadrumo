@@ -92,7 +92,7 @@ from .incn_periodo_anterior_finding import incn_periodo_anterior_disagreement_fi
 from .invoice_drift_gate import invoice_drift_findings
 from .iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
 from .iva_wallet_prior_period import prior_compensation_source_period
-from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from .ledger_drift_gate import (
     ledger_drift_findings,
     renta_inmueble_drift_finding,
@@ -981,7 +981,7 @@ def collect_verification_gate_findings(
             persist_refresh=persist_wallet_refresh,
             profile_values=record_to_path_values(work_profile.record),
         )
-    except ModeloIvaWalletReconciliationBlocked as exc:
+    except ModeloIvaWalletReconciliationBlockedError as exc:
         finding = iva_wallet_error_verification_finding(exc, work_unit=work_unit, operation=operation)
         findings.append(finding)
         failures_by_finding_id[id(finding)] = exc.precondition_failure
@@ -1068,7 +1068,7 @@ def collect_verification_gate_findings(
 
 
 def iva_wallet_error_verification_finding(
-    error: ModeloIvaWalletReconciliationBlocked,
+    error: ModeloIvaWalletReconciliationBlockedError,
     *,
     work_unit: WorkUnit,
     operation: PinnedAuthorityOperation,

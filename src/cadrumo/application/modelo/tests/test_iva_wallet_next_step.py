@@ -27,7 +27,7 @@ from ....domain.calculations.registry.tests.published_authority import (
 from ...operations.error_detail import build_operation_error_detail
 from ...operations.next_step import OperationOpenIvaWalletOpeningBalanceStepV1, error_next_step
 from ..iva_wallet_binding import apply_iva_compensation_decision_binding
-from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from ..iva_wallet_refusal_profiles import (
     IVA_WALLET_DECLARED_CARRY_SCENARIOS,
     IVA_WALLET_EARLIER_CALCULATION_SCENARIOS,
@@ -60,12 +60,14 @@ def _supported_filing_years() -> tuple[int, ...]:
     return years
 
 
-def _refuse_unseeded_carry(filing_year: int, period_code: str = _PERIOD_CODE) -> ModeloIvaWalletReconciliationBlocked:
+def _refuse_unseeded_carry(
+    filing_year: int, period_code: str = _PERIOD_CODE
+) -> ModeloIvaWalletReconciliationBlockedError:
     """Ask Modelo 303 to carry a prior compensation with no recorded wallet authority."""
     period = Period.from_year_and_code(filing_year, period_code)
     backend: dict[BindingId, Decimal] = {}
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -151,7 +153,7 @@ def test_a_refusal_the_opening_balance_would_not_settle_names_no_door() -> None:
     """A wallet decision of an unsupported type is not put right by declaring a balance."""
     filing_year = _supported_filing_years()[-1]
     with (
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(

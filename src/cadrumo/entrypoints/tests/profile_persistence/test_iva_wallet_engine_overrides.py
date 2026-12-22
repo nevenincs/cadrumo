@@ -23,7 +23,7 @@ from cadrumo.application.calculations.observations_repository import Calculation
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
-from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.iva_wallet_seed import (
     ModeloIvaWalletOverrideFreshWalletError,
     ModeloIvaWalletOverrideSealedError,
@@ -218,7 +218,7 @@ def test_recorded_override_unblocks_carry_and_reduces_final_result(tmp_path: Pat
 
         # NEGATIVE CONTROL: no override recorded and no wallet/local recurrence
         # exists for the in-scope prior period, so calculation fails closed.
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked):
+        with pytest.raises(ModeloIvaWalletReconciliationBlockedError):
             _calculate()
 
         decision = record_iva_compensation_override_for_bucket(

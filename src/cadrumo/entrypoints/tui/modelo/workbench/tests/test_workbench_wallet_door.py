@@ -25,7 +25,7 @@ from ......application.modelo.iva_wallet_balance_operation import ModeloIvaWalle
 from ......application.modelo.iva_wallet_binding import apply_iva_compensation_decision_binding
 from ......application.modelo.iva_wallet_override_operation import ModeloIvaWalletOverrideProjection
 from ......application.modelo.iva_wallet_refusal import (
-    ModeloIvaWalletReconciliationBlocked,
+    ModeloIvaWalletReconciliationBlockedError,
     iva_wallet_door,
     raise_iva_wallet_precondition,
 )
@@ -91,7 +91,7 @@ def _not_seeded() -> ServedRefusalV1:
     period = Period.from_year_and_code(year, "2T")
     with (
         bundled_indexed_authority().operation(),
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
@@ -117,7 +117,7 @@ def _blocked(reason: str, work_unit_id: str = _WORK_UNIT) -> ServedRefusalV1:
     """A blocked-decision refusal of the calculation, with the Saldo de IVA of ``work_unit_id`` as its door."""
     with (
         bundled_indexed_authority().operation() as operation,
-        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
         iva_wallet_door(work_unit_id),
     ):
         raise_iva_wallet_precondition(
