@@ -223,7 +223,7 @@ def _source_jurisdiction_from_raw_fields(raw_fields: Mapping[str, str]) -> str |
     return None
 
 
-def _apply_fx_conversion(
+def apply_fx_conversion(
     raw: RawTransaction,
     currency_normalizer: CurrencyNormalizationService | None,
 ) -> tuple[Decimal | None, Decimal | None, str | None, str | None]:
@@ -376,7 +376,7 @@ def evaluate_import_rows(
         if not verdict.imports:
             skipped_refs.append(BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction_id))
             continue
-        fx_rate, value_in_eur, rate_source, rate_date = _apply_fx_conversion(raw, currency_normalizer)
+        fx_rate, value_in_eur, rate_source, rate_date = apply_fx_conversion(raw, currency_normalizer)
         stamped_at = occurred_at if occurred_at is not None else raw.provenance.ingested_at
         try:
             transaction = _imported_transaction(
@@ -1178,9 +1178,6 @@ def _import_batch_id(
             },
         ),
     )
-
-
-apply_fx_conversion = _apply_fx_conversion
 
 
 def _require_one_import_context(results: Sequence[LedgerSourceImportResult]) -> LedgerSourceImportResult:
