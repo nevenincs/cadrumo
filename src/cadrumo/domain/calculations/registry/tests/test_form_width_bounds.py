@@ -19,7 +19,6 @@ from ..authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..detail_record_bindings import AtributionMemberObservation
 from ..errors import RegistryValidationError
 from ..form_codes import require_form_fit, require_form_width, resolve_form_codes
-from ..governed_fact_boundary import GovernedFactValidated
 from ..withholding_bindings import WithholdingObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -55,7 +54,6 @@ def _refused_by_width(
 ) -> bool:
     """Return whether the model's governed-fact validation refuses ``value`` for not having the width ``key`` declares."""
     instance = model.model_construct(None, **{field: value}, **others)
-    assert isinstance(instance, GovernedFactValidated)
     try:
         instance.validate_governed_facts(authority)
     except CoreValidationError as exc:

@@ -41,7 +41,6 @@ from ..governed_fact_boundary import (
     fill_governed_defaults,
     load_governed_model,
     load_governed_model_json,
-    require_authority_from_context,
     require_explicit_authority,
     validate_governed_model,
 )
@@ -131,7 +130,9 @@ class _SampleCodedEnum(StrEnum):
 
     @classmethod
     def _serialize_with_context(cls, member: _SampleCodedEnum, info: core_schema.SerializationInfo) -> str:
-        authority = require_authority_from_context(info.context, subject="_SampleCodedEnum")
+        authority = authority_from_context(info.context)
+        if authority is None:
+            raise InternalInvariantError("_SampleCodedEnum requires an explicit GovernedFactSource in Pydantic context")
         mapping = _resolve_mapping(authority, "sample-codes")
         return mapping[member.value]
 
@@ -356,9 +357,6 @@ def test_explicit_authority_context_and_coded_enum_serialization() -> None:
     assert authority_from_context(authority) is authority
     assert authority_from_context(None) is None
     assert authority_from_context({"other": 1}) is None
-
-    with pytest.raises(InternalInvariantError):
-        require_authority_from_context(None, subject="test-ctx")
 
     with outside_governed_fact_validation():
         model = create_governed_model(

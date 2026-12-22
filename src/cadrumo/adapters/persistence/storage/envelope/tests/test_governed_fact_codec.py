@@ -11,14 +11,14 @@ from pydantic import BaseModel, GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
 from ......core.classification.policies import SensitivityClass
-from ......core.errors.hierarchy import CoreValidationError
+from ......core.errors.hierarchy import CoreValidationError, InternalInvariantError
 from ......core.models import STRICT_FROZEN_CONFIG
 from ......core.revision_review import RevisionReviewStatus
 from ......domain.calculations.registry.facts.payloads import GovernedFactFamily, MappingFactEntry, MappingFactPayload
 from ......domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ......domain.calculations.registry.facts.schema import GovernedFact, GovernedFactCatalogue
 from ......domain.calculations.registry.facts.variants import FactOwnership, GovernedFactVariant
-from ......domain.calculations.registry.governed_fact_boundary import require_authority_from_context
+from ......domain.calculations.registry.governed_fact_boundary import authority_from_context
 from ......domain.calculations.registry.governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 from ......domain.calculations.registry.schema_base import DateAxis
 from ......domain.calculations.registry.tests.authority_fakes import FIXTURE_SNAPSHOT_GLOBALS
@@ -75,7 +75,9 @@ class _WireCode(StrEnum):
 
     @classmethod
     def _serialize(cls, member: _WireCode, info: core_schema.SerializationInfo) -> str:
-        authority = require_authority_from_context(info.context, subject="_WireCode")
+        authority = authority_from_context(info.context)
+        if authority is None:
+            raise InternalInvariantError("_WireCode requires an explicit GovernedFactSource in Pydantic context")
         mapping = _resolve_mapping(authority, "codec-tokens")
         return mapping[member.value]
 

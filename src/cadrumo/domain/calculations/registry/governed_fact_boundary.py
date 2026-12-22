@@ -9,16 +9,12 @@ or :class:`~cadrumo.domain.calculations.registry.governed_fact_scope.CandidateFa
 
 This module provides the shared base primitives for those boundaries:
 
-- :class:`GovernedFactValidated`: structural protocol for Pydantic models and
-  dataclasses that validate or normalize themselves against an explicit
-  authority.
 - :func:`create_governed_model`, :func:`create_governed_dataclass`,
   :func:`load_governed_model`, :func:`load_governed_model_json`, and
   :func:`validate_governed_model`: explicit entry points that fill governed
   defaults, perform structural parsing, recursively validate nested governed
   models/dataclasses, and run model-level governed-fact checks.
-- :func:`authority_context`, :func:`authority_from_context`,
-  :func:`require_authority_from_context`, and
+- :func:`authority_context`, :func:`authority_from_context`, and
   :func:`dump_governed_model_json`: explicit-authority serialization context
   helpers for coded enums and tokens.
 - :class:`GovernedProjectionCache`, :func:`cache_for_authority`,
@@ -48,14 +44,12 @@ from typing import (
     Final,
     Literal,
     Protocol,
-    Self,
     TypeAliasType,
     TypeIs,
     Union,
     cast,
     get_args,
     get_origin,
-    runtime_checkable,
 )
 from weakref import ReferenceType, ref
 
@@ -116,20 +110,6 @@ type GovernedTokenCoercer[TokenT] = Callable[[object, GovernedFactSource], Token
 """Callable coercing or validating one raw token against an explicit authority."""
 
 type _ValidateMethod = Callable[[object, GovernedFactSource], object]
-
-
-@runtime_checkable
-class GovernedFactValidated(Protocol):
-    """A model or dataclass that validates its governed facts against an explicit authority.
-
-    Implementations return ``self`` when unchanged, or a normalized copy
-    (e.g. via ``model_copy(update=...)`` or ``dataclasses.replace(...)``) when
-    fields were projected or normalized against the authority.
-    """
-
-    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
-        """Validate and optionally normalize governed-fact fields against ``authority``."""
-        ...
 
 
 class _DataclassInstance(Protocol):
@@ -204,7 +184,7 @@ def _holds_no_governed_value(annotation: object, *, depth: int) -> bool:
 def _extract_validate_method(cls: type[object]) -> _ValidateMethod | None:
     method: object = getattr(cls, "validate_governed_facts", None)
     if callable(method):
-        # Cast rationale: classes implementing GovernedFactValidated expose (self, authority) -> Self.
+        # Cast rationale: governed models expose (self, authority) -> Self.
         return cast("_ValidateMethod", method)  # nosemgrep: no-cast-in-domain-application
     return None
 
@@ -303,14 +283,6 @@ def authority_from_context(context: object) -> GovernedFactSource | None:
     if _is_governed_fact_source(context):
         return context
     return None
-
-
-def require_authority_from_context(context: object, *, subject: str) -> GovernedFactSource:
-    """Extract an explicit :class:`GovernedFactSource` from Pydantic context, failing closed if absent."""
-    found = authority_from_context(context)
-    if found is None:
-        raise InternalInvariantError(f"{subject} requires an explicit GovernedFactSource in Pydantic context")
-    return found
 
 
 def fill_governed_defaults(
@@ -486,7 +458,7 @@ def validate_governed_model[ModelT](
 
     When ``recursive`` is true, nested :class:`pydantic.BaseModel` instances,
     dataclasses, and standard containers are validated bottom-up before
-    ``instance``'s own :meth:`GovernedFactValidated.validate_governed_facts`
+    ``instance``'s own ``validate_governed_facts``
     and ``validator`` run.
     """
     selected = require_explicit_authority(authority, subject="validate_governed_model")
@@ -847,7 +819,6 @@ def answer_for_authority_edition[T](
 __all__ = [
     "AUTHORITY_CONTEXT_KEY",
     "GovernedDefaultsProvider",
-    "GovernedFactValidated",
     "GovernedModelValidator",
     "GovernedProjectionCache",
     "GovernedTokenCoercer",
@@ -863,7 +834,6 @@ __all__ = [
     "fill_governed_defaults",
     "load_governed_model",
     "load_governed_model_json",
-    "require_authority_from_context",
     "require_explicit_authority",
     "validate_governed_model",
 ]

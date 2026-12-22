@@ -10,7 +10,6 @@ from pydantic import BaseModel, ValidationError
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.form_codes import resolve_form_codes
-from ....domain.calculations.registry.governed_fact_boundary import GovernedFactValidated
 from ....domain.transactions.m210_income_classification import m210_payer_modes
 from ...ledger.transaction_projection import LedgerM210IncomeProjection
 from ...modelo.edit_apply_row_contracts import Modelo210AgrupacionRentaRowWireV1
@@ -41,7 +40,6 @@ def _companions(model: type[BaseModel], operation: PinnedAuthorityOperation) -> 
 def _refused(model: type[BaseModel], field: str, value: object, *, operation: PinnedAuthorityOperation) -> bool:
     fields: dict[str, object] = {**_companions(model, operation), field: value}
     instance = model.model_construct(None, **fields)
-    assert isinstance(instance, GovernedFactValidated)
     try:
         instance.validate_governed_facts(operation)
     except (CoreValidationError, ValidationError, ValueError):
