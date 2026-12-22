@@ -17,7 +17,8 @@ if TYPE_CHECKING:
     from .schema_surfaces import CalculationCompletenessManifest, CasillaDefinition
 
 
-def _duplicates(values: Iterable[str]) -> set[str]:
+def duplicates(values: Iterable[str]) -> set[str]:
+    """Return the values that occur more than once."""
     seen: set[str] = set()
     dupes: set[str] = set()
     for value in values:
@@ -25,9 +26,6 @@ def _duplicates(values: Iterable[str]) -> set[str]:
             dupes.add(value)
         seen.add(value)
     return dupes
-
-
-duplicates = _duplicates
 
 
 _RECORD_ID_KINDS: tuple[tuple[str, str], ...] = (
@@ -59,7 +57,7 @@ def _emit_per_kind_duplicate_failures(
     ids_by_kind: Mapping[str, list[str]],
 ) -> None:
     for kind, ids in ids_by_kind.items():
-        for duplicate in sorted(_duplicates(ids)):
+        for duplicate in sorted(duplicates(ids)):
             failures.append(f"{prefix}: duplicate {kind} id {duplicate!r}")
 
 
@@ -154,14 +152,14 @@ def manifest_record_design_metadata_failures(
         for casilla in manifest.casillas
         if casilla.segmento is not None or casilla.number not in declared_repeats
     )
-    duplicates = sorted(
+    repeated = sorted(
         (pair for pair, count in metadata_pairs.items() if count > 1), key=lambda pair: (pair[0] or "", pair[1])
     )
-    if not duplicates:
+    if not repeated:
         return ()
     rendered = ", ".join(
         f"{number!r}" if segmento is None else f"{number!r} within segmento {segmento!r}"
-        for segmento, number in duplicates
+        for segmento, number in repeated
     )
     return (
         f"{prefix}: calculation-completeness manifest declares duplicate casilla record-design metadata: {rendered}",
