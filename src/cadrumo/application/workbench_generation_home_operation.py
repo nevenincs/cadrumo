@@ -10,7 +10,6 @@ and returns the same Home state the generation carries.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from datetime import datetime
 from functools import cache
 from typing import Self
 from uuid import UUID
@@ -28,8 +27,6 @@ from ..core.hashing import canonical_json_bytes
 from ..core.models import STRICT_FROZEN_CONFIG
 from ..core.operations import OperationEffect, profile_operation_subject
 from ..core.time.clock import now
-from ..core.time.utc import validate_utc_aware
-from ..core.type_guards import is_object_tuple
 from .operations.access_resolution import (
     OBSERVATION_DISCLOSING_ACTIONS,
     OPERATION_LIFECYCLE_ACTIONS,
@@ -56,7 +53,7 @@ from .overview.home import HomeProjectionV1
 from .user_profile.access_errors import ProfileAccessRefusedError
 from .workbench_generation_contracts import WorkbenchGenerationProjectionResultV1
 from .workbench_generation_identity import WORKBENCH_HOME_OPERATION_DEFINITION_ID
-from .workbench_generation_projection import served_workbench_verdict
+from .workbench_generation_projection import require_utc_instants, served_workbench_verdict
 from .workbench_generation_public_contracts import PublicHomeGenerationStateV1
 
 _PHASE = WORKBENCH_HOME_OPERATION_DEFINITION_ID + ".execute"
@@ -87,18 +84,7 @@ class WorkbenchHomeOperationProjection(BaseModel):
     @pydantic_validation_boundary
     def _require_utc_instants(self) -> Self:
         """Retain the canonical UTC-only boundary after primitive projection."""
-
-        def inspect(value: object) -> None:
-            if isinstance(value, datetime):
-                validate_utc_aware(value)
-            elif isinstance(value, BaseModel):
-                for field_name in type(value).model_fields:
-                    inspect(getattr(value, field_name))
-            elif is_object_tuple(value):
-                for item in value:
-                    inspect(item)
-
-        inspect(self.home)
+        require_utc_instants(self.home)
         return self
 
 

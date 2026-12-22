@@ -69,6 +69,18 @@ from .workbench_generation_public_contracts import (
 )
 
 
+def require_utc_instants(value: object) -> None:
+    """Refuse any instant held by ``value``'s models and tuples that is not timezone-aware UTC."""
+    if isinstance(value, datetime):
+        validate_utc_aware(value)
+    elif isinstance(value, BaseModel):
+        for field_name in type(value).model_fields:
+            require_utc_instants(getattr(value, field_name))
+    elif is_object_tuple(value):
+        for item in value:
+            require_utc_instants(item)
+
+
 class WorkbenchGenerationOperationProjection(BaseModel):
     """Public exact-profile envelope around one complete generation version."""
 
@@ -81,18 +93,7 @@ class WorkbenchGenerationOperationProjection(BaseModel):
     @pydantic_validation_boundary
     def _require_utc_instants(self) -> Self:
         """Retain the canonical UTC-only boundary after primitive projection."""
-
-        def inspect(value: object) -> None:
-            if isinstance(value, datetime):
-                validate_utc_aware(value)
-            elif isinstance(value, BaseModel):
-                for field_name in type(value).model_fields:
-                    inspect(getattr(value, field_name))
-            elif is_object_tuple(value):
-                for item in value:
-                    inspect(item)
-
-        inspect(self.generation)
+        require_utc_instants(self.generation)
         _require_profile_binding(self.profile_id, self.generation)
         return self
 
