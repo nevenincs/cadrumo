@@ -31,9 +31,8 @@ from ....application.modelo.credit_resolution_repository import (
 from ....core.classification.policies import SensitivityClass
 from ....core.filing_year import FilingYear
 from ....domain.modelos.credit_resolution import CreditResolutionIdentity, CreditResolutionRecord
-from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
-from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError, SecureObjectRowIdentityError
+from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError
 from ..storage.secure_object_namespaces import MODELO_CREDIT_RESOLUTION_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
 
@@ -83,21 +82,13 @@ class CreditResolutionRepositoryAdapter(SecureBoundRepository[CreditResolutionRe
     ) -> tuple[tuple[CreditResolutionRecord, str], ...]:
         """Return every resolution of one declaration with its revision, ordered by object key."""
 
-        def scan() -> tuple[tuple[CreditResolutionRecord, str], ...]:
-            rows: list[tuple[str, CreditResolutionRecord, str]] = []
-            for stored, envelope in self._iter_validated_rows():
-                payload = envelope.payload
-                identifier = self.extract_identifier(payload)
-                if secure_object_key_digest(identifier) != stored.object_key:
-                    raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-                fact = payload.disagreement
-                if fact.modelo == modelo and fact.filing_year == filing_year and fact.period == period:
-                    rows.append((identifier, payload, stored.revision_id))
-            return tuple(
-                (payload, revision_id) for _identifier, payload, revision_id in sorted(rows, key=lambda row: row[0])
-            )
+        def names_the_declaration(payload: CreditResolutionRecord) -> bool:
+            fact = payload.disagreement
+            return fact.modelo == modelo and fact.filing_year == filing_year and fact.period == period
 
-        return _translate_storage_failure("credit_resolution_list", scan)
+        return _translate_storage_failure(
+            "credit_resolution_list", lambda: self.list_revisioned_rows(names_the_declaration)
+        )
 
     @override
     def load_revisioned(self, identity: CreditResolutionIdentity) -> tuple[CreditResolutionRecord | None, str]:

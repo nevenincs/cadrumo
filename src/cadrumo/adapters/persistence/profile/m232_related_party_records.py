@@ -55,9 +55,8 @@ from ....domain.modelos.m232_related_party import (
     Modelo232TurnoverStatement,
     Modelo232YearGuard,
 )
-from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
-from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError, SecureObjectRowIdentityError
+from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError
 from ..storage.secure_object_namespaces import MODELO_232_RELATED_PARTY_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
 
@@ -126,19 +125,10 @@ class _M232RowRepository[PayloadT: BaseModel](SecureBoundRepository[PayloadT]):
 
     def list_revisioned(self, ejercicio: int) -> tuple[tuple[PayloadT, str], ...]:
         """Return every row of this kind for ``ejercicio`` beside the revision it was read at, ordered by key."""
-
-        def scan() -> tuple[tuple[PayloadT, str], ...]:
-            rows: list[tuple[str, PayloadT, str]] = []
-            for stored, envelope in self._iter_validated_rows():
-                payload = envelope.payload
-                identifier = self.extract_identifier(payload)
-                if secure_object_key_digest(identifier) != stored.object_key:
-                    raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-                if self._ejercicio_of(payload) == ejercicio:
-                    rows.append((identifier, payload, stored.revision_id))
-            return tuple((payload, revision) for _key, payload, revision in sorted(rows, key=lambda row: row[0]))
-
-        return _translate_storage_failure(f"modelo_232_list_{self.row_kind}", scan)
+        return _translate_storage_failure(
+            f"modelo_232_list_{self.row_kind}",
+            lambda: self.list_revisioned_rows(lambda payload: self._ejercicio_of(payload) == ejercicio),
+        )
 
     def revision_of(self, payload: PayloadT) -> str:
         """Return the revision the stored row of ``payload`` is at."""
