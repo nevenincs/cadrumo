@@ -128,7 +128,7 @@ def derive_withholding_recognition(
     _validate_recipient(evidence)
 
     if evidence.recipient_tax_regime is WithholdingRecipientTaxRegime.IS:
-        return _corporate_urban_rent_recognition(evidence)
+        return _exigibility_or_earlier_payment_recognition(evidence)
 
     if evidence.income_kind in {
         WithholdingIncomeKind.WORK,
@@ -148,7 +148,7 @@ def derive_withholding_recognition(
         )
 
     if evidence.income_kind is WithholdingIncomeKind.ORDINARY_MOVABLE_CAPITAL:
-        return _corporate_urban_rent_recognition(evidence)
+        return _exigibility_or_earlier_payment_recognition(evidence)
 
     if evidence.income_kind is WithholdingIncomeKind.INVESTMENT_FUND:
         if evidence.operation_kind is not WithholdingOperationKind.FORMALIZATION:
@@ -188,11 +188,12 @@ def _validate_recipient(evidence: WithholdingRecognitionEvidence) -> None:
         raise WithholdingRecognitionError("recipient_status_regime_conflict")
 
 
-def _corporate_urban_rent_recognition(evidence: WithholdingRecognitionEvidence) -> WithholdingRecognition:
-    """Recognise urban rent paid to an IS taxpayer when it falls due, or when paid if that is earlier.
+def _exigibility_or_earlier_payment_recognition(evidence: WithholdingRecognitionEvidence) -> WithholdingRecognition:
+    """Recognise the retención when the income falls due, or when it is paid if that is earlier.
 
-    RIS art. 65 places the retención on an IS taxpayer's income at its
-    exigibility or at its earlier payment, unlike the RIRPF paid-or-satisfied
+    Ordinary movable capital income and urban rent paid to an IS taxpayer
+    both follow this rule; for the latter RIS art. 65 places the retención at
+    exigibility or at the earlier payment, unlike the RIRPF paid-or-satisfied
     rule for the same rent paid to a natural person.
     """
     _require_ordinary_operation(evidence)
