@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final
 
 from ...domain.modelos.calculation_revision_sources import (
     CALCULATION_SOURCE_ISSUE_MESSAGE_LIMIT,
     CalculationSourceIssue,
+    CalculationSourceIssueReason,
 )
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
 from .calculation_notes import (
@@ -22,7 +23,7 @@ from .calculation_resolution import (
 )
 
 
-def _durable_invoice_source_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_invoice_source_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     """Keep explicit literal narrowing for absent invoice-source facts."""
     if diagnostic.reason == "source_domain_not_ready":
         return "source_domain_not_ready"
@@ -39,7 +40,7 @@ def _durable_invoice_source_reason(diagnostic: CalculationSourceDiagnostic) -> _
     return _durable_asset_note_reason(diagnostic)
 
 
-def _durable_asset_note_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_asset_note_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     """Keep what the calculation knew about the register with the filed record; none of these withholds anything."""
     if diagnostic.reason == "activity_asset_claim_gap":
         return "activity_asset_claim_gap"
@@ -54,7 +55,7 @@ def _durable_asset_note_reason(diagnostic: CalculationSourceDiagnostic) -> _Dura
     return _durable_register_note_reason(diagnostic)
 
 
-def _durable_register_note_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_register_note_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     if diagnostic.reason == "activity_asset_disposal_finding":
         return "activity_asset_disposal_finding"
     if diagnostic.reason == "register_acquisition_exceeds_ledger":
@@ -70,7 +71,7 @@ def _durable_register_note_reason(diagnostic: CalculationSourceDiagnostic) -> _D
     return _durable_ledger_note_reason(diagnostic)
 
 
-def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     if diagnostic.reason == "ledger_expense_may_be_durable":
         return "ledger_expense_may_be_durable"
     if diagnostic.reason == "withholding_invoice_partly_paid":
@@ -82,7 +83,7 @@ def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> _Dur
     return _durable_household_note_reason(diagnostic)
 
 
-def _durable_household_note_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_household_note_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     """Keep what the household rows leave open with the filed record."""
     if diagnostic.reason == "household_rows_incomplete":
         return "household_rows_incomplete"
@@ -101,7 +102,7 @@ def _durable_household_note_reason(diagnostic: CalculationSourceDiagnostic) -> _
     return None
 
 
-def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     """Narrow a diagnostic reason to the durable subset, or ``None``.
 
     Every durable reason describes a value ABSENT from the filing, or present
@@ -109,9 +110,9 @@ def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _Du
     reading the persisted revision needs; every
     other reason is calculate-time operator feedback that dies with the
     response. Written as explicit comparisons rather than a set membership test
-    so the narrowing is one the type checker can follow — a mismatch between the
-    durable set and the persisted model's own ``Literal`` then fails to compile
-    instead of at the first calculation that raises the new reason.
+    so the narrowing is one the type checker can follow — a reason outside the
+    persisted model's own list then fails to type-check instead of at the first
+    calculation that raises it.
     """
     if diagnostic.reason == "unrouted_observation":
         return "unrouted_observation"
@@ -132,7 +133,7 @@ def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _Du
     return _durable_binding_gate_reason(diagnostic)
 
 
-def _durable_binding_gate_reason(diagnostic: CalculationSourceDiagnostic) -> _DurableSourceIssueReason | None:
+def _durable_binding_gate_reason(diagnostic: CalculationSourceDiagnostic) -> CalculationSourceIssueReason | None:
     """Keep explicit literal narrowing for the binding-keyed durable reasons."""
     if diagnostic.reason == "withholding_detail_absent":
         return "withholding_detail_absent"
@@ -211,55 +212,6 @@ def _unrouted_source_issue(
         fact=diagnostic.fact,
         value_outcome=diagnostic.value_outcome if reason == "advisory_binding_value" else None,
     )
-
-
-#: The reason a persisted :class:`CalculationSourceIssue` may carry.
-_DurableSourceIssueReason = Literal[
-    "unrouted_observation",
-    "unrouted_declarable_quantity",
-    "iva_selected_scope_evidence_failure",
-    "iva_deduction_withheld_without_invoice",
-    "iva_movement_uncategorised",
-    "ledger_movement_incomplete",
-    "iva_deduction_withheld_without_document",
-    "iva_compensation_annual_source_evidence_failure",
-    "withholding_detail_absent",
-    "unresolved_binding",
-    "terminal_origin_mismatch",
-    "unhandled_binding_source",
-    "source_domain_not_ready",
-    "invoice_reverse_charge_cuota_not_derivable",
-    "m349_operation_unclassified",
-    "ledger_amortization_row_unregistered",
-    "activity_asset_foral_territory",
-    "activity_asset_residence_unresolved",
-    "activity_asset_claim_gap",
-    "activity_asset_accrual_unavailable",
-    "activity_asset_activity_undeclared",
-    "activity_asset_agrarian_excluded",
-    "activity_asset_residence_period_unknown",
-    "activity_asset_disposal_finding",
-    "register_acquisition_exceeds_ledger",
-    "register_acquisition_partly_accounted",
-    "register_acquisition_row_missing",
-    "register_owned_capital_acquisition",
-    "inventory_book_claimed_purchase",
-    "ledger_expense_may_be_durable",
-    "household_rows_incomplete",
-    "household_row_fact_unstated",
-    "ascendant_disability_minimum_not_computed",
-    "descendant_minimum_not_computed",
-    "income_family_not_computed",
-    "prior_value_not_applied",
-    "prior_period_unfiled",
-    "withholding_invoice_partly_paid",
-    "withholding_period_attested_empty",
-    "withholding_period_unstated_empty",
-    "advisory_binding_value",
-    "credit_source_disagreement",
-    "credit_cross_check_absent",
-    "credit_resolution_stale",
-]
 
 
 _BINDING_SOURCE_KEYED_REASONS: Final[frozenset[str]] = frozenset(
