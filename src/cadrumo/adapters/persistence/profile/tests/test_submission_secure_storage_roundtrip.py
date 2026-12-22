@@ -71,7 +71,6 @@ def _populated_filing() -> ModeloPresentado:
                 status=SubmissionStatus.FALLIDA,
                 error_code="TLS_HANDSHAKE_TIMEOUT",
                 error_message="connection to sede timed out",
-                browser_trace_path=Path("traces/attempt-1.zip"),
             ),
             SubmissionAttempt(
                 attempt_id=f"{submission_id}.2",
@@ -103,7 +102,6 @@ def test_submitted_filing_survives_encrypted_storage_roundtrip(tmp_path: Path) -
         assert len(loaded.attempts) == 2
         assert loaded.attempts[0].status is SubmissionStatus.FALLIDA
         assert loaded.attempts[0].error_code == "TLS_HANDSHAKE_TIMEOUT"
-        assert loaded.attempts[0].browser_trace_path == Path("traces/attempt-1.zip")
         assert loaded.attempts[1].status is SubmissionStatus.ACEPTADA
         assert loaded.submitted_at is not None
         assert loaded.acknowledged_at is not None

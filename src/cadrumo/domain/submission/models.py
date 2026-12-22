@@ -141,8 +141,6 @@ class SubmissionAttempt(BaseModel):
         status: Terminal :class:`SubmissionStatus` for the attempt.
         error_code: Optional machine-readable error code.
         error_message: Optional multilingual error message.
-        browser_trace_path: Optional path to a Playwright trace file
-            written for this attempt.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -153,7 +151,6 @@ class SubmissionAttempt(BaseModel):
     status: SubmissionStatus
     error_code: str | None = None
     error_message: str | None = None
-    browser_trace_path: Path | None = None
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
