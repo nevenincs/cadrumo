@@ -97,6 +97,8 @@ def _supervisor(
 _EPIGRAPH = ("iae-epigraph", "activities.iae_epigraph")
 _DESCENDANT_COUNT = ("descendientes-count", "renta_family.descendientes_count")
 _BIRTH_DATE_PATH = "renta_family.descendiente.0.birth_date"
+# A child of school age on the run day, so the stored row stays a minor descendant whatever the year.
+_BIRTH_DATE = (datetime.now(UTC).date() - timedelta(days=10 * 365)).isoformat()
 
 
 def _questions(profile_id: UUID, authority: PinnedAuthorityOperation) -> dict[str, ProfileViewQuestionItem]:
@@ -189,7 +191,7 @@ def test_the_epigraph_and_having_no_descendants_are_answered_and_served_by_quest
 def test_a_count_that_disagrees_with_the_stored_descendants_is_left_to_their_own_section(tmp_path: Path) -> None:
     with isolated_profile_storage_root(tmp_path=tmp_path) as root:
         profile_id = _register_profile(
-            UserProfileFact(path=_BIRTH_DATE_PATH, value="2015-05-04"),
+            UserProfileFact(path=_BIRTH_DATE_PATH, value=_BIRTH_DATE),
             UserProfileFact(path=_DESCENDANT_COUNT[1], value="1"),
         )
         with (
@@ -207,7 +209,7 @@ def test_a_count_that_disagrees_with_the_stored_descendants_is_left_to_their_own
                     assert context["refusal"] == ProfileFieldValueRefusalKind.GOVERNED_ROW.value
                     assert context["path"] == _DESCENDANT_COUNT[1] and context["door"]
                 assert await patcher.answer(_DESCENDANT_COUNT[0], "1") is None
-                assert patcher.stored()[_BIRTH_DATE_PATH] == "2015-05-04"
+                assert patcher.stored()[_BIRTH_DATE_PATH] == _BIRTH_DATE
 
             asyncio.run(exercise())
 
