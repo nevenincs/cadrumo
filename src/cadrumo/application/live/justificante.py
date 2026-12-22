@@ -741,7 +741,7 @@ def _require_capture_matches_filing_record(
     *,
     authority_operation: PinnedAuthorityOperation,
 ) -> str:
-    expected_tax_id = _expected_tax_id_for_filing_record(current, authority_operation=authority_operation)
+    expected_tax_id = expected_tax_id_for_filing_record(current, authority_operation=authority_operation)
     if not _justificante_matches_filing_record(
         justificante,
         current,
@@ -907,7 +907,7 @@ def register_capture_as_filing_evidence(
     )
 
 
-def _expected_tax_id_for_filing_record(filing: ModeloRecord, *, authority_operation: PinnedAuthorityOperation) -> str:
+def expected_tax_id_for_filing_record(filing: ModeloRecord, *, authority_operation: PinnedAuthorityOperation) -> str:
     if filing.member_nif is not None and filing.member_nif.strip():
         return tax_id_identity_token(filing.member_nif)
     from ...core.errors.hierarchy import CadrumoError
@@ -967,9 +967,6 @@ def _justificante_matches_filing_record(
         period=filing.period,
         tax_id=expected_tax_id,
     )
-
-
-expected_tax_id_for_filing_record = _expected_tax_id_for_filing_record
 
 
 def _existing_capture_evidence_matches_current_csv(filing: ModeloRecord, csv: str) -> bool:
