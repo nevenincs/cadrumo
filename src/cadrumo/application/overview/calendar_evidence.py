@@ -7,7 +7,7 @@ cohesive concerns:
 
 * Deterministic dedup of observed :class:`OverviewCalendarEvent` rows
   across multiple local snapshots (``_calendar_event_sort_key``,
-  ``_dedupe_calendar_events``), shared by every calendar-events builder.
+  ``dedupe_calendar_events``), shared by every calendar-events builder.
 * Reconciling already-loaded local and AEAT-side signals -- filed Modelo
   records, observed register events, filed-declaration observations,
   persisted calculation observations, live justificante captures, and
@@ -100,7 +100,7 @@ def _calendar_event_sort_key(event: OverviewCalendarEvent) -> tuple[date, str, s
     )
 
 
-def _dedupe_calendar_events(events: list[OverviewCalendarEvent]) -> tuple[OverviewCalendarEvent, ...]:
+def dedupe_calendar_events(events: list[OverviewCalendarEvent]) -> tuple[OverviewCalendarEvent, ...]:
     """Deduplicate repeated observations across multiple local snapshots."""
     by_key: dict[tuple[object, ...], OverviewCalendarEvent] = {}
     for event in events:
@@ -542,13 +542,14 @@ def merge_calendar_filing_evidence(
     return tuple(sorted(by_key.values(), key=_calendar_filing_evidence_sort_key))
 
 
-def _calendar_entry_filing_evidence(
+def calendar_entry_filing_evidence(
     *,
     modelo: str,
     filing_year: int,
     period: Period,
     evidence: tuple[OverviewCalendarFilingEvidence, ...],
 ) -> OverviewCalendarFilingEvidence:
+    """Return the merged filing evidence of one modelo, filing year and period."""
     by_key: dict[tuple[str, int, str], OverviewCalendarFilingEvidence] = {}
     for item in evidence:
         _merge_filing_evidence(by_key, item)
@@ -558,12 +559,13 @@ def _calendar_entry_filing_evidence(
     return OverviewCalendarFilingEvidence(modelo=modelo, filing_year=filing_year, period=period)
 
 
-def _calendar_events_with_filing_evidence(
+def calendar_events_with_filing_evidence(
     events: tuple[OverviewCalendarEvent, ...],
     evidence: tuple[OverviewCalendarFilingEvidence, ...],
 ) -> tuple[OverviewCalendarEvent, ...]:
+    """Return the deduplicated calendar events enriched with their filing evidence."""
     enriched = [_calendar_event_with_filing_evidence(event, evidence) for event in events]
-    return _dedupe_calendar_events(enriched)
+    return dedupe_calendar_events(enriched)
 
 
 def _calendar_event_with_filing_evidence(
@@ -649,8 +651,3 @@ def _strongest_filing_evidence(
     for candidate in evidence_rows[1:]:
         strongest = _stronger_filing_evidence(strongest, candidate)
     return strongest
-
-
-calendar_entry_filing_evidence = _calendar_entry_filing_evidence
-calendar_events_with_filing_evidence = _calendar_events_with_filing_evidence
-dedupe_calendar_events = _dedupe_calendar_events
