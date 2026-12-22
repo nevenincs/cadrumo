@@ -460,13 +460,10 @@ _ManualRef = Annotated[
 """Free-form reference to a Manual práctico IVA rule id or section reference."""
 
 
-class _IvaStrictFrozen(BaseModel):
+class IvaStrictFrozen(BaseModel):
     """Shared base config: strict validation, immutable, extras forbidden."""
 
     model_config = STRICT_FROZEN_CONFIG
-
-
-IvaStrictFrozen = _IvaStrictFrozen
 
 
 class _IvaStrictMutable(BaseModel):
@@ -486,7 +483,7 @@ def _require_unique_and_present_rate_refs(record: IvaRateRecord) -> None:
         raise IvaValidationError(f"{label}: missing registry legal_refs/source_refs")
 
 
-class IvaRateRecord(_IvaStrictFrozen):
+class IvaRateRecord(IvaStrictFrozen):
     """A single IVA rate line item keyed by member state and rate kind.
 
     Attributes:
@@ -592,7 +589,7 @@ def create_iva_rate_record(*, authority: GovernedFactSource, **fields: object) -
     return load_governed_model(IvaRateRecord, fields, authority=authority)
 
 
-class IvaCitation(_IvaStrictFrozen):
+class IvaCitation(IvaStrictFrozen):
     """A legal or regulatory citation backing a :class:`IvaRegulation`.
 
     :attr:`quoted_text` holds the authoritative Spanish INLINE, not a
@@ -686,7 +683,7 @@ class IvaCitation(_IvaStrictFrozen):
         return self
 
 
-class IvaRegulation(_IvaStrictFrozen):
+class IvaRegulation(IvaStrictFrozen):
     """A single codified IVA rule for a :class:`IvaCategory`.
 
     Every regulation carries at least one :class:`IvaCitation` so
