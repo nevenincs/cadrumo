@@ -628,11 +628,6 @@ class CrossPeriodDependencyEvidence(BaseModel):
         return self
 
     @property
-    def operator_stated_upstream_advisory(self) -> bool:
-        """True when this dependency is clean on the operator's stated figure for its source."""
-        return bool(self.operator_stated_upstream)
-
-    @property
     def clean(self) -> bool:
         """Report whether this dependency carries no blockers, no conflicting attestation and no stale statement."""
         return not self.blockers and not self.operator_attestation_conflict and not self.operator_statement_drift

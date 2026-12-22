@@ -234,22 +234,6 @@ def taxable_base_comparison(invoice: Invoice, rows: Sequence[Transaction]) -> Se
     )
 
 
-def iva_amount_comparison(invoice: Invoice, rows: Sequence[Transaction]) -> SettlementComparison | None:
-    """Put the cuotas ``rows`` state and the cuota of ``invoice`` in one currency, by the settlement rule.
-
-    The same rule as :func:`taxable_base_comparison`, applied to ``iva_amount`` and
-    the invoice's ``iva_total``.
-    """
-    return _figure_comparison(
-        invoice,
-        rows,
-        native_stated=lambda row: row.iva_amount,
-        native_owed=invoice.iva_total,
-        eur_stated=effective_eur_iva_amount,
-        eur_owed=invoice.iva_total_eur,
-    )
-
-
 def part_payment_share(invoice: Invoice, transaction: Transaction, *, authority: GovernedFactSource) -> Decimal | None:
     """Return the share of ``invoice`` this receipt settles, or ``None`` when it is no part payment.
 

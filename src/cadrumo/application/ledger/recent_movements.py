@@ -17,7 +17,6 @@ from ...domain.transactions.models import TransactionCatalogue
 from .read_ports import DatedMovementPageReader
 
 if TYPE_CHECKING:
-    from ...core.period import Period
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
@@ -43,22 +42,3 @@ def read_recent_movements(
         raise InternalInvariantError("the ledger's date index names a row the store holds elsewhere")
     rows, _total = page
     return TransactionCatalogue.from_transactions(rows, authority=operation)
-
-
-def read_period_or_recent_movements(
-    repository: TransactionCatalogueRepositoryProtocol,
-    period: Period | None,
-    *,
-    operation: PinnedAuthorityOperation,
-) -> TransactionCatalogue:
-    """Read the rows a dated ``period`` can concern, or the newest window when none is named.
-
-    A period's rows are its date partition, a superset chosen by each row's
-    eligible date span; the caller's own period predicate narrows it. A period
-    without a calendar span files no row, so nothing is read for it.
-    """
-    if period is None:
-        return read_recent_movements(repository, operation=operation)
-    if not period.has_date_span():
-        return TransactionCatalogue()
-    return repository.partition_by_date_range(period.start_date, period.end_date, operation=operation).in_window

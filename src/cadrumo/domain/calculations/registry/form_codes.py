@@ -181,17 +181,6 @@ def form_width_validator(key: str) -> Callable[[str], str]:
     return validate
 
 
-def form_fit_validator(key: str) -> Callable[[str], str]:
-    """Return a Pydantic validator that applies :func:`require_form_fit` to a required string."""
-
-    @pydantic_validation_boundary
-    def validate(value: str) -> str:
-        require_form_fit(value, key)
-        return value
-
-    return validate
-
-
 def form_for_role(role: str, *, authority: GovernedFactSource) -> str:
     """Return the form that holds ``role``, from the registry's role routing."""
     return resolve_form_codes(_ROLE_ROUTING_FACT, authority=authority).code(role)

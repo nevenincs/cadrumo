@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Final
 
 from ...core.errors.hierarchy import CoreValidationError
-from ..calculations.registry.form_codes import form_codes_in_scope, resolve_form_codes
+from ..calculations.registry.form_codes import resolve_form_codes
 from ..calculations.registry.governed_fact_boundary import require_explicit_authority
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import ProfileValidationError
@@ -31,16 +31,6 @@ def collapsed_person_name(raw: str) -> str | None:
 def household_person_name_limit(*, authority: GovernedFactSource) -> int:
     """Return the most characters the declaration's design admits for a household member's name."""
     return resolve_form_codes(_FORM_ROW_CODES_FACT, authority=authority).integer(_NAME_BOUND_KEY)
-
-
-def household_person_name_limit_in_scope() -> int | None:
-    """Return the design's name length in the current authority scope, or ``None`` outside every scope.
-
-    Only a validator may use this reader; code that needs the bound itself resolves it
-    with :func:`household_person_name_limit`.
-    """
-    codes = form_codes_in_scope(_FORM_ROW_CODES_FACT)
-    return None if codes is None else codes.integer(_NAME_BOUND_KEY)
 
 
 def admitted_household_person_name(raw: str, *, authority: GovernedFactSource) -> str | None:
@@ -80,7 +70,6 @@ __all__ = [
     "admitted_household_person_name",
     "collapsed_person_name",
     "household_person_name_limit",
-    "household_person_name_limit_in_scope",
     "structural_household_person_name",
     "validate_household_person_name",
 ]

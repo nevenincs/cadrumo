@@ -13,7 +13,7 @@ from typing import Final
 
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.modelo import Modelo
-from ...domain.calculations.registry.form_codes import FormCodes, form_codes_in_scope, resolve_form_codes
+from ...domain.calculations.registry.form_codes import FormCodes, resolve_form_codes
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .withholding_recognition import WithholdingIncomeKind
 
@@ -57,12 +57,6 @@ def _routing(*, authority: GovernedFactSource) -> FormCodes:
 def periodic_withholding_modelos(*, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the periodic withholding modelos captured withholding is placed in."""
     return _routing(authority=authority).ordered_codes("periodic.modelos")
-
-
-def periodic_withholding_modelos_in_scope() -> tuple[str, ...]:
-    """Return the periodic modelos for a model validator; a client outside every scope has none to check."""
-    routing = form_codes_in_scope(_ROUTING_FACT)
-    return () if routing is None else routing.ordered_codes("periodic.modelos")
 
 
 def modelo_for_income_kind(income_kind: WithholdingIncomeKind, *, authority: GovernedFactSource) -> str | None:
@@ -158,7 +152,6 @@ __all__ = [
     "ledger_payment_modelos",
     "modelo_for_income_kind",
     "periodic_withholding_modelos",
-    "periodic_withholding_modelos_in_scope",
     "require_invoice_evidence_modelo",
     "withholding_total_route",
 ]

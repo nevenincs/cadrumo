@@ -24,7 +24,6 @@ from ...domain.calculations.registry.ledger_oss_bindings import (
     OssIossLedgerObservation,
     OssLineEffect,
 )
-from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.currency.errors import ExchangeRateProviderError
 from ...domain.currency.models import EurRateLookupStatus
 from ...domain.currency.service import published_eur_rate_on_day_or_next_publication
@@ -50,7 +49,6 @@ from .invoice_devengo import (
 from .oss_ioss import (
     OssIossInvoiceProjection,
     OssIossLedgerCandidate,
-    aggregate_oss_ioss_bindings,
     closed_detail_record_rows,
     correction_binding_values,
     detail_binding_values,
@@ -366,29 +364,6 @@ def oss_ioss_candidates_from_repositories(
     ).candidates
 
 
-def aggregate_oss_ioss_from_repositories(
-    revision: ModeloRevision,
-    *,
-    period: Period,
-    ports: InvoiceCatalogueReadPorts,
-    operation: PinnedAuthorityOperation,
-) -> dict[BindingId, Decimal]:
-    """Resolve Modelo 369 OSS/IOSS bindings from the live invoice catalogue.
-
-    Args:
-        revision: The :class:`ModeloRevision` whose OSS/IOSS bindings are resolved.
-        period: Filing period whose date span filters issued invoices.
-        ports: Required application-owned catalogue read capabilities for the
-            composed profile bucket.
-        operation: Existing generation-pinned authority operation.
-    """
-    return aggregate_oss_ioss_bindings(
-        revision,
-        oss_ioss_candidates_from_repositories(period=period, ports=ports, operation=operation),
-        operation=operation,
-    )
-
-
 def _projected_rate_diagnostics(
     observations: Sequence[OssIossLedgerObservation],
     *,
@@ -680,7 +655,6 @@ class OssIossLedgerSourceResolver:
 
 __all__ = [
     "OssIossLedgerSourceResolver",
-    "aggregate_oss_ioss_from_repositories",
     "oss_ioss_candidates_from_repositories",
     "project_oss_ioss_invoices_from_repositories",
 ]

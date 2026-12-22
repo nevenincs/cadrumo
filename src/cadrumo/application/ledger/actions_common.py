@@ -249,11 +249,6 @@ def ledger_values_differing_from_stored(
     )
 
 
-def command_changes_no_ledger_value(command: ManualLedgerTransactionCommand, current: Transaction) -> bool:
-    """Return whether every value ``command`` carries compares equal to the stored row's."""
-    return not ledger_values_differing_from_stored(command, current)
-
-
 def transaction_catalogue_object_id(bucket_id: str) -> str:
     return f"transaction-catalogue:{bucket_id.strip()}"
 

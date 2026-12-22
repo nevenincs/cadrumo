@@ -207,41 +207,6 @@ def derive_art109_activity_income_coverage_for_work_unit(
     )
 
 
-def art_109_retained_income_threshold(
-    *,
-    filing_year: int,
-    period: Period,
-    operation: PinnedAuthorityOperation,
-) -> Decimal:
-    """Return the Art. 109 retained-income ratio selected for this filing.
-
-    The ratio is regulatory data, versioned by filing year plus revision, so it
-    is read from the Modelo 130 revision that governs ``(filing_year, period)``
-    rather than inlined here. The selected registry declaration carries its
-    legal and source grounding.
-
-    Args:
-        filing_year: The filing year whose revision declares the parameter.
-        period: The filing period, used to resolve the governing revision and
-            to date-resolve the parameter value.
-        operation: Generation-pinned authority operation.
-
-    Returns:
-        The threshold as a fraction (0.70 for the 70 per 100 the article states).
-
-    Raises:
-        RegistryValidationError: When the governing revision declares no Art. 109
-            threshold parameter. Refusing is correct: answering from a default
-            would apply an ungrounded ratio to a real filing decision.
-    """
-    parameter, _exempt_selector, _net_selector = _art109_registry_declarations(
-        filing_year=filing_year,
-        period=period,
-        operation=operation,
-    )
-    return resolve_parameter(parameter, {"filing_period": period.end_date})
-
-
 def derive_art109_activity_income_coverage(
     catalogue: TransactionCatalogue,
     *,

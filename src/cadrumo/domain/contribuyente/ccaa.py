@@ -91,21 +91,6 @@ class CCAA(str):
         )
 
     @classmethod
-    def from_iso_code(
-        cls,
-        code: str,
-        *,
-        effective_date: date | None = None,
-        authority: GovernedFactSource,
-    ) -> Self:
-        """Resolve one of the registry-declared three-letter aliases."""
-        from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-
-        return cls.from_registry(
-            str(resolve_ccaa_catalogue(effective_date=effective_date, authority=authority).from_iso_code(code))
-        )
-
-    @classmethod
     def from_label(
         cls,
         label: str,

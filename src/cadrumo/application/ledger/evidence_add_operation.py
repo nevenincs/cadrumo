@@ -65,7 +65,6 @@ from .evidence_read_operation import LedgerEvidenceRecordProjection
 from .read_access import resolve_ledger_request_commit_access
 
 LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID = "ledger.evidence.add"
-LEDGER_EVIDENCE_ADD_PHASE = LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID
 
 _MAX_RESULT_BYTES = 60 * 1024
 _PERSON_FRONTEND_ACTOR = "cli"
@@ -533,7 +532,6 @@ def build_ledger_evidence_add_registration(
 
 __all__ = [
     "LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID",
-    "LEDGER_EVIDENCE_ADD_PHASE",
     "LedgerEvidenceAddExecutionResult",
     "LedgerEvidenceAddExecutor",
     "LedgerEvidenceAddProjection",

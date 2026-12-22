@@ -42,12 +42,10 @@ from ...domain.calculations.registry.applicability_payer_facts import (
     resolve_payer_fact_catalogue,
 )
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.calculations.registry.ids import BindingId
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS
 from ..aggregation.m232_related_party_obligation import StatedRecordsDerivation, stated_records_derivation
 from ..aggregation.m232_related_party_repository import Modelo232RelatedPartyReader
-from ..aggregation.source_mesh import CalculationSourceResolution
 from ..invoices.source_resolver import InvoiceCatalogueSourceResolver
 from ..invoices.source_resolver_ports import (
     InvoiceSourceCatalogueReader,
@@ -61,7 +59,6 @@ from .modelo202_instalment import Modelo202InstalmentFactsReader
 from .payer_fact_answers import (
     PayerFactAnswer,
     StoredPayerFactAnswers,
-    answer_of_resolution,
     derivation_of,
     ledger_source_answer,
 )
@@ -401,40 +398,9 @@ def _stated_records_derivation(
     return stated
 
 
-def declared_record_count_derivation(
-    resolution: CalculationSourceResolution,
-    *,
-    record_count_binding: BindingId,
-    year_ended: bool,
-) -> LedgerPayerFactDerivation:
-    """Read a payer fact off the declared-record count of one source resolution.
-
-    A count above zero is a derived yes on the observed operations alone: a
-    record the resolver had to withhold cannot remove an observed record
-    except through a rectifying invoice, and a mistaken yes surfaces as a
-    visible disagreement rather than a silent suppression. A zero count is a
-    derived no only when the ledger is complete for the year: the year has
-    ended, the resolver observed at least one operation and reported no
-    diagnostic, since a diagnostic means an operation was withheld or could
-    not be classified. Anything else is unknown.
-
-    Args:
-        resolution: The resolver's result for the modelo and filing year.
-        record_count_binding: The binding carrying the declared-record count.
-        year_ended: Whether the filing year has ended.
-
-    Returns:
-        The three-state derivation.
-    """
-    return derivation_of(
-        answer_of_resolution(resolution, record_count_binding=record_count_binding), year_ended=year_ended
-    )
-
-
 __all__ = [
     "FilingYearApplicabilityEvidence",
     "bind_filing_year_applicability_evidence",
-    "declared_record_count_derivation",
     "derive_ledger_payer_facts",
     "loaded_invoice_source_ports",
 ]

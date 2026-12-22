@@ -225,10 +225,6 @@ class EvidenceReferenceKind(StrEnum):
     ATTACHMENT = "attachment"
 
 
-#: A document's file name as a row names it.
-_RowFileName = Annotated[str, Field(min_length=1, max_length=4_096)]
-
-
 #: The most blocker reasons one review-queue row carries; its served sentences follow one per reason.
 _MAX_ROW_REASONS = 64
 
