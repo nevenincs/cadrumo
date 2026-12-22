@@ -137,6 +137,8 @@ class LedgerWithoutContradictions:
     invoice_reader: InvoiceCatalogueReader
     transactions: TransactionCatalogueRepositoryProtocol
     left_out: tuple[ContradictedPayment, ...] = ()
+    declared: frozenset[BindingSourceKind] = frozenset()
+    """The ledger sources the declaration itself uses."""
 
     @property
     def read_ports(self) -> InvoiceCatalogueReadPorts:
@@ -147,9 +149,9 @@ class LedgerWithoutContradictions:
         """Add to ``resolution`` the note of each payment of ``kind`` it was not shown.
 
         A resolver whose ledger source the declaration does not use names nothing:
-        the one that does use it names the payment, once.
+        the one whose source it does use names the payment, once.
         """
-        read = [source for source in resolution.owned_sources if source in _SOURCES_READING_THE_TWO_RECORDS]
+        read = [source for source in resolution.owned_sources if source in self.declared]
         if not read:
             return resolution
         notes = contradicted_payment_diagnostics(
@@ -178,7 +180,8 @@ def ledger_without_contradictions(
     Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     untouched = LedgerWithoutContradictions(invoice_reader=invoice_reader, transactions=transactions)
-    if not any(binding.source in _SOURCES_READING_THE_TWO_RECORDS for binding in context.revision.bindings):
+    declared = _SOURCES_READING_THE_TWO_RECORDS.intersection(binding.source for binding in context.revision.bindings)
+    if not declared:
         return untouched
     period = aggregation_period_for_modelo(filing_year=context.filing_year, code=context.period.registry_token)
     start, end = period.start_date, period.end_date
@@ -223,6 +226,7 @@ def ledger_without_contradictions(
         invoice_reader=_InvoicesWithout(catalogue, bucket_id=context.bucket_id, left_out=records.invoice_ids),
         transactions=_MovementsWithout(transactions, left_out=records.transaction_ids),
         left_out=left_out,
+        declared=declared,
     )
 
 

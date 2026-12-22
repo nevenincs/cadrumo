@@ -171,7 +171,10 @@ def test_a_source_the_declaration_does_not_use_names_no_payment(operation: Pinne
     pair = _pair("differs", _OUT, movement=("100.00", "21.00"), invoice=("90.00", "18.90"))
     ledger = _ledger((pair,), operation)
     unused = _expense(ledger, operation).model_copy(
-        update={"owned_sources": (BindingSourceKind.ACTIVITY_ASSET_DISPOSAL,), "diagnostics": ()}
+        update={
+            "owned_sources": (BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION,),
+            "diagnostics": (),
+        }
     )
 
     assert ledger.naming(unused, kind=InvoiceKind.RECEIVED).diagnostics == ()
