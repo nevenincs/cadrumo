@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.form_codes import resolve_form_codes
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.transactions.m210_income_classification import m210_payer_modes
 from ...ledger.transaction_projection import LedgerM210IncomeProjection
 from ...modelo.edit_apply_row_contracts import Modelo210AgrupacionRentaRowWireV1
@@ -41,7 +42,7 @@ def _refused(model: type[BaseModel], field: str, value: object, *, operation: Pi
     fields: dict[str, object] = {**_companions(model, operation), field: value}
     instance = model.model_construct(None, **fields)
     try:
-        instance.validate_governed_facts(operation)
+        validate_governed_model(instance, authority=operation, recursive=False)
     except (CoreValidationError, ValidationError, ValueError):
         return True
     return False

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 from ....core.errors.hierarchy import CoreValidationError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.form_codes import resolve_form_codes
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ..calculate_input_validation import ModeloCalculateDetailRowsError
 from ..invoice_withholding_capture_public import PublicAnnualRecipientDetail
@@ -27,7 +28,7 @@ def _refused(model: type[BaseModel], field: str, value: object, authority: Pinne
     fields: dict[str, object] = {field: value}
     instance = model.model_construct(None, **fields)
     try:
-        instance.validate_governed_facts(authority)
+        validate_governed_model(instance, authority=authority, recursive=False)
     except (CoreValidationError, ModeloCalculateDetailRowsError):
         return True
     return False
