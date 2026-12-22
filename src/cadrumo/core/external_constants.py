@@ -49,9 +49,6 @@ JSON_MIME_TYPE: Final[str] = "application/json"
 #: IANA-registered MIME type for comma-separated value exports.
 CSV_MIME_TYPE: Final[str] = "text/csv"
 
-#: MIME type for newline-delimited JSON export streams.
-JSONL_MIME_TYPE: Final[str] = "application/x-ndjson"
-
 #: MIME type for Office Open XML spreadsheet workbooks.
 XLSX_MIME_TYPE: Final[str] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 

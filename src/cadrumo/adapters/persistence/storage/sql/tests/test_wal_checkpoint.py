@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,7 +14,7 @@ from sqlalchemy import Engine
 
 from ......core.config import Settings
 from ..engine import dispose_engine, get_engine
-from ..wal_checkpoint import CHANGED_ROWS_PER_CHECKPOINT, settle_background_checkpoints
+from ..wal_checkpoint import CHANGED_ROWS_PER_CHECKPOINT
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -48,26 +49,32 @@ def _rows_in_database_file_alone(database: Path, scratch: Path) -> int | None:
         scratch.unlink()
 
 
+def _wait_for_rows(database: Path, scratch: Path, expected: int) -> None:
+    """Wait until the background checkpoint has folded ``expected`` rows into the main database file."""
+    deadline = time.monotonic() + 10
+    while _rows_in_database_file_alone(database, scratch) != expected:
+        if time.monotonic() > deadline:
+            pytest.fail(f"no checkpoint folded {expected} rows into the database file within 10 s")
+        time.sleep(0.05)
+
+
 def test_a_bulk_write_is_checkpointed_in_the_background(tmp_path: Path) -> None:
     database = tmp_path / "bulk.db"
     with _cached_engine(database) as engine:
         _write(engine, CHANGED_ROWS_PER_CHECKPOINT)
-        settle_background_checkpoints(engine)
 
-        assert _rows_in_database_file_alone(database, tmp_path / "alone.db") == CHANGED_ROWS_PER_CHECKPOINT
+        _wait_for_rows(database, tmp_path / "alone.db", CHANGED_ROWS_PER_CHECKPOINT)
 
 
 def test_small_writes_owe_a_checkpoint_only_once_enough_rows_changed(tmp_path: Path) -> None:
     database = tmp_path / "small.db"
     with _cached_engine(database) as engine:
         _write(engine, CHANGED_ROWS_PER_CHECKPOINT - 1)
-        settle_background_checkpoints(engine)
         before = _rows_in_database_file_alone(database, tmp_path / "alone.db")
         _write(engine, 1)
-        settle_background_checkpoints(engine)
 
         assert before is None
-        assert _rows_in_database_file_alone(database, tmp_path / "alone.db") == CHANGED_ROWS_PER_CHECKPOINT
+        _wait_for_rows(database, tmp_path / "alone.db", CHANGED_ROWS_PER_CHECKPOINT)
 
 
 def test_a_read_owes_no_checkpoint(tmp_path: Path) -> None:
@@ -77,7 +84,6 @@ def test_a_read_owes_no_checkpoint(tmp_path: Path) -> None:
         for _ in range(4):
             with engine.begin() as connection:
                 connection.exec_driver_sql("select count(*) from movement").fetchall()
-        settle_background_checkpoints(engine)
 
         assert _rows_in_database_file_alone(database, tmp_path / "alone.db") is None
 

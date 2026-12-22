@@ -32,8 +32,7 @@ bound as soon as it appears), and ``bind_failed`` with its cause otherwise.
 
 The listener opens, closes and rebinds inside the living process; whatever
 drives it (the switch, the port and the reach the person chose) calls
-:meth:`DoorListener.open`, :meth:`DoorListener.rebind` and
-:meth:`DoorListener.close`.
+:meth:`DoorListener.open` (again, to rebind) and :meth:`DoorListener.close`.
 
 MCP is served at :data:`MCP_PATH` with the same server and tools as the stdio
 mode, behind a bearer key on every request (:class:`DoorKeys`). The bearer's
@@ -356,10 +355,6 @@ class DoorListener:
             await self._serve(chosen, sock)
             self._retry = None
             self._settle(DoorBindResult(DoorBindState.LISTENING, bind.port, self._listening()))
-
-    async def rebind(self, bind: DoorBind) -> DoorBindResult:
-        """Close the listener and bind again as ``bind`` chooses, without leaving the process."""
-        return await self.open(bind)
 
     async def close(self) -> DoorBindResult:
         """Stop listening on every address; requests in flight finish within the graceful bound."""

@@ -253,11 +253,11 @@ def test_the_listener_closes_reopens_and_rebinds_inside_the_process() -> None:
                 await _answer("127.0.0.1", port)
             assert (await listener.open(DoorBind(port))).state is DoorBindState.LISTENING
             await _assert_refused_unread("127.0.0.1", port)
-            rebound = await listener.rebind(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))
+            rebound = await listener.open(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))
             assert rebound == DoorBindResult(DoorBindState.LISTENING, port, ("127.0.0.1", "::1"))
             await _assert_refused_unread("::1", port)
             moved = _free_port()
-            assert (await listener.rebind(DoorBind(moved))).listening == _WILDCARDS
+            assert (await listener.open(DoorBind(moved))).listening == _WILDCARDS
             await _assert_refused_unread("127.0.0.1", moved)
             with pytest.raises(httpx.ConnectError):
                 await _answer("127.0.0.1", port)

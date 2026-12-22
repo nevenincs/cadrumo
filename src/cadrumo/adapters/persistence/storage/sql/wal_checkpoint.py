@@ -78,12 +78,6 @@ class _WalCheckpointer:
             while self._running is engine:
                 self._condition.wait()
 
-    def settle(self, engine: Engine) -> None:
-        """Wait until no checkpoint of ``engine`` is owed or under way."""
-        with self._condition:
-            while self._running is engine or any(owed is engine for owed in self._owed):
-                self._condition.wait()
-
     def _run(self) -> None:
         while True:
             with self._condition:
@@ -125,14 +119,8 @@ def retire_background_checkpoints(engine: Engine) -> None:
     _checkpointer.retire(engine)
 
 
-def settle_background_checkpoints(engine: Engine) -> None:
-    """Wait until every checkpoint ``engine`` owes has been taken."""
-    _checkpointer.settle(engine)
-
-
 __all__ = [
     "CHANGED_ROWS_PER_CHECKPOINT",
     "checkpoint_in_background",
     "retire_background_checkpoints",
-    "settle_background_checkpoints",
 ]
