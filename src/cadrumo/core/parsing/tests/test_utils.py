@@ -5,12 +5,8 @@ Contract under test, :func:`parse_bool`:
 * Recognised falsy tokens   → False
 * Absent / empty / unknown  → None  (caller picks fallback)
 
-Contract under test, :func:`_enum_value`: this is the converged home of two
-formerly independent, byte-identical private functions
-(``application/workflow/engine_helpers.py::enum_value`` and
-``domain/submission/preflight.py::_enum_value``), so its behaviour is now
-load-bearing for both a workflow-stage status/finding read and a submission
-preflight status/auth-provider-kind read.
+Contract under test, :func:`enum_value`: a workflow-stage status/finding read
+and a submission preflight status/auth-provider-kind read both rely on it.
 """
 
 from __future__ import annotations
@@ -32,7 +28,7 @@ class _WireStatus(StrEnum):
 class _NumericTier(Enum):
     """An enum whose ``.value`` is NOT a string -- the discriminating case.
 
-    Distinguishes this converged ``_enum_value`` from the unrelated, genuinely
+    Distinguishes ``enum_value`` from the unrelated, genuinely
     different ``_enum_value`` in ``application/aggregation/ledger_filing_snapshot.py``:
     that one falls back to ``str(value)`` (the enum's own repr, e.g.
     ``"_NumericTier.THREE"``) when ``.value`` is not itself a string, while
