@@ -427,6 +427,27 @@ def undetermined_mixed_use_contributor_finding(
     )
 
 
+def _inventory_register_drift_finding[RowT](
+    work_unit: WorkUnit, recorded: frozenset[RowT], current: frozenset[RowT], source_refs: tuple[str, ...]
+) -> ModeloVerificationFinding:
+    """State that the inventory register's rows moved from the set the draft recorded."""
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.STALE_CALCULATION,
+        severity=ModeloVerificationFindingSeverity.BLOCKING,
+        message_locale_key="application.modelo.findings.inventory_register_drift",
+        message_facts={
+            "modelo": str(work_unit.modelo),
+            "filing_year": work_unit.filing_year,
+            "period": work_unit.period.registry_token,
+            "rows_recorded": len(recorded),
+            "rows_current": len(current),
+            "rows_changed": len(recorded ^ current),
+        },
+        legal_refs=INVENTORY_REGISTER_DRIFT_LEGAL_REFS,
+        source_refs=source_refs,
+    )
+
+
 def _inventory_drift_finding(
     target: CalculationRevision,
     work_unit: WorkUnit,
@@ -443,21 +464,7 @@ def _inventory_drift_finding(
     current = current_membership.inventory_row_identities
     if not recorded or recorded == current:
         return None
-    return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.STALE_CALCULATION,
-        severity=ModeloVerificationFindingSeverity.BLOCKING,
-        message_locale_key="application.modelo.findings.inventory_register_drift",
-        message_facts={
-            "modelo": str(work_unit.modelo),
-            "filing_year": work_unit.filing_year,
-            "period": work_unit.period.registry_token,
-            "rows_recorded": len(recorded),
-            "rows_current": len(current),
-            "rows_changed": len(recorded ^ current),
-        },
-        legal_refs=INVENTORY_REGISTER_DRIFT_LEGAL_REFS,
-        source_refs=source_refs,
-    )
+    return _inventory_register_drift_finding(work_unit, recorded, current, source_refs)
 
 
 def _book_claim_drift_finding(
@@ -476,21 +483,7 @@ def _book_claim_drift_finding(
     current = current_membership.book_claimed_transaction_ids
     if recorded == current:
         return None
-    return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.STALE_CALCULATION,
-        severity=ModeloVerificationFindingSeverity.BLOCKING,
-        message_locale_key="application.modelo.findings.inventory_register_drift",
-        message_facts={
-            "modelo": str(work_unit.modelo),
-            "filing_year": work_unit.filing_year,
-            "period": work_unit.period.registry_token,
-            "rows_recorded": len(recorded),
-            "rows_current": len(current),
-            "rows_changed": len(recorded ^ current),
-        },
-        legal_refs=INVENTORY_REGISTER_DRIFT_LEGAL_REFS,
-        source_refs=source_refs,
-    )
+    return _inventory_register_drift_finding(work_unit, recorded, current, source_refs)
 
 
 def renta_inmueble_drift_finding(
