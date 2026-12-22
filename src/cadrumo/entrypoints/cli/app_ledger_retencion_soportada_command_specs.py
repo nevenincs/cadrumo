@@ -37,35 +37,35 @@ _CLASS_VALUE: Final[ValueContract] = ValueContract(
 _ORIGIN_VALUE: Final[ValueContract] = ValueContract(
     DeferredTarget("...domain.renta.retencion_soportada", "RetencionSoportadaOrigen", __package__)
 )
-_REQUIRED: Final[ParameterDefault] = ParameterDefault.required()
-_OPTIONAL: Final[ParameterDefault] = ParameterDefault.value(None)
+REQUIRED: Final[ParameterDefault] = ParameterDefault.required()
+OPTIONAL: Final[ParameterDefault] = ParameterDefault.value(None)
 _ZERO: Final[ParameterDefault] = ParameterDefault.value("0")
-_LEAF_INVOCATION: Final[InvocationSpec] = InvocationSpec(
+LEAF_INVOCATION: Final[InvocationSpec] = InvocationSpec(
     invoke_without_command=False,
     no_args_is_help=False,
     context_parameter="ctx",
 )
 
 
-_EJERCICIO_OPTION: Final[OptionSpec] = option(
+EJERCICIO_OPTION: Final[OptionSpec] = option(
     name="ejercicio",
     declaration="--ejercicio",
     value=WHOLE_NUMBER_VALUE,
-    default=_REQUIRED,
+    default=REQUIRED,
     help_key="cli.app.ledger.retencion_soportada.ejercicio_help",
 )
-_INCOME_CLASS_OPTION: Final[OptionSpec] = option(
+INCOME_CLASS_OPTION: Final[OptionSpec] = option(
     name="income_class",
     declaration="--income-class",
     value=_CLASS_VALUE,
-    default=_REQUIRED,
+    default=REQUIRED,
     help_key="cli.app.ledger.retencion_soportada.income_class_help",
 )
 _EXPECTED_REVISION_REQUIRED: Final[OptionSpec] = option(
     name="expected_revision",
     declaration="--expected-revision",
     value=TEXT_VALUE,
-    default=_REQUIRED,
+    default=REQUIRED,
     help_key="cli.app.ledger.retencion_soportada.remove_expected_revision_help",
 )
 
@@ -91,16 +91,16 @@ LEDGER_RETENCION_SOPORTADA_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         kind=CommandNodeKind.LEAF,
         help_key=TranslationKey("cli.app.ledger.retencion_soportada.record_help"),
         short_help_key=None,
-        invocation=_LEAF_INVOCATION,
+        invocation=LEAF_INVOCATION,
         parameters=(
             argument(name="payer_tax_id", help_key="cli.app.ledger.retencion_soportada.payer_tax_id_help"),
-            _EJERCICIO_OPTION,
-            _INCOME_CLASS_OPTION,
+            EJERCICIO_OPTION,
+            INCOME_CLASS_OPTION,
             option(
                 name="origin",
                 declaration="--origin",
                 value=_ORIGIN_VALUE,
-                default=_REQUIRED,
+                default=REQUIRED,
                 help_key="cli.app.ledger.retencion_soportada.origin_help",
             ),
             option(
@@ -142,28 +142,28 @@ LEDGER_RETENCION_SOPORTADA_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 name="reducciones_aplicables",
                 declaration="--reducciones-aplicables",
                 value=TEXT_VALUE,
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key="cli.app.ledger.retencion_soportada.reducciones_aplicables_help",
             ),
             option(
                 name="gastos_deducibles",
                 declaration="--gastos-deducibles",
                 value=TEXT_VALUE,
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key="cli.app.ledger.retencion_soportada.gastos_deducibles_help",
             ),
             option(
                 name="payer_name",
                 declaration="--payer-name",
                 value=TEXT_VALUE,
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key="cli.app.ledger.retencion_soportada.payer_name_help",
             ),
             OptionSpec(
                 name="certificate_file",
                 declarations=("--certificate-file",),
                 value=ValueContract(DeferredTarget("pathlib", "Path")),
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key=TranslationKey("cli.app.ledger.retencion_soportada.certificate_file_help"),
                 metavar=None,
                 is_flag=False,
@@ -183,14 +183,14 @@ LEDGER_RETENCION_SOPORTADA_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 name="evidence_sha256",
                 declaration="--evidence-sha256",
                 value=TEXT_VALUE,
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key="cli.app.ledger.retencion_soportada.evidence_sha256_help",
             ),
             option(
                 name="expected_revision",
                 declaration="--expected-revision",
                 value=TEXT_VALUE,
-                default=_OPTIONAL,
+                default=OPTIONAL,
                 help_key="cli.app.ledger.retencion_soportada.record_expected_revision_help",
             ),
         ),
@@ -207,8 +207,8 @@ LEDGER_RETENCION_SOPORTADA_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         kind=CommandNodeKind.LEAF,
         help_key=TranslationKey("cli.app.ledger.retencion_soportada.list_help"),
         short_help_key=None,
-        invocation=_LEAF_INVOCATION,
-        parameters=(_EJERCICIO_OPTION,),
+        invocation=LEAF_INVOCATION,
+        parameters=(EJERCICIO_OPTION,),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(_CLI_MODULE, "retencion_soportada_list", __package__)),
         result_schema=result_schema(
@@ -222,11 +222,11 @@ LEDGER_RETENCION_SOPORTADA_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         kind=CommandNodeKind.LEAF,
         help_key=TranslationKey("cli.app.ledger.retencion_soportada.remove_help"),
         short_help_key=None,
-        invocation=_LEAF_INVOCATION,
+        invocation=LEAF_INVOCATION,
         parameters=(
             argument(name="payer_ref", help_key="cli.app.ledger.retencion_soportada.payer_ref_help"),
-            _EJERCICIO_OPTION,
-            _INCOME_CLASS_OPTION,
+            EJERCICIO_OPTION,
+            INCOME_CLASS_OPTION,
             _EXPECTED_REVISION_REQUIRED,
         ),
         policy=POLICY_4,
