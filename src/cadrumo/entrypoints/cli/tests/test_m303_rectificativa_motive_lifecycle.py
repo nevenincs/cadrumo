@@ -480,7 +480,11 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
         filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}), operation=operation)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid") as crossed:
             calculation_repo.load(operation=operation)
-        assert crossed.value.context == {"reason": "invalid_payload"}
+        assert crossed.value.context == {
+            "reason": "invalid_payload",
+            "work_unit_id": str(revision.work_unit_id),
+            "calculation_revision_id": str(revision.calculation_revision_id),
+        }
 
         filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}), operation=operation)
         without_taxpayer_authority = CalculationRevisionCatalogueRepository(objects=objects)
