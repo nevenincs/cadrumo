@@ -358,14 +358,12 @@ def _validate_sequence_children(
     return (frozenset(items), True) if isinstance(value, frozenset) else (set(items), True)
 
 
-def _validate_pydantic_children(
-    value: BaseModel,
+def _validated_child_updates(
+    value: object,
     *,
     fields: tuple[str, ...],
     authority: GovernedFactSource,
-) -> tuple[BaseModel, bool]:
-    if not fields:
-        return value, False
+) -> dict[str, object] | None:
     updates: dict[str, object] | None = None
     for field_name in fields:
         current: object = getattr(value, field_name)
@@ -376,6 +374,18 @@ def _validate_pydantic_children(
             if updates is None:
                 updates = {}
             updates[field_name] = updated
+    return updates
+
+
+def _validate_pydantic_children(
+    value: BaseModel,
+    *,
+    fields: tuple[str, ...],
+    authority: GovernedFactSource,
+) -> tuple[BaseModel, bool]:
+    if not fields:
+        return value, False
+    updates = _validated_child_updates(value, fields=fields, authority=authority)
     if updates is None:
         return value, False
     return value.model_copy(update=updates), True
@@ -389,16 +399,7 @@ def _validate_dataclass_children(
 ) -> tuple[_DataclassInstance, bool]:
     if not fields:
         return value, False
-    updates: dict[str, object] | None = None
-    for field_name in fields:
-        current: object = getattr(value, field_name)
-        if type(current) in _PRIMITIVE_EXACT_TYPES:
-            continue
-        updated, child_changed = _validate_value_recursive(current, authority=authority)
-        if child_changed:
-            if updates is None:
-                updates = {}
-            updates[field_name] = updated
+    updates = _validated_child_updates(value, fields=fields, authority=authority)
     if updates is None:
         return value, False
     return replace(value, **updates), True
