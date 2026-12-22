@@ -8,15 +8,14 @@ from pydantic import BaseModel
 
 from ...core.operations import (
     OperationEffect,
-    OperationTerminalCondition,
     profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ..operations.models import (
     OperationTerminalReceipt,
-    refused_receipt_references_hold,
     require_succeeded_terminal_receipt,
 )
+from ..operations.profile_result_projection import execution_result_of, refusal_receipt_matches
 from .contracts import (
     RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
     RETENCION_SOPORTADA_RECORD_OPERATION_DEFINITION_ID,
@@ -45,12 +44,6 @@ def _profile_from_receipt(receipt: OperationTerminalReceipt, *, definition_id: s
     return profile_id
 
 
-def _execution_result(result: BaseModel) -> RetencionSoportadaOperationExecutionResult:
-    if type(result) is not RetencionSoportadaOperationExecutionResult:
-        raise ValueError("suffered-withholding execution result has an incompatible type")
-    return RetencionSoportadaOperationExecutionResult.model_validate(result.model_dump(mode="python"), strict=True)
-
-
 def project_retencion_soportada_list_result(
     result: BaseModel,
     receipt: OperationTerminalReceipt,
@@ -58,7 +51,11 @@ def project_retencion_soportada_list_result(
 ) -> RetencionSoportadaListProjection:
     """Release the stored records of one ejercicio only against a read-only receipt."""
     message = "suffered-withholding list result contradicts its terminal receipt"
-    private = _execution_result(result)
+    private = execution_result_of(
+        result,
+        RetencionSoportadaOperationExecutionResult,
+        message="suffered-withholding execution result has an incompatible type",
+    )
     profile_id = _profile_from_receipt(receipt, definition_id=RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID)
     if (
         private.operation_id != "list"
@@ -85,19 +82,6 @@ def project_retencion_soportada_list_result(
     )
 
 
-def _refusal_receipt_matches(receipt: OperationTerminalReceipt, code: str, definition_id: str) -> bool:
-    return (
-        receipt.condition is OperationTerminalCondition.REFUSED
-        and receipt.effect is OperationEffect.NONE
-        and receipt.refusal_ref == code
-        and receipt.refusal_detail_ref is not None
-        and refused_receipt_references_hold(receipt)
-        and receipt.diagnostic_ref is None
-        and receipt.identity.definition_id == definition_id
-        and code in {RETENCION_SOPORTADA_WRITE_REFUSAL_CODE, RETENCION_SOPORTADA_REVISION_REFUSAL_CODE}
-    )
-
-
 def project_retencion_soportada_mutation_result(
     result: BaseModel,
     receipt: OperationTerminalReceipt,
@@ -105,14 +89,23 @@ def project_retencion_soportada_mutation_result(
 ) -> RetencionSoportadaMutationProjection:
     """Release one recorded or removed outcome, or its typed refusal that stored nothing."""
     message = "suffered-withholding mutation result contradicts its terminal receipt"
-    private = _execution_result(result)
+    private = execution_result_of(
+        result,
+        RetencionSoportadaOperationExecutionResult,
+        message="suffered-withholding execution result has an incompatible type",
+    )
     definition_id = receipt.identity.definition_id
     profile_id = _profile_from_receipt(receipt, definition_id=definition_id)
     if _MUTATION_DEFINITIONS.get(private.operation_id) != definition_id or private.profile_id != profile_id:
         raise ValueError(message)
     if private.outcome == "refused":
         refusal = private.refusal
-        if refusal is None or not _refusal_receipt_matches(receipt, refusal.code, definition_id):
+        if refusal is None or not refusal_receipt_matches(
+            receipt,
+            refusal.code,
+            definition_id=definition_id,
+            codes=frozenset({RETENCION_SOPORTADA_WRITE_REFUSAL_CODE, RETENCION_SOPORTADA_REVISION_REFUSAL_CODE}),
+        ):
             raise ValueError(message)
         return RetencionSoportadaMutationProjection(
             outcome="refused",

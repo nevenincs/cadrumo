@@ -9,15 +9,13 @@ from pydantic import BaseModel
 
 from ...core.operations import (
     OperationEffect,
-    OperationTerminalCondition,
-    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ..operations.models import (
     OperationTerminalReceipt,
-    refused_receipt_references_hold,
     require_succeeded_terminal_receipt,
 )
+from ..operations.profile_result_projection import execution_result_of, receipt_profile_id, refusal_receipt_matches
 from .contracts import (
     M232_RELATED_PARTY_LIST_OPERATION_DEFINITION_ID,
     M232_RELATED_PARTY_NONE_STATE_OPERATION_DEFINITION_ID,
@@ -47,39 +45,14 @@ _DEFINITIONS: Final = {
 _MESSAGE: Final = "Modelo 232 related-party result contradicts its terminal receipt"
 
 
-def _private(result: BaseModel) -> Modelo232RelatedPartyExecutionResult:
-    if type(result) is not Modelo232RelatedPartyExecutionResult:
-        raise ValueError(_MESSAGE)
-    return Modelo232RelatedPartyExecutionResult.model_validate(result.model_dump(mode="python"), strict=True)
-
-
-def _profile_from_receipt(receipt: OperationTerminalReceipt) -> UUID:
-    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
-    if profile_id is None:
-        raise ValueError(_MESSAGE)
-    return profile_id
-
-
-def _refusal_receipt_matches(receipt: OperationTerminalReceipt, code: str) -> bool:
-    return (
-        receipt.condition is OperationTerminalCondition.REFUSED
-        and receipt.effect is OperationEffect.NONE
-        and receipt.refusal_ref == code
-        and receipt.refusal_detail_ref is not None
-        and refused_receipt_references_hold(receipt)
-        and receipt.diagnostic_ref is None
-        and code in M232_RELATED_PARTY_REFUSAL_CODES
-    )
-
-
 def project_m232_related_party_list_result(
     result: BaseModel,
     receipt: OperationTerminalReceipt,
     /,
 ) -> Modelo232RelatedPartyListProjection:
     """Release the statements of one ejercicio and their verdict only against a read-only receipt."""
-    private = _private(result)
-    profile_id = _profile_from_receipt(receipt)
+    private = execution_result_of(result, Modelo232RelatedPartyExecutionResult, message=_MESSAGE)
+    profile_id = receipt_profile_id(receipt, message=_MESSAGE)
     year = private.year
     if (
         receipt.identity.definition_id != M232_RELATED_PARTY_LIST_OPERATION_DEFINITION_ID
@@ -109,7 +82,13 @@ def _refused_projection(
     profile_id: UUID,
 ) -> Modelo232RelatedPartyMutationProjection:
     refusal = private.refusal
-    if refusal is None or refusal.ejercicio != private.ejercicio or not _refusal_receipt_matches(receipt, refusal.code):
+    if (
+        refusal is None
+        or refusal.ejercicio != private.ejercicio
+        or not refusal_receipt_matches(
+            receipt, refusal.code, definition_id=None, codes=M232_RELATED_PARTY_REFUSAL_CODES
+        )
+    ):
         raise ValueError(_MESSAGE)
     return Modelo232RelatedPartyMutationProjection(
         outcome="refused", profile_id=profile_id, ejercicio=private.ejercicio, refusal=refusal
@@ -130,9 +109,9 @@ def project_m232_related_party_result(
     /,
 ) -> Modelo232RelatedPartyMutationProjection:
     """Release one stated or withdrawn payload, or its typed refusal that stored nothing."""
-    private = _private(result)
+    private = execution_result_of(result, Modelo232RelatedPartyExecutionResult, message=_MESSAGE)
     definition_id = receipt.identity.definition_id
-    profile_id = _profile_from_receipt(receipt)
+    profile_id = receipt_profile_id(receipt, message=_MESSAGE)
     if not _result_matches_receipt_identity(private, definition_id, profile_id):
         raise ValueError(_MESSAGE)
     if private.outcome == "refused":

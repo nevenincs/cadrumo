@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 from typing import Final
-from uuid import UUID
 
 from pydantic import BaseModel
 
 from ...core.operations import (
     OperationEffect,
-    OperationTerminalCondition,
-    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ..operations.models import (
     OperationTerminalReceipt,
-    refused_receipt_references_hold,
     require_succeeded_terminal_receipt,
 )
+from ..operations.profile_result_projection import execution_result_of, receipt_profile_id, refusal_receipt_matches
 from .contracts import (
     RETENCION_SOPORTADA_ABSENCE_ATTEST_OPERATION_DEFINITION_ID,
     RETENCION_SOPORTADA_ABSENCE_LIST_OPERATION_DEFINITION_ID,
@@ -39,35 +36,14 @@ _DEFINITIONS: Final = {
 _MESSAGE: Final = "suffered-withholding absence result contradicts its terminal receipt"
 
 
-def _profile_from_receipt(receipt: OperationTerminalReceipt) -> UUID:
-    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
-    if profile_id is None:
-        raise ValueError(_MESSAGE)
-    return profile_id
-
-
-def _refusal_receipt_matches(receipt: OperationTerminalReceipt, code: str) -> bool:
-    return (
-        receipt.condition is OperationTerminalCondition.REFUSED
-        and receipt.effect is OperationEffect.NONE
-        and receipt.refusal_ref == code
-        and receipt.refusal_detail_ref is not None
-        and refused_receipt_references_hold(receipt)
-        and receipt.diagnostic_ref is None
-        and code in RETENCION_SOPORTADA_ABSENCE_REFUSAL_CODES
-    )
-
-
 def project_retencion_soportada_absence_list_result(
     result: BaseModel,
     receipt: OperationTerminalReceipt,
     /,
 ) -> RetencionSoportadaAbsenceListProjection:
     """Release the stored attestations of one ejercicio only against a read-only receipt."""
-    if type(result) is not RetencionSoportadaAbsenceExecutionResult:
-        raise ValueError(_MESSAGE)
-    private = RetencionSoportadaAbsenceExecutionResult.model_validate(result.model_dump(mode="python"), strict=True)
-    profile_id = _profile_from_receipt(receipt)
+    private = execution_result_of(result, RetencionSoportadaAbsenceExecutionResult, message=_MESSAGE)
+    profile_id = receipt_profile_id(receipt, message=_MESSAGE)
     if (
         receipt.identity.definition_id != RETENCION_SOPORTADA_ABSENCE_LIST_OPERATION_DEFINITION_ID
         or private.operation_id != "list"
@@ -95,16 +71,16 @@ def project_retencion_soportada_absence_result(
     /,
 ) -> RetencionSoportadaAbsenceMutationProjection:
     """Release one attested or withdrawn outcome, or its typed refusal that stored nothing."""
-    if type(result) is not RetencionSoportadaAbsenceExecutionResult:
-        raise ValueError(_MESSAGE)
-    private = RetencionSoportadaAbsenceExecutionResult.model_validate(result.model_dump(mode="python"), strict=True)
+    private = execution_result_of(result, RetencionSoportadaAbsenceExecutionResult, message=_MESSAGE)
     definition_id = receipt.identity.definition_id
-    profile_id = _profile_from_receipt(receipt)
+    profile_id = receipt_profile_id(receipt, message=_MESSAGE)
     if _DEFINITIONS.get(private.operation_id) != definition_id or private.profile_id != profile_id:
         raise ValueError(_MESSAGE)
     if private.outcome == "refused":
         refusal = private.refusal
-        if refusal is None or not _refusal_receipt_matches(receipt, refusal.code):
+        if refusal is None or not refusal_receipt_matches(
+            receipt, refusal.code, definition_id=None, codes=RETENCION_SOPORTADA_ABSENCE_REFUSAL_CODES
+        ):
             raise ValueError(_MESSAGE)
         return RetencionSoportadaAbsenceMutationProjection(
             outcome="refused", profile_id=profile_id, ejercicio=private.ejercicio, refusal=refusal

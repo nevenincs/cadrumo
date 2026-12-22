@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from pydantic import BaseModel
 
-from ..ledger.read_access import resolve_ledger_exact_request_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import (
-    RECORDED_IDEMPOTENT_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES,
-    RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
-    RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
-    OperationCapabilities,
-)
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.person_act_declaration import OperationPersonAct
+from ..operations.profile_result_projection import (
+    CertificateOperationShape,
+    certificate_operation_capabilities,
+    resolve_certificate_operation_access,
+)
 from ..operations.registry import OperationPublicDefinitionRegistrationV1, OperationResultProjector
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .contracts import (
@@ -39,29 +35,18 @@ from .results import (
     RetencionSoportadaOperationExecutionResult,
 )
 
-
-@dataclass(frozen=True, slots=True)
-class _OperationShape:
-    request_type: type[BaseModel]
-    projection_type: type[BaseModel]
-    refusal_codes: frozenset[str]
-    mutation: bool
-    keeps_certificate_bytes: bool = False
-    """Whether the operation can keep certificate bytes in custody before it refuses the record."""
-
-
-_SHAPES: dict[str, _OperationShape] = {
-    RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID: _OperationShape(
+_SHAPES: dict[str, CertificateOperationShape] = {
+    RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID: CertificateOperationShape(
         RetencionSoportadaListRequest, RetencionSoportadaListProjection, frozenset(), mutation=False
     ),
-    RETENCION_SOPORTADA_RECORD_OPERATION_DEFINITION_ID: _OperationShape(
+    RETENCION_SOPORTADA_RECORD_OPERATION_DEFINITION_ID: CertificateOperationShape(
         RetencionSoportadaRecordRequest,
         RetencionSoportadaMutationProjection,
         RETENCION_SOPORTADA_REFUSAL_CODES,
         mutation=True,
         keeps_certificate_bytes=True,
     ),
-    RETENCION_SOPORTADA_REMOVE_OPERATION_DEFINITION_ID: _OperationShape(
+    RETENCION_SOPORTADA_REMOVE_OPERATION_DEFINITION_ID: CertificateOperationShape(
         RetencionSoportadaRemoveRequest,
         RetencionSoportadaMutationProjection,
         RETENCION_SOPORTADA_REFUSAL_CODES,
@@ -76,20 +61,7 @@ def resolve_retencion_soportada_operation_access(
     /,
 ) -> ResolvedOperationAccess:
     """Bind each certificate operation to the exact profile and its all-period scope."""
-    return resolve_ledger_exact_request_access(
-        request,
-        context,
-        request_types={definition_id: shape.request_type for definition_id, shape in _SHAPES.items()},
-        commit_definition_ids=frozenset(definition_id for definition_id, shape in _SHAPES.items() if shape.mutation),
-    )
-
-
-def _capabilities(shape: _OperationShape) -> OperationCapabilities:
-    if shape.keeps_certificate_bytes:
-        return RECORDED_IDEMPOTENT_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES
-    if shape.mutation:
-        return RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
-    return RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
+    return resolve_certificate_operation_access(request, context, shapes=_SHAPES)
 
 
 def _definition(
@@ -105,7 +77,7 @@ def _definition(
         result_type=RetencionSoportadaOperationExecutionResult,
         executor_type=RetencionSoportadaCertificadoExecutor,
         build=lambda: RetencionSoportadaCertificadoExecutor(ports_factory, definition_id=definition_id),
-        capabilities=_capabilities(shape),
+        capabilities=certificate_operation_capabilities(shape),
         refusal_detail_codes=shape.refusal_codes,
     )
 
