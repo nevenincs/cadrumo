@@ -52,14 +52,14 @@ from ...domain.contribuyente.ascendant_minimum import (
 )
 from ...domain.contribuyente.household_person_name import admitted_household_person_name, household_person_name_limit
 from ...domain.user_profile.errors import UserProfileValidationError
-from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
+from ...domain.user_profile.values import UserProfileRecord
 from .edit_baseline import require_profile_edit_baseline
 from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
 from .governed_profile_rows import ASCENDANT_COUNT_PATH, ASCENDANT_OBJECT_PATH
 from .household_person_tax_id import canonical_person_tax_id
+from .household_row_facts import replaced_row_facts, stored_leaves_without
 from .household_row_limit import declared_household_row_limit
 from .profile_record_repository import ProfileRecordRepository
-from .projections import record_to_effective_facts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -297,29 +297,6 @@ def _validated_ascendant_facts(
     return pairs
 
 
-def _replaced_ascendant_facts(current: UserProfileRecord, pairs: dict[str, str]) -> tuple[UserProfileFact, ...]:
-    stale_paths = {
-        fact.path
-        for fact in current.facts
-        if fact.path.startswith(f"{ASCENDANT_OBJECT_PATH}.") or fact.path == ASCENDANT_COUNT_PATH
-    }
-    return (
-        *(UserProfileFact(path=path, value=None) for path in sorted(stale_paths - pairs.keys())),
-        *(UserProfileFact(path=path, value=value) for path, value in pairs.items()),
-    )
-
-
-def _stored_leaves_without(current: UserProfileRecord, remove_row_index: str | None) -> dict[str, str]:
-    """The effective stored leaves, less the row at ``remove_row_index``; a row that holds nothing is refused."""
-    stored = {path: fact.value for path, fact in record_to_effective_facts(current).items() if fact.value is not None}
-    if remove_row_index is None:
-        return stored
-    prefix = f"{ASCENDANT_OBJECT_PATH}.{remove_row_index}."
-    if not any(path.startswith(prefix) and value.strip() for path, value in stored.items()):
-        _refuse(_ROW_NOT_STORED_LOCALE_KEY)
-    return {path: value for path, value in stored.items() if not path.startswith(prefix)}
-
-
 def _composed_ascendants(
     current: UserProfileRecord,
     *,
@@ -333,7 +310,12 @@ def _composed_ascendants(
     """
     if ascendants is not None:
         return ascendants
-    stored = _stored_leaves_without(current, remove_row_index)
+    stored = stored_leaves_without(
+        current,
+        remove_row_index,
+        object_path=ASCENDANT_OBJECT_PATH,
+        row_not_stored_locale_key=_ROW_NOT_STORED_LOCALE_KEY,
+    )
     return (*ascendant_rows_from_facts(stored), *(() if add_row is None else (add_row,)))
 
 
@@ -384,7 +366,9 @@ def replace_profile_ascendants(
         pairs = _validated_ascendant_facts(rows, operation)
         published = apply_profile_fact_changes(
             profile_id=profile_id,
-            changes=_replaced_ascendant_facts(current, pairs),
+            changes=replaced_row_facts(
+                current, pairs, object_path=ASCENDANT_OBJECT_PATH, count_path=ASCENDANT_COUNT_PATH
+            ),
             door=ProfileFactWriteDoor.MANAGER_ASCENDANTS,
             expected_record=current,
             profile_decode_context=decode,

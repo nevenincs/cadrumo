@@ -31,14 +31,14 @@ from ...domain.contribuyente.descendant_facts import descendant_facts_from_list,
 from ...domain.contribuyente.errors import ProfileValidationError
 from ...domain.contribuyente.household_person_name import admitted_household_person_name, household_person_name_limit
 from ...domain.user_profile.errors import UserProfileValidationError
-from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
+from ...domain.user_profile.values import UserProfileRecord
 from .capsule_record import ProfileRecordConflictError
 from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
 from .governed_profile_rows import DESCENDANT_COUNT_PATH, DESCENDANT_OBJECT_PATH
 from .household_person_tax_id import canonical_person_tax_id
+from .household_row_facts import replaced_row_facts, stored_leaves_without
 from .household_row_limit import declared_household_row_limit
 from .profile_record_repository import ProfileRecordRepository
-from .projections import record_to_effective_facts
 
 _BIRTH_DATE_LEAF: Final = "birth_date"
 _NIF_LEAF: Final = "nif"
@@ -184,29 +184,6 @@ def _validated_descendant_facts(
     return tuple(records), pairs
 
 
-def _replaced_descendant_facts(current: UserProfileRecord, pairs: dict[str, str]) -> tuple[UserProfileFact, ...]:
-    stale_paths = {
-        fact.path
-        for fact in current.facts
-        if fact.path.startswith(f"{DESCENDANT_OBJECT_PATH}.") or fact.path == DESCENDANT_COUNT_PATH
-    }
-    return (
-        *(UserProfileFact(path=path, value=None) for path in sorted(stale_paths - pairs.keys())),
-        *(UserProfileFact(path=path, value=value) for path, value in pairs.items()),
-    )
-
-
-def _stored_leaves_without(current: UserProfileRecord, remove_row_index: str | None) -> dict[str, str]:
-    """The effective stored leaves, less the row at ``remove_row_index``; a row that holds nothing is refused."""
-    stored = {path: fact.value for path, fact in record_to_effective_facts(current).items() if fact.value is not None}
-    if remove_row_index is None:
-        return stored
-    prefix = f"{DESCENDANT_OBJECT_PATH}.{remove_row_index}."
-    if not any(path.startswith(prefix) and value.strip() for path, value in stored.items()):
-        _refuse(_ROW_NOT_STORED_LOCALE_KEY)
-    return {path: value for path, value in stored.items() if not path.startswith(prefix)}
-
-
 def _composed_descendants(
     current: UserProfileRecord,
     *,
@@ -221,7 +198,12 @@ def _composed_descendants(
     """
     if descendants is not None:
         return descendants
-    stored = _stored_leaves_without(current, remove_row_index)
+    stored = stored_leaves_without(
+        current,
+        remove_row_index,
+        object_path=DESCENDANT_OBJECT_PATH,
+        row_not_stored_locale_key=_ROW_NOT_STORED_LOCALE_KEY,
+    )
     kept = encode_descendant_rows(descendant_list_from_facts(stored, authority=operation), authority=operation)
     return (*kept, *(() if add_row is None else (add_row,)))
 
@@ -270,7 +252,9 @@ def replace_profile_descendants(
             operation=operation,
         )
         validated, pairs = _validated_descendant_facts(rows, operation)
-        changes = _replaced_descendant_facts(current, pairs)
+        changes = replaced_row_facts(
+            current, pairs, object_path=DESCENDANT_OBJECT_PATH, count_path=DESCENDANT_COUNT_PATH
+        )
         published = apply_profile_fact_changes(
             profile_id=profile_id,
             changes=changes,
