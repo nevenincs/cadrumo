@@ -132,10 +132,10 @@ def xml_dictionary_element_order(
     return order
 
 
-def xml_dictionary_repeating_element_paths(
-    source: SourceReference, *, source_payloads: Mapping[str, bytes]
-) -> Mapping[str, int | None]:
-    """Return each repeating element's absolute path and the occurrences it admits; ``None`` is unbounded."""
+def _xsd_root_declaration(
+    source: SourceReference, source_payloads: Mapping[str, bytes]
+) -> tuple[Mapping[str, ElementTree.Element[str]], ElementTree.Element[str]]:
+    """Return the XSD's named complex types and its root element declaration, refusing an XSD without one."""
     root = xml_dictionary_xsd_root(source, source_payloads=source_payloads)
     named_types = {
         name: node for node in root.iter(f"{XSD_NS}complexType") if ((name := node.get("name")) is not None and name)
@@ -150,6 +150,14 @@ def xml_dictionary_repeating_element_paths(
             translated_message="errors.integrity.filing_export_xsd_root_absent",
             context={"source": source.id, "root": XML_DICTIONARY_ROOT_TAG},
         )
+    return named_types, declaration
+
+
+def xml_dictionary_repeating_element_paths(
+    source: SourceReference, *, source_payloads: Mapping[str, bytes]
+) -> Mapping[str, int | None]:
+    """Return each repeating element's absolute path and the occurrences it admits; ``None`` is unbounded."""
+    named_types, declaration = _xsd_root_declaration(source, source_payloads)
     repeating_paths: dict[str, int | None] = {}
     _record_xsd_child_order(
         "",
@@ -166,20 +174,7 @@ def xml_dictionary_optional_element_paths(
     source: SourceReference, *, source_payloads: Mapping[str, bytes]
 ) -> frozenset[str]:
     """Return the absolute paths whose XSD element declaration is optional."""
-    root = xml_dictionary_xsd_root(source, source_payloads=source_payloads)
-    named_types = {
-        name: node for node in root.iter(f"{XSD_NS}complexType") if ((name := node.get("name")) is not None and name)
-    }
-    declaration = next(
-        (node for node in root if node.tag == f"{XSD_NS}element" and node.get("name") == XML_DICTIONARY_ROOT_TAG),
-        None,
-    )
-    if declaration is None:
-        raise FilingExportDesignIntegrityError(
-            f"XML dictionary XSD source {source.id!r} declares no {XML_DICTIONARY_ROOT_TAG!r} root element",
-            translated_message="errors.integrity.filing_export_xsd_root_absent",
-            context={"source": source.id, "root": XML_DICTIONARY_ROOT_TAG},
-        )
+    named_types, declaration = _xsd_root_declaration(source, source_payloads)
     optional_paths: set[str] = set()
     _record_xsd_child_order(
         "",
