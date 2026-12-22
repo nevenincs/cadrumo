@@ -20,10 +20,10 @@ from typing import Final
 from pydantic import ValidationError
 
 from ...core.decimal.grammar import try_parse_canonical_decimal
-from ...core.errors.hierarchy import CadrumoError, ProfileAnswerTypeError
 from ...core.parsing.dates import parse_iso8601_date
 from .inmueble_facts import rows_from_facts
 from .posicion_record import PosicionRecord
+from .row_fact_errors import refuse_row_fact, validation_error_leaf
 
 POSICION_SECTION: Final = "inversiones_posicion"
 
@@ -39,38 +39,20 @@ _REQUIRED_LEAVES: Final = (
 type RowValues = Mapping[str, str]
 
 
-def _refuse(message: str, *, leaf: str) -> ProfileAnswerTypeError:
-    return ProfileAnswerTypeError(message, context={"key": leaf})
-
-
-def _error_leaf(error: ValidationError) -> str:
-    for item in error.errors():
-        ctx = item.get("ctx")
-        raised = ctx.get("error") if ctx is not None else None
-        cause = raised.__cause__ if isinstance(raised, BaseException) else None
-        context = (cause.context if isinstance(cause, CadrumoError) else None) or {}
-        key = context.get("key")
-        if isinstance(key, str):
-            return key
-        if item["loc"]:
-            return str(item["loc"][-1])
-    return "row"
-
-
 def _date(raw: str, *, leaf: str) -> date:
     try:
         parsed = parse_iso8601_date(raw)
     except ValueError:
         parsed = None
     if parsed is None:
-        raise _refuse("write a calendar date as YYYY-MM-DD", leaf=leaf)
+        raise refuse_row_fact("write a calendar date as YYYY-MM-DD", leaf=leaf)
     return parsed
 
 
 def _share(raw: str) -> Decimal:
     value = try_parse_canonical_decimal(raw)
     if value is None:
-        raise _refuse("write a percentage as a decimal number", leaf="porcentaje_titularidad")
+        raise refuse_row_fact("write a percentage as a decimal number", leaf="porcentaje_titularidad")
     return value
 
 
@@ -78,7 +60,7 @@ def posicion_from_row(clave: int, row: RowValues) -> PosicionRecord:
     """Build one position from the facts of its row, refusing what does not cohere."""
     for leaf in _REQUIRED_LEAVES:
         if leaf not in row:
-            raise _refuse(
+            raise refuse_row_fact(
                 "a position states its kind, its payer, its source state, the share held and since when",
                 leaf=leaf,
             )
@@ -96,7 +78,7 @@ def posicion_from_row(clave: int, row: RowValues) -> PosicionRecord:
     try:
         return PosicionRecord.model_validate(data, strict=False)
     except ValidationError as error:
-        raise _refuse("the stated facts do not cohere", leaf=_error_leaf(error)) from error
+        raise refuse_row_fact("the stated facts do not cohere", leaf=validation_error_leaf(error)) from error
 
 
 def posicion_row_values(record: PosicionRecord) -> dict[str, str]:

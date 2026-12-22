@@ -26,10 +26,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
-from pydantic import BaseModel, ValidationError
-
 from ...core.decimal.grammar import try_parse_canonical_decimal
-from ...core.errors.hierarchy import CadrumoError, ProfileAnswerTypeError
 from ...core.parsing.dates import parse_iso8601_date
 from .arrendamiento_record import ArrendamientoRecord, Inquilino
 from .inmueble_record import (
@@ -39,6 +36,7 @@ from .inmueble_record import (
     UsoInmueble,
     ValorCatastral,
 )
+from .row_fact_errors import refuse_row_fact, validated_row
 
 INMUEBLE_SECTION: Final = "renta_inmueble"
 ARRENDAMIENTO_SECTION: Final = "renta_arrendamiento"
@@ -60,32 +58,6 @@ _TITULARIDAD_LEAVES: Final = (
 type RowValues = Mapping[str, str]
 
 
-def _refuse(message: str, *, leaf: str) -> ProfileAnswerTypeError:
-    return ProfileAnswerTypeError(message, context={"key": leaf})
-
-
-def _error_leaf(error: ValidationError) -> str:
-    for item in error.errors():
-        ctx = item.get("ctx")
-        raised = ctx.get("error") if ctx is not None else None
-        cause = raised.__cause__ if isinstance(raised, BaseException) else None
-        context = (cause.context if isinstance(cause, CadrumoError) else None) or {}
-        key = context.get("key")
-        if isinstance(key, str):
-            return key
-        if item["loc"]:
-            return str(item["loc"][-1])
-    return "row"
-
-
-def _validated[ModelT: BaseModel](model: type[ModelT], data: Mapping[str, object]) -> ModelT:
-    """Validate one record, turning a model refusal into the typed refusal that names its leaf."""
-    try:
-        return model.model_validate(data, strict=False)
-    except ValidationError as error:
-        raise _refuse("the stated facts do not cohere", leaf=_error_leaf(error)) from error
-
-
 def _text(raw: object) -> str:
     if isinstance(raw, bool):
         return "true" if raw else "false"
@@ -100,14 +72,14 @@ def _date(raw: str, *, leaf: str) -> date:
     except ValueError:
         parsed = None
     if parsed is None:
-        raise _refuse("write a calendar date as YYYY-MM-DD", leaf=leaf)
+        raise refuse_row_fact("write a calendar date as YYYY-MM-DD", leaf=leaf)
     return parsed
 
 
 def _money(raw: str, *, leaf: str) -> Decimal:
     value = try_parse_canonical_decimal(raw)
     if value is None or value != value.quantize(_CENTS):
-        raise _refuse("write an amount with at most two decimals", leaf=leaf)
+        raise refuse_row_fact("write an amount with at most two decimals", leaf=leaf)
     return value
 
 
@@ -118,13 +90,13 @@ def money_text(value: Decimal) -> str:
 
 def _whole_number(raw: str, *, leaf: str) -> int:
     if not _WHOLE_NUMBER.fullmatch(raw):
-        raise _refuse("write a whole number", leaf=leaf)
+        raise refuse_row_fact("write a whole number", leaf=leaf)
     return int(raw)
 
 
 def _boolean(raw: str, *, leaf: str) -> bool:
     if raw not in ("true", "false"):
-        raise _refuse("write true or false", leaf=leaf)
+        raise refuse_row_fact("write true or false", leaf=leaf)
     return raw == "true"
 
 
@@ -134,14 +106,14 @@ def _entries(raw: str, *, leaf: str, parts: int, optional: int = 0) -> list[list
     for chunk in raw.split(ENTRY_SEPARATOR):
         pieces = [piece.strip() for piece in chunk.split(_PART_SEPARATOR)]
         if not parts - optional <= len(pieces) <= parts:
-            raise _refuse(f"each entry has {parts} parts separated by ':'", leaf=leaf)
+            raise refuse_row_fact(f"each entry has {parts} parts separated by ':'", leaf=leaf)
         entries.append(pieces + [""] * (parts - len(pieces)))
     return entries
 
 
 def _year(raw: str, *, leaf: str, what: str) -> int:
     if not _YEAR.fullmatch(raw):
-        raise _refuse(f"{what} has four digits", leaf=leaf)
+        raise refuse_row_fact(f"{what} has four digits", leaf=leaf)
     return int(raw)
 
 
@@ -149,7 +121,7 @@ def valor_catastral_from_entry(
     year: str, total: str, construccion: str, vigor: str = "", *, leaf: str
 ) -> ValorCatastral:
     """Judge the parts of one cadastral value; the text parser and a structured write share this."""
-    return _validated(
+    return validated_row(
         ValorCatastral,
         {
             "year": _year(year.strip(), leaf=leaf, what="an IBI year"),
@@ -183,7 +155,7 @@ def serialise_valores_catastrales(values: tuple[ValorCatastral, ...]) -> str:
 
 def mejora_from_entry(fecha: str, importe: str, *, leaf: str) -> MejoraInmueble:
     """Judge the parts of one improvement; the text parser and a structured write share this."""
-    return _validated(
+    return validated_row(
         MejoraInmueble, {"fecha": _date(fecha.strip(), leaf=leaf), "importe": _money(importe.strip(), leaf=leaf)}
     )
 
@@ -204,7 +176,7 @@ def serialise_mejoras(mejoras: tuple[MejoraInmueble, ...]) -> str:
 
 def uso_from_entry(tipo: str, desde: str, hasta: str = "", *, leaf: str) -> UsoInmueble:
     """Judge the parts of one use; the text parser and a structured write share this."""
-    return _validated(
+    return validated_row(
         UsoInmueble,
         {
             "tipo": tipo.strip(),
@@ -231,8 +203,8 @@ def serialise_usos(usos: tuple[UsoInmueble, ...]) -> str:
 def inquilino_from_entry(nif: str, franja: str, extranjero: str, *, leaf: str) -> Inquilino:
     """Judge the parts of one tenant; the text parser and a structured write share this."""
     if extranjero.strip() not in ("si", "no"):
-        raise _refuse("the foreign-identifier flag is si or no", leaf=leaf)
-    return _validated(
+        raise refuse_row_fact("the foreign-identifier flag is si or no", leaf=leaf)
+    return validated_row(
         Inquilino, {"nif": nif.strip(), "franja_edad": franja.strip(), "extranjero": extranjero.strip() == "si"}
     )
 
@@ -262,8 +234,8 @@ def _titularidad(row: RowValues) -> InmuebleTitularidad | None:
         return None
     for leaf in ("titularidad_regimen", "titular"):
         if leaf not in row:
-            raise _refuse("a titularidad states its regime and its titular together", leaf=leaf)
-    return _validated(
+            raise refuse_row_fact("a titularidad states its regime and its titular together", leaf=leaf)
+    return validated_row(
         InmuebleTitularidad,
         {
             "regimen": row["titularidad_regimen"],
@@ -281,7 +253,7 @@ def _percentage(leaf: str) -> Callable[[str], Decimal]:
     def read(raw: str) -> Decimal:
         value = try_parse_canonical_decimal(raw)
         if value is None:
-            raise _refuse("write a percentage as a decimal number", leaf=leaf)
+            raise refuse_row_fact("write a percentage as a decimal number", leaf=leaf)
         return value
 
     return read
@@ -290,7 +262,7 @@ def _percentage(leaf: str) -> Callable[[str], Decimal]:
 def inmueble_from_row(clave: int, row: RowValues) -> InmuebleRecord:
     """Build one property from the facts of its row, refusing what does not cohere."""
     if "situacion" not in row:
-        raise _refuse("a property states its situacion", leaf="situacion")
+        raise refuse_row_fact("a property states its situacion", leaf="situacion")
 
     def date_of(leaf: str) -> date | None:
         return _optional(row, leaf, lambda raw: _date(raw, leaf=leaf))
@@ -298,7 +270,7 @@ def inmueble_from_row(clave: int, row: RowValues) -> InmuebleRecord:
     def money_of(leaf: str) -> Decimal | None:
         return _optional(row, leaf, lambda raw: _money(raw, leaf=leaf))
 
-    return _validated(
+    return validated_row(
         InmuebleRecord,
         {
             "clave": clave,
@@ -335,7 +307,7 @@ def arrendamiento_from_row(clave: int, row: RowValues) -> ArrendamientoRecord:
     """Build one lease from the facts of its row, refusing what does not cohere."""
     for leaf in ("inmueble", "fecha_contrato", "fecha_inicio"):
         if leaf not in row:
-            raise _refuse("a lease states its property, its contract date and its start", leaf=leaf)
+            raise refuse_row_fact("a lease states its property, its contract date and its start", leaf=leaf)
 
     def date_of(leaf: str) -> date | None:
         return _optional(row, leaf, lambda raw: _date(raw, leaf=leaf))
@@ -346,7 +318,7 @@ def arrendamiento_from_row(clave: int, row: RowValues) -> ArrendamientoRecord:
     def flag_of(leaf: str) -> bool | None:
         return _optional(row, leaf, lambda raw: _boolean(raw, leaf=leaf))
 
-    return _validated(
+    return validated_row(
         ArrendamientoRecord,
         {
             "clave": clave,
@@ -449,7 +421,9 @@ def rows_from_facts(section: str, path_values: Mapping[str, object]) -> dict[int
         text = "" if raw is None else _text(raw)
         if match is None or match["section"] != section:
             if text:
-                raise _refuse("a row fact is addressed by its row position", leaf=path.removeprefix(f"{section}."))
+                raise refuse_row_fact(
+                    "a row fact is addressed by its row position", leaf=path.removeprefix(f"{section}.")
+                )
             continue
         if text:
             rows.setdefault(int(match["row"]), {})[match["leaf"]] = text

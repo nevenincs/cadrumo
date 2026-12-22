@@ -18,12 +18,12 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Final
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from ...core.decimal.grammar import try_parse_canonical_decimal
-from ...core.errors.hierarchy import CadrumoError, ProfileAnswerTypeError
 from .iae_local_record import IaeElementoTributarioRecord, IaeLocalRecord, IaeLocalSuperficieRecord
 from .inmueble_facts import rows_from_facts
+from .row_fact_errors import refuse_row_fact, validated_row
 
 IAE_LOCAL_SECTION: Final = "iae_local"
 IAE_LOCAL_SUPERFICIE_SECTION: Final = "iae_local_superficie"
@@ -57,43 +57,18 @@ _LOCAL_TEXT_LEAVES: Final = (
 type RowValues = Mapping[str, str]
 
 
-def _refuse(message: str, *, leaf: str) -> ProfileAnswerTypeError:
-    return ProfileAnswerTypeError(message, context={"key": leaf})
-
-
 def _whole_number(raw: str, *, leaf: str) -> int:
     if not _WHOLE_NUMBER.fullmatch(raw):
-        raise _refuse("write a whole number of at most five digits", leaf=leaf)
+        raise refuse_row_fact("write a whole number of at most five digits", leaf=leaf)
     return int(raw)
 
 
 def _row_key(raw: str | None, *, leaf: str) -> int:
     if raw is None:
-        raise _refuse("name the row this row belongs to", leaf=leaf)
+        raise refuse_row_fact("name the row this row belongs to", leaf=leaf)
     if not raw.isdigit():
-        raise _refuse("a row key is a whole number", leaf=leaf)
+        raise refuse_row_fact("a row key is a whole number", leaf=leaf)
     return int(raw)
-
-
-def _error_leaf(error: ValidationError) -> str:
-    for item in error.errors():
-        ctx = item.get("ctx")
-        raised = ctx.get("error") if ctx is not None else None
-        cause = raised.__cause__ if isinstance(raised, BaseException) else None
-        context = (cause.context if isinstance(cause, CadrumoError) else None) or {}
-        key = context.get("key")
-        if isinstance(key, str):
-            return key
-        if item["loc"]:
-            return str(item["loc"][-1])
-    return "row"
-
-
-def _validated[ModelT: BaseModel](model: type[ModelT], data: Mapping[str, object]) -> ModelT:
-    try:
-        return model.model_validate(data, strict=False)
-    except ValidationError as error:
-        raise _refuse("the stated facts do not cohere", leaf=_error_leaf(error)) from error
 
 
 def _stated(record: BaseModel, leaves: tuple[str, ...]) -> dict[str, str]:
@@ -115,7 +90,7 @@ def iae_local_from_row(clave: int, row: RowValues) -> IaeLocalRecord:
     }
     data.update({leaf: row[leaf] for leaf in _LOCAL_TEXT_LEAVES if leaf in row})
     data.update({leaf: _whole_number(row[leaf], leaf=leaf) for leaf in _LOCAL_INTEGER_LEAVES if leaf in row})
-    return _validated(IaeLocalRecord, data)
+    return validated_row(IaeLocalRecord, data)
 
 
 def iae_local_row_values(record: IaeLocalRecord) -> dict[str, str]:
@@ -136,7 +111,7 @@ def iae_superficie_from_row(clave: int, row: RowValues) -> IaeLocalSuperficieRec
         "clase": row.get("clase"),
     }
     data.update({leaf: _whole_number(row[leaf], leaf=leaf) for leaf in _SURFACE_LEAVES if leaf in row})
-    return _validated(IaeLocalSuperficieRecord, data)
+    return validated_row(IaeLocalSuperficieRecord, data)
 
 
 def iae_superficie_row_values(record: IaeLocalSuperficieRecord) -> dict[str, str]:
@@ -149,7 +124,7 @@ def iae_elemento_from_row(clave: int, row: RowValues) -> IaeElementoTributarioRe
     numero = row.get("numero")
     parsed = None if numero is None else try_parse_canonical_decimal(numero)
     if numero is not None and parsed is None:
-        raise _refuse("write a number of units with at most two decimals", leaf="numero")
+        raise refuse_row_fact("write a number of units with at most two decimals", leaf="numero")
     data: dict[str, object] = {
         "clave": clave,
         "actividad": _row_key(row.get("actividad"), leaf="actividad"),
@@ -158,7 +133,7 @@ def iae_elemento_from_row(clave: int, row: RowValues) -> IaeElementoTributarioRe
         "description": row.get("description"),
         "numero": parsed,
     }
-    return _validated(IaeElementoTributarioRecord, data)
+    return validated_row(IaeElementoTributarioRecord, data)
 
 
 def _units_text(value: Decimal) -> str:
@@ -193,7 +168,7 @@ def iae_superficies_from_facts(path_values: Mapping[str, object]) -> tuple[IaeLo
     )
     pairs = [(record.local, record.clase) for record in records]
     if len(set(pairs)) != len(pairs):
-        raise _refuse("a local states each surface class once", leaf="clase")
+        raise refuse_row_fact("a local states each surface class once", leaf="clase")
     return records
 
 
@@ -205,7 +180,7 @@ def iae_elementos_from_facts(path_values: Mapping[str, object]) -> tuple[IaeElem
     )
     lines = [(record.actividad, record.linea) for record in records]
     if len(set(lines)) != len(lines):
-        raise _refuse("an activity states each Apartado VI A line once", leaf="linea")
+        raise refuse_row_fact("an activity states each Apartado VI A line once", leaf="linea")
     return records
 
 

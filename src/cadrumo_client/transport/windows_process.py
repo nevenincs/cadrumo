@@ -123,6 +123,30 @@ class WindowsProcessScope:
             self._children.append(process)
             return process
 
+    def _launch_owned(
+        self,
+        executable: Path,
+        directory: Path,
+        arguments: Sequence[str],
+        environment: Mapping[str, str],
+        child_ends: tuple[NativeWindowsHandle, ...],
+    ) -> WindowsOwnedProcess:
+        """Launch resolved paths into the unfenced job on ``child_ends`` and own the child."""
+        with self._lock:
+            if self._launch_fenced or self._job is None:
+                raise RefusalError(RefusalCode.CONTAINMENT_UNAVAILABLE)
+            handle, thread_handle, pid = launch_in_windows_job(
+                self._job,
+                executable=executable,
+                arguments=arguments,
+                directory=directory,
+                environment=environment,
+                standard_handles=cast("tuple[int, int, int]", tuple(int(end) for end in child_ends)),
+            )
+            process = WindowsOwnedProcess(handle=handle, thread_handle=thread_handle, pid=pid)
+            self._children.append(process)
+            return process
+
     def launch_with_standard_pipes(
         self, *, executable: Path, arguments: Sequence[str], directory: Path, environment: Mapping[str, str]
     ) -> tuple[WindowsOwnedProcess, BinaryIO, BinaryIO, BinaryIO]:
@@ -139,19 +163,7 @@ class WindowsProcessScope:
         executable, directory = _resolve_launch_paths(executable, directory, arguments, environment)
         child_ends, parent_ends = windows_standard_pipes()
         try:
-            with self._lock:
-                if self._launch_fenced or self._job is None:
-                    raise RefusalError(RefusalCode.CONTAINMENT_UNAVAILABLE)
-                handle, thread_handle, pid = launch_in_windows_job(
-                    self._job,
-                    executable=executable,
-                    arguments=arguments,
-                    directory=directory,
-                    environment=environment,
-                    standard_handles=cast("tuple[int, int, int]", tuple(int(end) for end in child_ends)),
-                )
-                process = WindowsOwnedProcess(handle=handle, thread_handle=thread_handle, pid=pid)
-                self._children.append(process)
+            process = self._launch_owned(executable, directory, arguments, environment, child_ends)
         except BaseException:
             for end in parent_ends:
                 end.Close()
@@ -175,19 +187,7 @@ class WindowsProcessScope:
         executable, directory = _resolve_launch_paths(executable, directory, arguments, environment)
         child_ends, standard_error = windows_standard_error_pipe()
         try:
-            with self._lock:
-                if self._launch_fenced or self._job is None:
-                    raise RefusalError(RefusalCode.CONTAINMENT_UNAVAILABLE)
-                handle, thread_handle, pid = launch_in_windows_job(
-                    self._job,
-                    executable=executable,
-                    arguments=arguments,
-                    directory=directory,
-                    environment=environment,
-                    standard_handles=cast("tuple[int, int, int]", tuple(int(end) for end in child_ends)),
-                )
-                process = WindowsOwnedProcess(handle=handle, thread_handle=thread_handle, pid=pid)
-                self._children.append(process)
+            process = self._launch_owned(executable, directory, arguments, environment, child_ends)
         except BaseException:
             standard_error.close()
             raise

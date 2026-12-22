@@ -324,8 +324,14 @@ class AttachmentReleases:
         document = self._gateway.document(read.conversation_id, read.name)
         return _refused(DisclosureRefusalCode.DOCUMENT_REMOVED, read) if document is None else (read, document)
 
-    def card(self, run_id: str, request_id: str) -> AttachmentCardAnswer:
-        """Return what the approval card shows; none of it comes from the request's words."""
+    def _held_read(
+        self, run_id: str, request_id: str
+    ) -> (
+        tuple[PendingRead, StoredDocument, tuple[DisclosureGrant, ...], StoredGrants]
+        | AttachmentNotRequired
+        | AttachmentRefusal
+    ):
+        """Return the off-host read with the grants held for it, or the answer that ends it early."""
         session = self._session()
         if session is None:
             return _refused(DisclosureRefusalCode.NOT_SIGNED_IN)
@@ -342,6 +348,14 @@ class AttachmentReleases:
         if stored is None:
             return _refused(DisclosureRefusalCode.NOT_SIGNED_IN, read)
         held = (*self._current_session_grants(session), *stored.grants)
+        return read, document, held, stored
+
+    def card(self, run_id: str, request_id: str) -> AttachmentCardAnswer:
+        """Return what the approval card shows; none of it comes from the request's words."""
+        held_read = self._held_read(run_id, request_id)
+        if not isinstance(held_read, tuple):
+            return held_read
+        read, document, held, _ = held_read
         return AttachmentCard(
             name=read.name,
             media_type=document.media_type,
@@ -355,22 +369,10 @@ class AttachmentReleases:
 
     def release(self, run_id: str, request_id: str, scope: ReleaseScope | None) -> AttachmentReleaseAnswer:
         """Release one read under an existing grant, or under the person's answer in ``scope``."""
-        session = self._session()
-        if session is None:
-            return _refused(DisclosureRefusalCode.NOT_SIGNED_IN)
-        resolved = self._resolve(run_id, request_id)
-        if isinstance(resolved, AttachmentRefusal):
-            return resolved
-        read, document = resolved
-        if not self._off_host(read.provider, read.transport):
-            return AttachmentNotRequired()
-        barred = self._eligibility()
-        if barred is not None:
-            return self._barred(read, document, barred)
-        stored = self._store.read_grants()
-        if stored is None:
-            return _refused(DisclosureRefusalCode.NOT_SIGNED_IN, read)
-        held = (*self._current_session_grants(session), *stored.grants)
+        held_read = self._held_read(run_id, request_id)
+        if not isinstance(held_read, tuple):
+            return held_read
+        read, document, held, stored = held_read
         covered = any(_covers(grant, read, document) for grant in held)
         if scope is None and not covered:
             return _refused(DisclosureRefusalCode.ACKNOWLEDGEMENT_MISSING, read)
