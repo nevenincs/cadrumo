@@ -59,8 +59,6 @@ from .secure_model_document import resolve_profile_secure_object_repository
 
 _log = get_logger(__name__)
 
-PRORRATA_REGISTER_FILENAME = "prorrata-register.secure-object"
-
 
 class ProrrataRegisterRepository:
     """Governed repository for the encrypted register singleton.

@@ -26,8 +26,6 @@ from .secure_model_document import (
 
 _log = get_logger(__name__)
 
-ACTIVIDAD_ASSET_HISTORY_FILENAME = "actividad-asset-history.secure-object"
-
 
 class ActividadAssetHistoryPersistenceError(PersistenceDegradationError):
     """Raised when encrypted activity-asset history cannot be reopened safely."""

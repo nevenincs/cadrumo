@@ -37,8 +37,6 @@ from .secure_model_document import (
 
 _log = get_logger(__name__)
 
-BIENES_INVERSION_REGISTER_FILENAME = "bienes-inversion-iva-register.secure-object"
-
 
 class BienesInversionIvaRegisterRepository:
     """Governed repository for the encrypted register singleton.

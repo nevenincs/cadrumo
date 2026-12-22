@@ -45,8 +45,6 @@ from .secure_model_document import (
 
 _log = get_logger(__name__)
 
-INVENTORY_LEDGER_FILENAME = "inventory-ledger.secure-object"
-
 
 def record_movement(
     actividad_id: str,

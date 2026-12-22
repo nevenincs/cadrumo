@@ -230,25 +230,6 @@ def _typed_patch_value[T](patch: ManualLedgerTransactionPatch, field: str, value
     return adapter.validate_python(value)
 
 
-def ledger_values_differing_from_stored(
-    command: ManualLedgerTransactionCommand, current: Transaction
-) -> tuple[str, ...]:
-    """Return the sorted names of the row values ``command`` carries that differ from the stored row's.
-
-    The stamp naming the last writer's mechanism is not a value. Equal here is
-    equal in value and says nothing of the written form: ``500`` compares equal
-    to a stored ``500.00``. So this can show that a command is a changed write,
-    and cannot show that the row it would store is the row that is stored.
-    """
-    command_fields = command_idempotency_fields(command)
-    current_fields = transaction_idempotency_fields(current)
-    return tuple(
-        sorted(
-            name for name, value in command_fields.items() if name != "classified_by" and current_fields[name] != value
-        )
-    )
-
-
 def transaction_catalogue_object_id(bucket_id: str) -> str:
     return f"transaction-catalogue:{bucket_id.strip()}"
 
