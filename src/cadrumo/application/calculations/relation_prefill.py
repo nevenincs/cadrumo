@@ -485,7 +485,7 @@ def scoped_relation_source_requirements(
     start is a period in which the taxpayer had no filing obligation, so its
     absence must NOT unresolve the whole fold (the partial-year-start
     enhancement for a mid-year-start filer). Reuses the cross-period clean-state
-    gate's ``_period_strictly_before_activity_start`` predicate - one shared
+    gate's ``period_strictly_before_activity_start`` predicate - one shared
     partition governs both the gate and the relation fold-in
     (one-aggregation-path; no parallel scoping math). Non-calendar instalment
     claves (1P/2P/3P) have no date span and are never scoped, so sociedad

@@ -298,7 +298,7 @@ def test_first_filer_2t_alta_clean_state_suppresses_pre_activity_casilla_05_requ
     The casilla-05 carry registers a 1T prior-quarter requirement for a 2T target,
     but a taxpayer whose activity began in 2T had no 1T obligation. The activity-start
     scoping (``partition_cross_period_requirements_by_activity_start`` /
-    ``_period_strictly_before_activity_start``) bound to the operator-declared
+    ``period_strictly_before_activity_start``) bound to the operator-declared
     ``activity_start_date`` suppresses the pre-activity 1T requirement: it resolves
     to a provenance-marked no-prior-obligation zero rather than a missing-observation
     blocker, so the verdict is clean for a genuine first filer.

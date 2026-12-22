@@ -256,7 +256,7 @@ class Modelo202InstalmentNotOwedProvenance(BaseModel):
     base_source_period: Period | None = None
 
 
-def _period_strictly_before_activity_start(period: Period, activity_start_date: date) -> bool:
+def period_strictly_before_activity_start(period: Period, activity_start_date: date) -> bool:
     """Return whether ``period`` falls STRICTLY before the activity-start date.
 
     The ratified boundary semantics: the
@@ -279,11 +279,6 @@ def _period_strictly_before_activity_start(period: Period, activity_start_date: 
     if not period.has_date_span():
         return False
     return period.end_date < activity_start_date
-
-
-def period_strictly_before_activity_start(period: Period, activity_start_date: date) -> bool:
-    """Report whether ``period`` closes before economic activity began."""
-    return _period_strictly_before_activity_start(period, activity_start_date)
 
 
 class CrossPeriodDependencyRequirement(BaseModel):
