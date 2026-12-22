@@ -354,7 +354,7 @@ def _m131_project_data_base_inputs(
     return projected
 
 
-def _m131_objective_estimation_data_base_inputs(
+def m131_objective_estimation_data_base_inputs(
     *,
     work_unit: WorkUnit,
     revision: ModeloRevision,
@@ -376,7 +376,8 @@ def _m131_objective_estimation_data_base_inputs(
     return _m131_project_data_base_inputs(inputs, target_casillas=target_casillas)
 
 
-def _calculated_decimal(value: object | None) -> Decimal:
+def calculated_decimal(value: object | None) -> Decimal:
+    """Return a calculated value as a strict ``Decimal``, reading ``None`` as zero."""
     if value is None:
         return ZERO
     return coerce_decimal_strict(value)
@@ -443,7 +444,7 @@ def _general_regime_figure_present(
     """Whether a reconciled annual box or its resolved 303 fold holds a non-zero figure."""
     for _relation_id, binding_id, _targets, _source_casilla, annual_casilla in targets:
         for value in (casilla_values.get(annual_casilla), resolved_binding_values.get(binding_id)):
-            if value is not None and _calculated_decimal(value) != ZERO:
+            if value is not None and calculated_decimal(value) != ZERO:
                 return True
     return False
 
@@ -499,7 +500,7 @@ def _reconciliation_slot_grounded(
     if binding_id in resolved_binding_values or annual_casilla in resolved_annual_casillas:
         return True
     annual_value = casilla_values.get(annual_casilla)
-    if annual_value is not None and _calculated_decimal(annual_value) != ZERO:
+    if annual_value is not None and calculated_decimal(annual_value) != ZERO:
         return False
     if annual_casilla in proven_zero_annual_casillas:
         return True
@@ -614,7 +615,7 @@ def _incomplete_reconciliation_error(
     )
 
 
-def _raise_if_m390_303_reconciliation_would_save_silent_zero(
+def raise_if_m390_303_reconciliation_would_save_silent_zero(
     *,
     work_unit: WorkUnit,
     snapshot: RegistrySnapshot,
@@ -769,7 +770,7 @@ def _rows_beyond_resolver(
     return tuple(row for row in detail_rows if row not in resolver_rows)
 
 
-def _detail_row_binding_values_for_calculation(
+def detail_row_binding_values_for_calculation(
     *,
     resolver_rows: tuple[ModeloDetailRow, ...],
     revision: ModeloRevision,
@@ -791,9 +792,3 @@ def _detail_row_binding_values_for_calculation(
     return _detail_summary_values(
         summary_bindings, operador_rows, rectification_rows, importe_operaciones, importe_rectificaciones
     )
-
-
-calculated_decimal = _calculated_decimal
-detail_row_binding_values_for_calculation = _detail_row_binding_values_for_calculation
-m131_objective_estimation_data_base_inputs = _m131_objective_estimation_data_base_inputs
-raise_if_m390_303_reconciliation_would_save_silent_zero = _raise_if_m390_303_reconciliation_would_save_silent_zero
