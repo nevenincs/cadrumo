@@ -265,7 +265,7 @@ class AeatSyncWorkspaceSourceObservationV1(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _coherent(self) -> Self:
-        observable = _observable(self.availability)
+        observable = source_observation_is_observable(self.availability)
         if observable != (self.observed_at is not None and self.item_count is not None):
             raise ValueError("source observability contradicts its time/count")
         if self.availability is AeatSyncWorkspaceAvailability.AVAILABLE:
@@ -1037,9 +1037,6 @@ def public_notification_row(
 def source_observation_is_observable(value: AeatSyncWorkspaceAvailability) -> bool:
     """Return whether a source has an observation that can support a claim."""
     return value in {AeatSyncWorkspaceAvailability.AVAILABLE, AeatSyncWorkspaceAvailability.STALE}
-
-
-_observable = source_observation_is_observable
 
 
 def _optional_time(state: object, when: UtcInstant | None, missing: object) -> None:
