@@ -8,6 +8,10 @@ consumed in the body:
   keyword contract on the ``ExecutableRequest`` Protocol stub
   (:mod:`cadrumo.adapters.outbound.google.api`). The stub body is ``...``; the
   name matches the wire client's keyword argument and cannot be renamed.
+* ``exc_val`` and ``exc_tb`` — the ``__aexit__`` parameters of
+  :class:`cadrumo_mcp.mcp.server.MalformedLineAnsweringStream`, which the MCP
+  library's ``ReadStream`` protocol requires by name; the stream closes itself
+  whatever the exception, so neither is read.
 
 Each entry is kept only while vulture, run without this file, still reports
 its name; ``test_vulture_whitelist_is_not_stale`` enforces that, so a mirror
@@ -27,3 +31,8 @@ from __future__ import annotations
 def _execute(num_retries: object) -> object:
     """Mirror ``ExecutableRequest.execute`` keyword contract."""
     return num_retries
+
+
+async def _aexit(exc_val: object, exc_tb: object) -> object:
+    """Mirror ``ReadStream.__aexit__`` named-parameter contract."""
+    return exc_val, exc_tb
