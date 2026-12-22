@@ -70,33 +70,33 @@ class _ResponseControlContext:
     pending: OperationPendingInteraction
 
 
-def _response_control_request_or_refusal(
+def response_control_request_or_refusal(
     request: OperationResponseControlVersionHeader | OperationResponseControlRequestV1,
 ) -> OperationResponseControlRequestV1 | OperationResponseControlRefusalV1:
     """Validate the versioned response-control envelope before reading state."""
     if request.response_control_version != _SUPPORTED_VERSION:
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.UNSUPPORTED_VERSION,
             requested_version=request.response_control_version,
         )
     if not isinstance(request, OperationResponseControlRequestV1):
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.RESPONSE_AUTHORITY_UNAVAILABLE,
             requested_version=1,
         )
     return request
 
 
-async def _load_response_control_context(
+async def load_response_control_context(
     reader: OperationObservationReader,
     request: OperationResponseControlRequestV1,
 ) -> _ResponseControlContext | OperationResponseControlRefusalV1:
     """Read and validate the exact live REVIEW checkpoint for response control."""
     snapshot = await _read_snapshot(reader, request.operation_id)
     if snapshot is None:
-        return _response_refusal(OperationResponseControlRefusalCode.UNKNOWN_OPERATION, requested_version=1)
+        return response_refusal(OperationResponseControlRefusalCode.UNKNOWN_OPERATION, requested_version=1)
     if not _is_persisted_snapshot(snapshot):
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.RESPONSE_AUTHORITY_UNAVAILABLE,
             requested_version=1,
         )
@@ -106,19 +106,19 @@ async def _load_response_control_context(
         or pending.request.kind is not OperationInteractionKind.REVIEW
         or pending.request.interaction_id != request.interaction_id
     ):
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.RESPONSE_NOT_PENDING,
             requested_version=1,
         )
     if snapshot.revision != request.revision or pending.request.revision != request.revision:
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.STALE_OPERATION_REVISION,
             requested_version=1,
         )
     return _ResponseControlContext(request=request, snapshot=snapshot, pending=pending)
 
 
-def _response_control_contract_is_current(
+def response_control_contract_is_current(
     registry: OperationRegistry,
     context: _ResponseControlContext,
 ) -> bool:
@@ -135,7 +135,7 @@ def _response_control_contract_is_current(
         return False
 
 
-async def _inspect_response_authority(
+async def inspect_response_authority(
     authority: OperationSecureResponseAuthority,
     context: _ResponseControlContext,
 ) -> OperationResponseControlResultV1:
@@ -152,13 +152,13 @@ async def _inspect_response_authority(
             permitted_intents=frozenset(intents),
         )
     except Exception:
-        return _response_refusal(
+        return response_refusal(
             OperationResponseControlRefusalCode.RESPONSE_AUTHORITY_UNAVAILABLE,
             requested_version=1,
         )
 
 
-def _response_for_mutation(
+def response_for_mutation(
     request: OperationResponseMutationRequestV1,
     pending: OperationPendingInteraction,
     response_token: OperationResponseToken,
@@ -209,7 +209,7 @@ class _CancellationContext:
     contract: OperationPublicDefinitionContractV1
 
 
-def _cancellation_request_or_refusal(
+def cancellation_request_or_refusal(
     request: OperationCancellationVersionHeader | OperationCancellationRequestV1,
 ) -> OperationCancellationRequestV1 | OperationCancellationRefusalV1:
     """Validate the versioned request envelope before reading durable state."""
@@ -226,7 +226,7 @@ def _cancellation_request_or_refusal(
     return request
 
 
-async def _load_cancellation_snapshot(
+async def load_cancellation_snapshot(
     reader: OperationObservationReader,
     request: OperationCancellationRequestV1,
 ) -> _CancellationSnapshot | OperationCancellationRefusalV1:
@@ -249,7 +249,7 @@ async def _load_cancellation_snapshot(
     return _CancellationSnapshot(request=request, snapshot=snapshot)
 
 
-def _authorize_cancellation(
+def authorize_cancellation(
     registry: OperationRegistry,
     loaded: _CancellationSnapshot,
 ) -> _CancellationContext | OperationCancellationRefusalV1:
@@ -285,7 +285,7 @@ def _authorize_cancellation(
     return _CancellationContext(request=loaded.request, snapshot=loaded.snapshot, contract=contract)
 
 
-async def _execute_cancellation(
+async def execute_cancellation(
     reader: OperationObservationReader,
     supervisor: OperationControlSupervisor,
     context: _CancellationContext,
@@ -327,43 +327,44 @@ class _DetachContext:
     snapshot: OperationPersistedSnapshot
 
 
-async def _load_detach_context(
+async def load_detach_context(
     reader: OperationObservationReader,
     registry: OperationRegistry,
     request: OperationDetachVersionHeader | OperationDetachRequestV1,
 ) -> _DetachContext | OperationDetachRefusalV1:
     """Validate, read, and authorize the exact live detach snapshot."""
     if request.detach_version != _SUPPORTED_VERSION:
-        return _detach_refusal(
+        return detach_refusal(
             OperationDetachRefusalCode.UNSUPPORTED_VERSION,
             requested_version=request.detach_version,
         )
     if not isinstance(request, OperationDetachRequestV1):
-        return _detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
     snapshot = await _read_snapshot(reader, request.operation_id)
     if snapshot is None:
-        return _detach_refusal(OperationDetachRefusalCode.UNKNOWN_OPERATION, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.UNKNOWN_OPERATION, requested_version=1)
     if not _is_persisted_snapshot(snapshot):
-        return _detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
     if snapshot.revision != request.expected_revision:
-        return _detach_refusal(OperationDetachRefusalCode.STALE_OPERATION_REVISION, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.STALE_OPERATION_REVISION, requested_version=1)
     try:
         contract = registry.lookup_public_contract(snapshot.identity.definition_id)
     except Exception:
-        return _detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
     if (
         snapshot.definition_contract_digest != contract.definition_contract_digest
         or contract.close_policy is not OperationClosePolicy.DETACH_ALLOWED
     ):
-        return _detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
+        return detach_refusal(OperationDetachRefusalCode.DETACH_NOT_ALLOWED, requested_version=1)
     return _DetachContext(request=request, snapshot=snapshot)
 
 
-def _response_refusal(
+def response_refusal(
     code: OperationResponseControlRefusalCode,
     *,
     requested_version: int | None,
 ) -> OperationResponseControlRefusalV1:
+    """Build the response-control refusal carrying ``code``."""
     return OperationResponseControlRefusalV1(code=code, requested_version=requested_version, diagnostic_ref=None)
 
 
@@ -375,23 +376,10 @@ def _cancellation_refusal(
     return OperationCancellationRefusalV1(code=code, requested_version=requested_version, diagnostic_ref=None)
 
 
-def _detach_refusal(
+def detach_refusal(
     code: OperationDetachRefusalCode,
     *,
     requested_version: int | None,
 ) -> OperationDetachRefusalV1:
+    """Build the detach refusal carrying ``code``."""
     return OperationDetachRefusalV1(code=code, requested_version=requested_version, diagnostic_ref=None)
-
-
-authorize_cancellation = _authorize_cancellation
-cancellation_request_or_refusal = _cancellation_request_or_refusal
-detach_refusal = _detach_refusal
-execute_cancellation = _execute_cancellation
-inspect_response_authority = _inspect_response_authority
-load_cancellation_snapshot = _load_cancellation_snapshot
-load_detach_context = _load_detach_context
-load_response_control_context = _load_response_control_context
-response_control_contract_is_current = _response_control_contract_is_current
-response_control_request_or_refusal = _response_control_request_or_refusal
-response_for_mutation = _response_for_mutation
-response_refusal = _response_refusal
