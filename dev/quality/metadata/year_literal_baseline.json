@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11248,
+  "count": 11243,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -4479,10 +4479,6 @@
     "src/cadrumo/application/ledger/tests/test_history_query.py: year date: datetime(2024, 4, 14, 9, 30, tzinfo=UTC)",
     "src/cadrumo/application/ledger/tests/test_history_query.py: year date: datetime(2026, 7, 31, 12, 30, tzinfo=UTC)",
     "src/cadrumo/application/ledger/tests/test_history_query.py: year date: datetime(2026, 7, 31, 12, 30, tzinfo=UTC)",
-    "src/cadrumo/application/ledger/tests/test_id_resolution.py: year date: date(2026, 5, 1)",
-    "src/cadrumo/application/ledger/tests/test_id_resolution.py: year date: date(2026, 5, 1)",
-    "src/cadrumo/application/ledger/tests/test_id_resolution.py: year date: datetime(2026, 5, 1, 12, 0, tzinfo=UTC)",
-    "src/cadrumo/application/ledger/tests/test_id_resolution.py: year date: datetime(2026, 5, 2, 9, 0, tzinfo=UTC)",
     "src/cadrumo/application/ledger/tests/test_idempotency_projection_covers_every_field.py: year date: date(2026, 5, 2)",
     "src/cadrumo/application/ledger/tests/test_idempotency_projection_covers_every_field.py: year date: date(2026, 5, 3)",
     "src/cadrumo/application/ledger/tests/test_idempotency_projection_covers_every_field.py: year date: datetime(2026, 5, 4, 9, 30, tzinfo=UTC)",
@@ -6192,7 +6188,6 @@
     "src/cadrumo/application/workflow/tests/test_run_read_operation.py: year date: date(2025, 4, 20)",
     "src/cadrumo/application/workflow/tests/test_run_read_operation.py: year date: datetime(2026, 4, 12, 9, tzinfo=UTC)",
     "src/cadrumo/application/workflow/tests/test_workflow_step_details_roundtrip.py: year date: datetime(2026, 5, 28, 10, 5, 0, tzinfo=UTC)",
-    "src/cadrumo/core/corpus_manifest/tests/test_bundle.py: year date: datetime(2026, 6, 1, 9, 0, 0, tzinfo=UTC)",
     "src/cadrumo/core/i18n/tests/test_hu_error_diacritics.py: year text: '2026'",
     "src/cadrumo/core/observability/tests/test_golden.py: year date: datetime(2026, 4, 14, 9, 30, 0, tzinfo=UTC)",
     "src/cadrumo/core/parsing/tests/test_dates.py: date text: '01-01-2000'",
