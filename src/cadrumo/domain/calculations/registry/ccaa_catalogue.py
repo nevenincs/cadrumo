@@ -98,17 +98,6 @@ class CcaaCatalogue:
                 return definition.token
         raise KeyError(name)
 
-    def from_iso_code(self, code: str) -> CCAA:
-        """Resolve a declared three-letter ISO-like alias."""
-        if not isinstance(code, str):
-            raise KeyError(code)
-        normalized = code.strip().upper()
-        token = self.iso_aliases.get(normalized)
-        if token is None:
-            valid = ", ".join(sorted(self.iso_aliases))
-            raise KeyError(f"unknown ISO CCAA code {code!r}; recognised codes: {valid}")
-        return token
-
     def from_label(self, label: str) -> CCAA:
         """Resolve a normalized common-regime label or ISO alias."""
         if not isinstance(label, str):
