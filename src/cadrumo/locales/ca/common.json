@@ -168,8 +168,6 @@
 "aggregation.prevision_social_contribution.served.stale_revision": "Aquest registre d'aportacions ha canviat des que el vas llegir. Torna a llegir-lo i repeteix el canvi.",
 "aggregation.prevision_social_contribution.served.unplaced_clave": "Cap text oficial situa aquesta clau i subclau del model 345 en una casella de la reducció per aportacions a sistemes de previsió social, així que Cadrumo no la situa. Introdueix tu la casella com a valor de l'operador.",
 "aggregation.prevision_social_contribution.served.validation": "Un valor del registre no és vàlid: comprova els NIF de l'emissor i del pla, i que l'import no sigui negatiu i tingui com a màxim dos decimals.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.no_movement": "La factura rebuda %{number} es merita en aquest període i cap moviment no la nomena, així que no se'n sap la categoria ni quina part és de la teva activitat (art. 7 RIRPF). Vincula el moviment que la va pagar o, si no està pagada, afegeix-hi un moviment.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.part_covered": "La factura rebuda %{number} es merita en aquest període i els moviments vinculats no cobreixen tota la seva base, o no tenen un valor en euros que la compari. Vincula o afegeix un moviment per a la resta, o indica'n els imports en euros.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_conflict": "La data de meritació indicada al moviment no coincideix amb la de la seva factura. Corregeix la que sigui errònia.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_unknown": "Aquesta despesa s'imputa per meritació, i ni el moviment ni una factura vinculada indiquen quan es va meritar (art. 7 RIRPF). Vincula la factura rebuda o indica la data de meritació del moviment.",
 "aggregation.renta_gasto_ledger.unplaced.capital_subsidy_schedule_unknown": "Una subvenció de capital s'imputa al ritme de l'amortització de l'element que finança, i no està vinculada a cap element del teu registre. Vincula-la a aquest element.",
@@ -10928,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3c4ea92e97b91f0a04cac13c6d193d9eed72f9254445474f914d9fb14bd71c32"
+"source_sha256": "20b63709ac0e38a4ca7e16ae9fa04f2e4e84511ed25255e9d652b2bc56d74802"
 }

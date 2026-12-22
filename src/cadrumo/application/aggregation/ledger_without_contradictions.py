@@ -144,10 +144,17 @@ class LedgerWithoutContradictions:
         return InvoiceCatalogueReadPorts(invoice_reader=self.invoice_reader, transaction_reader=self.transactions)
 
     def naming(self, resolution: CalculationSourceResolution, *, kind: InvoiceKind) -> CalculationSourceResolution:
-        """Add to ``resolution`` the note of each payment of ``kind`` it was not shown."""
+        """Add to ``resolution`` the note of each payment of ``kind`` it was not shown.
+
+        A resolver whose ledger source the declaration does not use names nothing:
+        the one that does use it names the payment, once.
+        """
+        read = [source for source in resolution.owned_sources if source in _SOURCES_READING_THE_TWO_RECORDS]
+        if not read:
+            return resolution
         notes = contradicted_payment_diagnostics(
             self.left_out,
-            source_kind=str(resolution.owned_sources[0]),
+            source_kind=str(read[0]),
             resolver_id=resolution.resolver_id,
             kinds=(kind,),
         )

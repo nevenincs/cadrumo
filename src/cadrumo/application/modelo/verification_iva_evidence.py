@@ -270,7 +270,7 @@ def ledger_movement_incomplete_finding(target: CalculationRevision) -> ModeloVer
         severity=ModeloVerificationFindingSeverity.WARNING,
         message_locale_key="application.modelo.findings.ledger_movement_incomplete",
         message_facts={
-            "transaction_count": sum(ref.startswith("transaction:") for ref in source_refs) or len(issues),
+            "transaction_count": len(source_refs) or len(issues),
             "source_ref_ids": "|".join(source_refs) if source_refs else ABSENT_FACT,
         },
         legal_refs=WORKFLOW_GATE_LEGAL_REFS,

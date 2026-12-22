@@ -168,8 +168,6 @@
 "aggregation.prevision_social_contribution.served.stale_revision": "Este registro de aportaciones ha cambiado desde que lo leíste. Vuelve a leerlo y repite el cambio.",
 "aggregation.prevision_social_contribution.served.unplaced_clave": "Ningún texto oficial sitúa esta clave y subclave del modelo 345 en una casilla de la reducción por aportaciones a sistemas de previsión social, así que Cadrumo no la sitúa. Introduce tú la casilla como valor del operador.",
 "aggregation.prevision_social_contribution.served.validation": "Un valor del registro no es válido: comprueba los NIF del emisor y del plan, y que el importe no sea negativo y tenga como máximo dos decimales.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.no_movement": "La factura recibida %{number} se devenga en este periodo y ningún movimiento la nombra, así que no se sabe su categoría ni qué parte es de tu actividad (art. 7 RIRPF). Vincula el movimiento que la pagó o, si no está pagada, añade un movimiento para ella.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.part_covered": "La factura recibida %{number} se devenga en este periodo y los movimientos vinculados a ella no cubren toda su base, o no tienen un valor en euros que la compare. Vincula o añade un movimiento para el resto, o indica sus importes en euros.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_conflict": "La fecha de devengo indicada en el movimiento no coincide con la de su factura. Corrige la que esté mal.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_unknown": "Este gasto se imputa por devengo, y ni el movimiento ni una factura vinculada indican cuándo se devengó (art. 7 RIRPF). Vincula la factura recibida o indica la fecha de devengo del movimiento.",
 "aggregation.renta_gasto_ledger.unplaced.capital_subsidy_schedule_unknown": "Una subvención de capital se imputa al ritmo de la amortización del elemento que financia, y no está vinculada a ningún elemento de tu registro. Vincúlala a ese elemento.",
@@ -10928,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "18a5a8267250c9c655f75e14fb1d1c370c5f492e2a439295f6511ec6c2843200"
+"source_sha256": "3f5543dbb97d4f8a313d33e5df2694f22e935de0e3549f302c6ebe12dc1a6cf8"
 }

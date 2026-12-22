@@ -40,7 +40,7 @@ from ...actividad_asset.tests.register_support import MemoryRepository
 from ...modelo.work_profile import ModeloWorkProfile
 from ..activity_asset_ledger_reconciliation import possibly_durable_expense_findings
 from ..modelo_bindings import LedgerRentaIncomeAggregationSourceResolver
-from ..modelo_bindings_renta_expenses import accrual_coverage_gap
+from ..modelo_bindings_renta_expenses import has_accrual_coverage_gap
 from ..renta_imputation import ImputationCriteria, ImputationFilingHistory
 from ..renta_income_diagnostics import rectification_diagnostics
 from ..renta_income_evidence import income_withheld_amount, taxable_base_comparison
@@ -474,27 +474,20 @@ def test_a_euro_row_covers_a_foreign_invoice_by_its_eur_base() -> None:
     """EUR 500,00 of base is the whole USD 1.000,00 at 0,50, not half of it."""
     row = _row("605.00", currency="EUR", base="500.00", iva="105.00", direction=TransactionDirection.OUTGOING)
 
-    assert accrual_coverage_gap(_received(), (row,), authority=_pinned_operation()) is None
+    assert not has_accrual_coverage_gap(_received(), (row,), authority=_pinned_operation())
 
 
 def test_a_foreign_row_does_not_cover_a_euro_invoice_digit_for_digit() -> None:
     """USD 1.000,00 of base at 0,50 is 500,00 EUR of a 1.000,00 EUR base: half is still unclassified."""
     row = _row("1210.00", eur="605.00", base="1000.00", iva="210.00", direction=TransactionDirection.OUTGOING)
 
-    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
-
-    assert gap is not None
-    assert "accrues 1000.00" in gap
-    assert "state 500.00" in gap
+    assert has_accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
 
 
 def test_rows_with_no_eur_value_leave_the_coverage_unknown() -> None:
     row = _row("1210.00", base="1000.00", iva="210.00", direction=TransactionDirection.OUTGOING)
 
-    gap = accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
-
-    assert gap is not None
-    assert "not known" in gap
+    assert has_accrual_coverage_gap(_received(currency="EUR", fx_rate=None), (row,), authority=_pinned_operation())
 
 
 def test_the_durable_expense_question_quotes_the_row_in_eur(operation: PinnedAuthorityOperation) -> None:

@@ -35,6 +35,7 @@ from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
@@ -50,6 +51,7 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
+    left_out_invoices,
     left_out_movements,
     m130_box,
     resolve_m100,
@@ -718,7 +720,7 @@ def expense_row(
     *,
     evidence_id: str | None,
     amount: Decimal = Decimal("121.00"),
-    base: Decimal = Decimal("100.00"),
+    base: Decimal | None = Decimal("100.00"),
 ) -> Transaction:
     return Transaction.model_validate(
         {
@@ -839,13 +841,15 @@ def test_a_contradictory_criterion_withholds_the_expense_box(operation: PinnedAu
     assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
 
 
-def test_an_unpaid_received_invoice_under_accrual_keeps_the_box_withheld(operation: PinnedAuthorityOperation) -> None:
-    """It accrues, but only a ledger row carries the category that picks its box."""
+def test_an_unpaid_received_invoice_under_accrual_is_left_out_and_named(operation: PinnedAuthorityOperation) -> None:
+    """It accrues, but only a ledger row carries the category that picks its box, so it is not counted."""
+    unpaid = received(date(2025, 4, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
-    invoices.save(build_invoice_catalogue((received(date(2025, 4, 1), linked=()),)), operation=operation)
+    invoices.save(build_invoice_catalogue((unpaid,)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, declared((2025, DEVENGO)))
     resolution = resolve_m130(ActivityAssetHistory(), "2T", profile=profile, invoices=invoices, operation=operation)
-    assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
+    assert "unresolved_binding" not in {item.reason for item in resolution.diagnostics}
+    assert left_out_invoices(resolution) == [(unpaid.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]
 
 
 _CREDIT_M130_06 = "modelo-130-actividad-economica-retenciones-cumulative"

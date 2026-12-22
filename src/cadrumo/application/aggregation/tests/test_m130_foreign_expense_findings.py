@@ -20,7 +20,7 @@ import pytest
 
 from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
-from ....core.i18n.render import clear_output_language_cache, tr
+from ....core.i18n.render import clear_output_language_cache
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
@@ -40,13 +40,13 @@ from ...actividad_asset.history import ActivityAssetHistory
 from ...ledger.actions_manual import transaction_from_command
 from ...ledger.models import ManualLedgerTransactionCommand
 from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
-from ...modelo.projection_words import unresolved_binding_words
 from ...modelo.work_profile import ModeloWorkProfile
 from ..source_mesh import CalculationSourceResolution
 from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     cash_criterion_profile,
+    left_out_invoices,
     left_out_movements,
     reasons,
     resolve_m100,
@@ -369,7 +369,7 @@ def _resolve_in_spanish(
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expense_box(
+def test_a_received_invoice_no_movement_names_is_left_out_and_holds_nothing(
     year: int, authority_operation: PinnedAuthorityOperation
 ) -> None:
     unpaid = received(date(year, 2, 1), linked=())
@@ -381,30 +381,24 @@ def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expens
 
     # Every dated movement is placed, the USD ones at their stamped rate; none has a note of its own.
     assert not [d for d in resolution.diagnostics if (d.source_ref or "").startswith("transaction:")]
-    (box_note,) = [
-        d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING
-    ]
-    assert box_note.fact is not None
-    assert box_note.fact.sentence is CalculationNoteSentence.RECEIVED_INVOICES_UNCLASSIFIED
-    assert box_note.fact.row_refs == (unpaid.invoice_id,)
-    assert dict(box_note.fact.values)["count"] == "1"
-    assert unresolved_binding_words(box_note.fact, language=OutputLanguage.ES) != unresolved_binding_words(
-        None, language=OutputLanguage.ES
-    )
+    assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
+    assert left_out_invoices(resolution) == [(unpaid.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]
+    alone = _resolve_in_spanish(rows, year, InMemoryInvoiceCatalogueRepository(), operation=authority_operation)
+    assert resolution.binding_values[_EXPENSES_BINDING] == alone.binding_values[_EXPENSES_BINDING] > 0
 
-    (invoice_note,) = [d for d in resolution.diagnostics if d.source_ref == f"invoice:{unpaid.invoice_id}"]
-    assert invoice_note.reason == "source_domain_not_ready"
-    assert invoice_note.message_language is OutputLanguage.ES
-    assert invoice_note.message == tr(
-        "aggregation.renta_gasto_ledger.unclassified_invoice.no_movement",
-        locale=OutputLanguage.ES.value,
-        number=unpaid.invoice_number,
-    )
-    assert unpaid.invoice_number in invoice_note.message
+    (note,) = [d for d in resolution.diagnostics if d.source_ref == f"invoice:{unpaid.invoice_id}"]
+    assert note.fact is not None
+    assert dict(note.fact.values) == {
+        "invoice": unpaid.invoice_number,
+        "counterparty": unpaid.counterparty_name,
+        "row_date": f"{year}-02-01",
+        "row_amount": str(unpaid.grand_total),
+        "row_currency": "EUR",
+    }
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_box_held_by_an_invoice_does_not_wait_on_a_movement_left_out_beside_it(
+def test_an_invoice_and_a_movement_left_out_are_each_named_once(
     year: int, authority_operation: PinnedAuthorityOperation
 ) -> None:
     unpaid = received(date(year, 2, 1), linked=())
@@ -425,12 +419,6 @@ def test_a_box_held_by_an_invoice_does_not_wait_on_a_movement_left_out_beside_it
         (*_reporter_ledger(year, operation=authority_operation), undated), year, invoices, operation=authority_operation
     )
 
-    (box_note,) = [
-        d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING
-    ]
-    assert box_note.fact is not None
-    assert box_note.fact.sentence is CalculationNoteSentence.RECEIVED_INVOICES_UNCLASSIFIED
-    assert box_note.fact.row_refs == (unpaid.invoice_id,)
+    assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
     assert left_out_movements(resolution) == [(undated.transaction_id, "accrual_unknown")]
-    notes = [d.source_ref for d in resolution.diagnostics if d.reason == "source_domain_not_ready"]
-    assert notes == [f"invoice:{unpaid.invoice_id}"]
+    assert left_out_invoices(resolution) == [(unpaid.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]

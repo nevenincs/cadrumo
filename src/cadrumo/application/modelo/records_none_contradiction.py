@@ -29,7 +29,12 @@ _RECORD_REF_PREFIXES: Final = ("invoice:", "transaction:")
 """The source references of a note about one record of the period: a received invoice or a ledger movement."""
 
 _INVOICE_SENTENCES: Final = frozenset(
-    {CalculationNoteSentence.RECEIVED_INVOICE_NO_MOVEMENT, CalculationNoteSentence.RECEIVED_INVOICE_PART_COVERED}
+    {
+        CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT,
+        CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT,
+        CalculationNoteSentence.RECEIVED_INVOICE_NO_MOVEMENT,
+        CalculationNoteSentence.RECEIVED_INVOICE_PART_COVERED,
+    }
 )
 _INVOICE_LOCALE_KEY: Final = "application.modelo.work_form.carry_attestation.withheld.invoice"
 #: The count of the other records named, by whether it is one.

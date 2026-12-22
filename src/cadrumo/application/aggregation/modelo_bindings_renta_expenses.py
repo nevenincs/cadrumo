@@ -10,14 +10,10 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from enum import StrEnum
-from types import MappingProxyType
 from typing import ClassVar, Final, Protocol
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
-from ...core.external_constants import OutputLanguage
-from ...core.i18n.render import normalise_supported_language, output_language, tr
 from ...core.period import Period
 from ...domain.calculations.registry.actividad_asset_disposal_bindings import (
     resolve_activity_asset_disposal_binding_values,
@@ -399,7 +395,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 ),
                 unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,
-                rows_present=bool(split.ledger_observations),
+                counted=frozenset(observation.transaction_id for observation in split.ledger_observations),
                 period=aggregation.period,
                 invoices=diagnosed_invoices,
                 transactions=read_invoice_and_window_rows(
@@ -678,55 +674,25 @@ def _sole_payment_takes_invoice_base(
     return comparison is not None and comparison.settled
 
 
-def accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction], *, authority: GovernedFactSource) -> str | None:
-    """Say what of an accruing received invoice its ledger rows leave unclassified, or ``None``."""
+def has_accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction], *, authority: GovernedFactSource) -> bool:
+    """Whether the ledger rows of an accruing received invoice leave part of its base unclassified.
+
+    Rows that share no euro value with the invoice leave what they cover unknown, which is a gap too.
+    """
     if not rows:
-        return f"accrual_unclassified: received invoice {invoice.invoice_number} has no ledger row"
+        return True
     if _sole_payment_takes_invoice_base(invoice, rows, authority=authority):
-        return None
+        return False
     comparison = taxable_base_comparison(invoice, rows)
-    if comparison is None:
-        return (
-            f"accrual_part_paid: received invoice {invoice.invoice_number} and its ledger rows have no "
-            "common currency with a EUR value, so what they cover is not known"
-        )
-    if comparison.cash < comparison.owed:
-        return (
-            f"accrual_part_paid: received invoice {invoice.invoice_number} accrues {comparison.owed} "
-            f"but its ledger rows state {comparison.cash}; add a row for the rest"
-        )
-    return None
-
-
-class UnclassifiedInvoiceCause(StrEnum):
-    """Why an accruing received invoice holds an expense box under devengo."""
-
-    NO_MOVEMENT = "no_movement"
-    """No ledger movement names the invoice, so nothing carries its category and business share."""
-
-    PART_COVERED = "part_covered"
-    """The movements naming it cover less than its base, or share no euro value with it to compare."""
+    return comparison is None or comparison.cash < comparison.owed
 
 
 @dataclass(frozen=True, slots=True)
 class _UnclassifiedInvoice:
     """An accruing received invoice whose movements leave part of its base unclassified."""
 
-    invoice_id: str
-    invoice_number: str
-    cause: UnclassifiedInvoiceCause
-    detail: str
-
-
-#: The catalogue root of the sentence naming why one received invoice holds an expense box and what clears it.
-_UNCLASSIFIED_INVOICE_LOCALE_ROOT: Final[str] = "aggregation.renta_gasto_ledger.unclassified_invoice"
-#: The note sentence each cause is kept as on the calculation, so the invoice is named after the run in any language.
-_UNCLASSIFIED_INVOICE_SENTENCES: Final[Mapping[UnclassifiedInvoiceCause, CalculationNoteSentence]] = MappingProxyType(
-    {
-        UnclassifiedInvoiceCause.NO_MOVEMENT: CalculationNoteSentence.RECEIVED_INVOICE_NO_MOVEMENT,
-        UnclassifiedInvoiceCause.PART_COVERED: CalculationNoteSentence.RECEIVED_INVOICE_PART_COVERED,
-    }
-)
+    invoice: Invoice
+    sentence: CalculationNoteSentence
 
 
 def _unpaid_received_invoices(
@@ -735,9 +701,13 @@ def _unpaid_received_invoices(
     criteria: ImputationCriteria,
     year: int,
     *,
+    counted: frozenset[str],
     authority: GovernedFactSource,
 ) -> tuple[_UnclassifiedInvoice, ...]:
-    """Each accruing received invoice whose ledger rows leave part of its base unplaced."""
+    """Each accruing received invoice whose ledger rows leave part of its base unplaced.
+
+    ``counted`` are the movements that reach a box: an invoice none of them names is left out whole.
+    """
     if criteria.usable(year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
         return ()
     found: list[_UnclassifiedInvoice] = []
@@ -745,36 +715,43 @@ def _unpaid_received_invoices(
         if is_rectificativa(invoice, authority=authority):
             continue
         rows = rows_by_invoice.get(invoice.invoice_id, ())
-        detail = accrual_coverage_gap(invoice, rows, authority=authority)
-        if detail is not None:
-            cause = UnclassifiedInvoiceCause.PART_COVERED if rows else UnclassifiedInvoiceCause.NO_MOVEMENT
-            found.append(_UnclassifiedInvoice(invoice.invoice_id, invoice.invoice_number, cause, detail))
+        if has_accrual_coverage_gap(invoice, rows, authority=authority):
+            sentence = (
+                CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT
+                if any(row.transaction_id in counted for row in rows)
+                else CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT
+            )
+            found.append(_UnclassifiedInvoice(invoice, sentence))
     return tuple(found)
 
 
 def _unclassified_invoice_diagnostics(
     unclassified: Iterable[_UnclassifiedInvoice], *, source_kind: str, resolver_id: str
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Name each received invoice an expense box waits on, why, and what clears it, in served words.
+    """Name each received invoice left out, whole or in part, for want of a movement that classifies it.
 
-    Keyed to the invoice, so the filer opens it from the note rather than searching for it.
+    Only a movement carries the category and business share that decide its box, so what no movement
+    states is not counted. The declaration is complete without it, so the note withholds nothing. It is
+    keyed to the invoice, so the filer opens it from the note rather than searching for it.
     """
-    language = OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value)
     return tuple(
         CalculationSourceDiagnostic(
-            reason="source_domain_not_ready",
+            reason="ledger_movement_incomplete",
             source_kind=source_kind,
             resolver_id=resolver_id,
-            message=tr(
-                f"{_UNCLASSIFIED_INVOICE_LOCALE_ROOT}.{invoice.cause.value}",
-                locale=language.value,
-                number=invoice.invoice_number,
+            message="received invoice left out for want of a movement that classifies it",
+            source_ref=f"invoice:{each.invoice.invoice_id}",
+            fact=CalculationNoteFact.of(
+                each.sentence,
+                rows=(each.invoice.invoice_id,),
+                invoice=each.invoice.invoice_number,
+                counterparty=each.invoice.counterparty_name,
+                row_date=each.invoice.issued_at.isoformat(),
+                row_amount=each.invoice.grand_total,
+                row_currency=each.invoice.currency,
             ),
-            message_language=language,
-            source_ref=f"invoice:{invoice.invoice_id}",
-            fact=CalculationNoteFact.of(_UNCLASSIFIED_INVOICE_SENTENCES[invoice.cause], invoice=invoice.invoice_number),
         )
-        for invoice in unclassified
+        for each in unclassified
     )
 
 
@@ -785,7 +762,7 @@ def _expense_imputation_diagnostics(
     resolver_id: str,
     binding_ids: Iterable[BindingId],
     unresolved: Sequence[str],
-    rows_present: bool,
+    counted: frozenset[str],
     period: Period,
     invoices: InvoiceCatalogue,
     transactions: TransactionCatalogue,
@@ -793,14 +770,14 @@ def _expense_imputation_diagnostics(
     unplaced: Sequence[_NamedUnplacedRow] = (),
     touched_years: Iterable[int] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Withhold the expense boxes while a row or an unpaid received invoice cannot be placed.
+    """Withhold the expense boxes while a row cannot be placed, and name the received invoices left out.
 
     ``unplaced`` are the movements no ejercicio takes; the box's note names the first of them.
 
     Under accrual a received invoice with no payment still accrues, but only a
     ledger row carries the category and business share that decide its box, so an
-    unpaid invoice, or the unpaid part of one, stays unresolved rather than entering
-    a box it was never classified for. A row for that part clears the finding.
+    unpaid invoice, or the unpaid part of one, is left out and named like any other
+    incomplete record. A row for that part brings it in.
     """
     criteria = declared_imputation_criteria(context.profile.record if context.profile is not None else None, filings)
     with source_context_operation(context):
@@ -815,7 +792,12 @@ def _expense_imputation_diagnostics(
         )
     rows_by_invoice = _received_invoice_rows(transactions)
     unpaid = _unpaid_received_invoices(
-        accruing, rows_by_invoice, criteria, period.filing_year, authority=context.operation
+        accruing,
+        rows_by_invoice,
+        criteria,
+        period.filing_year,
+        counted=counted,
+        authority=context.operation,
     )
     # With the criterion unsettled, an invoice the window's payments leave unpaid is placed by the election.
     dependent = (
@@ -849,12 +831,11 @@ def _expense_imputation_diagnostics(
             binding_ids=binding_ids,
             criteria=criteria,
             year=period.filing_year,
-            activity_present=bool(rows_present or accruing or unresolved),
-            unresolved_details=(*unresolved, *(invoice.detail for invoice in unpaid), *corrected.refused),
+            activity_present=bool(counted or accruing or unresolved),
+            unresolved_details=(*unresolved, *corrected.refused),
             criterion_dependent=dependent,
             unplaced_rows=tuple(issue.transaction_id for issue in unplaced),
             named_movement=next((issue.movement for issue in unplaced if issue.movement is not None), None),
-            unclassified_invoices=tuple(invoice.invoice_id for invoice in unpaid),
             touched_years=touched_years,
             authority=context.operation,
         )
@@ -1040,11 +1021,6 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 issues_not_left_out(split.issues),
                 source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
                 resolver_id=self.resolver_id,
-                held_back_reasons=frozenset(
-                    {
-                        RentaGastoLedgerAggregationIssueReason.LINKED_INVOICE_UNUSABLE,
-                    }
-                ),
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",
                 suppressed_reasons=frozenset({RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED}),
             )
@@ -1068,7 +1044,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 ),
                 unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,
-                rows_present=bool(split.ledger_observations),
+                counted=frozenset(observation.transaction_id for observation in split.ledger_observations),
                 period=period,
                 invoices=invoices,
                 transactions=read_invoice_and_window_rows(

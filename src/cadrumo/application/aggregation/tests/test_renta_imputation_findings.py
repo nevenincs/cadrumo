@@ -25,6 +25,7 @@ from ....domain.calculations.registry.bindings import (
 from ....domain.calculations.registry.concepto_ingreso import resolve_concepto_ingreso_catalogue
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.models import Invoice
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.tests.filing_record_test_support import build_modelo_filing_record_for_test
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -44,9 +45,12 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
+    left_out_invoices,
     left_out_movements,
+    m130_box,
     reasons,
     resolve_m100,
+    resolve_m130,
 )
 from .renta_income_aggregation_support import catalogue_read_ports
 from .test_renta_imputation_criterion import (
@@ -428,9 +432,10 @@ def test_a_capital_subsidy_with_no_schedule_is_left_out_and_named_under_either_c
     assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
 
 
-def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(
+def test_a_part_paid_received_invoice_under_accrual_is_counted_in_the_quarter_and_named_in_the_year(
     operation: PinnedAuthorityOperation,
 ) -> None:
+    """The quarter counts what the payment states; the annual return takes only a payment that settles its invoice."""
     amount, base = Decimal("48.40"), Decimal("40.00")
     unlinked = expense_row(date(LATER, 4, 2), evidence_id=None, amount=amount, base=base)
     invoice = received(date(LATER, 4, 1), linked=(unlinked.transaction_id,))
@@ -441,9 +446,17 @@ def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(
     resolution = resolve_m100(
         ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation
     )
-    assert any(
-        item.reason == "unresolved_binding" and "accrues 100.00" in item.message for item in resolution.diagnostics
+    assert "unresolved_binding" not in set(reasons(resolution))
+    assert sum(resolution.binding_values.values(), Decimal("0")) == 0
+    assert left_out_movements(resolution) == [(row.transaction_id, "amount_mismatch")]
+    assert left_out_invoices(resolution) == [(invoice.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]
+
+    quarter = resolve_m130(
+        ActivityAssetHistory(), "2T", rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation
     )
+    assert "unresolved_binding" not in set(reasons(quarter))
+    assert m130_box(quarter) == base
+    assert left_out_invoices(quarter) == [(invoice.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT)]
 
 
 _CASILLA_0169_BINDING = "renta-profile-activity-cash-criterion-0169"

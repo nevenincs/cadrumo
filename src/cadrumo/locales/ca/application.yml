@@ -2244,10 +2244,10 @@ application:
         what_to_do: Si ho és, dona d'alta el bé, perquè es dedueix mitjançant dotacions,
           i torna a calcular. Si és un consumible, deixa el moviment com està.
       ledger_movement_incomplete:
-        what: Alguns moviments estan incomplets o els seus imports no concorden, de
-          manera que no formen part d'aquesta declaració i no se'n compta cap import.
-        what_to_do: Per incloure un moviment, completa als teus registres el que li
-          falta i torna a calcular; si no correspon aquí, exclou-lo.
+        what: Alguns moviments o factures estan incomplets o no concorden, de manera
+          que queden fora d'aquesta declaració, del tot o en part.
+        what_to_do: Per incloure'n un, completa als teus registres el que li falta
+          i torna a calcular; si un moviment no correspon aquí, exclou-lo.
       ledger_rows_outside_period:
         what: Alguns moviments dels teus registres tenen una data fora del període
           d'aquesta declaració, així que no hi compten.
@@ -2704,6 +2704,11 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
         al teu perfil: {field}, per a l''exercici {ejercicio}.'
+      received_invoice_left_out: 'La factura {invoice} de {counterparty}, del {row_date},
+        {row_amount}, queda fora d''aquesta declaració: cap moviment que compti aquí
+        no la nomena, així que no se''n sap la categoria ni quina part és de la teva
+        activitat. Per incloure-la, vincula i completa el moviment que la va pagar
+        o, si no està pagada, afegeix-ne un.'
       received_invoice_no_movement: La factura rebuda {invoice} es merita en aquest
         període i cap moviment no la nomena, així que no se'n sap la categoria ni
         quina part és de la teva activitat (art. 7 RIRPF). Vincula el moviment que
@@ -2712,6 +2717,11 @@ application:
         període i els moviments vinculats no cobreixen tota la seva base, o no tenen
         un valor en euros que la compari. Vincula o afegeix un moviment per a la resta,
         o indica'n els imports en euros.
+      received_invoice_part_left_out: 'La factura {invoice} de {counterparty}, del
+        {row_date}, {row_amount}, compta només pel que indiquen els seus moviments:
+        no en cobreixen tota la base, o no tenen un valor en euros amb què comparar-la.
+        Per incloure la resta, vincula o afegeix un moviment, o indica''n els imports
+        en euros.'
       received_invoices_unclassified: 'Factures rebudes que es meriten en aquest període
         sense un moviment que les classifiqui: {count}. Aquesta xifra queda sense
         resoldre en lloc de comptar com a zero. Obre cada factura des de la seva nota,
@@ -2927,6 +2937,7 @@ application:
         accrual_unknown: falta la data en què es va meritar
         activity_marked_pending_annual_review: està marcat com de l'activitat i falta
           revisar-lo
+        amount_mismatch: el seu import no coincideix amb la factura que paga
         capital_subsidy_schedule_unknown: falta com es reparteix la subvenció de capital
           entre els anys
         cash_accounting_evidence_incoherent: les seves dades del criteri de caixa
@@ -2950,6 +2961,8 @@ application:
           però no porta recàrrec: revisa les xifres en euros'
         inconsistent_taxable_base: 'la seva base, la seva quota i el seu import no
           concorden: revisa la base imposable'
+        linked_invoice_unusable: no indica la seva base imposable i la factura que
+          paga no la pot donar
         missing_category: falta la seva categoria de despesa
         missing_counterparty_establishment_on_export: és una exportació i falta el
           país de l'altra part
@@ -2966,6 +2979,8 @@ application:
           a un cobrament o a un pagament com aquest
         non_zero_rate_on_zero_cuota_category: indica un tipus d'IVA i la seva categoria
           no porta quota
+        partial_or_multi_transaction_purchase_invoice_evidence: la factura que paga
+          té més d'un pagament
         recargo_departs_from_published_rate: el seu recàrrec d'equivalència no correspon
           al tipus vigent
         uncategorised_movement: no indica la seva categoria d'IVA
@@ -4448,11 +4463,11 @@ application:
         a calcular abans de comprovar aquesta declaració.
       iva_wallet_precondition_failed: No es compleix una condició per compensar IVA
         de períodes anteriors.
-      ledger_movement_incomplete: '%{transaction_count} moviment(s) d''aquest període
-        estan incomplets o els seus imports no concorden, de manera que queden fora
-        d''aquesta declaració i no se''n compta cap import. La pots presentar tal
-        com està; per incloure''n un, completa als teus registres el que li falta
-        i torna a calcular, o exclou-lo si no correspon aquí.'
+      ledger_movement_incomplete: '%{transaction_count} moviment(s) o factura(es)
+        d''aquest període estan incomplets o no concorden, de manera que queden fora
+        d''aquesta declaració, del tot o en part. La pots presentar tal com està;
+        per incloure''n un, completa als teus registres el que li falta i torna a
+        calcular, o exclou el moviment si no correspon aquí.'
       ledger_snapshot_drift: 'Els teus registres han canviat des que es va calcular
         el model %{modelo} de %{filing_year}, període %{period}: %{changed_count}
         apunts modificats i %{removed_count} eliminats. Torna a calcular-lo.'

@@ -20,6 +20,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.invoices.models import Invoice
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.user_profile.values import UserProfileFact
 from ...actividad_asset.history import ActivityAssetHistory
@@ -31,6 +32,7 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
+    left_out_invoices,
     resolve_m100,
 )
 from .renta_income_aggregation_support import catalogue_read_ports
@@ -301,17 +303,16 @@ def test_an_expense_leaving_accrual_for_cash_is_not_deducted_twice(operation: Pi
     }
 
 
-def test_an_unpaid_received_invoice_of_a_cash_year_withholds_the_first_accrual_year(
+def test_an_unpaid_received_invoice_of_a_cash_year_is_named_in_the_first_accrual_year(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """It is computed there, but only a ledger row carries the category that picks its box, so the box waits."""
+    """It is computed there, but only a ledger row carries the category that picks its box, so it is left out."""
+    unpaid = received(date(_Y, 11, 1), linked=())
     repository = InMemoryInvoiceCatalogueRepository()
-    repository.save(build_invoice_catalogue((received(date(_Y, 11, 1), linked=()),)), operation=operation)
+    repository.save(build_invoice_catalogue((unpaid,)), operation=operation)
     profile = renta_imputation_criterion_profile(operation, _cash_then_accrual())
     resolution = resolve_m100(
         ActivityAssetHistory(), profile=profile, year=_Y1, invoices=repository, operation=operation
     )
-    assert any(
-        item.reason == "unresolved_binding" and "accrual_unclassified" in item.message
-        for item in resolution.diagnostics
-    )
+    assert "unresolved_binding" not in {item.reason for item in resolution.diagnostics}
+    assert left_out_invoices(resolution) == [(unpaid.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]

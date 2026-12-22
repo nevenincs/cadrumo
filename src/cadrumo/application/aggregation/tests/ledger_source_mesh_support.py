@@ -726,6 +726,24 @@ def reasons(resolution: CalculationSourceResolution) -> list[str]:
     return [item.reason for item in resolution.diagnostics]
 
 
+_INVOICE_LEFT_OUT_SENTENCES = frozenset(
+    {
+        CalculationNoteSentence.LEDGER_INVOICE_LEFT_OUT,
+        CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT,
+        CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT,
+    }
+)
+
+
+def left_out_invoices(resolution: CalculationSourceResolution) -> list[tuple[str, CalculationNoteSentence]]:
+    """Return each invoice a declaration names as left out, whole or in part, with the sentence that says why."""
+    return [
+        (item.source_ref.removeprefix("invoice:"), item.fact.sentence)
+        for item in resolution.diagnostics
+        if item.fact is not None and item.source_ref is not None and item.fact.sentence in _INVOICE_LEFT_OUT_SENTENCES
+    ]
+
+
 def left_out_movements(resolution: CalculationSourceResolution) -> list[tuple[str, str]]:
     """Return each movement a declaration names as left out, with what it lacks.
 
@@ -736,7 +754,7 @@ def left_out_movements(resolution: CalculationSourceResolution) -> list[tuple[st
         if item.reason != "ledger_movement_incomplete":
             continue
         assert item.fact is not None
-        if item.fact.sentence is CalculationNoteSentence.LEDGER_INVOICE_LEFT_OUT:
+        if item.fact.sentence in _INVOICE_LEFT_OUT_SENTENCES:
             continue
         assert item.fact.sentence is CalculationNoteSentence.LEDGER_MOVEMENT_LEFT_OUT
         (transaction_id,) = item.fact.row_refs

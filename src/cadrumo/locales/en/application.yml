@@ -2143,10 +2143,10 @@ application:
           depreciation, then calculate again. If it is a consumable, leave the entry
           as it is.
       ledger_movement_incomplete:
-        what: Some movements are incomplete or their amounts do not agree, so they
-          are not part of this declaration and none of their amounts is counted.
-        what_to_do: To include a movement, complete what it lacks in your records
-          and calculate again; if it does not belong here, exclude it.
+        what: Some movements or invoices are incomplete or do not agree, so they are
+          left out of this declaration, whole or in part.
+        what_to_do: To include one, complete what it lacks in your records and calculate
+          again; if a movement does not belong here, exclude it.
       ledger_rows_outside_period:
         what: Some movements in your records are dated outside this declaration's
           period, so they do not count in it.
@@ -2577,6 +2577,11 @@ application:
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
       profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
         profile: {field}, for tax year {ejercicio}.'
+      received_invoice_left_out: 'Invoice {invoice} from {counterparty}, of {row_date},
+        {row_amount}, is left out of this declaration: no movement counted here names
+        it, so its category and the share that belongs to your activity are not known.
+        To include it, link and complete the movement that paid it or, if it is unpaid,
+        add one for it.'
       received_invoice_no_movement: Received invoice {invoice} accrues in this period
         and no movement names it, so its category and the share that belongs to your
         activity are not known (RIRPF art. 7). Link the movement that paid it or,
@@ -2585,6 +2590,10 @@ application:
         and the movements linked to it do not cover its whole base, or have no euro
         value to compare it with. Link or add a movement for the rest, or state their
         euro amounts.
+      received_invoice_part_left_out: 'Invoice {invoice} from {counterparty}, of {row_date},
+        {row_amount}, is counted only for what its movements state: they do not cover
+        its whole base, or have no euro value to compare it with. To include the rest,
+        link or add a movement for it, or state their euro amounts.'
       received_invoices_unclassified: 'Received invoices that accrue in this period
         with no movement to classify them: {count}. This figure stays unresolved rather
         than counting as zero. Open each invoice from its note, link the movement
@@ -2795,6 +2804,7 @@ application:
         accrual_unknown: the date it accrued is missing
         activity_marked_pending_annual_review: it is marked as part of the activity
           and still needs your review
+        amount_mismatch: its amount does not match the invoice it pays
         capital_subsidy_schedule_unknown: how the capital subsidy is spread over the
           years is missing
         cash_accounting_evidence_incoherent: its cash accounting facts do not agree
@@ -2818,6 +2828,8 @@ application:
           but carries no recargo: check the euro figures'
         inconsistent_taxable_base: 'its base, IVA amount and total do not agree: check
           the taxable base'
+        linked_invoice_unusable: it states no taxable base and the invoice it pays
+          cannot supply it
         missing_category: its spending category is missing
         missing_counterparty_establishment_on_export: it is an export and the other
           party's country is missing
@@ -2835,6 +2847,8 @@ application:
           or a payment like this one
         non_zero_rate_on_zero_cuota_category: it states an IVA rate and its category
           carries no IVA amount
+        partial_or_multi_transaction_purchase_invoice_evidence: the invoice it pays
+          has more than one payment
         recargo_departs_from_published_rate: its recargo de equivalencia does not
           match the rate in force
         uncategorised_movement: it states no IVA category
@@ -4248,11 +4262,11 @@ application:
         and calculate again before checking this declaration.
       iva_wallet_precondition_failed: A condition for carrying VAT forward from earlier
         periods is not met.
-      ledger_movement_incomplete: '%{transaction_count} movement(s) in this period
-        are incomplete or their amounts do not agree, so they are left out of this
-        declaration and none of their amounts is counted. You can file it as it is;
-        to include one, complete what it lacks in your records and calculate again,
-        or exclude it if it does not belong here.'
+      ledger_movement_incomplete: '%{transaction_count} movement(s) or invoice(s)
+        in this period are incomplete or do not agree, so they are left out of this
+        declaration, whole or in part. You can file it as it is; to include one, complete
+        what it lacks in your records and calculate again, or exclude the movement
+        if it does not belong here.'
       ledger_snapshot_drift: 'Your records changed after modelo %{modelo} %{filing_year},
         period %{period}, was calculated: %{changed_count} entries changed and %{removed_count}
         removed. Calculate it again.'

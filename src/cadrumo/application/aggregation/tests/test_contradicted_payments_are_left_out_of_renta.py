@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -163,6 +164,17 @@ def test_only_the_pairs_that_agree_reach_a_box_and_both_records_of_the_others_ar
         }
     ]
     assert [note["invoice_number"] for note in _invoices_named(expense)] == ["BUY-DIFFERS"]
+
+
+def test_a_source_the_declaration_does_not_use_names_no_payment(operation: PinnedAuthorityOperation) -> None:
+    """The Modelo 100 expense resolver runs in a 130 for its register sources only, so it repeats no note."""
+    pair = _pair("differs", _OUT, movement=("100.00", "21.00"), invoice=("90.00", "18.90"))
+    ledger = _ledger((pair,), operation)
+    unused = _expense(ledger, operation).model_copy(
+        update={"owned_sources": (BindingSourceKind.ACTIVITY_ASSET_DISPOSAL,), "diagnostics": ()}
+    )
+
+    assert ledger.naming(unused, kind=InvoiceKind.RECEIVED).diagnostics == ()
 
 
 def test_a_pair_that_agrees_leaves_the_ledger_readers_untouched(operation: PinnedAuthorityOperation) -> None:

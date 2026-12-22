@@ -168,8 +168,6 @@
 "aggregation.prevision_social_contribution.served.stale_revision": "Ez a hozzájárulási rekord megváltozott, mióta elolvastad. Olvasd el újra, és próbáld újra.",
 "aggregation.prevision_social_contribution.served.unplaced_clave": "Egyetlen hivatalos szöveg sem helyezi ezt a 345-ös modell szerinti kulcsot és alkulcsot a társadalombiztosítási rendszerekbe fizetett hozzájárulások csökkentésének egyik mezőjébe sem, ezért a Cadrumo nem helyezi el. Add meg te a mezőt kezelői értékként.",
 "aggregation.prevision_social_contribution.served.validation": "A rekord egyik értéke érvénytelen: ellenőrizd a kibocsátó és a terv adóazonosító számát (NIF), valamint hogy az összeg ne legyen negatív, és legfeljebb két tizedesjegyet tartalmazzon.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.no_movement": "A(z) %{number} kapott számla ebben az időszakban merül fel, és egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája, sem az, hogy mekkora része tartozik a tevékenységedhez (RIRPF 7. cikk). Kapcsold hozzá a kifizető tételt, vagy ha még nincs kifizetve, adj hozzá egy tételt.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.part_covered": "A(z) %{number} kapott számla ebben az időszakban merül fel, és a hozzá kapcsolt tételek nem fedik le a teljes adóalapját, vagy nincs olyan euróértékük, amellyel összevethetők. Kapcsolj vagy adj hozzá tételt a maradékhoz, vagy add meg az euróösszegeiket.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_conflict": "A tételen megadott felmerülési dátum eltér a számláján szereplőtől. Javítsd ki, amelyik hibás.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_unknown": "Ez a költség az eredményszemléletű elszámolás (devengo) szerint kerül adóévhez, de sem a tétel, sem a hozzá kapcsolt számla nem adja meg, mikor merült fel (RIRPF 7. cikk). Kapcsold hozzá a kapott számlát, vagy add meg a tétel felmerülési dátumát.",
 "aggregation.renta_gasto_ledger.unplaced.capital_subsidy_schedule_unknown": "A tőke jellegű támogatás az általa finanszírozott eszköz értékcsökkenésével együtt kerül adóévhez, de nincs a nyilvántartásod egyetlen eszközéhez sem kapcsolva. Kapcsold ahhoz az eszközhöz.",
@@ -10928,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b6fbedfbce6772ce427095c45db8039c832f18f0e695c9fa9f5b77c97831811a"
+"source_sha256": "3bb621b56aa4299c9a143c2f61e6efde1602a3342dd9bc92a1e62f4f36124e5f"
 }

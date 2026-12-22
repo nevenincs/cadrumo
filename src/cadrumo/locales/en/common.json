@@ -168,8 +168,6 @@
 "aggregation.prevision_social_contribution.served.stale_revision": "This pension contribution record changed since you read it. Read it again and retry.",
 "aggregation.prevision_social_contribution.served.unplaced_clave": "No official text places this Modelo 345 clave and subclave in a box of the reduction for pension contributions, so Cadrumo does not place it. Enter the box yourself as an operator value.",
 "aggregation.prevision_social_contribution.served.validation": "A value of the record is not valid: check the tax IDs (NIF) of the issuer and the plan, and that the amount is not negative and has at most two decimals.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.no_movement": "Received invoice %{number} accrues in this period and no movement names it, so its category and the share that belongs to your activity are not known (RIRPF art. 7). Link the movement that paid it or, if it is unpaid, add a movement for it.",
-"aggregation.renta_gasto_ledger.unclassified_invoice.part_covered": "Received invoice %{number} accrues in this period and the movements linked to it do not cover its whole base, or have no euro value to compare it with. Link or add a movement for the rest, or state their euro amounts.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_conflict": "The accrual date stated on the movement differs from its invoice's. Correct whichever is wrong.",
 "aggregation.renta_gasto_ledger.unplaced.accrual_unknown": "This expense is placed by accrual, and neither the movement nor a linked invoice states when it accrued (RIRPF art. 7). Link the received invoice or state the movement's accrual date.",
 "aggregation.renta_gasto_ledger.unplaced.capital_subsidy_schedule_unknown": "A capital subsidy is placed as the asset it finances is amortised, and it is linked to no asset in your register. Link it to that asset.",
@@ -10928,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "de3b4d15e283a0b2546cd584f289852e1441edf0fc30ee59c72b8b352cd337f8"
+"source_sha256": "a2268d601b30b360b7d085731720469bdd849612d9a4eeaa989a9b7bd4678309"
 }

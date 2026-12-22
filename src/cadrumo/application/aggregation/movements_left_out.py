@@ -59,6 +59,9 @@ class MovementGap(StrEnum):
     ACCRUAL_DATE_CONFLICT = ImputationUnresolved.ACCRUAL_CONFLICT.value
     SUBSIDY_SCHEDULE = ImputationUnresolved.CAPITAL_SUBSIDY_SCHEDULE_UNKNOWN.value
     CONTRADICTS_INVOICE = "contradicts_linked_invoice"
+    INVOICE_BASE_UNUSABLE = "linked_invoice_unusable"
+    INVOICE_AMOUNT_DIFFERS = "amount_mismatch"
+    INVOICE_PAID_BY_SEVERAL = "partial_or_multi_transaction_purchase_invoice_evidence"
     INCONSISTENT_TAXABLE_BASE = "inconsistent_taxable_base"
     INCONSISTENT_IVA_AMOUNT = "inconsistent_iva_amount"
     INCONSISTENT_EURO_IVA_AMOUNT = "inconsistent_iva_amount_eur"

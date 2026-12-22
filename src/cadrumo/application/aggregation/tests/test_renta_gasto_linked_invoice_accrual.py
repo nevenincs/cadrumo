@@ -27,6 +27,7 @@ from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.enums import IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction
 from ...actividad_asset.history import ActivityAssetHistory
@@ -34,6 +35,8 @@ from ..source_mesh import CalculationSourceResolution
 from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
+    left_out_invoices,
+    left_out_movements,
     m130_box,
     resolve_m100,
     resolve_m130,
@@ -72,10 +75,7 @@ def _linked_ledger(
 
 
 def _accrual_gap(resolution: CalculationSourceResolution) -> bool:
-    return any(
-        item.reason == "unresolved_binding" and "accrual_unclassified" in item.message
-        for item in resolution.diagnostics
-    )
+    return bool(left_out_invoices(resolution))
 
 
 def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_instalment(
@@ -102,7 +102,7 @@ def test_a_row_linked_by_invoice_id_covers_its_accruing_invoice_in_the_annual_re
     assert not _accrual_gap(resolution)
 
 
-def test_an_accruing_invoice_no_row_names_still_withholds_the_expense_boxes(
+def test_an_accruing_invoice_no_row_names_is_left_out_beside_the_counted_row(
     operation: PinnedAuthorityOperation,
 ) -> None:
     row, invoices = _linked_ledger(link=False, operation=operation)
@@ -110,7 +110,36 @@ def test_an_accruing_invoice_no_row_names_still_withholds_the_expense_boxes(
     resolution = resolve_m130(
         ActivityAssetHistory(), "1T", rows=(row,), profile=profile, invoices=invoices, year=_YEAR, operation=operation
     )
+    assert "unresolved_binding" not in {item.reason for item in resolution.diagnostics}
     assert _accrual_gap(resolution)
+
+
+def test_a_payment_whose_invoice_cannot_give_its_base_is_left_out_with_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A movement stating no base pays half its invoice: neither says what to deduct, and neither holds the box."""
+    counted = expense_row(_PAID_ON, evidence_id=None)
+    bare = expense_row(date(_YEAR, 2, 2), evidence_id=None, amount=Decimal("60.50"), base=None)
+    settled, half_paid = (
+        received(_PAID_ON, linked=(counted.transaction_id,)),
+        received(date(_YEAR, 2, 2), linked=(bare.transaction_id,)),
+    )
+    invoices = InMemoryInvoiceCatalogueRepository()
+    invoices.save(build_invoice_catalogue((settled, half_paid)), operation=operation)
+    rows = tuple(
+        row.model_copy(update={"invoice_id": invoice.invoice_id})
+        for row, invoice in ((counted, settled), (bare, half_paid))
+    )
+    profile = renta_imputation_criterion_profile(operation, declared((_YEAR, DEVENGO)))
+
+    resolution = resolve_m130(
+        ActivityAssetHistory(), "1T", rows=rows, profile=profile, invoices=invoices, year=_YEAR, operation=operation
+    )
+
+    assert m130_box(resolution) == _BASE
+    assert not {"unresolved_binding", "source_domain_not_ready"} & {item.reason for item in resolution.diagnostics}
+    assert left_out_movements(resolution) == [(bare.transaction_id, "linked_invoice_unusable")]
+    assert left_out_invoices(resolution) == [(half_paid.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]
 
 
 def _correction(*, linked: tuple[str, ...], authority: GovernedFactSource) -> Invoice:
