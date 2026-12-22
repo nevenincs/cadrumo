@@ -147,7 +147,7 @@ def _member_payloads_for_requirement(
     # CAST-RATIONALE-CROSS-PERIOD-MEMBER-PAYLOAD: iter_modelo records are typed envelopes at runtime.
     return tuple(
         # CAST-RATIONALE-CROSS-PERIOD-MEMBER-ITEM: iter_modelo records are typed envelopes at runtime.
-        cast(  # nosemgrep: no-cast-in-domain-application reason: repository rows satisfy _ObservationPayload.
+        cast(  # nosemgrep: no-cast-in-domain-application reason: repository rows satisfy ObservationPayload.
             ObservationPayload,
             item,
         )

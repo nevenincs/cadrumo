@@ -39,13 +39,8 @@ def _require_period_year(period: Period, filing_year: int, *, field_name: str) -
         raise ValueError(f"{field_name}.filing_year must match filing_year")
 
 
-class _ObservationPayload(Protocol):
-    """Structural interface for the observation envelope payload consumed here.
-
-    Matches the public attribute surface of
-    :class:`~application.calculations.cross_period_models._ObservationPayload`
-    without importing its private name.
-    """
+class ObservationPayload(Protocol):
+    """Structural interface for the observation envelope payload consumed here."""
 
     observation: RegistryModeloObservation
     source_kind: ObservationSourceKind
@@ -284,9 +279,6 @@ def _period_strictly_before_activity_start(period: Period, activity_start_date: 
     if not period.has_date_span():
         return False
     return period.end_date < activity_start_date
-
-
-ObservationPayload = _ObservationPayload
 
 
 def period_strictly_before_activity_start(period: Period, activity_start_date: date) -> bool:
