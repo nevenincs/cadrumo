@@ -14,7 +14,7 @@ from ...adapters.persistence.profile.modelos_calculation import CalculationRevis
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.participation_index import TransactionParticipationIndexRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
-from ...application.ledger.id_resolution import resolve_lineage_transaction_id
+from ...application.ledger.id_resolution import resolve_lineage_transaction
 from ...application.ledger.manual_update import command_from_patch, prepare_manual_transaction_update
 from ...application.ledger.models import ManualLedgerTransactionPatch
 from ...application.ledger.participation_operation import (
@@ -67,9 +67,8 @@ def assert_ledger_track_result(
         projection_type=LedgerTrackProjection,
     )
     assert isinstance(track, LedgerTrackProjection)
-    transaction_id = resolve_lineage_transaction_id(
-        payload.transaction_prefix,
-        every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation),
+    transaction_id, _catalogue = resolve_lineage_transaction(
+        payload.transaction_prefix, TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation
     )
     assert track.profile_id == profile_id
     assert track.transaction_prefix == payload.transaction_prefix
@@ -116,9 +115,8 @@ def assert_ledger_participation_lookup_result(
         projection_type=LedgerParticipationLookupProjection,
     )
     assert isinstance(participation_result, LedgerParticipationLookupProjection)
-    transaction_id = resolve_lineage_transaction_id(
-        payload.transaction_prefix,
-        every_transaction(TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation),
+    transaction_id, _catalogue = resolve_lineage_transaction(
+        payload.transaction_prefix, TransactionCatalogueRepository(bucket_id=str(profile_id)), operation=operation
     )
     assert participation_result.profile_id == profile_id
     assert participation_result.transaction_prefix == payload.transaction_prefix

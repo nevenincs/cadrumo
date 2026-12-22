@@ -2,24 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
-from decimal import Decimal
-from pathlib import Path
-
 import pytest
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.i18n.render import tr
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.errors import TransactionIdPrefixError
-from ....domain.transactions.lineage_models import TransactionEditLineageEntry
-from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..id_resolution import (
     MINIMUM_DISPLAY_ID_WIDTH,
     compute_display_id_width,
-    resolve_lineage_transaction_id,
     resolve_transaction_id,
 )
 
@@ -156,152 +146,3 @@ def test_five_prefix_conditions_render_distinct_text() -> None:
     assert len(set(rendered_by_condition.values())) == len(rendered_by_condition), (
         f"two or more conditions rendered identical text: {rendered_by_condition}"
     )
-
-
-# --- lineage-aware resolution -------------------------------------------------
-def _raw(*, provider_id: str, amount: str, description: str) -> RawTransaction:
-    return RawTransaction(
-        provider_transaction_id=provider_id,
-        booked_date=date(2026, 5, 1),
-        value_date=date(2026, 5, 1),
-        amount=Decimal(amount),
-        currency="EUR",
-        counterparty="Proveedor SL",
-        description=description,
-        provenance=RawProvenance(
-            source_path=Path(__file__),
-            source_sha256="d" * 64,
-            source_row_index=1,
-            source_format=SourceFormat.CSV,
-            ingested_at=datetime(2026, 5, 1, 12, 0, tzinfo=UTC),
-            provider_name="CSV provider",
-        ),
-        raw_fields={"Concepto": description},
-    )
-
-
-def _transaction(
-    *,
-    provider_id: str,
-    amount: str,
-    description: str,
-    edit_lineage: tuple[TransactionEditLineageEntry, ...] = (),
-) -> Transaction:
-    return Transaction.model_validate(
-        {
-            "raw": _raw(provider_id=provider_id, amount=amount, description=description),
-            "direction": TransactionDirection.OUTGOING,
-            "group_label": None,
-            "source_jurisdiction": "ES",
-            "edit_lineage": edit_lineage,
-        },
-    )
-
-
-def _lineage_entry(previous_transaction_id: str) -> TransactionEditLineageEntry:
-    return TransactionEditLineageEntry(
-        previous_transaction_id=previous_transaction_id,
-        actor="operator",
-        source_command="aeat app ledger update",
-        edited_at=datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
-    )
-
-
-def test_lineage_resolver_passes_live_id_through_unchanged(operation: PinnedAuthorityOperation) -> None:
-    """A current id resolves directly, exactly like the base resolver."""
-    live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
-    assert resolve_lineage_transaction_id(live.transaction_id, catalogue) == live.transaction_id
-
-
-def test_lineage_resolver_resolves_a_superseded_old_id_to_the_heir(operation: PinnedAuthorityOperation) -> None:
-    """An id that names no live row but is a previous_transaction_id on a live
-    row's edit lineage resolves to that live row's current id.
-    """
-    original = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    heir = _transaction(
-        provider_id="row-1",
-        amount="100.00",
-        description="v1",
-        edit_lineage=(_lineage_entry(original.transaction_id),),
-    )
-    # Only the heir is in the catalogue (the update removed the original id).
-    catalogue = TransactionCatalogue.from_transactions((heir,), authority=operation)
-    assert original.transaction_id not in {t.transaction_id for t in catalogue.values()}
-    assert resolve_lineage_transaction_id(original.transaction_id, catalogue) == heir.transaction_id
-
-
-def test_lineage_resolver_walks_a_two_edit_chain(operation: PinnedAuthorityOperation) -> None:
-    """The oldest handle in a two-edit chain still resolves to the latest row."""
-    v0 = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    v1 = _transaction(
-        provider_id="row-1",
-        amount="100.00",
-        description="v1",
-        edit_lineage=(_lineage_entry(v0.transaction_id),),
-    )
-    v2 = _transaction(
-        provider_id="row-1",
-        amount="100.00",
-        description="v2",
-        edit_lineage=(_lineage_entry(v0.transaction_id), _lineage_entry(v1.transaction_id)),
-    )
-    catalogue = TransactionCatalogue.from_transactions((v2,), authority=operation)
-    assert resolve_lineage_transaction_id(v0.transaction_id, catalogue) == v2.transaction_id
-    assert resolve_lineage_transaction_id(v1.transaction_id, catalogue) == v2.transaction_id
-
-
-def test_lineage_resolver_refuses_an_id_with_no_live_row_and_no_lineage(operation: PinnedAuthorityOperation) -> None:
-    """An id that names neither a live row nor any lineage handle is refused."""
-    live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
-    with pytest.raises(TransactionIdPrefixError):
-        resolve_lineage_transaction_id("deadbeef" + "0" * 56, catalogue)
-
-
-def test_lineage_resolver_keeps_malformed_prefix_refusal(operation: PinnedAuthorityOperation) -> None:
-    """Empty / non-hex prefixes are refused before lineage resolution runs."""
-    live = _transaction(provider_id="row-1", amount="100.00", description="v0")
-    catalogue = TransactionCatalogue.from_transactions((live,), authority=operation)
-    with pytest.raises(TransactionIdPrefixError):
-        resolve_lineage_transaction_id("", catalogue)
-    with pytest.raises(TransactionIdPrefixError):
-        resolve_lineage_transaction_id("xyz", catalogue)
-
-
-def test_lineage_resolver_refuses_an_ambiguous_lineage_prefix(operation: PinnedAuthorityOperation) -> None:
-    """A prefix naming no live row, but a lineage handle on two live rows, is
-    ambiguous -- not silently resolved to whichever row happens first.
-
-    The two lineage handles here are synthetic hex ids (not derived content
-    hashes) sharing a common prefix by construction, so the collision is
-    deterministic rather than a coincidence of the real derivation.
-    """
-    shared_prefix = "cfcf" + "0" * 60
-    other_old_id = "cfcf" + "1" * 60
-    live_a = _transaction(
-        provider_id="row-1",
-        amount="100.00",
-        description="v1",
-        edit_lineage=(_lineage_entry(shared_prefix),),
-    )
-    live_b = _transaction(
-        provider_id="row-2",
-        amount="200.00",
-        description="v1",
-        edit_lineage=(_lineage_entry(other_old_id),),
-    )
-    catalogue = TransactionCatalogue.from_transactions((live_a, live_b), authority=operation)
-    with pytest.raises(TransactionIdPrefixError) as exc_info:
-        resolve_lineage_transaction_id("cfcf", catalogue)
-    err = exc_info.value
-    # Same typed identity as the direct-resolver ambiguous case: a
-    # lineage-side collision is not a distinct condition the operator needs
-    # to read differently from a live-row collision.
-    assert err.translated_message == "application.ledger.errors.transaction_id_prefix_ambiguous"
-    assert err.context is not None
-    assert err.context["count"] == 2
-    matches_text = err.context["matches"]
-    assert isinstance(matches_text, str)
-    assert live_a.transaction_id in matches_text
-    assert live_b.transaction_id in matches_text

@@ -12,13 +12,12 @@ operator lineage handle across edits:
   returns the matching canonical 64-character hash, raising
   :exc:`cadrumo.domain.transactions.errors.TransactionIdPrefixError` on
   zero-match or ambiguous-prefix conditions.
-- :func:`resolve_lineage_transaction_id` extends that resolver with a
-  read-side lineage lookup: when a prefix names no *live* row but it
-  (or an unambiguous prefix of it) names a superseded id in some live
-  row's edit-lineage chain, the resolver returns that current row's id,
-  so an old handle written down before an edit keeps answering.
-- :func:`resolve_lineage_transaction` answers the same question from a
-  repository's id and lineage indexes, reading only the one row resolved.
+- :func:`resolve_lineage_transaction` extends that resolver with a
+  read-side lineage lookup over a repository's id and lineage indexes:
+  when a prefix names no *live* row but it (or an unambiguous prefix of
+  it) names a superseded id in some live row's edit-lineage chain, the
+  resolver returns that current row's id, so an old handle written down
+  before an edit keeps answering. It reads only the one row resolved.
 
 The matching rule: a prefix matches a full id when the full id starts
 with the prefix (lowercase, hex). A prefix that equals a full id resolves
@@ -41,7 +40,7 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import HEX_ALPHABET
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionIdPrefixError
-from ...domain.transactions.models import Transaction, TransactionCatalogue
+from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .protocols import TransactionRowWriterProtocol
 
@@ -168,105 +167,18 @@ def _resolve_normalised_transaction_id(prefix: str, normalized: str, transaction
     return matches[0]
 
 
-def _lineage_handles(transaction: Transaction) -> tuple[str, ...]:
-    """Return every id that addresses ``transaction`` across its edit lineage.
-
-    The transaction's own current id plus every ``previous_transaction_id``
-    recorded in its
-    :class:`cadrumo.domain.transactions.lineage_models.TransactionEditLineageEntry` chain.
-    """
-    return tuple(
-        sorted({transaction.transaction_id, *(entry.previous_transaction_id for entry in transaction.edit_lineage)}),
-    )
-
-
-def _lineage_match_heirs(normalized: str, catalogue: TransactionCatalogue) -> set[str]:
-    """Return current ids whose historical handles match ``normalized``."""
-    current_ids = {transaction.transaction_id for transaction in catalogue.values()}
-    heirs = {
-        handle: transaction.transaction_id
-        for transaction in catalogue.values()
-        for handle in _lineage_handles(transaction)
-        if handle != transaction.transaction_id and handle.startswith(normalized)
-    }
-    return {current for current in heirs.values() if current in current_ids}
-
-
-def resolve_lineage_transaction_id(prefix: str, catalogue: TransactionCatalogue) -> str:
-    """Resolve ``prefix`` to a live row, following edit lineage when needed.
-
-    The resolution order is:
-
-    1. Try :func:`resolve_transaction_id` against the live catalogue ids.
-       A current id, a split parent left in the catalogue, an archived
-       merged child, or an unambiguous prefix of any of them resolves
-       here unchanged. This preserves the existing resolver's behaviour
-       exactly for every handle that names a row still in the catalogue.
-    2. When step 1 finds no live row, treat ``prefix`` as a *historical*
-       handle and walk every live row's edit-lineage chain. An
-       ``update`` that edits an id-affecting fact re-derives the
-       content-addressed id and removes the old id from the catalogue,
-       recording it as a ``previous_transaction_id`` on the heir's
-       :class:`cadrumo.domain.transactions.lineage_models.TransactionEditLineageEntry`
-       chain. If ``prefix`` (or an unambiguous prefix of it) names a
-       superseded id in exactly one live row's lineage, that row's
-       *current* id is returned.
-
-    This is a read-side lookup convenience over the authoritative
-    content-addressed id: the id is never frozen across an edit, and the
-    content hash stays the single storage/audit authority. The lineage
-    chain is already stored on each row, so no new storage is introduced.
-
-    Args:
-        prefix: A user-supplied prefix or full id. Lowercase hex.
-        catalogue: The active bucket's loaded
-            :class:`cadrumo.domain.transactions.models.TransactionCatalogue`.
-
-    Returns:
-        The unique full transaction id of the live row that ``prefix``
-        addresses — directly, or through its edit lineage.
-
-    Raises:
-        TransactionIdPrefixError: When ``prefix`` is empty, non-hex, too
-            long, names no live row and no lineage handle, or matches
-            more than one live row or lineage row ambiguously.
-    """
-    live_ids = tuple(transaction.transaction_id for transaction in catalogue.values())
-    try:
-        return resolve_transaction_id(prefix, live_ids)
-    except TransactionIdPrefixError as live_error:
-        if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
-            # Empty / non-hex / too-long / ambiguous-live: the prefix is
-            # malformed or already ambiguous over live rows. Lineage
-            # resolution cannot make it less ambiguous, so surface the
-            # original refusal unchanged. Discriminate on the typed error key
-            # rather than the rendered (now localised) message text.
-            raise
-        normalized = normalise_transaction_id_prefix(prefix)
-        resolved = _lineage_match_heirs(normalized, catalogue)
-        if not resolved:
-            raise
-        if len(resolved) > 1:
-            joined = ", ".join(sorted(resolved))
-            raise TransactionIdPrefixError(
-                translated_message="application.ledger.errors.transaction_id_prefix_ambiguous",
-                context={"prefix": repr(prefix), "count": len(resolved), "matches": joined},
-            ) from live_error
-        return next(iter(resolved))
-
-
 def resolve_lineage_transaction(
     prefix: str, repository: TransactionCatalogueRepositoryProtocol, *, operation: PinnedAuthorityOperation
 ) -> tuple[str, TransactionCatalogue]:
-    """Resolve ``prefix`` as :func:`resolve_lineage_transaction_id` does, reading as little as it can.
+    """Resolve ``prefix`` to a live row, following edit lineage when needed, reading as little as it can.
 
     A full-length id that names a live row resolves to that row whatever else
-    the bucket holds: ids are unique, so it is the only live match, and step 1
-    of the lineage resolver returns it before any lineage is walked. That row
-    is read on its own. Any other handle -- a shorter prefix, a superseded id,
-    an id that names nothing -- is resolved through the repository's id and
-    lineage indexes, so every refusal (no match, ambiguous prefix, malformed
-    input) is the one the lineage resolver gives.
+    the bucket holds: ids are unique, so it is the only live match. That row is
+    read on its own. Any other handle -- a shorter prefix, a superseded id, an
+    id that names nothing -- is first matched against the live ids; when it
+    names no live row, it is matched against the superseded ids recorded in
+    each live row's edit lineage, and the one heir it names is returned. A
+    malformed or ambiguous live prefix keeps its own refusal.
 
     Args:
         prefix: A user-supplied prefix or full id. Lowercase hex.
@@ -277,7 +189,9 @@ def resolve_lineage_transaction(
         The resolved live id and a catalogue holding that row alone.
 
     Raises:
-        TransactionIdPrefixError: As :func:`resolve_lineage_transaction_id`.
+        TransactionIdPrefixError: When ``prefix`` is empty, non-hex, too long,
+            names no live row and no lineage handle, or matches more than one
+            live row or lineage row.
         InternalInvariantError: When a handle other than a live full id meets a
             repository without the id and lineage indexes.
     """
@@ -295,7 +209,7 @@ def resolve_lineage_transaction(
 def _resolve_stored_lineage_transaction_id(
     prefix: str, normalized: str, repository: TransactionRowWriterProtocol, *, operation: PinnedAuthorityOperation
 ) -> str:
-    """Resolve as :func:`resolve_lineage_transaction_id` does, from the repository's id and lineage indexes."""
+    """Resolve ``prefix`` from the repository's id and lineage indexes, live ids first."""
     try:
         return _resolve_normalised_transaction_id(
             prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
@@ -321,7 +235,6 @@ __all__ = [
     "normalise_transaction_id_prefix",
     "open_stored_transaction",
     "resolve_lineage_transaction",
-    "resolve_lineage_transaction_id",
     "resolve_stored_transaction_id",
     "resolve_transaction_id",
 ]

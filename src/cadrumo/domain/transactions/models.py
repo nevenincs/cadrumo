@@ -114,14 +114,9 @@ def derive_transaction_id(raw: RawTransaction, *, own_account_id: str | None = N
     machine consumers, and it intentionally **changes when an
     id-affecting fact is edited** (an ``update`` re-derives it and records
     the superseded id as a ``previous_transaction_id`` on the heir's
-    :class:`TransactionEditLineageEntry` chain). The operator-facing
-    *lineage* convenience that lets an old, written-down handle still
-    resolve to the current row through ``ledger history`` / ``view`` /
-    ``track`` (see
-    :func:`application.ledger.id_resolution.resolve_lineage_transaction_id`) is a
-    **read-side lookup layer over this authoritative id**; it never
-    freezes or re-mints the id, so the content-addressing invariant import
-    dedup relies on is untouched.
+    :class:`TransactionEditLineageEntry` chain). Lookups never freeze or
+    re-mint the id, so the content-addressing invariant import dedup relies
+    on is untouched.
 
     The taxpayer's own account enters the hash only when the row is bound to
     one, so an account-unassigned row keeps the id it has always had while
