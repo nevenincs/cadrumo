@@ -820,7 +820,7 @@ def _is_click_control_flow(error: Exception) -> bool:
     Recognises :exc:`~click.ClickException`, :exc:`~click.exceptions.Exit`,
     :exc:`~click.Abort`, and :exc:`~typer.Exit`. Typer vendors its own Click
     fork (``typer._click.exceptions``), so ``typer.BadParameter`` raised by a
-    ``_bad(...)`` refusal is NOT an instance of the upstream
+    ``bad(...)`` refusal is NOT an instance of the upstream
     :exc:`~click.ClickException`; recognise the vendored hierarchy too so an
     instructive operator refusal is re-raised for Click/CliRunner to render
     rather than mis-classified as an unexpected internal error.

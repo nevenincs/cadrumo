@@ -440,7 +440,7 @@ def test_typed_ledger_errors_are_not_flattened_by_local_catches() -> None:
             if not caught.intersection(_TYPED_LEDGER_ERROR_NAMES):
                 continue
             for call in (node for node in ast.walk(handler) if isinstance(node, ast.Call)):
-                if isinstance(call.func, ast.Name) and call.func.id == "_bad":
+                if isinstance(call.func, ast.Name) and call.func.id == "bad":
                     failures.append(f"{module.__name__}:{call.lineno}: typed error converted to BadParameter")
                 if (
                     handler.name is not None
@@ -462,7 +462,7 @@ def test_ledger_bad_parameters_do_not_embed_caught_exception_text() -> None:
             if handler.name is None:
                 continue
             for call in (node for node in ast.walk(handler) if isinstance(node, ast.Call)):
-                if not isinstance(call.func, ast.Name) or call.func.id != "_bad":
+                if not isinstance(call.func, ast.Name) or call.func.id != "bad":
                     continue
                 if any(
                     isinstance(child, ast.Call)
@@ -482,7 +482,7 @@ _MINIMUM_IMPORT_CLI_NAMES = 30
 
 
 def test_ledger_import_does_not_aggregate_typed_refusals_into_prose() -> None:
-    """Per-file typed failures cannot be reduced to refusal strings or one `_bad`.
+    """Per-file typed failures cannot be reduced to refusal strings or one `bad`.
 
     Both claims are absences over a parsed surface, so both are satisfied by a
     module that does nothing; the name floor is what keeps them about a real

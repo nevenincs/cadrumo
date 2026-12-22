@@ -23,7 +23,7 @@ from ...application.modelo.work_inventory_operation import (
 from ...core.bucket_pointer import resolve_active_bucket_id
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +44,7 @@ def read_modelo_work_inventory(
     """
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(target))
     if bucket_id is not None and bucket_id.strip() and bucket_id.strip() != str(client.profile_id):
         raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)

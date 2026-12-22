@@ -88,7 +88,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.query_reports import ModeloCasillaRow
 from ...domain.modelos.calculation_revision_amendment import M303RectificativaMotive
 from ...domain.modelos.filing_record import FilingDeclarationKind
-from .common import emit_envelope, no_active_profile_refusal
+from .common import common_no_active_profile_refusal, emit_envelope
 from .modelo_amend_wizard_results import AmendWizardCorrectedCasillaPayload, WorkAmendWizardResult
 from .modelo_cli_support import bad_parameter_from_error, resolve_actor_option
 from .modelo_rendering import filing_record_lines
@@ -197,7 +197,7 @@ def run_modelo_work_amend_wizard(
     filing_record_id = _require_current_filing(unit)
     profile_id = resolve_active_bucket_id()
     if profile_id is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(profile_id))
     context_projection = read_modelo_work_amendment_context(
         client,

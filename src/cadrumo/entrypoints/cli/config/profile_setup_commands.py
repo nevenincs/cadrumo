@@ -19,7 +19,7 @@ from ....core.bucket_pointer import resolve_active_bucket_id
 from ....core.i18n.render import tr
 from ....domain.user_profile.labels import profile_field_label_key
 from ....domain.user_profile.values import ProfileSetupState
-from ..common import attach_cli_policy_verdict, emit_envelope, no_active_profile_refusal
+from ..common import attach_cli_policy_verdict, common_no_active_profile_refusal, emit_envelope
 from .profile_mutation import execute_profile_mutation, mutation_deadline, read_mutation_baseline
 from .profile_setup_results import ProfileCompleteSetupResult
 
@@ -28,7 +28,7 @@ def profile_complete_setup(ctx: typer.Context) -> None:
     """Promote the exact active profile after native authority rechecks."""
     profile_id = resolve_active_bucket_id()
     if profile_id is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
 
     parsed_profile_id = UUID(profile_id)
     client = require_profile_client(ctx, expected_profile_id=parsed_profile_id)

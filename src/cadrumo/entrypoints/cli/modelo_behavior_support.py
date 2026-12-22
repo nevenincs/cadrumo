@@ -21,7 +21,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.i18n.render import tr
 from ...core.logging import get_logger
 from ...core.period import Period, PeriodError
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 from .modelo_cli_support import (
     bad_parameter_from_localized_context,
     validate_work_unit_selector,
@@ -72,7 +72,7 @@ def require_active_profile() -> None:
     already gives.
     """
     if resolve_active_bucket_id() is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
 
 
 def declared_period_tokens(modelo: str | None, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:

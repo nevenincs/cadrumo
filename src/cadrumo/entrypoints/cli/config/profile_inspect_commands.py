@@ -24,7 +24,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.external_constants import OutputLanguage
-from ..common import emit_envelope, no_active_profile_refusal
+from ..common import common_no_active_profile_refusal, emit_envelope
 from .operation_profile_view import project_profile_validate, project_profile_view
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ def _resolve_show_pointer(
     if name is None:
         pointer = resolve_active_profile_pointer()
         if pointer is None:
-            raise no_active_profile_refusal()
+            raise common_no_active_profile_refusal()
         return pointer
 
     from ..profile_authentication_gate import resolved_command_profile_target
@@ -105,7 +105,7 @@ def _resolve_validate_target_pointer(
     if name is None:
         pointer = resolve_active_profile_pointer()
         if pointer is None:
-            raise no_active_profile_refusal()
+            raise common_no_active_profile_refusal()
         return pointer
     from ..profile_authentication_gate import resolved_command_profile_target
 

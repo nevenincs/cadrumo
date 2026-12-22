@@ -32,7 +32,7 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.json_contract import Notice
 from ...core.rescate_type import RescateType
 from ...domain.modelos.calculation_revision import CalculationRevisionState
-from .common import emit_envelope, no_active_profile_refusal
+from .common import common_no_active_profile_refusal, emit_envelope
 from .modelo_cli_support import (
     calculation_overrides,
     optional_decimal_option,
@@ -151,7 +151,7 @@ def run_work_calculate(
     activate_subcommand_output_language(ctx, output_language)
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(target))
     unit = read_modelo_work_unit(
         ctx,

@@ -34,7 +34,7 @@ from ...application.operations.public_period import PublicPeriod
 from ...core.bucket_pointer import resolve_active_bucket_id
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.work_unit import WorkUnit
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 from .modelo_behavior_support import work_address_for_cli
 from .modelo_cli_support import selector_bad_parameter
 from .state_projection_support import authority_operation
@@ -47,7 +47,7 @@ def _client(ctx: typer.Context, *, expected_profile_id: UUID | None = None) -> F
         return require_profile_client(ctx, expected_profile_id=expected_profile_id)
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     return require_profile_client(ctx, expected_profile_id=UUID(target))
 
 

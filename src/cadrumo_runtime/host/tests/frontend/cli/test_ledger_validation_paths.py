@@ -687,7 +687,7 @@ def test_ledger_classify_rejects_business_pct_without_mixed_classification(
     not MIXED.
 
     The CLI handler applies an explicit pre-pydantic guard (lines 514-518 of
-    ``_ledger.py``) that raises ``_bad(tr(...))`` before constructing the
+    ``_ledger.py``) that raises ``bad(tr(...))`` before constructing the
     patch model.  The refusal must be user-facing prose, not a pydantic
     traceback, and must mention MIXED or business_pct."""
 

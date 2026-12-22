@@ -29,7 +29,7 @@ from ...application.operations.public_period import PublicPeriod
 from ...core.bucket_pointer import resolve_active_bucket_id
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.period import Period
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +60,7 @@ def create_modelo_work(
     """Create or reuse work through the session's immutable profile worker."""
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(target))
     _require_requested_bucket(bucket_id, client.profile_id)
     requested_period = PublicPeriod.from_period(period)

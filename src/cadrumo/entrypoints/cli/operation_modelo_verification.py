@@ -36,7 +36,7 @@ from ...core.operations import (
     profile_operation_subject,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 from .modelo_behavior_support import work_address_for_cli
 from .modelo_cli_support import selector_bad_parameter, validate_calculation_revision_id
 from .state_projection_support import authority_operation
@@ -94,7 +94,7 @@ def select_modelo_work_revision_for_cli(
     """Resolve an operator revision address only inside its admitted profile."""
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(target))
     if bucket_id is not None and bucket_id.strip() and bucket_id.strip() != str(client.profile_id):
         raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)

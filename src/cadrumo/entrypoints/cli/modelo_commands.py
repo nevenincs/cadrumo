@@ -41,7 +41,7 @@ from ...core.i18n.render import tr
 from ...core.modelo import Modelo
 from ...domain.modelos.calculation_revision_amendment import M303RectificativaMotive
 from ...domain.modelos.filing_record import FilingDeclarationKind
-from .common import no_active_profile_refusal
+from .common import common_no_active_profile_refusal
 from .modelo_cli_support import (
     calculation_overrides,
     parse_binding_override,
@@ -385,7 +385,7 @@ def work_amend(
     binding_overrides = resolve_amendment_binding_overrides(tuple(binding or ()))
     target = resolve_active_bucket_id()
     if target is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     client = require_profile_client(ctx, expected_profile_id=UUID(target))
     selected = read_modelo_work_filing_record(
         client,

@@ -22,7 +22,7 @@ from ....core.i18n.render import tr
 from ....core.json_contract import OutputSchema
 from ....core.operations import OperationEffect
 from ....domain.user_profile.values import ProfileFactEffectiveWindow
-from ..common import emit_envelope, no_active_profile_refusal
+from ..common import common_no_active_profile_refusal, emit_envelope
 from .profile_mutation import execute_profile_mutation, mutation_deadline, read_mutation_baseline
 
 
@@ -52,7 +52,7 @@ def profile_set_effective(ctx: typer.Context, fact_stdin: bool = False) -> None:
     fact = read_protected_json_stdin(_BoundedFactInput, refusal_message=refusal_key)
     profile_id = resolve_active_bucket_id()
     if profile_id is None:
-        raise no_active_profile_refusal()
+        raise common_no_active_profile_refusal()
     target = UUID(profile_id)
     client = require_profile_client(ctx, expected_profile_id=target)
     deadline = mutation_deadline()

@@ -200,11 +200,11 @@ if TYPE_CHECKING:
 __all__ = [
     "active_profile_label",
     "bad",
+    "common_no_active_profile_refusal",
     "emit_envelope",
     "emit_help_text",
     "emit_progress_line",
     "format_of",
-    "no_active_profile_refusal",
     "profile_grounding_index_for_operation",
     "resolve_lifecycle_continuation_notice",
     "resolve_notice_action",
@@ -546,15 +546,13 @@ def common_is_metadata_invocation(ctx: typer.Context) -> bool:
     return any(ctx.params.get(name) is True for name in ("help_", "version"))
 
 
-def _format_of(ctx: typer.Context) -> OutputFormat:
+def format_of(ctx: typer.Context) -> OutputFormat:
+    """Return the output format selected on the command context, text by default."""
     state = cast(dict[str, object], ctx.ensure_object(dict))
     format_value = state.get("format", OutputFormat.TEXT)
     if isinstance(format_value, OutputFormat):
         return format_value
     return OutputFormat(format_value)
-
-
-format_of = _format_of
 
 
 def emit_help_text(ctx: typer.Context) -> None:
@@ -815,7 +813,7 @@ def emit_envelope(
             discovery for a callback that only renders command metadata.
     """
     metadata_invocation = metadata_only or common_is_metadata_invocation(ctx)
-    output_format = _format_of(ctx)
+    output_format = format_of(ctx)
     supplied_notices = tuple(notices or ())
     if metadata_invocation:
         resolved_notices = supplied_notices
@@ -963,11 +961,9 @@ def active_profile_label() -> str | None:
     return pointer.label if pointer is not None else None
 
 
-def _bad(message: str) -> typer.BadParameter:
+def bad(message: str) -> typer.BadParameter:
+    """Return a ``typer.BadParameter`` carrying ``message``."""
     return typer.BadParameter(message)
-
-
-bad = _bad
 
 
 def common_no_active_profile_refusal() -> Exception:
@@ -1008,9 +1004,6 @@ def common_no_active_profile_refusal() -> Exception:
     else:
         error = CliRefusedBoundaryError(tr("cli.config.errors.no_active_profile"))
     return attach_cli_policy_verdict(error, verdict=verdict)
-
-
-no_active_profile_refusal = common_no_active_profile_refusal
 
 
 def resolve_optional_root(value: Path | None, default: Callable[[], Path]) -> Path:
