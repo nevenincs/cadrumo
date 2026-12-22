@@ -224,7 +224,7 @@ def _profile_custody_windows_lock(path: Path, *, timeout_seconds: float) -> Gene
 
 
 @overload
-def _read_regular_file(
+def read_regular_file(
     path: Path,
     *,
     maximum_bytes: int,
@@ -234,7 +234,7 @@ def _read_regular_file(
 
 
 @overload
-def _read_regular_file(
+def read_regular_file(
     path: Path,
     *,
     maximum_bytes: int,
@@ -243,7 +243,7 @@ def _read_regular_file(
 ) -> bytes | None: ...
 
 
-def _read_regular_file(
+def read_regular_file(
     path: Path,
     *,
     maximum_bytes: int,
@@ -253,7 +253,7 @@ def _read_regular_file(
     _record_read_operation(trace, "open", path)
     if os.name != "nt":
         with posix_directory_fd(path.parent) as parent_fd:
-            return _read_regular_file_open(
+            return read_regular_file_open(
                 path,
                 maximum_bytes=maximum_bytes,
                 trace=trace,
@@ -262,15 +262,15 @@ def _read_regular_file(
             )
     with ExitStack() as anchors:
         anchor_directory(anchors, path.parent, final_access=0x80000000)
-        with _windows_regular_file_anchor(path, missing_ok=missing_ok) as present:
+        with windows_regular_file_anchor(path, missing_ok=missing_ok) as present:
             if not present:
                 return None
-            return _read_regular_file_open(path, maximum_bytes=maximum_bytes, trace=trace)
+            return read_regular_file_open(path, maximum_bytes=maximum_bytes, trace=trace)
 
 
 def read_profile_custody_local_record(path: Path, *, maximum_bytes: int) -> bytes:
     """Read an auxiliary local custody record through the same anchored no-follow primitive."""
-    return _read_regular_file(path, maximum_bytes=maximum_bytes)
+    return read_regular_file(path, maximum_bytes=maximum_bytes)
 
 
 def read_optional_profile_custody_local_record(path: Path, *, maximum_bytes: int) -> bytes | None:
@@ -280,7 +280,7 @@ def read_optional_profile_custody_local_record(path: Path, *, maximum_bytes: int
     pathname and then reopen it.  This keeps that distinction inside the same
     no-follow, identity-anchored operation as the bounded read.
     """
-    return _read_regular_file(path, maximum_bytes=maximum_bytes, missing_ok=True)
+    return read_regular_file(path, maximum_bytes=maximum_bytes, missing_ok=True)
 
 
 def write_profile_custody_local_record(path: Path, payload: bytes, *, publish_once: bool) -> None:
@@ -299,9 +299,9 @@ def _write_posix_profile_custody_local_record(path: Path, payload: bytes, *, pub
     """Write one local record below the pinned POSIX parent directory."""
     with posix_directory_fd(path.parent) as parent_fd:
         temporary_name = f".{path.name}.{os.getpid()}.{uuid4().hex}.tmp"
-        descriptor = _posix_open_exclusive_file(parent_fd, temporary_name)
+        descriptor = posix_open_exclusive_file(parent_fd, temporary_name)
         try:
-            _write_descriptor_fsynced(descriptor, payload)
+            write_descriptor_fsynced(descriptor, payload)
             if publish_once:
                 os.link(temporary_name, path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
                 os.unlink(temporary_name, dir_fd=parent_fd)
@@ -344,7 +344,7 @@ def _write_windows_local_record_once(path: Path, payload: bytes) -> None:
     except OSError as exc:
         raise ProfileCustodyRecordError("local custody record cannot be exclusively created") from exc
     try:
-        _write_descriptor_fsynced(descriptor, payload)
+        write_descriptor_fsynced(descriptor, payload)
     finally:
         os.close(descriptor)
 
@@ -434,7 +434,7 @@ def compare_and_clear_profile_custody_local_record(
     )
 
 
-def _write_windows_local_stage(path: Path, payload: bytes) -> None:
+def write_windows_local_stage(path: Path, payload: bytes) -> None:
     try:
         descriptor = os.open(
             path,
@@ -446,12 +446,12 @@ def _write_windows_local_stage(path: Path, payload: bytes) -> None:
             "local custody record cannot be exclusively staged for compare-and-replace"
         ) from exc
     try:
-        _write_descriptor_fsynced(descriptor, payload)
+        write_descriptor_fsynced(descriptor, payload)
     finally:
         os.close(descriptor)
 
 
-def _windows_replace_file(*, target: Path, replacement: Path, backup: Path) -> None:
+def windows_replace_file(*, target: Path, replacement: Path, backup: Path) -> None:
     """Replace one custody record through ``ReplaceFileW``.
 
     The ``sys.platform == "win32"`` block, rather than a guard at the call
@@ -487,7 +487,7 @@ def _windows_replace_file(*, target: Path, replacement: Path, backup: Path) -> N
 # info is the ctypes.Structure windows_file_information_type() builds as a
 # function-local class returning type[Any]; ctypes itself types its field
 # ADAPTER-INTERNAL-ALIAS-RATIONALE-WIN32-FILE-INFO: access as Any, so no concrete annotation is nameable here.
-def _windows_read_handle_bounded(*, handle: int, info: Any, maximum_bytes: int) -> bytes:
+def windows_read_handle_bounded(*, handle: int, info: Any, maximum_bytes: int) -> bytes:
     """Read a bounded record from an already-verified Windows handle.
 
     The ``sys.platform == "win32"`` block, rather than a guard at the call
@@ -687,7 +687,7 @@ def profile_custody_local_entry_names(directory: Path) -> frozenset[str]:
         raise ProfileCustodyRecordError("local custody directory cannot be listed") from exc
 
 
-def _posix_open_exclusive_file(parent_fd: int, name: str) -> int:
+def posix_open_exclusive_file(parent_fd: int, name: str) -> int:
     try:
         return os.open(
             name,
@@ -699,7 +699,7 @@ def _posix_open_exclusive_file(parent_fd: int, name: str) -> int:
         raise ProfileCustodyRecordError("local custody record cannot be exclusively staged") from exc
 
 
-def _write_descriptor_fsynced(descriptor: int, payload: bytes) -> None:
+def write_descriptor_fsynced(descriptor: int, payload: bytes) -> None:
     write_all(descriptor, payload)
     os.fsync(descriptor)
 
@@ -731,7 +731,7 @@ def _read_regular_file_contents(
     return payload
 
 
-def _read_regular_file_open(
+def read_regular_file_open(
     path: Path,
     *,
     maximum_bytes: int,
@@ -760,7 +760,7 @@ def _read_regular_file_open(
         os.close(descriptor)
 
 
-def _read_regular_file_fd(
+def read_regular_file_fd(
     parent_fd: int,
     name: str,
     *,
@@ -769,7 +769,7 @@ def _read_regular_file_fd(
     trace: list[ProfileCustodyPasswordReadOperation] | None,
 ) -> bytes:
     _record_read_operation(trace, "open", display_path)
-    payload = _read_regular_file_open(
+    payload = read_regular_file_open(
         Path(name),
         maximum_bytes=maximum_bytes,
         trace=trace,
@@ -781,7 +781,7 @@ def _read_regular_file_fd(
 
 
 @contextmanager
-def _windows_regular_file_anchor(path: Path, *, missing_ok: bool = False):
+def windows_regular_file_anchor(path: Path, *, missing_ok: bool = False):
     """Reject a final reparse point, then lock the verified leaf against replacement."""
     ctypes, wintypes, kernel32, create_file = windows_create_file_api()
     file_information_type = windows_file_information_type()
@@ -802,7 +802,7 @@ def _windows_regular_file_anchor(path: Path, *, missing_ok: bool = False):
         kernel32.CloseHandle(handle)
 
 
-def _lexists(path: Path, *, trace: list[ProfileCustodyPasswordReadOperation] | None) -> bool:
+def lexists(path: Path, *, trace: list[ProfileCustodyPasswordReadOperation] | None) -> bool:
     _record_read_operation(trace, "stat", path)
     if os.name == "nt":
         return os.path.lexists(path)
@@ -816,7 +816,7 @@ def _lexists(path: Path, *, trace: list[ProfileCustodyPasswordReadOperation] | N
     return True
 
 
-def _posix_child_exists(
+def posix_child_exists(
     parent_fd: int,
     name: str,
     *,
@@ -840,19 +840,6 @@ def _record_read_operation(
 ) -> None:
     if trace is not None:
         trace.append(ProfileCustodyPasswordReadOperation(operation=operation, path=path))
-
-
-lexists = _lexists
-posix_child_exists = _posix_child_exists
-read_regular_file = _read_regular_file
-read_regular_file_fd = _read_regular_file_fd
-read_regular_file_open = _read_regular_file_open
-windows_regular_file_anchor = _windows_regular_file_anchor
-posix_open_exclusive_file = _posix_open_exclusive_file
-write_descriptor_fsynced = _write_descriptor_fsynced
-write_windows_local_stage = _write_windows_local_stage
-windows_replace_file = _windows_replace_file
-windows_read_handle_bounded = _windows_read_handle_bounded
 
 
 __all__ = [

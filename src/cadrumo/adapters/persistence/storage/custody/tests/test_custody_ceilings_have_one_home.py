@@ -209,14 +209,14 @@ def test_the_function_scan_finds_a_function_the_constant_scan_cannot() -> None:
     used it, an empty result would look like compliance. Both are asserted
     here so the distinction cannot quietly collapse back into one helper.
     """
-    assert _defining_function_modules("_read_regular_file") == ("filesystem.py",)
-    assert _defining_modules("_read_regular_file") == ()
+    assert _defining_function_modules("read_regular_file") == ("filesystem.py",)
+    assert _defining_modules("read_regular_file") == ()
 
 
 def test_the_anchored_reader_name_has_one_implementation() -> None:
     """One reader name must mean one guarantee.
 
-    ``_read_regular_file`` existed three times in this package with three
+    ``read_regular_file`` existed three times in this package with three
     different guarantees. The divergence was not visible from a call site: a
     caller reads the name, assumes the anchored no-follow read, and gets
     whichever one its module happens to define.
@@ -232,10 +232,10 @@ def test_the_anchored_reader_name_has_one_implementation() -> None:
     storage root, which the in-root primitive cannot do, so it is a genuinely
     different reader rather than a duplicate to merge.
     """
-    homes = _defining_function_modules("_read_regular_file")
+    homes = _defining_function_modules("read_regular_file")
 
     assert homes == ("filesystem.py",), (
-        f"_read_regular_file is defined in {list(homes)}. A second reader under this name will be "
+        f"read_regular_file is defined in {list(homes)}. A second reader under this name will be "
         "read as the anchored one by every caller that does not open it. Name a reader with "
         "different guarantees for the constraint it carries, as _read_external_regular_file does."
     )
