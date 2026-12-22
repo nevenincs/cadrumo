@@ -10,11 +10,10 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
   income "excluido este concepto" into box 02: 5 % of 1.900,00 is 95,00, far below the
   2.000 euro cap. Box 02 is 195,00, box 03 1.805,00, box 04 20 % of it, 361,00, and
   with nothing before it box 19 is 361,00.
-* The received invoice has no ledger row, so its expense cannot be placed: the expenses
-  before the provision are unknown, and every box worked out from them (02 and the
-  provision, 03, 04, 07, 12, 14, 17, 19) has no figure. Box 01 still reads 2.000,00. Box
-  15 is the lesser of the earlier quarters' pending negative results, stated as 0,00, and
-  box 14 floored at zero, so it is 0,00 whatever box 14 holds.
+* The received invoice has no ledger row, so nothing says its category or business share: it is
+  left out and named, and holds no box. The expenses before the provision are 0,00, the
+  provision is 5 % of 2.000,00, 100,00, box 02 is 100,00, box 03 1.900,00, box 04 20 % of it,
+  380,00, and with nothing before it box 19 is 380,00.
 * Both imputation criteria are stated for the year: the income cannot be placed in it, so box
   01 and the retenciones handed to box 06 are withheld and named. The agrarian boxes 08
   and 10 admit only rows tagged with an agrarian activity, and there are none, so they
@@ -51,6 +50,7 @@ from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, 
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import conflicting_criterion_facts
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
@@ -75,20 +75,8 @@ _PRIOR_CARRIES = {
     "modelo-130-pagos-fraccionados-anteriores": Decimal("0"),
 }
 _INCOME_BINDING = "modelo-130-actividad-economica-ingresos-cumulative"
-_EXPENSE_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
 _WITHHOLDING_BINDING = "modelo-130-actividad-economica-retenciones-cumulative"
 _AGRARIAN_BINDINGS = frozenset({"modelo-130-volumen-ingresos-agrario", "modelo-130-retenciones-agrarias"})
-_EXPENSE_DEPENDENTS = (
-    "02",
-    "provisiones-gastos-dificil-justificacion",
-    "03",
-    "04",
-    "07",
-    "12",
-    "14",
-    "17",
-    "19",
-)
 
 
 def _invoice(
@@ -264,19 +252,24 @@ def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed
     assert placed.box("19") == Decimal("361.00")
 
 
-def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(
+def test_a_received_invoice_with_no_movement_is_left_out_and_every_box_is_worked(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation, operation=operation)
 
-    assert quarter.flagged_bindings() == {_EXPENSE_BINDING: "gastos-deducibles-previos"}
+    assert quarter.flagged_bindings() == {}
     assert quarter.box("01") == Decimal("2000.00")
-    assert quarter.box("gastos-deducibles-previos") is None
-    for casilla_id in _EXPENSE_DEPENDENTS:
-        assert quarter.box(casilla_id) is None, casilla_id
-    assert quarter.box("15") == Decimal("0")
-    unworked = {item.casilla_id for item in quarter.result.unresolved_casillas}
-    assert unworked.issuperset(_EXPENSE_DEPENDENTS)
+    assert quarter.box("gastos-deducibles-previos") == Decimal("0")
+    assert quarter.box("provisiones-gastos-dificil-justificacion") == Decimal("100.00")
+    assert quarter.box("02") == Decimal("100.00")
+    assert quarter.box("03") == Decimal("1900.00")
+    assert quarter.box("04") == Decimal("380.00")
+    assert quarter.box("19") == Decimal("380.00")
+    assert [
+        dict(item.fact.values)["invoice"]
+        for item in quarter.result.source_diagnostics
+        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT
+    ] == ["R-001"]
 
 
 def test_a_contradictory_criterion_withholds_income_but_not_the_agrarian_boxes(

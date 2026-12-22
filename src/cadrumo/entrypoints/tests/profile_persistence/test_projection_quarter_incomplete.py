@@ -2,7 +2,7 @@
 
 A first-quarter Modelo 130 whose expenses the records cannot work out is calculated and stored without box 02,
 and so without its final result, box 19: the estimate has nothing to read from it. While several quarters
-lack a box, the refusal names the earliest; once the expense's exchange rate is stated and the quarter is
+lack a box, the refusal names the earliest; once the correction's exchange rate is stated and the quarter is
 calculated again, the estimate runs and carries the quarter's own box 19. Each case runs the production
 calculation or seeding and the production projection service over an isolated encrypted profile, and the
 refusal is published through the same error-detail builder the supervisor uses for a stopped operation.
@@ -100,7 +100,7 @@ def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
 
 
 def _state_the_exchange_rate(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
-    """Record the exchange rate the quarter's purchase in dollars was missing."""
+    """Record the exchange rate the quarter's correction in dollars was missing."""
     repository = work.ports.invoice_repository
     catalogue = repository.load(operation=operation)
     priced = {
