@@ -109,7 +109,6 @@ class SecureObjectUnreadable(BaseModel):
 
 # Shared readable/unreadable outcome for namespace scans and targeted batch reads.
 SecureObjectBatchLoadItem = SecureObjectRecord | SecureObjectUnreadable
-SecureObjectListItem = SecureObjectBatchLoadItem
 
 
 class SecureObjectRawRow(BaseModel):

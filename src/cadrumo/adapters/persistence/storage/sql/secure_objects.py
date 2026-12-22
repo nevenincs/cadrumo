@@ -40,7 +40,6 @@ from .secure_object_integrity import (
 from .secure_object_records import (
     SecureObjectBatchLoadItem,
     SecureObjectDecryptabilityRow,
-    SecureObjectListItem,
     SecureObjectMetadata,
     SecureObjectNamespaceIntegrity,
     SecureObjectRawRow,
@@ -1247,7 +1246,7 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         expected_class: SensitivityClass,
         max_supported_version: int,
         batch_size: int = 256,
-    ) -> Iterator[SecureObjectListItem]:
+    ) -> Iterator[SecureObjectBatchLoadItem]:
         """Yield a typed outcome per stored row under ``namespace``.
 
         Each row is represented by either a
@@ -1278,7 +1277,7 @@ class SecureObjectRepository(SecureObjectWriteOperations):
                 while preserving deterministic ``(object_key ASC)`` order.
 
         Yields:
-            One ``SecureObjectListItem`` per stored row — either a
+            One ``SecureObjectBatchLoadItem`` per stored row — either a
             :class:`~adapters.persistence.storage.sql.secure_object_records.SecureObjectRecord` or
             a :class:`~adapters.persistence.storage.sql.secure_object_records.SecureObjectUnreadable`.
 

@@ -186,7 +186,7 @@ def test_public_type_aliases_have_one_canonical_module_target(tmp_path: Path) ->
     assert decimal_alias in registry_scalars
     assert ".. py:type:: M145CommunicationRecordId" in m145_records
     assert ".. py:type:: ModeloDraftContentAddress" in filing_schema
-    assert ".. py:type:: SecureObjectListItem" in secure_object_records
+    assert ".. py:type:: SecureObjectBatchLoadItem" in secure_object_records
     assert ".. py:type:: ComponentCatalogue" in iva_components
 
 
