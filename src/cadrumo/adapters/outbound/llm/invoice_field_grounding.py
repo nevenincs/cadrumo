@@ -402,7 +402,7 @@ def _grounded_date(raw: str | None, *, authority: GovernedFactSource) -> str | N
     printed value itself. Only these two real, registered
     :data:`~core.parsing.dates._DateFmt` members are ever passed -- an invented
     format string silently degrades to one of the two delegates
-    (:func:`~core.parsing.dates._parse_date` has no third branch), which would
+    (:func:`~core.parsing.dates.parse_date` has no third branch), which would
     make a "fallback" attempt a silent no-op duplicate.
     """
     del authority

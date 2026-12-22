@@ -1,6 +1,6 @@
 """Date string parsers for the two distinct input formats used across AEAT adapters.
 
-Provides a unified :func:`_parse_date` helper that combines format selection with an error-policy axis.
+Provides a unified :func:`parse_date` helper that combines format selection with an error-policy axis.
 
 The two variants are intentionally separate because they accept *different*
 wire formats:
@@ -245,7 +245,7 @@ _OnError = Literal["raise", "none"]
 
 
 @overload
-def _parse_date(
+def parse_date(
     raw: str | None,
     *,
     fmt: _DateFmt,
@@ -254,7 +254,7 @@ def _parse_date(
 
 
 @overload
-def _parse_date(
+def parse_date(
     raw: str | None,
     *,
     fmt: _DateFmt,
@@ -262,7 +262,7 @@ def _parse_date(
 ) -> date | None: ...
 
 
-def _parse_date(
+def parse_date(
     raw: str | None,
     *,
     fmt: _DateFmt = "iso8601",
@@ -294,8 +294,3 @@ def _parse_date(
         if on_error == "none":
             return None
         raise
-
-
-#: Public alias — cross-package callers must import ``parse_date`` rather than
-#: the private ``_parse_date`` implementation name.
-parse_date = _parse_date
