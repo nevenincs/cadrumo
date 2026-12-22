@@ -25,7 +25,6 @@ from ...core.unit_proportion import UnitProportion
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.form_codes import resolve_form_codes
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
     require_explicit_authority,
 )
 from .errors import TransactionValidationError
@@ -284,30 +283,9 @@ class M210IncomeClassification(BaseModel):
         return self
 
 
-def _m210_governed_defaults(authority: GovernedFactSource) -> dict[str, object]:
-    return {"payer_mode": default_m210_payer_mode(authority=authority)}
-
-
-def load_m210_income_classification(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> M210IncomeClassification:
-    """Hydrate and govern-validate one :class:`M210IncomeClassification` against ``authority``."""
-    return load_governed_model(
-        M210IncomeClassification,
-        data,
-        authority=authority,
-        defaults=_m210_governed_defaults,
-        strict=strict,
-    )
-
-
 __all__ = [
     "M210IncomeClassification",
     "default_m210_payer_mode",
-    "load_m210_income_classification",
     "m210_payer_modes",
     "required_m210_payer_mode_for_code",
     "resolve_m210_payer_mode",

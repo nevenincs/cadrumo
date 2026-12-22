@@ -41,6 +41,7 @@ from ...application.user_profile.access_errors import ProfileAccessRefusedError
 from ...core.ledger_known_values import LedgerKnownValueKind
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import load_governed_model
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
@@ -63,7 +64,7 @@ from ...domain.renta.actividad_asset.lifecycle import (
     OpeningHistoryStatus,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from ...domain.transactions.m210_income_classification import load_m210_income_classification
+from ...domain.transactions.m210_income_classification import M210IncomeClassification, default_m210_payer_mode
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..invoice_inspection_composition import build_invoice_inspection_read_ports
@@ -406,9 +407,11 @@ def test_m210_values_and_asset_references_come_from_their_own_stated_fields(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The nonresident payer and asset read from the classification; references read from the revisions."""
-    classification = load_m210_income_classification(
+    classification = load_governed_model(
+        M210IncomeClassification,
         {
             "official_tipo_renta_code": "01",
+            "payer_mode": default_m210_payer_mode(authority=authority_operation),
             "gross_income_amount": Decimal("100"),
             "applicable_rate": Decimal("0.19"),
             "payer_id": "PAGADOR-7",

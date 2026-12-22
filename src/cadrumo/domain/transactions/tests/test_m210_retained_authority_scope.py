@@ -12,13 +12,14 @@ from pydantic import ValidationError
 from ...calculations.registry import authority as authority_module
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.facts.schema import GovernedFactCatalogue
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.governed_fact_scope import (
     CandidateFactAuthority,
 )
 from ...calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ..errors import TransactionValidationError
 from ..m210_income_classification import (
-    load_m210_income_classification,
+    M210IncomeClassification,
     resolve_m210_payer_mode,
 )
 
@@ -48,18 +49,19 @@ def test_m210_model_and_payer_mode_resolution_reuse_the_leased_published_generat
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _unexpected_bundle)
 
     payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=authority_operation)
-    classification = load_m210_income_classification(
+    classification = load_governed_model(
+        M210IncomeClassification,
         {
             "official_tipo_renta_code": "01",
             "gross_income_amount": Decimal("1000.00"),
             "applicable_rate": Decimal("0.19"),
+            "payer_mode": payer_mode,
         },
         authority=authority_operation,
     )
 
     assert classification.official_tipo_renta_code == "01"
     assert classification.gross_income_amount == Decimal("1000.00")
-    assert classification.payer_mode == payer_mode
 
 
 def test_m210_model_and_payer_mode_resolution_refuse_candidate_scope_without_bundle_fallback(
@@ -74,7 +76,8 @@ def test_m210_model_and_payer_mode_resolution_refuse_candidate_scope_without_bun
     with pytest.raises(TransactionValidationError):
         resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=candidate)
     with pytest.raises((ValidationError, TransactionValidationError), match="published generation-pinned authority"):
-        load_m210_income_classification(
+        load_governed_model(
+            M210IncomeClassification,
             {
                 "official_tipo_renta_code": "01",
                 "gross_income_amount": Decimal("1000.00"),

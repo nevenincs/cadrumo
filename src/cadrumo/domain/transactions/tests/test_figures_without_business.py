@@ -20,13 +20,14 @@ from ....core.errors.error_codes import get_registered_error_code, resolve_error
 from ....core.external_constants import OutputLanguage
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.vehicle_use import IvaVehicleUse
 from ..classification_effects import fields_refused_by_classification
 from ..classification_origin import ClassificationOrigin
 from ..enums import BusinessClassification, TransactionDirection
 from ..errors import TransactionFiguresWithoutBusinessError, TransactionValidationError
-from ..m210_income_classification import load_m210_income_classification
+from ..m210_income_classification import M210IncomeClassification, default_m210_payer_mode
 from ..models import (
     Transaction,
     TransactionCatalogue,
@@ -105,11 +106,13 @@ def _row(
 def _figure(name: str, operation: PinnedAuthorityOperation) -> object:
     """A value each refused field validly takes on a business row."""
     if name == "m210_income_classification":
-        return load_m210_income_classification(
+        return load_governed_model(
+            M210IncomeClassification,
             {
                 "official_tipo_renta_code": "01",
                 "gross_income_amount": Decimal("1000.00"),
                 "applicable_rate": Decimal("0.19"),
+                "payer_mode": default_m210_payer_mode(authority=operation),
             },
             authority=operation,
         )
