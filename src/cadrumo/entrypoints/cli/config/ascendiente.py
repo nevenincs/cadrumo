@@ -27,7 +27,11 @@ from ..common import emit_envelope
 from .profile_support import require_active_profile_pointer
 
 if TYPE_CHECKING:
+    from cadrumo_client.transport.frontend_client import FrontendClient
+    from cadrumo_client.transport.frontend_client_contracts import ProfileViewCollection
+
     from ....application.user_profile.ascendant_rows import ProfileAscendantRow
+    from ....application.workflow.profile_bucket_models import ProfileBucketPointer
     from ..config_ascendiente_payloads import ProfileAscendientePayload
 
 
@@ -96,6 +100,34 @@ def _row_payloads(rows: tuple[ProfileAscendantRow, ...]) -> list[ProfileAscendie
             )
         )
     return payloads
+
+
+def _ascendant_rows_at(
+    ctx: typer.Context,
+    index: int,
+) -> tuple[ProfileBucketPointer, FrontendClient, float, ProfileViewCollection, tuple[ProfileAscendantRow, ...]]:
+    """Read the active profile's ascendants for a change to the one at ``index``, refusing an index out of range."""
+    from uuid import UUID
+
+    from cadrumo_client.commands.profile_binding import require_profile_client
+
+    from .operation_ascendants import decode_ascendants
+    from .operation_household import read_household_baseline
+    from .profile_mutation import mutation_deadline
+
+    pointer = require_active_profile_pointer()
+    client = require_profile_client(ctx, expected_profile_id=UUID(str(pointer.bucket_id)))
+    deadline = mutation_deadline()
+    baseline = read_household_baseline(client, deadline=deadline)
+    existing = decode_ascendants(client, baseline)
+    if index < 0 or index >= len(existing):
+        raise CliRefusedBoundaryError(
+            translated_message="cli.config.profile.ascendiente.index_out_of_range.one"
+            if len(existing) == 1
+            else "cli.config.profile.ascendiente.index_out_of_range.other",
+            context={"index": str(index), "total": str(len(existing))},
+        )
+    return pointer, client, deadline, baseline, existing
 
 
 def ascendiente_add(
@@ -208,31 +240,14 @@ def ascendiente_edit(
     read, with every other ascendant unchanged, so the operation judges the edited row as
     it judges an added one. An edit that changes nothing writes nothing.
     """
-    from uuid import UUID
-
-    from cadrumo_client.commands.profile_binding import require_profile_client
-
     from ....application.user_profile.ascendant_rows import ProfileAscendantFact, ProfileAscendantRow
     from ..config_ascendiente_payloads import ConfigProfileAscendienteEditResult
     from .ascendiente_flag import parse_ascendiente_edit
-    from .operation_ascendants import decode_ascendants, replace_ascendants
-    from .operation_household import read_household_baseline
-    from .profile_mutation import mutation_deadline
+    from .operation_ascendants import replace_ascendants
 
     activate_subcommand_output_language(ctx, output_language)
     replaced, cleared = parse_ascendiente_edit(ascendiente, clear)
-    pointer = require_active_profile_pointer()
-    client = require_profile_client(ctx, expected_profile_id=UUID(str(pointer.bucket_id)))
-    deadline = mutation_deadline()
-    baseline = read_household_baseline(client, deadline=deadline)
-    existing = decode_ascendants(client, baseline)
-    if index < 0 or index >= len(existing):
-        raise CliRefusedBoundaryError(
-            translated_message="cli.config.profile.ascendiente.index_out_of_range.one"
-            if len(existing) == 1
-            else "cli.config.profile.ascendiente.index_out_of_range.other",
-            context={"index": str(index), "total": str(len(existing))},
-        )
+    pointer, client, deadline, baseline, existing = _ascendant_rows_at(ctx, index)
     before = _row_values(existing[index])
     after = {**before, **replaced}
     for leaf in cleared:
@@ -266,28 +281,11 @@ def ascendiente_remove(
     output_language: OutputLanguage | None = None,
 ) -> None:
     """Remove the ascendant at ``index`` and re-index the remaining rows."""
-    from uuid import UUID
-
-    from cadrumo_client.commands.profile_binding import require_profile_client
-
     from ..config_ascendiente_payloads import ConfigProfileAscendienteRemoveResult
-    from .operation_ascendants import decode_ascendants, replace_ascendants
-    from .operation_household import read_household_baseline
-    from .profile_mutation import mutation_deadline
+    from .operation_ascendants import replace_ascendants
 
     activate_subcommand_output_language(ctx, output_language)
-    pointer = require_active_profile_pointer()
-    client = require_profile_client(ctx, expected_profile_id=UUID(str(pointer.bucket_id)))
-    deadline = mutation_deadline()
-    baseline = read_household_baseline(client, deadline=deadline)
-    existing = decode_ascendants(client, baseline)
-    if index < 0 or index >= len(existing):
-        raise CliRefusedBoundaryError(
-            translated_message="cli.config.profile.ascendiente.index_out_of_range.one"
-            if len(existing) == 1
-            else "cli.config.profile.ascendiente.index_out_of_range.other",
-            context={"index": str(index), "total": str(len(existing))},
-        )
+    pointer, client, deadline, baseline, existing = _ascendant_rows_at(ctx, index)
     remaining = tuple(row for position, row in enumerate(existing) if position != index)
     committed = replace_ascendants(client, baseline=baseline, ascendants=remaining, deadline=deadline)
     result = ConfigProfileAscendienteRemoveResult(profile=pointer.label, removed_index=index, total=len(committed))
