@@ -294,7 +294,7 @@
 "wizard.setup.profile.activity-start-date.prompt": "Mikortól van bevallási kötelezettsége / mikor regisztrált? (ÉÉÉÉ-HH-NN, opcionális)",
 "wizard.setup.profile.activity.prompt": "Gazdasági tevékenység (egyszerű szöveg is megfelelő; használd az IAE fejezetet, ha ismered)",
 "wizard.setup.profile.address-postcode.prompt": "Adóügyi lakcím irányítószáma",
-"wizard.setup.profile.iae-epigraph.help": "A gazdasági tevékenységek adójának (IAE) az a csoportja vagy epigrafusa, amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.",
+"wizard.setup.profile.iae-epigraph.help": "Az IAE (gazdasági tevékenységek adója) szerinti csoport vagy IAE-epigrafus, amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.",
 "wizard.setup.profile.iae-epigraph.prompt": "Mi a tevékenységed IAE-epigrafusa? (opcionális)",
 "wizard.setup.profile.iva-regime.choices.exento.description": "IVA-mentes tevékenység (oktatás, egészségügy, biztosítás…): nem számít fel és nem von le IVA-t.",
 "wizard.setup.profile.iva-regime.choices.exento.label": "Mentes",
@@ -456,5 +456,5 @@
 "wizard.test.title": "Teszt"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ba8de04345aacc5c593466a15a8261a01bdc4e091da1bb5553c7bd0e7efa30db"
+"source_sha256": "a10ef92d60ca341470f57be29e802aee8c15d7a303280402d82c30b6799846e0"
 }

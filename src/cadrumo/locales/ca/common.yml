@@ -12616,7 +12616,7 @@ operation:
             ProfilePatchValue:
               field:
                 question_id:
-                  description: Un question_id de la pàgina questions de user-profile.view.
+                  description: Un question_id de la pàgina ``questions`` de user-profile.view.
                     Respondre 0 a descendientes-count declara que no hi ha descendents;
                     els descendents es registren amb user-profile.descendants.
                 value:
@@ -12735,7 +12735,7 @@ operation:
               description: Nombre màxim d'elements per pàgina. Una pàgina també es
                 talla als 20000 bytes, així que pot portar-ne menys que el límit (unes
                 25 preguntes) sigui quin sigui; una pàgina curta és l'última només
-                quan el seu next_cursor és null.
+                quan el seu next_cursor és ``null``.
             page_kind:
               description: '``facts`` llegeix els valors guardats del contribuent;
                 ``questions`` aparella les respostes de configuració guardades amb

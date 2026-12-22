@@ -711,7 +711,7 @@ wizard:
       address-postcode:
         prompt: Adóügyi lakcím irányítószáma
       iae-epigraph:
-        help: A gazdasági tevékenységek adójának (IAE) az a csoportja vagy epigrafusa,
+        help: Az IAE (gazdasági tevékenységek adója) szerinti csoport vagy IAE-epigrafus,
           amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási
           bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.
         prompt: Mi a tevékenységed IAE-epigrafusa? (opcionális)

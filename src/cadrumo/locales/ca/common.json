@@ -7019,7 +7019,7 @@
 "operation.definition.user-profile.imputation-election.set.name": "Indicar l'opció d'imputació",
 "operation.definition.user-profile.patch.description": "Desa diverses respostes del teu perfil alhora.",
 "operation.definition.user-profile.patch.name": "Desar respostes del perfil",
-"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.question_id.description": "Un question_id de la pàgina questions de user-profile.view. Respondre 0 a descendientes-count declara que no hi ha descendents; els descendents es registren amb user-profile.descendants.",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.question_id.description": "Un question_id de la pàgina ``questions`` de user-profile.view. Respondre 0 a descendientes-count declara que no hi ha descendents; els descendents es registren amb user-profile.descendants.",
 "operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.value.description": "La resposta en la forma que admet la pregunta, o un text buit per retirar-la.",
 "operation.definition.user-profile.patch.request.model.ProfilePatchValue.summary": "Una resposta de l'assistent aportada de manera explícita, inclosa una resposta en blanc explícita.",
 "operation.definition.user-profile.plantilla-media.description": "Anota la plantilla mitjana d'un any.",
@@ -7058,7 +7058,7 @@
 "operation.definition.user-profile.view.request.field.cursor.description": "Índex del primer element que es retorna. Deixa'l a 0 per a la primera pàgina. Una continuació (cursor major que 0) passa el next_cursor de la pàgina anterior i ha de fixar a més el perfil amb expected_revision i expected_content_digest.",
 "operation.definition.user-profile.view.request.field.expected_content_digest.description": "Obligatori quan cursor és major que 0: el content_digest que va retornar la primera pàgina, enviat juntament amb expected_revision.",
 "operation.definition.user-profile.view.request.field.expected_revision.description": "Obligatori quan cursor és major que 0: el record_revision que va retornar la primera pàgina. Una continuació sobre un perfil que ha canviat es rebutja per obsoleta; torna a llegir des del cursor 0.",
-"operation.definition.user-profile.view.request.field.limit.description": "Nombre màxim d'elements per pàgina. Una pàgina també es talla als 20000 bytes, així que pot portar-ne menys que el límit (unes 25 preguntes) sigui quin sigui; una pàgina curta és l'última només quan el seu next_cursor és null.",
+"operation.definition.user-profile.view.request.field.limit.description": "Nombre màxim d'elements per pàgina. Una pàgina també es talla als 20000 bytes, així que pot portar-ne menys que el límit (unes 25 preguntes) sigui quin sigui; una pàgina curta és l'última només quan el seu next_cursor és ``null``.",
 "operation.definition.user-profile.view.request.field.page_kind.description": "``facts`` llegeix els valors guardats del contribuent; ``questions`` aparella les respostes de configuració guardades amb indicacions canòniques, ajuda i opcions (sense valors per defecte). ``questions`` cobreix els camps escalars de la configuració, no totes les dades del perfil ni les obligacions fiscals. ``status`` descriu només la disponibilitat bàsica de la configuració. ``preferences`` llegeix només l'idioma de sortida guardat. family_rows llegeix les files guardades de descendents i ascendents amb la seva redacció, i les preguntes de la llar que la configuració planteja a aquest perfil amb la resposta que indica cadascuna. Llegeix les dades reals abans de preguntar a l'usuari.",
 "operation.definition.user-profile.view.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.user-profile.view.request.model.ProfileViewHouseholdDraft.summary": "Les respostes d'una fila de la llar que l'operador ha escrit i no ha guardat.",
@@ -10926,5 +10926,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "20b63709ac0e38a4ca7e16ae9fa04f2e4e84511ed25255e9d652b2bc56d74802"
+"source_sha256": "76becbf60cbbf3d29904242a464830a3c4805196826c7d691b46f612ed8d956c"
 }
