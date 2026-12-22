@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Never
 from uuid import UUID
 
 import typer
+from pydantic import BaseModel
 
 from cadrumo_client.commands.profile_binding import bound_profile_client
 from cadrumo_client.commands.registered_operation import run_registered_operation
@@ -22,6 +24,7 @@ from ...application.ledger.evidence_read_operation import (
     LedgerEvidenceViewRefusal,
     LedgerEvidenceViewRequest,
 )
+from ...application.ledger.evidence_verify_operation import LedgerEvidenceVerifyRefusal
 from ...application.ledger.preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .ledger_business_payloads import EvidenceListResult, EvidenceViewResult
@@ -71,6 +74,26 @@ def _evidence_view_refusal_invalid(
     )
 
 
+def raise_evidence_not_found[ProjectionT: BaseModel](
+    completed: RegisteredOperationCompletion[ProjectionT],
+    outcome: LedgerEvidenceViewRefusal | LedgerEvidenceVerifyRefusal,
+) -> Never:
+    """Raise the not-found refusal of one evidence reference, carrying the worker's receipt."""
+    raise PurchaseInvoiceEvidenceNotFoundError(
+        translated_message="errors.refused.refused_ledger_evidence_not_found",
+        precondition_verdict=ledger_no_recovery_verdict(
+            LedgerPreconditionCondition.EVIDENCE_REFERENCE_RESOLVES,
+            facts={"evidence_record_present": outcome.evidence_record_present},
+        ),
+        context={
+            "operation_id": str(completed.operation_id),
+            "refusal_code": completed.refusal_code,
+            "terminal_condition": completed.terminal_condition.value,
+            "effect": completed.effect.value,
+        },
+    )
+
+
 def run_ledger_evidence_view(ctx: typer.Context, *, evidence_id: str) -> EvidenceViewResult:
     """Read and correlate one exact evidence identity for the bound profile."""
     client = bound_profile_client(ctx)
@@ -90,19 +113,7 @@ def run_ledger_evidence_view(ctx: typer.Context, *, evidence_id: str) -> Evidenc
     if isinstance(outcome, LedgerEvidenceViewRefusal):
         if _evidence_view_refusal_invalid(completed, client.profile_id):
             raise invalid_completion_error(completed)
-        raise PurchaseInvoiceEvidenceNotFoundError(
-            translated_message="errors.refused.refused_ledger_evidence_not_found",
-            precondition_verdict=ledger_no_recovery_verdict(
-                LedgerPreconditionCondition.EVIDENCE_REFERENCE_RESOLVES,
-                facts={"evidence_record_present": outcome.evidence_record_present},
-            ),
-            context={
-                "operation_id": str(completed.operation_id),
-                "refusal_code": completed.refusal_code,
-                "terminal_condition": completed.terminal_condition.value,
-                "effect": completed.effect.value,
-            },
-        )
+        raise_evidence_not_found(completed, outcome)
     invalid = (
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
@@ -116,7 +127,7 @@ def run_ledger_evidence_view(ctx: typer.Context, *, evidence_id: str) -> Evidenc
     return EvidenceViewResult.model_validate(outcome.record.model_dump(mode="json"))
 
 
-__all__ = ["run_ledger_evidence_list", "run_ledger_evidence_view"]
+__all__ = ["raise_evidence_not_found", "run_ledger_evidence_list", "run_ledger_evidence_view"]
 
 
 def _evidence_list_receipt_invalid(

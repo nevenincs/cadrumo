@@ -15,7 +15,6 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 
 from ...application.ledger.actions_common import display_decimal
 from ...application.ledger.evidence import PurchaseInvoiceEvidencePatch
-from ...application.ledger.evidence_errors import PurchaseInvoiceEvidenceNotFoundError
 from ...application.ledger.evidence_mutation_operation import (
     LEDGER_EVIDENCE_REMOVE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_UPDATE_OPERATION_DEFINITION_ID,
@@ -34,8 +33,8 @@ from ...application.ledger.evidence_verify_operation import (
     LedgerEvidenceVerifyRefusal,
     LedgerEvidenceVerifyRequest,
 )
-from ...application.ledger.preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from .operation_ledger_evidence_read import raise_evidence_not_found
 
 _UPDATE_FIELD_NAMES = frozenset(
     {"supplier", "invoice_number", "invoice_date", "taxable_base", "iva_rate", "iva_amount", "notes"}
@@ -145,19 +144,7 @@ def run_ledger_evidence_verify(ctx: typer.Context, *, evidence_id: str) -> Ledge
             or completed.effect is not OperationEffect.NONE
         ):
             raise invalid_completion_error(completed)
-        raise PurchaseInvoiceEvidenceNotFoundError(
-            translated_message="errors.refused.refused_ledger_evidence_not_found",
-            precondition_verdict=ledger_no_recovery_verdict(
-                LedgerPreconditionCondition.EVIDENCE_REFERENCE_RESOLVES,
-                facts={"evidence_record_present": outcome.evidence_record_present},
-            ),
-            context={
-                "operation_id": str(completed.operation_id),
-                "refusal_code": completed.refusal_code,
-                "terminal_condition": completed.terminal_condition.value,
-                "effect": completed.effect.value,
-            },
-        )
+        raise_evidence_not_found(completed, outcome)
     invalid = (
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
