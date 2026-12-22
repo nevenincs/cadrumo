@@ -117,7 +117,6 @@ from cadrumo.application.ledger.track_operation import (
     build_ledger_track_registration,
 )
 from cadrumo.application.ledger.workspace import LedgerWorkspaceArea
-from cadrumo.application.modelo.verification_repository_ports import VerificationRepositoryBundleFactory
 from cadrumo.application.operations.error_detail import OperationErrorDetailKind, OperationErrorDetailV1
 from cadrumo.application.operations.frontend_projection import (
     OperationNoPendingInteractionV1,
@@ -216,9 +215,7 @@ def _definition(definition_id: str) -> tuple[OperationDefinition, OperationPubli
         LEDGER_TRACK_OPERATION_DEFINITION_ID: lambda: build_ledger_track_definition(
             _PORTS, cast(TransactionParticipationIndexRepositoryFactory, _never)
         ),
-        LEDGER_STATUS_OPERATION_DEFINITION_ID: lambda: build_ledger_status_definition(
-            _PORTS, cast(VerificationRepositoryBundleFactory, _never)
-        ),
+        LEDGER_STATUS_OPERATION_DEFINITION_ID: lambda: build_ledger_status_definition(_PORTS),
         LEDGER_CHECK_OPERATION_DEFINITION_ID: lambda: build_ledger_check_definition(_PORTS),
         LEDGER_PREFLIGHT_OPERATION_DEFINITION_ID: lambda: build_ledger_preflight_definition(_PORTS),
         LEDGER_RESET_OPERATION_DEFINITION_ID: lambda: build_ledger_reset_definition(_PORTS),
