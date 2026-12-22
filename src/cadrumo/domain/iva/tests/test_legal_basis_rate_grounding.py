@@ -36,18 +36,25 @@ import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions_where, filing_year_envelope
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    authored_revisions_where,
+    filing_year_envelope,
+    revision_selected_for,
+)
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_legal_references,
 )
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 from cadrumo.domain.iva.schema import IvaRateKind
 
+from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.resources.bundled_data import bundled_path
 from ....core.toml import load_toml
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from ...calculations.registry.schema_base import ThresholdComparison
+from ...calculations.registry.schema_references import TemporalProjectionDirection, reachable_authority_grade
+from ...calculations.registry.temporal import revision_temporal_resolution
 from ...invoices.enums import iva_rate_kind, iva_rate_percentage
 from ..lookup import lookup_rate
 from ..prorrata_especial_parameters import ProrrataEspecialMandatoryParameters
@@ -275,10 +282,9 @@ def test_liva_art_103_margin_is_registry_data_not_a_python_constant() -> None:
     This test replaces one that asserted the two BOE figures against Python
     constants. That question -- is 10-inclusive what art. 103.Dos.2 states? --
     now belongs to the registry declaration and is answered there. The repealed
-    20-per-cent redaction is not declared at all: no modelo 303 revision covers
-    a pre-2015 filing year and the bundled consolidated corpus carries only the
-    text in force, so the resolver refuses such an ejercicio by name rather than
-    resolving it from a figure nothing in this tree can ground.
+    20-per-cent redaction is not declared: the bundled consolidated corpus
+    carries only the text in force, so an ejercicio before the first declared
+    value is answered by the nearest one, as a projection.
 
     What remains this file's business is that the predicate is a pure reporter,
     which is checked by handing it a margin and comparison of the test's own
@@ -300,35 +306,56 @@ def test_liva_art_103_margin_is_registry_data_not_a_python_constant() -> None:
     assert rule.inclusive is False
 
 
-def test_liva_art_103_ejercicio_before_the_current_redaction_is_refused_rather_than_guessed() -> None:
-    """TEETH: the repealed redaction has no citable authority, so it is refused."""
+def test_liva_art_103_ejercicio_before_the_first_declared_margin_projects_the_floor_redaction() -> None:
+    """An ejercicio before the first declared margin is calculated from the floor edition, never refused.
+
+    The year below the support floor still falls under the Ley 28/2014 redaction,
+    so the floor edition's margin is the one the BOE sentence states. The year is
+    carried from that edition backwards, which names the edition and stops below
+    filing grade.
+    """
     from ..prorrata_especial_parameters import (
         PRORRATA_ESPECIAL_MANDATORY_PARAMETER_ID,
-        ProrrataEspecialMandatoryParameterError,
         resolve_prorrata_especial_mandatory_parameters,
     )
 
-    # Only the current Ley 28/2014 redaction is declared, from the first authored revision
-    # that carries the margin; the ejercicio before it has no citable margin. The newest
-    # declaring revision is asked for it.
     declaring = authored_revisions_where(
         "303",
         lambda candidate: any(p.id == PRORRATA_ESPECIAL_MANDATORY_PARAMETER_ID for p in candidate.parameters),
     )
-    repealed_ejercicio = (
-        min(
-            value.valid_from.year
-            for candidate in declaring
-            for parameter in candidate.parameters
-            if parameter.id == PRORRATA_ESPECIAL_MANDATORY_PARAMETER_ID
-            for value in parameter.values
-        )
-        - 1
+    first_declared = min(
+        value.valid_from.year
+        for candidate in declaring
+        for parameter in candidate.parameters
+        if parameter.id == PRORRATA_ESPECIAL_MANDATORY_PARAMETER_ID
+        for value in parameter.values
     )
-    revision = declaring[-1]
-    with pytest.raises(ProrrataEspecialMandatoryParameterError) as excinfo:
-        resolve_prorrata_especial_mandatory_parameters(revision, modelo_id="303", ejercicio=repealed_ejercicio)
-    assert f"does not resolve for ejercicio {repealed_ejercicio}" in str(excinfo.value)
+    envelope = filing_year_envelope()
+    ejercicio = first_declared - 1
+    assert ejercicio < envelope.floor
+
+    period = "4T"
+    revision = revision_selected_for("303", ejercicio, period)
+    resolution = revision_temporal_resolution(revision, filing_year=ejercicio, period=period, support=envelope)
+    assert resolution.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert resolution.authored_filing_year == envelope.floor
+    assert (
+        reachable_authority_grade(revision.effective_authority_grade, resolution.projection_direction)
+        is not RegistryAuthorityGrade.FILING
+    )
+
+    statute = _strip_html(_read_corpus_excerpt("ley-37-1992.html"))
+    wording = re.search(
+        r"exceda en un (\d+) por ciento( o más)? del que resultaría por aplicación de la regla de prorrata especial",
+        statute,
+    )
+    assert wording is not None
+
+    resolved = resolve_prorrata_especial_mandatory_parameters(revision, modelo_id="303", ejercicio=ejercicio)
+    assert resolved.revision_id == revision.id
+    assert resolved.resolved_on == date(ejercicio, 12, 31)
+    assert resolved.margin_percentage == Decimal(wording.group(1))
+    assert resolved.inclusive is (wording.group(2) is not None)
 
 
 # ---------------------------------------------------------------------------

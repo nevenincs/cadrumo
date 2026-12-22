@@ -1260,27 +1260,41 @@ def test_the_plan_shows_the_elapsed_year_as_elapsed_and_never_as_a_zero_amount()
     )
 
 
-def test_a_year_before_the_registry_floor_is_typed_and_never_a_guessed_figure() -> None:
+def test_a_year_before_the_registry_floor_is_projected_from_the_floor_edition() -> None:
     floor = filing_year_envelope().floor
     operations = _published_year_operations(today=date(TAX_YEAR, 12, 31))
+    in_service = date(floor - 3, 7, 1)
     old = activity_asset_schedule_asset(
         activity_asset_schedule_linear("mobiliario"),
         basis="10000",
-        in_service=date(floor - 3, 7, 1),
+        in_service=in_service,
         asset_id="pre-floor-chair",
     )
     operations.create(old, DESCRIPTOR)
 
     rows = {row.tax_year: row for row in operations.plan(old.asset_id)}
 
-    for year in range(floor - 3, floor):
-        assert rows[year].absence is PlanFigureAbsence.EDITION_UNAVAILABLE
-        assert rows[year].planned is None
-        assert rows[year].claimable_intervals == ()
-    # From the floor the table reads again, on the 1,000.00 a full year.
-    planned_at_floor = rows[floor].planned
-    assert planned_at_floor is not None
-    assert planned_at_floor.decimal == "1000.00"
+    # The mobiliario table coefficient is 10 per cent, so a full year charges 1,000.00 of 10,000.00 and the
+    # entry year charges its service days, counted from the entry date to the year's end, inclusive.
+    entry_year = in_service.year
+    entry_days = (date(entry_year, 12, 31) - in_service).days + 1
+    year_days = (date(entry_year + 1, 1, 1) - date(entry_year, 1, 1)).days
+    entry_charge = (Decimal("1000") * entry_days / year_days).quantize(Decimal("0.01"))
+    for year in range(entry_year, floor):
+        row = rows[year]
+        assert row.absence is None
+        assert row.edition is not None
+        assert row.edition.projected
+        assert row.edition.authored_filing_year == floor
+        assert row.claimable_intervals
+        assert row.planned is not None
+        assert Decimal(row.planned.decimal) == (entry_charge if year == entry_year else Decimal("1000.00"))
+    # From the floor the edition is the year's own.
+    at_floor = rows[floor]
+    assert at_floor.edition is not None
+    assert not at_floor.edition.projected
+    assert at_floor.planned is not None
+    assert at_floor.planned.decimal == "1000.00"
 
 
 def test_an_authority_for_a_table_method_cannot_omit_the_end_of_its_period() -> None:

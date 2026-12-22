@@ -12,10 +12,9 @@ replaced it with "en un 10 por ciento o más" -- lowering the margin AND making
 it inclusive. A margin without its comparison direction is therefore only half
 the rule, which is why both travel together here.
 
-Only the current redaction is declared in the registry. The resolver derives its
-applicability window from the dated registry value rather than carrying a year
-boundary in Python; a filing period outside that window is refused as an
-ungrounded context.
+Only the current redaction is declared in the registry. The resolver selects the
+dated registry value rather than carrying a year boundary in Python; a filing
+period outside every declared value is answered by the nearest one.
 
 See Also:
     :mod:`domain.iva.prorrata`
