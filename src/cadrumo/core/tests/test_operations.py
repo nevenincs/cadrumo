@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from uuid import UUID
 
 import pytest
 
@@ -17,6 +18,7 @@ from ..operations import (
     OperationInteractionKind,
     OperationLifecycle,
     OperationTerminalCondition,
+    profile_id_of_operation_subject,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -129,3 +131,21 @@ def test_every_lifecycle_is_ruled_on_by_the_pre_entry_set() -> None:
         "SETTLING",
         "TERMINAL",
     }
+
+
+_PROFILE_ID = "1f0c6f4a-2b7d-4c3e-9a51-6d2e8b0c4a17"
+
+
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        (f"profile:{_PROFILE_ID}", UUID(_PROFILE_ID)),
+        (f"bucket:{_PROFILE_ID}", None),
+        (_PROFILE_ID, None),
+        ("profile:not-a-uuid", None),
+        (f"profile:{_PROFILE_ID.upper()}", None),
+        (f"profile:{{{_PROFILE_ID}}}", None),
+    ],
+)
+def test_only_a_canonical_profile_subject_names_a_profile(subject: str, expected: UUID | None) -> None:
+    assert profile_id_of_operation_subject(subject) == expected

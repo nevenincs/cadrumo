@@ -6,7 +6,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import (
+    OperationEffect,
+    OperationTerminalCondition,
+    profile_id_of_operation_subject,
+    profile_operation_subject,
+)
 from ..operations.models import (
     OperationTerminalReceipt,
     refused_receipt_references_hold,
@@ -33,12 +38,8 @@ _MUTATION_DEFINITIONS = {
 def _profile_from_receipt(receipt: OperationTerminalReceipt, *, definition_id: str) -> UUID:
     if receipt.identity.definition_id != definition_id:
         raise ValueError("pension contribution result definition differs from its terminal receipt")
-    subject = receipt.identity.subject_ref
-    try:
-        profile_id = UUID(subject.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("pension contribution result has an invalid profile subject") from None
-    if subject != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("pension contribution result has an invalid profile subject")
     return profile_id
 

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from uuid import UUID
-
 from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import (
+    OperationEffect,
+    OperationTerminalCondition,
+    profile_id_of_operation_subject,
+    profile_operation_subject,
+)
 from ..operations.access_resolution import (
     SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
@@ -62,17 +65,15 @@ def project_profile_rotation_result(result: BaseModel, receipt: OperationTermina
         or type(result) is not ProfilePassphraseRotationOutcome
     ):
         raise ValueError("invalid passphrase rotation result")
+    subject_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
     try:
-        subject_id = UUID(receipt.identity.subject_ref.removeprefix("profile:"))
         outcome = ProfilePassphraseRotationOutcome.model_validate(
             result.model_dump(mode="python", warnings=False), strict=True
         )
     except (ValueError, TypeError):
         pass
     else:
-        if receipt.identity.subject_ref == profile_operation_subject(str(subject_id)) and outcome.profile_id == str(
-            subject_id
-        ):
+        if subject_id is not None and outcome.profile_id == str(subject_id):
             return ProfilePassphraseRotationResultProjection(outcome=outcome)
     raise ValueError("invalid passphrase rotation result")
 

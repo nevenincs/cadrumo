@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from uuid import UUID
 
 
 class OperationLifecycle(StrEnum):
@@ -198,6 +199,15 @@ def profile_operation_subject(profile_id: str) -> str:
     return f"profile:{profile_id}"
 
 
+def profile_id_of_operation_subject(subject: str) -> UUID | None:
+    """Return the profile named by a canonical profile subject, else ``None``."""
+    try:
+        profile_id = UUID(subject.removeprefix("profile:"))
+    except ValueError:
+        return None
+    return profile_id if subject == profile_operation_subject(str(profile_id)) else None
+
+
 __all__ = [
     "OperationCancellation",
     "OperationClosePolicy",
@@ -209,5 +219,6 @@ __all__ = [
     "OperationInteractionKind",
     "OperationLifecycle",
     "OperationTerminalCondition",
+    "profile_id_of_operation_subject",
     "profile_operation_subject",
 ]

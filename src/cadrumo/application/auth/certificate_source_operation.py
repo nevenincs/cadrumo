@@ -24,6 +24,7 @@ from ...core.operations import (
     OperationDurability,
     OperationEffect,
     OperationTerminalCondition,
+    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess, operation_disclosures
@@ -278,12 +279,8 @@ def _profile_from_receipt(receipt: OperationTerminalReceipt, *, definition_id: s
     ):
         raise ValueError(message)
     require_succeeded_receipt_references(receipt, message=message)
-    subject = receipt.identity.subject_ref
-    try:
-        profile_id = UUID(subject.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("certificate source result has an invalid profile subject") from None
-    if subject != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("certificate source result has an invalid profile subject")
     return profile_id
 

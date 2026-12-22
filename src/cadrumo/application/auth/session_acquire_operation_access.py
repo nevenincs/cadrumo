@@ -19,6 +19,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 from ...core.operations import (
     EFFECTS_OF_A_SUCCEEDED_RECEIPT,
     OperationTerminalCondition,
+    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ..operations.access_resolution import (
@@ -96,11 +97,8 @@ def project_auth_session_acquire_result(result: BaseModel, receipt: OperationTer
         or receipt.effect not in EFFECTS_OF_A_SUCCEEDED_RECEIPT
     ):
         raise ValueError("invalid provider login result")
-    try:
-        profile_id = UUID(receipt.identity.subject_ref.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("invalid provider login subject") from None
-    if receipt.identity.subject_ref != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("invalid provider login subject")
     validated = AuthLoginResult.model_validate_json(result.model_dump_json(), strict=True)
     if not validated.authenticated or validated.removed_sessions < 0:

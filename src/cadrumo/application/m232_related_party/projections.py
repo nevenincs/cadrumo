@@ -7,7 +7,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import (
+    OperationEffect,
+    OperationTerminalCondition,
+    profile_id_of_operation_subject,
+    profile_operation_subject,
+)
 from ..operations.models import (
     OperationTerminalReceipt,
     refused_receipt_references_hold,
@@ -49,12 +54,8 @@ def _private(result: BaseModel) -> Modelo232RelatedPartyExecutionResult:
 
 
 def _profile_from_receipt(receipt: OperationTerminalReceipt) -> UUID:
-    subject = receipt.identity.subject_ref
-    try:
-        profile_id = UUID(subject.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError(_MESSAGE) from None
-    if subject != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError(_MESSAGE)
     return profile_id
 

@@ -7,7 +7,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import (
+    OperationEffect,
+    OperationTerminalCondition,
+    profile_id_of_operation_subject,
+    profile_operation_subject,
+)
 from ...domain.prorrata_register.register import ProrrataRegister
 from ..operations.models import OperationTerminalReceipt
 from . import operation_requests, result_contracts
@@ -33,12 +38,8 @@ def _copy_private_result(result: BaseModel) -> result_contracts.ProrrataOperatio
 def _profile_id_from_receipt(receipt: OperationTerminalReceipt, *, definition_id: str) -> UUID:
     if receipt.identity.definition_id != definition_id:
         raise ValueError("prorrata result definition differs from its terminal receipt")
-    subject = receipt.identity.subject_ref
-    try:
-        profile_id = UUID(subject.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("prorrata result has an invalid profile subject") from None
-    if subject != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("prorrata result has an invalid profile subject")
     return profile_id
 

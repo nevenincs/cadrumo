@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 from ...core.auth_provider import AuthProviderKind
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import (
+    OperationEffect,
+    OperationTerminalCondition,
+    profile_id_of_operation_subject,
+)
 from ..operations.access_resolution import (
     OperationAccessContext,
     ResolvedOperationAccess,
@@ -87,11 +91,8 @@ def project_auth_configure_result(result: BaseModel, receipt: OperationTerminalR
         or receipt.condition is not OperationTerminalCondition.SUCCEEDED
     ):
         raise ValueError("invalid provider configuration result")
-    try:
-        profile_id = UUID(receipt.identity.subject_ref.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("invalid provider configuration subject") from None
-    if receipt.identity.subject_ref != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("invalid provider configuration subject")
     validated = AuthConfigureResult.model_validate_json(result.model_dump_json(), strict=True)
     if receipt.effect is not (OperationEffect.UPDATED if validated.changed else OperationEffect.NONE):

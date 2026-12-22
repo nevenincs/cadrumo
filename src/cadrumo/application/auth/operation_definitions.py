@@ -27,6 +27,7 @@ from ...core.operations import (
     OperationDurability,
     OperationEffect,
     OperationInteractionKind,
+    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ...core.time.clock import now
@@ -147,11 +148,8 @@ def _require_profile_subject[PayloadT: BaseModel](request: OperationRequest[Payl
 
 def _require_active_profile_subject[PayloadT: BaseModel](request: OperationRequest[PayloadT]) -> str:
     """Bind active-profile authorities to the operation's exact profile subject."""
-    try:
-        profile_id = UUID(request.subject_ref.removeprefix("profile:"))
-    except ValueError as error:
-        raise ValueError("auth operation subject is not a canonical profile reference") from error
-    if request.subject_ref != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(request.subject_ref)
+    if profile_id is None:
         raise ValueError("auth operation subject is not a canonical profile reference")
     if require_active_bucket_id() != str(profile_id):
         raise ValueError("auth operation requires its profile to be active")

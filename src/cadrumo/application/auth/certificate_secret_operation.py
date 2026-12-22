@@ -19,6 +19,7 @@ from ...core.operations import (
     EFFECTS_OF_A_SUCCEEDED_RECEIPT,
     OperationEffect,
     OperationTerminalCondition,
+    profile_id_of_operation_subject,
     profile_operation_subject,
 )
 from ...core.time.clock import now
@@ -282,11 +283,8 @@ def _require_certificate_secret_receipt(result: BaseModel, receipt: OperationTer
 
 
 def _certificate_secret_profile_id(receipt: OperationTerminalReceipt) -> UUID:
-    try:
-        profile_id = UUID(receipt.identity.subject_ref.removeprefix("profile:"))
-    except ValueError:
-        raise ValueError("invalid certificate secret subject") from None
-    if receipt.identity.subject_ref != profile_operation_subject(str(profile_id)):
+    profile_id = profile_id_of_operation_subject(receipt.identity.subject_ref)
+    if profile_id is None:
         raise ValueError("invalid certificate secret subject")
     return profile_id
 
