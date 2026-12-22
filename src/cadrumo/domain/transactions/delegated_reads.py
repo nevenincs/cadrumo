@@ -27,7 +27,11 @@ class KeyedTransactionReads(Protocol):
     def load_fully_validated_by_ids(
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
-        """Return the named transactions with every admission check re-run on each; an id not held is omitted."""
+        """Return the named rows with every admission check re-run on each, as the fully validated walk does.
+
+        Missing identifiers are omitted; a stored row the ordinary read
+        accepts but full validation refuses raises the walk's error.
+        """
         ...
 
     def transaction_ids_in_window(
@@ -39,7 +43,12 @@ class KeyedTransactionReads(Protocol):
     def load_dated_in_range(
         self, start: date, end: date, *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
-        """Return the transactions any of whose dates lies in ``[start, end]`` inclusive."""
+        """Return the transactions any of whose dates lies in ``[start, end]`` inclusive.
+
+        The dates are the filing date, the IVA eligible span, the booked date
+        and a stated accrual date. A reader with its own date rule applies it
+        to these rows; no row that rule could place in the window is missing.
+        """
         ...
 
     def dated_transaction_ids(
