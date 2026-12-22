@@ -17,7 +17,6 @@ from uuid import UUID
 from pydantic import BaseModel, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
-from cadrumo_client.contracts.access_vocabulary import Availability, DisclosureCategory
 from cadrumo_client.contracts.projection_pages import PROJECTION_DOCUMENT_MAX_BYTES
 
 from ..core.async_cleanup import await_cancellation_complete
@@ -28,12 +27,8 @@ from ..core.models import STRICT_FROZEN_CONFIG
 from ..core.operations import OperationEffect, profile_operation_subject
 from ..core.time.clock import now
 from .operations.access_resolution import (
-    OBSERVATION_DISCLOSING_ACTIONS,
-    OPERATION_LIFECYCLE_ACTIONS,
     OperationAccessContext,
     ResolvedOperationAccess,
-    bind_operation_access,
-    operation_disclosures,
 )
 from .operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
 from .operations.frontend_requests import OperationResultProjectionSuccessV1
@@ -53,6 +48,7 @@ from .overview.home import HomeProjectionV1
 from .user_profile.access_errors import ProfileAccessRefusedError
 from .workbench_generation_contracts import WorkbenchGenerationProjectionResultV1
 from .workbench_generation_identity import WORKBENCH_HOME_OPERATION_DEFINITION_ID
+from .workbench_generation_operation import bind_profile_workbench_access
 from .workbench_generation_projection import require_utc_instants, served_workbench_verdict
 from .workbench_generation_public_contracts import PublicHomeGenerationStateV1
 
@@ -204,28 +200,8 @@ def resolve_workbench_home_access(
     payload = request.payload
     if type(payload) is not WorkbenchHomeOperationRequest:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-    if (
-        request.definition_id != WORKBENCH_HOME_OPERATION_DEFINITION_ID
-        or payload.profile_id != context.profile_id
-        or request.subject_ref != profile_operation_subject(str(payload.profile_id))
-    ):
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    disclosures = operation_disclosures(
-        context,
-        observed_by=OBSERVATION_DISCLOSING_ACTIONS,
-        result_categories=frozenset({DisclosureCategory.PROFILE_VALUES, DisclosureCategory.TAX_VALUES}),
-        result_schema_id=None,
-    )
-    return bind_operation_access(
-        context,
-        profile_id=payload.profile_id,
-        definition_id=request.definition_id,
-        actions=OPERATION_LIFECYCLE_ACTIONS,
-        disclosures=disclosures,
-        periods=frozenset(),
-        period_independent=True,
-        requires_all_periods=False,
-        provider=Availability.NOT_REQUIRED,
+    return bind_profile_workbench_access(
+        request, payload, context, definition_id=WORKBENCH_HOME_OPERATION_DEFINITION_ID
     )
 
 

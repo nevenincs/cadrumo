@@ -32,6 +32,7 @@ from .operations.models import CredentialFreeOperationRequest, OperationIdentity
 from .operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from .operations.owner import OperationExecutorContext
 from .operations.person_act_declaration import OperationPersonAct
+from .operations.profile_guard import ProfileAccessPayload
 from .operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionRegistrationV1,
@@ -160,15 +161,17 @@ def build_workbench_generation_operation_registration(
     )
 
 
-def resolve_workbench_generation_access(
-    request: OperationRequest[BaseModel], context: OperationAccessContext, /
+def bind_profile_workbench_access(
+    request: OperationRequest[BaseModel],
+    payload: ProfileAccessPayload,
+    context: OperationAccessContext,
+    /,
+    *,
+    definition_id: str,
 ) -> ResolvedOperationAccess:
-    """Require exact-profile authority for both profile and tax values."""
-    payload = request.payload
-    if type(payload) is not WorkbenchGenerationOperationRequest:
-        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+    """Bind a whole-profile read of profile and tax values to the request's own profile."""
     if (
-        request.definition_id != WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+        request.definition_id != definition_id
         or payload.profile_id != context.profile_id
         or request.subject_ref != profile_operation_subject(str(payload.profile_id))
     ):
@@ -189,4 +192,16 @@ def resolve_workbench_generation_access(
         period_independent=True,
         requires_all_periods=False,
         provider=Availability.NOT_REQUIRED,
+    )
+
+
+def resolve_workbench_generation_access(
+    request: OperationRequest[BaseModel], context: OperationAccessContext, /
+) -> ResolvedOperationAccess:
+    """Require exact-profile authority for both profile and tax values."""
+    payload = request.payload
+    if type(payload) is not WorkbenchGenerationOperationRequest:
+        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+    return bind_profile_workbench_access(
+        request, payload, context, definition_id=WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
     )
