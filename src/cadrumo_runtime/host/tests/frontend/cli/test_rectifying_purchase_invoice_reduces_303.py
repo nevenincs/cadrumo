@@ -24,7 +24,7 @@ import pytest
 from cadrumo.application.aggregation.invoice_iva_source import period_invoice_iva_side
 from cadrumo.application.aggregation.iva_ledger_apportionment import resolve_iva_ledger_binding_values
 from cadrumo.application.invoices.catalogue_add_contracts import INVOICE_ADD_OPERATION_DEFINITION_ID
-from cadrumo.application.ledger.preflight import HeldTransactionCatalogue
+from cadrumo.application.ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource

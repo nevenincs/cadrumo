@@ -25,7 +25,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
@@ -663,27 +663,6 @@ def period_row_issues(
         )
         for transaction in _period_transactions(period=period, transactions=transactions)
     )
-
-
-class HeldTransactionCatalogue:
-    """Serve by-id reads from a catalogue the caller already decrypted whole."""
-
-    def __init__(self, catalogue: TransactionCatalogue) -> None:
-        """Hold ``catalogue``; every by-id read is answered from it."""
-        self._catalogue = catalogue
-
-    def load_by_ids(
-        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
-    ) -> TransactionCatalogue:
-        """Return the held movements among ``transaction_ids``."""
-        return TransactionCatalogue.from_transactions(
-            (
-                transaction
-                for transaction_id in transaction_ids
-                if (transaction := self._catalogue.get(transaction_id)) is not None
-            ),
-            authority=operation,
-        )
 
 
 def _catalogue_has_issued_rows(transactions: TransactionCatalogue) -> bool:

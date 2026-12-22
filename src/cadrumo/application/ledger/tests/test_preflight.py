@@ -20,12 +20,12 @@ from ...aggregation.iva_ledger import IvaLedgerAggregationIssueReason
 from ..preflight import (
     PREFLIGHT_DETAIL_BY_IVA_ISSUE,
     PREFLIGHT_REASON_BY_IVA_ISSUE,
-    HeldTransactionCatalogue,
     LedgerPreflightIssueReason,
     preflight_detail_for_iva_issue,
     preflight_reason_for_iva_issue,
     preflight_transaction_catalogue,
 )
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import (
     BUCKET_ID,
     EVENT_2026,

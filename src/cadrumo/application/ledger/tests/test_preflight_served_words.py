@@ -19,11 +19,11 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..preflight import (
-    HeldTransactionCatalogue,
     LedgerPreflightIssueReason,
     LedgerPreflightReport,
     preflight_transaction_catalogue,
 )
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, EVENT_2026, Q2_2026, preflight_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]

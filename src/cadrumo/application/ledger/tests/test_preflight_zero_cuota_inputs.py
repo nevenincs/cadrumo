@@ -27,7 +27,8 @@ from ....core.period import Period
 from ....domain.iva.schema import IvaCategory, IvaExemptionArticle
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ..preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ..preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, Q2_2026, preflight_transaction
 
 type _ZeroCuotaRowFactory = Callable[..., Transaction]

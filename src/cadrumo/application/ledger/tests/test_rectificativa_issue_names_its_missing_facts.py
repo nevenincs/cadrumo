@@ -46,11 +46,11 @@ from ....domain.transactions.models import TransactionCatalogue
 from ...aggregation.invoice_iva_source import period_invoice_iva_side
 from ...modelo.value_presentation import format_casilla_value
 from ..preflight import (
-    HeldTransactionCatalogue,
     LedgerPreflightIssue,
     LedgerPreflightIssueReason,
     invoice_side_preflight_issues,
 )
+from .held_transaction_catalogue import HeldTransactionCatalogue
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 

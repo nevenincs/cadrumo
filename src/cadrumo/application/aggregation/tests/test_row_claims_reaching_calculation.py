@@ -24,7 +24,8 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.classification_effects import fields_refused_by_classification
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ...ledger.preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..iva_ledger import IvaLedgerAggregation, IvaLedgerAggregationIssueReason, aggregate_iva_ledger_observations
 from .ledger_transaction_support import iva_transaction
 

@@ -21,7 +21,8 @@ from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import TransactionCatalogue
 from ...aggregation.iva_one_stop_shop_gate import OneStopShopUnregisteredOn
-from ..preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ..preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, preflight_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]

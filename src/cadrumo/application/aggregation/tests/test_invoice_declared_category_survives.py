@@ -47,7 +47,7 @@ from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.flow import IvaFlowDirection, is_devengada_flow
 from ....domain.iva.schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..errors import AggregationValidationError
 from ..invoice_iva_source import (
     InvoiceIvaFinding,

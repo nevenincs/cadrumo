@@ -39,7 +39,8 @@ from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, c
 from ...actividad_asset.history import ActivityAssetHistory
 from ...ledger.actions_manual import transaction_from_command
 from ...ledger.models import ManualLedgerTransactionCommand
-from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ...ledger.preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ...modelo.work_profile import ModeloWorkProfile
 from ..source_mesh import CalculationSourceResolution
 from .ledger_source_mesh_support import (

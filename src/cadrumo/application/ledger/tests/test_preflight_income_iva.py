@@ -10,7 +10,8 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.irpf_categories import has_employment_irpf_category
 from ....domain.transactions.models import TransactionCatalogue
-from ..preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ..preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, Q2_2026, preflight_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]

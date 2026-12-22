@@ -39,7 +39,8 @@ from ....domain.invoices.enums import (
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason
+from ...ledger.preflight import LedgerPreflightIssueReason
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..invoice_iva_source import InvoiceIvaFinding, InvoiceIvaFindingReason, period_invoice_iva_side
 from ..iva_ledger_apportionment import resolve_iva_ledger_binding_values
 from ..modelo_bindings_invoice_iva import ScreenedInvoiceIva, screened_invoice_iva_observations

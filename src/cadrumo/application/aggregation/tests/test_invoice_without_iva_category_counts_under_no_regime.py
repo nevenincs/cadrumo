@@ -31,7 +31,8 @@ from ....domain.invoices.enums import InvoiceClass, PaymentStatus, resolve_iva_r
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.models import TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason
+from ...ledger.preflight import LedgerPreflightIssueReason
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ...state_projection_models import OPERATOR_ACTION_BY_MODELO_READINESS_LEDGER_ISSUE
 from ..invoice_iva_source import InvoiceIvaFinding, InvoiceIvaFindingReason, period_invoice_iva_side
 from ..iva_ledger_apportionment import resolve_iva_ledger_binding_values

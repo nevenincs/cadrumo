@@ -24,11 +24,11 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..preflight import (
-    HeldTransactionCatalogue,
     LedgerPreflightIssueReason,
     LedgerPreflightReport,
     preflight_transaction_catalogue,
 )
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, preflight_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]

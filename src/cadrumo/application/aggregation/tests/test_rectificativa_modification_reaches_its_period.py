@@ -53,7 +53,7 @@ from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus, Rect
 from ....domain.invoices.models import Invoice, InvoiceLine, validate_invoice
 from ....domain.iva.schema import InvoiceKind, IvaLedgerObservationRole
 from ....domain.transactions.models import TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..invoice_iva_source import (
     InvoiceIvaFinding,
     InvoiceIvaFindingReason,

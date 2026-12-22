@@ -25,11 +25,12 @@ from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue, derive_transaction_id
 from ...aggregation.iva_ledger_classification import iva_ledger_missing_fact_reasons
 from ..llm_classification import derive_iva_substrate
-from ..preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
+from ..preflight import LedgerPreflightIssueReason, preflight_transaction_catalogue
 from ..readiness_routes import IVA_DERIVABLE_REASONS, READINESS_REASON_FIELDS
 from ..staged_check import check_stored_row
 from ..staged_check_contracts import LedgerStagedCell, LedgerStagedRow, StageFieldName
 from ..staged_identity import TRANSACTION_IDENTITY_FIELDS
+from .held_transaction_catalogue import HeldTransactionCatalogue
 from .preflight_test_support import BUCKET_ID, Q2_2026, preflight_transaction, raw_transaction
 
 

@@ -25,7 +25,7 @@ from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..contradicted_payments import ContradictedPayment
 from ..invoice_iva_source import (
     InvoiceIvaFinding,

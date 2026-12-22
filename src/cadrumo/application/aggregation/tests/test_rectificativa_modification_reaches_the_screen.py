@@ -49,7 +49,8 @@ from ....domain.invoices.rectification_modification import (
 )
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
-from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason
+from ...ledger.preflight import LedgerPreflightIssueReason
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..invoice_iva_source import (
     InvoiceIvaFinding,
     InvoiceIvaFindingReason,

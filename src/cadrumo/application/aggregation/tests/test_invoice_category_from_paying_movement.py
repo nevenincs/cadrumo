@@ -46,7 +46,7 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...invoices.catalogue_creation import build_catalogue_invoice
 from ...invoices.tests.catalogue_creation_fakes import in_memory_catalogue_creation_ports
-from ...ledger.preflight import HeldTransactionCatalogue
+from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..invoice_iva_source import (
     InvoiceIvaFinding,
     InvoiceIvaFindingReason,
