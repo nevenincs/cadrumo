@@ -70,7 +70,6 @@ from ..foreign_assets import (
     ForeignAssetsAggregation,
     ForeignAssetsAggregationSourceResolver,
     aggregate_foreign_assets_720,
-    declarable_asset_classes_720,
 )
 from ..modelo_bindings_retenciones import RetencionesAggregationSourceResolver
 from ..preconditions import AggregationPreconditionCondition
@@ -449,9 +448,6 @@ def test_service_routes_foreign_asset_modelos_and_preserves_threshold_semantics(
             BindingSourceKind.PAYABLE_INVOICE,
             BindingSourceKind.PURCHASE_INVOICE_EVIDENCE,
         )
-        assert declarable_asset_classes_720(result.aggregation, operation=_authority_operation_for_test) == frozenset(
-            {ForeignAssetClass.ACCOUNT}
-        )
 
 
 def _m720_service_and_resolution(observations, operation):
@@ -560,12 +556,6 @@ def test_foreign_assets_m720_mixed_valores_block_selects_both_rows_and_provenanc
         )
 
         assert service_result.aggregation == expected_aggregation
-        assert declarable_asset_classes_720(expected_aggregation, operation=_authority_operation_for_test) == frozenset(
-            {
-                ForeignAssetClass.SECURITY,
-                ForeignAssetClass.INSURANCE,
-            },
-        )
         assert dict(resolution.row_binding_values) == {
             **_m720_row(
                 1, label="CH-INSURANCE-001", asset_class="S", country="CH", valuation="25000.00", acquired="2021-02-20"

@@ -52,7 +52,6 @@ from ..foreign_assets import (
     ForeignAssetsAggregation,
     ForeignAssetsAggregationSourceResolver,
     aggregate_foreign_assets_720,
-    declarable_asset_classes_720,
     registry_observation_from_foreign_asset,
 )
 from ..source_mesh import CalculationSourceContext
@@ -398,30 +397,21 @@ class TestThreshold720:
                 ForeignAssetObligationGroup.from_registry("cuentas")
             ].initial_declaration_floor_eur == Decimal("50000.00")
 
-    def test_declarable_strict_above_50000(self) -> None:
+    def test_an_account_block_over_50000_is_exported(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.01", asset_external_id="A1"),)
-        result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.ACCOUNT in declarable_asset_classes_720(result, operation=operation)
+        assert _exported_identifiers(observations) == {"A1"}
 
-    def test_not_declarable_at_exactly_50000(self) -> None:
+    def test_an_account_block_at_exactly_50000_is_not_exported(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.00", asset_external_id="A1"),)
-        result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
+        assert _exported_identifiers(observations) == set()
 
-    def test_not_declarable_below_threshold(self) -> None:
-        observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="49999.99", asset_external_id="A1"),)
-        result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
-
-    def test_security_and_insurance_share_valores_obligation_block_threshold(self) -> None:
+    def test_security_and_insurance_share_the_valores_block_floor(self) -> None:
         observations = (
             _obs(
                 asset_class=ForeignAssetClass.SECURITY,
                 valuation="30000.00",
-                asset_external_id="LI-SECURITY-001",
+                asset_external_id="ZLI",
+                country="LI",
                 source_id="security-001",
             ),
             _obs(
@@ -437,29 +427,15 @@ class TestThreshold720:
                 source_id="account-001",
             ),
         )
+        assert _exported_identifiers(observations) == {"ZLI", "CH-INSURANCE-001"}
 
-        result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-
-        with bundled_indexed_authority().operation() as operation:
-            assert declarable_asset_classes_720(result, operation=operation) == frozenset(
-                {
-                    ForeignAssetClass.SECURITY,
-                    ForeignAssetClass.INSURANCE,
-                },
-            )
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.SECURITY in declarable_asset_classes_720(result, operation=operation)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.INSURANCE in declarable_asset_classes_720(result, operation=operation)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
-
-    def test_shared_obligation_block_threshold_stays_strict_at_exactly_50000(self) -> None:
+    def test_the_shared_block_stays_strict_at_exactly_50000(self) -> None:
         observations = (
             _obs(
                 asset_class=ForeignAssetClass.SECURITY,
                 valuation="25000.00",
-                asset_external_id="LI-SECURITY-001",
+                asset_external_id="ZLI",
+                country="LI",
                 source_id="security-001",
             ),
             _obs(
@@ -469,15 +445,17 @@ class TestThreshold720:
                 source_id="insurance-001",
             ),
         )
+        assert _exported_identifiers(observations) == set()
 
-        result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
 
-        with bundled_indexed_authority().operation() as operation:
-            assert declarable_asset_classes_720(result, operation=operation) == frozenset()
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.SECURITY not in declarable_asset_classes_720(result, operation=operation)
-        with bundled_indexed_authority().operation() as operation:
-            assert ForeignAssetClass.INSURANCE not in declarable_asset_classes_720(result, operation=operation)
+def _exported_identifiers(observations: tuple[ForeignAssetIngestObservation, ...]) -> set[object]:
+    """The identifiers of the assets the resolver exports as Modelo 720 rows."""
+    resolution = _resolver(observations=observations).resolve(_context())
+    return {
+        value
+        for (binding_id, _index), value in resolution.row_binding_values.items()
+        if binding_id == "modelo-720-asset-row-identifier"
+    }
 
 
 class TestForeignAssetSourceResolver:

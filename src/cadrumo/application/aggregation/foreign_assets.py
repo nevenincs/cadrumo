@@ -11,9 +11,8 @@ Every observation carries its native amount, currency and valuation event, and
 is converted to euros once, through the host-composed rate port, before any
 threshold, rollup or row reads it.
 
-Declarability is per regulatory obligation block. The aggregate keeps raw class
-rollups, and :func:`declarable_asset_classes_720` applies each block's threshold
-to the sum of every present class in that block. Observation construction accepts
+Declarability is per regulatory obligation block: the source resolver applies each
+block's threshold to the sum of every present class in that block. Observation construction accepts
 only the four canonical source-kind values ``ledger_transaction``,
 ``purchase_invoice_evidence``, ``payable_invoice``, and
 ``collectible_invoice``; bare ``invoice`` is rejected.
@@ -52,7 +51,6 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.codes import IsoCurrencyCode
 from ...core.parsing.dates import IsoDateString, require_iso8601_date
 from ...core.period import Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_selector_utils import binding_row_set_selector
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.detail_record_bindings import (
@@ -77,9 +75,7 @@ from ...domain.foreign_assets.register import ForeignAssetRegister, M720AssetRef
 from ...domain.foreign_assets.valuation import M720ValuationEvent
 from ..foreign_asset_thresholds import (
     ForeignAssetDeclarationThreshold,
-    foreign_asset_declaration_thresholds,
     foreign_asset_declaration_thresholds_for_revision,
-    modelo_720_declaration_date,
 )
 from ..foreign_assets.valuation import value_modelo_720_rows
 from .grouping import assert_rollup_totals_match, group_observations
@@ -269,47 +265,6 @@ class ForeignAssetsAggregation(BaseModel):
         return self
 
 
-def declarable_asset_classes_720(
-    aggregation: ForeignAssetsAggregation,
-    *,
-    thresholds: Mapping[ForeignAssetObligationGroup, ForeignAssetDeclarationThreshold] | None = None,
-    operation: PinnedAuthorityOperation,
-) -> frozenset[ForeignAssetClass]:
-    """Return present asset classes whose obligation block exceeds its 720 declaration floor.
-
-    Returns a frozenset of :class:`ForeignAssetClass` members.
-    """
-    if thresholds is not None:
-        resolved_thresholds = thresholds
-    else:
-        resolved_thresholds = foreign_asset_declaration_thresholds(
-            modelo=Modelo("720").value,
-            filing_year=aggregation.period.filing_year,
-            operation=operation,
-        )
-    catalogue = resolve_foreign_asset_obligation_catalogue(
-        effective_date=modelo_720_declaration_date(aggregation.period.filing_year),
-    )
-    group_totals: dict[ForeignAssetObligationGroup, Decimal] = {}
-    asset_classes_by_group: dict[ForeignAssetObligationGroup, set[ForeignAssetClass]] = {}
-    for rollup in aggregation.rollups:
-        group = catalogue.group_for_asset_class(rollup.asset_class)
-        group_totals[group] = group_totals.get(group, Decimal("0")) + rollup.total_valuation_eur
-        asset_classes_by_group.setdefault(group, set()).add(rollup.asset_class)
-    unsupported_groups = set(group_totals) - set(resolved_thresholds)
-    if unsupported_groups:
-        classes = sorted(
-            asset_class.value for group in unsupported_groups for asset_class in asset_classes_by_group[group]
-        )
-        raise ValueError(f"asset classes {classes!r}: not a Modelo 720 foreign-asset class")
-    return frozenset(
-        asset_class
-        for group, total in group_totals.items()
-        if total > resolved_thresholds[group].initial_declaration_floor_eur
-        for asset_class in asset_classes_by_group[group]
-    )
-
-
 def aggregate_foreign_assets_720(
     observations: tuple[ForeignAssetIngestObservation, ...],
     *,
@@ -324,9 +279,8 @@ def aggregate_foreign_assets_720(
     sorted by asset_class.value so two equal aggregations serialise to
     identical bytes.
 
-    No threshold gate is applied here; callers use
-    :func:`declarable_asset_classes_720` to filter rollups by obligation block before binding to
-    Modelo 720 casillas.
+    No threshold gate is applied here; the source resolver applies the obligation block
+    floors before binding to Modelo 720 casillas.
 
     Raises:
         ForeignAssetValuationRefusedError: An observation has no filing-grade euro value.
@@ -647,5 +601,4 @@ __all__ = [
     "ForeignAssetsAggregation",
     "ForeignAssetsAggregationSourceResolver",
     "aggregate_foreign_assets_720",
-    "declarable_asset_classes_720",
 ]
