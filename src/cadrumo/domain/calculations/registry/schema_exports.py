@@ -97,9 +97,8 @@ Deliberately narrower than :class:`~._schema_surfaces.CasillaDefinition`'s own
 e.g. ``ratio``, ``bracket_table``) -- an export or binding field is never one
 of those richer casilla- or formula-level shapes, only the six primitives a
 fixed-width/XML-dictionary wire slot can actually encode. This is the sole
-declaration: :attr:`ExportFieldDefinition.data_type` and
-:data:`~._binding_selector_utils.BindingExportDataType` both alias it rather
-than re-declaring the six literals.
+declaration: :attr:`ExportFieldDefinition.data_type` and the binding selector
+models both use it rather than re-declaring the six literals.
 """
 
 

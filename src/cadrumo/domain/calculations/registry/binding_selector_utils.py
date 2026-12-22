@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from .schema import BindingDefinition, ModeloRevision
 
 __all__ = [
-    "BindingExportDataType",
     "BindingExportSelector",
     "BindingFixedExportSelector",
     "BindingRowExportSelector",
@@ -46,17 +45,6 @@ __all__ = [
 ]
 
 
-BindingExportDataType = ExportFieldDataType
-"""Alias of :data:`~._schema_exports.ExportFieldDataType`, the canonical declaration.
-
-A binding's export-facing ``data_type`` is the same six-member wire vocabulary
-an :class:`~._schema_exports.ExportFieldDefinition` declares -- kept as a
-separate name here because binding selector models predate the export schema
-consolidation and callers already import ``BindingExportDataType``, not
-because it is a distinct vocabulary.
-"""
-
-
 class BindingFixedExportSelector(BaseModel):
     """Typed fixed-width export projection carried by a binding selector."""
 
@@ -65,7 +53,7 @@ class BindingFixedExportSelector(BaseModel):
     record: str = Field(min_length=1, max_length=64)
     offset: OneBasedExportOffset
     length: int = Field(ge=1)
-    data_type: BindingExportDataType
+    data_type: ExportFieldDataType
     decimals: int | None = Field(default=None, ge=0)
     field: str | None = Field(default=None, min_length=1, max_length=128)
     #: Whether the wire slot carries AEAT's sign marker in its first position.
@@ -125,7 +113,7 @@ class BindingRowExportSelector(BaseModel):
 
     record: str = Field(min_length=1, max_length=64)
     row_field: str = Field(min_length=1, max_length=128)
-    data_type: BindingExportDataType | None = None
+    data_type: ExportFieldDataType | None = None
 
 
 BindingExportSelector = BindingFixedExportSelector | BindingRowExportSelector
@@ -162,7 +150,7 @@ def _row_field_export_selector(
     row_field: str,
     offset: OneBasedExportOffset | None,
     length: int | None,
-    data_type: BindingExportDataType | None,
+    data_type: ExportFieldDataType | None,
     decimals: int | None,
     signed: bool | None,
     binding_id: str,
@@ -195,7 +183,7 @@ def _fixed_export_selector(
     record: str,
     offset: OneBasedExportOffset | None,
     length: int | None,
-    data_type: BindingExportDataType | None,
+    data_type: ExportFieldDataType | None,
     decimals: int | None,
     field: str | None,
     signed: bool | None,
@@ -241,7 +229,7 @@ class _BindingExportProjection(BaseModel):
     row_field: str | None = Field(default=None, min_length=1, max_length=128)
     offset: OneBasedExportOffset | None = None
     length: int | None = Field(default=None, ge=1)
-    data_type: BindingExportDataType | None = None
+    data_type: ExportFieldDataType | None = None
     decimals: int | None = Field(default=None, ge=0)
     field: str | None = Field(default=None, min_length=1, max_length=128)
     signed: bool | None = None

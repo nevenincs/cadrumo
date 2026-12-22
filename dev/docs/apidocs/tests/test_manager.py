@@ -164,7 +164,7 @@ def test_public_type_aliases_have_one_canonical_module_target(tmp_path: Path) ->
     cli_program = (tmp_path / "api" / "cadrumo_agent_service.providers.domain.catalog.rst").read_text(encoding="utf-8")
     assert ".. py:type:: CliProgram\n   :module: cadrumo_agent_service.providers.domain.catalog" in cli_program
     assert "CliProgram = Annotated[\n          str,\n          StringConstraints" in cli_program
-    binding_selector = (tmp_path / "api" / "cadrumo.domain.calculations.registry.binding_selector_utils.rst").read_text(
+    schema_exports = (tmp_path / "api" / "cadrumo.domain.calculations.registry.schema_exports.rst").read_text(
         encoding="utf-8"
     )
     registry_scalars = (tmp_path / "api" / "cadrumo.domain.calculations.registry.schema_scalars.rst").read_text(
@@ -178,11 +178,11 @@ def test_public_type_aliases_have_one_canonical_module_target(tmp_path: Path) ->
         tmp_path / "api" / "cadrumo.adapters.persistence.storage.sql.secure_object_records.rst"
     ).read_text(encoding="utf-8")
     iva_components = (tmp_path / "api" / "cadrumo.domain.iva.components.rst").read_text(encoding="utf-8")
-    binding_alias = (
-        ".. py:type:: BindingExportDataType\n   :module: cadrumo.domain.calculations.registry.binding_selector_utils"
+    export_data_type_alias = (
+        ".. py:type:: ExportFieldDataType\n   :module: cadrumo.domain.calculations.registry.schema_exports"
     )
     decimal_alias = ".. py:type:: DecimalValue\n   :module: cadrumo.domain.calculations.registry.schema_scalars"
-    assert binding_alias in binding_selector
+    assert export_data_type_alias in schema_exports
     assert decimal_alias in registry_scalars
     assert ".. py:type:: M145CommunicationRecordId" in m145_records
     assert ".. py:type:: ModeloDraftContentAddress" in filing_schema
