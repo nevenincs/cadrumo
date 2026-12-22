@@ -738,9 +738,6 @@ errors:
       snapshot.
     canonical_ledger_workspace_projection: The ledger input facts cannot form one
       truthful workspace snapshot.
-    canonical_malformed_manifest_payload: The corpus manifest payload is malformed
-      and cannot be parsed.
-    canonical_manifest_payload_validation: The corpus manifest payload failed validation.
     canonical_modelo_workspace_absent_readiness_projection: The readiness capture
       returned without its promised report.
     canonical_modelo_workspace_absent_registry_projection: The registry capture returned
@@ -749,10 +746,6 @@ errors:
       value names no source binding.
     canonical_relation_binding_join: The bundled relation-to-binding join could not
       be read as declared.
-    canonical_tampered_manifest_payload: The corpus manifest digest does not match
-      its contents; it may be corrupted or tampered with.
-    canonical_unsupported_manifest_version: The corpus manifest uses an unsupported
-      version.
     filing_approval_basis_version_stale: The approval of the declaration uses basis
       version %{version}, but the current basis version is %{current_version}. Approve
       the declaration again.
@@ -1124,11 +1117,6 @@ errors:
       validation.
     integrity_storage_classification: A record's declared sensitivity class is incompatible
       with its repository.
-    integrity_storage_corpus_bundle: The corpus bundle could not be parsed or verified.
-    integrity_storage_corpus_manifest: The corpus manifest could not be parsed or
-      validated.
-    integrity_storage_corpus_manifest_tamper: The corpus manifest's self-attesting
-      digest does not match its body. The manifest may be corrupted or tampered with.
     integrity_storage_decryption: Decryption of a stored object failed. The data may
       be corrupted or the key is wrong.
     integrity_storage_encryption: An encryption or decryption error occurred in the

@@ -750,10 +750,6 @@ errors:
       teljes előállítói pillanatkép.
     canonical_ledger_workspace_projection: A főkönyv bemeneti tényeiből nem állítható
       össze hiteles munkaterületi pillanatkép.
-    canonical_malformed_manifest_payload: A korpusz manifesztjének adatai hibás formátumúak,
-      ezért nem elemezhetők.
-    canonical_manifest_payload_validation: A korpusz manifesztjének adatai nem mentek
-      át az érvényesítésen.
     canonical_modelo_workspace_absent_readiness_projection: A készültségi rögzítés
       az ígért jelentés nélkül tért vissza.
     canonical_modelo_workspace_absent_registry_projection: A nyilvántartási rögzítés
@@ -762,10 +758,6 @@ errors:
       sor értéke nem nevezi meg a forráskötését.
     canonical_relation_binding_join: A csomagolt reláció–kötés megfeleltetés nem olvasható
       a deklarált módon.
-    canonical_tampered_manifest_payload: A korpusz manifesztjének kivonata nem egyezik
-      a tartalmával; a manifeszt sérült vagy manipulált lehet.
-    canonical_unsupported_manifest_version: A korpusz manifesztje nem támogatott verziót
-      használ.
     filing_approval_basis_version_stale: A bevallás jóváhagyása a(z) %{version} alapverziót
       használja, a jelenlegi alapverzió viszont a(z) %{current_version}. Hagyd jóvá
       újra a bevallást.
@@ -1154,12 +1146,6 @@ errors:
       teljesítette az érvényesítést.
     integrity_storage_classification: Egy rekord deklarált érzékenységi osztálya nem
       kompatibilis az adattárával.
-    integrity_storage_corpus_bundle: A korpusz csomagját nem sikerült feldolgozni
-      vagy ellenőrizni.
-    integrity_storage_corpus_manifest: A korpuszjegyzéket nem sikerült elemezni vagy
-      érvényesíteni.
-    integrity_storage_corpus_manifest_tamper: A korpuszjegyzék önellenőrzéshez használt
-      lenyomata nem felel meg a tartalmának. A jegyzék sérült vagy manipulált lehet.
     integrity_storage_decryption: Egy tárolt objektum visszafejtése meghiúsult. Az
       adatok sérültek lehetnek, vagy helytelen a kulcs.
     integrity_storage_encryption: Titkosítási vagy visszafejtési hiba történt a biztonságos

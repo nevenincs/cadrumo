@@ -428,14 +428,10 @@
 "errors.integrity.canonical_declarations_workspace_projection": "The supplied authorities cannot form one coherent safe snapshot.",
 "errors.integrity.canonical_filing_producer_snapshot": "Filing facts cannot form a complete producer snapshot.",
 "errors.integrity.canonical_ledger_workspace_projection": "The ledger input facts cannot form one truthful workspace snapshot.",
-"errors.integrity.canonical_malformed_manifest_payload": "The corpus manifest payload is malformed and cannot be parsed.",
-"errors.integrity.canonical_manifest_payload_validation": "The corpus manifest payload failed validation.",
 "errors.integrity.canonical_modelo_workspace_absent_readiness_projection": "The readiness capture returned without its promised report.",
 "errors.integrity.canonical_modelo_workspace_absent_registry_projection": "The registry capture returned without its promised projection.",
 "errors.integrity.canonical_modelo_workspace_materialization_provenance_missing": "A stored repeated-row value names no source binding.",
 "errors.integrity.canonical_relation_binding_join": "The bundled relation-to-binding join could not be read as declared.",
-"errors.integrity.canonical_tampered_manifest_payload": "The corpus manifest digest does not match its contents; it may be corrupted or tampered with.",
-"errors.integrity.canonical_unsupported_manifest_version": "The corpus manifest uses an unsupported version.",
 "errors.integrity.filing_approval_basis_version_stale": "The approval of the declaration uses basis version %{version}, but the current basis version is %{current_version}. Approve the declaration again.",
 "errors.integrity.filing_binding_row_source_kind_differs": "A row value of the declaration names a row origin that differs from the source of its field. The saved declaration is damaged; build it again.",
 "errors.integrity.filing_binding_row_source_needs_row": "A row value of the declaration names where its rows come from but not which row it is. The saved declaration is damaged; build it again.",
@@ -569,9 +565,6 @@
 "errors.integrity.integrity_storage_blob": "A stored object's SHA-256 hash disagrees with its manifest.",
 "errors.integrity.integrity_storage_bucket_validation": "A bucket parameter or manifest field failed validation.",
 "errors.integrity.integrity_storage_classification": "A record's declared sensitivity class is incompatible with its repository.",
-"errors.integrity.integrity_storage_corpus_bundle": "The corpus bundle could not be parsed or verified.",
-"errors.integrity.integrity_storage_corpus_manifest": "The corpus manifest could not be parsed or validated.",
-"errors.integrity.integrity_storage_corpus_manifest_tamper": "The corpus manifest's self-attesting digest does not match its body. The manifest may be corrupted or tampered with.",
 "errors.integrity.integrity_storage_decryption": "Decryption of a stored object failed. The data may be corrupted or the key is wrong.",
 "errors.integrity.integrity_storage_encryption": "An encryption or decryption error occurred in the secure store.",
 "errors.integrity.integrity_storage_envelope_version": "An on-disk object's version does not match what the application expects.",
@@ -1135,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2d447421b09d42de8aec54b8af2eb2dd52f35502d1f70baa09cad74f3e6b7e7c"
+"source_sha256": "cd963a0ff5a248d9fb717ed3b9546ad40f91aa12e1dff09c38fb07e7ea2b7bb8"
 }

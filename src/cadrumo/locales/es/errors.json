@@ -428,14 +428,10 @@
 "errors.integrity.canonical_declarations_workspace_projection": "Las autoridades proporcionadas no pueden formar una instantánea segura y coherente.",
 "errors.integrity.canonical_filing_producer_snapshot": "Los datos de la presentación no pueden formar una instantánea completa del productor.",
 "errors.integrity.canonical_ledger_workspace_projection": "Los datos de entrada del libro no pueden formar una instantánea veraz del espacio de trabajo.",
-"errors.integrity.canonical_malformed_manifest_payload": "La carga útil del manifiesto del corpus está mal formada y no se puede interpretar.",
-"errors.integrity.canonical_manifest_payload_validation": "La carga útil del manifiesto del corpus no superó la validación.",
 "errors.integrity.canonical_modelo_workspace_absent_readiness_projection": "La captura de disponibilidad se devolvió sin el informe prometido.",
 "errors.integrity.canonical_modelo_workspace_absent_registry_projection": "La captura del registro se devolvió sin la proyección prometida.",
 "errors.integrity.canonical_modelo_workspace_materialization_provenance_missing": "Un valor de fila repetida almacenado no indica su vinculación de origen.",
 "errors.integrity.canonical_relation_binding_join": "No se pudo leer conforme a lo declarado la correspondencia incluida entre relaciones y vinculaciones.",
-"errors.integrity.canonical_tampered_manifest_payload": "El resumen del manifiesto del corpus no coincide con su contenido; puede estar dañado o manipulado.",
-"errors.integrity.canonical_unsupported_manifest_version": "El manifiesto del corpus usa una versión no compatible.",
 "errors.integrity.filing_approval_basis_version_stale": "La aprobación de la declaración usa la versión de base %{version}, pero la versión de base vigente es %{current_version}. Vuelve a aprobar la declaración.",
 "errors.integrity.filing_binding_row_source_kind_differs": "Un valor de fila de la declaración indica un origen de fila distinto de la fuente de su campo. La declaración guardada está dañada; vuelve a preparar la declaración.",
 "errors.integrity.filing_binding_row_source_needs_row": "Un valor de fila de la declaración indica de dónde vienen sus filas, pero no qué fila es. La declaración guardada está dañada; vuelve a preparar la declaración.",
@@ -569,9 +565,6 @@
 "errors.integrity.integrity_storage_blob": "El hash SHA-256 de un objeto almacenado no coincide con el de su manifiesto.",
 "errors.integrity.integrity_storage_bucket_validation": "Un parámetro del depósito o campo del manifiesto no superó la validación.",
 "errors.integrity.integrity_storage_classification": "La clase de sensibilidad declarada de un registro es incompatible con su repositorio.",
-"errors.integrity.integrity_storage_corpus_bundle": "El paquete del corpus no pudo analizarse ni verificarse.",
-"errors.integrity.integrity_storage_corpus_manifest": "El manifiesto del corpus no se pudo leer o validar.",
-"errors.integrity.integrity_storage_corpus_manifest_tamper": "El resumen que el manifiesto del corpus declara sobre sí mismo no coincide con su contenido. El manifiesto puede estar dañado o manipulado.",
 "errors.integrity.integrity_storage_decryption": "El descifrado de un objeto almacenado falló. Los datos pueden estar dañados o la clave no es correcta.",
 "errors.integrity.integrity_storage_encryption": "Se produjo un error de cifrado o descifrado en el almacenamiento seguro.",
 "errors.integrity.integrity_storage_envelope_version": "La versión de un objeto en disco no coincide con la que espera la aplicación.",
@@ -1135,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0a20a9676f7501a6db7c82f3d340694db5674cf0a86ce606cdd362119dded3b3"
+"source_sha256": "e2594a99000313d3fead73075fbd9c15783ac73b2850b7742fe4ed7ce13e1120"
 }

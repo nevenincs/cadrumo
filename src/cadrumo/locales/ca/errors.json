@@ -428,14 +428,10 @@
 "errors.integrity.canonical_declarations_workspace_projection": "Les autoritats proporcionades no poden formar una instantània segura i coherent.",
 "errors.integrity.canonical_filing_producer_snapshot": "Les dades de la presentació no poden formar una instantània completa del productor.",
 "errors.integrity.canonical_ledger_workspace_projection": "Les dades d'entrada del llibre no poden formar una instantània veraç de l'espai de treball.",
-"errors.integrity.canonical_malformed_manifest_payload": "La càrrega útil del manifest del corpus té un format incorrecte i no es pot interpretar.",
-"errors.integrity.canonical_manifest_payload_validation": "La càrrega útil del manifest del corpus no ha superat la validació.",
 "errors.integrity.canonical_modelo_workspace_absent_readiness_projection": "La captura de disponibilitat s'ha retornat sense l'informe promès.",
 "errors.integrity.canonical_modelo_workspace_absent_registry_projection": "La captura del registre s'ha retornat sense la projecció promesa.",
 "errors.integrity.canonical_modelo_workspace_materialization_provenance_missing": "Un valor de fila repetida emmagatzemat no indica la seva vinculació d'origen.",
 "errors.integrity.canonical_relation_binding_join": "No s'ha pogut llegir d'acord amb el que s'ha declarat la correspondència inclosa entre relacions i vinculacions.",
-"errors.integrity.canonical_tampered_manifest_payload": "El resum del manifest del corpus no coincideix amb el seu contingut; pot estar malmès o manipulat.",
-"errors.integrity.canonical_unsupported_manifest_version": "El manifest del corpus fa servir una versió no compatible.",
 "errors.integrity.filing_approval_basis_version_stale": "L'aprovació de la declaració usa la versió de base %{version}, però la versió de base vigent és %{current_version}. Torna a aprovar la declaració.",
 "errors.integrity.filing_binding_row_source_kind_differs": "Un valor de fila de la declaració indica un origen de fila diferent de la font del seu camp. La declaració desada està malmesa; construeix-la de nou.",
 "errors.integrity.filing_binding_row_source_needs_row": "Un valor de fila de la declaració indica d'on vénen les seves files, però no quina fila és. La declaració desada està malmesa; construeix-la de nou.",
@@ -569,9 +565,6 @@
 "errors.integrity.integrity_storage_blob": "El resum SHA-256 d'un objecte emmagatzemat no coincideix amb el del seu manifest.",
 "errors.integrity.integrity_storage_bucket_validation": "Un paràmetre del dipòsit o camp del manifest no ha superat la validació.",
 "errors.integrity.integrity_storage_classification": "La classe de sensibilitat declarada d'un registre és incompatible amb el seu repositori.",
-"errors.integrity.integrity_storage_corpus_bundle": "El paquet del corpus no s'ha pogut analitzar ni verificar.",
-"errors.integrity.integrity_storage_corpus_manifest": "El manifest del corpus no s'ha pogut llegir o validar.",
-"errors.integrity.integrity_storage_corpus_manifest_tamper": "El resum que el manifest del corpus declara sobre si mateix no coincideix amb el seu contingut. El manifest pot estar malmès o manipulat.",
 "errors.integrity.integrity_storage_decryption": "El desxifratge d'un objecte emmagatzemat ha fallat. Les dades poden estar malmeses o la clau no és correcta.",
 "errors.integrity.integrity_storage_encryption": "S'ha produït un error de xifratge o desxifratge en l'emmagatzematge segur.",
 "errors.integrity.integrity_storage_envelope_version": "La versió d'un objecte en disc no coincideix amb la que espera l'aplicació.",
@@ -1135,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ca3ed6cf7edc19edb7756dbc370b718e2edddcff2f57cadd5c014f965a0432ab"
+"source_sha256": "ad0500a4f94e9540173cf84f27d0c768390500d320c5d57604d0158ba98ed1a2"
 }

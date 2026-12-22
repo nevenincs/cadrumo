@@ -811,10 +811,6 @@ errors:
       una instantània completa del productor.
     canonical_ledger_workspace_projection: Les dades d'entrada del llibre no poden
       formar una instantània veraç de l'espai de treball.
-    canonical_malformed_manifest_payload: La càrrega útil del manifest del corpus
-      té un format incorrecte i no es pot interpretar.
-    canonical_manifest_payload_validation: La càrrega útil del manifest del corpus
-      no ha superat la validació.
     canonical_modelo_workspace_absent_readiness_projection: La captura de disponibilitat
       s'ha retornat sense l'informe promès.
     canonical_modelo_workspace_absent_registry_projection: La captura del registre
@@ -823,10 +819,6 @@ errors:
       repetida emmagatzemat no indica la seva vinculació d'origen.
     canonical_relation_binding_join: No s'ha pogut llegir d'acord amb el que s'ha
       declarat la correspondència inclosa entre relacions i vinculacions.
-    canonical_tampered_manifest_payload: El resum del manifest del corpus no coincideix
-      amb el seu contingut; pot estar malmès o manipulat.
-    canonical_unsupported_manifest_version: El manifest del corpus fa servir una versió
-      no compatible.
     filing_approval_basis_version_stale: L'aprovació de la declaració usa la versió
       de base %{version}, però la versió de base vigent és %{current_version}. Torna
       a aprovar la declaració.
@@ -1240,13 +1232,6 @@ errors:
       no ha superat la validació.
     integrity_storage_classification: La classe de sensibilitat declarada d'un registre
       és incompatible amb el seu repositori.
-    integrity_storage_corpus_bundle: El paquet del corpus no s'ha pogut analitzar
-      ni verificar.
-    integrity_storage_corpus_manifest: El manifest del corpus no s'ha pogut llegir
-      o validar.
-    integrity_storage_corpus_manifest_tamper: El resum que el manifest del corpus
-      declara sobre si mateix no coincideix amb el seu contingut. El manifest pot
-      estar malmès o manipulat.
     integrity_storage_decryption: El desxifratge d'un objecte emmagatzemat ha fallat.
       Les dades poden estar malmeses o la clau no és correcta.
     integrity_storage_encryption: S'ha produït un error de xifratge o desxifratge

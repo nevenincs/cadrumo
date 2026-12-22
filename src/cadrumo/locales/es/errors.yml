@@ -794,10 +794,6 @@ errors:
       una instantánea completa del productor.
     canonical_ledger_workspace_projection: Los datos de entrada del libro no pueden
       formar una instantánea veraz del espacio de trabajo.
-    canonical_malformed_manifest_payload: La carga útil del manifiesto del corpus
-      está mal formada y no se puede interpretar.
-    canonical_manifest_payload_validation: La carga útil del manifiesto del corpus
-      no superó la validación.
     canonical_modelo_workspace_absent_readiness_projection: La captura de disponibilidad
       se devolvió sin el informe prometido.
     canonical_modelo_workspace_absent_registry_projection: La captura del registro
@@ -806,10 +802,6 @@ errors:
       repetida almacenado no indica su vinculación de origen.
     canonical_relation_binding_join: No se pudo leer conforme a lo declarado la correspondencia
       incluida entre relaciones y vinculaciones.
-    canonical_tampered_manifest_payload: El resumen del manifiesto del corpus no coincide
-      con su contenido; puede estar dañado o manipulado.
-    canonical_unsupported_manifest_version: El manifiesto del corpus usa una versión
-      no compatible.
     filing_approval_basis_version_stale: La aprobación de la declaración usa la versión
       de base %{version}, pero la versión de base vigente es %{current_version}. Vuelve
       a aprobar la declaración.
@@ -1221,12 +1213,6 @@ errors:
       no superó la validación.
     integrity_storage_classification: La clase de sensibilidad declarada de un registro
       es incompatible con su repositorio.
-    integrity_storage_corpus_bundle: El paquete del corpus no pudo analizarse ni verificarse.
-    integrity_storage_corpus_manifest: El manifiesto del corpus no se pudo leer o
-      validar.
-    integrity_storage_corpus_manifest_tamper: El resumen que el manifiesto del corpus
-      declara sobre sí mismo no coincide con su contenido. El manifiesto puede estar
-      dañado o manipulado.
     integrity_storage_decryption: El descifrado de un objeto almacenado falló. Los
       datos pueden estar dañados o la clave no es correcta.
     integrity_storage_encryption: Se produjo un error de cifrado o descifrado en el

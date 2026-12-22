@@ -239,36 +239,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.core.corpus_manifest.errors.CorpusManifestError",
-        ErrorCode(
-            code="INTEGRITY_STORAGE_CORPUS_MANIFEST",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.integrity_storage_corpus_manifest",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.errors.CorpusManifestTamperError",
-        ErrorCode(
-            code="INTEGRITY_STORAGE_CORPUS_MANIFEST_TAMPER",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.integrity_storage_corpus_manifest_tamper",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.errors.CorpusBundleError",
-        ErrorCode(
-            code="INTEGRITY_STORAGE_CORPUS_BUNDLE",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.integrity_storage_corpus_bundle",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.core.access_gate.errors.AccessGateSubmissionError",
         ErrorCode(
             code="ERROR_ACCESS_GATE_SUBMISSION",
@@ -374,46 +344,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             code="AUTH_VIEW_CAPTURE_IDENTITY_MISMATCH",
             category=ErrorCategory.AUTH,
             message_key="errors.auth.auth_view_capture_identity_mismatch",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.manifest.ManifestPayloadValidationError",
-        ErrorCode(
-            code="INTEGRITY_MANIFEST_PAYLOAD_VALIDATION",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.canonical_manifest_payload_validation",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.manifest.MalformedManifestPayloadError",
-        ErrorCode(
-            code="INTEGRITY_MALFORMED_MANIFEST_PAYLOAD",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.canonical_malformed_manifest_payload",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.manifest.UnsupportedManifestVersionError",
-        ErrorCode(
-            code="INTEGRITY_UNSUPPORTED_MANIFEST_VERSION",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.canonical_unsupported_manifest_version",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.core.corpus_manifest.manifest.TamperedManifestPayloadError",
-        ErrorCode(
-            code="INTEGRITY_TAMPERED_MANIFEST_PAYLOAD",
-            category=ErrorCategory.INTEGRITY,
-            message_key="errors.integrity.canonical_tampered_manifest_payload",
             retryable=False,
             runbook_id=None,
         ),

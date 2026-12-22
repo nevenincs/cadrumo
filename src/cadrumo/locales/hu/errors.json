@@ -428,14 +428,10 @@
 "errors.integrity.canonical_declarations_workspace_projection": "A megadott forrásokból nem állítható össze koherens, biztonságos pillanatkép.",
 "errors.integrity.canonical_filing_producer_snapshot": "A benyújtási tényekből nem állítható össze teljes előállítói pillanatkép.",
 "errors.integrity.canonical_ledger_workspace_projection": "A főkönyv bemeneti tényeiből nem állítható össze hiteles munkaterületi pillanatkép.",
-"errors.integrity.canonical_malformed_manifest_payload": "A korpusz manifesztjének adatai hibás formátumúak, ezért nem elemezhetők.",
-"errors.integrity.canonical_manifest_payload_validation": "A korpusz manifesztjének adatai nem mentek át az érvényesítésen.",
 "errors.integrity.canonical_modelo_workspace_absent_readiness_projection": "A készültségi rögzítés az ígért jelentés nélkül tért vissza.",
 "errors.integrity.canonical_modelo_workspace_absent_registry_projection": "A nyilvántartási rögzítés az ígért vetítés nélkül tért vissza.",
 "errors.integrity.canonical_modelo_workspace_materialization_provenance_missing": "Egy tárolt ismétlődő sor értéke nem nevezi meg a forráskötését.",
 "errors.integrity.canonical_relation_binding_join": "A csomagolt reláció–kötés megfeleltetés nem olvasható a deklarált módon.",
-"errors.integrity.canonical_tampered_manifest_payload": "A korpusz manifesztjének kivonata nem egyezik a tartalmával; a manifeszt sérült vagy manipulált lehet.",
-"errors.integrity.canonical_unsupported_manifest_version": "A korpusz manifesztje nem támogatott verziót használ.",
 "errors.integrity.filing_approval_basis_version_stale": "A bevallás jóváhagyása a(z) %{version} alapverziót használja, a jelenlegi alapverzió viszont a(z) %{current_version}. Hagyd jóvá újra a bevallást.",
 "errors.integrity.filing_binding_row_source_kind_differs": "A bevallás egy sorértéke a mezője forrásától eltérő sorszármazást nevez meg. A mentett bevallás sérült; építsd fel újra.",
 "errors.integrity.filing_binding_row_source_needs_row": "A bevallás egy sorértéke megnevezi, honnan származnak a sorai, de azt nem, hogy melyik sor. A mentett bevallás sérült; építsd fel újra.",
@@ -569,9 +565,6 @@
 "errors.integrity.integrity_storage_blob": "Egy tárolt objektum SHA-256 hashje eltér a jegyzéktől.",
 "errors.integrity.integrity_storage_bucket_validation": "Egy gyűjtőparaméter vagy jegyzékmező nem teljesítette az érvényesítést.",
 "errors.integrity.integrity_storage_classification": "Egy rekord deklarált érzékenységi osztálya nem kompatibilis az adattárával.",
-"errors.integrity.integrity_storage_corpus_bundle": "A korpusz csomagját nem sikerült feldolgozni vagy ellenőrizni.",
-"errors.integrity.integrity_storage_corpus_manifest": "A korpuszjegyzéket nem sikerült elemezni vagy érvényesíteni.",
-"errors.integrity.integrity_storage_corpus_manifest_tamper": "A korpuszjegyzék önellenőrzéshez használt lenyomata nem felel meg a tartalmának. A jegyzék sérült vagy manipulált lehet.",
 "errors.integrity.integrity_storage_decryption": "Egy tárolt objektum visszafejtése meghiúsult. Az adatok sérültek lehetnek, vagy helytelen a kulcs.",
 "errors.integrity.integrity_storage_encryption": "Titkosítási vagy visszafejtési hiba történt a biztonságos tárolóban.",
 "errors.integrity.integrity_storage_envelope_version": "Egy lemezen lévő objektum verziója nem egyezik az alkalmazás által várt verzióval.",
@@ -1135,5 +1128,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e2a1dfbd28ffe406ec7614f9bdfe4d211b3325acaf083d6dedea0bf6ffc5fe28"
+"source_sha256": "e8f10c36e03587ca28b384261f4d0ff4a4d197edb24a2ae28542a9c87a451c5a"
 }
