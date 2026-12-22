@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
-from ...core.operations import OperationEffect, OperationTerminalCondition
+from ...core.operations import OperationEffect
 from ...core.time.clock import now
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
 from ...domain.modelos.work_unit import WorkUnit
@@ -40,12 +40,12 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import (
     OperationRequest,
     OperationTerminalReceipt,
-    refused_receipt_references_hold,
     require_succeeded_terminal_receipt,
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
+from ..operations.profile_result_projection import refusal_receipt_matches
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -463,18 +463,6 @@ def build_credit_resolution_list_definition(
     return _definition(MODELO_CREDIT_RESOLUTION_LIST_OPERATION_DEFINITION_ID, bundle_factory, execution_caller_reader)
 
 
-def _refusal_receipt_matches(receipt: OperationTerminalReceipt, code: str) -> bool:
-    return (
-        receipt.condition is OperationTerminalCondition.REFUSED
-        and receipt.effect is OperationEffect.NONE
-        and receipt.refusal_ref == code
-        and receipt.refusal_detail_ref is not None
-        and refused_receipt_references_hold(receipt)
-        and receipt.diagnostic_ref is None
-        and code in MODELO_CREDIT_RESOLUTION_REFUSAL_CODES
-    )
-
-
 def project_credit_resolution_list_result(
     result: BaseModel, receipt: OperationTerminalReceipt, /
 ) -> CreditResolutionListProjection:
@@ -517,7 +505,9 @@ def project_credit_resolution_result(
         raise ValueError(_MESSAGE)
     if private.outcome == "refused":
         refusal = private.refusal
-        if refusal is None or not _refusal_receipt_matches(receipt, refusal.code):
+        if refusal is None or not refusal_receipt_matches(
+            receipt, refusal.code, definition_id=None, codes=MODELO_CREDIT_RESOLUTION_REFUSAL_CODES
+        ):
             raise ValueError(_MESSAGE)
         return CreditResolutionMutationProjection(
             outcome="refused",
