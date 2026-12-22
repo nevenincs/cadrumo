@@ -148,23 +148,7 @@ def derive_withholding_recognition(
         )
 
     if evidence.income_kind is WithholdingIncomeKind.ORDINARY_MOVABLE_CAPITAL:
-        _require_ordinary_operation(evidence)
-        _reject_event(evidence.formalization, "conflicting_formalization_evidence")
-        exigibility = _require_event(evidence.exigibility, "missing_exigibility_evidence")
-        payment = evidence.payment_or_satisfaction
-        if payment is not None and payment.occurred_on < exigibility.occurred_on:
-            return WithholdingRecognition(
-                rule=WithholdingRecognitionRule.EXIGIBILITY_OR_EARLIER_PAYMENT,
-                recognized_on=payment.occurred_on,
-                recognition_event_id=payment.event_id,
-                settlement_event_id=payment.event_id,
-            )
-        return WithholdingRecognition(
-            rule=WithholdingRecognitionRule.EXIGIBILITY_OR_EARLIER_PAYMENT,
-            recognized_on=exigibility.occurred_on,
-            recognition_event_id=exigibility.event_id,
-            settlement_event_id=payment.event_id if payment is not None else None,
-        )
+        return _corporate_urban_rent_recognition(evidence)
 
     if evidence.income_kind is WithholdingIncomeKind.INVESTMENT_FUND:
         if evidence.operation_kind is not WithholdingOperationKind.FORMALIZATION:
