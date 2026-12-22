@@ -126,7 +126,7 @@ def _rate_date_unresolved_finding(on_date: date) -> FigureFinding:
 def _rate_date_projected_finding(on_date: date, nearest: date) -> FigureFinding:
     return FigureFinding(
         FigureFindingCode.RATE_DATE_PROJECTED,
-        "these IVA rates are read from the nearest declarations; this date predates the filing years",
+        "these IVA rates are read from the nearest edition; the registry publishes none for this date",
         ("iva_rate", "operation_date", "issued_at"),
         severity=FigureFindingSeverity.WARNING,
         values={"on_date": on_date.isoformat(), "nearest": nearest.isoformat()},
@@ -136,12 +136,14 @@ def _rate_date_projected_finding(on_date: date, nearest: date) -> FigureFinding:
 def _rate_date_findings(
     on_date: date,
     slots: tuple[DatedRateSlot, ...] | None,
-    operation: PinnedAuthorityOperation,
 ) -> tuple[FigureFinding, ...]:
+    """Warn only when a rate was read from another edition: a published one is in force, whatever the filing years."""
     if slots is None:
         return (_rate_date_unresolved_finding(on_date),)
-    floor = operation.supported_filing_years().date_envelope().floor
-    return (_rate_date_projected_finding(on_date, floor),) if on_date < floor else ()
+    editions = [slot.projected_from for slot in slots if slot.projected_from is not None]
+    if not editions:
+        return ()
+    return (_rate_date_projected_finding(on_date, min(editions, key=lambda edge: abs(edge - on_date))),)
 
 
 def _slots_on_date(
@@ -523,7 +525,7 @@ def _preview_invoice_figures(
     request = _with_rate_line(request, on_date, operation)
     lines = tuple(_line_figures(line, slots, on_date) for line in request.lines)
     invoice = _invoice_figures(request, lines)
-    date_findings = _rate_date_findings(on_date, slots, operation)
+    date_findings = _rate_date_findings(on_date, slots)
     line_findings = tuple(finding for figures in lines for finding in figures.findings)
     every_finding = (*date_findings, *line_findings, *invoice.findings)
     missing = _missing_fields(request)

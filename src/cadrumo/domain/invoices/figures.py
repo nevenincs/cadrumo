@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Final
 from ...core.decimal.constants import ONE, ZERO
 from ...core.money.rounding import CENT, round_to_cents
 from ..iva.errors import IvaRateNotFoundError
-from .enums import IvaRate, iva_rate_percentage, iva_rate_slot_is_published, iva_rate_slots_on
+from .enums import IvaRate, iva_rate_percentage, iva_rate_slot_projected_from, iva_rate_slots_on
 from .errors import InvoiceRetentionFigureError, InvoiceValidationError
 
 if TYPE_CHECKING:
@@ -510,13 +510,18 @@ def printed_total_finding(printed_total: Decimal | None, total: Decimal | None) 
 
 @dataclass(frozen=True, slots=True)
 class DatedRateSlot:
-    """One slot's standing on a date. ``fraction`` is ``None`` when no rate applies."""
+    """One slot's standing on a date. ``fraction`` is ``None`` when no rate applies.
+
+    ``projected_on`` is the date itself when its rate was read from another edition, and
+    ``projected_from`` the edge of that edition; both are ``None`` for a published rate.
+    """
 
     slot: IvaRate
     fraction: Decimal | None
     in_force: bool
     coverage_gap: bool = False
     projected_on: date | None = None
+    projected_from: date | None = None
 
 
 def dated_rate_slots(on_date: date, *, authority: GovernedFactSource) -> tuple[DatedRateSlot, ...]:
@@ -533,8 +538,16 @@ def dated_rate_slots(on_date: date, *, authority: GovernedFactSource) -> tuple[D
         except IvaRateNotFoundError as refused:
             slots.append(DatedRateSlot(slot, None, in_force=False, coverage_gap=rate_refusal_is_coverage_gap(refused)))
         else:
-            published = iva_rate_slot_is_published(slot, on_date, authority=authority)
-            slots.append(DatedRateSlot(slot, fraction, in_force=True, projected_on=None if published else on_date))
+            projected_from = iva_rate_slot_projected_from(slot, on_date, authority=authority)
+            slots.append(
+                DatedRateSlot(
+                    slot,
+                    fraction,
+                    in_force=True,
+                    projected_on=None if projected_from is None else on_date,
+                    projected_from=projected_from,
+                )
+            )
     return tuple(slots)
 
 
