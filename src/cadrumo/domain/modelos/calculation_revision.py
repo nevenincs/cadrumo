@@ -1106,15 +1106,6 @@ class CalculationRevisionCatalogue(BaseModel):
         return self
 
 
-def create_calculation_revision(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> CalculationRevision:
-    """Construct and validate one :class:`CalculationRevision` against ``authority``."""
-    return load_governed_model(CalculationRevision, fields, authority=authority)
-
-
 def load_calculation_revision(
     data: object,
     *,
@@ -1134,15 +1125,6 @@ def load_calculation_revision(
     return validate_governed_model(revision, authority=selected)
 
 
-def validate_calculation_revision(
-    revision: CalculationRevision,
-    *,
-    authority: GovernedFactSource,
-) -> CalculationRevision:
-    """Validate an existing :class:`CalculationRevision` against ``authority``."""
-    return validate_governed_model(revision, authority=authority)
-
-
 def load_calculation_revision_catalogue(
     data: object,
     *,
@@ -1160,15 +1142,6 @@ def load_calculation_revision_catalogue(
         context=authority_context(selected, extra=context),
     )
     return validate_governed_model(catalogue, authority=selected)
-
-
-def validate_calculation_revision_catalogue(
-    catalogue: CalculationRevisionCatalogue,
-    *,
-    authority: GovernedFactSource,
-) -> CalculationRevisionCatalogue:
-    """Validate an existing :class:`CalculationRevisionCatalogue` against ``authority``."""
-    return validate_governed_model(catalogue, authority=authority)
 
 
 def assert_revision_snapshot_evidence_coverage(revision: CalculationRevision) -> None:
@@ -1214,11 +1187,8 @@ __all__ = [
     "assert_revision_snapshot_evidence_coverage",
     "calculation_revision_identity_inputs",
     "calculation_revision_identity_inputs_from_revision",
-    "create_calculation_revision",
     "derive_calculation_revision_id",
     "derive_calculation_revision_id_from_revision",
     "load_calculation_revision",
     "load_calculation_revision_catalogue",
-    "validate_calculation_revision",
-    "validate_calculation_revision_catalogue",
 ]

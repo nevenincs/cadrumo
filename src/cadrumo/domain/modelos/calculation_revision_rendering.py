@@ -839,15 +839,6 @@ def load_saved_rendering_body(
     return validate_governed_model(body, authority=selected)
 
 
-def validate_saved_rendering_body(
-    body: SavedRenderingBody,
-    *,
-    authority: GovernedFactSource,
-) -> SavedRenderingBody:
-    """Validate an existing :class:`SavedRenderingBody` against ``authority``."""
-    return validate_governed_model(body, authority=authority)
-
-
 def load_calculation_rendering_snapshot(
     data: object,
     *,
@@ -872,15 +863,6 @@ def load_calculation_rendering_snapshot(
         ),
         authority=selected,
     )
-
-
-def validate_calculation_rendering_snapshot(
-    snapshot: CalculationRenderingSnapshot,
-    *,
-    authority: GovernedFactSource,
-) -> CalculationRenderingSnapshot:
-    """Validate an existing :class:`CalculationRenderingSnapshot` against ``authority``."""
-    return validate_governed_model(snapshot, authority=authority)
 
 
 def _registry_digest(snapshot: RegistrySnapshot) -> str:

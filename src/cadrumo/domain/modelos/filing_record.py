@@ -50,9 +50,7 @@ from ...core.time.utc import UtcInstant, parse_iso_datetime
 from ...core.type_guards import is_object_list_or_tuple
 from ..calculations.registry.form_codes import differs_from_role_for
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..filing_evidence import FilingEvidenceReference
@@ -1063,45 +1061,6 @@ class ModeloRecordCatalogue(BaseModel):
         return self
 
 
-def create_modelo_record(*, authority: GovernedFactSource, **fields: object) -> ModeloRecord:
-    """Construct and validate one :class:`ModeloRecord` against ``authority``."""
-    return load_governed_model(ModeloRecord, fields, authority=authority)
-
-
-def load_modelo_record(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ModeloRecord:
-    """Validate serialized ``data`` into a :class:`ModeloRecord` under ``authority``."""
-    return load_governed_model(ModeloRecord, data, authority=authority, strict=strict)
-
-
-def validate_modelo_record(record: ModeloRecord, *, authority: GovernedFactSource) -> ModeloRecord:
-    """Validate an existing :class:`ModeloRecord` against ``authority``."""
-    return validate_governed_model(record, authority=authority)
-
-
-def load_modelo_record_catalogue(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ModeloRecordCatalogue:
-    """Validate serialized ``data`` into a :class:`ModeloRecordCatalogue` under ``authority``."""
-    return load_governed_model(ModeloRecordCatalogue, data, authority=authority, strict=strict)
-
-
-def validate_modelo_record_catalogue(
-    catalogue: ModeloRecordCatalogue,
-    *,
-    authority: GovernedFactSource,
-) -> ModeloRecordCatalogue:
-    """Validate an existing :class:`ModeloRecordCatalogue` against ``authority``."""
-    return validate_governed_model(catalogue, authority=authority)
-
-
 __all__ = [
     "AeatConfirmationState",
     "AeatRegisterRef",
@@ -1115,13 +1074,8 @@ __all__ = [
     "ModeloRecord",
     "ModeloRecordCatalogue",
     "ModeloRecordStatus",
-    "create_modelo_record",
     "declaration_kind_for_tipo_solicitud",
     "derive_filing_record_id",
     "is_justificante_backed_external_evidence",
     "is_receipt_bound_external_evidence",
-    "load_modelo_record",
-    "load_modelo_record_catalogue",
-    "validate_modelo_record",
-    "validate_modelo_record_catalogue",
 ]

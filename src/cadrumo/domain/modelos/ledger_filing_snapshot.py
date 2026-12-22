@@ -33,9 +33,7 @@ from ...core.time.utc import UtcInstant
 from ...core.unit_proportion import UnitProportion
 from ..calculations.registry.form_codes import require_form_width_for
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import LegalRefId, SourceRefId
@@ -375,54 +373,6 @@ class LedgerFilingEvidence(BaseModel):
         return self
 
 
-def create_ledger_evidence_row(*, authority: GovernedFactSource, **fields: object) -> LedgerEvidenceRow:
-    """Construct and validate one :class:`LedgerEvidenceRow` against ``authority``."""
-    return load_governed_model(LedgerEvidenceRow, fields, authority=authority)
-
-
-def load_ledger_evidence_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> LedgerEvidenceRow:
-    """Validate serialized ``data`` into a :class:`LedgerEvidenceRow` under ``authority``."""
-    return load_governed_model(LedgerEvidenceRow, data, authority=authority, strict=strict)
-
-
-def validate_ledger_evidence_row(
-    row: LedgerEvidenceRow,
-    *,
-    authority: GovernedFactSource,
-) -> LedgerEvidenceRow:
-    """Validate an existing :class:`LedgerEvidenceRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
-def create_ledger_filing_evidence(*, authority: GovernedFactSource, **fields: object) -> LedgerFilingEvidence:
-    """Construct and validate one :class:`LedgerFilingEvidence` against ``authority``."""
-    return load_governed_model(LedgerFilingEvidence, fields, authority=authority)
-
-
-def load_ledger_filing_evidence(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> LedgerFilingEvidence:
-    """Validate serialized ``data`` into a :class:`LedgerFilingEvidence` under ``authority``."""
-    return load_governed_model(LedgerFilingEvidence, data, authority=authority, strict=strict)
-
-
-def validate_ledger_filing_evidence(
-    evidence: LedgerFilingEvidence,
-    *,
-    authority: GovernedFactSource,
-) -> LedgerFilingEvidence:
-    """Validate an existing :class:`LedgerFilingEvidence` against ``authority``."""
-    return validate_governed_model(evidence, authority=authority)
-
-
 __all__ = [
     "LedgerEvidenceRow",
     "LedgerFilingEvidence",
@@ -430,12 +380,6 @@ __all__ = [
     "LedgerFilingStalenessVerdict",
     "LedgerRowFingerprint",
     "ManualFactBasisEntry",
-    "create_ledger_evidence_row",
-    "create_ledger_filing_evidence",
     "diff_ledger_fingerprints",
-    "load_ledger_evidence_row",
-    "load_ledger_filing_evidence",
     "snapshot_fingerprint",
-    "validate_ledger_evidence_row",
-    "validate_ledger_filing_evidence",
 ]

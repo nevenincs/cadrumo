@@ -12,12 +12,12 @@ from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...filing_evidence import FilingEvidenceReference
 from ..calculation_revision_m303_evidence import (
     M303Exonerado390ActivityRowEvidence,
     M303Exonerado390EndpointEvidence,
     M303Exonerado390FilingEvidence,
-    load_m303_exonerado390_filing_evidence,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -90,7 +90,7 @@ def test_applicable_evidence_refuses_gapped_duplicate_reordered_or_over_capacity
     )
 
     with pytest.raises((ValidationError, ValueError)):
-        load_m303_exonerado390_filing_evidence(payload, authority=operation)
+        load_governed_model(M303Exonerado390FilingEvidence, payload, authority=operation)
 
 
 def test_non_applicable_evidence_requires_explicit_empty_rows_and_null_modelo_347_decision() -> None:

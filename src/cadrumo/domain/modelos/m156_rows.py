@@ -16,9 +16,7 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..calculations.registry.form_codes import require_form_fit_for, require_form_width_for
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
@@ -63,38 +61,7 @@ class Modelo156AfiliadoRow(BaseModel):
         return self
 
 
-def create_modelo156_afiliado_row(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> Modelo156AfiliadoRow:
-    """Construct and validate one :class:`Modelo156AfiliadoRow` against ``authority``."""
-    return load_governed_model(Modelo156AfiliadoRow, fields, authority=authority)
-
-
-def load_modelo156_afiliado_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> Modelo156AfiliadoRow:
-    """Validate serialized ``data`` into a :class:`Modelo156AfiliadoRow` under ``authority``."""
-    return load_governed_model(Modelo156AfiliadoRow, data, authority=authority, strict=strict)
-
-
-def validate_modelo156_afiliado_row(
-    row: Modelo156AfiliadoRow,
-    *,
-    authority: GovernedFactSource,
-) -> Modelo156AfiliadoRow:
-    """Validate an existing :class:`Modelo156AfiliadoRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
 __all__ = [
     "Modelo156AfiliadoRow",
     "Modelo156MonthlyContribution",
-    "create_modelo156_afiliado_row",
-    "load_modelo156_afiliado_row",
-    "validate_modelo156_afiliado_row",
 ]

@@ -14,12 +14,12 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ...calculations.registry.governed_fact_boundary import validate_governed_model
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculation_revision import derive_calculation_revision_id
 from ..row_models import (
     Modelo184MemberRow,
     Modelo232VinculadaRow,
-    validate_modelo232_vinculada_row,
 )
 from .row_model_support import (
     BaseRevisionIdKwargs,
@@ -269,7 +269,7 @@ class TestModelo232VinculadaRow:
                 with pytest.raises((ValidationError, ValueError), match=case.match):
                     row = case.build()
                     if isinstance(row, Modelo232VinculadaRow):
-                        validate_modelo232_vinculada_row(row, authority=operation)
+                        validate_governed_model(row, authority=operation)
             except AssertionError as exc:
                 raise AssertionError(case.case_id) from exc
 

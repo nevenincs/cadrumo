@@ -56,9 +56,7 @@ from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..calculations.registry.form_codes import require_form_width_for, resolve_form_codes
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
@@ -1125,106 +1123,6 @@ def validate_m184_member_share_sum(rows: Sequence[Modelo184MemberRow]) -> None:
         )
 
 
-def create_modelo184_member_row(*, authority: GovernedFactSource, **fields: object) -> Modelo184MemberRow:
-    """Construct and validate one :class:`Modelo184MemberRow` against ``authority``."""
-    return load_governed_model(Modelo184MemberRow, fields, authority=authority)
-
-
-def load_modelo184_member_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> Modelo184MemberRow:
-    """Validate serialized ``data`` into a :class:`Modelo184MemberRow` under ``authority``."""
-    return load_governed_model(Modelo184MemberRow, data, authority=authority, strict=strict)
-
-
-def validate_modelo184_member_row(row: Modelo184MemberRow, *, authority: GovernedFactSource) -> Modelo184MemberRow:
-    """Validate an existing :class:`Modelo184MemberRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
-def create_modelo232_vinculada_row(*, authority: GovernedFactSource, **fields: object) -> Modelo232VinculadaRow:
-    """Construct and validate one :class:`Modelo232VinculadaRow` against ``authority``."""
-    return load_governed_model(Modelo232VinculadaRow, fields, authority=authority)
-
-
-def load_modelo232_vinculada_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> Modelo232VinculadaRow:
-    """Validate serialized ``data`` into a :class:`Modelo232VinculadaRow` under ``authority``."""
-    return load_governed_model(Modelo232VinculadaRow, data, authority=authority, strict=strict)
-
-
-def validate_modelo232_vinculada_row(
-    row: Modelo232VinculadaRow,
-    *,
-    authority: GovernedFactSource,
-) -> Modelo232VinculadaRow:
-    """Validate an existing :class:`Modelo232VinculadaRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
-def create_modelo349_rectificacion_row(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> Modelo349RectificacionRow:
-    """Construct and validate one :class:`Modelo349RectificacionRow` against ``authority``."""
-    return load_governed_model(Modelo349RectificacionRow, fields, authority=authority)
-
-
-def load_modelo349_rectificacion_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> Modelo349RectificacionRow:
-    """Validate serialized ``data`` into a :class:`Modelo349RectificacionRow` under ``authority``."""
-    return load_governed_model(Modelo349RectificacionRow, data, authority=authority, strict=strict)
-
-
-def validate_modelo349_rectificacion_row(
-    row: Modelo349RectificacionRow,
-    *,
-    authority: GovernedFactSource,
-) -> Modelo349RectificacionRow:
-    """Validate an existing :class:`Modelo349RectificacionRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
-def create_modelo210_agrupacion_renta_row(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> Modelo210AgrupacionRentaRow:
-    """Construct and validate one :class:`Modelo210AgrupacionRentaRow` against ``authority``."""
-    return load_governed_model(Modelo210AgrupacionRentaRow, fields, authority=authority)
-
-
-def load_modelo210_agrupacion_renta_row(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> Modelo210AgrupacionRentaRow:
-    """Validate serialized ``data`` into a :class:`Modelo210AgrupacionRentaRow` under ``authority``."""
-    return load_governed_model(Modelo210AgrupacionRentaRow, data, authority=authority, strict=strict)
-
-
-def validate_modelo210_agrupacion_renta_row(
-    row: Modelo210AgrupacionRentaRow,
-    *,
-    authority: GovernedFactSource,
-) -> Modelo210AgrupacionRentaRow:
-    """Validate an existing :class:`Modelo210AgrupacionRentaRow` against ``authority``."""
-    return validate_governed_model(row, authority=authority)
-
-
 __all__ = [
     "Modelo184MemberRow",
     "Modelo184ShareSumError",
@@ -1235,14 +1133,6 @@ __all__ = [
     "Modelo349OperadorRow",
     "Modelo349RectificacionRow",
     "ModeloDetailRow",
-    "create_modelo184_member_row",
-    "create_modelo210_agrupacion_renta_row",
-    "create_modelo232_vinculada_row",
-    "create_modelo349_rectificacion_row",
-    "load_modelo184_member_row",
-    "load_modelo210_agrupacion_renta_row",
-    "load_modelo232_vinculada_row",
-    "load_modelo349_rectificacion_row",
     "m349_nif_number_for_export",
     "resolve_detail_bearing_modelos",
     "resolve_detail_row_owning_modelos",
@@ -1250,8 +1140,4 @@ __all__ = [
     "validate_m210_agrupacion_renta_rows",
     "validate_m349_country_prefix_context",
     "validate_m349_nif_format",
-    "validate_modelo184_member_row",
-    "validate_modelo210_agrupacion_renta_row",
-    "validate_modelo232_vinculada_row",
-    "validate_modelo349_rectificacion_row",
 ]
