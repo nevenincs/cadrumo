@@ -2654,6 +2654,14 @@ application:
       inventory_retired_book_holds_stock: Un llibre d'existències de {year} donat
         de baixa encara té existències. A Llibre › Actius › Existències, restaura'l
         o corregeix-ne les existències.
+      invoice_not_subject_customer_abroad: 'La factura {invoice_number} a {counterparty},
+        del {row_date}, {row_amount}, queda fora d''aquesta declaració: consta com
+        a no subjecta dins d''Espanya, però el teu client és en un altre país. Si
+        és un servei o una venda localitzats allà, canvia la seva categoria d''IVA
+        a no subjecta per regles de localització.'
+      invoice_reverse_charge_rate_missing: La factura {invoice_number} de {counterparty},
+        del {row_date}, {row_amount}, no indica el seu tipus d'IVA, així que falta
+        en aquesta declaració l'IVA que en deus. Indica el tipus d'IVA a la factura.
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fora d''aquesta declaració: el moviment que
         la paga indica una altra base o una altra quota.'

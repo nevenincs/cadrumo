@@ -2618,6 +2618,14 @@ application:
       inventory_retired_book_holds_stock: Egy megszüntetett {year}. évi készletnyilvántartásban
         még van készlet. A Napló › Eszközök › Készlet részen állítsd vissza, vagy
         javítsd a készletét.
+      invoice_not_subject_customer_abroad: 'A(z) {invoice_number} számú számla (vevő:
+        {counterparty}, {row_date}, {row_amount}) kimarad ebből a bevallásból: Spanyolországon
+        belüli, ÁFA hatályán kívüli ügyletként szerepel, de a vevőd másik országban
+        van. Ha a szolgáltatás vagy az értékesítés teljesítési helye ott van, állítsd
+        az ÁFA-kategóriáját a teljesítési hely szabályai szerint nem adóztatott ügyletre.'
+      invoice_reverse_charge_rate_missing: A(z) {invoice_number} számú számla ({counterparty},
+        {row_date}, {row_amount}) nem tünteti fel az ÁFA-kulcsát, ezért hiányzik ebből
+        a bevallásból az utána fizetendő ÁFA. Add meg a számlán az ÁFA-kulcsot.
       ledger_invoice_left_out: 'A(z) {invoice_number} számú számla ({counterparty},
         {row_date}, {row_amount}) kimarad ebből a bevallásból: az azt kifizető mozgás
         más adóalapot vagy más ÁFA-összeget tüntet fel.'

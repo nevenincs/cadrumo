@@ -74,6 +74,7 @@ from .modelo_bindings_invoice_iva import (
     out_of_window_summary_diagnostics,
     recargo_rate_mismatch_diagnostics,
     reverse_charge_underivable_diagnostics,
+    sale_abroad_recorded_as_domestic_diagnostics,
 )
 from .modelo_bindings_support import (
     STORAGE_DEGRADATION_ERRORS,
@@ -564,6 +565,10 @@ class LedgerIvaAggregationSourceResolver:
             + _iva_row_date_diagnostics(aggregation, resolver_id=self.resolver_id)
             + reverse_charge_underivable_diagnostics(
                 invoice_screen.reverse_charge_underivable,
+                resolver_id=self.resolver_id,
+            )
+            + sale_abroad_recorded_as_domestic_diagnostics(
+                invoice_screen.sales_abroad_recorded_as_domestic,
                 resolver_id=self.resolver_id,
             )
             + category_counterparty_mismatch_diagnostics(

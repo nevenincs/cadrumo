@@ -5,6 +5,9 @@ declares its category and prints its lines at the not-subject slot. The screen
 reached the standard-case line classifier for such a line, which has no rate
 tier to classify it by and refused it, so every check, preflight and readiness
 of a period holding one such invoice failed without naming it.
+
+A supply the place-of-supply rules locate abroad still declares its base, so its
+line yields one observation; an art. 7 operation reaches no box and yields none.
 """
 
 from __future__ import annotations
@@ -34,8 +37,16 @@ def _supported_years() -> tuple[int, ...]:
 
 
 @pytest.mark.parametrize("year", _supported_years())
-@pytest.mark.parametrize("category", [IvaCategory("domestic_not_subject"), IvaCategory("operacion_no_sujeta")])
-def test_an_issued_not_subject_invoice_screens_without_a_refusal(year: int, category: IvaCategory) -> None:
+@pytest.mark.parametrize(
+    ("category", "declared_bases"),
+    [
+        (IvaCategory("domestic_not_subject"), []),
+        (IvaCategory("operacion_no_sujeta"), [Decimal("2101.28")]),
+    ],
+)
+def test_an_issued_not_subject_invoice_screens_without_a_refusal(
+    year: int, category: IvaCategory, declared_bases: list[Decimal]
+) -> None:
     issued_at = date(year, 8, 1)
     with bundled_indexed_authority().operation() as operation:
         invoice: Invoice = build_catalogue_invoice(
@@ -66,4 +77,5 @@ def test_an_issued_not_subject_invoice_screens_without_a_refusal(year: int, cate
             invoice, devengo_date=issued_at, deduction_authority=None, operation=operation
         )
 
-    assert observations == ()
+    assert [observation.base_amount for observation in observations] == declared_bases
+    assert all(observation.iva_amount == Decimal("0") for observation in observations)

@@ -368,6 +368,8 @@ export type CalculationNoteSentence =
   | "ledger_rows_unplaced_named"
   | "ledger_movement_left_out"
   | "ledger_invoice_left_out"
+  | "invoice_not_subject_customer_abroad"
+  | "invoice_reverse_charge_rate_missing"
   | "received_invoice_left_out"
   | "received_invoice_part_left_out"
   | "collection_exchange_difference"

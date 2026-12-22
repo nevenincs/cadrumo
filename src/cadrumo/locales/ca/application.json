@@ -1140,6 +1140,8 @@
 "application.modelo.calc_diagnostic_fact.inventory_purchase_claim_refused": "{count} compres de l'inventari de {year} indiquen un moviment que no hi coincideix.",
 "application.modelo.calc_diagnostic_fact.inventory_purchase_ledger_row_unstated": "{count} compres de l'inventari de {year} no indiquen quin moviment les registra.",
 "application.modelo.calc_diagnostic_fact.inventory_retired_book_holds_stock": "Un llibre d'existències de {year} donat de baixa encara té existències. A Llibre › Actius › Existències, restaura'l o corregeix-ne les existències.",
+"application.modelo.calc_diagnostic_fact.invoice_not_subject_customer_abroad": "La factura {invoice_number} a {counterparty}, del {row_date}, {row_amount}, queda fora d'aquesta declaració: consta com a no subjecta dins d'Espanya, però el teu client és en un altre país. Si és un servei o una venda localitzats allà, canvia la seva categoria d'IVA a no subjecta per regles de localització.",
+"application.modelo.calc_diagnostic_fact.invoice_reverse_charge_rate_missing": "La factura {invoice_number} de {counterparty}, del {row_date}, {row_amount}, no indica el seu tipus d'IVA, així que falta en aquesta declaració l'IVA que en deus. Indica el tipus d'IVA a la factura.",
 "application.modelo.calc_diagnostic_fact.ledger_invoice_left_out": "La factura {invoice_number} de {counterparty}, del {row_date}, {row_amount}, queda fora d'aquesta declaració: el moviment que la paga indica una altra base o una altra quota.",
 "application.modelo.calc_diagnostic_fact.ledger_movement_left_out": "El moviment del {row_date}, «{row_description}», {row_amount}, queda fora d'aquesta declaració: {movement_gap}.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_outside_period": "Moviments amb data fora d'aquest període: {count}, del {start} al {end}. No compten en aquesta declaració.",
@@ -2861,5 +2863,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "51385c2cbdac06aaa3a3dd38be338e0cee52886dd3c194e8e8e027dbd7806452"
+"source_sha256": "38466d18e143ed05ab586097ce581bfd1553295857fbd799ae114510956f261f"
 }

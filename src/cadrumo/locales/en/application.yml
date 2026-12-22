@@ -2530,6 +2530,14 @@ application:
         do not say which ledger entry books them.'
       inventory_retired_book_holds_stock: A retired {year} stock book still holds
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
+      invoice_not_subject_customer_abroad: 'Invoice {invoice_number} to {counterparty},
+        of {row_date}, {row_amount}, is left out of this declaration: it is recorded
+        as not subject within Spain, but your customer is in another country. If the
+        service or sale is located there, change its IVA category to not subject under
+        the place-of-supply rules.'
+      invoice_reverse_charge_rate_missing: Invoice {invoice_number} from {counterparty},
+        of {row_date}, {row_amount}, does not state its IVA rate, so the IVA you owe
+        on it is missing from this declaration. State the IVA rate on the invoice.
       ledger_invoice_left_out: 'Invoice {invoice_number} from {counterparty}, of {row_date},
         {row_amount}, is left out of this declaration: the movement paying it states
         another base or IVA amount.'

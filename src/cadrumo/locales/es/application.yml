@@ -2655,6 +2655,14 @@ application:
       inventory_retired_book_holds_stock: Un libro de existencias de {year} dado de
         baja todavía tiene existencias. En Libro › Activos › Existencias, restáuralo
         o corrige sus existencias.
+      invoice_not_subject_customer_abroad: 'La factura {invoice_number} a {counterparty},
+        del {row_date}, {row_amount}, queda fuera de esta declaración: consta como
+        no sujeta dentro de España, pero tu cliente está en otro país. Si es un servicio
+        o una venta localizados allí, cambia su categoría de IVA a no sujeta por reglas
+        de localización.'
+      invoice_reverse_charge_rate_missing: La factura {invoice_number} de {counterparty},
+        del {row_date}, {row_amount}, no indica su tipo de IVA, así que falta en esta
+        declaración el IVA que debes por ella. Indica el tipo de IVA en la factura.
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fuera de esta declaración: el movimiento que
         la paga indica otra base u otra cuota.'
