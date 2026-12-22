@@ -280,10 +280,6 @@ class SecureSnapshotRepository[TPayload: BaseModel]:
             )
         )
 
-    def routed_snapshot_count(self, lookup_key: str) -> int | None:
-        """Return how many snapshots ``lookup_key`` finds, from a maintained count, or ``None`` while none is kept."""
-        return self._objects.routed_row_count(self._namespace_definition.namespace, lookup_key)
-
     def snapshot_count(self) -> int | None:
         """Return how many snapshots are stored, from the store's maintained count, or ``None`` while it keeps none."""
         return self._objects.namespace_row_count(self._namespace_definition.namespace)

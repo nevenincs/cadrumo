@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from io import BytesIO
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -221,29 +220,6 @@ class ManagedGoogleArtifacts:
         _verify_digest(payload, expected_digest)
         self.admit(artifact.receipt, purpose=artifact.purpose)
         return payload
-
-    def write_bytes(self, artifact: AdmittedArtifact, payload: bytes, *, expected_digest: Hex64Str) -> None:
-        """Populate a new binary artifact once, preserving earlier or uncertain writes."""
-        from googleapiclient.http import MediaIoBaseUpload
-
-        if artifact.receipt.kind not in _BINARY_KINDS or artifact.purpose is not ManagedArtifactPurpose.PUBLICATION:
-            raise OutboundStorageConflictError("binary publication purpose is not admitted")
-        _verify_digest(payload, expected_digest)
-        self.admit(artifact.receipt, purpose=artifact.purpose)
-        self.receipts.reserve_content_write(artifact.receipt, digest=expected_digest)
-        self._handoff(artifact, "drive.files.update.managed", writes=True)
-        execute_request(
-            self.admission.drive.files().update(
-                body={},
-                fileId=artifact.receipt.artifact_id,
-                media_body=MediaIoBaseUpload(BytesIO(payload), mimetype="application/octet-stream", resumable=False),
-                fields="id",
-            ),
-            action="drive.files.update.managed",
-            retry=RequestRetryPolicy.SINGLE_ATTEMPT,
-        )
-        self._acknowledge("drive.files.update.managed", writes=True)
-        self.admit(artifact.receipt, purpose=artifact.purpose)
 
 
 def _verify_digest(payload: bytes, expected_digest: str) -> None:

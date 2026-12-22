@@ -105,11 +105,6 @@ class InventoryLedgerRepository:
         )
 
     @property
-    def envelope_path(self) -> Path:
-        """Logical path retained for callers that display the storage target."""
-        return self._storage.logical_path(INVENTORY_LEDGER_FILENAME)
-
-    @property
     def lock_target(self) -> Path:
         """Logical lock marker; SQL transactions govern writes."""
         return self._storage.logical_path("inventory-ledger.lock")

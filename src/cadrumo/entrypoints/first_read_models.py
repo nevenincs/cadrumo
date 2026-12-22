@@ -283,18 +283,6 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
 """Each defining module and the models in it a profile's first reads build."""
 
 
-FIRST_VIEW_OPERATIONS: Final[tuple[str, ...]] = (
-    "workbench.home",
-    "ledger.list",
-    "ledger.status",
-    "ledger.entry-options",
-    "live.sync.status",
-    "overview.calendar",
-    "live.notifications.latest",
-    "user-profile.record-groups",
-)
-"""The operations the desktop submits as it opens Home, ledger, AEAT sync, calendar, notifications and records."""
-
 FIRST_VIEW_SCHEMA_MODELS: Final[tuple[DeferredModels, ...]] = (
     DeferredModels(
         "cadrumo.application.aeat_sync.status_operation", ("AeatSyncStatusRequest", "AeatSyncStatusResultV1")
@@ -336,7 +324,8 @@ FIRST_VIEW_SCHEMA_MODELS: Final[tuple[DeferredModels, ...]] = (
         ),
     ),
 )
-"""Each defining module and the schema models the groups of :data:`FIRST_VIEW_OPERATIONS` bind."""
+"""Each defining module and the schema models the groups of operations the desktop submits as it opens its first views
+bind."""
 
 
 def imported_models(declarations: tuple[DeferredModels, ...]) -> Iterator[tuple[ModuleType, tuple[str, ...]]]:
@@ -356,7 +345,6 @@ def prepare_first_read_models() -> int:
 
 __all__ = [
     "FIRST_READ_MODELS",
-    "FIRST_VIEW_OPERATIONS",
     "FIRST_VIEW_SCHEMA_MODELS",
     "imported_models",
     "prepare_first_read_models",

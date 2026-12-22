@@ -36,8 +36,6 @@ _log = get_logger(__name__)
 # schema version.
 HEADER_MEMBER_NAME = "header.json"
 PAYLOAD_MEMBER_NAME = "payload.envelope"
-#: The archive's members, in the one order the reader accepts.
-SEALED_ARCHIVE_MEMBER_NAMES = (HEADER_MEMBER_NAME, PAYLOAD_MEMBER_NAME)
 CADRUMO_BUCKET_BUNDLE_SUFFIX = f".{PRODUCT_IDENTITY.python_package}-bucket.tar.gz"
 FORMER_PRODUCT_BUCKET_BUNDLE_SUFFIX = ".aeat-bucket.tar.gz"
 
@@ -202,6 +200,5 @@ __all__ = [
     "FORMER_PRODUCT_BUCKET_BUNDLE_SUFFIX",
     "HEADER_MEMBER_NAME",
     "PAYLOAD_MEMBER_NAME",
-    "SEALED_ARCHIVE_MEMBER_NAMES",
     "write_sealed_archive",
 ]

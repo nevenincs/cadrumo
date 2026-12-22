@@ -35,7 +35,6 @@ from .....core.i18n.render import tr
 from .....core.modelo import Modelo
 from .....core.period import Period
 from .....core.time.clock import now
-from .....domain.calculations.export_field_kind import CasillaFieldKind
 from .....domain.calculations.registry.binding_targets import revision_bindings_by_id
 from .....domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from .....domain.calculations.registry.casilla_membership import casillas_by_id
@@ -103,7 +102,6 @@ __all__ = [
     "store_artefact",
     "submitted_file_coverage_for_casillas",
     "submitted_file_layout_refusal",
-    "verify_submitted_file_context",
     "with_derived_303_compensation_available_observation",
 ]
 
@@ -474,22 +472,6 @@ def observed_casillas_from_declaration_pdf(
             translated_message=tr("adapters.sede.errors.parse_failed"),
         )
     return tuple(observations)
-
-
-def verify_submitted_file_context(
-    fields_by_id: Mapping[str, ExportFieldDefinition],
-    parsed_fields: tuple[ParsedExportFieldValue, ...],
-    *,
-    declaration: ExpedientesDeclaration,
-) -> None:
-    """Check that a submitted file's modelo, year and period match the declaration."""
-    draft_values: dict[str, str] = {}
-    for parsed in parsed_fields:
-        field = fields_by_id.get(parsed.field_id)
-        if field is None or field.kind != CasillaFieldKind.DRAFT or field.draft_attribute is None:
-            continue
-        draft_values[field.draft_attribute] = "" if parsed.value is None else str(parsed.value)
-    _require_declaration_draft_values(draft_values, declaration=declaration)
 
 
 def _require_declaration_draft_values(

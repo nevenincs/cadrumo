@@ -14,10 +14,8 @@ from .....application.export.managed_artifact_ports import (
     ManagedArtifactKind,
     ManagedArtifactPurpose,
 )
-from .....core.hashing import sha256_hex
-from ....persistence.storage.errors import SecureObjectRevisionConflictError
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
-from ...storage.errors import OutboundStorageConflictError, OutboundStorageIntegrityError, OutboundStorageNetworkError
+from ...storage.errors import OutboundStorageConflictError, OutboundStorageNetworkError
 from ..artifact_admission import GoogleArtifactAdmission
 from ..artifact_receipt_store import GoogleArtifactReceiptStore
 from ..managed_artifacts import ManagedGoogleArtifacts
@@ -86,52 +84,3 @@ def test_lost_create_response_reconciles_only_one_intent_match_without_replay(tm
             assert receipts.load(identifier) == recovered
         assert set(drive.calls) <= {"files.get", "files.list"}
         assert len(drive.created_bodies) == 3
-
-
-def test_native_creation_and_binary_population_preserve_prior_artifacts(tmp_path: Path) -> None:
-    with _managed_artifacts(tmp_path) as (drive, receipts, root_id, root, transport):
-        parent = transport.admit(root, purpose=ManagedArtifactPurpose.PUBLICATION)
-        publication_id = uuid4()
-        sheet = transport.create(
-            parent, name="Review 1", kind=ManagedArtifactKind.REVIEW_SHEET, publication_id=publication_id
-        )
-        assert drive.created_bodies[-1]["parents"] == [root_id]
-        assert drive.created_bodies[-1]["mimeType"] == "application/vnd.google-apps.spreadsheet"
-        assert sheet.publication_id == publication_id
-        creates = len(drive.created_bodies)
-        with pytest.raises(SecureObjectRevisionConflictError):
-            transport.create(
-                parent, name="Review 1", kind=ManagedArtifactKind.REVIEW_SHEET, publication_id=publication_id
-            )
-        assert len(drive.created_bodies) == creates
-        binary = transport.create(
-            parent, name="Encrypted review", kind=ManagedArtifactKind.CIPHERTEXT, publication_id=uuid4()
-        )
-        payload = b"synthetic-ciphertext-envelope"
-        digest = sha256_hex(payload)
-        writer = transport.admit(binary, purpose=ManagedArtifactPurpose.PUBLICATION)
-        transport.write_bytes(writer, payload, expected_digest=digest)
-        reader = transport.admit(binary, purpose=ManagedArtifactPurpose.BACKUP_INTEGRITY)
-        assert transport.read_bytes(reader, expected_digest=digest) == payload
-        with pytest.raises(SecureObjectRevisionConflictError):
-            transport.write_bytes(writer, b"replacement", expected_digest=sha256_hex(b"replacement"))
-        assert drive.payloads[binary.artifact_id] == payload
-        assert receipts.load(sheet.artifact_id) == sheet
-        assert receipts.load(binary.artifact_id) == binary
-
-
-def test_binary_digest_mismatch_and_movement_refuse_before_content(tmp_path: Path) -> None:
-    with _managed_artifacts(tmp_path) as (drive, _receipts, _root_id, root, transport):
-        parent = transport.admit(root, purpose=ManagedArtifactPurpose.PUBLICATION)
-        binary = transport.create(
-            parent, name="ciphertext", kind=ManagedArtifactKind.CIPHERTEXT, publication_id=uuid4()
-        )
-        writer = transport.admit(binary, purpose=ManagedArtifactPurpose.PUBLICATION)
-        drive.calls.clear()
-        with pytest.raises(OutboundStorageIntegrityError):
-            transport.write_bytes(writer, b"wrong", expected_digest="0" * 64)
-        assert drive.calls == []
-        drive.entries[-1]["parents"] = ["unrelated-folder"]
-        with pytest.raises(OutboundStorageConflictError):
-            transport.write_bytes(writer, b"x", expected_digest=sha256_hex(b"x"))
-        assert drive.calls == ["files.get"]

@@ -52,7 +52,6 @@ from ..storage.envelope.governed_fact_codec import (
     decode_governed_envelope_payload,
     encode_governed_envelope_payload,
 )
-from ..storage.namespace_registry import secure_object_logical_path
 from ..storage.runtime_repository import secure_object_repository_for_bucket
 from ..storage.secure_object_namespaces import MODELO_FILING_RECORD_CATALOGUE_NAMESPACE
 from .revision_guarded_singleton_mutation import mutate_revision_guarded_singleton
@@ -132,11 +131,6 @@ class ModeloRecordCatalogueRepository:
         Call ``load`` to retrieve and verify the catalogue contents.
         """
         return self._objects.exists(_FILING_NAMESPACE, _FILING_OBJECT_KEY)
-
-    @property
-    def envelope_path(self):
-        """Return the logical storage marker for this singleton."""
-        return secure_object_logical_path(_FILING_NAMESPACE, _FILING_OBJECT_KEY)
 
     def _assert_records_belong_to_this_bucket(
         self,

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -50,11 +49,6 @@ class ActividadAssetHistoryRepository:
             model_type=ActivityAssetHistory,
             empty_document=ActivityAssetHistory,
         )
-
-    @property
-    def envelope_path(self) -> Path:
-        """Return the logical secure-object path for user-facing storage diagnostics."""
-        return self._storage.logical_path(ACTIVIDAD_ASSET_HISTORY_FILENAME)
 
     def load(self) -> ActivityAssetHistory:
         """Reopen all immutable revisions and claims, or the empty history when absent."""

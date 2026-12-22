@@ -23,7 +23,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from decimal import Decimal
-from pathlib import Path
 
 from ....application.calculations.observations_repository import observation_key_for_token
 from ....application.prorrata_register.ports import ProrrataPriorSettlementSourceSnapshot
@@ -53,7 +52,6 @@ from ....domain.prorrata_register.register import (
 )
 from ..storage.envelope.governed_fact_codec import decode_governed_json, encode_governed_json
 from ..storage.errors import StorageValidationError
-from ..storage.namespace_registry import secure_object_logical_path
 from ..storage.secure_object_namespaces import CALCULATION_OBSERVATIONS_NAMESPACE, PROFILE_PRORRATA_REGISTER_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
 from .revision_guarded_singleton_mutation import mutate_revision_guarded_singleton
@@ -115,11 +113,6 @@ class ProrrataRegisterRepository:
         treating it as interchangeable with an explicitly owned register.
         """
         return self._bucket_id
-
-    @property
-    def envelope_path(self) -> Path:
-        """Logical path retained for callers that display the storage target."""
-        return secure_object_logical_path(self._namespace, PRORRATA_REGISTER_FILENAME)
 
     def load(self, *, operation: PinnedAuthorityOperation) -> ProrrataRegister:
         """Load the register, returning an empty document when absent.

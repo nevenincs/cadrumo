@@ -140,32 +140,12 @@ class OperationSecureReferenceRepository:
             task_name="operation-secure-reference-resolve",
         )
 
-    async def resolve_if_held[OperandT: BaseModel](
-        self,
-        reference: ContentDigest,
-        operand_type: type[OperandT],
-    ) -> OperandT | None:
-        """Resolve as :meth:`resolve` does, or ``None`` when this custody holds no operand at ``reference``.
-
-        An operand this custody holds and cannot read still refuses, so a record
-        another profile's custody owns is told from a damaged one of this profile's.
-        """
-
-        def resolve_operand() -> OperandT | None:
-            payload = self._held_payload(reference)
-            return None if payload is None else self._hydrate(payload, operand_type)
-
-        return await await_cancellation_complete(
-            asyncio.to_thread(resolve_operand),
-            task_name="operation-secure-reference-resolve",
-        )
-
     async def resolve_many_if_held[OperandT: BaseModel](
         self,
         references: Sequence[ContentDigest],
         operand_type: type[OperandT],
     ) -> tuple[dict[ContentDigest, OperandT], frozenset[ContentDigest]]:
-        """Resolve each reference as :meth:`resolve_if_held` does, in one storage access.
+        """Resolve each reference this custody holds, in one storage access.
 
         Returns the operands this custody holds by reference, and the
         references it holds and cannot read. A reference in neither is not

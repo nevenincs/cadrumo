@@ -32,7 +32,6 @@ from ..sealed_archive_reader import open_sealed_archive
 from ..sealed_archive_writer import (
     HEADER_MEMBER_NAME,
     PAYLOAD_MEMBER_NAME,
-    SEALED_ARCHIVE_MEMBER_NAMES,
     write_sealed_archive,
 )
 
@@ -145,7 +144,7 @@ def test_written_archive_carries_exactly_the_canonical_members(tmp_path: Path) -
     _write_archive(archive_path, header=_header(), payload_bytes=_PAYLOAD)
 
     with tarfile.open(archive_path, mode="r:gz") as archive:
-        assert tuple(member.name for member in archive.getmembers()) == SEALED_ARCHIVE_MEMBER_NAMES
+        assert tuple(member.name for member in archive.getmembers()) == (HEADER_MEMBER_NAME, PAYLOAD_MEMBER_NAME)
 
 
 def test_writer_refuses_to_overwrite_existing_target(tmp_path: Path) -> None:

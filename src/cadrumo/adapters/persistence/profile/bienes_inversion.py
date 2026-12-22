@@ -21,8 +21,6 @@ See Also:
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from ....core.errors.hierarchy import CadrumoError
 from ....core.logging import get_logger
 from ....domain.bienes_inversion.register import (
@@ -77,11 +75,6 @@ class BienesInversionIvaRegisterRepository:
             model_type=BienesInversionIvaRegister,
             empty_document=BienesInversionIvaRegister,
         )
-
-    @property
-    def envelope_path(self) -> Path:
-        """Logical path retained for callers that display the storage target."""
-        return self._storage.logical_path(BIENES_INVERSION_REGISTER_FILENAME)
 
     def load(self) -> BienesInversionIvaRegister:
         """Load the register, returning an empty document when absent.

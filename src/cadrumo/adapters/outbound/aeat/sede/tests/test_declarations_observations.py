@@ -17,8 +17,6 @@ from ......core.casilla_id import CasillaId, validated_casilla_id
 from ......core.config import Settings
 from ......core.period import Period
 from ......core.time.clock import MADRID_TZ
-from ......domain.calculations.registry.export import resolve_export_layout
-from ......domain.calculations.registry.export_parse import parse_export_payload
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...browser.factory import opened_browser_page, shared_playwright_runtime
 from ...browser.profile import Profile
@@ -28,7 +26,6 @@ from ..declarations_diagnostics import declarations_page_shape_context
 from ..declarations_listbox import parse_listbox, parse_presented_at
 from ..declarations_observations import (
     registry_observation_from_filed_declaration,
-    verify_submitted_file_context,
     with_derived_303_compensation_available_observation,
 )
 from ..declarations_remote import extract_csv_from_url
@@ -41,9 +38,7 @@ from .declarations_support import (
     declaration_row,
     declarations_select_authoritative_declaration,
     filed_observation,
-    modelo_130_snapshot,
     modelo_snapshot,
-    submitted_file_payload,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
@@ -864,26 +859,3 @@ class TestExtractCsvFromUrl:
         # indicate a malformed response or an attacker-crafted URL.
         with pytest.raises(SedeParseError, match="2 CSV values"):
             extract_csv_from_url(f"{self._COTEJO}AAAA1234&CSV=BBBB5678")
-
-
-class TestSubmittedFileContext:
-    """Verify submitted files are bound to the declaration row context."""
-
-    def test_period_mismatch_raises_parse_error(self) -> None:
-        with bundled_indexed_authority().operation() as _authority_operation_for_test:
-            snapshot = modelo_130_snapshot(operation=_authority_operation_for_test)
-            resolved = resolve_export_layout(snapshot)
-            parsed = parse_export_payload(resolved.layout, submitted_file_payload())
-            declaration = ExpedientesDeclaration(
-                modelo="130",
-                ejercicio=snapshot.snapshot_ref.modelo_year,
-                period=Period.from_year_and_code(snapshot.snapshot_ref.modelo_year, "2T"),
-                expediente_id=f"{snapshot.snapshot_ref.modelo_year}10013522222A",
-                estado="ALTA",
-                presented_at=datetime(snapshot.snapshot_ref.modelo_year, 7, 1, 10, 0, 0, tzinfo=UTC),
-                justificante_link_text="Ver",
-                archive_link_text="Ver",
-            )
-
-            with pytest.raises(SedeParseError, match="does not match declaration"):
-                verify_submitted_file_context(resolved.fields_by_id, parsed.fields, declaration=declaration)
