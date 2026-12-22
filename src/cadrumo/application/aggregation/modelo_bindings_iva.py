@@ -44,6 +44,7 @@ from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, 
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPersistenceError, InvoiceCatalogueReadPorts
+from .contradicted_payments import contradicted_payment_diagnostics
 from .invoice_devengo import (
     devengo_proxy_attribution_diagnostics,
 )
@@ -79,6 +80,12 @@ from .modelo_bindings_support import (
     empty_source_resolution,
     revision_has_binding_source,
 )
+from .movements_left_out import (
+    MovementGap,
+    issues_not_left_out,
+    left_out_movement_diagnostic,
+    left_out_movement_diagnostics,
+)
 from .source_diagnostic_reason import CalculationSourceDiagnosticReason
 from .source_mesh import (
     CalculationSourceContext,
@@ -102,34 +109,16 @@ _IVA_SOURCE_DIAGNOSTIC_SUPPRESSED_REASONS = frozenset(
     },
 )
 
+# Facts the filing cannot be read without, on a row that is otherwise complete: each withholds it.
 _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS = frozenset(
     {
-        IvaLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
-        IvaLedgerAggregationIssueReason.MISSING_IVA_AMOUNT,
-        IvaLedgerAggregationIssueReason.MISSING_IVA_RATE,
-        IvaLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY,
-        IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE,
-        IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE,
-        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
-        IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
-        IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
-        IvaLedgerAggregationIssueReason.CUOTA_ON_ZERO_RATED_ROW,
-        IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE,
-        IvaLedgerAggregationIssueReason.RECARGO_DEPARTS_FROM_PUBLISHED_RATE,
         IvaLedgerAggregationIssueReason.RECARGO_RATE_UNMODELLED,
         IvaLedgerAggregationIssueReason.RECARGO_TOBACCO_RUNG_UNSUPPORTED,
-        IvaLedgerAggregationIssueReason.NON_ZERO_RATE_ON_ZERO_CUOTA_CATEGORY,
-        IvaLedgerAggregationIssueReason.NON_ARISING_CATEGORY_FOR_INVOICE_SIDE,
-        IvaLedgerAggregationIssueReason.MISSING_COUNTERPARTY_IDENTIFICATION_STATE,
-        IvaLedgerAggregationIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT,
-        IvaLedgerAggregationIssueReason.DOMESTIC_IDENTIFICATION_ON_INTRA_COMMUNITY_TRANSACTION,
-        IvaLedgerAggregationIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION,
         IvaLedgerAggregationIssueReason.UNACCEPTED_REGISTRY_VALUE,
-        IvaLedgerAggregationIssueReason.CASH_ACCOUNTING_EVIDENCE_INCOHERENT,
         IvaLedgerAggregationIssueReason.UNDETERMINED_MIXED_USE_TREATMENT,
     }
 )
@@ -144,7 +133,6 @@ _SAMPLED_LEDGER_ID_PREFIX_LENGTH = 12
 _IVA_SELECTED_SCOPE_DETAILED_REASONS = frozenset(
     {
         IvaLedgerAggregationIssueReason.UNACCEPTED_REGISTRY_VALUE,
-        IvaLedgerAggregationIssueReason.CASH_ACCOUNTING_EVIDENCE_INCOHERENT,
         IvaLedgerAggregationIssueReason.UNDETERMINED_MIXED_USE_TREATMENT,
     }
 )
@@ -154,8 +142,6 @@ _IVA_SELECTED_SCOPE_DETAILED_REASONS = frozenset(
 # operator in the live diagnostic only: the persisted issue replaces the message by a fixed marker.
 _IVA_SELECTED_SCOPE_FIGURE_REASONS = frozenset(
     {
-        IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE,
-        IvaLedgerAggregationIssueReason.RECARGO_DEPARTS_FROM_PUBLISHED_RATE,
         IvaLedgerAggregationIssueReason.RECARGO_RATE_UNMODELLED,
         IvaLedgerAggregationIssueReason.RECARGO_TOBACCO_RUNG_UNSUPPORTED,
     }
@@ -194,8 +180,6 @@ _MISSING_DEDUCTION_DOCUMENT_REASONS = frozenset(
 def _selected_scope_iva_evidence_marker(reason: IvaLedgerAggregationIssueReason) -> CalculationSourceDiagnosticReason:
     if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE:
         return "iva_deduction_withheld_without_invoice"
-    if reason is IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT:
-        return "iva_movement_uncategorised"
     if reason in _MISSING_DEDUCTION_DOCUMENT_REASONS:
         return "iva_deduction_withheld_without_document"
     return "iva_selected_scope_evidence_failure"
@@ -210,8 +194,8 @@ def selected_scope_iva_evidence_diagnostics(
 
     A cuota withheld for want of its invoice is marked apart: the filing is
     complete without it, so it is a warning where the other failures withhold.
-    A movement that states no IVA category is marked apart the same way: it is
-    not part of the return, so it warns and names the movement.
+    A movement left out because it is incomplete is no evidence failure:
+    :func:`left_out_iva_movement_diagnostics` names it.
     A cuota withheld for want of an import, REAGP or rectifying document is
     marked apart too, so its note names that document rather than an invoice.
     """
@@ -226,6 +210,32 @@ def selected_scope_iva_evidence_diagnostics(
         )
         for issue in issues
         if issue.reason in _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS
+    )
+
+
+def left_out_iva_movement_diagnostics(
+    issues: Sequence[IvaLedgerAggregationIssue],
+    *,
+    resolver_id: str,
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each movement the IVA return leaves out, one stating no IVA treatment apart from one short of a fact."""
+    uncategorised = tuple(
+        left_out_movement_diagnostic(
+            issue.transaction_id,
+            issue.movement,
+            MovementGap.UNCATEGORISED,
+            reason="iva_movement_uncategorised",
+            source_kind="ledger_iva_aggregation",
+            resolver_id=resolver_id,
+        )
+        for issue in issues
+        if issue.reason is IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT and issue.movement is not None
+    )
+    return uncategorised + left_out_movement_diagnostics(
+        issues,
+        source_kind="ledger_iva_aggregation",
+        resolver_id=resolver_id,
+        suppressed_reasons=frozenset({IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT}),
     )
 
 
@@ -581,7 +591,9 @@ class LedgerIvaAggregationSourceResolver:
             )
             + source_issue_diagnostics(
                 tuple(
-                    issue for issue in owed_issues if issue.reason not in _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS
+                    issue
+                    for issue in issues_not_left_out(owed_issues)
+                    if issue.reason not in _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS
                 ),
                 source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
@@ -597,6 +609,12 @@ class LedgerIvaAggregationSourceResolver:
             )
             + selected_scope_iva_evidence_diagnostics(
                 owed_issues,
+                resolver_id=self.resolver_id,
+            )
+            + left_out_iva_movement_diagnostics(owed_issues, resolver_id=self.resolver_id)
+            + contradicted_payment_diagnostics(
+                aggregation.contradicted_payments,
+                source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
             )
         )

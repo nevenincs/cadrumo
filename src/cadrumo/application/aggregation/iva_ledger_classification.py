@@ -678,7 +678,7 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
 def iva_category_by_spending_category(
     transaction: Transaction,
     *,
-    operation: PinnedAuthorityOperation,
+    operation: GovernedFactSource,
 ) -> IvaCategory | None:
     """The IVA category a received row takes from its spending category, when it states none of its own.
 
@@ -704,7 +704,7 @@ def iva_category_by_spending_category(
     return catalogue.category_for_spending_category(transaction.category_id)
 
 
-def is_received_outside_iva_scope(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
+def is_received_outside_iva_scope(transaction: Transaction, *, operation: GovernedFactSource) -> bool:
     """Whether the row pays for an operation its IVA category places outside the IVA taxable event.
 
     The category is the row's own or, when it states none, the one its spending
@@ -729,7 +729,7 @@ def is_received_outside_iva_scope(transaction: Transaction, *, operation: Pinned
     return category in outside
 
 
-def is_payment_outside_iva_scope(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
+def is_payment_outside_iva_scope(transaction: Transaction, *, operation: GovernedFactSource) -> bool:
     """Whether the row pays for an operation outside the IVA taxable event and states no IVA figure.
 
     A RETA cuota is the plain case: the Seguridad Social contribution of an
@@ -768,7 +768,7 @@ def is_uncategorised_iva_candidate(transaction: Transaction) -> bool:
 def iva_ledger_missing_fact_reasons(
     transaction: Transaction,
     *,
-    operation: PinnedAuthorityOperation,
+    operation: GovernedFactSource,
 ) -> tuple[IvaLedgerAggregationIssueReason, ...]:
     """Return missing IVA fact reasons for a transaction without projecting it.
 

@@ -57,6 +57,7 @@ def _business(row: Transaction, *, linked: bool) -> Transaction:
         update={
             "business_classification": BusinessClassification.BUSINESS,
             "irpf_category": "capital_mobiliario",
+            "taxable_base": row.raw.amount,
             "posicion_ref": row.posicion_ref if linked else None,
             "concepto_capital_mobiliario": row.concepto_capital_mobiliario if linked else None,
         }

@@ -40,6 +40,7 @@ from ....domain.invoices.enums import (
 )
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind as CatalogueInvoiceKind
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.modelos.work_unit import WorkUnit
 from ....domain.prorrata_register.register import ProrrataRegister
 from ....domain.renta.actividad_asset.claims import AmortizationClaim
@@ -723,6 +724,25 @@ def m130_box(resolution: CalculationSourceResolution) -> Decimal:
 
 def reasons(resolution: CalculationSourceResolution) -> list[str]:
     return [item.reason for item in resolution.diagnostics]
+
+
+def left_out_movements(resolution: CalculationSourceResolution) -> list[tuple[str, str]]:
+    """Return each movement a declaration names as left out, with what it lacks.
+
+    A list, so a movement named twice is seen twice.
+    """
+    named: list[tuple[str, str]] = []
+    for item in resolution.diagnostics:
+        if item.reason != "ledger_movement_incomplete":
+            continue
+        assert item.fact is not None
+        if item.fact.sentence is CalculationNoteSentence.LEDGER_INVOICE_LEFT_OUT:
+            continue
+        assert item.fact.sentence is CalculationNoteSentence.LEDGER_MOVEMENT_LEFT_OUT
+        (transaction_id,) = item.fact.row_refs
+        assert item.source_ref == f"transaction:{transaction_id}"
+        named.append((transaction_id, dict(item.fact.values)["movement_gap"]))
+    return named
 
 
 PRIOR_YEAR_ROW_NOTE = "ledger_rows_outside_period"

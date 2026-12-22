@@ -37,6 +37,7 @@ from ....domain.modelos.source_disagreement import (
 from ....domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 from ...actividad_asset.history import ActivityAssetHistory
 from ...actividad_asset.ports import ActivityAssetHistoryRepository
+from ...aggregation.movements_left_out import MovementGap
 from ...aggregation.tests.ledger_source_mesh_support import register_asset, resolve_m100
 from ..calculation_notes import fact_locale_key, note_fact_text, read_element_names, read_recorded_notes
 from ..disagreement_words import sources_facts, value_facts
@@ -80,6 +81,7 @@ _VALUES = {
     "row_currency": "EUR",
     "row_description": "Cuota mensual telefonía",
     "box": "0208",
+    "invoice_number": "V-0210",
     "party": "Cloud Ejemplo SL (B00015016)",
     "modelo": "100",
     "year": str(_YEAR - 1),
@@ -95,6 +97,7 @@ _VALUES = {
     "omitting": "1",
     "leaf": "nif",
     "width": "40",
+    "movement_gap": MovementGap.TAXABLE_BASE.value,
     "income_class": RetencionSoportadaClase.ARRENDAMIENTO_INMUEBLE_URBANO_ACTIVIDAD.value,
     "compared_amount": "1199.99",
     "cross_check": "retencion_soportada",
@@ -326,3 +329,25 @@ def test_every_box_a_note_names_is_the_number_the_form_prints(year: int, operati
     assert {box: annual_boxes.number(box) for box in named} == {box: box for box in named}
     income_box = renta_income_target_casilla(instalment.revision, modelo="130")
     assert instalment_boxes.number(income_box) == income_box
+
+
+@pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
+@pytest.mark.parametrize("gap", tuple(MovementGap))
+def test_every_gap_a_left_out_movement_has_reads_in_words(gap: MovementGap, language: str) -> None:
+    fact = CalculationNoteFact.of(
+        CalculationNoteSentence.LEDGER_MOVEMENT_LEFT_OUT,
+        rows=(_ROW,),
+        row_date=f"{_YEAR}-02-10",
+        row_description="Asesoria Ejemplo",
+        row_amount="121.00",
+        row_currency="EUR",
+        movement_gap=gap.value,
+    )
+
+    text = note_fact_text(fact, locale=language)
+
+    assert _RAW.search(text) is None, text
+    assert (
+        lookup_translation(f"application.modelo.calc_diagnostic_words.movement_gap.{gap.value}", locale=language)
+        is not None
+    )

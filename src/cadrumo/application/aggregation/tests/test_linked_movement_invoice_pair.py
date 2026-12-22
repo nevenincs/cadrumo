@@ -26,13 +26,12 @@ from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.preflight import HeldTransactionCatalogue
-from ..errors import AggregationValidationError
+from ..contradicted_payments import ContradictedPayment
 from ..invoice_iva_source import (
     InvoiceIvaFinding,
     InvoiceIvaFindingReason,
     PeriodInvoiceIvaSide,
     period_invoice_iva_side,
-    refuse_contradicting_linked_movements,
 )
 from .ledger_source_mesh_support import BUCKET_ID, domestic_iva_invoice, machine_acquisition_transaction
 
@@ -122,16 +121,29 @@ def test_a_linked_pair_with_equal_figures_is_one_purchase_observed_once(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_linked_pair_one_cent_apart_is_refused_by_name(year: int, operation: PinnedAuthorityOperation) -> None:
+def test_a_linked_pair_one_cent_apart_is_one_purchase_at_the_invoice_figures(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    """A cent is the rounding each invoice is allowed, so the invoice's own cuota is the one declared."""
     movement = _purchase("pair-cent", year, base="11.12", cuota="2.33")
     invoice = _received("R-CENT", year, base="11.12", cuota="2.34", paid_by=(movement,))
 
     side = _side(year, (invoice,), (movement,), authority=operation)
 
-    assert side.contradicted == (invoice,)
-    with pytest.raises(AggregationValidationError) as refusal:
-        refuse_contradicting_linked_movements(side.contradicted)
-    assert refusal.value.context == {"invoice_id": invoice.invoice_id, "invoice_count": "1"}
+    assert side.contradicted == ()
+    (observation,) = side.source.observations
+    assert (observation.base_amount, observation.iva_amount) == (Decimal("11.12"), Decimal("2.34"))
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_linked_pair_two_cents_apart_is_left_out_and_named(year: int, operation: PinnedAuthorityOperation) -> None:
+    movement = _purchase("pair-cents", year, base="11.12", cuota="2.33")
+    invoice = _received("R-CENTS", year, base="11.12", cuota="2.35", paid_by=(movement,))
+
+    side = _side(year, (invoice,), (movement,), authority=operation)
+
+    assert side.source.observations == ()
+    assert side.contradicted == (ContradictedPayment.of((invoice,), (movement,)),)
 
 
 @pytest.mark.parametrize("year", _YEARS)

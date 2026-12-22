@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from ...core.casilla_id import CasillaId
 from ...core.filing_year import FilingYear
@@ -18,8 +18,9 @@ from ...domain.renta.ledger_expenses import (
 )
 from . import shared_issue_reasons
 from .models import LedgerAggregationResultBase
+from .named_movement import LedgerRowIssueFacts
 from .renta_business_eligibility import RentaExpenseAdvisory
-from .renta_imputation import ImputationUnresolved, UnplacedMovement
+from .renta_imputation import ImputationUnresolved
 
 
 class RentaLedgerAggregationIssueReason(StrEnum):
@@ -66,6 +67,10 @@ class RentaLedgerAggregationIssueReason(StrEnum):
     INELIGIBLE_DEDUCTIBILITY = shared_issue_reasons.INELIGIBLE_DEDUCTIBILITY
     EXCLUSIVE_USE_REQUIRED = shared_issue_reasons.EXCLUSIVE_USE_REQUIRED
     MISSING_OWNERSHIP_SHARE = shared_issue_reasons.MISSING_OWNERSHIP_SHARE
+    MISSING_USAGE_RATIO = shared_issue_reasons.MISSING_USAGE_RATIO
+    MISSING_TAXABLE_BASE = shared_issue_reasons.MISSING_TAXABLE_BASE
+    UNCATEGORISED_MOVEMENT = shared_issue_reasons.UNCATEGORISED_MOVEMENT
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
     REGION_UNDECLARED_FOR_OVERRIDE = shared_issue_reasons.REGION_UNDECLARED_FOR_OVERRIDE
     REGULARIZATION_UNROUTED = "regularization_unrouted"
     """A regularisation of an earlier year's charge whose year's edition gives it no box.
@@ -74,7 +79,7 @@ class RentaLedgerAggregationIssueReason(StrEnum):
     """
 
 
-class RentaLedgerAggregationIssue(BaseModel):
+class RentaLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while aggregating ledger rows."""
 
     model_config = STRICT_FROZEN_CONFIG
@@ -86,8 +91,6 @@ class RentaLedgerAggregationIssue(BaseModel):
     detail: IssueDetail
     unplaced_by: ImputationUnresolved | None = None
     """Why RIRPF art. 7 places the row in no ejercicio, when that is the reason."""
-    movement: UnplacedMovement | None = None
-    """The date, description and amount of an unplaced row, so the box it holds can name it."""
 
 
 class RentaLedgerExpenseAggregation(

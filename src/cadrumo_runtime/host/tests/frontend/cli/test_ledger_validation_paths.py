@@ -137,19 +137,13 @@ def test_ledger_add_rejects_negative_amount_with_instructive_error(tmp_path: Pat
     _assert_negative_amount_refusal(result)
 
 
-def test_ledger_add_gross_mismatch_surfaces_clean_refusal_not_pydantic_repr(
+def test_ledger_add_gross_mismatch_is_stored_and_says_what_disagrees(
     tmp_path: Path,
 ) -> None:
-    """``ledger add`` with ``taxable_base + iva_amount != amount`` surfaces a
-    one-line typed refusal — never the raw ``RawTransaction(...)`` pydantic repr.
+    """``ledger add`` with ``taxable_base + iva_amount != amount`` stores the row and says so.
 
-    The gross-invariant validator
-    (``Transaction._enforce_gross_equals_base_plus_iva_plus_recargo``)
-    fires inside ``create_manual_transaction``, *after* the
-    ``ManualLedgerTransactionCommand`` construction. Before the fix the leaked
-    ``pydantic.ValidationError`` reached the generic CLI boundary, dumping the
-    whole ``RawTransaction(...)`` repr (~30 lines). The CLI handler must catch it
-    and route the human-readable validator message through ``ledger_validation_bad``.
+    The written movement is reported with the sentence naming the two totals and
+    the fields that would settle them, never the ``RawTransaction(...)`` repr.
     """
     result = invoke(
         [
@@ -178,10 +172,10 @@ def test_ledger_add_gross_mismatch_surfaces_clean_refusal_not_pydantic_repr(
         env={"CADRUMO_OUTPUT_LANGUAGE": "en"},
     )
 
-    assert result.exit_code != 0, result.output
+    assert result.exit_code == 0, result.output
     combined = result.output or ""
     # A payment above its substrate is one a net-paid pair could settle, so the
-    # refusal is said from the catalogue and names the fields that would settle it.
+    # mark is said from the catalogue and names the fields that would settle it.
     flat = flatten_box(combined)
     said = tr(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, locale="en", reconstituted="150.00", expected="121.00")
     assert said in flat, combined
@@ -201,7 +195,7 @@ def test_ledger_add_gross_mismatch_above_substrate_hints_recargo_amount(
     recorded, must name ``recargo_amount`` rather than a bare arithmetic
     mismatch.
 
-    The gross refusal names the one field that would legitimately explain this
+    The mark names the one field that would legitimately explain this
     direction of the gap: a supply to or from a comerciante minorista under
     recargo de equivalencia (LIVA art. 161) charges the surcharge on top of the
     cuota, so the cash the operator recorded can legitimately exceed base+IVA alone.
@@ -233,7 +227,7 @@ def test_ledger_add_gross_mismatch_above_substrate_hints_recargo_amount(
         env={"CADRUMO_OUTPUT_LANGUAGE": "en"},
     )
 
-    assert result.exit_code != 0, result.output
+    assert result.exit_code == 0, result.output
     combined = result.output or ""
     flat = flatten_box(combined)
     said = tr(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, locale="en", reconstituted="121.00", expected="150.00")
@@ -305,10 +299,10 @@ def test_ledger_classify_persists_professional_income_net_of_irpf_withholding(
     assert transaction["irpf_category"] == "actividad_economica"
 
 
-def test_ledger_classify_refuses_activity_income_when_base_cash_would_be_iva_sized_withholding(
+def test_ledger_classify_marks_activity_income_when_base_cash_would_be_iva_sized_withholding(
     tmp_path: Path,
 ) -> None:
-    """A base-only professional cash receipt must not persist as IVA-sized retencion."""
+    """A base-only professional cash receipt is stored marked, never read as an IVA-sized retención."""
     added = invoke(
         [
             "--format",
@@ -349,7 +343,7 @@ def test_ledger_classify_refuses_activity_income_when_base_cash_would_be_iva_siz
         env={"CADRUMO_OUTPUT_LANGUAGE": "en", "COLUMNS": "120"},
     )
 
-    assert classified.exit_code != 0
+    assert classified.exit_code == 0, classified.output
     flat = flatten_box(classified.output)
     gap_said = tr(
         GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,

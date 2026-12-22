@@ -254,16 +254,32 @@ export function ClassifySection({
     const worked =
       row.transaction.figures_derived &&
       (name === "taxable_base" || name === "iva_rate" || name === "iva_amount");
+    // Served by the backend while the stored amounts disagree, on the field
+    // it names.
+    const mark =
+      row.transaction.amount_inconsistency?.field === name
+        ? row.transaction.amount_inconsistency
+        : null;
     return (
       <InspectorField
         key={name}
         {...props}
         note={
-          worked ? (
+          worked || mark ? (
             <>
-              <span className="ledger-figures-derived block">
-                {t("desktop.ledger.inspector.by.derived")}
-              </span>
+              {worked && (
+                <span className="ledger-figures-derived block">
+                  {t("desktop.ledger.inspector.by.derived")}
+                </span>
+              )}
+              {mark && (
+                <span
+                  className="ledger-amount-inconsistency block"
+                  lang={mark.words_language}
+                >
+                  {mark.words}
+                </span>
+              )}
             </>
           ) : undefined
         }

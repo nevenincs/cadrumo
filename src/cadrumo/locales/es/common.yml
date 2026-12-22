@@ -113,8 +113,6 @@ aggregation:
         como fecha de devengo porque este apunte no tiene fecha de operación. Registra
         la fecha en que se hizo la entrega o se prestó el servicio; puede que eso
         lo resuelva.
-      linked_movement_contradicts_invoice: Los movimientos que pagan una factura indican
-        una base o una cuota distintas de las de la factura.
       missing_counterparty_establishment_on_export: Una exportación está exenta porque
         la operación sale de la Unión, por lo que depende de dónde esté ESTABLECIDA
         la contraparte. Registra el país de la contraparte; un código ausente o no

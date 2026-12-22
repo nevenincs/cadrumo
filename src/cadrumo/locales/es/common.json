@@ -40,7 +40,6 @@
 "aggregation.iva_ledger.errors.inadmissible_deduction_classification": "El tipo de deducción de IVA declarado %{deduction_fact_kind} no es admisible en una fila de la categoría de IVA %{iva_category}: %{refusal}. Corrige el tipo de deducción declarado, la categoría de IVA o la evidencia vinculada.",
 "aggregation.iva_ledger.errors.investment_observations_missing_bienes_inversion_authority": "Las observaciones de IVA de inversión requieren el registro explícito de bienes de inversión y una autoridad de perfil coincidente.",
 "aggregation.iva_ledger.errors.iva_rate_date_outside_table_coverage_on_movement_date": "No hay ningún tipo de IVA registrado para el %{date}. Esa es la fecha del movimiento bancario, usada como fecha de devengo porque este apunte no tiene fecha de operación. Registra la fecha en que se hizo la entrega o se prestó el servicio; puede que eso lo resuelva.",
-"aggregation.iva_ledger.errors.linked_movement_contradicts_invoice": "Los movimientos que pagan una factura indican una base o una cuota distintas de las de la factura.",
 "aggregation.iva_ledger.errors.missing_counterparty_establishment_on_export": "Una exportación está exenta porque la operación sale de la Unión, por lo que depende de dónde esté ESTABLECIDA la contraparte. Registra el país de la contraparte; un código ausente o no asignado no establece nada, y su identificación a efectos del IVA no puede responder a esto.",
 "aggregation.iva_ledger.errors.missing_counterparty_identification_state": "Una operación intracomunitaria requiere el Estado miembro en el que la contraparte está identificada a efectos del IVA.",
 "aggregation.iva_ledger.errors.missing_deduction_classification": "Este gasto tiene su factura, pero no indica qué tipo de deducción de IVA es, así que su cuota queda fuera del IVA deducible. Indica su tipo de deducción para deducirla.",
@@ -10926,5 +10925,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0759ccff24dbaf8fc0b4564626ba1912c79f2093be28e3ee8f34f8f27f264f75"
+"source_sha256": "a83820a307aff36b7f7496920134b6f34ec190240701ff7468f6ecc09c2fd94f"
 }

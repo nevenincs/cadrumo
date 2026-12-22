@@ -40,7 +40,6 @@
 "aggregation.iva_ledger.errors.inadmissible_deduction_classification": "A megadott %{deduction_fact_kind} IVA-levonási típus nem fogadható el a %{iva_category} IVA-kategóriába tartozó sornál: %{refusal}. Javítsd a megadott levonási típust, az IVA-kategóriát vagy a hozzárendelt bizonyítékot.",
 "aggregation.iva_ledger.errors.investment_observations_missing_bienes_inversion_authority": "A beruházási áfa-megfigyelésekhez kifejezett tárgyi eszköz nyilvántartás és egyező profiljogosultság szükséges.",
 "aggregation.iva_ledger.errors.iva_rate_date_outside_table_coverage_on_movement_date": "Erre a napra nincs nyilvántartott IVA-kulcs: %{date}. Ez a banki mozgás dátuma, amely az adófizetési kötelezettség keletkezésének dátumaként szolgált, mert a tételen nincs teljesítési dátum. Rögzítsd az értékesítés vagy a szolgáltatás teljesítésének dátumát; ez megoldhatja a problémát.",
-"aggregation.iva_ledger.errors.linked_movement_contradicts_invoice": "Egy számlát kifizető tételek a számlától eltérő adóalapot vagy IVA-összeget tartalmaznak.",
 "aggregation.iva_ledger.errors.missing_counterparty_establishment_on_export": "Az export azért mentes, mert az ügylet elhagyja az Uniót, ezért az számít, hol van az ügyfél LETELEPEDVE. Rögzítsd az ügyfél országát; a hiányzó vagy ki nem osztott kód semmit sem állapít meg, és az IVA-azonosítás erre nem ad választ.",
 "aggregation.iva_ledger.errors.missing_counterparty_identification_state": "A Közösségen belüli ügylethez meg kell adni azt a tagállamot, amelyben a partner héa-azonosítóval rendelkezik.",
 "aggregation.iva_ledger.errors.missing_deduction_classification": "Ehhez a kiadáshoz megvan a számla, de nincs megadva az IVA-levonás típusa, ezért az IVA-összege kimarad a levonható IVA-ból. Add meg a levonás típusát, hogy levonhasd.",
@@ -10926,5 +10925,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6108da2fd8b8cc1a192fcf7cee57ca68db63ced7c4b3ab6bdc6c19d5589eada5"
+"source_sha256": "a024ec61b1c834048740d804d8bc2903e90e7bfcc2a54ee5b869113a4b52431d"
 }

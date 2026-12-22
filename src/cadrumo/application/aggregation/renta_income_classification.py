@@ -37,6 +37,7 @@ from .renta_income_models import (
     RentaIncomeLedgerAggregationIssueReason,
     RentaIncomeObservation,
 )
+from .renta_row_completeness import renta_row_gap
 
 _CAPITAL_SUBSIDY_CONCEPT = "subvencion_capital"
 
@@ -69,12 +70,8 @@ def classify_income_transaction(
     """
     if _income_transaction_is_out_of_scope(transaction, invoices):
         return None
-    gate_issue = _income_gate_issue(
-        transaction,
-        employment_category_matcher=employment_category_matcher,
-    )
-    if gate_issue is not None:
-        return gate_issue
+    if employment_category_matcher(transaction):
+        return _employment_income_issue(transaction)
     proportion_or_issue = _income_business_proportion_or_issue(
         transaction,
         activity_category_matcher=activity_category_matcher,
@@ -82,6 +79,13 @@ def classify_income_transaction(
     if isinstance(proportion_or_issue, RentaIncomeLedgerAggregationIssue):
         return proportion_or_issue
     proportion = proportion_or_issue
+    # A personal row is not the activity's whatever its currency, so only a business one is asked for its EUR value.
+    if is_non_eur_without_conversion(transaction):
+        return RentaIncomeLedgerAggregationIssue(
+            transaction_id=transaction.transaction_id,
+            reason=RentaIncomeLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY,
+            detail=f"transaction currency {transaction.raw.currency!r} is not supported for Renta income",
+        )
     # Use the EUR projection after rejecting unconverted non-EUR rows above, so a
     # converted foreign-currency receipt contributes its EUR equivalent while a
     # domestic row retains its raw amount (mirrors the expense pipeline's
@@ -107,6 +111,18 @@ def classify_income_transaction(
     if filing_date_or_issue is None or isinstance(filing_date_or_issue, RentaIncomeLedgerAggregationIssue):
         return filing_date_or_issue
     filing_date = filing_date_or_issue
+    gap = renta_row_gap(
+        transaction,
+        base_known=transaction.invoice_id is not None,
+        authority=authority,
+    )
+    if gap is not None:
+        return RentaIncomeLedgerAggregationIssue(
+            transaction_id=transaction.transaction_id,
+            reason=RentaIncomeLedgerAggregationIssueReason(gap.reason),
+            detail=gap.detail,
+            inconsistent_field=gap.inconsistent_field,
+        )
 
     return _income_observation(
         transaction,
@@ -140,32 +156,16 @@ def _income_transaction_is_out_of_scope(transaction: Transaction, invoices: Invo
     )
 
 
-def _income_gate_issue(
-    transaction: Transaction,
-    *,
-    employment_category_matcher: Callable[[Transaction], bool],
-) -> RentaIncomeLedgerAggregationIssue | None:
-    """Return the first currency or IRPF-category issue for an income row."""
-    transaction_id = transaction.transaction_id
-    if is_non_eur_without_conversion(transaction):
-        return RentaIncomeLedgerAggregationIssue(
-            transaction_id=transaction_id,
-            reason=RentaIncomeLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY,
-            detail=f"transaction currency {transaction.raw.currency!r} is not supported for Renta income",
-        )
-
-    # Nómina entries (irpf_category="trabajo") belong to rendimientos del
-    # trabajo and must not feed an activity-income target.
-    if employment_category_matcher(transaction):
-        return RentaIncomeLedgerAggregationIssue(
-            transaction_id=transaction_id,
-            reason=RentaIncomeLedgerAggregationIssueReason.TRABAJO_INCOME,
-            detail=(
-                f"irpf_category {transaction.irpf_category!r} is income of another category (rendimientos del trabajo "
-                "or capital inmobiliario), not actividad económica; excluded from activity income"
-            ),
-        )
-    return None
+def _employment_income_issue(transaction: Transaction) -> RentaIncomeLedgerAggregationIssue:
+    """Exclude a nómina entry: it belongs to rendimientos del trabajo, never to an activity-income target."""
+    return RentaIncomeLedgerAggregationIssue(
+        transaction_id=transaction.transaction_id,
+        reason=RentaIncomeLedgerAggregationIssueReason.TRABAJO_INCOME,
+        detail=(
+            f"irpf_category {transaction.irpf_category!r} is income of another category (rendimientos del trabajo "
+            "or capital inmobiliario), not actividad económica; excluded from activity income"
+        ),
+    )
 
 
 def _income_business_proportion_or_issue(

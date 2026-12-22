@@ -8,9 +8,8 @@ and is compared under that set forever.
 
 The facts V2 adds are the ones that moved a casilla and were invisible: the
 deduction and prorrata declarations, ``usage_ratio_id``, and the recargo. Of
-those, the declarations are where the blindness was reachable, because
-``Transaction`` ties the recargo to the gross and so a surcharge cannot move
-without moving an amount V1 already watched.
+those, a declaration moves without moving any amount V1 already watched, and so
+does a surcharge the movement's amount does not include.
 
 V3 adds the two admission facts the manual edit path can change without moving
 any V2 fact: the bienes de inversion link and the customer's identifying Member
@@ -21,7 +20,6 @@ own answer.
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -38,6 +36,7 @@ from ....domain.iva.schema import EUMemberState, IvaExemptionArticle
 from ....domain.iva.vehicle_use import IvaVehicleUse
 from ....domain.modelos.errors import ModeloValidationError
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence, LedgerFilingSnapshot
+from ....domain.transactions.amount_consistency import amount_inconsistency
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.gross_validation import GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -550,22 +549,27 @@ def test_an_untouched_ledger_does_not_restate_a_v1_snapshot(operation: PinnedAut
     assert verdict.covers_current_fact_set is False
 
 
-def test_a_surcharge_cannot_drift_alone_so_v1_blindness_to_it_was_unreachable(
-    operation: PinnedAuthorityOperation,
-) -> None:
-    """Precision about which half of the gap was real.
+def test_a_surcharge_that_drifts_alone_is_seen_by_v2_and_marks_the_row(operation: PinnedAuthorityOperation) -> None:
+    """The ledger holds a surcharge the amount does not include, so only V1 is blind to it.
 
-    A recargo-only difference does hash identically under V1, but the catalogue
-    will not hold such a pair: base, cuota and surcharge must sum to the gross.
-    Moving the surcharge therefore moves the cuota, which V1 already watched.
+    Carved out of the cuota, the surcharge moves an amount V1 already watched.
+    Added beside an unchanged cuota it moves nothing V1 watches; V2 sees it, and
+    the row carries the mark that keeps it out of a declaration.
     """
     before = _purchase()
     carved = before.model_copy(update={"iva_amount": Decimal("31.60"), "recargo_amount": Decimal("10.40")})
     assert row_fingerprint(before, field_set_version=2) != row_fingerprint(carved, field_set_version=2)
     assert row_fingerprint(before, field_set_version=1) != row_fingerprint(carved, field_set_version=1)
 
-    with pytest.raises(ValueError, match=re.escape(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY)):
-        _catalogue(before.model_copy(update={"recargo_amount": Decimal("10.40")}), authority=operation)
+    added = before.model_copy(update={"recargo_amount": Decimal("10.40")})
+    live = _catalogue(added, authority=operation)
+    assert row_fingerprint(before, field_set_version=1) == row_fingerprint(added, field_set_version=1)
+    assert evaluate_ledger_filing_staleness(_snapshot_of(before, authority=operation), live).is_stale is True
+    found = amount_inconsistency(live.transactions[added.transaction_id], authority=operation)
+    assert found is not None
+    assert (found.field, found.locale_key) == ("taxable_base", GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY)
+    # 200.00 + 42.00 + 10.40 against the 242.00 that moved.
+    assert (found.context["reconstituted"], found.context["expected"]) == (Decimal("252.40"), Decimal("242.00"))
 
 
 def test_a_new_capture_stamps_the_current_version_on_snapshot_and_evidence(operation: PinnedAuthorityOperation) -> None:

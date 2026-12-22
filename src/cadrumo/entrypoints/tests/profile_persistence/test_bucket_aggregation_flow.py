@@ -22,7 +22,6 @@ from ....application.calculations.tests.filing_evidence import general_m303_fili
 from ....application.modelo.action_errors import (
     ModeloAggregationBindingError,
     ModeloAggregationInputConflictError,
-    ModeloLedgerPreflightBlockedError,
 )
 from ....application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -30,10 +29,7 @@ from ....application.modelo.calculation_bucket_actions import (
 from ....application.modelo.work_addressing import law_selected_revision_for_work_target
 from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
-from ....application.operations.error_detail import served_words_language
 from ....core.casilla_id import CasillaId, validated_casilla_id
-from ....core.errors.error_codes import resolve_error_message
-from ....core.i18n.render import tr
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.buckets.event import BucketEventType
@@ -345,68 +341,64 @@ def test_calculate_modelo_revision_from_bucket_aggregation_uses_bucket_transacti
     assert calculation_events[0].payload["source_transaction_count"] == "2"
 
 
-def test_calculate_modelo_revision_from_bucket_aggregation_refuses_when_ledger_preflight_blocks(
-    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+@pytest.mark.parametrize(
+    ("missing", "reason"),
+    [
+        ({"iva_amount": None, "iva_rate": None}, "ledger_movement_incomplete"),
+        ({"taxable_base": None, "iva_amount": None, "iva_rate": None}, "iva_movement_uncategorised"),
+    ],
+)
+def test_m303_leaves_out_and_names_a_purchase_missing_its_iva_facts(
+    secure_objects: SecureObjectRepository,
+    missing: dict[str, None],
+    reason: str,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
+    """The quarter's one complete sale, 200,00 at 21 %, is declared; the purchase reaches no box."""
     seed_ready_profile(bucket_id=_BUCKET_ID, at=_T0)
-    wu_repo, cr_repo, event_repo, tx_repo = _repositories(secure_objects)
+    wu_repo, _cr_repo, event_repo, tx_repo = _repositories(secure_objects)
     work_unit = _seed_303_work_unit(wu_repo, bucket_event_repository=event_repo, operation=operation)
+    sale = _transaction(
+        "complete-sale",
+        direction=TransactionDirection.INCOMING,
+        amount=Decimal("242.00"),
+        taxable_base=Decimal("200.00"),
+        iva_amount=Decimal("42.00"),
+    )
     incomplete = _transaction(
-        "purchase-missing-category",
+        "incomplete-purchase",
         direction=TransactionDirection.OUTGOING,
         amount=Decimal("121.00"),
         taxable_base=Decimal("100.00"),
         iva_amount=Decimal("21.00"),
-    ).model_copy(update={"category_id": None})
-    tx_repo.save(TransactionCatalogue.from_transactions((incomplete,), authority=operation), operation=operation)
+    ).model_copy(update=missing)
+    tx_repo.save(TransactionCatalogue.from_transactions((sale, incomplete), authority=operation), operation=operation)
+    decision = _wallet_decision(period="1T", selected_amount=Decimal("0.00"))
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info, _calculation_ports() as ports:
-        calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
+    with _calculation_ports() as ports:
+        result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,
             ports=ports,
             actor="operator-A",
             filing_instance_evidence=_m303_filing_evidence(work_unit.period, operation=operation),
-            clock=_T1,
-        )
-    assert exc_info.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_movement"
-    rendered = resolve_error_message(exc_info.value)
-    assert "%{" not in rendered
-    # The refusal is worded in the served language; the need is that language's own words.
-    need = tr("application.modelo.errors.ledger_preflight_need.missing_category", locale=served_words_language().value)
-    assert need in rendered, rendered
-
-    assert len(cr_repo.load(operation=operation)) == 0
-
-
-def test_m303_still_blocks_base_only_rows_missing_iva_facts(
-    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
-) -> None:
-    """IVA-owned modelos still require IVA amount/rate facts for equivalent base-only rows."""
-    seed_ready_profile(bucket_id=_BUCKET_ID, at=_T0)
-    wu_repo, cr_repo, event_repo, tx_repo = _repositories(secure_objects)
-    work_unit = _seed_303_work_unit(wu_repo, bucket_event_repository=event_repo, operation=operation)
-    base_only = _transaction(
-        "purchase-base-only",
-        direction=TransactionDirection.OUTGOING,
-        amount=Decimal("121.00"),
-        taxable_base=Decimal("100.00"),
-        iva_amount=Decimal("21.00"),
-    ).model_copy(update={"iva_amount": None, "iva_rate": None})
-    tx_repo.save(TransactionCatalogue.from_transactions((base_only,), authority=operation), operation=operation)
-
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info, _calculation_ports() as ports:
-        calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
-            work_unit.work_unit_id,
-            ports=ports,
-            actor="operator-A",
-            filing_instance_evidence=_m303_filing_evidence(work_unit.period, operation=operation),
+            binding_values={
+                "modelo-303-compensacion-pendiente-anteriores": Decimal("0.00"),
+                "modelo-303-autoconsumo-promotor-base": Decimal("0.00"),
+            },
+            iva_compensation_decision=decision,
             clock=_T1,
         )
 
-    assert exc_info.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_movement"
-    assert exc_info.value.context is not None
-    assert exc_info.value.context["reason"] == "missing_iva_amount"
-    assert len(cr_repo.load(operation=operation)) == 0
+    values = result.revision.casilla_values
+    assert (values["07"], values["09"], values["28"]) == (Decimal("200.00"), Decimal("42.00"), Decimal("0.00"))
+    named = [
+        (item.source_ref, str(item.reason))
+        for item in result.source_diagnostics
+        if item.reason in {"ledger_movement_incomplete", "iva_movement_uncategorised"}
+    ]
+    assert named == [(f"transaction:{incomplete.transaction_id}", reason)]
 
 
 def test_modelo_303_bucket_aggregation_traces_positive_negative_zero_and_compensation_periods(

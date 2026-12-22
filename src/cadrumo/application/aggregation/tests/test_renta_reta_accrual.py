@@ -33,6 +33,7 @@ from ....domain.calculations.registry.temporal import select_revision
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.iva.schema import IvaCategory
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ..named_movement import NamedMovement
 from ..renta_gasto_ledger import (
     RentaGastoLedgerAggregation,
     RentaGastoLedgerAggregationIssueReason,
@@ -209,8 +210,8 @@ def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) 
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
-    """With neither a base nor an IVA situation, a category the registry does not relate is held."""
+def test_an_expense_with_neither_a_base_nor_an_iva_situation_is_left_out_as_uncategorised(year: int) -> None:
+    """With neither a base nor an IVA situation, a category the registry does not relate is left out and named."""
     row = ledger_expense_transaction(
         f"seguro-salud-{year}",
         amount=_CUOTA,
@@ -231,10 +232,7 @@ def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation
 
     assert result.observations == ()
     (issue,) = result.issues
-    assert issue.reason is RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE
-    assert issue.detail_language is not None
-    # Worded from the catalogue: it names the IVA situation as the way out and
-    # carries no field name or command flag.
-    assert "IVA" in issue.detail
-    assert "taxable_base" not in issue.detail
-    assert "--" not in issue.detail
+    assert issue.reason is RentaGastoLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert issue.movement == NamedMovement(
+        on=date(year, 2, 28), description=row.raw.description, amount=-_CUOTA, currency="EUR"
+    )

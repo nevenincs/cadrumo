@@ -212,7 +212,7 @@ def test_the_update_output_names_what_the_edit_did_to_the_euro_figures(
     monkeypatch.setattr(
         ledger_commands,
         "emit_envelope",
-        lambda _ctx, *, command, result, lines: emitted.append((result, lines)),
+        lambda _ctx, *, command, result, lines, notices: emitted.append((result, lines)),
     )
 
     ledger_commands.ledger_update(cast(typer.Context, cast(object, None)), _TRANSACTION_ID[:12], amount="121")
@@ -228,7 +228,7 @@ def test_the_update_output_says_nothing_of_euro_figures_the_edit_left_alone(monk
     monkeypatch.setattr(
         ledger_commands,
         "emit_envelope",
-        lambda _ctx, *, command, result, lines: emitted.append(lines),
+        lambda _ctx, *, command, result, lines, notices: emitted.append(lines),
     )
 
     ledger_commands.ledger_update(cast(typer.Context, cast(object, None)), _TRANSACTION_ID[:12], amount="121")

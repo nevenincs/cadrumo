@@ -21,6 +21,7 @@ from .....application.ledger.persistence_ports import LedgerWriteRefusedBeforeWr
 from .....core.classification.policies import SensitivityClass
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from .....domain.iva.schema import IvaCashAccountingTreatment
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
 from .....domain.transactions.ledger_walk import every_transaction
@@ -79,10 +80,14 @@ def _transaction(provider_id: str, amount: Decimal) -> Transaction:
     )
 
 
-def _gross_breaking(row: Transaction) -> Transaction:
-    """Copy ``row`` with a base and IVA that do not reconstitute its gross, as a copy skips validation."""
+def _rule_breaking(row: Transaction) -> Transaction:
+    """Copy ``row`` under the cash-accounting regime without its operation date, as a copy skips validation."""
     return row.model_copy(
-        update={"taxable_base": Decimal("10.00"), "iva_amount": Decimal("2.10"), "modified_at": _EDITED_AT}
+        update={
+            "cash_accounting_treatment": IvaCashAccountingTreatment("supplier_regime"),
+            "operation_date": None,
+            "modified_at": _EDITED_AT,
+        }
     )
 
 
@@ -100,7 +105,7 @@ def test_the_broken_copy_is_refused_by_the_governed_rules(operation: PinnedAutho
     """The fixture row breaks a row-level governed rule only, so each refusal below is that rule's."""
     good = _transaction("funnel-rule", Decimal("77.00"))
     with pytest.raises(TransactionValidationError):
-        _gross_breaking(good).validate_governed_facts(operation)
+        _rule_breaking(good).validate_governed_facts(operation)
 
 
 def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
@@ -113,7 +118,7 @@ def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path, operation
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.save(
-                TransactionCatalogue.model_validate((_gross_breaking(stored), fresh)),
+                TransactionCatalogue.model_validate((_rule_breaking(stored), fresh)),
                 operation=operation,
             )
 
@@ -121,7 +126,9 @@ def test_save_refuses_a_changed_row_and_stores_nothing(tmp_path: Path, operation
         assert _stored_payload(profile.repository, profile.bucket_id, fresh.transaction_id) is None
         reloaded = every_transaction(TransactionCatalogueRepository(bucket_id=profile.bucket_id), operation=operation)
         assert set(reloaded.transactions) == {stored.transaction_id}
-        assert reloaded.transactions[stored.transaction_id].taxable_base is None
+        assert (
+            reloaded.transactions[stored.transaction_id].cash_accounting_treatment == stored.cash_accounting_treatment
+        )
 
 
 def test_save_leaves_an_unchanged_stored_row_unvalidated(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
@@ -130,7 +137,7 @@ def test_save_leaves_an_unchanged_stored_row_unvalidated(tmp_path: Path, operati
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         original = _transaction("funnel-historical", Decimal("77.00"))
         repo.save(TransactionCatalogue.from_transactions([original], authority=operation), operation=operation)
-        historical = _gross_breaking(original)
+        historical = _rule_breaking(original)
         # Stored as an earlier write left it: the bytes the encoder gives without validation.
         historical_bytes = encode_governed_envelope_payload(
             historical,
@@ -160,7 +167,7 @@ def test_save_leaves_an_unchanged_stored_row_unvalidated(tmp_path: Path, operati
 def test_insert_refuses_and_stores_nothing(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        broken = _gross_breaking(_transaction("funnel-insert", Decimal("77.00")))
+        broken = _rule_breaking(_transaction("funnel-insert", Decimal("77.00")))
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.insert_with_secure_object_writes((broken,), (), operation=operation)
@@ -178,9 +185,7 @@ def test_replace_refuses_and_keeps_the_stored_row(tmp_path: Path, operation: Pin
         current = every_transaction(repo, operation=operation).transactions[stored.transaction_id]
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
-            repo.replace_if_current_with_secure_object_writes(
-                current, _gross_breaking(current), (), operation=operation
-            )
+            repo.replace_if_current_with_secure_object_writes(current, _rule_breaking(current), (), operation=operation)
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
 
@@ -196,7 +201,7 @@ def test_replace_rows_refuses_the_whole_unit(tmp_path: Path, operation: PinnedAu
 
         with pytest.raises(LedgerWriteRefusedBeforeWriteError):
             repo.replace_rows_if_current_with_secure_object_writes(
-                (current,), (_gross_breaking(current), sibling), (), operation=operation
+                (current,), (_rule_breaking(current), sibling), (), operation=operation
             )
 
         assert _stored_payload(profile.repository, profile.bucket_id, stored.transaction_id) == before
@@ -215,7 +220,7 @@ def test_replace_rows_with_one_bad_row_among_several_stores_none_of_them(
         opened = tuple(every_transaction(repo, operation=operation).transactions[key] for key in ids)
         edited = (
             opened[0].model_copy(update={"group_label": "kept apart", "modified_at": _EDITED_AT}),
-            _gross_breaking(opened[1]),
+            _rule_breaking(opened[1]),
             opened[2].model_copy(update={"group_label": "kept apart", "modified_at": _EDITED_AT}),
         )
 
@@ -235,7 +240,7 @@ class _CorrectionBreakingRepository(TransactionCatalogueRepository):
         self, transaction: Transaction, *, operation: PinnedAuthorityOperation, validate: bool
     ) -> bytes:
         if validate:
-            transaction = _gross_breaking(transaction)
+            transaction = _rule_breaking(transaction)
         return super()._serialise_transaction(transaction, operation=operation, validate=validate)
 
 

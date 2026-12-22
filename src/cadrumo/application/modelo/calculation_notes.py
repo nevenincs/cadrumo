@@ -226,6 +226,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "iva_deduction_withheld_without_invoice": _C,
         # Not part of the IVA return until it is categorised; the filing is complete without it.
         "iva_movement_uncategorised": _C,
+        # Not part of the declaration until its facts are complete; the filing is complete without it.
+        "ledger_movement_incomplete": _C,
         # Two sources hold different values for a figure that reaches no exported box.
         "precedence_tier_divergence_advisory": _C,
         # For the filer's information.
@@ -268,6 +270,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
         "iva_movement_uncategorised",
+        "ledger_movement_incomplete",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "missing_transaction_evidence",
@@ -344,6 +347,8 @@ _INCOME_CLASS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     }
 )
 """The words of each suffered-withholding income class a note names, by the token the calculation stores."""
+_MOVEMENT_GAP_LOCALE_ROOT: Final[str] = "application.modelo.calc_diagnostic_words.movement_gap"
+"""The words of what a left-out movement lacks, by the token the calculation stores."""
 _OTHER_INCOME_CLASS_LOCALE_KEY: Final[str] = "application.modelo.calc_diagnostic_words.income_class.other"
 _ELEMENT_PLACEHOLDERS: Final[frozenset[str]] = frozenset({"element", "elements"})
 _PROFILE_GROUP_VALUE: Final[str] = "group"
@@ -387,6 +392,7 @@ _AMOUNT_VALUES: Final[frozenset[str]] = frozenset(
     }
 )
 _INCOME_CLASS_VALUE: Final[str] = "income_class"
+_MOVEMENT_GAP_VALUE: Final[str] = "movement_gap"
 _CROSS_CHECK_VALUE: Final[str] = "cross_check"
 _ACCEPTED_VALUE: Final[str] = "accepted"
 _SOURCES_VALUE: Final[str] = "sources"
@@ -614,6 +620,11 @@ def what_to_do_locale_key(reason: str) -> str:
     return f"{_KEY_ROOT}.{reason}.what_to_do"
 
 
+def movement_gap_locale_key(gap: str) -> str:
+    """Return the locale key of the words for what a left-out movement lacks."""
+    return f"{_MOVEMENT_GAP_LOCALE_ROOT}.{gap}"
+
+
 def fact_locale_key(sentence: CalculationNoteSentence) -> str:
     """The catalogue key of the sentence that states a note's own row, element, interval and amount."""
     return f"{_FACT_KEY_ROOT}.{sentence.value}"
@@ -668,6 +679,8 @@ def _fact_value_text(name: str, value: str, language: OutputLanguage) -> str:
         return tr(_HOUSEHOLD_LEAF_LOCALE_KEYS[value], locale=language.value)
     if name == _INCOME_CLASS_VALUE:
         return tr(_INCOME_CLASS_LOCALE_KEYS.get(value, _OTHER_INCOME_CLASS_LOCALE_KEY), locale=language.value)
+    if name == _MOVEMENT_GAP_VALUE:
+        return tr(movement_gap_locale_key(value), locale=language.value)
     if name in (_PROFILE_GROUP_VALUE, _PROFILE_FIELD_VALUE):
         section, _, field = value.partition(".")
         return tr(profile_field_label_key(section, field), locale=language.value)
@@ -824,6 +837,7 @@ __all__ = [
     "capped_value_proven_zero",
     "durable_binding_source",
     "fact_locale_key",
+    "movement_gap_locale_key",
     "note_attention",
     "note_fact_text",
     "note_record_verdict",

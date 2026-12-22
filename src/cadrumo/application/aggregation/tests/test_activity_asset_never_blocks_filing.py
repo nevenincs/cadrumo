@@ -20,6 +20,7 @@ from ...actividad_asset.history import ActivityAssetHistory
 from ...modelo.calculation_notes import BLOCKING_REASONS, GATE_REFUSED_REASONS
 from ..source_mesh import CalculationSourceResolution
 from .ledger_source_mesh_support import (
+    left_out_movements,
     machine_acquisition_transaction,
     reasons,
     register_asset,
@@ -113,12 +114,10 @@ def test_a_row_the_register_owns_refuses_nothing_whatever_the_ledger_says(
         assert set(reasons(resolution)) & BLOCKING_REASONS == set(), reasons(resolution)
 
 
-def test_an_ordinary_expense_with_no_base_is_still_the_ledgers_to_refuse(operation: PinnedAuthorityOperation) -> None:
-    """What the register does not answer for keeps its refusal, so the fix removes nothing else."""
-    row = machine_acquisition_transaction("asesoria_fiscal", provider_id="no-base-ordinary")
+def test_an_ordinary_expense_with_no_base_is_still_the_ledgers_to_name(operation: PinnedAuthorityOperation) -> None:
+    """What the register does not answer for is left out by the ledger, which names its missing base."""
+    row = _without_base("asesoria_fiscal")
 
-    assert "source_domain_not_ready" in reasons(
-        resolve_m130(
-            ActivityAssetHistory(), "2T", rows=(row.model_copy(update={"taxable_base": None}),), operation=operation
-        )
-    )
+    for resolution in _both_returns(ActivityAssetHistory(), row, operation=operation):
+        assert left_out_movements(resolution) == [(row.transaction_id, "missing_taxable_base")]
+        assert set(reasons(resolution)) & BLOCKING_REASONS == set(), reasons(resolution)

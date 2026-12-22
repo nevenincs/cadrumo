@@ -53,7 +53,6 @@ _FINDINGS_OF_THE_SAME_CAUSE: Final[Mapping[str, frozenset[str]]] = {
         {
             "application.modelo.findings.iva_selected_scope_evidence_failure",
             "application.modelo.findings.iva_import_document_unrecordable",
-            "application.modelo.findings.iva_cuota_disagrees_with_rate",
             "application.modelo.findings.iva_rectification_document_unrecordable",
         }
     ),
@@ -61,6 +60,7 @@ _FINDINGS_OF_THE_SAME_CAUSE: Final[Mapping[str, frozenset[str]]] = {
         {"application.modelo.findings.iva_deduction_withheld_without_invoice"}
     ),
     "iva_movement_uncategorised": frozenset({"application.modelo.findings.iva_movement_uncategorised"}),
+    "ledger_movement_incomplete": frozenset({"application.modelo.findings.ledger_movement_incomplete"}),
     "iva_deduction_withheld_without_document": frozenset(
         {
             "application.modelo.findings.iva_selected_scope_evidence_failure",

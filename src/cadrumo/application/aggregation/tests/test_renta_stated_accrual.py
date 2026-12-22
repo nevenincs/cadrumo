@@ -17,7 +17,7 @@ from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import Transaction
 from ...actividad_asset.history import ActivityAssetHistory
 from ..renta_imputation import ImputationUnresolved, row_accrual_date
-from .ledger_source_mesh_support import m130_box, resolve_m100, resolve_m130
+from .ledger_source_mesh_support import left_out_movements, m130_box, reasons, resolve_m100, resolve_m130
 from .test_renta_imputation_criterion import (
     CASH,
     DEVENGO,
@@ -87,11 +87,12 @@ def test_an_operation_date_is_not_a_stated_accrual(operation: PinnedAuthorityOpe
     resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile, operation=operation)
 
     assert m130_box(resolution) == ZERO
-    assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
 
 
 def test_a_stated_receipt_lands_in_its_accrual_year_and_not_its_bank_year(operation: PinnedAuthorityOperation) -> None:
-    row = _stating(renta_imputation_criterion_receipt(date(LATER, 1, 10)), date(EARLIER, 11, 20))
+    row = _stating(renta_imputation_criterion_receipt(date(LATER, 1, 10), taxable_base=_RECEIPT), date(EARLIER, 11, 20))
     facts = declared((EARLIER, DEVENGO), (LATER, DEVENGO))
 
     first = resolve(operation, facts, rows=(row,), year=EARLIER)

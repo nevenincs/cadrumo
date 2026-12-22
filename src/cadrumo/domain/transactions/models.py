@@ -78,7 +78,6 @@ from .dates import transaction_operation_date
 from .enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .errors import TransactionValidationError
 from .eur_tax_substrate import EurTaxSubstrate
-from .gross_validation import validate_gross_reconstitution
 from .ledger_links import validate_ledger_links
 from .lineage_models import (
     ClassificationHistoryEntry,
@@ -104,7 +103,6 @@ from .model_validation import (
 )
 from .own_accounts import OwnAccountId
 from .raw_transaction import RawTransaction
-from .retencion_facts import retencion_effective_date
 
 __all__ = ["DecisionProvenance", "derive_split_group_id"]
 
@@ -1067,7 +1065,6 @@ class Transaction(BaseModel):
         current._enforce_exemption_article_category_governed(authority=selected)
         current._enforce_art_104_tres_exclusion_is_operator_declared_governed(authority=selected)
         current._enforce_cash_accounting_axis_governed(authority=selected)
-        current._enforce_gross_equals_base_plus_iva_plus_recargo_governed(authority=selected)
         _VALIDATED_ROWS[id(current)] = current
         return current
 
@@ -1181,27 +1178,6 @@ class Transaction(BaseModel):
             raise TransactionValidationError("euro figures are declared only on a foreign-currency row")
         if not self.eur_tax_substrate_history or self.eur_tax_substrate_history[-1] != self.eur_tax_substrate:
             raise TransactionValidationError("the current euro figures must be the last entry of their history")
-        return self
-
-    def _enforce_gross_equals_base_plus_iva_plus_recargo_governed(self, *, authority: GovernedFactSource) -> Self:
-        """Enforce ``gross == taxable_base + iva_amount + recargo_amount`` to the cent."""
-        if self.taxable_base is None or self.iva_amount is None:
-            return self
-        validate_gross_reconstitution(
-            raw_amount=self.raw.amount,
-            taxable_base=self.taxable_base,
-            iva_amount=self.iva_amount,
-            recargo_amount=self.recargo_amount,
-            iva_category=self.iva_category,
-            direction=self.direction,
-            category_id=self.category_id,
-            irpf_category=self.irpf_category,
-            effective_date=retencion_effective_date(
-                value_date=self.raw.value_date,
-                booked_date=self.raw.booked_date,
-            ),
-            authority=authority,
-        )
         return self
 
 

@@ -62,12 +62,14 @@ from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_months import listed_page_from_months
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload_fields
+from .models import LedgerAmountInconsistencyPayload
 from .protocols import InvoiceCitingMovementsReaderProtocol
 from .public_payee_classification import public_payee_classification
 from .read_access import resolve_ledger_read_access
 from .read_ports import LedgerReadPorts, LedgerReadPortsFactory
 from .review_projection import ledger_transaction_review_status
 from .transaction_projection import (
+    LedgerAmountInconsistencyProjection,
     LedgerLinkedInvoiceClassificationProjection,
     LedgerMovementWithholdingProjection,
     LedgerPublicPayeeClassificationProjection,
@@ -179,6 +181,9 @@ def _listed_row_facts(
     income = stored["m210_income_classification"]
     if isinstance(income, BaseModel):
         stored["m210_income_classification"] = income.model_dump(mode="json")
+    mark = stored["amount_inconsistency"]
+    if isinstance(mark, LedgerAmountInconsistencyPayload):
+        stored["amount_inconsistency"] = LedgerAmountInconsistencyProjection.from_payload(mark, language=language)
     stored["link_fields"] = tuple({**served, "value": stored[field]} for field, served in link_fields)
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)

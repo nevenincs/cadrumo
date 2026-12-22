@@ -107,8 +107,6 @@ aggregation:
         keletkezésének dátumaként szolgált, mert a tételen nincs teljesítési dátum.
         Rögzítsd az értékesítés vagy a szolgáltatás teljesítésének dátumát; ez megoldhatja
         a problémát.'
-      linked_movement_contradicts_invoice: Egy számlát kifizető tételek a számlától
-        eltérő adóalapot vagy IVA-összeget tartalmaznak.
       missing_counterparty_establishment_on_export: Az export azért mentes, mert az
         ügylet elhagyja az Uniót, ezért az számít, hol van az ügyfél LETELEPEDVE.
         Rögzítsd az ügyfél országát; a hiányzó vagy ki nem osztott kód semmit sem

@@ -2530,6 +2530,9 @@ application:
         do not say which ledger entry books them.'
       inventory_retired_book_holds_stock: A retired {year} stock book still holds
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
+      ledger_invoice_left_out: 'Invoice {invoice_number} from {counterparty}, of {row_date},
+        {row_amount}, is left out of this declaration: the movement paying it states
+        another base or IVA amount.'
       ledger_movement_left_out: 'The movement of {row_date}, “{row_description}”,
         {row_amount}, is left out of this declaration: {movement_gap}.'
       ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
@@ -2796,6 +2799,8 @@ application:
           years is missing
         cash_accounting_evidence_incoherent: its cash accounting facts do not agree
           with each other
+        contradicts_linked_invoice: its base or IVA amount differs from the invoice
+          it pays
         cuota_on_zero_rated_row: it carries an IVA amount at a zero rate
         domestic_identification_on_intra_community_transaction: it is an intra-Community
           operation and the other party has a Spanish VAT number
@@ -2807,6 +2812,10 @@ application:
           amount: check whether IRPF was withheld'
         inconsistent_iva_amount: 'its IVA amount is not its base at its rate: check
           the IVA amount'
+        inconsistent_iva_amount_eur: 'its euro IVA amount does not match its IVA amount:
+          check the euro figures'
+        inconsistent_recargo_amount_eur: 'it states a euro recargo de equivalencia
+          but carries no recargo: check the euro figures'
         inconsistent_taxable_base: 'its base, IVA amount and total do not agree: check
           the taxable base'
         missing_category: its spending category is missing

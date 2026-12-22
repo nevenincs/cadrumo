@@ -19,6 +19,7 @@ from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.i18n.translatable import Translatable as tr
+from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.profile import CategoryProfile
 from ....domain.categories.proportionality import (
@@ -115,6 +116,7 @@ def test_mixed_business_percentage_scales_transaction_only_expenses() -> None:
     mixed = ledger_expense_transaction(
         "row-mixed",
         amount=Decimal("200.00"),
+        taxable_base=Decimal("200.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.25"),
@@ -141,17 +143,20 @@ def test_archived_and_stashed_transactions_do_not_feed_renta_expense_aggregation
     active = ledger_expense_transaction(
         "row-active",
         amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     archived = ledger_expense_transaction(
         "row-archived",
         amount=Decimal("500.00"),
+        taxable_base=Decimal("500.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         lifecycle_state=TransactionLifecycleState.ARCHIVED,
     )
     stashed = ledger_expense_transaction(
         "row-stashed",
         amount=Decimal("700.00"),
+        taxable_base=Decimal("700.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         lifecycle_state=TransactionLifecycleState.STASHED,
     )
@@ -252,6 +257,7 @@ def test_a_shared_use_line_or_vehicle_deducts_nothing_and_says_why(category_id: 
     """
     shared = ledger_expense_transaction(
         "shared-use",
+        taxable_base=Decimal("121.00"),
         category=SpendingCategory.from_registry(category_id),
         business_classification=BusinessClassification.MIXED,
         business_pct=Decimal("0.50"),
@@ -306,6 +312,7 @@ def test_an_annual_cap_holds_across_the_rows_of_the_year() -> None:
         ledger_expense_transaction(
             f"premium-{month}",
             amount=Decimal("300.00"),
+            taxable_base=Decimal("300.00"),
             category=SpendingCategory.from_registry("seguros_salud_autonomo"),
             booked_date=date(2025, month, 1),
             value_date=date(2025, month, 1),
@@ -326,6 +333,37 @@ def test_an_annual_cap_holds_across_the_rows_of_the_year() -> None:
     assert result.issues == ()
     by_date = sorted(result.observations, key=lambda observation: observation.filing_date)
     assert [observation.deductible_amount for observation in by_date] == [Decimal("300.00"), Decimal("200.00")]
+
+
+def test_an_unconverted_purchase_of_another_year_is_outside_the_period_not_missing_its_euros(
+    operation: GovernedFactSource,
+) -> None:
+    """A row read only because an invoice names it is not this year's to name for its currency."""
+    row = ledger_expense_transaction("row-dollars")
+    dollars = row.model_copy(update={"raw": row.raw.model_copy(update={"currency": "USD"})})
+    booked = row.raw.booked_date
+    earlier = Period.from_year_and_code(booked.year - 1, "0A")
+
+    with bundled_indexed_authority().operation() as operation:
+        reasons = {
+            period: [
+                issue.reason
+                for issue in aggregate_renta_ledger_expenses(
+                    TransactionCatalogue.from_transactions((dollars,), authority=operation),
+                    InvoiceCatalogue(),
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                    period=period,
+                    profile_year=booked.year,
+                    operation=operation,
+                ).issues
+            ]
+            for period in (earlier, Period.from_year_and_code(booked.year, "0A"))
+        }
+
+    assert list(reasons.values()) == [
+        [RentaLedgerAggregationIssueReason.OUTSIDE_PERIOD],
+        [RentaLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY],
+    ]
 
 
 def test_linked_invoice_issue_date_controls_period_filtering(operation: GovernedFactSource) -> None:
@@ -443,6 +481,7 @@ def test_transaction_only_renta_expense_buckets_on_value_date_caja_basis() -> No
     caja_in_year = ledger_expense_transaction(
         "row-caja-in-year",
         amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         booked_date=date(2024, 12, 31),
         value_date=date(2025, 1, 2),
@@ -452,6 +491,7 @@ def test_transaction_only_renta_expense_buckets_on_value_date_caja_basis() -> No
     caja_out_of_year = ledger_expense_transaction(
         "row-caja-out-of-year",
         amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
         booked_date=date(2025, 1, 2),
         value_date=date(2024, 12, 31),
@@ -568,7 +608,10 @@ def test_non_regional_category_profile_preserves_result_across_region(operation:
     observations whether the residence comunidad is declared or not.
     """
     row = ledger_expense_transaction(
-        "row-region-inert", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
+        "row-region-inert",
+        amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
+        category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     catalogue = TransactionCatalogue.from_transactions((row,), authority=operation)
 
@@ -604,7 +647,10 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
     versus the full-deductible state profile, proving selection by CCAA.
     """
     row = ledger_expense_transaction(
-        "row-region-hit", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
+        "row-region-hit",
+        amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
+        category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     overrides = {
         ccaa_member("CANARIAS", authority=authority_operation): {
@@ -636,7 +682,10 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
 def test_region_override_undeclared_residence_fails_closed(authority_operation: PinnedAuthorityOperation) -> None:
     """A category carrying an override with no declared residence fails closed."""
     row = ledger_expense_transaction(
-        "row-region-undeclared", amount=Decimal("100.00"), category=SpendingCategory.from_registry("gastos_bancarios")
+        "row-region-undeclared",
+        amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
+        category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     overrides = {
         ccaa_member("CANARIAS", authority=authority_operation): {

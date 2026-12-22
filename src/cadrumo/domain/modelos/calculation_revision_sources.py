@@ -215,6 +215,10 @@ class CalculationNoteSentence(StrEnum):
     LEDGER_ROWS_UNPLACED = "ledger_rows_unplaced"
     LEDGER_ROWS_UNPLACED_NAMED = "ledger_rows_unplaced_named"
     """Movements no ejercicio takes hold the box, and the note names one of them by date, description and amount."""
+    LEDGER_MOVEMENT_LEFT_OUT = "ledger_movement_left_out"
+    """One movement left out because it is incomplete, by its date, description and amount and what it lacks."""
+    LEDGER_INVOICE_LEFT_OUT = "ledger_invoice_left_out"
+    """One invoice left out beside the movement that contradicts it, by its number, counterparty, date and total."""
     COLLECTION_EXCHANGE_DIFFERENCE = "collection_exchange_difference"
     """Collecting a foreign-currency invoice at another rate than its devengo gained or lost EUR."""
     RECEIVED_INVOICES_UNCLASSIFIED = "received_invoices_unclassified"
@@ -512,6 +516,9 @@ class CalculationSourceIssue(BaseModel):
     ``iva_movement_uncategorised`` is an in-period business movement that
     states no IVA category or figure, so it is not part of the return and
     reaches no box; it warns and names the movement rather than withholds.
+    ``ledger_movement_incomplete`` is a movement any ledger leaves out because
+    it lacks a fact the declaration reads or its own amounts disagree; its
+    ``fact`` names it and what it lacks, and it warns rather than withholds.
     ``iva_deduction_withheld_without_document`` is the same for a row whose
     deduction rests on another document (LIVA art. 97.Uno.3.º and 5.º, art.
     97.Dos): the import's liquidation document, the REAGP receipt or the
@@ -616,6 +623,7 @@ class CalculationSourceIssue(BaseModel):
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
         "iva_movement_uncategorised",
+        "ledger_movement_incomplete",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",

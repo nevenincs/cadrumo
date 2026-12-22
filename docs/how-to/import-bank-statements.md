@@ -127,8 +127,9 @@ accounts.
 
 `ledger add` accepts the same tax fields you set during classification, so you
 record a complete transaction in one step. `--amount` is the gross total
-(taxable base plus VAT), and the tool refuses the row if the base plus VAT does
-not match the gross to the cent:
+(taxable base plus VAT). If the base plus VAT does not match the gross to the
+cent, the row is saved and marked as inconsistent, and tax forms leave it out
+until the figures agree:
 
 ```{cli-sequence} import-add-tax-details
 :verify: Confirm the tax fields were recorded on the manual transaction.

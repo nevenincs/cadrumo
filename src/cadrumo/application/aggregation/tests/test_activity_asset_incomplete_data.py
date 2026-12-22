@@ -203,9 +203,13 @@ def test_the_foral_refusal_holds_for_the_period_truly_in_foral_territory(operati
         UserProfileFact(path="tax_residence.ccaa", value="navarra", valid_from=date(2025, 7, 1)),
     )
 
-    expected = [PRIOR_YEAR_ROW_NOTE, "activity_asset_foral_territory"]
-    assert reasons(resolve_m100(history, rows=(row,), profile=profile, operation=operation)) == expected
-    assert reasons(resolve_m130(history, "3T", rows=(row,), profile=profile, operation=operation)) == expected
+    # The annual return reads only its year's rows; the quarter reports the prior-year purchase from the dated index.
+    refusal = "activity_asset_foral_territory"
+    assert reasons(resolve_m100(history, rows=(row,), profile=profile, operation=operation)) == [refusal]
+    assert reasons(resolve_m130(history, "3T", rows=(row,), profile=profile, operation=operation)) == [
+        PRIOR_YEAR_ROW_NOTE,
+        refusal,
+    ]
     # 12,000 x 10% x 90 / 365 = 295.89, in the quarter still in common territory.
     assert m130_box(resolve_m130(history, "1T", rows=(row,), profile=profile, operation=operation)) == Decimal("295.89")
 

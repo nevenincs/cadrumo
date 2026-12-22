@@ -1,8 +1,8 @@
 """The real Modelo 100 estimate refuses a calculated quarter that cannot give its final result, and serves its step.
 
-A first-quarter Modelo 130 whose expenses the records cannot place is calculated and stored without box 02,
+A first-quarter Modelo 130 whose expenses the records cannot work out is calculated and stored without box 02,
 and so without its final result, box 19: the estimate has nothing to read from it. While several quarters
-lack a box, the refusal names the earliest; once the expense's accrual date is stated and the quarter is
+lack a box, the refusal names the earliest; once the expense's exchange rate is stated and the quarter is
 calculated again, the estimate runs and carries the quarter's own box 19. Each case runs the production
 calculation or seeding and the production projection service over an isolated encrypted profile, and the
 refusal is published through the same error-detail builder the supervisor uses for a stopped operation.
@@ -11,13 +11,12 @@ refusal is published through the same error-detail builder the supervisor uses f
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
 
-from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
-from cadrumo.application.ledger.models import ManualLedgerTransactionPatch
 from cadrumo.application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
@@ -36,15 +35,14 @@ from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
-from cadrumo.domain.transactions.ledger_walk import every_transaction
+from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
-from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 
 from .m130_unplaced_expense_support import (
     SALE_BASE,
     UNPLACED_EXPENSES_CASILLA,
-    UNPLACED_PAYMENT,
+    UNPRICED_INVOICE,
     accrual_criterion,
     keep_unplaced_expense_quarter,
 )
@@ -101,19 +99,19 @@ def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
     )
 
 
-def _state_the_expense_accrual(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
-    """State the accrual date of the quarter's undocumented payment, the day it was paid, through the ledger edit."""
-    catalogue = every_transaction(work.ports.transaction_repository, operation=operation)
-    (expense,) = (row for row in catalogue.transactions.values() if row.raw.description == UNPLACED_PAYMENT)
-    bucket_id = work.work_unit.bucket_id
-    update_manual_transaction_fields(
-        bucket_id=bucket_id,
-        transaction_id=expense.transaction_id,
-        patch=ManualLedgerTransactionPatch(accrual_date=expense.raw.booked_date),
-        actor="operator",
-        source_command="aeat app ledger update",
-        ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=work.operation),
-    )
+def _state_the_exchange_rate(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
+    """Record the exchange rate the quarter's purchase in dollars was missing."""
+    repository = work.ports.invoice_repository
+    catalogue = repository.load(operation=operation)
+    priced = {
+        invoice.invoice_id: invoice.model_copy(
+            update={"fx_rate": Decimal("0.90"), "fx_rate_date": invoice.issued_at, "fx_rate_source": "ecb_reference"}
+        )
+        if invoice.invoice_number == UNPRICED_INVOICE
+        else invoice
+        for invoice in catalogue.values()
+    }
+    repository.save(InvoiceCatalogue.model_validate({"invoices": priced}), operation=operation)
 
 
 def _answer_earlier_quarters(work: SeededOperatorWork) -> None:
@@ -239,7 +237,7 @@ def test_stating_the_open_expense_lets_the_estimate_run(tmp_path: Path) -> None:
         with pytest.raises(ModeloProjectQuarterIncompleteError):
             _estimate(quarter)
 
-        _state_the_expense_accrual(quarter, operation=pinned_operation_for_tests())
+        _state_the_exchange_rate(quarter, operation=pinned_operation_for_tests())
         head = quarter.recalculate()
 
         result = _estimate(quarter)

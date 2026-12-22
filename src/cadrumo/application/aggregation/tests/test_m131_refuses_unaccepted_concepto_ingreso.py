@@ -54,6 +54,7 @@ def _receipt(provider_id: str, *, tipo_actividad: TipoActividad, concepto_ingres
             "classified_by": "manual",
             "tipo_actividad": tipo_actividad,
             "concepto_ingreso": ConceptoIngreso.from_registry(concepto_ingreso),
+            "taxable_base": Decimal("1000.00"),
         },
     )
 

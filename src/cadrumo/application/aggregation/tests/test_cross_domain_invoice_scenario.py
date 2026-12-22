@@ -23,10 +23,9 @@ nothing. If a projection disagrees with the numbers below, the projection is
 what is wrong.
 
 The second scenario is the same invoice with its substrate unrecorded, which is
-the common state of a clean bank import. It is not a smaller version of the
-first: one missing field moves the income figure the WRONG WAY by 60 and
-destroys a 150 credit, leaving the taxpayer about 210 worse off on a single
-invoice. What the gates below pin is that neither half happens silently.
+the common state of a clean bank import. Its 1060 of cash is neither the income
+nor the total, so the movement enters neither domain until it is recorded. What
+the gates below pin is that both leave it out and both name it.
 """
 
 from __future__ import annotations
@@ -54,7 +53,9 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.retencion_facts import load_retencion_actividades_rates
 from ..iva_ledger import IvaLedgerAggregationIssueReason
 from ..iva_ledger_apportionment import resolve_iva_ledger_binding_values
+from ..named_movement import NamedMovement
 from ..renta_income_ledger import aggregate_renta_income_ledger
+from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from .iva_authority_support import aggregate_iva_ledger_observations
 from .renta_income_aggregation_support import (
     M130_INGRESOS_CASILLA,
@@ -270,23 +271,12 @@ def test_a_grounded_invoice_reconciles_across_income_retenciones_and_iva() -> No
 # --------------------------------------------------------------------------- #
 
 
-def test_an_ungrounded_invoice_is_never_silently_dropped_nor_silently_folded() -> None:
-    """The substrate-less twin, and the two different ways each domain answers.
+def test_an_unrecorded_invoice_is_left_out_of_both_domains_and_named_in_each() -> None:
+    """The substrate-less twin: neither domain counts it and neither drops it silently.
 
-    The operator instruction this pins is that a correctly-FAILING condition
-    matters as much as a correct filing. The two domains answer differently and
-    both answers are deliberate:
-
-    * IVA EXCLUDES the row and says so. An untagged line has no cuota to
-      declare, and inventing one would fabricate a liability.
-    * Income KEEPS the row and flags it. Dropping it would under-declare by the
-      whole 1060 rather than mis-measure it by 60, which is strictly worse, so
-      the fallback is deliberate and the grounding marker is what makes it
-      visible.
-
-    Neither is silent, and that is the invariant. What is asserted here is not
-    that the figures are right, since they are knowingly wrong, but that the
-    wrongness is announced.
+    A movement that states neither a base nor its IVA is uncategorised. Nothing
+    in it says what the cuota or the income is, so it enters no declaration, and
+    each domain names it by its date, description and amount.
     """
     transaction = _invoice_transaction(with_substrate=False)
     catalogue = _catalogue(transaction)
@@ -303,32 +293,27 @@ def test_an_ungrounded_invoice_is_never_silently_dropped_nor_silently_folded() -
     )
     iva = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
 
-    # IVA: excluded, with a reason naming the missing fact.
+    movement = NamedMovement(on=_VALUE_DATE, description=transaction.raw.description, amount=_CASH, currency="EUR")
     assert iva.observations == ()
-    assert IvaLedgerAggregationIssueReason.MISSING_TAXABLE_BASE in {issue.reason for issue in iva.issues}
+    assert [(issue.reason, issue.movement) for issue in iva.issues] == [
+        (IvaLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT, movement)
+    ]
+    assert income.observations == ()
+    assert [(issue.reason, issue.movement) for issue in income.issues] == [
+        (RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT, movement)
+    ]
 
-    # Income: kept, and marked as resting on cash rather than substrate.
-    assert len(income.observations) == 1
-    observation = income.observations[0]
-    assert observation.grounding is LedgerIncomeGrounding.CASH_FALLBACK
-    assert observation.taxable_base_amount is None
 
+def test_the_unrecorded_invoice_never_moves_the_recorded_one_beside_it() -> None:
+    """The recorded invoice's 1000 is the whole income figure, with its 150 of retencion intact.
 
-def test_the_ungrounded_invoice_costs_the_taxpayer_in_both_directions_at_once() -> None:
-    """One missing field moves two figures against the taxpayer simultaneously.
-
-    This is the measured harm the campaign exists to make visible, pinned as a
-    regression so a later change cannot quietly alter its size. Income is
-    OVER-declared, because the credited cash (1060) exceeds the base (1000):
-    the IVA repercutido inflates it by more than the retencion deflates it. And
-    the 150 credit is lost entirely, because the withholding inference needs the
-    substrate that is missing.
-
-    Both are asserted against the correct figures rather than as bare constants,
-    so the test states WHY each number is wrong rather than merely that it is.
+    Counting the other receipt at its cash would add 1060 that is neither a base
+    nor net of its cuota, so it adds nothing until its invoice is recorded.
     """
+    recorded = _invoice_transaction(with_substrate=True)
+    unrecorded = _invoice_transaction(with_substrate=False, provider_id="tx-unrecorded")
     income = aggregate_renta_income_ledger(
-        _catalogue(_invoice_transaction(with_substrate=False)),
+        TransactionCatalogue.model_validate({row.transaction_id: row for row in (recorded, unrecorded)}),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,
@@ -337,19 +322,12 @@ def test_the_ungrounded_invoice_costs_the_taxpayer_in_both_directions_at_once() 
         employment_category_matcher=m130_employment_category_matcher,
         authority=_pinned_operation(),
     )
-    observation = income.observations[0]
 
-    # Over-declared income: the row contributes cash, which is above the base.
-    assert observation.gross_amount == _CASH
-    assert observation.gross_amount > _BASE
-    assert observation.gross_amount - _BASE == Decimal("60.00")
-
-    # Lost credit: the retencion cannot be inferred without the substrate.
-    assert observation.withheld_amount == Decimal("0")
-    assert observation.withheld_amount != _RETENCION
-
-    # The combined swing against the taxpayer on a single invoice.
-    assert (observation.gross_amount - _BASE) + _RETENCION == Decimal("210.00")
+    (observation,) = income.observations
+    assert observation.transaction_id == recorded.transaction_id
+    assert observation.withheld_amount == _RETENCION
+    assert income.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA] == _BASE
+    assert [issue.transaction_id for issue in income.issues] == [unrecorded.transaction_id]
 
 
 # --------------------------------------------------------------------------- #

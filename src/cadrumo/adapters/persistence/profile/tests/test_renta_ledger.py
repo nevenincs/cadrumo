@@ -269,6 +269,7 @@ def test_renta_filing_aggregation_resolves_registry_bound_inputs(
     transaction = ledger_expense_transaction(
         "row-cli-renta",
         amount=Decimal("121.00"),
+        taxable_base=Decimal("121.00"),
         category=SpendingCategory.from_registry("asesoria_fiscal"),
     )
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
@@ -296,16 +297,19 @@ def test_renta_filing_aggregation_routes_office_software_and_marketing_to_m100_e
         ledger_expense_transaction(
             "row-office",
             amount=Decimal("240.00"),
+            taxable_base=Decimal("240.00"),
             category=SpendingCategory.from_registry("material_oficina"),
         ),
         ledger_expense_transaction(
             "row-software",
             amount=Decimal("360.00"),
+            taxable_base=Decimal("360.00"),
             category=SpendingCategory.from_registry("software_suscripcion"),
         ),
         ledger_expense_transaction(
             "row-marketing",
             amount=Decimal("180.00"),
+            taxable_base=Decimal("180.00"),
             category=SpendingCategory.from_registry("publicidad_marketing"),
         ),
     )
@@ -330,6 +334,7 @@ def test_renta_filing_aggregation_loads_usage_ratios_for_dwelling_lease_expenses
     lease = ledger_expense_transaction(
         "row-lease",
         amount=Decimal("121.00"),
+        taxable_base=Decimal("121.00"),
         category=SpendingCategory.from_registry("arrendamiento_vivienda_afecto"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(
@@ -678,8 +683,12 @@ def test_repository_backed_aggregation_reads_only_the_window_and_the_invoice_lin
     an invoice places in the window is still read (see the invoice-issue-date
     test above).
     """
-    in_year = ledger_expense_transaction("row-in-2025", booked_date=date(2025, 4, 5), value_date=date(2025, 4, 5))
-    out_of_year = ledger_expense_transaction("row-in-2023", booked_date=date(2023, 6, 10), value_date=date(2023, 6, 10))
+    in_year = ledger_expense_transaction(
+        "row-in-2025", booked_date=date(2025, 4, 5), value_date=date(2025, 4, 5), taxable_base=Decimal("100.00")
+    )
+    out_of_year = ledger_expense_transaction(
+        "row-in-2023", booked_date=date(2023, 6, 10), value_date=date(2023, 6, 10), taxable_base=Decimal("100.00")
+    )
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(
         TransactionCatalogue.from_transactions((in_year, out_of_year), authority=authority_operation),
@@ -832,6 +841,7 @@ def test_repository_wrapper_threads_profile_residence_into_region_override_selec
     row = ledger_expense_transaction(
         "row-region-wrapper-hit",
         amount=Decimal("100.00"),
+        taxable_base=Decimal("100.00"),
         category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(

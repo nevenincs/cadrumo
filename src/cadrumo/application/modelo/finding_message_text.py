@@ -197,6 +197,7 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "source_issue_count": FindingFactKind.COUNT,
         "source_modelo_count": FindingFactKind.COUNT,
         "source_ref_count": FindingFactKind.COUNT,
+        "transaction_count": FindingFactKind.COUNT,
         "summary_perceptors": FindingFactKind.COUNT,
         "unidentified_source_count": FindingFactKind.COUNT,
         # Official codes printed on AEAT's forms.
@@ -251,7 +252,6 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "target_cells": FindingFactKind.TECHNICAL,
         "transaction_id": FindingFactKind.TECHNICAL,
         "transaction_ids": FindingFactKind.TECHNICAL,
-        "transaction_count": FindingFactKind.TECHNICAL,
         "required_evidence_authority": FindingFactKind.TECHNICAL,
         "unattested_periods": FindingFactKind.TECHNICAL,
     }

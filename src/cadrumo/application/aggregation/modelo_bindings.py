@@ -106,6 +106,7 @@ from .modelo_bindings_support import (
     empty_source_resolution,
     revision_has_binding_source,
 )
+from .movements_left_out import LEFT_OUT_UNPLACED_CAUSES, issues_not_left_out, left_out_movement_diagnostics
 from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
@@ -178,7 +179,10 @@ def _unresolved_rows(
     """
     found: dict[tuple[str, bool], RentaIncomeLedgerAggregationIssue] = {}
     for issue in issues:
-        if issue.reason is RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED:
+        if (
+            issue.reason is RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
+            and issue.unplaced_by not in LEFT_OUT_UNPLACED_CAUSES
+        ):
             hinges = issue.unplaced_by is ImputationUnresolved.CRITERION_UNSETTLED
             found[issue.transaction_id, hinges] = issue
     return tuple(found.values())
@@ -714,11 +718,17 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 resolver_id=self.resolver_id,
             )
             + source_issue_diagnostics(
-                aggregation.issues,
+                issues_not_left_out(aggregation.issues),
                 source_kind="ledger_renta_income_aggregation",
                 resolver_id=self.resolver_id,
                 suppressed_reasons=frozenset({RentaIncomeLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED})
                 | applicability.not_activity_row_reasons,
+            )
+            + left_out_movement_diagnostics(
+                aggregation.issues,
+                source_kind="ledger_renta_income_aggregation",
+                resolver_id=self.resolver_id,
+                suppressed_reasons=applicability.not_activity_row_reasons,
             )
             + accrued_withholding_unpaid_diagnostics(aggregation.accrued_unpaid, resolver_id=self.resolver_id)
             + exchange_difference_diagnostics(aggregation.exchange_differences, resolver_id=self.resolver_id)
@@ -1401,6 +1411,11 @@ class LedgerIrnrIncomeAggregationSourceResolver:
                 resolver_id=self.resolver_id,
             )
             + source_issue_diagnostics(
+                issues_not_left_out(aggregation.issues),
+                source_kind="ledger_irnr_income_aggregation",
+                resolver_id=self.resolver_id,
+            )
+            + left_out_movement_diagnostics(
                 aggregation.issues,
                 source_kind="ledger_irnr_income_aggregation",
                 resolver_id=self.resolver_id,

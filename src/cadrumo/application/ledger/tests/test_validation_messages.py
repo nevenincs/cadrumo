@@ -83,7 +83,7 @@ def test_an_error_with_no_usable_detail_reports_the_fallback() -> None:
     )
 
 
-_WITHHOLDING_KEY = "errors.error.ledger_gross_above_cash_needs_withholding_category"
+_RULE_KEY = "errors.transaction.eur_figures.stated_cuota_contradicted"
 
 
 def _refused_at_the_write(cause: Exception) -> LedgerWriteRefusedBeforeWriteError:
@@ -95,17 +95,13 @@ def _refused_at_the_write(cause: Exception) -> LedgerWriteRefusedBeforeWriteErro
 
 
 def test_a_write_boundary_refusal_speaks_as_the_registered_rule_it_wraps() -> None:
-    rule = TransactionValidationError(translated_message=_WITHHOLDING_KEY, context={"amount": "4240.00"})
+    rule = TransactionValidationError(translated_message=_RULE_KEY, context={"amount": "4240.00"})
     refused = _refused_at_the_write(rule)
 
     assert registered_refusal_causes(refused) == (rule,)
-    assert ledger_refusal_messages(refused, limit=4, fallback="unused", locale="en") == (
-        tr(_WITHHOLDING_KEY, locale="en"),
-    )
+    assert ledger_refusal_messages(refused, limit=4, fallback="unused", locale="en") == (tr(_RULE_KEY, locale="en"),)
     diagnostic = ledger_refusal_diagnostic(refused)
-    assert diagnostic == (
-        f"type=TransactionValidationError causes={get_registered_error_code(rule).code}:{_WITHHOLDING_KEY}"
-    )
+    assert diagnostic == (f"type=TransactionValidationError causes={get_registered_error_code(rule).code}:{_RULE_KEY}")
     assert "4240" not in diagnostic
 
 

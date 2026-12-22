@@ -494,7 +494,6 @@ export type LedgerStagedBlocker = {
     | "transfer_with_tax"
     | "draft_incomplete"
     | "amount_signed"
-    | "needs_withholding_category"
     | "derive_and_figures"
     | "derive_category_differs"
     | "derive_needs_business";

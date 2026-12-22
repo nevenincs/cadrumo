@@ -95,10 +95,13 @@ class RentaDeductibilityRefusal(StrEnum):
             exclusively for the activity, and the row states shared use.
         MISSING_OWNERSHIP_SHARE: The category deducts the owned part of the
             dwelling, and no source states the ownership share.
+        MISSING_USAGE_RATIO: The category deducts the affected part of an
+            element, and no source states that part.
     """
 
     EXCLUSIVE_USE_REQUIRED = "exclusive_use_required"
     MISSING_OWNERSHIP_SHARE = "missing_ownership_share"
+    MISSING_USAGE_RATIO = "missing_usage_ratio"
 
 
 class RentaInvoiceEvidenceStatus(StrEnum):
@@ -794,7 +797,7 @@ def _evaluate_usage_ratio_rule(
 ) -> _RentaDeductibilityDecision:
     ratio = context.usage_ratios.get(fact.category)
     if ratio is None:
-        return _refused("missing usage ratio")
+        return _refused("missing usage ratio", RentaDeductibilityRefusal.MISSING_USAGE_RATIO)
     if rule.requires_ownership_share:
         # Manual práctico Renta: the expenses of a partly affected dwelling are
         # deductible in proportion to the affected part AND to the taxpayer's

@@ -15,7 +15,6 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
-from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema import ModeloRevision
@@ -71,6 +70,7 @@ from .ledger_source_mesh_support import (
     free_election,
     ledger_source_mesh_invoice,
     ledger_source_mesh_revision,
+    left_out_movements,
     m100_revision,
     m130_binding_id,
     m130_box,
@@ -325,7 +325,7 @@ def test_renta_source_mesh_declares_only_the_claim_for_a_register_owned_acquisit
 
 
 @pytest.mark.parametrize("period", ["1T", "2T"])
-def test_renta_gasto_keeps_only_in_window_held_back_identity_as_durable_evidence(
+def test_renta_gasto_names_a_movement_left_out_only_in_its_own_window(
     period: str, operation: PinnedAuthorityOperation
 ) -> None:
     transaction = renta_transaction("missing-base-gasto", purchase_invoice_evidence_id=None)
@@ -349,13 +349,10 @@ def test_renta_gasto_keeps_only_in_window_held_back_identity_as_durable_evidence
                 operation=operation,
             )
         )
-    held_back = [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "source_domain_not_ready"]
-    if period == "1T":
-        assert held_back == []
-    else:
-        assert len(held_back) == 1
-        assert held_back[0].source_ref == f"transaction:{transaction.transaction_id}"
-        assert held_back[0].binding_source is BindingSourceKind.LEDGER_RENTA_GASTOS_PAGO_FRACCIONADO_AGGREGATION
+    left_out = [] if period == "1T" else [(transaction.transaction_id, "uncategorised_movement")]
+    assert left_out_movements(resolution) == left_out
+    assert m130_box(resolution) == Decimal("0")
+    assert "source_domain_not_ready" not in reasons(resolution)
 
 
 def _resolve_m130_gastos(

@@ -1109,8 +1109,8 @@
 "errors.transaction.eur_figures.derived_without_rate": "Derived euro figures must name the exchange rate they were worked out at, its date and its source.",
 "errors.transaction.eur_figures.more_than_cents": "Euro figures take at most two decimals.",
 "errors.transaction.eur_figures.pair_incomplete": "The euro base and the euro cuota go together: state both, or neither.",
-"errors.transaction.eur_figures.stated_cuota_contradicted": "The euro cuota you stated does not match this movement's cuota: one is zero and the other is not. State the euro base and cuota again in the same edit.",
-"errors.transaction.eur_figures.stated_recargo_contradicted": "You stated a euro recargo de equivalencia, but this movement no longer carries a recargo. State the euro base and cuota again in the same edit.",
+"errors.transaction.eur_figures.stated_cuota_contradicted": "The euro cuota you stated does not match this movement's cuota: one is zero and the other is not. Correct the euro base and cuota.",
+"errors.transaction.eur_figures.stated_recargo_contradicted": "You stated a euro recargo de equivalencia, but this movement carries no recargo. Correct the euro figures.",
 "errors.transaction.eur_figures.stated_with_rate": "Euro figures you state carry no exchange rate.",
 "errors.transaction.eur_figures_derivation.native_figures_missing": "This movement has no tax base or IVA rate of its own yet, so there is nothing to convert. Classify it with its base and rate first.",
 "errors.transaction.eur_figures_derivation.not_foreign_currency": "This movement is already in euros, so there are no euro figures to work out.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f7eb9bf81dc6421e5e85ac717f5c2520466f7f67174072d06bd579450bbcb188"
+"source_sha256": "14d5bad2852d9bfc6984e483fcb4973a5e243ca1cbd4137dc5767632e502169e"
 }

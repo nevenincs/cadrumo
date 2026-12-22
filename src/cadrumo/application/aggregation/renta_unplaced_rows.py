@@ -7,6 +7,7 @@ from typing import Protocol
 
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import normalise_supported_language, output_language, tr
+from .movements_left_out import LEFT_OUT_UNPLACED_CAUSES
 from .renta_imputation import ImputationUnresolved
 from .source_mesh import CalculationSourceDiagnostic
 
@@ -30,12 +31,15 @@ def unplaced_rows[IssueT: UnplacedRowIssue](issues: Iterable[IssueT]) -> tuple[I
 
     Only an unplaced row carries ``unplaced_by``. A movement unplaced only because
     the criterion of a year it touches is unsettled is not among them: the box's note names the
-    profile fact that places every such movement at once.
+    profile fact that places every such movement at once. Nor is one that lacks its own accrual
+    fact: it is left out as incomplete, and holds no box.
     """
     return tuple(
         issue
         for issue in issues
-        if issue.unplaced_by is not None and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNSETTLED
+        if issue.unplaced_by is not None
+        and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNSETTLED
+        and issue.unplaced_by not in LEFT_OUT_UNPLACED_CAUSES
     )
 
 

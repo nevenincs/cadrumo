@@ -64,10 +64,12 @@ from ...domain.iva.schema import (
     is_iva_cash_accounting_none,
     spanish_eu_member_state,
 )
+from ...domain.transactions.amount_consistency import amount_inconsistency, percent_figure
 from ...domain.transactions.cash_accounting_validation import validate_cash_accounting_axis
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.irpf_categories import has_employment_irpf_category
 from ...domain.transactions.models import Transaction
 from .currency_predicates import (
     effective_eur_iva_amount,
@@ -77,7 +79,6 @@ from .currency_predicates import (
     lacks_eur_tax_substrate,
 )
 from .invoice_kind import invoice_kind_for_direction
-from .iva_cuota_disagreement import cuota_disagreement, eur_figure, percent_figure
 from .iva_ledger import (
     IvaLedgerAggregationIssue,
     IvaLedgerAggregationIssueReason,
@@ -1226,26 +1227,23 @@ def iva_transaction_gate_issue(
     return admission.classification.withheld_deduction
 
 
-def _cuota_disagrees_with_rate_issue(transaction: Transaction) -> IvaLedgerAggregationIssue | None:
-    """Refuse a row whose declared cuota is not its base at its declared tipo.
+def _inconsistent_amounts_issue(
+    transaction: Transaction, *, operation: PinnedAuthorityOperation
+) -> IvaLedgerAggregationIssue | None:
+    """Leave out a row whose own amounts disagree, naming the field to look at.
 
     Runs after category classification, so a category's own refusal (a cuota
     that is zero by law, a combination that describes no operation) names the
     real fault first.
     """
-    disagreement = cuota_disagreement(transaction)
-    if disagreement is None:
+    found = amount_inconsistency(transaction, authority=operation)
+    if found is None:
         return None
     return IvaLedgerAggregationIssue(
         transaction_id=transaction.transaction_id,
-        reason=IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE,
-        detail=tr(
-            "aggregation.iva_ledger.errors.cuota_disagrees_with_rate",
-            base=eur_figure(disagreement.base),
-            rate=percent_figure(disagreement.rate),
-            declared=eur_figure(disagreement.declared),
-            expected=eur_figure(disagreement.expected),
-        ),
+        reason=IvaLedgerAggregationIssueReason.INCONSISTENT_AMOUNTS,
+        detail=tr(found.locale_key, **found.context),
+        inconsistent_field=found.field,
     )
 
 
@@ -1262,6 +1260,11 @@ def _admit_iva_transaction(
     ) or received_outside_iva_scope_without_declarable_figures(transaction, operation=operation):
         # No IVA soportado arises and no box takes the payment: nothing to observe or report, and no
         # base, tipo, cuota or euro figure is owed for it.
+        return _IvaTransactionOutcome()
+    if is_uncategorised_iva_candidate(transaction) and has_employment_irpf_category(
+        transaction.irpf_category, direction=transaction.direction, authority=operation
+    ):
+        # A wage is no supply the taxpayer makes (LIVA art. 7.5), so it owes the return no IVA treatment.
         return _IvaTransactionOutcome()
     context = _resolve_iva_transaction_context(transaction, resolved_period=resolved_period, operation=operation)
     if isinstance(context, _IvaTransactionOutcome):
@@ -1284,14 +1287,14 @@ def _admit_iva_transaction(
     )
     if isinstance(classification, _IvaTransactionOutcome):
         return classification
-    cuota_issue = _cuota_disagrees_with_rate_issue(transaction) or charged_recargo_issue(
+    amounts_issue = _inconsistent_amounts_issue(transaction, operation=operation) or charged_recargo_issue(
         transaction,
         operation_date=context.operation_date,
         flow_direction=classification.flow_direction,
         operation=operation,
     )
-    if cuota_issue is not None:
-        return _IvaTransactionOutcome(gate_issue=cuota_issue)
+    if amounts_issue is not None:
+        return _IvaTransactionOutcome(gate_issue=amounts_issue)
     return _IvaTransactionAdmission(context=context, amounts=amounts, classification=classification)
 
 

@@ -123,6 +123,7 @@ def _transaction(
     iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
     iva_category: IvaCategory | None = None,
+    invoice_id: str | None = None,
 ) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
@@ -154,6 +155,7 @@ def _transaction(
             "iva_rate": iva_rate,
             "iva_amount": iva_amount,
             "iva_category": iva_category,
+            "invoice_id": invoice_id,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "classified_at": datetime(_YEAR, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
@@ -447,13 +449,13 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_0599_unchanged(operation
 
 
 @pytest.mark.parametrize(
-    ("label", "cash", "taxable_base", "iva_category"),
+    ("label", "cash", "taxable_base", "iva_category", "invoice_id"),
     [
-        # No base and no invoice: nothing determines the retención.
-        ("no_substrate", Decimal("400.00"), None, None),
+        # No base, and a linked invoice the catalogue does not hold: nothing determines the retención.
+        ("no_substrate", Decimal("400.00"), None, None, "f" * 64),
         # 2.000,00 exempt base banked as 1.000,00 would imply 50 % withheld,
         # above every supported activity rate, so the inference is refused.
-        ("refused_above_supported_rate", Decimal("1000.00"), Decimal("2000.00"), _DOMESTIC_EXEMPT),
+        ("refused_above_supported_rate", Decimal("1000.00"), Decimal("2000.00"), _DOMESTIC_EXEMPT, None),
     ],
 )
 def test_an_undeterminable_retencion_is_unresolved_never_zero(
@@ -461,6 +463,7 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
     cash: Decimal,
     taxable_base: Decimal | None,
     iva_category: IvaCategory | None,
+    invoice_id: str | None,
     operation: PinnedAuthorityOperation,
 ) -> None:
     """A row whose retención is unknown is reported as unresolved and adds nothing to 0599."""
@@ -469,6 +472,7 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
         cash=cash,
         taxable_base=taxable_base,
         iva_category=iva_category,
+        invoice_id=invoice_id,
     )
     transactions, invoices = _declared_ledger(unknown, authority=operation)
     revision = _m100_revision()

@@ -151,7 +151,6 @@ function BlockerFixes({
   };
   switch (kind) {
     case "amount_signed":
-    case "needs_withholding_category":
       return showFields();
     case "needs_classification":
       return (

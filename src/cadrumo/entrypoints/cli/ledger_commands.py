@@ -21,8 +21,6 @@ from typing import TYPE_CHECKING
 import typer
 from pydantic import ValidationError
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
-
 from ...application.ledger.classify_result_contracts import (
     LedgerClassifyOperationResult,
 )
@@ -82,6 +80,7 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ...application.ledger.link_operation import LedgerLinkOperationResult
+    from ...application.ledger.transaction_projection import LedgerTransactionProjection
 
 __all__ = [
     "ledger_archive",
@@ -114,6 +113,21 @@ def _require_add_assignable_classification(business_classification: BusinessClas
     raise bad(
         tr("cli.ledger.add.system_state_not_assignable", value=business_classification.value),
     )
+
+
+def _amount_inconsistency_notices(transaction: LedgerTransactionProjection) -> list[Notice]:
+    """Say that the written movement's amounts disagree, in the words the ledger serves with it."""
+    mark = transaction.amount_inconsistency
+    if mark is None:
+        return []
+    return [
+        Notice(
+            severity=NoticeSeverity.WARNING,
+            code="ledger.transaction.amount_inconsistency",
+            message=mark.words,
+            context={"transaction_id": transaction.transaction_id, "field": mark.field},
+        )
+    ]
 
 
 def _manual_add_notices(
@@ -170,6 +184,9 @@ def _manual_add_notices(
         )
         extra_lines.append(inert_message)
     _append_unmatched_sector_notice(result, notices, extra_lines)
+    notices.extend(_amount_inconsistency_notices(transaction))
+    if (mark := transaction.amount_inconsistency) is not None:
+        extra_lines.extend((mark.words, *mark.guidance))
     return notices, extra_lines
 
 
@@ -406,7 +423,15 @@ def ledger_update(
         lines.append(tr("cli.ledger.eur_figures_effect.rederived"))
     elif result.eur_figures_effect is EurFiguresEffect.WITHDRAWN:
         lines.append(tr("cli.ledger.eur_figures_effect.withdrawn"))
-    emit_envelope(ctx, command="ledger.update", result=output_result, lines=lines)
+    notices = _amount_inconsistency_notices(transaction)
+    lines.extend(notice.message for notice in notices)
+    emit_envelope(
+        ctx,
+        command="ledger.update",
+        result=output_result,
+        lines=lines,
+        notices=notices or None,
+    )
 
 
 def _build_m210_classify_options(
@@ -704,7 +729,7 @@ def ledger_classify(
         )
     except ValidationError as exc:
         raise ledger_validation_bad(exc) from exc
-    _emit_single_classification(ctx, result, reaffirm, transaction_id=transaction_id)
+    _emit_single_classification(ctx, result, reaffirm)
 
 
 def ledger_allocate(
@@ -880,37 +905,9 @@ def ledger_unlink(
     )
 
 
-def _refuse_needs_withholding_category(transaction_id: str) -> CliRefusedBoundaryError:
-    """Say what the movement is missing, and attach the command that supplies it.
-
-    The sentence and its fix are the catalogue words the window serves for the
-    same refusal; the command path and its inputs are resolved from the live
-    command tree, never written here.
-    """
-    from ...application.ledger.classify_validation import needs_withholding_category_verdict
-    from ...application.ledger.staged_check_words import BLOCKER_FIX_LOCALE_KEYS
-    from ...domain.transactions.gross_validation import GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY
-    from .common import attach_cli_policy_verdict
-
-    refusal = tr(GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY)
-    fix = tr(BLOCKER_FIX_LOCALE_KEYS["needs_withholding_category"])
-    details = f"{refusal} {fix}"
-    return attach_cli_policy_verdict(
-        CliRefusedBoundaryError(
-            translated_message="cli.ledger.errors.command_input_invalid",
-            context={"details": details},
-        ),
-        verdict=needs_withholding_category_verdict(transaction_id=transaction_id),
-    )
-
-
-def _emit_single_classification(
-    ctx: typer.Context, result: LedgerClassifyOperationResult, reaffirm: bool, *, transaction_id: str
-) -> None:
+def _emit_single_classification(ctx: typer.Context, result: LedgerClassifyOperationResult, reaffirm: bool) -> None:
     """Refuse an incomplete result before emitting its settled classification."""
     if result.outcome == "validation_error":
-        if result.validation_kind == "needs_withholding_category":
-            raise _refuse_needs_withholding_category(transaction_id)
         if result.validation_kind == "m210_incoming_only":
             raise bad(tr("cli.ledger.classify.m210_incoming_only"))
         if result.validation_kind == "m210_required_options":
@@ -940,6 +937,7 @@ def _emit_single_classification(
             "transaction": transaction_payload.model_dump(mode="json"),
         },
     )
+    notices = _amount_inconsistency_notices(transaction)
     emit_envelope(
         ctx,
         command="ledger.classify",
@@ -951,7 +949,9 @@ def _emit_single_classification(
             f"{tr('cli.ledger.labels.amount')}\t{transaction.amount}",
             f"{tr('cli.ledger.labels.description')}\t{transaction.description}",
             f"{tr('cli.ledger.labels.review_status')}\t{review_status}",
+            *(notice.message for notice in notices),
         ],
+        notices=notices or None,
     )
 
 

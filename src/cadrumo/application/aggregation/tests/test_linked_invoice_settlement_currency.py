@@ -45,7 +45,11 @@ from ..renta_income_evidence import (
     sales_invoice_evidence_payload,
 )
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
-from .ledger_source_mesh_support import InMemoryTransactionCatalogueRepository, cash_criterion_profile
+from .ledger_source_mesh_support import (
+    InMemoryTransactionCatalogueRepository,
+    cash_criterion_profile,
+    left_out_movements,
+)
 from .renta_income_aggregation_support import catalogue_read_ports, renta_income_aggregation_period
 
 
@@ -356,8 +360,8 @@ def test_receipts_overpay_by_their_eur_values_whatever_their_raw_sum(operation: 
     assert any("overpaid_invoice" in diagnostic.message for diagnostic in annual.diagnostics)
 
 
-def test_a_movement_with_no_eur_value_is_refused_and_never_compared_raw(operation: PinnedAuthorityOperation) -> None:
-    """A USD 1.060,00 movement with no conversion matches nothing, and the row stays out as unresolved."""
+def test_a_movement_with_no_eur_value_is_left_out_and_never_compared_raw(operation: PinnedAuthorityOperation) -> None:
+    """A USD 1.060,00 movement with no conversion matches nothing, and the row is left out and named."""
     movement = _movement("1060.00")
     payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
     annual = _m100(*_linked(_invoice(movement), movement, authority=operation), operation=operation)
@@ -365,7 +369,10 @@ def test_a_movement_with_no_eur_value_is_refused_and_never_compared_raw(operatio
     assert refusal is SalesInvoiceEvidenceRefusal.NO_EUR_VALUE
     assert payload.taxable_base is None
     assert annual.binding_values[_M100_INCOME] == Decimal("0")
-    assert any("USD" in diagnostic.message for diagnostic in annual.diagnostics)
+    assert left_out_movements(annual) == [(movement.transaction_id, "unsupported_currency")]
+    (fact,) = [item.fact for item in annual.diagnostics if item.reason == "ledger_movement_incomplete"]
+    assert fact is not None
+    assert {"row_amount": "1060.00", "row_currency": "USD"}.items() <= dict(fact.values).items()
 
 
 def test_an_unrated_foreign_invoice_paid_in_euro_has_no_common_currency(operation: PinnedAuthorityOperation) -> None:

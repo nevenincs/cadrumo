@@ -24,16 +24,22 @@ from ....domain.calculations.registry.ledger_renta_income_bindings import (
 from ....domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ....domain.calculations.registry.schema_references import PeriodSelector
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification
-from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.retencion_facts import load_retencion_actividades_rates
 from ...actividad_asset.tests.register_support import MemoryRepository
 from ..modelo_bindings import LedgerRentaIncomeAggregationSourceResolver
 from ..renta_income_ledger import aggregate_renta_income_ledger
 from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from ..source_mesh import CalculationSourceContext, CalculationSourceDiagnostic, CalculationSourceResolution
-from .ledger_source_mesh_support import InMemoryTransactionCatalogueRepository, cash_criterion_profile
+from .ledger_source_mesh_support import (
+    InMemoryTransactionCatalogueRepository,
+    cash_criterion_profile,
+    left_out_movements,
+)
 from .renta_income_aggregation_support import (
     M130_INGRESOS_CASILLA,
     M130_MODELO,
@@ -60,6 +66,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 SECURE_OBJECTS_BUCKET_ID = "78804f92-b6f7-4daf-9ddf-a8ce3829dbb1"
 
 _M130_INCOME_SOURCE_REFS = ("aeat-modelo-130-instructions",)
+_MISSING_INVOICE_ID = "f" * 64
 _M130_INGRESOS_BINDING = "modelo-130-actividad-economica-ingresos-cumulative"
 _M130_INGRESOS_LEGAL_REFS = (
     "rd-439-2007:art-110",
@@ -529,15 +536,14 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit(
     ]
 
 
-def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged(operation: PinnedAuthorityOperation) -> None:
+def test_casilla_projection_uses_base_and_leaves_out_a_row_with_no_base(operation: PinnedAuthorityOperation) -> None:
     """Casilla 01 projection carries computable income, never IVA-inclusive gross.
 
     A tagged professional invoice (1000 base +
-    210 IVA = 1210 gross) plus an untagged 500 receipt. Casilla 01 must
-    project 1500 (base + gross fallback) — not 1710 (gross sum, an IVA
-    over-declaration) and not 1000 (base-only, dropping the untagged
-    receipt). Mirrors the registry's ``ingresos_integros_sum`` fact so the
-    projection and the binding resolver cannot drift.
+    210 IVA = 1210 gross) plus an uncategorised 500 receipt. Casilla 01 must
+    project 1000: the 500 states no base, so it is named as left out rather
+    than counted at its cash. Mirrors the registry's ``ingresos_integros_sum``
+    fact so the projection and the binding resolver cannot drift.
     """
     tagged = actividad_transaction(
         "ae-tagged",
@@ -564,14 +570,10 @@ def test_casilla_projection_uses_base_for_tagged_and_gross_for_untagged(operatio
         authority=_pinned_operation(),
     )
 
-    # Field-selection wiring contract: tagged row contributes its declared
-    # IVA-exclusive base, untagged row its gross transfer amount. The
-    # inequality guard proves the selection is live (a gross-summing
-    # regression would produce the IVA-inflated total instead).
-    projected = result.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA]
-    assert tagged.taxable_base is not None
-    assert projected == tagged.taxable_base + untagged.raw.amount
-    assert projected != tagged.raw.amount + untagged.raw.amount
+    assert result.casilla_aggregation.casilla_values[M130_INGRESOS_CASILLA] == Decimal("1000.00")
+    assert [(issue.transaction_id, issue.reason) for issue in result.issues] == [
+        (untagged.transaction_id, RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT)
+    ]
 
 
 def test_anti_tautology_irpf_category_controls_flow(operation: PinnedAuthorityOperation) -> None:
@@ -658,26 +660,63 @@ def _ungrounded_diagnostics(
     )
 
 
-def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory(operation: PinnedAuthorityOperation) -> None:
-    """A row with no declared base must SAY so, not just quietly contribute cash.
+def _collecting_a_missing_invoice(provider_id: str, *, value_date: date, amount: Decimal) -> Transaction:
+    """A receipt with no base of its own, linked to an invoice the catalogue does not hold."""
+    row = actividad_transaction(provider_id, value_date=value_date, amount=amount, taxable_base=None)
+    linked = Transaction.model_validate({**row.model_dump(), "invoice_id": _MISSING_INVOICE_ID})
+    assert linked.transaction_id == row.transaction_id
+    return linked
 
-    This is the safety net for the defect the whole campaign turns on: no inbound
-    statement adapter populates ``taxable_base``, so an untagged activity receipt
-    reaches casilla 01 through the ``ingresos_integros_sum`` fallback carrying the
-    bank-credited figure -- net of any retención practicada, and IVA-inclusive
-    where IVA was charged. The fallback is deliberately KEPT (dropping the row
-    would under-declare by its whole value), so the advisory is the only thing
-    standing between the operator and a silently mis-measured income casilla.
+
+def test_receipts_with_no_base_and_no_invoice_are_left_out_and_each_named(operation: PinnedAuthorityOperation) -> None:
+    """An uncategorised receipt reaches no box; the complete one beside it counts, and nothing is held back."""
+    year = filing_year_envelope().horizon
+    complete = actividad_transaction(
+        "ae-complete", value_date=date(year, 3, 1), amount=Decimal("1210.00"), taxable_base=Decimal("1000.00")
+    )
+    bare = tuple(
+        actividad_transaction(
+            f"ae-bare-{index}", value_date=date(year, 3, 10 + index), amount=Decimal("500.00"), taxable_base=None
+        )
+        for index in range(3)
+    )
+    transactions = TransactionCatalogue.from_transactions((complete, *bare), authority=operation)
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=year,
+            period=renta_income_aggregation_period(year, "1T"),
+            revision=published_snapshot("130", filing_year=year, period="1T").revision,
+            profile=cash_criterion_profile(year),
+            operation=operation,
+        )
+
+    resolution = _income_resolver(transactions, operation=operation).resolve(context)
+
+    assert resolution.binding_values[_M130_INGRESOS_BINDING] == Decimal("1000.00")
+    assert sorted(left_out_movements(resolution)) == sorted(
+        (row.transaction_id, "uncategorised_movement") for row in bare
+    )
+    assert _ungrounded_diagnostics(resolution) == ()
+    assert not {"unresolved_binding", "source_domain_not_ready"} & {item.reason for item in resolution.diagnostics}
+
+
+def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory(operation: PinnedAuthorityOperation) -> None:
+    """A linked receipt that no usable invoice gives a base must SAY so, not just quietly contribute cash.
+
+    The movement is matched to an invoice, so it is income of the activity, but
+    that invoice cannot say what its base is. The row counts at the bank-credited
+    figure -- net of any retención practicada, and IVA-inclusive where IVA was
+    charged -- so the advisory is what tells the operator the casilla is
+    mis-measured.
 
     Asserted on the machine-readable ``reason`` rather than the message prose:
     the wording is operator-facing copy and may be rephrased or localised, but
     the reason code is the contract.
     """
-    tx = actividad_transaction(
-        "ae-cash-fallback-advisory",
-        value_date=date(2026, 3, 15),
-        amount=Decimal("1700.00"),
-        taxable_base=None,
+    tx = _collecting_a_missing_invoice(
+        "ae-cash-fallback-advisory", value_date=date(2026, 3, 15), amount=Decimal("1700.00")
     )
     transactions = TransactionCatalogue.from_transactions((tx,), authority=operation)
     with bundled_indexed_authority().operation() as operation:
@@ -740,7 +779,7 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory(operation: Pinn
 
 
 def test_many_ungrounded_rows_raise_one_advisory_not_one_each(operation: PinnedAuthorityOperation) -> None:
-    """Three base-less rows must produce ONE advisory carrying their summed cash.
+    """Three linked rows no invoice gives a base must produce ONE advisory carrying their summed cash.
 
     The projection is deliberately per-aggregation rather than per-row, because an
     alert that fires once per transaction is an alert operators learn to skip. This
@@ -748,11 +787,10 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each(operation: PinnedA
     per-row emitter while every other assertion in this file keeps passing.
     """
     transactions = tuple(
-        actividad_transaction(
+        _collecting_a_missing_invoice(
             f"ae-ungrounded-{index}",
             value_date=date(2026, 3, 10 + index),
             amount=Decimal("500.00"),
-            taxable_base=None,
         )
         for index in range(3)
     )

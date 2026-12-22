@@ -4,9 +4,8 @@ The IVA treatment of a movement (its category, base, tipo and cuota) decides
 whether and where it counts on Modelo 303. A business expense that states none
 is not part of the return: the quarter calculates without it, the IVA source
 names it with a warning and it reaches no box. Once categorised with its
-figures it is counted. A categorised movement missing its base is incomplete,
-not uncategorised, and still holds the quarter. Modelo 100 reads the same
-treatment to know the deductible expense, so the uncategorised movement holds it.
+figures it is counted. A categorised movement missing its base is incomplete:
+it is left out too, and named with what it lacks. Neither holds Modelo 100.
 
 Oracle, at every supported year: the real ledger readiness hold, the real IVA
 source resolver and the published 303 and 100 revisions of the year. No mocks,
@@ -15,6 +14,7 @@ stubs, skips or xfail.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -37,9 +37,7 @@ from ...aggregation.tests.ledger_source_mesh_support import (
     ledger_iva_resolver,
 )
 from ...ledger.tests.preflight_test_support import preflight_transaction
-from ...operations.error_detail import build_operation_error_detail
 from ...tests.ledger_partition_support import CatalogueTransactionRepository
-from ..action_errors import ModeloLedgerPreflightBlockedError
 from ..calculation_preparation import raise_if_ledger_preflight_blocks_calculation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -125,15 +123,6 @@ def _hold(modelo: str, year: int, code: str, row: Transaction, operation: Pinned
     )
 
 
-def _held_reason(modelo: str, year: int, code: str, row: Transaction, operation: PinnedAuthorityOperation) -> str:
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
-        _hold(modelo, year, code, row, operation)
-    detail = build_operation_error_detail(refused.value)
-    assert detail is not None
-    assert detail.error_code == "REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED"
-    return detail.context_mapping()["reason"]
-
-
 def _resolve(year: int, row: Transaction, operation: PinnedAuthorityOperation) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions((row,), authority=operation), operation=operation)
@@ -190,14 +179,33 @@ def test_the_movement_once_categorised_with_its_figures_is_counted(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_categorised_movement_without_its_base_still_holds_the_quarter(
+def test_a_categorised_movement_without_its_base_is_left_out_and_named(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    assert _held_reason("303", year, "1T", _categorised_without_base(year), operation) == "missing_taxable_base"
+    row = _categorised_without_base(year)
+
+    _hold("303", year, "1T", row, operation)
+    resolution = _resolve(year, row, operation)
+
+    (named,) = (d for d in resolution.diagnostics if d.source_ref == f"transaction:{row.transaction_id}")
+    assert named.reason == "ledger_movement_incomplete"
+    assert named.fact is not None
+    values = dict(named.fact.values)
+    assert values == {
+        "row_date": date(year, 2, 10).isoformat(),
+        "row_description": row.raw.description,
+        # Money out reads as a negative amount.
+        "row_amount": "-121.00",
+        "row_currency": "EUR",
+        "movement_gap": "missing_taxable_base",
+    }, values
+    assert row.transaction_id not in resolution.source_transaction_ids
+    assert all(value == 0 for value in resolution.binding_values.values()), resolution.binding_values
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_uncategorised_expense_holds_the_renta_that_needs_its_treatment(
-    year: int, operation: PinnedAuthorityOperation
+@pytest.mark.parametrize("incomplete", [_uncategorised, _categorised_without_base])
+def test_an_incomplete_expense_does_not_hold_the_renta(
+    year: int, incomplete: Callable[[int], Transaction], operation: PinnedAuthorityOperation
 ) -> None:
-    assert _held_reason("100", year, "0A", _uncategorised(year), operation) == "uncategorised_iva_movement"
+    _hold("100", year, "0A", incomplete(year), operation)

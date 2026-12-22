@@ -1,9 +1,10 @@
-"""The Modelo 130 expense box names the movements that hold it, and a foreign payment outside IVA counts in euros.
+"""The expense boxes name each movement they leave out, and a foreign payment outside IVA counts in euros.
 
 Under devengo (RIRPF art. 7.1) an expense with no document stating when it
-accrued is placed in no ejercicio, so box 02 stays unresolved rather than
-reading a guessed figure. The box's note counts those movements and keeps their
-ids, and each movement gets a note of its own that says why and leads to it.
+accrued is placed in no ejercicio, so it is left out rather than placed on a
+guessed date. The box calculates from the complete movements, and each one left
+out gets a note of its own that names it and says what it lacks. A received
+invoice nobody has classified still holds the box.
 
 A foreign-currency payment outside the IVA taxable event has no base imponible
 for LIVA art. 79.Once to convert; the gasto is the payment, read at the euro
@@ -46,6 +47,8 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     cash_criterion_profile,
+    left_out_movements,
+    reasons,
     resolve_m100,
     resolve_m130,
 )
@@ -144,12 +147,21 @@ def _outside_iva_scope(year: int, *, operation: PinnedAuthorityOperation) -> Iva
     return IvaCategory(sorted(outside)[0])
 
 
-@pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(
-    year: int, authority_operation: PinnedAuthorityOperation
-) -> None:
-    rows = (
-        _expense(year, "licencia", Decimal("50.00"), "USD", operation=authority_operation),
+def _one_complete_and_two_left_out(year: int, *, operation: PinnedAuthorityOperation) -> tuple[Transaction, ...]:
+    """A dated purchase of 200,00 of base, a USD licence that states nothing and a purchase with no accrual date."""
+    return (
+        _expense(
+            year,
+            "completa",
+            Decimal("242.00"),
+            "EUR",
+            taxable_base=Decimal("200.00"),
+            iva_rate=Decimal("0.21"),
+            iva_amount=Decimal("42.00"),
+            accrual_date=date(year, 2, 1),
+            operation=operation,
+        ),
+        _expense(year, "licencia", Decimal("50.00"), "USD", operation=operation),
         _expense(
             year,
             "hosting",
@@ -158,56 +170,58 @@ def test_an_expense_box_held_by_unplaced_movements_names_each_movement_and_why(
             taxable_base=Decimal("100.00"),
             iva_rate=Decimal("0.21"),
             iva_amount=Decimal("21.00"),
-            operation=authority_operation,
+            operation=operation,
         ),
     )
 
-    with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
-        clear_output_language_cache()
-        try:
-            resolution = resolve_m130(
-                ActivityAssetHistory(),
-                "1T",
-                rows=rows,
-                year=year,
-                profile=_accrual_profile(year),
-                operation=authority_operation,
-            )
-        finally:
-            clear_output_language_cache()
 
-    box_notes = [
-        diagnostic
-        for diagnostic in resolution.diagnostics
-        if diagnostic.reason == "unresolved_binding" and diagnostic.binding_id == _EXPENSES_BINDING
-    ]
-    assert len(box_notes) == 1
-    fact = box_notes[0].fact
-    assert fact is not None
-    assert fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED_NAMED
-    assert set(fact.row_refs) == {row.transaction_id for row in rows}
-    assert dict(fact.values)["count"] == "2"
-    words = unresolved_binding_words(fact, language=OutputLanguage.ES)
-    assert words != unresolved_binding_words(None, language=OutputLanguage.ES)
-    assert "2" in words
-    # The box names one of the movements it waits on as the Libro shows it, in its own currency.
-    named = next(row for row in rows if f"«{row.raw.description}»" in words)
-    assert named.raw.currency in words or "€" in words
-    assert f"{named.raw.booked_date.day} " in words
+def _check_the_two_left_out(
+    resolution: CalculationSourceResolution, rows: tuple[Transaction, ...], year: int, *, licence_gap: str
+) -> None:
+    """Each movement left out has one note, by the date, description and amount the Libro shows; nothing is held.
 
-    movement_notes = {
-        diagnostic.source_ref: diagnostic
-        for diagnostic in resolution.diagnostics
-        if diagnostic.reason == "source_domain_not_ready"
-        and diagnostic.source_ref is not None
-        and diagnostic.source_ref.startswith("transaction:")
+    The licence lacks both its accrual date and its IVA treatment, and a note names the first one its return reads.
+    """
+    _complete, licence, hosting = rows
+    facts = {item.source_ref: item.fact for item in resolution.diagnostics if item.fact is not None}
+    assert sorted(left_out_movements(resolution)) == sorted(
+        [(licence.transaction_id, licence_gap), (hosting.transaction_id, "accrual_unknown")]
+    )
+    on = date(year, 2, 12).isoformat()
+    assert dict(facts[f"transaction:{licence.transaction_id}"].values) == {
+        "row_date": on,
+        "row_description": "licencia",
+        "row_amount": "-50.00",
+        "row_currency": "USD",
+        "movement_gap": licence_gap,
     }
-    assert set(movement_notes) == {f"transaction:{row.transaction_id}" for row in rows}
-    cause = tr("aggregation.renta_gasto_ledger.unplaced.accrual_unknown", locale=OutputLanguage.ES.value)
-    for note in movement_notes.values():
-        assert note.message_language is OutputLanguage.ES
-        assert note.message == cause
-        assert "accrual_unknown" not in note.message
+    assert dict(facts[f"transaction:{hosting.transaction_id}"].values) == {
+        "row_date": on,
+        "row_description": "hosting",
+        "row_amount": "-121.00",
+        "row_currency": "EUR",
+        "movement_gap": "accrual_unknown",
+    }
+    assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
+
+
+@pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
+def test_the_expense_box_counts_the_complete_movement_and_names_each_one_left_out(
+    year: int, authority_operation: PinnedAuthorityOperation
+) -> None:
+    rows = _one_complete_and_two_left_out(year, operation=authority_operation)
+
+    resolution = resolve_m130(
+        ActivityAssetHistory(),
+        "1T",
+        rows=rows,
+        year=year,
+        profile=_accrual_profile(year),
+        operation=authority_operation,
+    )
+
+    assert resolution.binding_values[_EXPENSES_BINDING] == Decimal("200.00")
+    _check_the_two_left_out(resolution, rows, year, licence_gap="accrual_unknown")
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
@@ -268,57 +282,21 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_the_annual_expense_boxes_name_the_unplaced_movements_too(
+def test_the_annual_expense_boxes_leave_out_and_name_the_same_movements(
     year: int, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    rows = (
-        _expense(year, "licencia", Decimal("50.00"), "USD", operation=authority_operation),
-        _expense(
-            year,
-            "hosting",
-            Decimal("121.00"),
-            "EUR",
-            taxable_base=Decimal("100.00"),
-            iva_rate=Decimal("0.21"),
-            iva_amount=Decimal("21.00"),
-            operation=authority_operation,
-        ),
+    rows = _one_complete_and_two_left_out(year, operation=authority_operation)
+
+    resolution = resolve_m100(
+        ActivityAssetHistory(),
+        rows=rows,
+        year=year,
+        profile=_accrual_profile(year),
+        operation=authority_operation,
     )
 
-    with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
-        clear_output_language_cache()
-        try:
-            resolution = resolve_m100(
-                ActivityAssetHistory(),
-                rows=rows,
-                year=year,
-                profile=_accrual_profile(year),
-                operation=authority_operation,
-            )
-        finally:
-            clear_output_language_cache()
-
-    box_notes = [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unresolved_binding"]
-    assert box_notes
-    for note in box_notes:
-        assert note.fact is not None
-        assert note.fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED_NAMED
-        assert set(note.fact.row_refs) == {row.transaction_id for row in rows}
-        assert any(
-            f"«{row.raw.description}»" in unresolved_binding_words(note.fact, language=OutputLanguage.ES)
-            for row in rows
-        )
-        assert dict(note.fact.values)["count"] == "2"
-
-    cause = tr("aggregation.renta_gasto_ledger.unplaced.accrual_unknown", locale=OutputLanguage.ES.value)
-    movement_notes = {
-        diagnostic.source_ref: diagnostic.message
-        for diagnostic in resolution.diagnostics
-        if diagnostic.reason == "source_domain_not_ready"
-        and diagnostic.source_ref is not None
-        and diagnostic.source_ref.startswith("transaction:")
-    }
-    assert movement_notes == {f"transaction:{row.transaction_id}": cause for row in rows}
+    assert sum(resolution.binding_values.values(), Decimal("0")) == Decimal("200.00")
+    _check_the_two_left_out(resolution, rows, year, licence_gap="uncategorised_movement")
 
 
 def _reporter_ledger(year: int, *, operation: PinnedAuthorityOperation) -> tuple[Transaction, ...]:
@@ -426,13 +404,22 @@ def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expens
 
 
 @pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
-def test_a_box_held_by_an_invoice_and_a_movement_counts_both(
+def test_a_box_held_by_an_invoice_does_not_wait_on_a_movement_left_out_beside_it(
     year: int, authority_operation: PinnedAuthorityOperation
 ) -> None:
     unpaid = received(date(year, 2, 1), linked=())
     invoices = InMemoryInvoiceCatalogueRepository()
     invoices.save(build_invoice_catalogue((unpaid,)), operation=authority_operation)
-    undated = _expense(year, "licencia", Decimal("40.00"), "EUR", operation=authority_operation)
+    undated = _expense(
+        year,
+        "licencia",
+        Decimal("48.40"),
+        "EUR",
+        taxable_base=Decimal("40.00"),
+        iva_rate=Decimal("0.21"),
+        iva_amount=Decimal("8.40"),
+        operation=authority_operation,
+    )
 
     resolution = _resolve_in_spanish(
         (*_reporter_ledger(year, operation=authority_operation), undated), year, invoices, operation=authority_operation
@@ -442,8 +429,8 @@ def test_a_box_held_by_an_invoice_and_a_movement_counts_both(
         d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING
     ]
     assert box_note.fact is not None
-    assert box_note.fact.sentence is CalculationNoteSentence.EXPENSE_ITEMS_UNPLACED
-    assert dict(box_note.fact.values) == {"invoices": "1", "movements": "1"}
-    assert set(box_note.fact.row_refs) == {undated.transaction_id, unpaid.invoice_id}
-    notes = {d.source_ref for d in resolution.diagnostics if d.reason == "source_domain_not_ready"}
-    assert {f"transaction:{undated.transaction_id}", f"invoice:{unpaid.invoice_id}"} <= notes
+    assert box_note.fact.sentence is CalculationNoteSentence.RECEIVED_INVOICES_UNCLASSIFIED
+    assert box_note.fact.row_refs == (unpaid.invoice_id,)
+    assert left_out_movements(resolution) == [(undated.transaction_id, "accrual_unknown")]
+    notes = [d.source_ref for d in resolution.diagnostics if d.reason == "source_domain_not_ready"]
+    assert notes == [f"invoice:{unpaid.invoice_id}"]

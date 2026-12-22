@@ -1,7 +1,7 @@
 """Contract tests for the shared issue-reason strings.
 
 The IVA and Renta ledger aggregators expose distinct
-``StrEnum`` classes whose first five upstream-filter rejections must
+``StrEnum`` classes whose shared rejections must
 emit identical string values so cross-ledger reporting, locale lookup,
 and downstream consumers can key on a single vocabulary.
 """
@@ -30,6 +30,9 @@ def test_both_ledgers_emit_same_string_for_shared_reason() -> None:
         "UNCLASSIFIED_BUSINESS_STATE",
         "PERSONAL_TRANSACTION",
         "OUTSIDE_PERIOD",
+        "MISSING_TAXABLE_BASE",
+        "UNCATEGORISED_MOVEMENT",
+        "INCONSISTENT_AMOUNTS",
     )
 
     for name in names:
@@ -62,7 +65,6 @@ def test_every_classification_names_one_rejection_every_lane_can_carry(
 
 def test_iva_ledger_carries_its_domain_specific_reasons() -> None:
     iva_only = {
-        IvaLedgerAggregationIssueReason.MISSING_TAXABLE_BASE.value,
         IvaLedgerAggregationIssueReason.MISSING_IVA_AMOUNT.value,
         IvaLedgerAggregationIssueReason.MISSING_IVA_RATE.value,
         IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE.value,

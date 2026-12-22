@@ -137,6 +137,7 @@ def test_personal_transaction_excluded_with_reason(operation: PinnedAuthorityOpe
     tx = income_transaction(
         "personal",
         value_date=date(2024, 2, 1),
+        taxable_base=None,
         business_classification=BusinessClassification.PERSONAL,
     )
     catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)

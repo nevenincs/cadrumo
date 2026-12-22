@@ -25,6 +25,11 @@ CalculationSourceDiagnosticReason = Literal[
     # movement reaches no box and withholds nothing, and this warns and names it
     # until it is categorised or excluded, so it is never silently left out.
     "iva_movement_uncategorised",
+    # The same for a movement any ledger leaves out because it is incomplete: it
+    # states no treatment, lacks a fact the declaration reads, or states amounts
+    # that do not agree. It reaches no box, withholds nothing, and its fact names
+    # it by date, description and amount with what it lacks.
+    "ledger_movement_incomplete",
     # The same for a row whose deduction rests on another document (fact 0085):
     # the import's liquidation document (LIVA art. 97.Uno.3.º), the REAGP receipt
     # (art. 97.Uno.5.º) or the rectifying document (art. 97.Dos). The application

@@ -2,7 +2,7 @@
 
 LIVA arts. 160 and 161 fix the recargo: its base is the IVA base and its cuota
 that base times the rate published for the line's IVA rate on its date. A
-charged row whose recorded recargo departs by more than a cent is refused;
+charged row whose recorded recargo departs by more than a cent is left out and named;
 within the cent the recorded figure is declared, as the IVA cuota screen treats
 its cuota. A purchase is never screened. Expected figures are worked by hand,
 not read from the code: 1000.00 at 5.2 % is 52.00, at 1.4 % is 14.00, at 0.5 %
@@ -27,7 +27,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.iva.recargo_equivalencia import IVA_RECARGO_FACT_ID
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..iva_ledger import IvaLedgerAggregationIssueReason
-from ..modelo_bindings_iva import selected_scope_iva_evidence_diagnostics
+from ..modelo_bindings_iva import left_out_iva_movement_diagnostics
 from .iva_authority_support import aggregate_iva_ledger_observations
 from .iva_ledger_row_support import aggregate_row, uncategorised_purchase_row, uncategorised_sale_row
 
@@ -122,7 +122,7 @@ def test_a_recargo_within_a_cent_keeps_the_recorded_figure(year: int, recargo: s
         ("0.10", "100.00", "52.00"),
     ],
 )
-def test_a_recargo_beyond_a_cent_is_refused_and_not_declared(year: int, rate: str, cuota: str, recargo: str) -> None:
+def test_a_recargo_beyond_a_cent_is_left_out_and_not_declared(year: int, rate: str, cuota: str, recargo: str) -> None:
     on = date(year, 11, 6)
     recargos, reasons = _aggregate(_sale(on, rate=rate, cuota=cuota, recargo=recargo), on)
     assert recargos == ()
@@ -143,7 +143,7 @@ def test_a_transitional_recargo_follows_its_own_window(rate: Decimal, on: date) 
 
 
 @pytest.mark.parametrize(("rate", "on"), _WINDOWS)
-def test_the_ordinary_recargo_on_a_transitional_rate_is_refused(rate: Decimal, on: date) -> None:
+def test_the_ordinary_recargo_on_a_transitional_rate_is_left_out(rate: Decimal, on: date) -> None:
     cuota, _ = _TRANSITIONAL[rate]
     recargos, reasons = _aggregate(_sale(on, rate=str(rate), cuota=cuota, recargo="14.00"), on)
     assert recargos == ()
@@ -183,19 +183,24 @@ def test_a_purchase_keeps_the_recargo_its_supplier_charged(year: int) -> None:
 
 
 @pytest.mark.parametrize("language", [language.value for language in OutputLanguage])
-def test_the_refusal_reaches_the_operator_with_its_figures_and_provision(language: str) -> None:
+def test_the_sentence_states_its_figures_and_provision_and_the_note_names_the_movement(language: str) -> None:
     on = date(filing_year_envelope().horizon, 11, 6)
     row = _sale(on, rate="0.21", cuota="210.00", recargo="14.00")
     catalogue = TransactionCatalogue.model_validate({"transactions": {row.transaction_id: row}})
     with override_settings(cadrumo_output_language=language):
-        issues = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(on.year, "4T")).issues
-        (diagnostic,) = selected_scope_iva_evidence_diagnostics(issues, resolver_id="ledger_iva_aggregation")
-    assert diagnostic.message_language is OutputLanguage(language)
+        (issue,) = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(on.year, "4T")).issues
     for figure in ("14.00 EUR", "1000.00 EUR", "21%", "5.2%", "52.00 EUR", on.isoformat(), "art. 161"):
-        assert figure in diagnostic.message, figure
+        assert figure in issue.detail, figure
+    (diagnostic,) = left_out_iva_movement_diagnostics((issue,), resolver_id="ledger_iva_aggregation")
+    assert diagnostic.reason == "ledger_movement_incomplete"
+    assert diagnostic.source_ref == f"transaction:{row.transaction_id}"
+    assert diagnostic.fact is not None
+    assert dict(diagnostic.fact.values)["movement_gap"] == _DEPARTS
+    # 1000.00 of base, 210.00 of cuota and the 14.00 of recargo.
+    assert dict(diagnostic.fact.values)["row_amount"] == "1224.00"
 
 
-def test_the_spanish_refusal_reads_as_one_sentence() -> None:
+def test_the_spanish_sentence_reads_as_one_sentence() -> None:
     on = date(filing_year_envelope().horizon, 11, 6)
     row = _sale(on, rate="0.21", cuota="210.00", recargo="14.00")
     catalogue = TransactionCatalogue.model_validate({"transactions": {row.transaction_id: row}})

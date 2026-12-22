@@ -21,7 +21,6 @@ from ...domain.modelos.work_unit import WorkUnit
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from ..aggregation.iva_cuota_disagreement import CuotaDisagreement, cuota_disagreement
 from .action_errors import (
     WORKFLOW_GATE_LEGAL_REFS,
 )
@@ -151,65 +150,6 @@ def unrecordable_deduction_documents(
     return tuple(documents)
 
 
-@dataclass(frozen=True, slots=True)
-class CuotaDisagreeingDocument:
-    """A retained ledger row whose recorded cuota is not its base at its tipo."""
-
-    transaction: Transaction
-    disagreement: CuotaDisagreement
-
-
-def cuota_disagreeing_documents(
-    target: CalculationRevision,
-    transaction_repository: TransactionCatalogueRepositoryProtocol,
-    *,
-    excluded_transaction_ids: tuple[str, ...] = (),
-    operation: PinnedAuthorityOperation,
-) -> tuple[CuotaDisagreeingDocument, ...]:
-    """Read each held-back row's base, tipo and cuota, keeping the rows whose cuota disagrees.
-
-    The persisted issue carries no figures, so they are read from the ledger row
-    as it stands now. A row that is gone or no longer disagrees keeps the general
-    finding, since its persisted evidence failure is not erased by editing it.
-    Rows named in ``excluded_transaction_ids`` have their own finding already.
-
-    ``target`` is the :class:`CalculationRevision`, the saved calculation revision.
-    """
-    transaction_ids = selected_scope_transaction_ids(target) - set(excluded_transaction_ids)
-    if not transaction_ids:
-        return ()
-    catalogue = transaction_repository.load_by_ids(sorted(transaction_ids), operation=operation)
-    documents: list[CuotaDisagreeingDocument] = []
-    for transaction_id in sorted(transaction_ids):
-        transaction = catalogue.get(transaction_id)
-        if transaction is None:
-            continue
-        disagreement = cuota_disagreement(transaction)
-        if disagreement is not None:
-            documents.append(CuotaDisagreeingDocument(transaction, disagreement))
-    return tuple(documents)
-
-
-def cuota_disagreement_finding(document: CuotaDisagreeingDocument) -> ModeloVerificationFinding:
-    """State one row's base, tipo, expected cuota and recorded cuota under its exact ledger subject."""
-    transaction = document.transaction
-    disagreement = document.disagreement
-    return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.BLOCKING_RULE,
-        severity=ModeloVerificationFindingSeverity.BLOCKING,
-        message_locale_key="application.modelo.findings.iva_cuota_disagrees_with_rate",
-        message_facts={
-            "transaction_ids": transaction.transaction_id,
-            "transaction_date": transaction.raw.booked_date.isoformat(),
-            "base_amount": disagreement.base,
-            "iva_rate_percent": (disagreement.rate * 100).normalize(),
-            "expected_cuota": disagreement.expected,
-            "recorded_cuota": disagreement.declared,
-        },
-        legal_refs=WORKFLOW_GATE_LEGAL_REFS,
-    )
-
-
 def general_selected_scope_evidence_issues(
     target: CalculationRevision,
     unrecordable_transaction_ids: tuple[str, ...],
@@ -311,6 +251,32 @@ def iva_movement_uncategorised_finding(target: CalculationRevision) -> ModeloVer
     )
 
 
+def ledger_movement_incomplete_finding(target: CalculationRevision) -> ModeloVerificationFinding | None:
+    """Warn of the movements the calculation left out because they are incomplete, whichever ledger reads them.
+
+    Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
+
+    A movement enters a declaration once it is categorised and complete for it.
+    One short of a fact, or whose own amounts disagree, reaches no box: the
+    declaration is complete without it, so this counts and names each one and
+    withholds nothing. One movement two ledgers leave out is counted once.
+    """
+    issues = tuple(issue for issue in target.source_issues if issue.reason == "ledger_movement_incomplete")
+    if not issues:
+        return None
+    source_refs = tuple(dict.fromkeys(issue.source_ref for issue in issues if issue.source_ref is not None))
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        message_locale_key="application.modelo.findings.ledger_movement_incomplete",
+        message_facts={
+            "transaction_count": sum(ref.startswith("transaction:") for ref in source_refs) or len(issues),
+            "source_ref_ids": "|".join(source_refs) if source_refs else ABSENT_FACT,
+        },
+        legal_refs=WORKFLOW_GATE_LEGAL_REFS,
+    )
+
+
 def unrecordable_deduction_document_finding(document: UnrecordableDeductionDocument) -> ModeloVerificationFinding:
     """Keep each unsupported supporting document visible under its exact ledger subject."""
     transaction = document.transaction
@@ -362,31 +328,15 @@ def append_iva_selected_scope_evidence_finding(
         operation=operation,
     )
     unrecordable_transaction_ids = tuple(document.transaction.transaction_id for document in documents)
-    cuota_documents = cuota_disagreeing_documents(
-        target, transaction_repository, excluded_transaction_ids=unrecordable_transaction_ids, operation=operation
-    )
-    for cuota_document in cuota_documents:
-        cuota_finding = cuota_disagreement_finding(cuota_document)
-        findings.append(cuota_finding)
-        failures_by_finding_id[id(cuota_finding)] = build_verification_precondition_failure(
-            calculation_revision_id=target.calculation_revision_id,
-            work_unit_id=work_unit.work_unit_id,
-            condition_id="modelo.work.verify.iva_selected_scope_evidence.complete",
-            scenario_id="modelo.work.verify.iva_selected_scope_evidence.cuota_disagrees_with_rate",
-            evidence_id="modelo.work.verify.iva_selected_scope_evidence",
-            evidence_values={
-                "modelo": str(work_unit.modelo),
-                "transaction_ids": cuota_document.transaction.transaction_id,
-            },
-            provenance=ActionEvidenceProvenance.DOMAIN_EVALUATION,
-        )
-    unrecordable_transaction_ids += tuple(document.transaction.transaction_id for document in cuota_documents)
     withheld_finding = iva_deduction_withheld_without_invoice_finding(target)
     if withheld_finding is not None:
         findings.append(withheld_finding)
     uncategorised_finding = iva_movement_uncategorised_finding(target)
     if uncategorised_finding is not None:
         findings.append(uncategorised_finding)
+    incomplete_finding = ledger_movement_incomplete_finding(target)
+    if incomplete_finding is not None:
+        findings.append(incomplete_finding)
     for document in documents:
         finding = unrecordable_deduction_document_finding(document)
         findings.append(finding)

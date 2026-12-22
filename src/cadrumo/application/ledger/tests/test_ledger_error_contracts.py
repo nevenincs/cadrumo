@@ -14,7 +14,6 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
-from ....domain.transactions.errors import TransactionValidationError
 from ....domain.transactions.gross_validation import (
     GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY,
     GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
@@ -29,6 +28,8 @@ from ..ledger_add_command import SourceJurisdictionRequiredError
 from ..ledger_add_contracts import LedgerAddRequest, LedgerAddSourceJurisdictionCode
 from ..ledger_add_results import build_ledger_add_validation_messages
 from ..link_operation import LEDGER_LINK_OPERATION_DEFINITION_ID
+from ..manual_read import ledger_transaction_payload
+from ..transaction_projection import LedgerTransactionProjection
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -68,29 +69,37 @@ def test_evidence_snapshot_change_requires_new_review_before_retrying() -> None:
 
 @pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
 @pytest.mark.parametrize(
-    ("direction", "category_id", "refusal_key", "named"),
+    ("direction", "category_id", "field", "sentence_key", "named"),
     [
-        (TransactionDirection.INCOMING, None, GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY, ("irpf_category",)),
+        (
+            TransactionDirection.INCOMING,
+            None,
+            "irpf_category",
+            GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
+            ("irpf_category",),
+        ),
         (
             TransactionDirection.OUTGOING,
             "material_oficina",
+            "taxable_base",
             GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY,
             ("category_id", "irpf_category"),
         ),
     ],
 )
-def test_ledger_add_refusal_of_a_net_of_withholding_row_names_the_request_fields(
+def test_the_mark_of_a_net_of_withholding_row_names_the_request_fields(
     language: OutputLanguage,
     direction: TransactionDirection,
     category_id: str | None,
-    refusal_key: str,
+    field: str,
+    sentence_key: str,
     named: tuple[str, ...],
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """A row whose base and IVA stand above its cash is refused naming the fields that would settle it.
+    """A row whose base and IVA stand above its cash is served marked, naming the fields that would settle it.
 
-    ledger.add answers callers that read only its text, so the refusal is said
-    in the request's language from the catalogue and then names, as untranslated
+    ledger.add answers callers that read only its text, so the mark is said in
+    the request's language from the catalogue and then names, as untranslated
     tokens, the request fields to fill and the operations that carry the
     retención to its return.
     """
@@ -111,28 +120,27 @@ def test_ledger_add_refusal_of_a_net_of_withholding_row_names_the_request_fields
             "iva_amount": Decimal("210.00"),
         },
     )
-    # ledger.add refuses the row where its governed rules run: validation under the operation it pins.
-    with pytest.raises(TransactionValidationError) as refused:
-        validate_governed_model(row, authority=authority_operation)
+    held = validate_governed_model(row, authority=authority_operation)
 
-    (message,) = build_ledger_add_validation_messages(refused.value, locale=language.value)
+    payload = ledger_transaction_payload(held, authority=authority_operation)
+    mark = LedgerTransactionProjection.from_payload(payload, language=language).amount_inconsistency
 
-    opening = tr(refusal_key, locale=language.value, reconstituted="1210.00", expected="1060.00")
-    assert message.startswith(opening)
-    assert message.endswith(
-        tr(
-            WITHHOLDING_ROUTE_LOCALE_KEY,
-            locale=language.value,
-            **withholding_route_context(authority=authority_operation),
-        )
+    assert mark is not None
+    assert (mark.field, mark.words_language) == (field, language)
+    assert mark.words == tr(sentence_key, locale=language.value, reconstituted="1210.00", expected="1060.00")
+    assert mark.guidance[-1] == tr(
+        WITHHOLDING_ROUTE_LOCALE_KEY,
+        locale=language.value,
+        **withholding_route_context(authority=authority_operation),
     )
+    said = " ".join(mark.guidance)
     for token in (*named, "kind", "issued", "received", "retention_amount", "ledger.invoice.add", "ledger.link"):
-        assert token in message
-    assert "errors." not in message
+        assert token in said
+    assert "errors." not in f"{mark.words} {said}"
 
 
 @pytest.mark.usefixtures("authority_operation")
-def test_the_route_tokens_a_refusal_carries_name_real_operations_and_request_fields(
+def test_the_route_tokens_a_mark_carries_name_real_operations_and_request_fields(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """The untranslated tokens of a retención's route resolve to the operations and fields that exist."""

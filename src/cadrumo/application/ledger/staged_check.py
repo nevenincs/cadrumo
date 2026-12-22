@@ -10,19 +10,15 @@ still checks itself against the row it finds.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 from typing import Final
 from uuid import UUID
 
-from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ...domain.categories.spending_category_catalogue import resolve_spending_category_catalogue
 from ...domain.invoices.models import Invoice
-from ...domain.iva.schema import IvaCategory
 from ...domain.transactions.classification_effects import (
     advises_purchase_evidence,
     fields_cleared_by_classification,
@@ -38,11 +34,6 @@ from ...domain.transactions.enums import (
     TransactionDirection,
     is_classified,
     takes_business_share,
-)
-from ...domain.transactions.gross_validation import (
-    GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
-    GrossReconstitutionFinding,
-    gross_reconstitution_finding,
 )
 from ...domain.transactions.models import Transaction
 from .actions_common import display_decimal
@@ -126,61 +117,6 @@ def _signed_amount_blocker(staged_amount: str | None) -> _Blocked | None:
     if staged_amount is None or not staged_amount.strip().startswith(_SIGNS):
         return None
     return _Blocked(kind="amount_signed", fields=("amount", "direction"))
-
-
-def _decimal(value: str | None) -> Decimal | None:
-    """Read one staged figure, or nothing when it is absent or not canonical."""
-    return None if not _filled(value) else try_parse_canonical_decimal(str(value))
-
-
-def _day(value: str | None) -> date | None:
-    """Read one staged date, or nothing when it is absent or not an ISO day."""
-    if not _filled(value):
-        return None
-    try:
-        return date.fromisoformat(str(value))
-    except ValueError:
-        return None
-
-
-def _gross_blocker(
-    facts: dict[str, str | None],
-    *,
-    recargo_amount: Decimal | None,
-    direction: TransactionDirection | None,
-    operation: PinnedAuthorityOperation | None,
-) -> _Blocked | None:
-    """Block a row whose declared base and IVA exceed the cash with no IRPF category.
-
-    The identity is the domain's, read here rather than restated: the window
-    asks before it saves so the person meets the missing fact in the review
-    instead of a writer's arithmetic after the save.
-    """
-    amount = _decimal(facts.get("amount"))
-    taxable_base = _decimal(facts.get("taxable_base"))
-    iva_amount = _decimal(facts.get("iva_amount"))
-    settlement_day = _day(facts.get("value_date")) or _day(facts.get("booked_date"))
-    if amount is None or taxable_base is None or iva_amount is None or direction is None or settlement_day is None:
-        return None
-    authority = require_governed_fact_authority(operation, subject="staged transaction gross reconstitution check")
-    if not isinstance(authority, PinnedAuthorityOperation):
-        raise TypeError("staged transaction gross reconstitution check requires a pinned authority operation")
-    iva_category = facts.get("iva_category")
-    finding = gross_reconstitution_finding(
-        raw_amount=amount,
-        taxable_base=taxable_base,
-        iva_amount=iva_amount,
-        recargo_amount=recargo_amount,
-        iva_category=None if not _filled(iva_category) else IvaCategory(str(iva_category)),
-        direction=direction,
-        category_id=facts.get("category_id"),
-        irpf_category=facts.get("irpf_category"),
-        effective_date=settlement_day,
-        authority=authority,
-    )
-    if finding is not GrossReconstitutionFinding.NEEDS_IRPF_CATEGORY:
-        return None
-    return _Blocked(kind="needs_withholding_category", fields=(GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,))
 
 
 def route_for_cell(*, field: str, clear: bool, classified: bool) -> tuple[WriteRoute | None, RouteRefusal | None]:
@@ -461,25 +397,6 @@ def _staged_state(row: LedgerStagedRow, transaction: Transaction) -> _StagedStat
     )
 
 
-def _amount_blockers(
-    amount: str | None,
-    *,
-    gross_fields: dict[str, str | None],
-    recargo_amount: Decimal | None,
-    direction: TransactionDirection | None,
-    operation: PinnedAuthorityOperation | None,
-    check_gross: bool,
-) -> list[_Blocked]:
-    """The amount's own refusal: a signed cell, else the gross check where it is asked for."""
-    signed = _signed_amount_blocker(amount)
-    if signed is not None:
-        return [signed]
-    if not check_gross:
-        return []
-    gross = _gross_blocker(gross_fields, recargo_amount=recargo_amount, direction=direction, operation=operation)
-    return [] if gross is None else [gross]
-
-
 def _sends_classification(row: LedgerStagedRow, state: _StagedState, routed: set[WriteRoute | None]) -> bool:
     """Whether saving the row's staged work writes a classification, and so resends its share."""
     return bool(routed & {"bulk", "classify"}) or (row.m210_staged and state.classified)
@@ -520,7 +437,6 @@ def _row_findings(
     routes: tuple[LedgerStagedRoute, ...],
     cannot_clear: list[str],
     needs_classification: list[str],
-    operation: PinnedAuthorityOperation | None,
 ) -> tuple[list[_Blocked], list[LedgerStagedNote], tuple[StageFieldName, ...]]:
     """Gather what the staged state of the row would refuse, note, and change about its identity."""
     if row.m210_staged and not state.classified:
@@ -542,16 +458,9 @@ def _row_findings(
     # facts: what a store holds is the writer's business, and a row already
     # kept there is not held back by a cell nobody touched.
     staged_amount = next((cell.value for cell in row.cells if cell.field == "amount"), None)
-    blockers.extend(
-        _amount_blockers(
-            staged_amount,
-            gross_fields=state.after,
-            recargo_amount=transaction.recargo_amount,
-            direction=state.direction,
-            operation=operation,
-            check_gross=bool(row.cells),
-        )
-    )
+    signed = _signed_amount_blocker(staged_amount)
+    if signed is not None:
+        blockers.append(signed)
 
     blockers.extend(_derive_blockers(row, state))
 
@@ -566,16 +475,14 @@ def check_stored_row(
     transaction: Transaction,
     *,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
-    operation: PinnedAuthorityOperation | None = None,
     invoices: InvoiceLookup | None = None,
 ) -> LedgerStagedRowAnswer:
     """Answer one stored movement as it would be once its staged work is saved, in ``language``.
 
-    ``operation`` is the pinned authority the registry-reading checks resolve
-    their facts from; omitted, they resolve from the generation the validation
-    in progress pinned, and refuse when there is none. ``invoices`` finds the
-    catalogue invoice the movement is linked to, whose kind decides whether its
-    document makes it a purchase; omitted, it is read as linked to none.
+    ``invoices`` finds the catalogue invoice the movement is linked to, whose
+    kind decides whether its document makes it a purchase; omitted, it is read
+    as linked to none. Amounts that disagree hold nothing back: the ledger keeps
+    them, and the saved movement carries the mark.
     """
     state = _staged_state(row, transaction)
     classification = state.classification
@@ -588,9 +495,7 @@ def check_stored_row(
     )
 
     routes, _, cannot_clear, needs_classification = _routes_of_row(row, state.classified)
-    blockers, notes, identity = _row_findings(
-        row, transaction, state, routes, cannot_clear, needs_classification, operation
-    )
+    blockers, notes, identity = _row_findings(row, transaction, state, routes, cannot_clear, needs_classification)
     return LedgerStagedRowAnswer(
         transaction_id=row.transaction_id,
         found=True,
@@ -644,16 +549,9 @@ def _draft_transfer_blocker(
 
 
 def check_draft(
-    draft: LedgerStagedDraft,
-    *,
-    language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
-    operation: PinnedAuthorityOperation | None = None,
+    draft: LedgerStagedDraft, *, language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 ) -> LedgerStagedDraftAnswer:
-    """Answer one new movement, in ``language``.
-
-    ``operation`` is the pinned authority the registry-reading checks resolve
-    their facts from, as for a stored movement.
-    """
+    """Answer one new movement, in ``language``."""
     fields: dict[str, str | None] = {item.field: item.value for item in draft.fields}
     missing = tuple(field for field in DRAFT_REQUIRED_FIELDS if not _filled(fields.get(field)))
     blockers: list[_Blocked] = []
@@ -666,16 +564,9 @@ def check_draft(
         transfer_blocker = _draft_transfer_blocker(fields, classification)
         if transfer_blocker is not None:
             blockers.append(transfer_blocker)
-    blockers.extend(
-        _amount_blockers(
-            fields.get("amount"),
-            gross_fields=fields,
-            recargo_amount=_decimal(fields.get("recargo_amount")),
-            direction=direction,
-            operation=operation,
-            check_gross=True,
-        )
-    )
+    signed = _signed_amount_blocker(fields.get("amount"))
+    if signed is not None:
+        blockers.append(signed)
     return LedgerStagedDraftAnswer(
         key=draft.key,
         takes_expense_category=direction is not None
@@ -713,9 +604,7 @@ def check_staged_work(
     """
     language = request.output_language
     rows = tuple(
-        check_stored_row(
-            row, transactions[row.transaction_id], language=language, operation=operation, invoices=invoices
-        )
+        check_stored_row(row, transactions[row.transaction_id], language=language, invoices=invoices)
         if row.transaction_id in transactions
         else LedgerStagedRowAnswer(transaction_id=row.transaction_id, found=False)
         for row in request.rows
@@ -724,7 +613,7 @@ def check_staged_work(
         profile_id=profile_id,
         input_digest=request_digest(request),
         rows=rows,
-        drafts=tuple(check_draft(draft, language=language, operation=operation) for draft in request.drafts),
+        drafts=tuple(check_draft(draft, language=language) for draft in request.drafts),
         categories=tuple(_category_fit(category, operation=operation) for category in request.categories),
         share_refusal_words=share_refusal_words(language),
         share_refusal_words_language=language,

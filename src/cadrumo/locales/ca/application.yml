@@ -2654,6 +2654,9 @@ application:
       inventory_retired_book_holds_stock: Un llibre d'existències de {year} donat
         de baixa encara té existències. A Llibre › Actius › Existències, restaura'l
         o corregeix-ne les existències.
+      ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
+        {row_date}, {row_amount}, queda fora d''aquesta declaració: el moviment que
+        la paga indica una altra base o una altra quota.'
       ledger_movement_left_out: 'El moviment del {row_date}, «{row_description}»,
         {row_amount}, queda fora d''aquesta declaració: {movement_gap}.'
       ledger_rows_outside_period: 'Moviments amb data fora d''aquest període: {count},
@@ -2928,6 +2931,8 @@ application:
           entre els anys
         cash_accounting_evidence_incoherent: les seves dades del criteri de caixa
           no concorden entre si
+        contradicts_linked_invoice: la seva base o la seva quota no coincideixen amb
+          les de la factura que paga
         cuota_on_zero_rated_row: porta quota d'IVA amb un tipus del zero per cent
         domestic_identification_on_intra_community_transaction: és una operació intracomunitària
           i l'altra part consta amb un NIF-IVA espanyol
@@ -2939,6 +2944,10 @@ application:
           la seva quota: revisa si portava retenció d''IRPF'
         inconsistent_iva_amount: 'la seva quota d''IVA no és la seva base pel seu
           tipus: revisa la quota'
+        inconsistent_iva_amount_eur: 'la seva quota en euros no lliga amb la seva
+          quota: revisa les xifres en euros'
+        inconsistent_recargo_amount_eur: 'indica un recàrrec d''equivalència en euros
+          però no porta recàrrec: revisa les xifres en euros'
         inconsistent_taxable_base: 'la seva base, la seva quota i el seu import no
           concorden: revisa la base imposable'
         missing_category: falta la seva categoria de despesa

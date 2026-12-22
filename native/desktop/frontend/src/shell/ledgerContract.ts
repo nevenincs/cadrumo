@@ -81,6 +81,7 @@ export const READINESS_REASONS = [
   "missing_taxable_base",
   "missing_iva_amount",
   "missing_iva_rate",
+  "inconsistent_amounts",
   "missing_eur_tax_substrate",
   "missing_counterparty_identification_state",
   "domestic_identification_on_intra_community_transaction",

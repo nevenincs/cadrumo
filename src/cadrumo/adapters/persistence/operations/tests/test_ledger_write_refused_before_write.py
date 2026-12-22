@@ -26,7 +26,7 @@ from cadrumo.adapters.persistence.profile.tests.classification_origin_support im
 from cadrumo.adapters.persistence.profile.tests.evidence_test_support import store_evidence
 from cadrumo.adapters.persistence.profile.tests.governed_rule_breaking_support import (
     RuleBreakingTransactionRepository,
-    gross_breaking,
+    rule_breaking,
 )
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -222,7 +222,7 @@ def test_the_handed_row_breaks_a_governed_rule(profile: _Profile) -> None:
         ledger_ports_for_test(bucket_id=BUCKET_ID, objects=profile.objects) as ports,
         pytest.raises(TransactionValidationError),
     ):
-        gross_breaking(_business_row("probe")).validate_governed_facts(ports.operation)
+        rule_breaking(_business_row("probe")).validate_governed_facts(ports.operation)
 
 
 def _assert_refused_unwritten(

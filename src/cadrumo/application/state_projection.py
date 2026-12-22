@@ -94,7 +94,6 @@ from .ledger.preflight import (
     LedgerPreflightIssue,
     LedgerPreflightReport,
     preflight_ledger_tax_readiness,
-    preflight_reason_left_to_iva_ledger,
 )
 from .ledger.usage_ratio_repository import UsageRatioProfileLoader
 from .operator_actions.models import PreconditionVerdict
@@ -432,17 +431,10 @@ def _build_modelo_ledger_stage(
         operation=operation,
         held=held,
     )
-    ledger_sources = frozenset(
-        str(binding.source) for binding in snapshot.revision.bindings if binding.source in LEDGER_BINDING_SOURCE_KINDS
-    )
     return _ModeloReadinessLedgerStage(
         required=True,
         # A row left to fix that does not hold the calculation is listed, not refused on.
-        ready=all(
-            issue.reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS
-            or preflight_reason_left_to_iva_ledger(issue.reason, ledger_sources=ledger_sources)
-            for issue in report.issues
-        ),
+        ready=all(issue.reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS for issue in report.issues),
         period=report.period,
         checked_transaction_count=report.checked_transaction_count,
         issues=tuple(report.issues),

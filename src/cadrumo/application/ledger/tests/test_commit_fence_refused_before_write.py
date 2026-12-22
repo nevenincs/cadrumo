@@ -49,7 +49,9 @@ def _run(tracker: LedgerCommitAttemptTracker, writes: list[Callable[[], None]]) 
 
 
 def _refused() -> None:
-    raise LedgerWriteRefusedBeforeWriteError(TransactionValidationError("gross does not reconstitute"))
+    raise LedgerWriteRefusedBeforeWriteError(
+        TransactionValidationError("a cash-accounting row requires operation_date")
+    )
 
 
 def _written() -> None:

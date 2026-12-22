@@ -365,6 +365,7 @@ def test_renta_income_ledger_reads_converted_eur_amount() -> None:
     """FIXED: gross_amount is the converted 900.00, not the native 1000.00."""
     tx = _converted_transaction(
         direction=TransactionDirection.INCOMING,
+        taxable_base=_NATIVE_AMOUNT,
         irpf_category="actividad_economica",
     )
     result = classify_income_transaction(
@@ -430,6 +431,7 @@ def test_impatriado_income_ledger_reads_converted_eur_amount() -> None:
         target_casilla_id=validated_casilla_id("01", surface="currency parity impatriado target"),
         source_jurisdictions=frozenset({"ES"}),
         eligible_income_categories=frozenset({"actividad_economica"}),
+        authority=_pinned_operation(),
     )
     assert not isinstance(result, ImpatriadoIncomeLedgerAggregationIssue), result
     assert result is not None

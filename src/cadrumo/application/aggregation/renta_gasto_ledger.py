@@ -59,9 +59,6 @@ from typing import TYPE_CHECKING, NamedTuple
 from pydantic import BaseModel, Field
 
 from ...core.casilla_id import CasillaId
-from ...core.external_constants import OutputLanguage
-from ...core.i18n.render import normalise_supported_language, output_language
-from ...core.i18n.render import tr as render_tr
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -107,6 +104,11 @@ from .errors import AggregationValidationError
 from .grouping import CumulativeWindow, cumulative_year_to_date_window, fold_casilla_observations
 from .iva_ledger_classification import is_payment_outside_iva_scope
 from .models import CasillaAggregation, LedgerAggregationResultBase
+
+# Intra-package reuse of the sibling ledger's category-rule construction and
+# resolvers, permitted by the architecture rule; the cross-package boundary is
+# enforced elsewhere.
+from .named_movement import LedgerRowIssueFacts, NamedMovement
 from .renta_business_eligibility import (
     RentaExpenseAdvisory,
     exclusive_business_use,
@@ -115,14 +117,9 @@ from .renta_business_eligibility import (
     renta_expense_business_proportion,
     row_scaling_proportion,
 )
-
-# Intra-package reuse of the sibling ledger's category-rule construction and
-# resolvers, permitted by the architecture rule; the cross-package boundary is
-# enforced elsewhere.
 from .renta_imputation import (
     ImputationCriteria,
     ImputationUnresolved,
-    UnplacedMovement,
     expense_incurred_date,
     impute_ledger_row,
     read_rows_touching_window,
@@ -145,6 +142,7 @@ from .renta_ledger_evidence import (
     refund_left_to_correction_netting,
 )
 from .renta_ledger_models import RentaLedgerAggregationIssue
+from .renta_row_completeness import renta_row_gap
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -172,7 +170,12 @@ class RentaGastoLedgerAggregationIssueReason(StrEnum):
     # which is NOT a Renta gasto, so it cannot be aggregated IVA-exclusively. The
     # row is surfaced (no silent over-declaration of gastos) rather than
     # gross-folded; the operator tags it with a taxable_base via classify.
-    MISSING_TAXABLE_BASE = "missing_taxable_base"
+    MISSING_TAXABLE_BASE = shared_issue_reasons.MISSING_TAXABLE_BASE
+    # The received invoice the row pays cannot supply the base the row does not state.
+    LINKED_INVOICE_UNUSABLE = "linked_invoice_unusable"
+    UNCLASSIFIED_BUSINESS_STATE = shared_issue_reasons.UNCLASSIFIED_BUSINESS_STATE
+    UNCATEGORISED_MOVEMENT = shared_issue_reasons.UNCATEGORISED_MOVEMENT
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
     # An expense with no spending category: no deduction rule can run on it, and
     # the gasto is not zero either, so the row is held back.
     MISSING_CATEGORY = shared_issue_reasons.MISSING_CATEGORY
@@ -186,6 +189,7 @@ class RentaGastoLedgerAggregationIssueReason(StrEnum):
     INELIGIBLE_DEDUCTIBILITY = shared_issue_reasons.INELIGIBLE_DEDUCTIBILITY
     EXCLUSIVE_USE_REQUIRED = shared_issue_reasons.EXCLUSIVE_USE_REQUIRED
     MISSING_OWNERSHIP_SHARE = shared_issue_reasons.MISSING_OWNERSHIP_SHARE
+    MISSING_USAGE_RATIO = shared_issue_reasons.MISSING_USAGE_RATIO
     # A supplier's refund whose invoice cannot state what it takes back.
     REFUND_EVIDENCE_REFUSED = "refund_evidence_refused"
 
@@ -198,7 +202,7 @@ class RentaGastoLedgerAggregationIssueReason(StrEnum):
 #: Shortening the sentence is strictly the lesser loss.
 
 
-class RentaGastoLedgerAggregationIssue(BaseModel):
+class RentaGastoLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while aggregating gasto ledger rows."""
 
     model_config = STRICT_FROZEN_CONFIG
@@ -208,12 +212,8 @@ class RentaGastoLedgerAggregationIssue(BaseModel):
     detail: IssueDetail
     category_id: str | None = Field(default=None, min_length=1, max_length=128)
     """The row's ledger category, so a refused row can still be recognised by what it declares."""
-    detail_language: OutputLanguage | None = None
-    """The language ``detail`` is worded in for the filer, when it is; ``None`` for a technical account."""
     unplaced_by: ImputationUnresolved | None = None
     """Why RIRPF art. 7 places the row in no ejercicio, on an ``imputation_unresolved`` issue only."""
-    movement: UnplacedMovement | None = None
-    """The date, description and amount of an unplaced row, so the box it holds can name it."""
 
 
 class RentaGastoObservation(BaseModel):
@@ -543,7 +543,11 @@ def _classified_gasto_rows(
         if outcome is None:
             continue
         if isinstance(outcome, RentaGastoLedgerAggregationIssue):
-            issues.append(outcome.model_copy(update={"category_id": transaction.category_id}))
+            issues.append(
+                outcome.model_copy(
+                    update={"category_id": transaction.category_id, "movement": NamedMovement.of(transaction)}
+                )
+            )
         else:
             observations.append(outcome)
             advisory = accepted_row_advisory(transaction, rules=rules, authority=operation)
@@ -587,7 +591,7 @@ def classify_gasto_transaction(
         authority=operation,
     )
     if proportion is None:
-        return None
+        return _unclassified_gasto_issue(transaction, start=cumulative_start, end=cumulative_end)
 
     filing_date = _imputed_gasto_date(transaction, criteria=criteria, invoices=invoices, authority=operation)
     if isinstance(filing_date, ImputationUnresolved):
@@ -632,6 +636,7 @@ def classify_gasto_transaction(
         cumulative_end=cumulative_end,
         filing_date=filing_date,
         base_known=refund is not None or linked_base is not None or outside_iva,
+        authority=operation,
     )
     if gate_issue is not None:
         return gate_issue
@@ -657,6 +662,26 @@ def classify_gasto_transaction(
     )
 
 
+def _unclassified_gasto_issue(
+    transaction: Transaction, *, start: date, end: date
+) -> RentaGastoLedgerAggregationIssue | None:
+    """Name a payment of the window nobody has said is business or private; any other skipped row says nothing."""
+    paid = transaction.raw.value_date or transaction.raw.booked_date
+    settled = {BusinessClassification.PERSONAL, BusinessClassification.REVIEWED_EXCLUDED}
+    if (
+        transaction.direction is not TransactionDirection.OUTGOING
+        or transaction.business_classification in settled
+        or has_savings_link(posicion_ref=transaction.posicion_ref)
+        or not start <= paid <= end
+    ):
+        return None
+    return RentaGastoLedgerAggregationIssue(
+        transaction_id=transaction.transaction_id,
+        reason=RentaGastoLedgerAggregationIssueReason.UNCLASSIFIED_BUSINESS_STATE,
+        detail=f"business classification {transaction.business_classification.value!r} cannot feed Renta gastos",
+    )
+
+
 def _owned_gasto_proportion(
     transaction: Transaction, *, refunded: bool, accept_activity_marker: bool, authority: GovernedFactSource
 ) -> Decimal | None:
@@ -667,8 +692,7 @@ def _owned_gasto_proportion(
     receipt. A row the operator reviewed and deliberately excluded stays excluded, a
     stronger disposition than the actividad category tag. PERSONAL and unclassified
     OUTGOING rows are not deductible gastos unless an explicit activity category marks
-    them as part of the selected activity set, so the operator sees a genuinely lost
-    gasto from a downstream gate rather than advisory noise on every personal line.
+    them as part of the selected activity set; the caller names an unclassified one.
     """
     if transaction.direction is not TransactionDirection.OUTGOING and not refunded:
         return None
@@ -779,7 +803,7 @@ def _linked_invoice_base(
     if isinstance(payload, RentaLedgerAggregationIssue):
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction.transaction_id,
-            reason=RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
+            reason=RentaGastoLedgerAggregationIssueReason.LINKED_INVOICE_UNUSABLE,
             detail=f"the movement states no base imponible and its linked invoice cannot supply one: {payload.detail}",
         )
     return payload.taxable_base
@@ -813,7 +837,6 @@ def _unplaced_gasto_issue(
         reason=RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
         detail=f"{unresolved.value}: payment of {cash} cannot be placed in an ejercicio",
         unplaced_by=unresolved,
-        movement=UnplacedMovement.of(transaction),
     )
 
 
@@ -1038,7 +1061,8 @@ def _gasto_gate_issue(
     cumulative_start: date,
     cumulative_end: date,
     filing_date: date,
-    base_known: bool = False,
+    base_known: bool,
+    authority: GovernedFactSource,
 ) -> RentaGastoLedgerAggregationIssue | None:
     """Return the first downstream issue for an eligible gasto transaction."""
     if not (cumulative_start <= filing_date <= cumulative_end):
@@ -1054,20 +1078,16 @@ def _gasto_gate_issue(
             detail=f"transaction currency {transaction.raw.currency!r} is not supported for Renta gastos",
         )
 
-    # A deductible gasto must declare its IVA-exclusive base imponible: the gross
-    # transfer carries indirect tax that is recovered elsewhere and is
-    # not a Renta gasto. Without a taxable_base we cannot fold it IVA-exclusively,
-    # so surface it (the operator tags it via classify) rather than gross-folding
-    # and silently OVER-declaring gastos (which would under-state the pago
-    # fraccionado). Preflight already requires taxable_base, so this is a backstop.
-    # A payment outside the IVA taxable event arrives here with base_known set:
-    # it has no base imponible, and the words say how to record that.
-    if transaction.taxable_base is None and not base_known:
+    # The gross transfer carries indirect tax recovered elsewhere, which is not a Renta gasto, so a
+    # row short of its base is left out and named rather than folded whole, which would overstate
+    # the gastos and understate the pago fraccionado.
+    gap = renta_row_gap(transaction, base_known=base_known, authority=authority)
+    if gap is not None:
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction_id,
-            reason=RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
-            detail=render_tr("aggregation.renta_gasto_ledger.missing_taxable_base"),
-            detail_language=OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value),
+            reason=RentaGastoLedgerAggregationIssueReason(gap.reason),
+            detail=gap.detail,
+            inconsistent_field=gap.inconsistent_field,
         )
     return None
 

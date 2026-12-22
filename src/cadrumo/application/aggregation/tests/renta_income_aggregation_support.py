@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
-from typing import override
+from typing import Literal, override
 
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     PublishedGovernedFactSource,
@@ -179,11 +179,13 @@ def income_transaction(
     *,
     value_date: date,
     amount: Decimal = Decimal("1000.00"),
+    taxable_base: Decimal | Literal["whole_amount"] | None = "whole_amount",
     currency: str = "EUR",
     business_classification: BusinessClassification = BusinessClassification.BUSINESS,
     business_pct: Decimal | None = None,
     lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
 ) -> Transaction:
+    """Return one receipt; it states its whole amount as base unless told otherwise, and ``None`` states none."""
     return Transaction.model_validate(
         {
             "raw": raw_transaction(
@@ -200,7 +202,7 @@ def income_transaction(
             "business_pct": business_pct,
             "purchase_invoice_evidence_id": None,
             "category_id": None,
-            "taxable_base": None,
+            "taxable_base": amount if taxable_base == "whole_amount" else taxable_base,
             "iva_rate": None,
             "iva_amount": None,
             "lifecycle_state": lifecycle_state,
@@ -215,13 +217,14 @@ def actividad_transaction(
     *,
     value_date: date,
     amount: Decimal = Decimal("1000.00"),
-    taxable_base: Decimal | None = None,
+    taxable_base: Decimal | Literal["whole_amount"] | None = "whole_amount",
     iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
     irpf_category: str | None = "actividad_economica",
     business_classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED,
     business_pct: Decimal | None = None,
 ) -> Transaction:
+    """Return one activity receipt; it states its whole amount as base unless told otherwise."""
     return Transaction.model_validate(
         {
             "raw": raw_transaction(
@@ -237,7 +240,7 @@ def actividad_transaction(
             "business_pct": business_pct,
             "purchase_invoice_evidence_id": None,
             "category_id": None,
-            "taxable_base": taxable_base,
+            "taxable_base": amount if taxable_base == "whole_amount" else taxable_base,
             "iva_rate": iva_rate,
             "iva_amount": iva_amount,
             "irpf_category": irpf_category,
@@ -267,6 +270,7 @@ def actividad_transaction_with_source(
             "group_label": None,
             "business_classification": BusinessClassification.BUSINESS,
             "irpf_category": "actividad_economica",
+            "taxable_base": amount,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "classified_at": datetime(1980, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",

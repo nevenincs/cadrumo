@@ -147,23 +147,27 @@ def test_the_general_regime_may_record_an_operation_date() -> None:
     assert transaction.operation_date == _OPERATION
 
 
-def test_the_general_regime_still_refuses_cash_accounting_settlement_evidence() -> None:
+def test_the_general_regime_still_refuses_cash_accounting_settlement_evidence(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Only the collection series stayed regime-gated, and it must stay so.
 
     A general-regime operation settles in one movement, so a collection series
-    on such a row would describe a regime the taxpayer is not in.
+    on such a row would describe a regime the taxpayer is not in. The regime
+    vocabulary is governed, so the refusal comes with the row's admission.
     """
+    row = _transaction(
+        "tx-evidence",
+        cash_accounting_payment_evidence=(
+            {
+                "payment_date": _PAYMENT,
+                "taxable_base": Decimal("1000.00"),
+                "iva_amount": _CUOTA,
+            },
+        ),
+    )
     with pytest.raises(ValidationError, match="requires a non-NONE cash_accounting_treatment"):
-        _transaction(
-            "tx-evidence",
-            cash_accounting_payment_evidence=(
-                {
-                    "payment_date": _PAYMENT,
-                    "taxable_base": Decimal("1000.00"),
-                    "iva_amount": _CUOTA,
-                },
-            ),
-        )
+        TransactionCatalogue.from_transactions((row,), authority=operation)
 
 
 def test_the_eligible_span_covers_both_dates_without_the_criterio_de_caja_fallback(

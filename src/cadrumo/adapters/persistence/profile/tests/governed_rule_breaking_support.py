@@ -7,11 +7,11 @@ validation, its typed pre-write refusal and every caller above it.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from decimal import Decimal
 from typing import override
 
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+from cadrumo.domain.iva.schema import IvaCashAccountingTreatment
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.domain.transactions.models import Transaction
 
@@ -20,13 +20,13 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 type Serialiser = Callable[..., bytes]
 
 
-def gross_breaking(row: Transaction) -> Transaction:
-    """Copy ``row`` as a business row whose base and IVA do not reconstitute its gross, as a copy skips validation."""
+def rule_breaking(row: Transaction) -> Transaction:
+    """Copy ``row`` as a business row under the cash-accounting regime without its operation date, unvalidated."""
     return row.model_copy(
         update={
             "business_classification": BusinessClassification.BUSINESS,
-            "taxable_base": Decimal("10.00"),
-            "iva_amount": Decimal("2.10"),
+            "cash_accounting_treatment": IvaCashAccountingTreatment("supplier_regime"),
+            "operation_date": None,
         }
     )
 
@@ -42,7 +42,7 @@ def rule_breaking_serialiser(original: Serialiser, breaks: Collection[str]) -> S
         validate: bool,
     ) -> bytes:
         if validate and transaction.transaction_id in breaks:
-            transaction = gross_breaking(transaction)
+            transaction = rule_breaking(transaction)
         return original(repository, transaction, operation=operation, validate=validate)
 
     return serialise
@@ -65,5 +65,5 @@ class RuleBreakingTransactionRepository(TransactionCatalogueRepository):
         validate: bool,
     ) -> bytes:
         if validate and transaction.transaction_id == self._breaks:
-            transaction = gross_breaking(transaction)
+            transaction = rule_breaking(transaction)
         return super()._serialise_transaction(transaction, operation=operation, validate=validate)

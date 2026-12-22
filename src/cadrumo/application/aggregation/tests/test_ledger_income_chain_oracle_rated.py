@@ -44,10 +44,9 @@ unrelated routes landing on 150 is the grounding; had the test recomputed
 nothing.
 
 The second half is the same invoice with its base unrecorded, which is the
-common state of a clean bank import. It is not a degraded version of the first:
-casilla 01 receives 1060 instead of 1000, so the taxpayer OVER-declares by 60
-while the 150 credit disappears. Both movements are visible only because the
-ungrounded screen fires, which is the property pinned here.
+common state of a clean bank import. The movement reaches no casilla: counting
+its 1060 of cash would over-declare by 60 while the 150 credit disappeared. It
+is named as uncategorised instead, and the recorded invoices beside it count.
 """
 
 from __future__ import annotations
@@ -76,7 +75,9 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.transactions.retencion_facts import load_retencion_actividades_rates
+from ..named_movement import NamedMovement
 from ..renta_income_ledger import aggregate_renta_income_ledger
+from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from .renta_income_aggregation_support import (
     M130_MODELO,
     m130_activity_category_matcher,
@@ -170,7 +171,12 @@ def _invoice_row(*, declares_substrate: bool, cash: Decimal | None = None) -> Tr
 
 
 def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None, authority: GovernedFactSource):
-    """Drive one invoice through the production aggregation link of the chain.
+    """Drive one invoice through the production aggregation link of the chain."""
+    return _aggregated_rows(_invoice_row(declares_substrate=declares_substrate, cash=cash), authority=authority)
+
+
+def _aggregated_rows(*rows: Transaction, authority: GovernedFactSource):
+    """Drive ledger rows through the production aggregation link of the chain.
 
     Deliberately runs the real classifier rather than hand-building an
     observation: the grounding marker and the withholding derivation are set
@@ -178,9 +184,7 @@ def _aggregated(*, declares_substrate: bool, cash: Decimal | None = None, author
     this module exists to cover.
     """
     return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(
-            (_invoice_row(declares_substrate=declares_substrate, cash=cash),), authority=authority
-        ),
+        TransactionCatalogue.from_transactions(rows, authority=authority),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,
@@ -308,56 +312,43 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory(authority_operation:
     assert screened.observations == ()
 
 
-def test_the_unrecorded_invoice_over_declares_casilla_01_and_loses_its_credit(
+def test_the_unrecorded_invoice_reaches_no_casilla_and_is_named(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """One missing field moves casilla 01 up by 60 and destroys the 150 credit.
+    """The bank line alone states neither the base nor its IVA, so it counts nowhere.
 
-    This is the rated invoice's error direction, and it is the OPPOSITE of the
-    exempt case: the cash the bank credited (1060) exceeds the ingresos
-    integros (1000) because the IVA collected on Hacienda's behalf outweighs
-    the retencion withheld. So the taxpayer over-declares income AND
-    under-claims the credit at once -- 210 worse off on one invoice, in two
-    directions nothing would otherwise watch.
+    Its cash is not a measure of the income: 1060 is the base plus the cuota
+    less the retencion, so counting it would over-declare casilla 01 by 60. The
+    movement is named by the date, description and amount its owner knows it by.
     """
-    revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False, authority=authority_operation)
+    row = _invoice_row(declares_substrate=False)
+    aggregation = _aggregated_rows(row, authority=authority_operation)
 
-    assert len(aggregation.observations) == 1
-    observation = aggregation.observations[0]
-    assert observation.grounding is LedgerIncomeGrounding.CASH_FALLBACK
-    assert observation.withheld_derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
-
-    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
-    partition = ledger_renta_withholding_derivation_partition(revision, aggregation.observations)
-
-    assert resolved[_INGRESOS_BINDING] == _CASH
-    assert resolved[_INGRESOS_BINDING] - _BASE == Decimal("60.00")
-    assert resolved[_RETENCIONES_BINDING] == Decimal("0")
-    assert partition.unresolved_observations == (observation,)
-    assert partition.inferred_total == Decimal("0"), (
-        "nothing was reconstructed here, so there is no excluded amount to report"
+    assert aggregation.observations == ()
+    (issue,) = aggregation.issues
+    assert issue.transaction_id == row.transaction_id
+    assert issue.reason is RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert issue.movement == NamedMovement(
+        on=_VALUE_DATE, description="Servicios profesionales F-2026-011", amount=_CASH, currency="EUR"
     )
 
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(modelo_130_revision(), aggregation.observations)
+    assert resolved[_INGRESOS_BINDING] == Decimal("0")
+    assert resolved[_RETENCIONES_BINDING] == Decimal("0")
 
-def test_the_unrecorded_invoice_is_surfaced_rather_than_silently_folded(
+
+def test_the_recorded_invoice_counts_in_full_beside_an_unrecorded_one(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """The cash-fallback contribution fires the advisory, naming the disturbed fact.
+    """The casilla is the recorded base alone: the other receipt neither adds its cash nor holds the box."""
+    recorded = _invoice_row(declares_substrate=True)
+    unrecorded = _invoice_row(declares_substrate=False, cash=Decimal("500.00"))
+    aggregation = _aggregated_rows(recorded, unrecorded, authority=authority_operation)
 
-    The fallback is deliberately kept -- dropping the row would under-declare
-    by its whole value, strictly worse than mis-measuring it -- so visibility
-    is the entire safeguard. The screen must name the row and the only
-    base-reading fact M130 declares: cash folded into ``ingresos_integros_sum``.
-    """
-    revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False, authority=authority_operation)
-
-    screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
-
-    assert len(screened.observations) == 1
-    assert screened.observations[0].target_casilla_id == M130_INGRESOS_CASILLA
-    assert screened.facts == frozenset({"ingresos_integros_sum"})
+    assert [observation.transaction_id for observation in aggregation.observations] == [recorded.transaction_id]
+    assert [issue.transaction_id for issue in aggregation.issues] == [unrecorded.transaction_id]
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(modelo_130_revision(), aggregation.observations)
+    assert resolved[_INGRESOS_BINDING] == _BASE
 
 
 # --------------------------------------------------------------------------- #

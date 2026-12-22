@@ -21,21 +21,19 @@ from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.prose_elision import IssueDetail
 from . import renta_income_evidence, shared_issue_reasons
+from .named_movement import LedgerRowIssueFacts
 from .renta_imputation import ImputationUnresolved
 
 
 class RentaIncomeLedgerAggregationIssueReason(StrEnum):
     """Machine-readable reasons why a ledger row did not produce an income observation.
 
-    Every member here EXCLUDES a row. The income pipeline's third outcome —
-    a row that is declarable but ungrounded — is deliberately NOT modelled as
-    an issue: such a row still contributes, so recording it as an exclusion
-    would misstate the aggregation. ``MISSING_TAXABLE_BASE`` is the shared
-    vocabulary for the ungrounded condition (spelled identically by the IVA
-    and gasto ledgers, where it genuinely does exclude), and the income
-    pipeline reports it through the
+    Every member here EXCLUDES a row. A receipt of an invoice that cannot
+    supply its base is declarable but ungrounded: it still contributes, so it
+    is reported through the
     :class:`~cadrumo.core.aggregation.LedgerIncomeGrounding` marker on the
-    observation instead.
+    observation and not here. A receipt that names no invoice and states no
+    base is incomplete, and is left out as it is of the IVA return.
     """
 
     UNSUPPORTED_DIRECTION = shared_issue_reasons.UNSUPPORTED_DIRECTION
@@ -50,6 +48,9 @@ class RentaIncomeLedgerAggregationIssueReason(StrEnum):
     # RIRPF art. 7 cannot place the row: no criterion, no accrual date, or a
     # criterion change that would compute it nowhere. The row enters no box.
     IMPUTATION_UNRESOLVED = "imputation_unresolved"
+    MISSING_TAXABLE_BASE = shared_issue_reasons.MISSING_TAXABLE_BASE
+    UNCATEGORISED_MOVEMENT = shared_issue_reasons.UNCATEGORISED_MOVEMENT
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
 
 
 _DERIVED_WITHHOLDING_MARKERS: frozenset[LedgerWithholdingDerivation] = frozenset(
@@ -88,7 +89,7 @@ RECEIPT_UNPLACED_CAUSES: frozenset[ImputationUnresolved] = frozenset(
 )
 
 
-class RentaIncomeLedgerAggregationIssue(BaseModel):
+class RentaIncomeLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while aggregating income ledger rows."""
 
     model_config = STRICT_FROZEN_CONFIG

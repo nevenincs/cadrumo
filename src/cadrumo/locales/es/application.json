@@ -1140,6 +1140,7 @@
 "application.modelo.calc_diagnostic_fact.inventory_purchase_claim_refused": "{count} compras del inventario de {year} indican un movimiento que no coincide con ellas.",
 "application.modelo.calc_diagnostic_fact.inventory_purchase_ledger_row_unstated": "{count} compras del inventario de {year} no indican qué movimiento las registra.",
 "application.modelo.calc_diagnostic_fact.inventory_retired_book_holds_stock": "Un libro de existencias de {year} dado de baja todavía tiene existencias. En Libro › Activos › Existencias, restáuralo o corrige sus existencias.",
+"application.modelo.calc_diagnostic_fact.ledger_invoice_left_out": "La factura {invoice_number} de {counterparty}, del {row_date}, {row_amount}, queda fuera de esta declaración: el movimiento que la paga indica otra base u otra cuota.",
 "application.modelo.calc_diagnostic_fact.ledger_movement_left_out": "El movimiento del {row_date}, «{row_description}», {row_amount}, queda fuera de esta declaración: {movement_gap}.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_outside_period": "Movimientos con fecha fuera de este periodo: {count}, del {start} al {end}. No cuentan en esta declaración.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_unplaced": "Movimientos que no se pueden imputar a ningún ejercicio: {count}. Esta cifra queda sin resolver en lugar de contar como cero. Abre cada movimiento desde su nota, indica lo que le falta y vuelve a calcular.",
@@ -1256,12 +1257,15 @@
 "application.modelo.calc_diagnostic_words.movement_gap.activity_marked_pending_annual_review": "está marcado como de la actividad y falta revisarlo",
 "application.modelo.calc_diagnostic_words.movement_gap.capital_subsidy_schedule_unknown": "falta cómo se reparte la subvención de capital entre los años",
 "application.modelo.calc_diagnostic_words.movement_gap.cash_accounting_evidence_incoherent": "sus datos del criterio de caja no concuerdan entre sí",
+"application.modelo.calc_diagnostic_words.movement_gap.contradicts_linked_invoice": "su base o su cuota no coinciden con las de la factura que paga",
 "application.modelo.calc_diagnostic_words.movement_gap.cuota_on_zero_rated_row": "lleva cuota de IVA con un tipo del cero por ciento",
 "application.modelo.calc_diagnostic_words.movement_gap.domestic_identification_on_intra_community_transaction": "es una operación intracomunitaria y la otra parte figura con un NIF-IVA español",
 "application.modelo.calc_diagnostic_words.movement_gap.eu_member_state_on_export_transaction": "es una exportación y la otra parte figura en un país de la Unión Europea",
 "application.modelo.calc_diagnostic_words.movement_gap.inadmissible_deduction_classification": "el tipo de deducción de su IVA no corresponde a su categoría",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_irpf_category": "su importe no concuerda con su base y su cuota: revisa si llevaba retención de IRPF",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount": "su cuota de IVA no es su base por su tipo: revisa la cuota",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount_eur": "su cuota en euros no casa con su cuota: revisa las cifras en euros",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_recargo_amount_eur": "indica un recargo de equivalencia en euros pero no lleva recargo: revisa las cifras en euros",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_taxable_base": "su base, su cuota y su importe no concuerdan: revisa la base imponible",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_category": "falta su categoría de gasto",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_counterparty_establishment_on_export": "es una exportación y falta el país de la otra parte",
@@ -2850,5 +2854,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "15c162c28397b42039af0c78102bb83af685286da1183ff57796b89e6f709f1f"
+"source_sha256": "e477d5a66c81bf191df1789b00cf4405cd314067d48923b4829c05483b517059"
 }

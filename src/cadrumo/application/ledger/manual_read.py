@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ...core.period import Period
 from ...domain.iva.schema import EUMemberState, IvaCategory
+from ...domain.transactions.amount_consistency import amount_inconsistency
 from ...domain.transactions.classification_origin import classification_decided_by, figures_derived
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
@@ -42,6 +43,7 @@ from .actions_common import (
 )
 from .business_money import MonthTotals, business_money_contribution, read_month_totals
 from .models import (
+    LedgerAmountInconsistencyPayload,
     LedgerReviewQuery,
     LedgerReviewQueryResult,
     LedgerStatusReport,
@@ -180,6 +182,20 @@ def _optional_ledger_enum_value(value: IvaCategory | EUMemberState | None) -> st
     return value.value
 
 
+def _amount_inconsistency_payload(
+    transaction: Transaction, *, authority: GovernedFactSource
+) -> LedgerAmountInconsistencyPayload | None:
+    """Return the mark of a row whose own amounts disagree, or ``None`` when they agree."""
+    found = amount_inconsistency(transaction, authority=authority)
+    if found is None:
+        return None
+    return LedgerAmountInconsistencyPayload(
+        field=found.field,
+        locale_key=found.locale_key,
+        context={name: str(value) for name, value in found.context.items()},
+    )
+
+
 def ledger_transaction_payload(transaction: Transaction, *, authority: GovernedFactSource) -> LedgerTransactionPayload:
     """Return the :class:`~cadrumo.application.ledger.models.LedgerTransactionPayload` for one ledger transaction.
 
@@ -253,6 +269,7 @@ def ledger_transaction_payload_fields(transaction: Transaction, *, authority: Go
         "value_in_eur": _display_optional_decimal(transaction.value_in_eur),
         "fx_rate": _display_optional_decimal(transaction.fx_rate),
         **_eur_figures_payload(transaction),
+        "amount_inconsistency": _amount_inconsistency_payload(transaction, authority=authority),
         "created_at": transaction.created_at.isoformat(),
         "modified_at": transaction.modified_at.isoformat(),
     }

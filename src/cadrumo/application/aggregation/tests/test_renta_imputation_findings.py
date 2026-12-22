@@ -44,6 +44,8 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
+    left_out_movements,
+    reasons,
     resolve_m100,
 )
 from .renta_income_aggregation_support import catalogue_read_ports
@@ -413,17 +415,17 @@ def test_the_election_boxes_keep_their_roles_in_each_edition(edition: int) -> No
 
 
 @pytest.mark.parametrize("criterion", [DEVENGO, CASH])
-def test_a_capital_subsidy_stays_unresolved_under_either_criterion(
+def test_a_capital_subsidy_with_no_schedule_is_left_out_and_named_under_either_criterion(
     operation: PinnedAuthorityOperation, criterion: str
 ) -> None:
     catalogue = resolve_concepto_ingreso_catalogue(effective_date=date(LATER, 1, 1), authority=operation)
     row = _paying(date(LATER, 2, 1), "1000.00").model_copy(
-        update={"concepto_ingreso": catalogue.require("subvencion_capital")}
+        update={"concepto_ingreso": catalogue.require("subvencion_capital"), "taxable_base": Decimal("1000.00")}
     )
     resolution = resolve(operation, declared((LATER, criterion)), rows=(row,), year=LATER)
     assert resolution.binding_values[INCOME_0171] == ZERO
-    blocked = [item.message for item in resolution.diagnostics if item.binding_id == INCOME_0171]
-    assert any("capital_subsidy_schedule_unknown" in message for message in blocked)
+    assert left_out_movements(resolution) == [(row.transaction_id, "capital_subsidy_schedule_unknown")]
+    assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
 
 
 def test_a_part_paid_received_invoice_under_accrual_names_the_uncovered_rest(

@@ -121,12 +121,6 @@ export type PlanBlocker =
       kind: "amount_signed";
       fields: (PlanField | DraftFieldName)[];
     } & ServedBlockerWords)
-  /** The declared base and IVA stand above the cash, which only a declared
-   * withholding category accepts. */
-  | ({
-      kind: "needs_withholding_category";
-      fields: (PlanField | DraftFieldName)[];
-    } & ServedBlockerWords)
   /** The IVA derivation writes base, rate and IVA, which the movement also
    * has staged. */
   | ({

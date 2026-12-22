@@ -226,7 +226,7 @@ def test_a_linked_row_with_no_base_of_its_own_takes_the_base_its_invoice_states(
     assert _first_quarter_expense(linked, build_invoice_catalogue((invoice,))) == _AMOUNT
 
 
-def test_a_linked_row_its_invoice_does_not_settle_still_needs_its_base() -> None:
+def test_a_linked_row_its_invoice_does_not_settle_reports_the_invoice_as_unusable() -> None:
     """A movement for another amount than the invoice it links to cannot borrow that invoice's base."""
     bare = ledger_expense_transaction(
         "asesoria-febrero-parcial",
@@ -240,4 +240,4 @@ def test_a_linked_row_its_invoice_does_not_settle_still_needs_its_base() -> None
 
     result = _first_quarter(linked, build_invoice_catalogue((invoice,)))
     assert result.observations == ()
-    assert [issue.reason for issue in result.issues] == [RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE]
+    assert [issue.reason for issue in result.issues] == [RentaGastoLedgerAggregationIssueReason.LINKED_INVOICE_UNUSABLE]

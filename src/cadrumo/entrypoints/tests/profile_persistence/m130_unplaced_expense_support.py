@@ -2,9 +2,9 @@
 
 The filer keeps a sale of base 2.000,00 + 21 % IVA, invoiced and collected in
 February, and declares the accrual criterion (RIRPF art. 7) for the year. A
-50,00 payment in February is classified as a business expense but carries no
-document stating when it accrued, so the expenses before the simplified
-provision cannot be placed in the quarter: box 02 is left without a figure
+50,00 payment in February settles a purchase invoiced in dollars with no
+exchange rate, so what the invoice accrues is not known in euros and the
+expenses before the simplified provision cannot be worked out for the quarter: box 02 is left without a figure
 rather than read as zero, and every box worked out from it with it. Box 01 is
 the sale's base, 2.000,00. Last year's net activity income is stated as
 13.000,00, above the 12.000 euro limit of RIRPF art. 110.3.c, so box 13 is 0,00.
@@ -28,6 +28,7 @@ from ....application.modelo.edit_models import (
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -40,8 +41,8 @@ PRIOR_NET_INCOME = Decimal("13000")
 PRIOR_NET_INCOME_BINDING = "irpf.previous_year_economic_activity_net_income"
 EXPENSES_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
 UNPLACED_EXPENSES_CASILLA = "gastos-deducibles-previos"
-#: The description of the February payment no document dates.
-UNPLACED_PAYMENT = "pago-sin-documento"
+#: The number of the purchase invoiced in dollars with no exchange rate.
+UNPRICED_INVOICE = "R-0212"
 
 
 def accrual_criterion(year: int) -> UserProfileFact:
@@ -89,6 +90,30 @@ def _movement(name: str, on: date, amount: Decimal, *, incoming: bool) -> Transa
     )
 
 
+def build_invoice_in_dollars(bucket_id: str, *, on: date, operation: PinnedAuthorityOperation) -> Invoice:
+    """A received invoice of 50,00 USD that carries no exchange rate."""
+    with bundled_indexed_authority().operation() as operation:
+        priced = build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Proveedor SL",
+            counterparty_tax_id="B00010017",
+            counterparty_country="ES",
+            invoice_number=UNPRICED_INVOICE,
+            issued_at=on,
+            taxable_base=Decimal("50.00"),
+            iva_rate=Decimal("0"),
+            currency="EUR",
+            retention_amount=None,
+            iva_category=None,
+            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id, operation=operation).rate_provider,
+            operation=operation,
+        )
+    # The identity is worked out again, since the currency is part of it.
+    stated = priced.model_dump(mode="python", exclude={"invoice_id"})
+    return Invoice.model_validate({**stated, "currency": "USD"})
+
+
 def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: PinnedAuthorityOperation) -> None:
     """Store the quarter's records and state last year's net income through the production edit executor."""
     year = work.work_unit.filing_year
@@ -111,12 +136,19 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork, *, operation: Pinned
             operation=operation,
         )
     income = _movement("cobro-v-0210", date(year, 2, 10), Decimal("2420.00"), incoming=True)
-    expense = _movement(UNPLACED_PAYMENT, date(year, 2, 12), Decimal("50.00"), incoming=False)
+    purchase = build_invoice_in_dollars(bucket_id, on=date(year, 2, 12), operation=operation)
+    expense = _movement("pago-r-0212", date(year, 2, 12), Decimal("50.00"), incoming=False)
     linked = link_invoice_transaction_catalogues(
-        InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale}}),
+        InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale, purchase.invoice_id: purchase}}),
         TransactionCatalogue.from_transactions((income, expense), authority=operation),
         invoice_id=sale.invoice_id,
         transaction_id=income.transaction_id,
+    )
+    linked = link_invoice_transaction_catalogues(
+        linked.invoices,
+        linked.transactions,
+        invoice_id=purchase.invoice_id,
+        transaction_id=expense.transaction_id,
     )
     work.ports.invoice_repository.save(linked.invoices, operation=operation)
     work.ports.transaction_repository.save(linked.transactions, operation=operation)

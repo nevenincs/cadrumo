@@ -50,6 +50,7 @@ from .ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
+    left_out_movements,
     m130_box,
     resolve_m100,
     resolve_m130,
@@ -109,8 +110,9 @@ def renta_imputation_criterion_profile(
 
 
 def renta_imputation_criterion_receipt(
-    on: date, *, invoice_id: str | None = None, amount: Decimal = BANKED
+    on: date, *, invoice_id: str | None = None, amount: Decimal = BANKED, taxable_base: Decimal | None = None
 ) -> Transaction:
+    """One activity receipt; a receipt no invoice documents counts only once it states its own ``taxable_base``."""
     return Transaction.model_validate(
         {
             "raw": RawTransaction(
@@ -140,6 +142,7 @@ def renta_imputation_criterion_receipt(
             "classified_at": datetime(LATER, 2, 1, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
             "invoice_id": invoice_id,
+            "taxable_base": taxable_base,
         },
     )
 
@@ -503,20 +506,20 @@ def test_a_contradictory_criterion_withholds_the_agrarian_quarter_of_an_agrarian
     assert M130_AGRARIAN_BINDINGS.issubset(unresolved_bindings(resolution))
 
 
-def test_a_ledger_row_with_no_invoice_under_accrual_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
-    """The bank date is not a stand-in for an accrual nothing documents."""
-    resolution = resolve(
-        operation, declared((LATER, DEVENGO)), rows=(renta_imputation_criterion_receipt(date(LATER, 3, 1)),), year=LATER
-    )
+def test_a_ledger_row_with_no_invoice_under_accrual_is_left_out_and_named(operation: PinnedAuthorityOperation) -> None:
+    """The bank date is not a stand-in for an accrual nothing documents, and the box calculates without the row."""
+    row = renta_imputation_criterion_receipt(date(LATER, 3, 1), taxable_base=BASE)
+    resolution = resolve(operation, declared((LATER, DEVENGO)), rows=(row,), year=LATER)
     assert resolution.binding_values[INCOME_0171] == ZERO
-    assert INCOME_0171 in unresolved_bindings(resolution)
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert not unresolved_bindings(resolution)
 
 
 def test_a_ledger_row_with_no_invoice_under_cash_lands_on_its_bank_date(operation: PinnedAuthorityOperation) -> None:
-    resolution = resolve(
-        operation, declared((LATER, CASH)), rows=(renta_imputation_criterion_receipt(date(LATER, 3, 1)),), year=LATER
-    )
-    assert resolution.binding_values[INCOME_0171] > ZERO
+    row = renta_imputation_criterion_receipt(date(LATER, 3, 1), taxable_base=BASE)
+    resolution = resolve(operation, declared((LATER, CASH)), rows=(row,), year=LATER)
+    assert resolution.binding_values[INCOME_0171] == BASE
+    assert left_out_movements(resolution) == []
     assert not unresolved_bindings(resolution)
 
 
@@ -536,12 +539,13 @@ def test_an_unpaid_invoice_is_no_income_under_cash(operation: PinnedAuthorityOpe
 
 
 def test_an_advance_receipt_has_no_accrual_to_stand_on(operation: PinnedAuthorityOperation) -> None:
-    """An advance's date is when the money arrived, so accrual stays unresolved rather than taking it."""
+    """An advance's date is when the money arrived, so the receipt is left out and named rather than taking it."""
     received = date(LATER, 2, 1)
     row, invoice = paid_invoice(received, received, advance_received_on=received, authority=operation)
     resolution = resolve(operation, declared((LATER, DEVENGO)), rows=(row,), invoices=(invoice,), year=LATER)
     assert resolution.binding_values[INCOME_0171] == ZERO
-    assert INCOME_0171 in unresolved_bindings(resolution)
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert not unresolved_bindings(resolution)
 
 
 @pytest.mark.parametrize(
@@ -809,12 +813,15 @@ def test_m130_expense_accumulates_once_from_the_quarter_its_criterion_names(
     assert m130_box(resolution) == expected
 
 
-def test_an_expense_row_with_no_invoice_under_accrual_stays_unresolved(operation: PinnedAuthorityOperation) -> None:
+def test_an_expense_row_with_no_invoice_under_accrual_is_left_out_and_named(
+    operation: PinnedAuthorityOperation,
+) -> None:
     row = expense_row(date(2025, 4, 1), evidence_id=None)
     profile = renta_imputation_criterion_profile(operation, declared((2025, DEVENGO)))
     resolution = resolve_m130(ActivityAssetHistory(), "2T", rows=(row,), profile=profile, operation=operation)
     assert m130_box(resolution) == ZERO
-    assert "unresolved_binding" in {item.reason for item in resolution.diagnostics}
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert not {"unresolved_binding", "source_domain_not_ready"} & {item.reason for item in resolution.diagnostics}
 
 
 def test_a_contradictory_criterion_withholds_the_expense_box(operation: PinnedAuthorityOperation) -> None:

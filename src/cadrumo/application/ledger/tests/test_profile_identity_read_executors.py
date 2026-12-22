@@ -159,7 +159,7 @@ def _read_cases() -> tuple[_ReadCase, ...]:
         _ReadCase(
             "status",
             _request(status.LEDGER_STATUS_OPERATION_DEFINITION_ID, status.LedgerStatusRequest(profile_id=_PROFILE_ID)),
-            lambda ports: status.LedgerStatusExecutor(cast(Any, ports), cast(Any, ports)),
+            lambda ports: status.LedgerStatusExecutor(cast(Any, ports)),
         ),
         _ReadCase(
             "track",

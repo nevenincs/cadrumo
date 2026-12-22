@@ -816,9 +816,7 @@ def _settle_calculate_through_the_supervisor(
         )
 
 
-@pytest.mark.parametrize("blocking", ["unclassified_movement", "deduction_family_unresolved"])
 def test_a_blocked_ledger_settles_the_calculate_operation_refused_with_the_door_to_its_movement(
-    blocking: str,
     secure_objects: SecureObjectRepository,
     tmp_path: Path,
     *,
@@ -826,16 +824,12 @@ def test_a_blocked_ledger_settles_the_calculate_operation_refused_with_the_door_
 ) -> None:
     """APP-QA D44 saw the quarter's calculate settle FAILED on ERROR_MODELO_AGGREGATION_BINDING with effect unknown.
 
-    A movement the ledger cannot yet use is the person's to correct, so the
+    An invoice whose deduction the ledger cannot place is the person's to correct, so the
     supervisor settles the operation REFUSED on the ledger refusal's code, with
     nothing written, and the served detail names the movement and opens it.
     """
-    if blocking == "unclassified_movement":
-        quarter = _seed_linked_quarter(secure_objects, operation=operation)
-        held = _with_unclassified_movement(quarter, operation=operation)
-    else:
-        quarter = _seed_linked_quarter(secure_objects, operation=operation, received=(*_RECEIVED, _EQUIPMENT))
-        held = quarter.movement_by_invoice[_EQUIPMENT[0]]
+    quarter = _seed_linked_quarter(secure_objects, operation=operation, received=(*_RECEIVED, _EQUIPMENT))
+    held = quarter.movement_by_invoice[_EQUIPMENT[0]]
 
     receipt, detail = _settle_calculate_through_the_supervisor(quarter, secure_objects, tmp_path, operation=operation)
 
@@ -851,3 +845,62 @@ def test_a_blocked_ledger_settles_the_calculate_operation_refused_with_the_door_
     assert detail.refusal_words is not None
     assert held not in detail.refusal_words
     assert not quarter.calculations.load(operation=operation).revisions
+
+
+def test_an_unclassified_movement_is_left_out_and_named_and_the_quarter_reaches_the_oracle(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    quarter = _seed_linked_quarter(secure_objects, operation=operation)
+    left_out = _with_unclassified_movement(quarter, operation=operation)
+
+    revision = _calculate(quarter, operation=operation).revision
+
+    assert {box: Decimal(str(revision.casilla_values[_box(box)])) for box in _ORACLE} == _ORACLE
+    (issue,) = (issue for issue in revision.source_issues if issue.source_ref == f"transaction:{left_out}")
+    assert issue.reason == "ledger_movement_incomplete"
+    assert issue.fact is not None
+    values = dict(issue.fact.values)
+    assert values["row_date"] == date(_YEAR, 2, 20).isoformat()
+    assert values["row_description"] == "PAGO TARJETA PAPELERIA EJEMPLO"
+    assert values["row_amount"] == "-48.40"
+    assert values["movement_gap"] == "unclassified_business_state"
+
+
+def test_a_movement_contradicting_its_invoice_leaves_both_out_and_the_quarter_is_calculated(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """One sale of 2.000,00 leaves casilla 07 at 4.000,00 and casilla 09 at 840,00; the rest stands."""
+    quarter = _seed_linked_quarter(secure_objects, operation=operation)
+    transaction_id = quarter.movement_by_invoice["2025-001"]
+    held = every_transaction(quarter.transactions, operation=operation)
+    quarter.transactions.save(
+        TransactionCatalogue.from_transactions(
+            [
+                row.model_copy(
+                    update={
+                        "taxable_base": Decimal("1900.00"),
+                        "iva_rate": Decimal("0.21"),
+                        "iva_amount": Decimal("399.00"),
+                    }
+                )
+                if row.transaction_id == transaction_id
+                else row
+                for row in held.values()
+            ],
+            authority=operation,
+        ),
+        operation=operation,
+    )
+
+    result = _calculate(quarter, operation=operation)
+
+    values = result.revision.casilla_values
+    assert values[validated_casilla_id("07")] == Decimal("4000.00")
+    assert values[validated_casilla_id("09")] == Decimal("840.00")
+    assert values[validated_casilla_id("28")] == _ORACLE["28"]
+    named = [
+        (dict(item.fact.values).get("movement_gap"), dict(item.fact.values).get("invoice_number"))
+        for item in result.source_diagnostics
+        if item.fact is not None and str(item.reason) == "ledger_movement_incomplete"
+    ]
+    assert sorted(named, key=str) == [("contradicts_linked_invoice", None), (None, "2025-001")]

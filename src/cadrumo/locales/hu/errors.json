@@ -1109,8 +1109,8 @@
 "errors.transaction.eur_figures.derived_without_rate": "A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot, amellyel számolták őket, annak dátumát és forrását.",
 "errors.transaction.eur_figures.more_than_cents": "Az euróban megadott összegek legfeljebb két tizedesjegyet tartalmazhatnak.",
 "errors.transaction.eur_figures.pair_incomplete": "Az euróban megadott adóalap és adó összetartozik: add meg mindkettőt, vagy egyiket se.",
-"errors.transaction.eur_figures.stated_cuota_contradicted": "Az általad megadott euróban kifejezett adó nem egyezik a tétel adójával: az egyik nulla, a másik nem. Add meg újra az euróban kifejezett adóalapot és adót ugyanebben a szerkesztésben.",
-"errors.transaction.eur_figures.stated_recargo_contradicted": "Euróban kifejezett kiegészítő adót (recargo de equivalencia) adtál meg, de ehhez a tételhez már nem tartozik ilyen. Add meg újra az euróban kifejezett adóalapot és adót ugyanebben a szerkesztésben.",
+"errors.transaction.eur_figures.stated_cuota_contradicted": "Az általad megadott, euróban kifejezett adó nem egyezik a tétel adójával: az egyik nulla, a másik nem. Javítsd az euróban kifejezett adóalapot és adót.",
+"errors.transaction.eur_figures.stated_recargo_contradicted": "Euróban kifejezett kiegészítő adót (recargo de equivalencia) adtál meg, de ehhez a tételhez nem tartozik ilyen. Javítsd az euróban kifejezett összegeket.",
 "errors.transaction.eur_figures.stated_with_rate": "Az általad megadott euróösszegekhez nem tartozik árfolyam.",
 "errors.transaction.eur_figures_derivation.native_figures_missing": "Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa, így nincs mit átváltani. Előbb sorold be az adóalappal és a kulccsal.",
 "errors.transaction.eur_figures_derivation.not_foreign_currency": "Ez a mozgás már euróban van, így nincs kiszámítandó euróösszeg.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "55bff0462c311ae38de02a67fe6e3b4a368b60eb42b1675b9d61309efe2a926d"
+"source_sha256": "7d28999c3e2c344dc7b3b97bbf39b9fb81bd62ab282ce1d7676c222b400e8fb4"
 }

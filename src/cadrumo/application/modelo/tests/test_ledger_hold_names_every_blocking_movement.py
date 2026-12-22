@@ -19,8 +19,10 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
+from ....domain.iva.schema import IvaCategory
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitState, derive_work_unit_id
+from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.usage_ratios.model import UsageRatioProfile
 from ...aggregation.tests.ledger_source_mesh_support import (
@@ -67,11 +69,28 @@ def _work_unit() -> WorkUnit:
     )
 
 
-def _movement(name: str, *, taxable_base: Decimal | None, iva_amount: Decimal | None = Decimal("21.00")) -> Transaction:
+def _movement(name: str, *, taxable_base: Decimal | None = Decimal("800.00")) -> Transaction:
+    """A sale abroad whose box waits on a one-stop-shop fact only the profile can state."""
     return preflight_transaction(
         name,
+        direction=TransactionDirection.INCOMING,
+        amount=Decimal("800.00"),
+        category_id=None,
         taxable_base=taxable_base,
-        iva_amount=iva_amount,
+        iva_rate=Decimal("0"),
+        iva_amount=Decimal("0"),
+        iva_category=IvaCategory("operacion_no_sujeta"),
+        counterparty_country="GB",
+        booked_date=date(_YEAR, 2, 10),
+    )
+
+
+def _incomplete(name: str) -> Transaction:
+    """A categorised purchase with no base: left out and named by the calculation, so it holds nothing."""
+    return preflight_transaction(
+        name,
+        taxable_base=None,
+        iva_category=IvaCategory("domestic_general"),
         booked_date=date(_YEAR, 2, 10),
         deduction_stated=True,
     )
@@ -117,32 +136,22 @@ def _named(detail: OperationErrorDetailV1) -> dict[str, str]:
     }
 
 
-def test_each_blocking_movement_is_named_once_and_a_ready_one_is_not(operation: PinnedAuthorityOperation) -> None:
-    blocking = [
-        _movement("no-base-1", taxable_base=None),
-        _movement("no-base-2", taxable_base=None),
-        _movement("no-base-no-cuota", taxable_base=None, iva_amount=None),
-    ]
-    ready = _movement("ready", taxable_base=Decimal("100.00"))
+def test_each_blocking_movement_is_named_once_and_an_incomplete_one_is_not(operation: PinnedAuthorityOperation) -> None:
+    blocking = [_movement("sale-1"), _movement("sale-2"), _movement("sale-no-base", taxable_base=None)]
 
-    detail = _refusal_detail([*blocking, ready], operation)
+    detail = _refusal_detail([*blocking, _incomplete("no-base")], operation)
 
     named = _named(detail)
     assert set(named) == {movement.transaction_id for movement in blocking}
     assert detail.context_entries_omitted == 0
     for movement in blocking:
         assert movement.raw.description in named[movement.transaction_id]
-    # The movement that lacks two facts says both in its one entry.
-    one_need, two_needs = named[blocking[0].transaction_id], named[blocking[2].transaction_id]
-    assert two_needs.count(";") == one_need.count(";") + 1
 
 
 def test_movements_past_the_detail_cap_are_counted_and_the_sentence_is_kept(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    blocking = [
-        _movement(f"no-base-{index}", taxable_base=None) for index in range(MAX_OPERATION_ERROR_CONTEXT_ENTRIES + 5)
-    ]
+    blocking = [_movement(f"sale-{index}") for index in range(MAX_OPERATION_ERROR_CONTEXT_ENTRIES + 5)]
 
     detail = _refusal_detail(blocking, operation)
 
@@ -159,7 +168,7 @@ def test_movements_past_the_detail_cap_are_counted_and_the_sentence_is_kept(
 def test_an_invoice_put_right_on_its_own_record_is_named_beside_the_movements(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    movement = _movement("no-base", taxable_base=None)
+    movement = _movement("sale")
     invoice = ledger_source_mesh_invoice("e" * 64, bucket_id=_BUCKET_ID).model_copy(
         update={"issued_at": date(_YEAR, 2, 12), "iva_category": None, "linked_transaction_ids": ()}
     )

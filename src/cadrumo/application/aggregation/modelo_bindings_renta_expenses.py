@@ -103,6 +103,8 @@ from .modelo_bindings_support import (
     empty_source_resolution,
     revision_has_binding_source,
 )
+from .movements_left_out import LEFT_OUT_UNPLACED_CAUSES, issues_not_left_out, left_out_movement_diagnostics
+from .named_movement import NamedMovement
 from .renta_gasto_ledger import (
     RentaGastoLedgerAggregation,
     RentaGastoLedgerAggregationIssue,
@@ -114,7 +116,6 @@ from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
     ImputationFilingHistory,
-    UnplacedMovement,
     accrual_default_provenance,
     accruing_invoices,
     criterion_dependent_invoices,
@@ -154,7 +155,7 @@ class _NamedUnplacedRow(Protocol):
     def transaction_id(self) -> str: ...
 
     @property
-    def movement(self) -> UnplacedMovement | None: ...
+    def movement(self) -> NamedMovement | None: ...
 
 
 class _TransactionRow(Protocol):
@@ -365,19 +366,23 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         diagnosed_invoices = self._ports.invoice_reader.load(operation=context.operation)
         return (
             source_issue_diagnostics(
-                split.issues,
+                issues_not_left_out(split.issues),
                 source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
                 resolver_id=self.resolver_id,
                 held_back_reasons=frozenset(
                     {
-                        RentaLedgerAggregationIssueReason.MISSING_CATEGORY,
-                        RentaLedgerAggregationIssueReason.UNKNOWN_CATEGORY,
                         RentaLedgerAggregationIssueReason.DEFINITIVE_PRORRATA_PENDING,
                     }
                 ),
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",
                 suppressed_reasons=frozenset({RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED})
                 | not_activity_row_reasons,
+            )
+            + left_out_movement_diagnostics(
+                split.issues,
+                source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
+                resolver_id=self.resolver_id,
+                suppressed_reasons=not_activity_row_reasons,
             )
             + _expense_imputation_diagnostics(
                 context,
@@ -390,6 +395,7 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                     issue.detail
                     for issue in split.issues
                     if issue.reason is RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
+                    and issue.unplaced_by not in LEFT_OUT_UNPLACED_CAUSES
                 ),
                 unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,
@@ -1031,20 +1037,21 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 resolver_id=self.resolver_id,
             )
             + source_issue_diagnostics(
-                split.issues,
+                issues_not_left_out(split.issues),
                 source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
                 resolver_id=self.resolver_id,
                 held_back_reasons=frozenset(
                     {
-                        RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
-                        RentaGastoLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY,
-                        RentaGastoLedgerAggregationIssueReason.MISSING_CATEGORY,
-                        RentaGastoLedgerAggregationIssueReason.UNKNOWN_CATEGORY,
+                        RentaGastoLedgerAggregationIssueReason.LINKED_INVOICE_UNUSABLE,
                     }
                 ),
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",
-                message_language=lambda issue: issue.detail_language,
                 suppressed_reasons=frozenset({RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED}),
+            )
+            + left_out_movement_diagnostics(
+                split.issues,
+                source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
+                resolver_id=self.resolver_id,
             )
             + _expense_imputation_diagnostics(
                 context,
@@ -1057,6 +1064,7 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     issue.detail
                     for issue in split.issues
                     if issue.reason is RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
+                    and issue.unplaced_by not in LEFT_OUT_UNPLACED_CAUSES
                 ),
                 unplaced=unplaced_rows(split.issues),
                 touched_years=aggregation.imputation_years,

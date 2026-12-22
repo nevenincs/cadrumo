@@ -197,7 +197,14 @@ def test_m130_casilla_01_folds_seeded_ledger_income_on_live_calculate(
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_M130_BUCKET, objects=m130_objects)
 
     transactions = tuple(
-        _income_transaction(pid, value_date=value_date, amount=amount)
+        _income_transaction(
+            pid,
+            value_date=value_date,
+            amount=amount,
+            taxable_base=amount,
+            iva_rate=Decimal("0"),
+            iva_amount=Decimal("0"),
+        )
         for pid, (value_date, amount) in _M130_INCOME_BY_ID.items()
     )
     tx_repo.save(TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation)

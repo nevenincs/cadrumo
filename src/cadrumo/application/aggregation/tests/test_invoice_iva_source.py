@@ -25,16 +25,13 @@ from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.preflight import HeldTransactionCatalogue
-from ..errors import AggregationValidationError
+from ..contradicted_payments import ContradictedPayment, contradicted_payments
 from ..invoice_iva_source import (
     InvoiceIvaFinding,
     InvoiceIvaFindingReason,
-    InvoicePaymentPartition,
-    contradicting_linked_invoices,
     invoices_missing_source_document,
     period_invoice_iva_findings,
     period_invoice_iva_side,
-    refuse_contradicting_linked_movements,
 )
 from .ledger_source_mesh_support import (
     BUCKET_ID,
@@ -178,28 +175,40 @@ def test_a_paying_movement_whose_own_figures_disagree_is_reported(operation: Pin
 
     side = _side((agreeing, disagreeing), (own, other), authority=operation)
 
-    assert side.contradicted == (disagreeing,)
+    assert side.contradicted == (ContradictedPayment.of((disagreeing,), (other,)),)
 
 
-def test_a_contradicting_paying_movement_refuses_the_calculation(operation: PinnedAuthorityOperation) -> None:
+def test_a_contradicting_movement_and_its_invoice_reach_no_box_and_are_named(
+    operation: PinnedAuthorityOperation,
+) -> None:
     own = _movement("own-figures", figures=True)
     disagreeing = _received("R-9", base=Decimal("900.00"), paid_by=(own,))
 
     side = _side((disagreeing,), (own,), authority=operation)
 
-    with pytest.raises(AggregationValidationError) as refusal:
-        refuse_contradicting_linked_movements(side.contradicted)
-    assert refusal.value.context == {"invoice_id": disagreeing.invoice_id, "invoice_count": "1"}
+    assert side.source.observations == ()
+    assert tuple(side.unpaid_window.values()) == ()
+    (payment,) = side.contradicted
+    assert [invoice.number for invoice in payment.invoices] == ["R-9"]
+    assert [transaction_id for transaction_id, _movement in payment.movements] == [own.transaction_id]
+
+
+def test_an_instalment_paid_outside_the_period_is_read_before_the_pair_is_judged(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    inside = _eur_movement("half-inside", base="500.00", cuota="105.00")
+    outside = _eur_movement("half-outside", base="500.00", cuota="105.00")
+    invoice = _received("R-H", base=Decimal("1000.00"), paid_by=(inside, outside))
+    held = HeldTransactionCatalogue(TransactionCatalogue.from_transactions((inside, outside), authority=operation))
+
+    found = contradicted_payments((invoice,), {inside.transaction_id: inside}, repository=held, operation=operation)
+
+    assert found == ()
 
 
 def _contradicted(invoice: Invoice, *movements: Transaction) -> bool:
     """Whether the paying ``movements`` contradict ``invoice``, through the real partition rule."""
-    partition = InvoicePaymentPartition(
-        paid_transaction_ids=frozenset(movement.transaction_id for movement in movements),
-        source_invoices=(invoice,),
-        linked_movements={movement.transaction_id: movement for movement in movements},
-    )
-    return contradicting_linked_invoices(partition) == (invoice,)
+    return bool(_group_contradicted((invoice,), *movements))
 
 
 def _foreign_invoice(
@@ -255,7 +264,7 @@ def test_the_period_side_keeps_a_foreign_invoice_paid_in_its_own_currency(operat
 
     side = _side((invoice, differing), (paid, wrong), authority=operation)
 
-    assert side.contradicted == (differing,)
+    assert side.contradicted == (ContradictedPayment.of((differing,), (wrong,)),)
 
 
 def test_a_refund_movement_takes_off_what_the_payment_stated() -> None:
@@ -309,10 +318,6 @@ def test_a_side_with_no_euro_value_is_not_compared() -> None:
 
     assert not _contradicted(unconverted_invoice, paid_in_euro)
     assert not _contradicted(_received("E-5", base=Decimal("5.00"), paid_by=()), unconverted_movement)
-
-
-def test_no_contradiction_means_no_refusal() -> None:
-    refuse_contradicting_linked_movements(())
 
 
 def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_a_double_count(
@@ -392,14 +397,13 @@ def test_a_received_invoice_without_its_factura_is_the_one_reported(operation: P
     assert [invoice.invoice_number for invoice in missing] == ["R-23"]
 
 
-def _group_contradicted(invoices: tuple[Invoice, ...], *movements: Transaction) -> tuple[Invoice, ...]:
+def _group_contradicted(invoices: tuple[Invoice, ...], *movements: Transaction) -> tuple[str, ...]:
     """The invoices the real partition rule finds contradicted when ``movements`` pay ``invoices`` together."""
-    partition = InvoicePaymentPartition(
-        paid_transaction_ids=frozenset(movement.transaction_id for movement in movements),
-        source_invoices=invoices,
-        linked_movements={movement.transaction_id: movement for movement in movements},
+    held = TransactionCatalogue.from_transactions(movements, authority=_operation())
+    found = contradicted_payments(
+        invoices, held.transactions, repository=HeldTransactionCatalogue(held), operation=_operation()
     )
-    return contradicting_linked_invoices(partition)
+    return tuple(invoice.number for payment in found for invoice in payment.invoices)
 
 
 def test_one_figured_payment_for_two_invoices_is_compared_with_both_together() -> None:
@@ -411,7 +415,7 @@ def test_one_figured_payment_for_two_invoices_is_compared_with_both_together() -
     wrong = _eur_movement("eur-shared-wrong", base="900.00", cuota="168.00")
     third = _received("G-3", base=Decimal("500.00"), paid_by=(wrong,))
     fourth = _received("G-4", base=Decimal("300.00"), paid_by=(wrong,))
-    assert set(_group_contradicted((third, fourth), wrong)) == {third, fourth}
+    assert set(_group_contradicted((third, fourth), wrong)) == {"G-3", "G-4"}
 
 
 def test_a_cent_of_rounding_per_invoice_is_no_contradiction() -> None:

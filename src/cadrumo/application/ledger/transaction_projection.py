@@ -17,11 +17,12 @@ from ...domain.calculations.registry.governed_fact_boundary import require_expli
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification
+from ...domain.transactions.gross_validation import GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..review.filter import LedgerReviewStatus
 from .entry_option_families import LEDGER_LINK_FIELDS, LedgerLinkFieldProjection, served_link_fields
 from .linked_invoice_classification import LinkedInvoiceClassification, LinkedInvoiceClassificationCause
-from .models import LedgerTransactionPayload
+from .models import LedgerAmountInconsistencyPayload, LedgerTransactionPayload
 
 type LedgerReasonSource = Literal["none", "stated", "command"]
 """Whose words a row's classification reason is: nobody's, the person's own, or a command's name."""
@@ -85,6 +86,38 @@ class LedgerTransactionLinkFieldProjection(LedgerLinkFieldProjection):
     """One link field of a row: the field, the served family its choices come from, its name, and the value stored."""
 
     value: str | None
+
+
+class LedgerAmountInconsistencyProjection(BaseModel):
+    """The mark of a movement whose own amounts disagree: the field to look at first, and why, in words.
+
+    The ledger keeps the movement as it was written. ``guidance`` holds, for a
+    caller that reads request fields, the sentences naming the fields and values
+    that would explain the difference; it is empty where no field would.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    field: str = Field(min_length=1)
+    words: str = Field(min_length=1)
+    guidance: tuple[str, ...] = ()
+    words_language: OutputLanguage
+
+    @classmethod
+    def from_payload(
+        cls, payload: LedgerAmountInconsistencyPayload, *, language: OutputLanguage
+    ) -> LedgerAmountInconsistencyProjection:
+        """Say the stored mark in ``language``; every identifier in the guidance is an untranslated token."""
+        return cls(
+            field=payload.field,
+            words=tr(payload.locale_key, locale=language.value, **payload.context),
+            guidance=tuple(
+                tr(locale_key, locale=language.value, **payload.context)
+                for context_key, locale_key in GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS.items()
+                if bool(payload.context.get(context_key))
+            ),
+            words_language=language,
+        )
 
 
 class LedgerTransactionProjection(BaseModel):
@@ -165,6 +198,8 @@ class LedgerTransactionProjection(BaseModel):
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None
     eur_figures_rate_source: str | None = None
+    amount_inconsistency: LedgerAmountInconsistencyProjection | None = None
+    """Set while the row's own amounts disagree; ``None`` when they agree or state too little to compare."""
     created_at: str
     modified_at: str
 
@@ -172,8 +207,12 @@ class LedgerTransactionProjection(BaseModel):
     def from_payload(
         cls, payload: LedgerTransactionPayload, *, language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
     ) -> LedgerTransactionProjection:
-        """Copy the canonical JSON meaning, absence and decimal text kept; name the link fields in ``language``."""
+        """Copy the canonical JSON meaning, absence and decimal text kept; say the served words in ``language``."""
         stored = payload.model_dump(mode="json")
+        if payload.amount_inconsistency is not None:
+            stored["amount_inconsistency"] = LedgerAmountInconsistencyProjection.from_payload(
+                payload.amount_inconsistency, language=language
+            ).model_dump(mode="json")
         link_fields = [
             {**served.model_dump(mode="json"), "value": stored[spec.field]}
             for spec, served in zip(LEDGER_LINK_FIELDS, served_link_fields(language), strict=True)

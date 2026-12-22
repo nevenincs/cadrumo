@@ -123,6 +123,8 @@ def _durable_source_issue_reason(diagnostic: CalculationSourceDiagnostic) -> _Du
         return "iva_deduction_withheld_without_invoice"
     if diagnostic.reason == "iva_movement_uncategorised":
         return "iva_movement_uncategorised"
+    if diagnostic.reason == "ledger_movement_incomplete":
+        return "ledger_movement_incomplete"
     if diagnostic.reason == "iva_deduction_withheld_without_document":
         return "iva_deduction_withheld_without_document"
     if diagnostic.reason == "iva_compensation_annual_source_evidence_failure":
@@ -218,6 +220,7 @@ _DurableSourceIssueReason = Literal[
     "iva_selected_scope_evidence_failure",
     "iva_deduction_withheld_without_invoice",
     "iva_movement_uncategorised",
+    "ledger_movement_incomplete",
     "iva_deduction_withheld_without_document",
     "iva_compensation_annual_source_evidence_failure",
     "withholding_detail_absent",
@@ -266,6 +269,7 @@ _BINDING_SOURCE_KEYED_REASONS: Final[frozenset[str]] = frozenset(
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
         "iva_movement_uncategorised",
+        "ledger_movement_incomplete",
         "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",

@@ -2328,11 +2328,9 @@ errors:
       pair_incomplete: 'The euro base and the euro cuota go together: state both,
         or neither.'
       stated_cuota_contradicted: 'The euro cuota you stated does not match this movement''s
-        cuota: one is zero and the other is not. State the euro base and cuota again
-        in the same edit.'
+        cuota: one is zero and the other is not. Correct the euro base and cuota.'
       stated_recargo_contradicted: You stated a euro recargo de equivalencia, but
-        this movement no longer carries a recargo. State the euro base and cuota again
-        in the same edit.
+        this movement carries no recargo. Correct the euro figures.
       stated_with_rate: Euro figures you state carry no exchange rate.
     eur_figures_derivation:
       native_figures_missing: This movement has no tax base or IVA rate of its own

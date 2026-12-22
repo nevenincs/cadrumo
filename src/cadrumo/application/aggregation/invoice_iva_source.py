@@ -9,7 +9,7 @@ names is its payment evidence: it contributes no IVA observation of its own.
 Two bounds keep this honest. A movement carrying a bienes de inversión
 classification stays the observation carrier, because the register
 (LIVA arts. 107-110) is keyed by that movement. And a linked movement whose own
-base or cuota contradicts its invoices is refused rather than reconciled.
+base or cuota contradicts its invoices is left out with them and named, never reconciled.
 
 What still needs the person is returned as typed findings that block filing
 grade: an invoice whose deduction family cannot be grounded, an invoice whose
@@ -20,24 +20,19 @@ the same operation would otherwise be declared twice.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date
-from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel, Field
 
-from ...core.external_constants import DEFAULT_CURRENCY
-from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...domain.calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
 from ...domain.invoices.enums import RectificationFact
-from ...domain.invoices.linked_payment import payment_groups
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.payment_matching import suggest_payments
 from ...domain.invoices.rectification import missing_rectification_facts
@@ -46,14 +41,11 @@ from ...domain.invoices.rectification_modification import (
     RectificationModificationRefusal,
 )
 from ...domain.invoices.rectification_period import RectificationPeriodRefusal
-from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa
-from .currency_predicates import effective_eur_iva_amount, effective_eur_taxable_base, is_non_eur_without_conversion
-from .errors import AggregationValidationError
+from .contradicted_payments import ContradictedPayment, LeftOutRecords, contradicted_payments
 from .invoice_devengo import invoice_devengo_in_period
-from .renta_income_evidence import row_settles_invoice
 from .source_mesh import CalculationSourceDiagnostic
 
 if TYPE_CHECKING:
@@ -221,97 +213,6 @@ def partition_invoice_payments(
         source_invoices=source_invoices,
         linked_movements=movements,
     )
-
-
-def _stated_sum(
-    invoice: Invoice, movements: Sequence[Transaction], stated: Callable[[Transaction], Decimal | None]
-) -> Decimal | None:
-    """Sum the figure each movement states, a refund taking off what a payment adds; ``None`` if one states none."""
-    total = Decimal(0)
-    for movement in movements:
-        figure = stated(movement)
-        if figure is None:
-            return None
-        total += figure if row_settles_invoice(invoice, movement) else -figure
-    return total
-
-
-def _invoice_figure_eur(invoice: Invoice, native: Decimal, eur: Decimal | None) -> Decimal | None:
-    return native if invoice.currency == DEFAULT_CURRENCY else eur
-
-
-def _group_figures(
-    invoices: Sequence[Invoice], movements: Sequence[Transaction]
-) -> tuple[tuple[Callable[[Transaction], Decimal | None], Decimal], ...] | None:
-    """Return, for the base and the cuota, how a movement states it and the invoices' sum, in one currency.
-
-    Figures meet as stated when the group holds one currency, otherwise in EUR:
-    each movement at its own EUR figure and each invoice at its stamped rate. A
-    side with no EUR value leaves nothing to compare.
-    """
-    currencies = {movement.raw.currency for movement in movements} | {invoice.currency for invoice in invoices}
-    if len(currencies) == 1:
-        return (
-            (lambda movement: movement.taxable_base, sum((each.base_total for each in invoices), Decimal(0))),
-            (lambda movement: movement.iva_amount, sum((each.iva_total for each in invoices), Decimal(0))),
-        )
-    if any(is_non_eur_without_conversion(movement) for movement in movements):
-        return None
-    bases = [_invoice_figure_eur(each, each.base_total, each.base_total_eur) for each in invoices]
-    cuotas = [_invoice_figure_eur(each, each.iva_total, each.iva_total_eur) for each in invoices]
-    if any(value is None for value in (*bases, *cuotas)):
-        return None
-    return (
-        (effective_eur_taxable_base, sum((value for value in bases if value is not None), Decimal(0))),
-        (effective_eur_iva_amount, sum((value for value in cuotas if value is not None), Decimal(0))),
-    )
-
-
-def _group_contradicts(invoices: Sequence[Invoice], movements: Sequence[Transaction]) -> bool:
-    """Whether every movement of a payment group states figures summing to another base or cuota.
-
-    The group's invoices and movements are compared together, since one movement
-    may pay several invoices and several movements one invoice; each invoice adds
-    the link tolerance, for the cent each was rounded to.
-    """
-    figures = _group_figures(invoices, movements) if movements else None
-    if figures is None:
-        return False
-    tolerance = INVOICE_MATCH_TOLERANCE * len(invoices)
-    sums = [_stated_sum(invoices[0], movements, stated) for stated, _ in figures]
-    if any(cash is None for cash in sums):
-        return False
-    return any(
-        cash is not None and abs(round_to_cents(cash) - owed) > tolerance
-        for cash, (_, owed) in zip(sums, figures, strict=True)
-    )
-
-
-def contradicting_linked_invoices(partition: InvoicePaymentPartition) -> tuple[Invoice, ...]:
-    """Return the invoices whose paying movements state a different base or cuota.
-
-    A movement may carry its own figures; when every movement of a payment group
-    (the invoices and movements joined by links) does, their sum must equal the
-    group's invoices' totals within the link tolerance of each invoice. A partial
-    set of figures is payment evidence only and is not compared.
-    """
-    found: list[Invoice] = []
-    for invoices, movements in payment_groups(partition.source_invoices, partition.linked_movements):
-        if _group_contradicts(invoices, movements):
-            found.extend(invoices)
-    return tuple(found)
-
-
-def refuse_contradicting_linked_movements(contradicted: Sequence[Invoice]) -> None:
-    """Refuse a calculation in which a paying movement contradicts its invoice."""
-    if contradicted:
-        raise AggregationValidationError(
-            tr("aggregation.iva_ledger.errors.linked_movement_contradicts_invoice"),
-            context={
-                "invoice_id": contradicted[0].invoice_id,
-                "invoice_count": str(len(contradicted)),
-            },
-        )
 
 
 def _outside_window_ids(
@@ -518,8 +419,8 @@ class PeriodInvoiceIvaSide:
     #: The window's movements no source invoice names: they keep their own IVA facts.
     unpaid_window: TransactionCatalogue
     source: InvoiceIvaSource
-    #: Invoices whose paying movements contradict them; calculation refuses these.
-    contradicted: tuple[Invoice, ...]
+    #: Payments whose movements and invoices state different figures: neither is a source, and both are named.
+    contradicted: tuple[ContradictedPayment, ...]
 
 
 def period_invoice_iva_side(
@@ -557,17 +458,28 @@ def period_invoice_iva_side(
         ),
         authority=operation,
     )
+    contradicted = contradicted_payments(
+        payments.source_invoices, payments.linked_movements, repository=repository, operation=operation
+    )
+    left_out = LeftOutRecords.of(contradicted).invoice_ids
     return PeriodInvoiceIvaSide(
         payments=payments,
         unpaid_window=unpaid_window,
         source=invoice_iva_source(
-            payments,
+            payments
+            if not left_out
+            else replace(
+                payments,
+                source_invoices=tuple(
+                    invoice for invoice in payments.source_invoices if invoice.invoice_id not in left_out
+                ),
+            ),
             bucket_id=bucket_id,
             period=period,
             unlinked_movements=tuple(unpaid_window.values()),
             operation=operation,
         ),
-        contradicted=contradicting_linked_invoices(payments),
+        contradicted=contradicted,
     )
 
 
@@ -789,7 +701,6 @@ __all__ = [
     "PeriodInvoiceIvaSide",
     "TransactionCatalogueByIdReader",
     "cash_accounting_enrolled",
-    "contradicting_linked_invoices",
     "documented_invoice_ids",
     "invoice_iva_finding_diagnostics",
     "invoice_iva_source",
@@ -800,6 +711,5 @@ __all__ = [
     "period_invoice_iva_findings",
     "period_invoice_iva_side",
     "rectification_evidence_grounding_invoices",
-    "refuse_contradicting_linked_movements",
     "with_movement_side_links",
 ]

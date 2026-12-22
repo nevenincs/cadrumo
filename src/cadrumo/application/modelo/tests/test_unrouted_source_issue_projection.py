@@ -114,21 +114,10 @@ def test_a_diagnostic_with_no_binding_source_is_not_persisted(operation: PinnedA
 @pytest.mark.parametrize(
     "reason",
     (
-        "missing_taxable_base",
-        "missing_iva_amount",
-        "missing_iva_rate",
-        "unsupported_currency",
-        "missing_eur_tax_substrate",
-        "unsupported_iva_rate",
-        "missing_deduction_classification",
-        "cuota_on_zero_rated_row",
-        "cuota_disagrees_with_rate",
-        "non_zero_rate_on_zero_cuota_category",
-        "non_arising_category_for_invoice_side",
-        "missing_counterparty_identification_state",
-        "missing_counterparty_establishment_on_export",
-        "domestic_identification_on_intra_community_transaction",
-        "eu_member_state_on_export_transaction",
+        "recargo_rate_unmodelled",
+        "recargo_tobacco_rung_unsupported",
+        "unaccepted_registry_value",
+        "undetermined_mixed_use_treatment",
     ),
 )
 def test_selected_scope_iva_evidence_failures_are_durable_and_sanitized(
@@ -208,7 +197,7 @@ def test_generic_source_issue_cannot_spoof_a_durable_iva_completeness_failure(
                 source_kind="ledger_iva_aggregation",
                 resolver_id="ledger_iva_aggregation",
                 source_ref=f"transaction:{'a' * 64}",
-                message="selected-scope IVA evidence failure: missing_iva_rate",
+                message="selected-scope IVA evidence failure: recargo_rate_unmodelled",
             ),
         ),
     )

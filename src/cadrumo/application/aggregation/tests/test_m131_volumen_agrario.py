@@ -63,7 +63,7 @@ def _agrarian_row(
             "business_pct": None,
             "purchase_invoice_evidence_id": None,
             "category_id": None,
-            "taxable_base": None,
+            "taxable_base": amount,
             "iva_rate": None,
             "iva_amount": None,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,

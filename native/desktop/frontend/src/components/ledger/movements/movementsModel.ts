@@ -347,6 +347,8 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
   missing_iva_amount: { preset: "iva", column: "iva_amount" },
   missing_iva_rate: { preset: "iva", column: "iva_rate" },
   missing_eur_tax_substrate: { preset: "iva", column: "eur" },
+  // The movement names the figure to look at; its base is where the figures meet.
+  inconsistent_amounts: { preset: "iva", column: "taxable_base" },
   // A movement stating no IVA treatment is put right by stating its category.
   uncategorised_iva_movement: { preset: "iva", column: "iva_category" },
   missing_counterparty_identification_state: {

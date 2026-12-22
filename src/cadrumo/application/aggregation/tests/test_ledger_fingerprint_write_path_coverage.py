@@ -173,7 +173,7 @@ def test_the_accrual_date_is_writable_and_no_iva_module_reads_it() -> None:
 
 
 def test_the_guard_would_have_caught_the_v2_gap() -> None:
-    """Against the V2 field set, the check names the V3 facts and the later V5, V6 and V8 ones."""
+    """Against the V2 field set, the check names the V3 facts and those later sets added."""
     missing = unwatched_writable_iva_fields(
         writable=writable_transaction_fields(),
         iva_read=iva_read_fields(_IVA_AGGREGATION_MODULES),
@@ -183,6 +183,7 @@ def test_the_guard_would_have_caught_the_v2_gap() -> None:
     assert missing == (
         "counterparty_identification_state",
         "deduction_provenance",
+        "eur_tax_substrate",
         "exemption_article",
         "investment_asset_id",
         "iva_vehicle_use",
@@ -201,6 +202,7 @@ def test_the_guard_would_have_caught_the_v3_gap() -> None:
     )
     assert missing == (
         "deduction_provenance",
+        "eur_tax_substrate",
         "exemption_article",
         "iva_vehicle_use",
         "operation_date",
@@ -209,25 +211,25 @@ def test_the_guard_would_have_caught_the_v3_gap() -> None:
 
 
 def test_the_guard_would_have_caught_the_v5_gap() -> None:
-    """The stated vehicle use was the one writable fact V5 could not see, before the exemption article became one."""
+    """V5 could not see the stated vehicle use, the exemption article or the stated EUR figures."""
     missing = unwatched_writable_iva_fields(
         writable=writable_transaction_fields(),
         iva_read=iva_read_fields(_IVA_AGGREGATION_MODULES),
         field_set=FINGERPRINT_FIELDS_V5,
         excluded=INTENTIONALLY_EXCLUDED,
     )
-    assert missing == ("exemption_article", "iva_vehicle_use")
+    assert missing == ("eur_tax_substrate", "exemption_article", "iva_vehicle_use")
 
 
 def test_the_guard_would_have_caught_the_v7_gap() -> None:
-    """The stated art. 20.Uno exemption article is the one writable fact V7 cannot see."""
+    """The stated art. 20.Uno exemption article and the stated EUR figures are what V7 cannot see."""
     missing = unwatched_writable_iva_fields(
         writable=writable_transaction_fields(),
         iva_read=iva_read_fields(_IVA_AGGREGATION_MODULES),
         field_set=FINGERPRINT_FIELDS_V7,
         excluded=INTENTIONALLY_EXCLUDED,
     )
-    assert missing == ("exemption_article",)
+    assert missing == ("eur_tax_substrate", "exemption_article")
 
 
 #: An isolated write path shaped like the real signature, with one extra writable field.

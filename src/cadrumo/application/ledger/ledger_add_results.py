@@ -12,11 +12,9 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.errors.error_codes import resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import OutputLanguage
-from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.errors import TransactionValidationError
-from ...domain.transactions.gross_validation import GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS
 from ..operations.models import OperationTerminalReceipt
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .ledger_add_contracts import (
@@ -34,26 +32,9 @@ from .transaction_projection import LedgerTransactionProjection
 from .validation_messages import registered_refusal_cause
 
 
-def _field_guidance(cause: CadrumoError, *, locale: str | None) -> tuple[str, ...]:
-    """Say the field-naming sentences a gross refusal's context calls for.
-
-    ledger.add answers callers that read only its text, such as an MCP client,
-    so a refusal a declared field would settle is followed by the sentences that
-    name that field, its accepted values and the retención's route. The words
-    come from the catalogue; every identifier is a context token.
-    """
-    context = cause.context or {}
-    interpolation = {key: value for key, value in context.items() if key.isidentifier()}
-    return tuple(
-        tr(locale_key, locale=locale, **interpolation)
-        for context_key, locale_key in GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS.items()
-        if context.get(context_key)
-    )
-
-
 def _registered_words(cause: CadrumoError, *, locale: str | None) -> str:
-    """Say a registered refusal in the request's language, with the fields that would settle it."""
-    return " ".join((resolve_error_message(cause, locale=locale).strip(), *_field_guidance(cause, locale=locale)))
+    """Say a registered refusal in the request's language."""
+    return resolve_error_message(cause, locale=locale).strip()
 
 
 def _validation_message(item: ErrorDetails, *, locale: str | None) -> str:

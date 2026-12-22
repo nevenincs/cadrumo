@@ -50,6 +50,7 @@ from .errors import AggregationPeriodError
 from .grouping import cumulative_year_to_date_window, fold_casilla_observations
 from .invoice_iva_source import with_movement_side_links
 from .models import CasillaAggregation, LedgerAggregationResultBase
+from .named_movement import NamedMovement
 from .renta_imputation import (
     ImputationCriteria,
     read_invoice_and_window_rows,
@@ -271,7 +272,7 @@ def _classify_window_rows(
         if outcome is None:
             continue
         if isinstance(outcome, RentaIncomeLedgerAggregationIssue):
-            issues.append(outcome)
+            issues.append(outcome.model_copy(update={"movement": NamedMovement.of(transaction)}))
         else:
             observations.append(_held_past_cut_off(outcome, transaction, cut_off=window_end))
     return observations, issues
@@ -1076,7 +1077,7 @@ def _project_income_onto_casilla(
             # describe an exclusion that did not happen. The narrowing's own
             # consequence is reported once, in aggregate, off ``unadmitted``.
             if admitted:
-                issues.append(outcome)
+                issues.append(outcome.model_copy(update={"movement": NamedMovement.of(transaction)}))
             continue
         retargeted = outcome.model_copy(update={"target_casilla_id": target_casilla_id})
         (observations if admitted else unadmitted).append(retargeted)

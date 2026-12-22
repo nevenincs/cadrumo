@@ -111,8 +111,6 @@ aggregation:
         a data de meritació perquè aquest apunt no té data d'operació. Registra la
         data en què es va fer el lliurament o es va prestar el servei; potser així
         es resol.
-      linked_movement_contradicts_invoice: Els moviments que paguen una factura indiquen
-        una base o una quota diferents de les de la factura.
       missing_counterparty_establishment_on_export: Una exportació està exempta perquè
         l'operació surt de la Unió, de manera que depèn d'on estigui ESTABLERTA la
         contrapart. Registra el país de la contrapart; un codi absent o no assignat

@@ -83,7 +83,6 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.invoices.catalogue_intake_executor",
     "cadrumo.application.invoices.catalogue_read_operation",
     "cadrumo.application.invoices.payment_match_operation",
-    "cadrumo.application.invoices.presented_declarations_operation",
     "cadrumo.application.invoices.figures_preview_operation",
     "cadrumo.application.invoices.catalogue_remove_operation",
     "cadrumo.application.invoices.catalogue_update_operation",

@@ -40,7 +40,6 @@
 "aggregation.iva_ledger.errors.inadmissible_deduction_classification": "The declared IVA deduction kind %{deduction_fact_kind} is not admissible for a row in IVA category %{iva_category}: %{refusal}. Correct the declared deduction kind, the IVA category, or the linked evidence.",
 "aggregation.iva_ledger.errors.investment_observations_missing_bienes_inversion_authority": "Investment IVA observations require the explicit bienes de inversión register and a matching profile authority.",
 "aggregation.iva_ledger.errors.iva_rate_date_outside_table_coverage_on_movement_date": "No IVA rate is on record for %{date}. That is the bank movement date, used as the devengo date because this entry records no operation date. Record the date the delivery or service took place; that may resolve it.",
-"aggregation.iva_ledger.errors.linked_movement_contradicts_invoice": "The movements paying an invoice state a base or IVA amount that differs from the invoice.",
 "aggregation.iva_ledger.errors.missing_counterparty_establishment_on_export": "An export is exempt because the operation leaves the Union, so it turns on where the counterparty is ESTABLISHED. Record the counterparty's country; an absent or unassigned code establishes nothing, and its VAT identification cannot answer this.",
 "aggregation.iva_ledger.errors.missing_counterparty_identification_state": "An intra-community transaction requires the Member State in which the counterparty is VAT-identified.",
 "aggregation.iva_ledger.errors.missing_deduction_classification": "This expense holds its invoice but states no IVA deduction kind, so its cuota is left out of the deductible IVA. State its deduction kind to deduct it.",
@@ -10926,5 +10925,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "466e6e5ec5d75b0612b2e8fef6e2250229831afb30b5b4678f6a0aa9fa9d8bce"
+"source_sha256": "09c45f3bda9c1af2fa09eca43895b5cf2209e5ab539d33283ce2c3320e8a48ec"
 }

@@ -72,7 +72,7 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.eur_tax_substrate import EurTaxSubstrateDerivationRefusal, EurTaxSubstrateOrigin
 from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
-from ...aggregation.source_mesh import CalculationSourceContext
+from ...aggregation.source_mesh import CalculationSourceContext, CalculationSourceResolution
 from ...aggregation.tests.ledger_source_mesh_support import (
     BUCKET_ID,
     InMemoryTransactionCatalogueRepository,
@@ -80,7 +80,6 @@ from ...aggregation.tests.ledger_source_mesh_support import (
     empty_prorrata_repository,
     ledger_iva_resolver,
 )
-from ...modelo.action_errors import ModeloLedgerPreflightBlockedError
 from ...modelo.calculation_preparation import raise_if_ledger_preflight_blocks_calculation
 from ...operations.models import OperationRequest
 from ...operations.owner import OperationExecutorContext
@@ -319,11 +318,13 @@ def _preflight(scenario: ClassificationScenario, operation: PinnedAuthorityOpera
     )
 
 
-def _declared(catalogue: TransactionCatalogue, year: int, *, operation: PinnedAuthorityOperation) -> dict[str, Decimal]:
+def _resolution(
+    catalogue: TransactionCatalogue, year: int, *, operation: PinnedAuthorityOperation
+) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(catalogue, operation=operation)
     with bundled_indexed_authority().operation() as operation:
-        resolution = ledger_iva_resolver(
+        return ledger_iva_resolver(
             transaction_repository=repository,
             invoice_repository=empty_invoice_repository(),
             prorrata_register_repository=empty_prorrata_repository(),
@@ -337,8 +338,25 @@ def _declared(catalogue: TransactionCatalogue, year: int, *, operation: PinnedAu
                 operation=operation,
             ),
         )
+
+
+def _declared(catalogue: TransactionCatalogue, year: int, *, operation: PinnedAuthorityOperation) -> dict[str, Decimal]:
+    resolution = _resolution(catalogue, year, operation=operation)
     assert resolution.binding_values, [(d.reason, d.message) for d in resolution.diagnostics]
     return {str(key): value for key, value in resolution.binding_values.items() if value}
+
+
+def _left_out_for(scenario: ClassificationScenario, operation: PinnedAuthorityOperation, year: int) -> set[str]:
+    """What the 303 says the movements it leaves out lack."""
+    return {
+        value
+        for diagnostic in _resolution(
+            every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
+        ).diagnostics
+        if diagnostic.reason == "ledger_movement_incomplete" and diagnostic.fact is not None
+        for name, value in diagnostic.fact.values
+        if name == "movement_gap"
+    }
 
 
 def _stored(scenario: ClassificationScenario, *, operation: PinnedAuthorityOperation) -> Transaction:
@@ -353,17 +371,15 @@ def _active_profile(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("year", _YEARS)
-async def test_the_period_is_refused_until_the_derived_euro_figures_reach_the_reverse_charge_boxes(
+async def test_the_row_is_left_out_until_the_derived_euro_figures_reach_the_reverse_charge_boxes(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
     assert stored.value_in_eur == _EUR_BASE
     scenario = _scenario(stored, operation, year)
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
-        _preflight(scenario, operation, year)
-    assert refused.value.context is not None
-    assert refused.value.context["reason"] == "missing_eur_tax_substrate"
+    _preflight(scenario, operation, year)
+    assert _left_out_for(scenario, operation, year) == {"missing_eur_tax_substrate"}
 
     detail = await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -447,21 +463,15 @@ async def test_a_row_without_an_article_79_rate_is_refused_with_the_reason(
     assert reason.value not in sentence
 
 
-def _refused_reason(scenario: ClassificationScenario, operation: PinnedAuthorityOperation, year: int) -> str:
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
-        _preflight(scenario, operation, year)
-    assert refused.value.context is not None
-    return str(refused.value.context["reason"])
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("year", _YEARS)
-async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_declares_it(
+async def test_a_recargo_sale_is_left_out_until_its_euro_recargo_is_held_then_declares_it(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     stored = _recargo_sale(year, operation=operation)
     scenario = _scenario(stored, operation, year)
-    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+    _preflight(scenario, operation, year)
+    assert _left_out_for(scenario, operation, year) == {"missing_eur_tax_substrate"}
 
     pair_only = await _update(
         scenario,
@@ -471,7 +481,8 @@ async def test_a_recargo_sale_is_refused_until_its_euro_recargo_is_held_then_dec
         iva_amount_eur=str(_SALE_EUR_CUOTA),
     )
     assert pair_only.outcome == "updated", pair_only
-    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+    _preflight(scenario, operation, year)
+    assert _left_out_for(scenario, operation, year) == {"missing_eur_tax_substrate"}
 
     derived = await _update(scenario, operation, stored.transaction_id, derive=True)
 
@@ -636,7 +647,8 @@ def test_a_foreign_non_subject_supply_the_taxpayer_makes_still_needs_its_euro_ba
     )
     scenario = _scenario(stored, operation, year)
 
-    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+    _preflight(scenario, operation, year)
+    assert _left_out_for(scenario, operation, year) == {"missing_eur_tax_substrate"}
     reasons = _iva_diagnostic_reasons(
         every_transaction(scenario.ports.transaction_repository, operation=operation), year, operation=operation
     )
@@ -693,7 +705,7 @@ async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("year", _YEARS)
-async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conflict(
+async def test_an_edit_contradicting_a_stated_pair_is_taken_and_marks_the_conflict(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID, operation=operation)
@@ -705,18 +717,22 @@ async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conf
         taxable_base_eur=str(_STATED_BASE),
         iva_amount_eur=str(_STATED_CUOTA),
     )
-    held = _stored(scenario, operation=operation)
 
     detail = await _update(
         scenario, operation, stored.transaction_id, language=OutputLanguage.ES, iva_rate="0", iva_amount="0"
     )
 
-    assert detail.outcome == "validation_error", detail
-    assert _stored(scenario, operation=operation) == held
-    assert detail.validation_messages == (
-        tr("errors.transaction.eur_figures.stated_cuota_contradicted", locale=OutputLanguage.ES.value),
-    )
-    assert detail.validation_messages[0].startswith("La cuota en euros que indicaste no casa")
+    assert detail.outcome == "updated", detail
+    row = _stored(scenario, operation=operation)
+    assert row.iva_amount == Decimal("0")
+    assert row.eur_tax_substrate is not None
+    assert row.eur_tax_substrate.iva_amount_eur == _STATED_CUOTA
+    assert detail.result is not None
+    assert detail.result.transaction is not None
+    mark = detail.result.transaction.amount_inconsistency
+    assert mark is not None
+    assert mark.field == "iva_amount_eur"
+    assert mark.words.startswith("La cuota en euros que indicaste no casa")
 
 
 @pytest.mark.asyncio

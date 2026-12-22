@@ -83,6 +83,7 @@ from ..user_profile.projections import fact_value, profile_fact_index, record_to
 from .catalogue_read_binding import require_catalogue_reads_bound_to
 from .errors import AggregationPeriodError
 from .models import CasillaAggregation, CasillaProvenance
+from .named_movement import NamedMovement
 from .renta_business_eligibility import (
     RentaExpenseAdvisory,
     renta_expense_advisory,
@@ -958,7 +959,7 @@ def _classified_renta_rows(
             authority=authority,
         )
         if isinstance(outcome, RentaLedgerAggregationIssue):
-            issues.append(outcome)
+            issues.append(outcome.model_copy(update={"movement": NamedMovement.of(transaction)}))
         else:
             observations.append(outcome)
             advisory = accepted_row_advisory(transaction, rules=rules, authority=authority)

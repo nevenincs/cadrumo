@@ -1,16 +1,13 @@
 """A ledger refusal names the fact the person is missing, said in the person's language.
 
-Two refusals used to reach a person as something else. A movement's amount typed
-with a sign was reported as an amount nobody had filled in, although the direction
-already says which way the money went. A received invoice whose declared base and
-IVA stand above the cash was reported as Pydantic's own arithmetic sentence, with
-its documentation URL, and said nothing about the withholding category that
-accepts the gap.
+A movement's amount typed with a sign is refused for its sign, not reported as an
+amount nobody filled in, because the direction already says which way the money
+went. A received invoice whose declared base and IVA stand above the cash is held
+back by nothing: the ledger takes it as written and marks it.
 
 Every case runs the real staged-work check or the real CSV batch service against
 real stored movements, and the sentences are read from the catalogue the backend
-serves rather than copied here. The batch's refusal of that row is the real
-encrypted repository's governed rule, and is proven against it.
+serves rather than copied here.
 """
 
 from __future__ import annotations
@@ -24,7 +21,6 @@ from typing import cast
 import pytest
 
 from ....core.external_constants import OutputLanguage
-from ....core.i18n.render import tr
 from ....core.operations import profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -47,7 +43,6 @@ from ..staged_check_contracts import (
     LedgerStagedDraftField,
     LedgerStagedRow,
 )
-from ..staged_check_words import BLOCKER_FIX_LOCALE_KEYS, BLOCKER_WORDS_LOCALE_KEYS
 from .bulk_classify_operation_support import PROFILE_ID, BulkClassifySubject
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -211,20 +206,18 @@ def test_a_stored_movement_nobody_edited_is_never_held_back_for_its_own_amount(
     assert answer.blockers == ()
 
 
-# ---- A substrate above the cash names the withholding category --------------
+# ---- A substrate above the cash is savable as it is typed --------------------
 
 
-def test_a_substrate_above_the_cash_names_the_withholding_category(
+def test_a_substrate_above_the_cash_is_held_back_by_nothing(
     authority_operation: PinnedAuthorityOperation, received: Transaction
 ) -> None:
-    """The IVA columns alone do not say the gap is a withholding; the IRPF column does."""
+    """Amounts that disagree are the person's to store and correct, so no blocker stands in the way."""
     row = LedgerStagedRow(transaction_id=received.transaction_id, cells=_substrate_cells())
 
     answer = _check(operation=authority_operation, rows=(row,), held=(received,)).rows[0]
 
-    held = {blocker.kind: blocker for blocker in answer.blockers}
-    assert "needs_withholding_category" in held
-    assert held["needs_withholding_category"].fields == ("irpf_category",)
+    assert answer.blockers == ()
 
 
 def test_declaring_the_withholding_category_accepts_the_same_substrate(
@@ -241,23 +234,7 @@ def test_declaring_the_withholding_category_accepts_the_same_substrate(
     assert [blocker.kind for blocker in answer.blockers] == []
 
 
-@pytest.mark.parametrize("language", [OutputLanguage.EN, OutputLanguage.ES])
-def test_the_substrate_refusal_is_served_in_the_language_asked(
-    language: OutputLanguage, authority_operation: PinnedAuthorityOperation, received: Transaction
-) -> None:
-    """The sentence and its fix are the catalogue's, in the language the request asked for."""
-    row = LedgerStagedRow(transaction_id=received.transaction_id, cells=_substrate_cells())
-
-    answer = _check(operation=authority_operation, rows=(row,), held=(received,), language=language).rows[0]
-    blocker = next(found for found in answer.blockers if found.kind == "needs_withholding_category")
-
-    assert blocker.words_language is language
-    assert blocker.words == tr(BLOCKER_WORDS_LOCALE_KEYS["needs_withholding_category"], locale=language.value)
-    assert blocker.fix_words == tr(BLOCKER_FIX_LOCALE_KEYS["needs_withholding_category"], locale=language.value)
-    assert "pydantic" not in f"{blocker.words}{blocker.fix_words}".lower()
-
-
-# ---- The same refusal through the real registered batch operation ----------
+# ---- The same rows through the real registered batch operation --------------
 
 
 @pytest.fixture
@@ -286,6 +263,22 @@ def _classify(subject: BulkClassifySubject, csv_text: str, *, language: OutputLa
     result = execution.projection.result
     assert result is not None
     return result
+
+
+def test_the_batch_takes_the_same_row_without_a_withholding_category(batch: BulkClassifySubject) -> None:
+    """Unnamed, the row is stored as written: 2420.00 declared against the 2120.00 that moved."""
+    stored = next(iter(batch.repository.current.transactions))
+    result = _classify(
+        batch,
+        _table(("transaction_id", "classification", "taxable_base", "iva_rate", "iva_amount"))
+        + f"{stored},BUSINESS,{_BASE},0.21,{_CUOTA}\n",
+        language=OutputLanguage.ES,
+    )
+
+    assert result.failures == ()
+    assert result.applied == 1
+    saved = batch.repository.current.transactions[stored]
+    assert (saved.taxable_base, saved.iva_amount, saved.irpf_category) == (_BASE, _CUOTA, None)
 
 
 def test_the_batch_takes_the_same_row_once_the_withholding_category_is_named(

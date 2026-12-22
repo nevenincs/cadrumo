@@ -6,8 +6,8 @@ stored rate (LIVA art. 79.Once), or leaves them alone. A pair left alone stays w
 facts it answers for stand. Once the native base, tipo, cuota, recargo,
 currency or devengo moves, a derived pair is derived again from the stored
 rate, or withdrawn when the rate can no longer give it; a pair the person
-stated is their own fact and stays, unless the edit contradicts it, which is
-refused. A row moved into euros keeps no euro pair. Every pair the row has
+stated is their own fact and stays; an edit that contradicts it is taken, and
+the row is marked inconsistent until the two agree. A row moved into euros keeps no euro pair. Every pair the row has
 carried stays in its history, and :func:`eur_figures_effect` names what a
 write did to a pair it did not ask about, so nothing changes unannounced.
 """
@@ -93,8 +93,8 @@ def eur_figures_after_write(
 
     Raises:
         TransactionValidationError: A derivation was asked for and the stored
-            rate cannot give the figures, a stated pair is not a pair of euro
-            amounts, or the write contradicts a pair the person stated.
+            rate cannot give the figures, or a stated pair is not a pair of
+            euro amounts.
     """
     previous = None if current is None else current.eur_tax_substrate
     history = () if current is None else current.eur_tax_substrate_history
@@ -132,7 +132,6 @@ def _held_figures(
     if written.currency == DEFAULT_CURRENCY:
         return None
     if previous.origin is EurTaxSubstrateOrigin.STATED:
-        _refuse_contradicted_statement(previous, written)
         return previous
     if not _answers_other_facts(current, written):
         return previous
@@ -140,30 +139,6 @@ def _held_figures(
         return _derived_figures(current, written, operation)
     except TransactionValidationError:
         return None
-
-
-def _refuse_contradicted_statement(stated: EurTaxSubstrate, written: EurFiguresWrite) -> None:
-    """Refuse a write whose native figures contradict the euro pair the person stated.
-
-    A cuota and its euro figure are the same tax in two currencies, so one is
-    zero exactly when the other is (LIVA art. 79.Once converts, it does not
-    create or remove a cuota); the same holds for a recargo de equivalencia.
-    """
-    native_cuota = written.iva_amount
-    if native_cuota is None and written.iva_rate is not None and written.taxable_base is not None:
-        native_cuota = written.taxable_base * written.iva_rate
-    if native_cuota is not None and (native_cuota == 0) != (stated.iva_amount_eur == 0):
-        raise TransactionValidationError(
-            "the stated euro cuota contradicts the row's cuota",
-            translated_message="errors.transaction.eur_figures.stated_cuota_contradicted",
-        )
-    native_recargo = written.recargo_amount or Decimal(0)
-    stated_recargo = stated.recargo_amount_eur or Decimal(0)
-    if native_recargo == 0 and stated_recargo != 0:
-        raise TransactionValidationError(
-            "the stated euro recargo contradicts the row's recargo",
-            translated_message="errors.transaction.eur_figures.stated_recargo_contradicted",
-        )
 
 
 class _Unchanged:

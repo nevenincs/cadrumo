@@ -40,9 +40,6 @@ ACTION_WORDS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
             "application.operator_actions.served.action.ledger_actividad_asset_correct_revision"
         ),
         "operator.ledger.classify": "application.operator_actions.served.action.ledger_classify",
-        "operator.ledger.classify.irpf_category": (
-            "application.operator_actions.served.action.ledger_classify_irpf_category"
-        ),
         "operator.ledger.classify.movement": "application.operator_actions.served.action.ledger_classify_movement",
         "operator.ledger.counterparty.filing_name": (
             "application.operator_actions.served.action.ledger_counterparty_filing_name"

@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import json
 from collections.abc import Callable, Iterator
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -161,7 +162,7 @@ _KEPT_REFUSALS: dict[str, tuple[Callable[[Transaction], bool], Callable[[dict[st
     "undeclared registry token": (_plain, _set("concepto_ingreso", "bogus_concepto")),
     "undeclared cash-accounting treatment": (_plain, _set("cash_accounting_treatment", "deferred")),
     "undeclared identification state": (_plain, _set("counterparty_identification_state", "XX")),
-    "gross that does not reconstitute": (_has_tax_substrate, _gross_mismatch),
+    "exemption article without its category": (_has_tax_substrate, _set("exemption_article", "art_20_uno_9")),
 }
 
 
@@ -182,6 +183,17 @@ def test_every_kept_refusal_fires_identically_on_an_authenticated_row(
 
     assert _comparable(authenticated.value) == _comparable(full.value)
     assert _comparable(full.value)
+
+
+def test_a_row_whose_amounts_disagree_decodes_equally_on_both_paths(operation: GovernedFactSource) -> None:
+    """The ledger holds an inconsistent row as written, so neither decode refuses it."""
+    payload = _row(_has_tax_substrate, authority=operation)
+    _gross_mismatch(payload)
+
+    restored = _authenticated(payload, authority=operation)
+
+    assert restored == _full(payload, authority=operation)
+    assert restored.taxable_base == Decimal("99.00")
 
 
 def _comparable(error: Exception) -> list[tuple[object, ...]]:

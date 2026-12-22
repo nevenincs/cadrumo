@@ -76,6 +76,7 @@ export function movement(
     eur_figures_rate: null,
     eur_figures_rate_date: null,
     eur_figures_rate_source: null,
+    amount_inconsistency: null,
     created_at: "2026-10-05T08:00:00Z",
     modified_at: "2026-10-05T08:00:00Z",
     ...facts,

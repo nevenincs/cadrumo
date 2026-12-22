@@ -99,13 +99,14 @@ from ...domain.transactions.protocols import TransactionCatalogueRepositoryProto
 from ..invoices.catalogue_reads_ports import BucketBoundCatalogueReader, InvoiceCatalogueReader
 from ..prorrata_register.service import require_prorrata_register_coordinates_current
 from . import shared_issue_reasons
+from .contradicted_payments import ContradictedPayment
 from .errors import AggregationValidationError
 from .invoice_iva_source import (
     InvoiceIvaFinding,
     period_invoice_iva_side,
-    refuse_contradicting_linked_movements,
 )
 from .invoice_kind import invoice_kind_for_direction
+from .named_movement import LedgerRowIssueFacts, NamedMovement
 
 if TYPE_CHECKING:
     from .iva_one_stop_shop_gate import OneStopShopUnregisteredOn
@@ -126,7 +127,7 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     UNCLASSIFIED_BUSINESS_STATE = shared_issue_reasons.UNCLASSIFIED_BUSINESS_STATE
     PERSONAL_TRANSACTION = shared_issue_reasons.PERSONAL_TRANSACTION
     OUTSIDE_PERIOD = shared_issue_reasons.OUTSIDE_PERIOD
-    MISSING_TAXABLE_BASE = "missing_taxable_base"
+    MISSING_TAXABLE_BASE = shared_issue_reasons.MISSING_TAXABLE_BASE
     MISSING_IVA_AMOUNT = "missing_iva_amount"
     MISSING_IVA_RATE = "missing_iva_rate"
     UNSUPPORTED_IVA_RATE = "unsupported_iva_rate"
@@ -154,7 +155,7 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # same tolerance the invoice path applies to a line. The rate was already
     # proven in force on the operation date, so the amount is what disagrees;
     # routing the row would file a cuota its own base and tipo contradict.
-    CUOTA_DISAGREES_WITH_RATE = "cuota_disagrees_with_rate"
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
     # The recargo de equivalencia a charged row records is more than a cent
     # from its base at the recargo rate LIVA art. 161 pairs with the row's IVA
     # rate on its date. The law fixes that figure, so the remedy is correcting
@@ -240,7 +241,7 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # IVA returns, so nothing is guessed for it: it is left out of every box,
     # withholds no binding and is named as incomplete until it is categorised
     # or excluded (application.aggregation.iva_ledger_classification).
-    UNCATEGORISED_MOVEMENT = "uncategorised_movement"
+    UNCATEGORISED_MOVEMENT = shared_issue_reasons.UNCATEGORISED_MOVEMENT
     # The same absence where fact 0085 makes another document the deduction's
     # justification: the import's liquidation document (LIVA art. 97.Uno.3.º),
     # the REAGP receipt (art. 97.Uno.5.º) or the rectifying document (art.
@@ -323,7 +324,7 @@ class IvaLedgerRowDateSource(StrEnum):
     BOOKED_DATE = "booked_date"
 
 
-class IvaLedgerAggregationIssue(BaseModel):
+class IvaLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while projecting IVA ledger observations.
 
     ``operation_date_source`` is stated only by the refusals that judge the row
@@ -561,6 +562,8 @@ class IvaLedgerAggregation(BaseModel):
     invoice_ids: tuple[str, ...] = ()
     # What blocks filing grade on the invoice side of the period.
     invoice_findings: tuple[InvoiceIvaFinding, ...] = ()
+    # Payments whose movement and invoice state different figures: neither is observed, both are named.
+    contradicted_payments: tuple[ContradictedPayment, ...] = ()
     # The invoice screen's advisories, for the resolver's diagnostics. Read it
     # through ``invoice_screen_of``; it is process-local and never serialized.
     invoice_screen: object | None = Field(default=None, exclude=True, repr=False)
@@ -702,7 +705,6 @@ def aggregate_iva_ledger_observations_from_repositories(
         repository=repository,
         operation=operation,
     )
-    refuse_contradicting_linked_movements(invoice_side.contradicted)
     result = aggregate_iva_ledger_observations(
         invoice_side.unpaid_window,
         period=period,
@@ -730,6 +732,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             "out_of_window_summary": out_of_window_summary,
             "invoice_ids": invoice_side.source.screen.invoice_ids,
             "invoice_findings": invoice_side.source.findings,
+            "contradicted_payments": invoice_side.contradicted,
             "invoice_screen": invoice_side.source.screen,
         },
     )
@@ -937,6 +940,10 @@ def _operation_after_movement(transaction: Transaction, *, operation: PinnedAuth
     )
 
 
+def _naming_the_movement(issue: IvaLedgerAggregationIssue, transaction: Transaction) -> IvaLedgerAggregationIssue:
+    return issue.model_copy(update={"movement": NamedMovement.of(transaction)})
+
+
 def _collect_iva_transaction(
     transaction: Transaction,
     collected: _IvaLedgerCollection,
@@ -951,7 +958,7 @@ def _collect_iva_transaction(
 
     outcome = classify_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
     if outcome.gate_issue is not None:
-        collected.issues.append(outcome.gate_issue)
+        collected.issues.append(_naming_the_movement(outcome.gate_issue, transaction))
         if _gate_leaves_output_unclassified(transaction, outcome.gate_issue):
             collected.unclassified_output_ledger_ids.append(transaction.transaction_id)
         return
@@ -964,7 +971,7 @@ def _collect_iva_transaction(
     if outcome.prorrata_issue is not None:
         collected.issues.append(outcome.prorrata_issue)
     if outcome.withheld_deduction is not None:
-        collected.issues.append(outcome.withheld_deduction)
+        collected.issues.append(_naming_the_movement(outcome.withheld_deduction, transaction))
     if outcome.prorrata_reference is not None:
         collected.prorrata_references.append(outcome.prorrata_reference)
     collected.observations.extend(outcome.observations)

@@ -45,6 +45,7 @@ from .ledger_source_mesh_support import (
     exempt_intracommunity_invoice,
     ledger_iva_resolver,
     ledger_source_mesh_revision,
+    left_out_movements,
     m303_revision,
     prior_m303_snapshot_ref,
 )
@@ -618,7 +619,9 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
     assert personal_q2.transaction_id not in resolution.source_transaction_ids
 
 
-def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic(operation: PinnedAuthorityOperation) -> None:
+def test_iva_source_mesh_resolver_names_an_in_period_movement_missing_a_fact(
+    operation: PinnedAuthorityOperation,
+) -> None:
     revision = ledger_source_mesh_revision("303", "2022")
     tx_repo = InMemoryTransactionCatalogueRepository(
         bucket_id=BUCKET_ID,
@@ -652,9 +655,9 @@ def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic(operat
             ),
         )
 
-    assert [diagnostic.reason for diagnostic in resolution.diagnostics] == ["iva_selected_scope_evidence_failure"]
-    assert resolution.diagnostics[0].source_ref == f"transaction:{missing_rate.transaction_id}"
-    assert resolution.diagnostics[0].message == "selected-scope IVA evidence failure: missing_iva_rate"
+    assert [diagnostic.reason for diagnostic in resolution.diagnostics] == ["ledger_movement_incomplete"]
+    assert left_out_movements(resolution) == [(missing_rate.transaction_id, "missing_iva_rate")]
+    assert not any(resolution.binding_values.values())
 
 
 def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> None:

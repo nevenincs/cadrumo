@@ -45,7 +45,6 @@ from ...aggregation.tests.ledger_source_mesh_support import (
     empty_prorrata_repository,
     ledger_iva_resolver,
 )
-from ...modelo.action_errors import ModeloLedgerPreflightBlockedError
 from ..list_operation import ledger_list_rows
 from ..preflight import LedgerPreflightIssueReason, issues_for_transaction
 from .preflight_test_support import preflight_transaction
@@ -161,8 +160,7 @@ def test_a_stated_iva_category_prevails_over_the_spending_category(
     payment = _payment(year, _RETA, iva_category="domestic_general")
 
     assert _issues(payment, operation, year) >= _MISSING_FIGURES
-    with pytest.raises(ModeloLedgerPreflightBlockedError):
-        _preflight(_scenario(payment, operation, year), operation, year)
+    _preflight(_scenario(payment, operation, year), operation, year)
     assert ledger_list_rows((payment,), language=OutputLanguage.ES, operation=operation)[0].iva_scope_words is None
 
 

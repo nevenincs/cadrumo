@@ -408,17 +408,6 @@ _LEDGER_PREFLIGHT_BINDING_SOURCES = frozenset(
 _IVA_LEDGER_PREFLIGHT_SOURCE = "ledger_iva_aggregation"
 _IVA_ONLY_PREFLIGHT_REASONS = frozenset(
     {
-        "missing_iva_amount",
-        "missing_iva_rate",
-        "missing_eur_tax_substrate",
-        "anomaly_non_declarable_iva_category",
-        "anomaly_non_declarable_recargo_equivalencia",
-        # The IVA deduction taxonomy is read by no Renta binding: the first-slice
-        # expense aggregation consumes the base and the business share, not which
-        # input-IVA deduction the row's cuota qualifies as. A wrong deduction kind
-        # therefore blocks 303/390 and leaves the annual Renta return computable
-        # from the same row.
-        "inadmissible_deduction_classification",
         # The invoice side of the period feeds the IVA aggregation alone.
         "invoice_deduction_family_unresolved",
         "invoice_category_contradicted",
@@ -967,20 +956,14 @@ def _preflight_issue_blocks_revision(
 ) -> bool:
     """Return whether a generic ledger-preflight issue blocks this revision.
 
-    ``preflight_ledger_tax_readiness`` reports the full IVA readiness surface.
-    Modelo 100 Renta expense aggregation consumes category, base, business
-    classification, and usage-ratio facts, but it does not consume IVA amount,
-    IVA rate, or IVA-only anomaly facts. Keep those IVA-only findings blocking
-    for revisions that own ``ledger_iva_aggregation`` bindings, while allowing
-    annual Renta calculations to proceed from the same taxable-base-only ledger
-    rows that Modelo 130 already consumes.
+    An incomplete movement holds no revision: the calculation leaves it out and
+    names it. The invoice side of the period feeds the IVA aggregation alone, so
+    a contradiction there holds a revision that owns ``ledger_iva_aggregation``
+    bindings and leaves an annual Renta one computable.
     """
-    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS, preflight_reason_left_to_iva_ledger
+    from ..ledger.preflight import CALCULATION_NON_HOLDING_PREFLIGHT_REASONS
 
     if reason in CALCULATION_NON_HOLDING_PREFLIGHT_REASONS:
-        return False
-    # A movement stating no IVA category is not part of the IVA returns, while a Renta source needs its treatment.
-    if preflight_reason_left_to_iva_ledger(reason, ledger_sources=ledger_preflight_sources):
         return False
     if _IVA_LEDGER_PREFLIGHT_SOURCE in ledger_preflight_sources:
         return True

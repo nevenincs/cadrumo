@@ -45,6 +45,8 @@ from . import shared_issue_reasons
 from .errors import AggregationPeriodError, AggregationValidationError
 from .grouping import fold_casilla_observations
 from .models import CasillaAggregation, LedgerAggregationResultBase
+from .named_movement import LedgerRowIssueFacts, NamedMovement
+from .renta_row_completeness import renta_row_gap
 
 
 class IrnrIncomeLedgerAggregationIssueReason(StrEnum):
@@ -55,6 +57,7 @@ class IrnrIncomeLedgerAggregationIssueReason(StrEnum):
     FOREIGN_SOURCE_OUT_OF_SCOPE = "foreign_source_out_of_scope"
     SOURCE_JURISDICTION_UNRESOLVED = "source_jurisdiction_unresolved"
     INCOMPLETE_M210_CLASSIFICATION = "incomplete_m210_classification"
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
 
 
 #: The traceable-exclusion ``detail`` annotation: elides rather than refusing.
@@ -65,7 +68,7 @@ class IrnrIncomeLedgerAggregationIssueReason(StrEnum):
 #: Shortening the sentence is strictly the lesser loss.
 
 
-class IrnrIncomeLedgerAggregationIssue(BaseModel):
+class IrnrIncomeLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while resolving the M210 ledger projection."""
 
     model_config = STRICT_FROZEN_CONFIG
@@ -255,11 +258,12 @@ def aggregate_irnr_income_ledger(
             declared_codes=declared_codes,
             source_jurisdictions=source_jurisdictions,
             target_casilla_id=target_casilla_id,
+            authority=operation,
         )
         if outcome is None:
             continue
         if isinstance(outcome, IrnrIncomeLedgerAggregationIssue):
-            issues.append(outcome)
+            issues.append(outcome.model_copy(update={"movement": NamedMovement.of(transaction)}))
         else:
             observations.append(outcome)
 
@@ -376,6 +380,7 @@ def _classify_irnr_income_transaction(
     declared_codes: frozenset[str],
     source_jurisdictions: frozenset[str],
     target_casilla_id: CasillaId,
+    authority: GovernedFactSource,
 ) -> IrnrIncomeObservation | IrnrIncomeLedgerAggregationIssue | None:
     """Classify one incoming transaction for the selected registry projection."""
     if transaction.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
@@ -420,6 +425,15 @@ def _classify_irnr_income_transaction(
             transaction_id=transaction_id,
             reason=IrnrIncomeLedgerAggregationIssueReason.OUTSIDE_PERIOD,
             detail=f"filing date {filing_date} is outside the selected filing window {period!s}",
+        )
+
+    gap = renta_row_gap(transaction, base_known=True, authority=authority)
+    if gap is not None:
+        return IrnrIncomeLedgerAggregationIssue(
+            transaction_id=transaction_id,
+            reason=IrnrIncomeLedgerAggregationIssueReason(gap.reason),
+            detail=gap.detail,
+            inconsistent_field=gap.inconsistent_field,
         )
 
     return IrnrIncomeObservation(

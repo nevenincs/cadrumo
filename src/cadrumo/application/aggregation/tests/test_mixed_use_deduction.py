@@ -55,7 +55,9 @@ from .ledger_source_mesh_support import (
     empty_prorrata_repository,
     ledger_iva_resolver,
     ledger_source_mesh_revision,
+    left_out_movements,
     m130_box,
+    reasons,
     resolve_m100,
 )
 from .ledger_transaction_support import iva_transaction
@@ -251,7 +253,7 @@ def test_an_uncategorized_mixed_gasto_is_held_rather_than_counted_at_its_share(
     assert gasto.advisories == ()
 
 
-def test_an_uncategorized_whole_business_gasto_is_held_as_the_annual_expense_is(
+def test_an_uncategorized_whole_business_gasto_is_left_out_as_the_annual_expense_is(
     *, operation: PinnedAuthorityOperation
 ) -> None:
     row = _row(None, classification=_BUSINESS)
@@ -263,8 +265,8 @@ def test_an_uncategorized_whole_business_gasto_is_held_as_the_annual_expense_is(
     ]
     assert [issue.reason for issue in gasto.issues] == [RentaGastoLedgerAggregationIssueReason.MISSING_CATEGORY]
     resolution = _gasto_resolution(row)
-    assert [diagnostic.source_ref for diagnostic in resolution.diagnostics] == [f"transaction:{row.transaction_id}"]
-    assert resolution.diagnostics[0].reason == "source_domain_not_ready"
+    assert reasons(resolution) == ["ledger_movement_incomplete"]
+    assert left_out_movements(resolution) == [(row.transaction_id, "missing_category")]
     assert row.transaction_id not in resolution.source_transaction_ids
 
 
@@ -282,14 +284,13 @@ def test_an_unknown_category_is_a_typed_finding_in_both_renta_pipelines(
     assert "gastos_sin_catalogo" in gasto.issues[0].detail
 
 
-def test_an_unknown_category_blocks_the_payment_and_the_annual_declaration_through_the_source_mesh(
+def test_an_unknown_category_is_left_out_of_the_payment_and_the_annual_declaration_and_named(
     operation: PinnedAuthorityOperation,
 ) -> None:
     row = _row("gastos_sin_catalogo", classification=_BUSINESS)
     for resolution in (_gasto_resolution(row), resolve_m100(ActivityAssetHistory(), rows=(row,), operation=operation)):
-        held_back = [d for d in resolution.diagnostics if d.reason == "source_domain_not_ready"]
-        assert [d.source_ref for d in held_back] == [f"transaction:{row.transaction_id}"]
-        assert "gastos_sin_catalogo" in held_back[0].message
+        assert left_out_movements(resolution) == [(row.transaction_id, "unknown_category")]
+        assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
 
 
 @pytest.mark.parametrize("classification", [_MIXED, _BUSINESS])
@@ -360,12 +361,16 @@ def _gasto_resolution(row: Transaction, *, profile: ModeloWorkProfile | None = N
         )
 
 
-def test_the_gasto_refusal_blocks_through_the_source_mesh_without_any_preflight() -> None:
+def test_a_mixed_gasto_with_no_category_is_left_out_through_the_source_mesh_without_any_preflight() -> None:
     row = _row(None)
     resolution = _gasto_resolution(row)
-    held_back = [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "source_domain_not_ready"]
-    assert [diagnostic.source_ref for diagnostic in held_back] == [f"transaction:{row.transaction_id}"]
-    assert held_back[0].binding_source is BindingSourceKind.LEDGER_RENTA_GASTOS_PAGO_FRACCIONADO_AGGREGATION
+    assert left_out_movements(resolution) == [(row.transaction_id, "missing_category")]
+    assert reasons(resolution) == ["ledger_movement_incomplete"]
+    assert (
+        resolution.diagnostics[0].source_kind
+        == BindingSourceKind.LEDGER_RENTA_GASTOS_PAGO_FRACCIONADO_AGGREGATION.value
+    )
+    assert m130_box(resolution) == Decimal("0")
 
 
 def test_a_kept_share_reaches_the_calculation_as_an_advisory_and_not_a_blocker() -> None:
@@ -376,14 +381,13 @@ def test_a_kept_share_reaches_the_calculation_as_an_advisory_and_not_a_blocker()
     assert row.transaction_id in resolution.source_transaction_ids
 
 
-def test_a_kept_share_with_no_document_cannot_be_placed_by_the_legal_default() -> None:
+def test_a_kept_share_with_no_document_is_left_out_under_the_legal_default() -> None:
     """RIRPF art. 7.1 imputes a year with no election by accrual, and no document states this row's accrual."""
     row = _row("asesoria_fiscal")
     resolution = _gasto_resolution(row)
-    assert {diagnostic.reason for diagnostic in resolution.diagnostics} == {
-        "unresolved_binding",
-        "source_domain_not_ready",
-    }
+    assert reasons(resolution) == ["ledger_movement_incomplete"]
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert m130_box(resolution) == Decimal("0")
     assert row.transaction_id not in resolution.source_transaction_ids
 
 
@@ -402,14 +406,13 @@ def _accrual_profile() -> ModeloWorkProfile:
 
 @pytest.mark.parametrize("classification", [_MIXED, _BUSINESS])
 @pytest.mark.parametrize("profile_of", [lambda: None, lambda: cash_criterion_profile(_YEAR), _accrual_profile])
-def test_a_row_with_no_category_is_held_for_its_category_under_every_criterion(
+def test_a_row_with_no_category_is_left_out_for_its_category_under_every_criterion(
     classification: BusinessClassification, profile_of: Callable[[], ModeloWorkProfile | None]
 ) -> None:
     """Undeclared, cash, and accrual with no document all name the category, as the annual declaration does."""
     row = _row(None, classification=classification)
     resolution = _gasto_resolution(row, profile=profile_of())
-    held_back = [d for d in resolution.diagnostics if d.reason == "source_domain_not_ready"]
-    assert [d.source_ref for d in held_back] == [f"transaction:{row.transaction_id}"]
-    assert "spending category" in held_back[0].message
+    assert left_out_movements(resolution) == [(row.transaction_id, "missing_category")]
+    assert reasons(resolution) == ["ledger_movement_incomplete"]
     assert row.transaction_id not in resolution.source_transaction_ids
     assert m130_box(resolution) == Decimal("0")

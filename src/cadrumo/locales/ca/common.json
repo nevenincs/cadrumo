@@ -40,7 +40,6 @@
 "aggregation.iva_ledger.errors.inadmissible_deduction_classification": "El tipus de deducció d'IVA declarat %{deduction_fact_kind} no és admissible en una fila de la categoria d'IVA %{iva_category}: %{refusal}. Corregeix el tipus de deducció declarat, la categoria d'IVA o l'evidència vinculada.",
 "aggregation.iva_ledger.errors.investment_observations_missing_bienes_inversion_authority": "Les observacions d'IVA d'inversió requereixen el registre explícit de béns d'inversió i una autoritat de perfil coincident.",
 "aggregation.iva_ledger.errors.iva_rate_date_outside_table_coverage_on_movement_date": "No hi ha cap tipus d'IVA registrat per al %{date}. Aquesta és la data del moviment bancari, usada com a data de meritació perquè aquest apunt no té data d'operació. Registra la data en què es va fer el lliurament o es va prestar el servei; potser així es resol.",
-"aggregation.iva_ledger.errors.linked_movement_contradicts_invoice": "Els moviments que paguen una factura indiquen una base o una quota diferents de les de la factura.",
 "aggregation.iva_ledger.errors.missing_counterparty_establishment_on_export": "Una exportació està exempta perquè l'operació surt de la Unió, de manera que depèn d'on estigui ESTABLERTA la contrapart. Registra el país de la contrapart; un codi absent o no assignat no estableix res, i la seva identificació a efectes d'IVA no pot respondre-hi.",
 "aggregation.iva_ledger.errors.missing_counterparty_identification_state": "Una operació intracomunitària requereix l'Estat membre en què la contrapart està identificada a efectes de l'IVA.",
 "aggregation.iva_ledger.errors.missing_deduction_classification": "Aquesta despesa té la seva factura, però no indica quin tipus de deducció d'IVA és, de manera que la seva quota queda fora de l'IVA deduïble. Indica'n el tipus de deducció per deduir-la.",
@@ -10926,5 +10925,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "20f4e055188ddc9920b29a249f44d78c79558af0db40bac1e1df92a198eef5a5"
+"source_sha256": "0a55ea96995b6de60d8b0187953c7ccb36c5f3f8de3f49984f2f187dfef3e490"
 }

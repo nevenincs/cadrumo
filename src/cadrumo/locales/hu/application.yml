@@ -2618,6 +2618,9 @@ application:
       inventory_retired_book_holds_stock: Egy megszüntetett {year}. évi készletnyilvántartásban
         még van készlet. A Napló › Eszközök › Készlet részen állítsd vissza, vagy
         javítsd a készletét.
+      ledger_invoice_left_out: 'A(z) {invoice_number} számú számla ({counterparty},
+        {row_date}, {row_amount}) kimarad ebből a bevallásból: az azt kifizető mozgás
+        más adóalapot vagy más ÁFA-összeget tüntet fel.'
       ledger_movement_left_out: 'A(z) {row_date} napi „{row_description}” tétel ({row_amount})
         kimarad ebből a bevallásból: {movement_gap}.'
       ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
@@ -2895,6 +2898,8 @@ application:
           az évek között
         cash_accounting_evidence_incoherent: a pénzforgalmi elszámolás adatai nem
           egyeznek egymással
+        contradicts_linked_invoice: az adóalapja vagy az ÁFA-összege eltér a kifizetett
+          számláétól
         cuota_on_zero_rated_row: IVA-összeget tartalmaz nulla százalékos kulcs mellett
         domestic_identification_on_intra_community_transaction: Közösségen belüli
           ügylet, de a másik fél spanyol adószámmal szerepel
@@ -2906,6 +2911,10 @@ application:
           az IVA-összeggel: ellenőrizd, vontak-e le IRPF-et'
         inconsistent_iva_amount: 'az IVA-összege nem az adóalap és a kulcs szorzata:
           ellenőrizd az IVA-összeget'
+        inconsistent_iva_amount_eur: 'az euróban kifejezett ÁFA-összege nem egyezik
+          az ÁFA-összegével: ellenőrizd az euróösszegeket'
+        inconsistent_recargo_amount_eur: 'euróban kifejezett kiegészítő adót tüntet
+          fel, de nem tartozik hozzá ilyen: ellenőrizd az euróösszegeket'
         inconsistent_taxable_base: 'az adóalapja, az IVA-összege és a teljes összege
           nem egyezik: ellenőrizd az adóalapot'
         missing_category: hiányzik a kiadási kategóriája

@@ -25,7 +25,7 @@ from ...domain.iva.recargo_equivalencia import (
     RecargoRateRecord,
     recargo_rate_record_for_applied_rate,
 )
-from .iva_cuota_disagreement import eur_figure, percent_figure
+from ...domain.transactions.amount_consistency import eur_figure, percent_figure
 from .iva_ledger import IvaLedgerAggregationIssue, IvaLedgerAggregationIssueReason
 
 if TYPE_CHECKING:

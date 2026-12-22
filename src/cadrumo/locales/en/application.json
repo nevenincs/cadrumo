@@ -1140,6 +1140,7 @@
 "application.modelo.calc_diagnostic_fact.inventory_purchase_claim_refused": "{count} purchases of the {year} inventory name a ledger entry that does not match them.",
 "application.modelo.calc_diagnostic_fact.inventory_purchase_ledger_row_unstated": "{count} purchases of the {year} inventory do not say which ledger entry books them.",
 "application.modelo.calc_diagnostic_fact.inventory_retired_book_holds_stock": "A retired {year} stock book still holds stock. In Ledger › Assets › Stock, restore it or correct its stock.",
+"application.modelo.calc_diagnostic_fact.ledger_invoice_left_out": "Invoice {invoice_number} from {counterparty}, of {row_date}, {row_amount}, is left out of this declaration: the movement paying it states another base or IVA amount.",
 "application.modelo.calc_diagnostic_fact.ledger_movement_left_out": "The movement of {row_date}, “{row_description}”, {row_amount}, is left out of this declaration: {movement_gap}.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_outside_period": "Movements dated outside this period: {count}, from {start} to {end}. They do not count in this declaration.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_unplaced": "Movements that cannot be placed in any tax year: {count}. This figure stays unresolved rather than counting as zero. Open each movement from its note, state what it lacks and calculate again.",
@@ -1256,12 +1257,15 @@
 "application.modelo.calc_diagnostic_words.movement_gap.activity_marked_pending_annual_review": "it is marked as part of the activity and still needs your review",
 "application.modelo.calc_diagnostic_words.movement_gap.capital_subsidy_schedule_unknown": "how the capital subsidy is spread over the years is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.cash_accounting_evidence_incoherent": "its cash accounting facts do not agree with each other",
+"application.modelo.calc_diagnostic_words.movement_gap.contradicts_linked_invoice": "its base or IVA amount differs from the invoice it pays",
 "application.modelo.calc_diagnostic_words.movement_gap.cuota_on_zero_rated_row": "it carries an IVA amount at a zero rate",
 "application.modelo.calc_diagnostic_words.movement_gap.domestic_identification_on_intra_community_transaction": "it is an intra-Community operation and the other party has a Spanish VAT number",
 "application.modelo.calc_diagnostic_words.movement_gap.eu_member_state_on_export_transaction": "it is an export and the other party is in a European Union country",
 "application.modelo.calc_diagnostic_words.movement_gap.inadmissible_deduction_classification": "the kind of deduction of its IVA does not fit its category",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_irpf_category": "its total does not agree with its base and IVA amount: check whether IRPF was withheld",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount": "its IVA amount is not its base at its rate: check the IVA amount",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount_eur": "its euro IVA amount does not match its IVA amount: check the euro figures",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_recargo_amount_eur": "it states a euro recargo de equivalencia but carries no recargo: check the euro figures",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_taxable_base": "its base, IVA amount and total do not agree: check the taxable base",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_category": "its spending category is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_counterparty_establishment_on_export": "it is an export and the other party's country is missing",
@@ -2850,5 +2854,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1c616efccdbe572227f2245780ce55dac202fa6635e9d7fa8bb72c3d060cf6f6"
+"source_sha256": "206e18e8e173984f47421574b83029353308f11f3fb54eea55c9a501d2408acf"
 }

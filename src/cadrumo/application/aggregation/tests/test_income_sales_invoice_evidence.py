@@ -42,12 +42,14 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.transactions.retencion_facts import statutory_activity_retencion_rates
 from ....domain.transactions.service import link_invoice
+from ..named_movement import NamedMovement
 from ..renta_income_evidence import (
     SalesInvoiceEvidenceRefusal,
     income_withheld_amount,
     sales_invoice_evidence_payload,
 )
 from ..renta_income_ledger import aggregate_renta_income_ledger, aggregate_renta_m100_income_ledger
+from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from ..retencion_rate_advisory import (
     conforms_to_fixed_rate,
     inferred_actividad_retencion_rate_advisory_observations,
@@ -326,8 +328,8 @@ def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation
     assert quarterly.observations[0].grounding is annual.observations[0].grounding
 
 
-def test_an_unlinked_row_is_untouched_by_the_evidence_path(operation: PinnedAuthorityOperation) -> None:
-    """The common case -- a bank credit with no invoice -- keeps its old behaviour."""
+def test_an_unlinked_row_with_no_base_is_left_out_and_named(operation: PinnedAuthorityOperation) -> None:
+    """The common case -- a bank credit with no invoice -- never counts at its cash."""
     transaction = _transaction(cash="1060.00")
     transactions = TransactionCatalogue.from_transactions((transaction,), authority=operation)
 
@@ -343,8 +345,14 @@ def test_an_unlinked_row_is_untouched_by_the_evidence_path(operation: PinnedAuth
         authority=_pinned_operation(),
     )
 
-    assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
-    assert aggregation.observations[0].grounding is LedgerIncomeGrounding.CASH_FALLBACK
+    assert aggregation.observations == ()
+    assert "01" not in aggregation.casilla_aggregation.casilla_values
+    (issue,) = aggregation.issues
+    assert issue.transaction_id == transaction.transaction_id
+    assert issue.reason is RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert issue.movement == NamedMovement(
+        on=date(_YEAR, 3, 15), description="cobro factura", amount=Decimal("1060.00"), currency="EUR"
+    )
 
 
 def test_a_credit_matching_the_gross_rather_than_the_net_is_refused(operation: GovernedFactSource) -> None:

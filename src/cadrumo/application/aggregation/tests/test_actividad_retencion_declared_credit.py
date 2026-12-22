@@ -97,6 +97,9 @@ def _transaction(
     provider_id: str,
     cash: Decimal,
     irpf_category: str | None = "actividad_economica",
+    taxable_base: Decimal | None = None,
+    iva_category: IvaCategory | None = None,
+    invoice_id: str | None = None,
 ) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id=provider_id,
@@ -124,6 +127,9 @@ def _transaction(
             "source_jurisdiction": "ES",
             "business_classification": BusinessClassification.BUSINESS,
             "irpf_category": irpf_category,
+            "taxable_base": taxable_base,
+            "iva_category": iva_category,
+            "invoice_id": invoice_id,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "classified_at": datetime(_YEAR, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
@@ -264,13 +270,18 @@ def test_every_consumed_row_carries_its_declaring_marker(operation: GovernedFact
 def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged(operation: GovernedFactSource) -> None:
     """An unlinked net-paid receipt is reported, and adds nothing to the credit.
 
-    Same two declared invoices as the positive case, plus a third receipt banked
-    short of its invoice with no linked invoice to state the shortfall. Its
-    retención is reconstructed, so the credit stays at 290,00 and the excluded
-    amount is reported with its count.
+    Same two declared invoices as the positive case, plus a third receipt that
+    states an exempt base of 1.000,00 and was banked at 850,00, with no linked
+    invoice to state the shortfall. Its 150,00 of retención is reconstructed, so
+    the credit stays at 290,00 and the excluded amount is reported.
     """
     transactions, invoices = declared_pair(authority=operation)
-    inferred = _transaction(provider_id="cobro-sin-factura", cash=Decimal("850.00"))
+    inferred = _transaction(
+        provider_id="cobro-sin-factura",
+        cash=Decimal("850.00"),
+        taxable_base=Decimal("1000.00"),
+        iva_category=IvaCategory("domestic_exempt"),
+    )
     transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
@@ -282,22 +293,23 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged(ope
         "an inferred row must leave the declared credit exactly where it stood"
     )
     assert partition.declared_total == _DECLARED_CREDIT
-    reported = {observation.transaction_id for observation in partition.inferred_observations} | {
-        observation.transaction_id for observation in partition.unresolved_observations
-    }
-    assert inferred.transaction_id in reported, "the excluded row must be reported, not silently dropped"
+    assert [observation.transaction_id for observation in partition.inferred_observations] == [
+        inferred.transaction_id
+    ], "the excluded row must be reported, not silently dropped"
+    assert partition.inferred_total == Decimal("150.00")
+    assert partition.unresolved_observations == ()
 
 
 def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero(operation: GovernedFactSource) -> None:
     """A row the substrate cannot price reports UNKNOWN, never nothing withheld.
 
-    An activity receipt with no taxable base and no linked invoice leaves the
-    retención undetermined. Reporting it as zero would assert the client withheld
+    An activity receipt with no taxable base whose linked invoice the catalogue
+    does not hold leaves the retención undetermined. Reporting it as zero would assert the client withheld
     nothing, which the ledger does not know, so it is reported as unresolved and
     the credit stays at the declared 290,00.
     """
     transactions, invoices = declared_pair(authority=operation)
-    substrate_less = _transaction(provider_id="cobro-sin-base", cash=Decimal("400.00"))
+    substrate_less = _transaction(provider_id="cobro-sin-base", cash=Decimal("400.00"), invoice_id="f" * 64)
     transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less), authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
@@ -334,9 +346,12 @@ def test_employment_and_non_activity_rows_never_reach_the_credit(operation: Gove
     employment = _transaction(
         provider_id="nomina",
         cash=Decimal("1800.00"),
+        taxable_base=Decimal("1800.00"),
         irpf_category="rendimientos_trabajo",
     )
-    uncategorised = _transaction(provider_id="sin-categoria", cash=Decimal("500.00"), irpf_category=None)
+    uncategorised = _transaction(
+        provider_id="sin-categoria", cash=Decimal("500.00"), taxable_base=Decimal("500.00"), irpf_category=None
+    )
     transactions = TransactionCatalogue.from_transactions(
         (*transactions.values(), employment, uncategorised), authority=operation
     )

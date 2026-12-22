@@ -28,6 +28,7 @@ from ...core.period import Period, PeriodKind
 from ...core.prose_elision import IssueDetail
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -38,6 +39,8 @@ from .currency_predicates import effective_eur_amount, effective_eur_taxable_bas
 from .errors import AggregationPeriodError, AggregationValidationError
 from .grouping import fold_casilla_observations
 from .models import CasillaAggregation, LedgerAggregationResultBase
+from .named_movement import LedgerRowIssueFacts, NamedMovement
+from .renta_row_completeness import renta_row_gap
 
 
 class ImpatriadoIncomeLedgerAggregationIssueReason(StrEnum):
@@ -46,6 +49,7 @@ class ImpatriadoIncomeLedgerAggregationIssueReason(StrEnum):
     UNSUPPORTED_DIRECTION = shared_issue_reasons.UNSUPPORTED_DIRECTION
     UNSUPPORTED_CURRENCY = shared_issue_reasons.UNSUPPORTED_CURRENCY
     UNCLASSIFIED_BUSINESS_STATE = shared_issue_reasons.UNCLASSIFIED_BUSINESS_STATE
+    INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
     PERSONAL_TRANSACTION = shared_issue_reasons.PERSONAL_TRANSACTION
     OUTSIDE_PERIOD = shared_issue_reasons.OUTSIDE_PERIOD
     UNSUPPORTED_PERIOD = "unsupported_period"
@@ -62,7 +66,7 @@ class ImpatriadoIncomeLedgerAggregationIssueReason(StrEnum):
 #: Shortening the sentence is strictly the lesser loss.
 
 
-class ImpatriadoIncomeLedgerAggregationIssue(BaseModel):
+class ImpatriadoIncomeLedgerAggregationIssue(LedgerRowIssueFacts):
     """Traceable exclusion emitted while aggregating impatriado income ledger rows."""
 
     model_config = STRICT_FROZEN_CONFIG
@@ -228,11 +232,12 @@ def aggregate_impatriado_income_ledger(
             target_casilla_id=target_casilla_id,
             source_jurisdictions=source_jurisdictions,
             eligible_income_categories=eligible_income_categories,
+            authority=operation,
         )
         if outcome is None:
             continue
         if isinstance(outcome, ImpatriadoIncomeLedgerAggregationIssue):
-            issues.append(outcome)
+            issues.append(outcome.model_copy(update={"movement": NamedMovement.of(transaction)}))
         else:
             observations.append(outcome)
 
@@ -257,6 +262,7 @@ def classify_impatriado_income_transaction(
     target_casilla_id: CasillaId,
     source_jurisdictions: frozenset[str],
     eligible_income_categories: frozenset[str],
+    authority: GovernedFactSource,
 ) -> ImpatriadoIncomeObservation | ImpatriadoIncomeLedgerAggregationIssue | None:
     """Filter one ledger transaction against the selected registry income scope.
 
@@ -302,6 +308,14 @@ def classify_impatriado_income_transaction(
             transaction_id=transaction_id,
             reason=ImpatriadoIncomeLedgerAggregationIssueReason.OUTSIDE_PERIOD,
             detail=f"filing date {filing_date} is outside the annual impatriado income window",
+        )
+    gap = renta_row_gap(transaction, base_known=True, authority=authority)
+    if gap is not None:
+        return ImpatriadoIncomeLedgerAggregationIssue(
+            transaction_id=transaction_id,
+            reason=ImpatriadoIncomeLedgerAggregationIssueReason(gap.reason),
+            detail=gap.detail,
+            inconsistent_field=gap.inconsistent_field,
         )
 
     # Scaled by the SAME proportion the gross above carries, never a second

@@ -20,7 +20,7 @@ strings.
 
 The annual Modelo 100 expense pipeline and the Modelo 130 gasto pipeline both
 evaluate a row through its category's proportionality rule, so the
-refusals that evaluation can raise are spelled once here as well. Three of them
+refusals that evaluation can raise are spelled once here as well. Some of them
 ask the operator for a specific fact and carry the evaluator's own refusal
 token; every other refusal is ``INELIGIBLE_DEDUCTIBILITY``.
 """
@@ -37,6 +37,9 @@ UNSUPPORTED_CURRENCY: Final[str] = "unsupported_currency"
 UNCLASSIFIED_BUSINESS_STATE: Final[str] = "unclassified_business_state"
 PERSONAL_TRANSACTION: Final[str] = "personal_transaction"
 OUTSIDE_PERIOD: Final[str] = "outside_period"
+UNCATEGORISED_MOVEMENT: Final[str] = "uncategorised_movement"
+INCONSISTENT_AMOUNTS: Final[str] = "inconsistent_amounts"
+MISSING_TAXABLE_BASE: Final[str] = "missing_taxable_base"
 MISSING_CATEGORY: Final[str] = "missing_category"
 UNKNOWN_CATEGORY: Final[str] = "unknown_category"
 MISSING_CATEGORY_PROFILE: Final[str] = "missing_category_profile"
@@ -45,6 +48,7 @@ INVALID_LEDGER_FACT: Final[str] = "invalid_ledger_fact"
 INELIGIBLE_DEDUCTIBILITY: Final[str] = "ineligible_deductibility"
 EXCLUSIVE_USE_REQUIRED: Final[str] = RentaDeductibilityRefusal.EXCLUSIVE_USE_REQUIRED.value
 MISSING_OWNERSHIP_SHARE: Final[str] = RentaDeductibilityRefusal.MISSING_OWNERSHIP_SHARE.value
+MISSING_USAGE_RATIO: Final[str] = RentaDeductibilityRefusal.MISSING_USAGE_RATIO.value
 
 
 def business_state_issue_reason(classification: BusinessClassification) -> str:
@@ -56,14 +60,18 @@ def business_state_issue_reason(classification: BusinessClassification) -> str:
 
 __all__ = [
     "EXCLUSIVE_USE_REQUIRED",
+    "INCONSISTENT_AMOUNTS",
     "INELIGIBLE_DEDUCTIBILITY",
     "INVALID_LEDGER_FACT",
     "MISSING_CATEGORY",
     "MISSING_CATEGORY_PROFILE",
     "MISSING_OWNERSHIP_SHARE",
+    "MISSING_TAXABLE_BASE",
+    "MISSING_USAGE_RATIO",
     "OUTSIDE_PERIOD",
     "PERSONAL_TRANSACTION",
     "REGION_UNDECLARED_FOR_OVERRIDE",
+    "UNCATEGORISED_MOVEMENT",
     "UNCLASSIFIED_BUSINESS_STATE",
     "UNKNOWN_CATEGORY",
     "UNSUPPORTED_CURRENCY",

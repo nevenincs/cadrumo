@@ -1140,6 +1140,7 @@
 "application.modelo.calc_diagnostic_fact.inventory_purchase_claim_refused": "{count} compres de l'inventari de {year} indiquen un moviment que no hi coincideix.",
 "application.modelo.calc_diagnostic_fact.inventory_purchase_ledger_row_unstated": "{count} compres de l'inventari de {year} no indiquen quin moviment les registra.",
 "application.modelo.calc_diagnostic_fact.inventory_retired_book_holds_stock": "Un llibre d'existències de {year} donat de baixa encara té existències. A Llibre › Actius › Existències, restaura'l o corregeix-ne les existències.",
+"application.modelo.calc_diagnostic_fact.ledger_invoice_left_out": "La factura {invoice_number} de {counterparty}, del {row_date}, {row_amount}, queda fora d'aquesta declaració: el moviment que la paga indica una altra base o una altra quota.",
 "application.modelo.calc_diagnostic_fact.ledger_movement_left_out": "El moviment del {row_date}, «{row_description}», {row_amount}, queda fora d'aquesta declaració: {movement_gap}.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_outside_period": "Moviments amb data fora d'aquest període: {count}, del {start} al {end}. No compten en aquesta declaració.",
 "application.modelo.calc_diagnostic_fact.ledger_rows_unplaced": "Moviments que no es poden imputar a cap exercici: {count}. Aquesta xifra queda sense resoldre en lloc de comptar com a zero. Obre cada moviment des de la seva nota, indica el que li falta i torna a calcular.",
@@ -1256,12 +1257,15 @@
 "application.modelo.calc_diagnostic_words.movement_gap.activity_marked_pending_annual_review": "està marcat com de l'activitat i falta revisar-lo",
 "application.modelo.calc_diagnostic_words.movement_gap.capital_subsidy_schedule_unknown": "falta com es reparteix la subvenció de capital entre els anys",
 "application.modelo.calc_diagnostic_words.movement_gap.cash_accounting_evidence_incoherent": "les seves dades del criteri de caixa no concorden entre si",
+"application.modelo.calc_diagnostic_words.movement_gap.contradicts_linked_invoice": "la seva base o la seva quota no coincideixen amb les de la factura que paga",
 "application.modelo.calc_diagnostic_words.movement_gap.cuota_on_zero_rated_row": "porta quota d'IVA amb un tipus del zero per cent",
 "application.modelo.calc_diagnostic_words.movement_gap.domestic_identification_on_intra_community_transaction": "és una operació intracomunitària i l'altra part consta amb un NIF-IVA espanyol",
 "application.modelo.calc_diagnostic_words.movement_gap.eu_member_state_on_export_transaction": "és una exportació i l'altra part consta en un país de la Unió Europea",
 "application.modelo.calc_diagnostic_words.movement_gap.inadmissible_deduction_classification": "el tipus de deducció del seu IVA no correspon a la seva categoria",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_irpf_category": "el seu import no concorda amb la seva base i la seva quota: revisa si portava retenció d'IRPF",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount": "la seva quota d'IVA no és la seva base pel seu tipus: revisa la quota",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_iva_amount_eur": "la seva quota en euros no lliga amb la seva quota: revisa les xifres en euros",
+"application.modelo.calc_diagnostic_words.movement_gap.inconsistent_recargo_amount_eur": "indica un recàrrec d'equivalència en euros però no porta recàrrec: revisa les xifres en euros",
 "application.modelo.calc_diagnostic_words.movement_gap.inconsistent_taxable_base": "la seva base, la seva quota i el seu import no concorden: revisa la base imposable",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_category": "falta la seva categoria de despesa",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_counterparty_establishment_on_export": "és una exportació i falta el país de l'altra part",
@@ -2850,5 +2854,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b4905e4eb92f71167dfc562ccf5d649a725fcfe63f57172fa8880c6adb4e6084"
+"source_sha256": "a24de15bda6cb71829b7ab54e2a94edbdea49672f85026604847ba8ba44d7e25"
 }

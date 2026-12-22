@@ -40,7 +40,7 @@ def _receipt(provider_id: str, tipo_actividad: TipoActividad | None) -> Transact
             "business_pct": None,
             "purchase_invoice_evidence_id": None,
             "category_id": None,
-            "taxable_base": None,
+            "taxable_base": _AMOUNT,
             "iva_rate": None,
             "iva_amount": None,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,

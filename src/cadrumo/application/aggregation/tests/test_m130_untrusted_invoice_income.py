@@ -30,6 +30,7 @@ from ....domain.modelos.calculation_revision_sources import CalculationNoteFact,
 from ....domain.transactions.models import Transaction
 from ....domain.user_profile.values import UserProfileFact
 from ..source_mesh import CalculationSourceDiagnostic, CalculationSourceResolution
+from .ledger_source_mesh_support import left_out_movements, reasons
 from .test_renta_imputation_criterion import (
     BANKED,
     BASE,
@@ -208,14 +209,12 @@ def test_an_uncollected_invoice_beside_an_overpaid_one_still_asks_for_the_criter
     assert set(_movement_notes(resolution)) == {f"transaction:{row.transaction_id}"}
 
 
-def test_a_receipt_with_no_invoice_under_accrual_is_named(operation: PinnedAuthorityOperation) -> None:
-    row = _receipt("1060.00")
+def test_a_receipt_with_no_invoice_under_accrual_is_left_out_and_named(operation: PinnedAuthorityOperation) -> None:
+    row = _receipt("1060.00").model_copy(update={"taxable_base": Decimal("1000.00")})
 
     resolution = _first_quarter(operation, declared((LATER, DEVENGO)), row, ())
 
-    fact = _box_note(resolution).fact
-    assert fact is not None
-    assert fact.row_refs == (row.transaction_id,)
-    assert _movement_notes(resolution) == {
-        f"transaction:{row.transaction_id}": tr("aggregation.renta_income_ledger.unplaced.accrual_unknown")
-    }
+    assert resolution.binding_values[INCOME_M130_01] == Decimal("0")
+    assert left_out_movements(resolution) == [(row.transaction_id, "accrual_unknown")]
+    assert _movement_notes(resolution) == {}
+    assert "unresolved_binding" not in reasons(resolution)

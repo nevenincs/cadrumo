@@ -125,6 +125,7 @@ def _invoice(
     *rows: Transaction,
     currency: str = "USD",
     fx_rate: str | None = "0.50",
+    payment_status: PaymentStatus = PaymentStatus.PAID,
     kind: InvoiceKind = InvoiceKind.ISSUED,
     retention: bool = True,
     issued_at: date = _ON,
@@ -154,7 +155,7 @@ def _invoice(
             "grand_total": Decimal("1210.00"),
             "currency": currency,
             "lines": (line,),
-            "payment_status": PaymentStatus.PAID,
+            "payment_status": payment_status,
             "iva_category": IvaCategory("domestic_general"),
             "linked_transaction_ids": tuple(row.transaction_id for row in rows),
             **stamp,
@@ -311,10 +312,11 @@ def test_a_part_payment_in_the_invoice_currency_shares_out_its_eur_figures(opera
 
 
 def test_a_euro_part_payment_of_a_foreign_invoice_shares_by_eur_value(operation: PinnedAuthorityOperation) -> None:
-    """EUR 265,00 of the 530,00 EUR left to be paid is also half."""
+    """EUR 265,00 of the 530,00 EUR left to be paid is also half, while the invoice is not stated paid."""
     row = _row("265.00", currency="EUR")
+    invoice = _invoice(row, payment_status=PaymentStatus.PARTIALLY_PAID)
 
-    assert _m100((row,), _invoice(row), operation=operation).binding_values[_M100_INCOME] == Decimal("250.00")
+    assert _m100((row,), invoice, operation=operation).binding_values[_M100_INCOME] == Decimal("250.00")
 
 
 def test_two_foreign_part_payments_declare_the_whole_eur_base(operation: PinnedAuthorityOperation) -> None:

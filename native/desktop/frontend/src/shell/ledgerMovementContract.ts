@@ -351,11 +351,7 @@ export type LedgerClassifyOperationResult = {
   review_status: LedgerReviewStatus | null;
   bucket_event_ids: BucketEventId[];
   validation_kind:
-    | "none"
-    | "input"
-    | "m210_incoming_only"
-    | "m210_required_options"
-    | "needs_withholding_category";
+    "none" | "input" | "m210_incoming_only" | "m210_required_options";
   validation_messages: string[];
 };
 

@@ -69,7 +69,6 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.application.aggregation.tests.inventory_source_support import closed_no_stock_ledger
 from cadrumo.application.calculations.observations_repository import observation_key
-from cadrumo.application.modelo.action_errors import ModeloLedgerPreflightBlockedError
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.filed_record_source import read_filed_record_source
 from cadrumo.application.modelo.filing_chain_reconciliation import FilingReconciliationOutcome
@@ -714,10 +713,10 @@ def test_autonoma_m100_salary_certificate_retenciones_export_replays_verified_to
     assert root.findtext("./Aux/VERSION") == PACKAGE_VERSION.replace(".", "")
 
 
-def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
+def test_m100_leaves_out_and_names_an_expense_with_no_base(
     secure_objects: SecureObjectRepository,
 ) -> None:
-    """M100 does not demand IVA-only facts, but still blocks missing Renta base facts."""
+    """An expense short of its base reaches no box of the annual Renta, which calculates and names it."""
     _seed_taxpayer_profile()
     seed_prior_year_m100(secure_objects)
     transactions = (
@@ -737,12 +736,17 @@ def test_m100_base_only_gate_still_blocks_missing_renta_taxable_base(
         InvoiceCatalogue(), operation=pinned_operation_for_tests()
     )
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as exc_info:
-        calculate_m100_annual(secure_objects)
+    annual = calculate_m100_annual(secure_objects)
 
-    assert exc_info.value.translated_message == "application.modelo.errors.ledger_preflight_blocked_movement"
-    assert exc_info.value.context is not None
-    assert exc_info.value.context["reason"] == "missing_taxable_base"
+    assert Decimal(annual.casilla_values[M100_ACTIVITY_INCOME_CASILLA]) == _EXPECTED_M100_ACTIVITY_INCOME
+    # Neither its base nor its whole amount reached an expense box.
+    amount = abs(transactions[-1].raw.amount)
+    assert not {Decimal("500.00"), amount} & set(annual.casilla_values.values())
+    left_out = transactions[-1].transaction_id
+    (issue,) = (issue for issue in annual.source_issues if issue.source_ref == f"transaction:{left_out}")
+    assert issue.reason == "ledger_movement_incomplete"
+    assert issue.fact is not None
+    assert dict(issue.fact.values)["movement_gap"] == "missing_taxable_base"
 
 
 def test_verify_gate_blocks_chain_carrying_non_official_prior_year(

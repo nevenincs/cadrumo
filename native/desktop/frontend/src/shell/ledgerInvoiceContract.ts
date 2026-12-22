@@ -717,6 +717,21 @@ export type InvoiceUpdateValues = {
 };
 
 /**
+ * The mark of a movement whose own amounts disagree: the field to look at
+ * first, and why, in words.
+ *
+ * The ledger keeps the movement as it was written. `guidance` holds, for a
+ * caller that reads request fields, the sentences naming the fields and values
+ * that would explain the difference; it is empty where no field would.
+ */
+export type LedgerAmountInconsistencyProjection = {
+  field: string;
+  words: string;
+  guidance: string[];
+  words_language: OutputLanguage;
+};
+
+/**
  * Private exact-profile request matching `ledger attach`.
  *
  * Every evidence member is the identifier of evidence already stored in the
@@ -893,6 +908,7 @@ export type LedgerPreflightIssueReason =
   | "missing_taxable_base"
   | "missing_iva_amount"
   | "missing_iva_rate"
+  | "inconsistent_amounts"
   | "missing_eur_tax_substrate"
   | "missing_counterparty_identification_state"
   | "domestic_identification_on_intra_community_transaction"
@@ -1061,6 +1077,7 @@ export type LedgerTransactionProjection = {
   eur_figures_rate: string | null;
   eur_figures_rate_date: string | null;
   eur_figures_rate_source: string | null;
+  amount_inconsistency: LedgerAmountInconsistencyProjection | null;
   created_at: string;
   modified_at: string;
 };

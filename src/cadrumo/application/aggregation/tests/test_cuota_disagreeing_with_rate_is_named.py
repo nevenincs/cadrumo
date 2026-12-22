@@ -1,4 +1,8 @@
-"""The refused cuota reaches the operator with the row's own figures, in the filer's language.
+"""A row whose cuota is not its base at its tipo is named, and its sentence carries its own figures.
+
+The note says which movement was left out, by its date, description and amount,
+and that its cuota is the field to look at. The issue's sentence states the four
+figures in the filer's language.
 
 Expected sentences are written out by hand: base 100.00 at 21% gives 21.00, and the
 row records 25.00. Real-behaviour: real :class:`Transaction` rows through the real
@@ -16,9 +20,10 @@ from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.models import TransactionCatalogue
 from ..iva_ledger import IvaLedgerAggregationIssue, IvaLedgerAggregationIssueReason
-from ..modelo_bindings_iva import selected_scope_iva_evidence_diagnostics
+from ..modelo_bindings_iva import left_out_iva_movement_diagnostics, selected_scope_iva_evidence_diagnostics
 from .iva_authority_support import aggregate_iva_ledger_observations
 from .iva_ledger_row_support import uncategorised_sale_row
 
@@ -41,16 +46,32 @@ def _issues(*, base: str, rate: str, cuota: str) -> tuple[IvaLedgerAggregationIs
 
 
 @pytest.mark.parametrize("language", [language.value for language in OutputLanguage])
-def test_the_diagnostic_carries_base_rate_expected_and_recorded_cuota_in_the_requested_language(language: str) -> None:
+def test_the_sentence_carries_base_rate_expected_and_recorded_cuota_in_the_requested_language(language: str) -> None:
     with override_settings(cadrumo_output_language=language):
-        issues = _issues(base="100.00", rate="0.21", cuota="25.00")
-        (diagnostic,) = selected_scope_iva_evidence_diagnostics(issues, resolver_id="ledger_iva_aggregation")
+        (issue,) = _issues(base="100.00", rate="0.21", cuota="25.00")
 
-    assert [issue.reason for issue in issues] == [IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE]
-    assert diagnostic.message_language is OutputLanguage(language)
+    assert issue.reason is IvaLedgerAggregationIssueReason.INCONSISTENT_AMOUNTS
+    assert issue.inconsistent_field == "iva_amount"
     for figure in _FIGURES:
-        assert figure in diagnostic.message
-    assert "selected-scope" not in diagnostic.message
+        assert figure in issue.detail
+
+
+def test_the_note_names_the_movement_and_its_cuota_and_is_no_evidence_failure() -> None:
+    issues = _issues(base="100.00", rate="0.21", cuota="25.00")
+
+    assert selected_scope_iva_evidence_diagnostics(issues, resolver_id="ledger_iva_aggregation") == ()
+    (diagnostic,) = left_out_iva_movement_diagnostics(issues, resolver_id="ledger_iva_aggregation")
+    assert diagnostic.reason == "ledger_movement_incomplete"
+    assert diagnostic.source_ref == f"transaction:{issues[0].transaction_id}"
+    assert diagnostic.fact is not None
+    assert diagnostic.fact.sentence is CalculationNoteSentence.LEDGER_MOVEMENT_LEFT_OUT
+    assert dict(diagnostic.fact.values) == {
+        "row_date": _ON.isoformat(),
+        "row_description": "venta row-figures",
+        "row_amount": "125.00",
+        "row_currency": "EUR",
+        "movement_gap": "inconsistent_iva_amount",
+    }
 
 
 def test_the_sentence_is_worded_in_each_language() -> None:
@@ -78,15 +99,17 @@ def test_a_rate_stored_with_trailing_zeros_is_a_plain_percentage() -> None:
 def test_a_cent_of_difference_raises_no_finding_and_two_cents_do() -> None:
     assert _issues(base="100.00", rate="0.21", cuota="21.01") == ()
     assert [issue.reason for issue in _issues(base="100.00", rate="0.21", cuota="21.02")] == [
-        IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE
+        IvaLedgerAggregationIssueReason.INCONSISTENT_AMOUNTS
     ]
 
 
-def test_another_refusal_keeps_its_technical_marker_and_names_no_language() -> None:
+def test_an_evidence_failure_keeps_its_technical_marker_and_names_no_language() -> None:
     issue = IvaLedgerAggregationIssue(
-        transaction_id="t-1", reason=IvaLedgerAggregationIssueReason.MISSING_IVA_RATE, detail="no rate"
+        transaction_id="t-1",
+        reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        detail="no document",
     )
     (diagnostic,) = selected_scope_iva_evidence_diagnostics((issue,), resolver_id="ledger_iva_aggregation")
 
-    assert diagnostic.message == "selected-scope IVA evidence failure: missing_iva_rate"
+    assert diagnostic.message == "selected-scope IVA evidence failure: missing_deduction_import_document"
     assert diagnostic.message_language is None

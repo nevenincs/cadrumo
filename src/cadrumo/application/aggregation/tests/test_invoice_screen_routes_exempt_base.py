@@ -27,13 +27,14 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.enums import InvoiceClass, IvaRate
+from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
+from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ..modelo_bindings_invoice_iva import invoice_line_iva_observation
 from .invoice_screen_resolution_support import resolved_for
@@ -193,22 +194,25 @@ def test_an_intra_community_supply_to_a_third_country_is_not_routed(
     assert not bool(resolved.get(_CASILLA_59)), "a third-country destination was routed as an intra-community supply"
 
 
-def test_the_aggregate_already_refuses_an_intra_community_supply_to_spain() -> None:
+def test_the_aggregate_already_refuses_an_intra_community_supply_to_spain(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The layering, pinned so neither guard is removed as redundant.
 
     The screen's coupling check also excludes Spain, and that clause is
-    defence in depth rather than the only guard: this record cannot be built at
-    all. Stating it here means a later reader deleting one of the two knows
+    defence in depth rather than the only guard: no catalogue admits this
+    record. Stating it here means a later reader deleting one of the two knows
     which one still holds the line, instead of discovering it from a wrong
     return.
     """
-    with pytest.raises(ValidationError):
-        _invoice(
-            category=IvaCategory("intra_community_supply"),
-            country="ES",
-            tax_id="ESB00015016",
-            identification="es",
-        )
+    invoice = _invoice(
+        category=IvaCategory("intra_community_supply"),
+        country="ES",
+        tax_id="ESB00015016",
+        identification="es",
+    )
+    with pytest.raises(InvoiceValidationError, match=r"LIVA art\. 25"):
+        build_invoice_catalogue((invoice,), authority=operation)
 
 
 def test_an_export_claimed_to_a_member_state_is_not_routed(

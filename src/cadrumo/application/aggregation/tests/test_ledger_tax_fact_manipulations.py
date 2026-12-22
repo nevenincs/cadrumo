@@ -214,6 +214,7 @@ def _income_observation_count(irpf_category: str, *, authority: GovernedFactSour
             "business_classification": BusinessClassification.BUSINESS,
             "source_jurisdiction": "ES",
             "irpf_category": irpf_category,
+            "taxable_base": Decimal("1000.00"),
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "classified_at": _NOW,
             "classified_by": "manual",

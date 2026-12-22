@@ -53,6 +53,7 @@ from ...domain.categories.spending_category import (
 )
 from ...domain.categories.spending_category_catalogue import require_spending_category
 from ...domain.invoices.rectification_modification import RectificationModification
+from ...domain.transactions.amount_consistency import amount_inconsistency
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import (
     BusinessClassification,
@@ -114,6 +115,10 @@ class LedgerPreflightIssueReason(StrEnum):
     MISSING_TAXABLE_BASE = "missing_taxable_base"
     MISSING_IVA_AMOUNT = "missing_iva_amount"
     MISSING_IVA_RATE = "missing_iva_rate"
+    # The row's own amounts disagree: its base, cuota and recargo do not make its
+    # amount, or its cuota is not its base at its tipo. The ledger keeps it as it
+    # was written, marked with the field to look at.
+    INCONSISTENT_AMOUNTS = "inconsistent_amounts"
     MISSING_EUR_TAX_SUBSTRATE = "missing_eur_tax_substrate"
     # Ley 37/1992 art. 25 exempts an intra-community supply on the acquirer's IVA
     # IDENTIFICATION in another Member State, not on where it is established, so
@@ -156,10 +161,8 @@ class LedgerPreflightIssueReason(StrEnum):
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
     # A business movement that states no IVA treatment at all: no IVA category
     # and no base, tipo, cuota, recargo or euro figure. Its treatment decides
-    # what counts on the IVA returns, so nothing is guessed: the IVA aggregation
-    # leaves it out of every box and names it, and it does not hold a revision
-    # that owns the IVA ledger. Modelo 130 and 100 read the same treatment to
-    # know the deductible expense, so it holds them as a missing base did.
+    # what counts on the IVA returns and, through its base, on the Renta ones, so
+    # nothing is guessed: every return leaves it out of its boxes and names it.
     UNCATEGORISED_IVA_MOVEMENT = "uncategorised_iva_movement"
     # The same absence where the deduction rests on another document than an
     # invoice (fact 0085; LIVA art. 97.Uno.3.º and 5.º, art. 97.Dos): the import's
@@ -170,8 +173,8 @@ class LedgerPreflightIssueReason(StrEnum):
     # A received row that holds its purchase invoice but states no IVA
     # deduction kind, so the IVA aggregation leaves its cuota out of the
     # deducible total although the invoice justifies it. A part of a split
-    # purchase classified without the kind was the case found. It holds the
-    # period's calculation: the deduction is due, and only the kind is missing.
+    # purchase classified without the kind was the case found. The deduction is
+    # due, and only the kind is missing.
     MISSING_DEDUCTION_CLASSIFICATION = "missing_deduction_classification"
     MISSING_PROPORTIONALITY_REFERENCE = "missing_proportionality_reference"
     UNSUPPORTED_CURRENCY = "unsupported_currency"
@@ -208,43 +211,44 @@ class LedgerPreflightIssueReason(StrEnum):
 
 #: Reasons that leave a row to fix without holding a period's calculation.
 #:
-#: A cuota withheld for want of its invoice is simply not deducted: the figure
-#: filed is complete without it. The calculation's hold and a Modelo's ledger
-#: readiness both read this one set, so neither refuses what the other admits.
-#: A cuota withheld for want of an import, REAGP or rectifying document is left
-#: out the same way; verification then refuses the row under that document.
+#: The ledger is data and always editable: a movement enters a Modelo only once
+#: it is categorised and complete for it. An incomplete one is left out of every
+#: box and named by the calculation, whichever return reads it, so no fact
+#: missing on a movement, and no disagreement among its own amounts, holds
+#: anything. A cuota withheld for want of its document is left out the same way.
+#: What still holds is a contradiction on the invoice side, and a profile fact no
+#: movement can supply. The calculation's hold and a Modelo's ledger readiness
+#: both read this one set, so neither refuses what the other admits.
 CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
     {
+        LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION,
+        LedgerPreflightIssueReason.MISSING_CATEGORY,
+        LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
+        LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
+        LedgerPreflightIssueReason.MISSING_IVA_RATE,
+        LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE,
+        LedgerPreflightIssueReason.MISSING_COUNTERPARTY_IDENTIFICATION_STATE,
+        LedgerPreflightIssueReason.DOMESTIC_IDENTIFICATION_ON_INTRA_COMMUNITY_TRANSACTION,
+        LedgerPreflightIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION,
+        LedgerPreflightIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT,
+        LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
+        LedgerPreflightIssueReason.INCONSISTENT_AMOUNTS,
+        # Neither record says which figure is right: both are left out and named.
+        LedgerPreflightIssueReason.LINKED_MOVEMENT_CONTRADICTS_INVOICE,
+        LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+        # The share itself is stated on the movement; only the saved ratio it came from is not named.
+        LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE,
+        LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY,
+        LedgerPreflightIssueReason.MISSING_HOME_OFFICE_AFECTACION,
+        LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
+        LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA,
     },
 )
-
-
-#: The ledger source a revision reads its IVA figures from.
-_IVA_LEDGER_SOURCE: Final[str] = "ledger_iva_aggregation"
-
-#: Reasons that do not hold a revision whose only ledger source is the IVA ledger, and hold any other.
-#:
-#: A movement stating no IVA treatment is not part of the IVA returns: their
-#: aggregation leaves it out of every box and names it. A Renta source reads the
-#: same treatment to know the deductible expense, so a revision reading one is
-#: held, as by a missing base. The hold and a Modelo's ledger readiness both
-#: read :func:`preflight_reason_left_to_iva_ledger`, so they agree.
-IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
-    {LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT},
-)
-
-
-def preflight_reason_left_to_iva_ledger(reason: str, *, ledger_sources: frozenset[str]) -> bool:
-    """Whether ``reason`` leaves a row to fix without holding a revision reading only ``ledger_sources``."""
-    return (
-        reason in IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS
-        and _IVA_LEDGER_SOURCE in ledger_sources
-        and ledger_sources <= {_IVA_LEDGER_SOURCE}
-    )
 
 
 #: The catalogue root of the sentence each preflight issue is served in.
@@ -812,10 +816,11 @@ def invoice_side_preflight_issues(
     issues.extend(
         _invoice_issue(
             LedgerPreflightIssueReason.LINKED_MOVEMENT_CONTRADICTS_INVOICE,
-            invoice=invoice,
+            invoice=by_id.get(invoice.invoice_id),
             transaction_id=None,
         )
-        for invoice in invoice_side.contradicted
+        for payment in invoice_side.contradicted
+        for invoice in payment.invoices
     )
     return tuple(issues)
 
@@ -1236,6 +1241,15 @@ def issues_for_transaction(
             return currency_issues
 
     issues = list(_ordinary_preflight_issues(transaction, linked_invoices))
+    inconsistency = amount_inconsistency(transaction, authority=operation)
+    if inconsistency is not None:
+        issues.append(
+            _preflight_issue(
+                transaction,
+                LedgerPreflightIssueReason.INCONSISTENT_AMOUNTS,
+                tr(inconsistency.locale_key, **inconsistency.context),
+            )
+        )
     issues.extend(
         _home_office_preflight_issues(
             transaction,
@@ -1401,8 +1415,8 @@ _IVA_ISSUE_REASONS_NOT_REACHING_PREFLIGHT: Final[Mapping[IvaLedgerAggregationIss
     IvaLedgerAggregationIssueReason.CUOTA_ON_ZERO_RATED_ROW: (
         "projection-path arithmetic contradiction screen between rate and cuota"
     ),
-    IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE: (
-        "projection-path arithmetic contradiction screen between base, rate and cuota"
+    IvaLedgerAggregationIssueReason.INCONSISTENT_AMOUNTS: (
+        "projection-path screen of the row's own amounts; preflight screens them itself"
     ),
     IvaLedgerAggregationIssueReason.RECARGO_DEPARTS_FROM_PUBLISHED_RATE: (
         "projection-path screen of a charged recargo against the registry's dated art. 161 rate"
@@ -1458,7 +1472,7 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
             OperatorActionAxis.RESOLVE_REVISION_MISMATCH
         ),
         IvaLedgerAggregationIssueReason.CUOTA_ON_ZERO_RATED_ROW: OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE,
-        IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE: OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE,
+        IvaLedgerAggregationIssueReason.INCONSISTENT_AMOUNTS: OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE,
         IvaLedgerAggregationIssueReason.RECARGO_DEPARTS_FROM_PUBLISHED_RATE: (
             OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE
         ),
@@ -1595,7 +1609,6 @@ def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> s
 
 __all__ = [
     "CALCULATION_NON_HOLDING_PREFLIGHT_REASONS",
-    "IVA_LEDGER_NON_HOLDING_PREFLIGHT_REASONS",
     "OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE",
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",
@@ -1604,7 +1617,6 @@ __all__ = [
     "load_period_preflight_catalogue",
     "period_row_issues",
     "preflight_ledger_tax_readiness",
-    "preflight_reason_left_to_iva_ledger",
     "preflight_transaction_catalogue",
     "served_preflight_language",
 ]

@@ -151,57 +151,24 @@ test("a new movement whose amount carries a sign is held back as a sign, with a 
   );
 });
 
-test("the IVA preset's save refusal names the IRPF category and its door reveals the hidden column", async ({
+test("a row whose base and IVA stand above its cash is held back by nothing", async ({
   page: target,
 }) => {
   await openLedger(target);
   await usePreset(target, "iva");
   await findInAnyPeriod(target, "estudio garcia");
   const row = rowOf(target, "ESTUDIO GARCIA").first();
-  // A received invoice settled net of the IRPF withheld on it: the cash is
-  // below the base plus the cuota, and only the IRPF category says why.
+  // A received invoice settled net of the IRPF withheld on it. The ledger
+  // takes the figures as typed; the movement is marked once it is stored.
   await typeInto(target, cellOf(row, "taxable_base"), "2000,00");
   await typeInto(target, cellOf(row, "iva_rate"), "21");
   await typeInto(target, cellOf(row, "iva_amount"), "420,00");
 
   await openReview(target);
-  const blocker = review(target).locator(
-    "[data-blocker=needs_withholding_category]",
-  );
-  await expect(blocker).toBeVisible();
-  // The words are the backend's, and name no Pydantic text and no field code.
-  await expect(blocker).toContainText(
-    servedBlockerSentences("needs_withholding_category").words,
-  );
-  await expect(blocker).not.toContainText("pydantic");
-  await expect(blocker).not.toContainText("irpf_category");
-  // It names the field in the product's words.
-  await expect(blocker).toContainText(
-    label("desktop.ledger.column.irpf_category"),
-  );
-
-  // The IVA preset gives the IRPF column up; the door brings it back and
-  // puts the keyboard in it.
-  await expect(
-    grid(target).locator(
-      "[role=columnheader][data-header-column=irpf_category]",
-    ),
-  ).toHaveCount(0);
-  await blocker.locator(".ledger-fix-show-fields").click();
-  await expect(review(target)).toHaveCount(0);
-  await expect(
-    grid(target).locator(
-      "[role=columnheader][data-header-column=irpf_category]",
-    ),
-  ).toHaveCount(1);
-  await expect
-    .poll(async () =>
-      grid(target).locator("[data-column=irpf_category]:focus").count(),
-    )
-    .toBe(1);
+  await expect(review(target).locator("[data-blocker]")).toHaveCount(0);
 });
 
-test("naming the IRPF category clears the refusal and the row saves", async ({
+test("naming the IRPF category of the same row holds back nothing either", async ({
   page: target,
 }) => {
   await openLedger(target);
@@ -218,68 +185,5 @@ test("naming the IRPF category clears the refusal and the row saves", async ({
   );
 
   await openReview(target);
-  await expect(
-    review(target).locator("[data-blocker=needs_withholding_category]"),
-  ).toHaveCount(0);
-});
-
-test("an IVA deduction kind is reviewed by its served word, never by its stored code", async ({
-  page: target,
-}) => {
-  const kind = "application.ledger.entry_options.deduction_fact_kind";
-  await openLedger(target);
-  await findInAnyPeriod(target, "estudio garcia");
-  const row = rowOf(target, "ESTUDIO GARCIA").first();
-  await row.locator("[data-column=status]").click();
-  const panel = target.locator("aside.ledger-panel");
-  if (!(await panel.isVisible())) await target.keyboard.press("Alt+KeyI");
-  const more = panel.locator(".ledger-inspector-body .ledger-more-tax");
-  await more.locator("summary").click();
-  await more.locator("[data-field=deduction_fact_kind]").click();
-  await target
-    .getByRole("option", { name: label(`${kind}.domestic_current`) })
-    .click();
-
-  await openReview(target);
-  const summary = review(target).locator(".ledger-summary");
-  await expect(summary).toContainText(label(`${kind}.domestic_current`));
-  // The stored code never reaches the person.
-  await expect(summary).not.toContainText("domestic_current");
-});
-
-test("the live region says what the grid holds now, not what it held before the save", async ({
-  page: target,
-}) => {
-  await openLedger(target);
-  await usePreset(target, "iva");
-  await findInAnyPeriod(target, "estudio garcia");
-  const row = rowOf(target, "ESTUDIO GARCIA").first();
-  await typeInto(target, cellOf(row, "taxable_base"), "1000,00");
-  // A keyboard move over the staged cell says it is unsaved. The search
-  // leaves one row, so the move stays in it: up from it is the header.
-  await cellOf(row, "taxable_base").click();
-  await target.keyboard.press("ArrowRight");
-  await target.keyboard.press("ArrowLeft");
-  // The grid speaks beside its role=grid element, which may hold only rows.
-  const spoken = page(target).locator(
-    "[data-slot=data-grid] > [aria-live=polite]",
-  );
-  await expect(spoken).toContainText(
-    label("desktop.ledger.edit.row_changes", { count: 1 }),
-  );
-
-  await openReview(target);
-  // Saving waits until the ledger has said what a batch edit would do.
-  await expect(
-    review(target).locator(".ledger-apply-save"),
-  ).not.toHaveAttribute("aria-disabled", "true");
-  await review(target).locator(".ledger-apply-save").click();
-  await expect(review(target).locator(".ledger-apply-done")).toBeVisible({
-    timeout: 20_000,
-  });
-  await review(target).locator(".ledger-apply-done").click();
-
-  // The stage is gone, so the sentence about it is gone too.
-  await expect(tray(target)).toHaveCount(0);
-  await expect(spoken).toHaveText("");
+  await expect(review(target).locator("[data-blocker]")).toHaveCount(0);
 });

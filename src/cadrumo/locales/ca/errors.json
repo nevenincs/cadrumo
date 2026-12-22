@@ -1109,8 +1109,8 @@
 "errors.transaction.eur_figures.derived_without_rate": "Unes xifres en euros calculades han d'indicar el tipus de canvi amb què es van calcular, la seva data i el seu origen.",
 "errors.transaction.eur_figures.more_than_cents": "Les xifres en euros admeten com a molt dos decimals.",
 "errors.transaction.eur_figures.pair_incomplete": "La base i la quota en euros van juntes: indica-les totes dues, o cap.",
-"errors.transaction.eur_figures.stated_cuota_contradicted": "La quota en euros que vas indicar no lliga amb la quota d'aquest moviment: una és zero i l'altra no. Indica de nou la base i la quota en euros en la mateixa edició.",
-"errors.transaction.eur_figures.stated_recargo_contradicted": "Vas indicar un recàrrec d'equivalència en euros, però aquest moviment ja no porta recàrrec. Indica de nou la base i la quota en euros en la mateixa edició.",
+"errors.transaction.eur_figures.stated_cuota_contradicted": "La quota en euros que vas indicar no lliga amb la quota d'aquest moviment: una és zero i l'altra no. Corregeix la base i la quota en euros.",
+"errors.transaction.eur_figures.stated_recargo_contradicted": "Vas indicar un recàrrec d'equivalència en euros, però aquest moviment no porta recàrrec. Corregeix les xifres en euros.",
 "errors.transaction.eur_figures.stated_with_rate": "Les xifres en euros que indiques tu no porten tipus de canvi.",
 "errors.transaction.eur_figures_derivation.native_figures_missing": "Aquest moviment encara no té base imposable ni tipus d'IVA propis, així que no hi ha res a convertir. Classifica'l primer amb la base i el tipus.",
 "errors.transaction.eur_figures_derivation.not_foreign_currency": "Aquest moviment ja és en euros, així que no hi ha imports en euros per calcular.",
@@ -1134,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e895865c33640431101cee1926e104364aad6b7cac49ca9be757a2afb4881e7d"
+"source_sha256": "5ffa49d76bd86d6e988f57ffee6d92974cfa69988b07956a2bd1322630390c9b"
 }

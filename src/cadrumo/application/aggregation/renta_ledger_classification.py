@@ -41,8 +41,10 @@ from .currency_predicates import (
     effective_eur_amount,
     is_non_eur_without_conversion,
 )
+from .movements_left_out import movement_gap
 from .renta_business_eligibility import (
     exclusive_business_use,
+    is_regularization_refund,
     relies_on_activity_marker,
     renta_expense_business_proportion,
     row_scaling_proportion,
@@ -53,7 +55,6 @@ if TYPE_CHECKING:
 from .renta_imputation import (
     ImputationCriteria,
     ImputationUnresolved,
-    UnplacedMovement,
     impute_ledger_row,
     received_invoice_reference,
 )
@@ -67,6 +68,7 @@ from .renta_ledger_models import (
     RentaLedgerAggregationIssue,
     RentaLedgerAggregationIssueReason,
 )
+from .renta_row_completeness import renta_row_gap
 
 _LEDGER_CATALOGUE_ID = "ledger"
 
@@ -152,6 +154,57 @@ def classify_renta_transaction(
     definitive_prorrata_pending: bool = False,
     authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
+    """Classify one ledger transaction, naming what a row lacks only in the period it could belong to.
+
+    A row read only because an invoice names it belongs to another ejercicio when
+    no date of either falls in this one, so what it lacks is not this
+    declaration's to name. A complete row is placed by the imputation criterion
+    alone, which after a change of criterion may choose a year none of its dates is in.
+
+    ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
+    """
+    found = _classified_expense(
+        transaction,
+        invoices=invoices,
+        bucket_id=bucket_id,
+        resolved_period=resolved_period,
+        resolved_profile_year=resolved_profile_year,
+        profiles=profiles,
+        region_overrides=region_overrides,
+        context=context,
+        activity_key=activity_key,
+        criteria=criteria,
+        definitive_prorrata_pending=definitive_prorrata_pending,
+        authority=authority,
+    )
+    if (
+        isinstance(found, RentaLedgerAggregationIssue)
+        and movement_gap(found) is not None
+        and not _dated_in_period(transaction, invoices, period=resolved_period)
+    ):
+        return _renta_transaction_issue(
+            transaction,
+            RentaLedgerAggregationIssueReason.OUTSIDE_PERIOD,
+            f"no date of the movement or its invoice falls in {resolved_period!s}",
+        )
+    return found
+
+
+def _classified_expense(
+    transaction: Transaction,
+    *,
+    invoices: InvoiceCatalogue,
+    bucket_id: str,
+    resolved_period: Period,
+    resolved_profile_year: int,
+    profiles: Mapping[SpendingCategory, CategoryProfile],
+    region_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]],
+    context: RentaDeductibilityContext,
+    activity_key: str,
+    criteria: ImputationCriteria | None = None,
+    definitive_prorrata_pending: bool = False,
+    authority: GovernedFactSource,
+) -> RentaDeductibleExpenseObservation | RentaLedgerAggregationIssue:
     """Filter + classify one ledger transaction against the Renta-expense pipeline.
 
     Returns either a typed :class:`RentaDeductibleExpenseObservation`
@@ -174,6 +227,9 @@ def classify_renta_transaction(
             RentaLedgerAggregationIssueReason.UNSUPPORTED_DIRECTION,
             f"transaction direction {transaction.direction.value!r} is not a Renta expense flow",
         )
+    proportion = _renta_business_proportion_or_issue(transaction, authority=authority)
+    if isinstance(proportion, RentaLedgerAggregationIssue):
+        return proportion
     if is_non_eur_without_conversion(transaction):
         return _renta_transaction_issue(
             transaction,
@@ -183,9 +239,6 @@ def classify_renta_transaction(
     # Use the EUR projection after rejecting unconverted non-EUR rows, so converted
     # rows contribute their EUR equivalent while EUR rows retain their raw amount.
     eur_amount = effective_eur_amount(transaction)
-    proportion = _renta_business_proportion_or_issue(transaction, authority=authority)
-    if isinstance(proportion, RentaLedgerAggregationIssue):
-        return proportion
     category_profile = _renta_category_profile_or_issue(
         transaction,
         profiles=profiles,
@@ -211,6 +264,18 @@ def classify_renta_transaction(
     )
     if isinstance(fact, RentaLedgerAggregationIssue):
         return fact
+    gap = renta_row_gap(
+        transaction,
+        base_known=fact.taxable_base is not None or is_regularization_refund(transaction),
+        authority=authority,
+    )
+    if gap is not None:
+        return _renta_transaction_issue(
+            transaction,
+            RentaLedgerAggregationIssueReason(gap.reason),
+            gap.detail,
+            inconsistent_field=gap.inconsistent_field,
+        )
     return _renta_observation_or_issue(
         transaction,
         fact=fact,
@@ -229,6 +294,21 @@ def classify_renta_transaction(
         definitive_prorrata_pending=definitive_prorrata_pending,
         authority=authority,
     )
+
+
+def _dated_in_period(transaction: Transaction, invoices: InvoiceCatalogue, *, period: Period) -> bool:
+    """Whether any date of the row, or of the invoice it pays, falls in the period."""
+    invoice_id = received_invoice_reference(transaction)
+    invoice = None if invoice_id is None else invoices.get(invoice_id)
+    dates = [
+        transaction.raw.booked_date,
+        transaction.raw.value_date,
+        transaction.operation_date,
+        transaction.accrual_date,
+    ]
+    if invoice is not None:
+        dates.extend((invoice.issued_at, invoice.operation_date))
+    return any(day is not None and period.contains(day) for day in dates)
 
 
 def _renta_business_proportion_or_issue(
@@ -418,6 +498,7 @@ def _renta_transaction_issue(
     detail: str,
     *,
     unplaced_by: ImputationUnresolved | None = None,
+    inconsistent_field: str | None = None,
 ) -> RentaLedgerAggregationIssue:
     return RentaLedgerAggregationIssue(
         transaction_id=transaction.transaction_id,
@@ -426,7 +507,7 @@ def _renta_transaction_issue(
         reason=reason,
         detail=detail,
         unplaced_by=unplaced_by,
-        movement=None if unplaced_by is None else UnplacedMovement.of(transaction),
+        inconsistent_field=inconsistent_field,
     )
 
 

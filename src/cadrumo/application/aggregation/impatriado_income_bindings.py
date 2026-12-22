@@ -28,6 +28,7 @@ from .modelo_bindings_support import (
     empty_source_resolution,
     revision_has_binding_source,
 )
+from .movements_left_out import issues_not_left_out, left_out_movement_diagnostics
 from .source_mesh import (
     CalculationSourceContext,
     CalculationSourceDiagnostic,
@@ -229,6 +230,11 @@ class LedgerImpatriadoIncomeAggregationSourceResolver:
                 resolver_id=self.resolver_id,
             )
             + source_issue_diagnostics(
+                issues_not_left_out(aggregation.issues),
+                source_kind="ledger_impatriado_income_aggregation",
+                resolver_id=self.resolver_id,
+            )
+            + left_out_movement_diagnostics(
                 aggregation.issues,
                 source_kind="ledger_impatriado_income_aggregation",
                 resolver_id=self.resolver_id,

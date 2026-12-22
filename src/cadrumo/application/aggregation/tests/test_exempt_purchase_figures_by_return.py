@@ -1,11 +1,11 @@
-"""An exempt purchase without a base holds the annual IVA summary and not the periodic return.
+"""An exempt purchase without a base is left out of the annual IVA summary by name, and owes the periodic return none.
 
 A synthetic autónomo pays a bank fee of 1.20 EUR and the ledger row states no
 base, tipo or cuota. A payment service is exempt under LIVA art. 20.Uno.18.º.
 The Modelo 303 instructions say of the IVA deducible section: "En este apartado
 no deben incluirse las adquisiciones a tipo cero o exentas", so the quarterly
 return owes the row nothing. Modelo 390 declares it in box 230, "Adquisiciones
-interiores exentas", so the annual summary still asks for its base.
+interiores exentas", so the annual summary leaves it out and names the missing base.
 
 A fee whose IVA category nobody stated is another matter. Art. 20.Uno.18.º
 leaves collection management and the custody or management of securities taxed,
@@ -36,7 +36,6 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.preflight import LedgerPreflightIssueReason, issues_for_transaction
 from ...ledger.tests.action_port_fakes import empty_usage_ratio_profile
 from ...ledger.tests.preflight_test_support import preflight_transaction
-from ...modelo.action_errors import ModeloLedgerPreflightBlockedError
 from ...modelo.calculation_preparation import raise_if_ledger_preflight_blocks_calculation
 from ...user_profile.tests.persona_profile_facts import persona_fact_strings
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
@@ -46,6 +45,7 @@ from .ledger_source_mesh_support import (
     empty_invoice_repository,
     empty_prorrata_repository,
     ledger_iva_resolver,
+    left_out_movements,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -165,15 +165,17 @@ def test_a_purchase_bearing_no_cuota_owes_the_periodic_return_no_figure(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_same_exempt_fee_still_owes_the_annual_summary_its_base(
+def test_the_same_exempt_fee_is_left_out_of_the_annual_summary_for_its_base(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
     fee = _fee(year, "domestic_exempt")
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError) as refused:
-        _check_ledger(fee, _ANNUAL, year, operation)
-    assert (refused.value.context or {})["reason"] == "missing_taxable_base"
-    assert _evidence_failures(_resolve(fee, _ANNUAL, year, operation)) != []
+    _check_ledger(fee, _ANNUAL, year, operation)
+    resolution = _resolve(fee, _ANNUAL, year, operation)
+
+    assert left_out_movements(resolution) == [(fee.transaction_id, "missing_taxable_base")]
+    assert _evidence_failures(resolution) == []
+    assert not any(resolution.binding_values.values())
 
 
 @pytest.mark.parametrize("year", _YEARS)
@@ -214,18 +216,21 @@ def test_a_fee_with_no_iva_category_is_left_out_of_each_return_and_named(
         pytest.param("domestic_exempt", TransactionDirection.OUTGOING, Decimal("0.21"), id="exempt-stating-a-cuota"),
     ],
 )
-def test_a_row_the_periodic_return_may_declare_is_still_asked_for_its_base(
+def test_a_row_the_periodic_return_may_declare_is_left_out_for_its_base(
     category: str, direction: TransactionDirection, iva_amount: Decimal | None, operation: PinnedAuthorityOperation
 ) -> None:
     year = max(_YEARS)
     row = _fee(year, category, direction=direction, iva_amount=iva_amount)
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError):
-        _check_ledger(row, _QUARTER, year, operation)
-    assert _evidence_failures(_resolve(row, _QUARTER, year, operation)) != []
+    _check_ledger(row, _QUARTER, year, operation)
+    resolution = _resolve(row, _QUARTER, year, operation)
+
+    assert left_out_movements(resolution) == [(row.transaction_id, "missing_taxable_base")]
+    assert _evidence_failures(resolution) == []
+    assert not any(resolution.binding_values.values())
 
 
-def test_an_exempt_fee_under_the_criterio_de_caja_is_still_asked_for_its_tipo(
+def test_an_exempt_fee_under_the_criterio_de_caja_is_left_out_for_its_tipo(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Boxes 74 and 75 declare purchases affected by that regime; the ledger already requires their base."""
@@ -244,5 +249,6 @@ def test_an_exempt_fee_under_the_criterio_de_caja_is_still_asked_for_its_tipo(
         }
     )
 
-    with pytest.raises(ModeloLedgerPreflightBlockedError):
-        _check_ledger(fee, _QUARTER, year, operation)
+    _check_ledger(fee, _QUARTER, year, operation)
+
+    assert left_out_movements(_resolve(fee, _QUARTER, year, operation)) == [(fee.transaction_id, "missing_iva_rate")]

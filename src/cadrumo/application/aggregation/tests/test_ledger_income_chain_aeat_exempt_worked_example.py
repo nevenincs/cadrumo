@@ -59,15 +59,12 @@ the assertions check. A fixture constructed backwards from a total would agree
 with the engine whatever the engine did, which is the failure this shape exists
 to rule out rather than reproduce.
 
-**The under-declaration direction, honestly scoped.** Dropping the base from an
-income row sends it to the cash fallback. On THIS example the euro figure does
-not move, because an exempt invoice with no withholding is banked at exactly its
-base — so the harm here is not a shortfall but a silent loss of grounding, and
-the screen firing is the whole safeguard. The case where the euros actually move
-is the withheld one, and it is pinned by the sibling exempt module against the
-statutory rate. Saying which of the two this example can and cannot demonstrate
-is the point: an assertion that claimed a shortfall here would be claiming a
-number the scenario does not produce.
+**An unrecorded line.** Dropping the base and the exempt category from an income
+row leaves it uncategorised, so it is named and left out of 0171 while the other
+line still counts. An exempt invoice with no withholding is banked at exactly its
+base, so this example cannot tell the banked cash from the declared base; the
+withheld case, where the two differ, is pinned by the sibling exempt module
+against the statutory rate.
 
 That boundary was measured rather than assumed. Rebinding the resolver so it
 folds the banked cash instead of the declared base reddens nothing here, and
@@ -112,7 +109,9 @@ from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ..named_movement import NamedMovement
 from ..renta_income_ledger import aggregate_renta_m100_income_ledger
+from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from .renta_income_aggregation_support import m130_activity_category_matcher, m130_employment_category_matcher
 
 
@@ -583,42 +582,25 @@ def test_the_fully_declared_example_raises_no_ungrounded_advisory(operation: Pin
     assert screened.observations == ()
 
 
-def test_an_unrecorded_base_is_surfaced_and_leaves_the_published_total_intact(
+def test_an_unrecorded_base_leaves_the_line_out_and_the_other_still_counts(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Losing the base sends the row to cash and fires the screen, without moving the euros.
+    """Losing the base of the fees takes them out of 0171 by name; the conference income stays.
 
-    Both halves matter and neither is the other. The row degrades — its
-    grounding drops to the cash fallback and the screen names it — so the
-    operator can see that 0171 is no longer resting on recorded substrate. Yet
-    0180 still reaches the manual's printed 138.400, because an exempt
-    operation carrying no withholding is banked at exactly its base.
-
-    That is why the visibility IS the safeguard here rather than a shortfall
-    assertion: the same missing field costs the taxpayer nothing on this
-    invoice and costs them the withheld amount twice over on a withheld one.
-    Asserting a shortfall on this example would be asserting a number it does
-    not produce.
+    Of the example's two printed lines only the 10.800 of conferencias y
+    publicaciones is recorded, so 0171 is 10.800 until the 124.000 is.
     """
     revision = _modelo_100_revision()
-    degraded = _aggregated(honorarios_declares_substrate=False, authority=operation)
+    incomplete = _aggregated(honorarios_declares_substrate=False, authority=operation)
 
-    groundings = {observation.grounding for observation in degraded.observations}
-    assert groundings == {LedgerIncomeGrounding.CASH_FALLBACK, LedgerIncomeGrounding.SUBSTRATE_DECLARED}
-
-    screened = ungrounded_ledger_renta_income_observations(revision, degraded.observations)
-
-    assert len(screened.observations) == 1
-    assert screened.observations[0].target_casilla_id == _CASILLA_INGRESOS_EXPLOTACION
-    assert "ingresos_integros_sum" in screened.facts
-
-    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, degraded.observations)
-    values = _run(
-        _scenario(
-            "m100-2024-exempt-worked-example-unrecorded-base",
-            _bound_casilla_inputs(revision, resolved),
-            expected_rendimiento_neto=_RENDIMIENTO_NETO,
-        ),
-    ).calculation.values
-
-    assert values[_CASILLA_TOTAL_INGRESOS] == _TOTAL_INGRESOS
+    assert [observation.gross_amount for observation in incomplete.observations] == [_CONFERENCIAS]
+    (issue,) = incomplete.issues
+    assert issue.reason is RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert issue.movement == NamedMovement(
+        on=date(_FILING_YEAR, 6, 30),
+        description="honorarios-prestacion-servicios",
+        amount=_HONORARIOS,
+        currency="EUR",
+    )
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, incomplete.observations)
+    assert _bound_casilla_inputs(revision, resolved)[_CASILLA_INGRESOS_EXPLOTACION] == _CONFERENCIAS

@@ -540,6 +540,16 @@ DiagnosticMessage = Annotated[str, StringConstraints(min_length=1, max_length=12
 """The operator-facing sentence an import diagnostic carries."""
 
 
+class LedgerAmountInconsistencyPayload(BaseModel):
+    """Why a stored movement's own amounts disagree: the field to look at, and its sentence before it is said."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    field: str = Field(min_length=1)
+    locale_key: str = Field(min_length=1)
+    context: dict[str, str]
+
+
 class LedgerTransactionPayload(_LedgerCountryCodeModel):
     """Canonical read projection for one ledger transaction."""
 
@@ -611,6 +621,8 @@ class LedgerTransactionPayload(_LedgerCountryCodeModel):
     eur_figures_rate: str | None = None
     eur_figures_rate_date: str | None = None
     eur_figures_rate_source: str | None = None
+    # Set while the row's own amounts disagree; None when they agree or state too little to compare.
+    amount_inconsistency: LedgerAmountInconsistencyPayload | None = None
     # Persistence-record lifecycle timestamps (ledger-interface-contract D6),
     # rendered as ISO-8601 strings.
     created_at: str
@@ -1206,6 +1218,7 @@ __all__ = [
     "BulkClassifyFailure",
     "BulkClassifyResult",
     "BulkClassifyRow",
+    "LedgerAmountInconsistencyPayload",
     "LedgerCatalogueResetReport",
     "LedgerExportCommand",
     "LedgerExportResult",

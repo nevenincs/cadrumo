@@ -28,6 +28,7 @@ from ...domain.calculations.registry.prorrata_regularizacion_bindings import (
     prorrata_source_casilla_id,
 )
 from ...domain.iva.m303_settlement import is_m303_annual_settlement_period
+from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision_operator_layer import RowCarryAttestation
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.prorrata_register.register import ProrrataRegisterError
@@ -65,13 +66,13 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.detail_record_bindings import Modelo720RowObservation
     from ...domain.calculations.registry.schema import RegistrySnapshot
     from ..aggregation.foreign_assets import ForeignAssetIngestObservation
+    from ..aggregation.ledger_without_contradictions import LedgerWithoutContradictions
     from ..aggregation.renta_imputation import ImputationFilingHistory
     from ..aggregation.source_mesh import (
         CalculationSourceContext,
         CalculationSourceResolution,
     )
     from ..calculations.modelo_202_instalment_resolution import Modelo202InstalmentResolver
-    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
     from ..prorrata_register.ports import ProrrataRegisterServiceRepositoryProtocol
 
 
@@ -116,13 +117,9 @@ def resolve_bucket_source_mesh(
             operation=ports.operation,
         )
         iva_investment_asset_profile_id = work_unit.bucket_id
+    from ..aggregation.ledger_without_contradictions import ledger_without_contradictions
     from ..aggregation.source_mesh import CalculationSourceContext, ModeloSourceResolver
-    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 
-    renta_catalogue_read_ports = InvoiceCatalogueReadPorts(
-        invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
-        transaction_reader=memoized_transaction_repository,
-    )
     context = validate_governed_model(
         CalculationSourceContext(
             bucket_id=work_unit.bucket_id,
@@ -142,6 +139,12 @@ def resolve_bucket_source_mesh(
             operation=ports.operation,
         ),
         authority=ports.operation,
+    )
+
+    renta_ledger = ledger_without_contradictions(
+        context,
+        invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
+        transactions=memoized_transaction_repository,
     )
 
     def resolve_declared(
@@ -177,7 +180,7 @@ def resolve_bucket_source_mesh(
         ports,
         memoized_transaction_repository,
         prorrata_register_repository,
-        renta_catalogue_read_ports,
+        renta_ledger,
         profile_read_ports,
         foreign_asset_observations,
         foreign_asset_row_observations,
@@ -516,7 +519,7 @@ def _resolve_mesh_families(
     ports: CalculationActionPorts,
     memoized_transaction_repository: TransactionCatalogueRepositoryProtocol,
     prorrata_register_repository: ProrrataRegisterServiceRepositoryProtocol,
-    renta_catalogue_read_ports: InvoiceCatalogueReadPorts,
+    renta_ledger: LedgerWithoutContradictions,
     profile_read_ports: ProfileReadPorts,
     foreign_asset_observations: tuple[ForeignAssetIngestObservation, ...],
     foreign_asset_row_observations: tuple[Modelo720RowObservation, ...],
@@ -546,7 +549,7 @@ def _resolve_mesh_families(
             ports,
             memoized_transaction_repository,
             prorrata_register_repository,
-            renta_catalogue_read_ports,
+            renta_ledger,
         ),
         resolve_declared(
             ProrrataRegisterActivitySourceResolver(prorrata_register_repository=prorrata_register_repository)
@@ -571,7 +574,7 @@ def _resolve_ledger_income_families(
     ports: CalculationActionPorts,
     memoized_transaction_repository: TransactionCatalogueRepositoryProtocol,
     prorrata_register_repository: ProrrataRegisterServiceRepositoryProtocol,
-    renta_catalogue_read_ports: InvoiceCatalogueReadPorts,
+    renta_ledger: LedgerWithoutContradictions,
 ) -> tuple[CalculationSourceResolution, ...]:
     """Resolve the Renta expense and income ledger families, Impatriado and IRNR income, then let properties."""
     from ..aggregation.impatriado_income_bindings import LedgerImpatriadoIncomeAggregationSourceResolver
@@ -607,33 +610,42 @@ def _resolve_ledger_income_families(
         )
 
     return (
-        resolve_declared(
-            LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-                ports=renta_catalogue_read_ports,
-                prorrata_register_repository=prorrata_register_repository,
-                usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                activity_asset_history_repository=ports.activity_asset_history_repository,
-                inventory_repository=ports.inventory_repository,
-                imputation_filings=imputation_filings,
-            )
+        renta_ledger.naming(
+            resolve_declared(
+                LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+                    ports=renta_ledger.read_ports,
+                    prorrata_register_repository=prorrata_register_repository,
+                    usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                    activity_asset_history_repository=ports.activity_asset_history_repository,
+                    inventory_repository=ports.inventory_repository,
+                    imputation_filings=imputation_filings,
+                )
+            ),
+            kind=InvoiceKind.RECEIVED,
         ),
-        resolve_declared(
-            LedgerRentaIncomeAggregationSourceResolver(
-                ports=renta_catalogue_read_ports,
-                activity_asset_history_repository=ports.activity_asset_history_repository,
-                transaction_repository=memoized_transaction_repository,
-                imputation_filings=imputation_filings,
-            )
+        renta_ledger.naming(
+            resolve_declared(
+                LedgerRentaIncomeAggregationSourceResolver(
+                    ports=renta_ledger.read_ports,
+                    activity_asset_history_repository=ports.activity_asset_history_repository,
+                    transaction_repository=renta_ledger.transactions,
+                    imputation_filings=imputation_filings,
+                )
+            ),
+            kind=InvoiceKind.ISSUED,
         ),
-        resolve_declared(
-            LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-                transaction_repository=memoized_transaction_repository,
-                invoice_reader=renta_catalogue_read_ports.invoice_reader,
-                prorrata_register_repository=prorrata_register_repository,
-                usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                activity_asset_history_repository=ports.activity_asset_history_repository,
-                imputation_filings=imputation_filings,
-            )
+        renta_ledger.naming(
+            resolve_declared(
+                LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+                    transaction_repository=renta_ledger.transactions,
+                    invoice_reader=renta_ledger.invoice_reader,
+                    prorrata_register_repository=prorrata_register_repository,
+                    usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                    activity_asset_history_repository=ports.activity_asset_history_repository,
+                    imputation_filings=imputation_filings,
+                )
+            ),
+            kind=InvoiceKind.RECEIVED,
         ),
         resolve_declared(
             LedgerImpatriadoIncomeAggregationSourceResolver(

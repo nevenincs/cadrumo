@@ -308,6 +308,7 @@ export function fixtureTemplate(): LedgerTransactionProjection {
     eur_figures_rate: null,
     eur_figures_rate_date: null,
     eur_figures_rate_source: null,
+    amount_inconsistency: null,
     created_at: "",
     modified_at: "",
   };

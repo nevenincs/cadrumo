@@ -1,13 +1,13 @@
-"""Private gross-reconstitution diagnostic helpers for transactions."""
+"""Whether a movement's base, cuota and recargo add up to its amount, and the field that settles it when not."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
-from typing import NoReturn
 
 from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 
@@ -17,7 +17,6 @@ from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.iva_category_catalogue import registry_category_projection
 from ..iva.schema import InvoiceKind, IvaCategory
 from .enums import TransactionDirection
-from .errors import TransactionValidationError
 from .irpf_categories import (
     has_activity_irpf_category,
     has_non_work_irpf_category,
@@ -159,6 +158,9 @@ WITHHOLDING_ROUTE_LOCALE_KEY = "errors.error.ledger_withholding_route"
 Every identifier is a placeholder filled from :func:`withholding_route_context`.
 """
 
+GROSS_TAXABLE_BASE_FIELD = "taxable_base"
+"""The field a mismatch names first: the base the cuota and the amount are read against."""
+
 GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD = "irpf_category"
 """The field that settles it. A frontend leads to it from its own typed field list."""
 
@@ -240,15 +242,29 @@ def _withholding_context(*, direction: TransactionDirection, category_id: str | 
     return context
 
 
-def _raise_self_assessed_gross_mismatch(*, taxable_base: Decimal, expected: Decimal) -> NoReturn:
-    """Raise the refusal for a self-assessed row whose base misses cash."""
-    raise TransactionValidationError(
-        translated_message=GROSS_SELF_ASSESSED_BASE_MISMATCH_LOCALE_KEY,
+@dataclass(frozen=True, slots=True)
+class AmountInconsistency:
+    """The figures of a movement that disagree: the field to look at first and the sentence that says why.
+
+    The ledger keeps the movement as it was written. This marks it, and a
+    declaration leaves it out and names it until the figures agree.
+    """
+
+    field: str
+    locale_key: str
+    context: Mapping[str, object]
+
+
+def _self_assessed_mismatch(*, taxable_base: Decimal, expected: Decimal) -> AmountInconsistency:
+    """Describe a self-assessed row whose base misses the cash."""
+    return AmountInconsistency(
+        field=GROSS_TAXABLE_BASE_FIELD,
+        locale_key=GROSS_SELF_ASSESSED_BASE_MISMATCH_LOCALE_KEY,
         context={"taxable_base": round_to_cents(taxable_base), "expected": expected},
     )
 
 
-def _raise_withholding_above_supported_rate(
+def _withholding_above_supported_rate(
     *,
     taxable_base: Decimal,
     iva_amount: Decimal,
@@ -256,11 +272,12 @@ def _raise_withholding_above_supported_rate(
     expected: Decimal,
     effective_date: date,
     authority: GovernedFactSource,
-) -> NoReturn:
-    """Raise the refusal for an activity row whose gap exceeds the supported withholding rate."""
+) -> AmountInconsistency:
+    """Describe an activity row whose gap exceeds the supported withholding rate."""
     reconstituted = round_to_cents(taxable_base + (iva_amount + (recargo_amount or Decimal("0"))))
-    raise TransactionValidationError(
-        translated_message=GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
+    return AmountInconsistency(
+        field=GROSS_TAXABLE_BASE_FIELD,
+        locale_key=GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
         context={
             "inferred_withholding": round_to_cents(reconstituted - expected),
             "maximum_withholding": round_to_cents(
@@ -271,7 +288,7 @@ def _raise_withholding_above_supported_rate(
     )
 
 
-def _raise_gross_mismatch(
+def _gross_mismatch(
     *,
     recargo_amount: Decimal | None,
     direction: TransactionDirection,
@@ -279,8 +296,8 @@ def _raise_gross_mismatch(
     reconstituted: Decimal,
     expected: Decimal,
     authority: GovernedFactSource,
-) -> NoReturn:
-    """Raise the ordinary gross-reconstitution refusal with the field that would explain its gap.
+) -> AmountInconsistency:
+    """Describe figures that do not add up to the amount, with the field that would explain the gap.
 
     The direction of the gap selects the field: a substrate *above* the cash is
     the withholding shape, which a net-paid pair settles for an outgoing row
@@ -305,7 +322,9 @@ def _raise_gross_mismatch(
             "irpf_category_field": GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
             **withholding_route_context(authority=authority),
         }
-    raise TransactionValidationError(translated_message=GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, context=context)
+    return AmountInconsistency(
+        field=GROSS_TAXABLE_BASE_FIELD, locale_key=GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, context=context
+    )
 
 
 def _accepted_irpf_categories(
@@ -354,10 +373,10 @@ def _names_net_paid_pairs(
     )
 
 
-def _raise_needs_withholding_category(
+def _needs_withholding_category(
     *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource
-) -> NoReturn:
-    """Raise the refusal that says what is missing instead of restating the arithmetic.
+) -> AmountInconsistency:
+    """Say what is missing instead of restating the arithmetic.
 
     The served sentence carries no field identifier, so the operator meets the
     fact and a frontend leads to the column through
@@ -365,8 +384,9 @@ def _raise_needs_withholding_category(
     accepted values and the retención's route for a reader that serves field names.
     """
     accepted = _accepted_irpf_categories(direction=direction, category_id=category_id, authority=authority)
-    raise TransactionValidationError(
-        translated_message=GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
+    return AmountInconsistency(
+        field=GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
+        locale_key=GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
         context={
             **_withholding_context(direction=direction, category_id=category_id),
             ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY: ", ".join(accepted),
@@ -456,7 +476,7 @@ def _substrate_above_cash_finding(
     return GrossReconstitutionFinding.MISMATCH
 
 
-def validate_gross_reconstitution(
+def gross_inconsistency(
     *,
     raw_amount: Decimal,
     taxable_base: Decimal | None,
@@ -468,12 +488,11 @@ def validate_gross_reconstitution(
     irpf_category: str | None,
     effective_date: date,
     authority: GovernedFactSource,
-) -> None:
-    """Validate the transaction's gross/tax-substrate identity.
+) -> AmountInconsistency | None:
+    """Describe how a movement's figures miss its amount, or ``None`` when they add up or state too little to tell.
 
-    The model owns the fields, while :func:`gross_reconstitution_finding` owns
-    the cohesive monetary invariant. This function is the thin boundary that
-    turns its answer into the refusal the writer raises.
+    :func:`gross_reconstitution_finding` owns the arithmetic; this names the
+    field and the sentence of its answer.
     """
     finding = gross_reconstitution_finding(
         raw_amount=raw_amount,
@@ -487,15 +506,13 @@ def validate_gross_reconstitution(
         effective_date=effective_date,
         authority=authority,
     )
-    if finding is GrossReconstitutionFinding.RECONSTITUTES:
-        return
-    if taxable_base is None or iva_amount is None:  # pragma: no cover - a finding needs both
-        return
+    if finding is GrossReconstitutionFinding.RECONSTITUTES or taxable_base is None or iva_amount is None:
+        return None
     expected = round_to_cents(abs(raw_amount))
     if finding is GrossReconstitutionFinding.SELF_ASSESSED_BASE_MISMATCH:
-        _raise_self_assessed_gross_mismatch(taxable_base=taxable_base, expected=expected)
+        return _self_assessed_mismatch(taxable_base=taxable_base, expected=expected)
     if finding is GrossReconstitutionFinding.WITHHOLDING_ABOVE_SUPPORTED_RATE:
-        _raise_withholding_above_supported_rate(
+        return _withholding_above_supported_rate(
             taxable_base=taxable_base,
             iva_amount=iva_amount,
             recargo_amount=recargo_amount,
@@ -504,9 +521,9 @@ def validate_gross_reconstitution(
             authority=authority,
         )
     if finding is GrossReconstitutionFinding.NEEDS_IRPF_CATEGORY:
-        _raise_needs_withholding_category(direction=direction, category_id=category_id, authority=authority)
+        return _needs_withholding_category(direction=direction, category_id=category_id, authority=authority)
     recargo = recargo_amount or Decimal("0")
-    _raise_gross_mismatch(
+    return _gross_mismatch(
         recargo_amount=recargo_amount,
         direction=direction,
         category_id=category_id,

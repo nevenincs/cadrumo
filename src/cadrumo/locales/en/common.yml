@@ -101,8 +101,6 @@ aggregation:
         for %{date}. That is the bank movement date, used as the devengo date because
         this entry records no operation date. Record the date the delivery or service
         took place; that may resolve it.
-      linked_movement_contradicts_invoice: The movements paying an invoice state a
-        base or IVA amount that differs from the invoice.
       missing_counterparty_establishment_on_export: An export is exempt because the
         operation leaves the Union, so it turns on where the counterparty is ESTABLISHED.
         Record the counterparty's country; an absent or unassigned code establishes

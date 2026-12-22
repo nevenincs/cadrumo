@@ -40,6 +40,7 @@ from ..modelo.work_profile import ModeloWorkProfile
 from .capital_mobiliario_position_source import CapitalMobiliarioPositionSourceResolver
 from .impatriado_income_bindings import LedgerImpatriadoIncomeAggregationSourceResolver
 from .inventory import InventoryLedgerRepositoryProtocol, InventorySourceResolver
+from .ledger_without_contradictions import ledger_without_contradictions
 from .modelo_bindings import (
     LedgerIrnrIncomeAggregationSourceResolver,
     LedgerRentaIncomeAggregationSourceResolver,
@@ -222,6 +223,11 @@ def collect_ledger_membership(
     investment = (
         ports.bienes_inversion_repository.load() if BindingSourceKind.LEDGER_IVA_AGGREGATION in selected else None
     )
+    renta_ledger = ledger_without_contradictions(
+        context,
+        invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
+        transactions=ports.transaction_repository,
+    )
     resolvers: tuple[ModeloSourceResolver, ...] = (
         LedgerIvaAggregationSourceResolver(
             transaction_repository=ports.transaction_repository,
@@ -231,20 +237,20 @@ def collect_ledger_membership(
             investment_asset_profile_id=work_unit.bucket_id,
         ),
         LedgerRentaIncomeAggregationSourceResolver(
-            ports=ports.invoice_catalogue_read_ports,
+            ports=renta_ledger.read_ports,
             activity_asset_history_repository=ports.activity_asset_history_repository,
-            transaction_repository=ports.transaction_repository,
+            transaction_repository=renta_ledger.transactions,
         ),
         LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-            ports=ports.invoice_catalogue_read_ports,
+            ports=renta_ledger.read_ports,
             prorrata_register_repository=ports.prorrata_register_repository,
             usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
             activity_asset_history_repository=ports.activity_asset_history_repository,
             inventory_repository=ports.inventory_repository,
         ),
         LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-            transaction_repository=ports.transaction_repository,
-            invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
+            transaction_repository=renta_ledger.transactions,
+            invoice_reader=renta_ledger.invoice_reader,
             prorrata_register_repository=ports.prorrata_register_repository,
             usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
             activity_asset_history_repository=ports.activity_asset_history_repository,
@@ -300,6 +306,8 @@ def _record_membership_diagnostic(diagnostic: CalculationSourceDiagnostic, obser
         "iva_deduction_withheld_without_document",
         # Left out until it is categorised, which must read as a ledger change.
         "iva_movement_uncategorised",
+        # Left out until its facts are complete, which must read as a ledger change.
+        "ledger_movement_incomplete",
         "unrouted_observation",
         "unrouted_declarable_quantity",
     }:

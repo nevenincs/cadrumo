@@ -26,6 +26,7 @@ from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ..named_movement import NamedMovement
 from ..renta_gasto_ledger import (
     RentaGastoLedgerAggregation,
     RentaGastoLedgerAggregationIssueReason,
@@ -152,13 +153,13 @@ def test_taxable_base_preferred_over_gross_for_deductible_amount(operation: Pinn
     assert result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("100.00")
 
 
-def test_untagged_expense_is_surfaced_not_gross_folded(operation: PinnedAuthorityOperation) -> None:
-    """An untagged expense (no taxable_base) is surfaced, not gross-folded (F2 fix).
+def test_untagged_expense_is_left_out_not_gross_folded(operation: PinnedAuthorityOperation) -> None:
+    """An expense stating neither a base nor its IVA is left out as uncategorised, not gross-folded.
 
     The gross transfer carries IVA soportado (recovered through Modelo 303), which
     is not a Renta gasto. Gross-folding would OVER-declare gastos (and under-state
-    the pago fraccionado). The row is surfaced as MISSING_TAXABLE_BASE so the
-    operator tags it; it does not contribute an observation.
+    the pago fraccionado). The row does not contribute an observation, and the issue
+    carries the movement so the note can name it.
     """
     tx = gasto_transaction("untagged", value_date=date(2025, 2, 1), amount=Decimal("80.00"), taxable_base=None)
     catalogue = TransactionCatalogue.from_transactions((tx,), authority=operation)
@@ -176,7 +177,10 @@ def test_untagged_expense_is_surfaced_not_gross_folded(operation: PinnedAuthorit
 
     assert result.observations == ()
     assert len(result.issues) == 1
-    assert result.issues[0].reason == RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE
+    assert result.issues[0].reason == RentaGastoLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert result.issues[0].movement == NamedMovement(
+        on=tx.raw.booked_date, description=tx.raw.description, amount=Decimal("-80.00"), currency="EUR"
+    )
     assert _M130_GASTOS_CASILLA not in result.casilla_aggregation.casilla_values
 
 
@@ -240,6 +244,7 @@ def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business(
     actividades economicas over the same year-to-date window as casilla 01. A row
     explicitly tagged with ``irpf_category=actividad_economica`` must therefore
     flow even before the broad business-classification sweep marks it BUSINESS.
+    The row that carries neither mark is left out and named as unclassified.
     """
     actividad_base = Decimal("180.00")
     tagged = gasto_transaction(
@@ -273,7 +278,9 @@ def test_irpf_actividad_economica_gasto_flows_despite_unclassified_business(
     assert {observation.transaction_id for observation in result.observations} == {tagged.transaction_id}
     assert result.observations[0].deductible_amount == actividad_base
     assert result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == actividad_base
-    assert result.issues == ()
+    assert [(issue.transaction_id, issue.reason) for issue in result.issues] == [
+        (untagged.transaction_id, RentaGastoLedgerAggregationIssueReason.UNCLASSIFIED_BUSINESS_STATE)
+    ]
 
 
 def test_reviewed_excluded_irpf_actividad_gasto_stays_excluded(operation: PinnedAuthorityOperation) -> None:
@@ -715,18 +722,16 @@ def test_activity_marker_does_not_lift_a_mixed_row_in_a_plain_category_past_its_
     assert result.observations[0].deductible_amount == Decimal("100.00")
 
 
-def test_home_office_gasto_without_a_ratio_is_surfaced_not_deducted_in_full(
+def test_home_office_gasto_without_a_ratio_is_left_out_not_deducted_in_full(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """With no afectacion ratio the rule refuses the row; it is never summed at full value."""
+    """With no afectacion ratio the row is left out for lack of one; it is never summed at full value."""
     row = _dwelling_row("no-ratio", BusinessClassification.BUSINESS, operation=operation)
 
     result = _quarterly(row, usage_ratios={}, operation=operation)
 
     assert result.observations == ()
-    assert [issue.reason for issue in result.issues] == [
-        RentaGastoLedgerAggregationIssueReason.INELIGIBLE_DEDUCTIBILITY
-    ]
+    assert [issue.reason for issue in result.issues] == [RentaGastoLedgerAggregationIssueReason.MISSING_USAGE_RATIO]
     assert "missing usage ratio" in result.issues[0].detail
     assert _M130_GASTOS_CASILLA not in result.casilla_aggregation.casilla_values
 

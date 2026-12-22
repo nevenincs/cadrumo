@@ -1,11 +1,9 @@
-"""A single classify of a net-of-withholding invoice is refused as a typed fact, not as arithmetic.
+"""A single classify of a net-of-withholding invoice is stored with or without its IRPF category.
 
-The batch and the staged-work check already name the missing IRPF category. The
-single classify runs through its own registered operation, so these cases run that
-operation against real stored movements and read what it returns: the stored
-substrate once the category is supplied. The refusals of a substrate the cash
-does not match (the typed kind above the cash, the bare input refusal below it)
-are proven against the real encrypted repository, where that rule runs.
+These cases run the single classify's registered operation against real stored
+movements and read what it returns and what it stored: without the category the
+row is taken as written and served marked on ``irpf_category``; with it the same
+figures carry no mark.
 """
 
 from __future__ import annotations
@@ -35,7 +33,6 @@ from ..classify_requests import (
     LedgerClassifyRequest,
 )
 from ..classify_result_contracts import LedgerClassifyExecutionResult
-from ..classify_validation import NEEDS_WITHHOLDING_CATEGORY_CONDITION, needs_withholding_category_verdict
 from .bulk_classify_operation_support import PROFILE_ID, BulkClassifySubject
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -131,8 +128,28 @@ def _classify(
     return cast(LedgerClassifyExecutionResult, subject.operands.values[-1])
 
 
-def test_the_same_substrate_is_stored_once_the_withholding_category_is_named(subject: BulkClassifySubject) -> None:
-    """Named, the withholding accepts the gap and the substrate is stored."""
+def test_a_substrate_above_the_cash_is_stored_and_served_marked(subject: BulkClassifySubject) -> None:
+    """4840.00 declared against the 4240.00 that moved is written, and the answer names the field to look at."""
+    result = _classify(subject, taxable_base="4000", iva_amount="840")
+
+    assert result.outcome == "classified"
+    assert result.validation_kind == "none"
+    stored = next(iter(subject.repository.current.transactions.values()))
+    assert (stored.taxable_base, stored.iva_amount, stored.irpf_category) == (
+        Decimal("4000.00"),
+        Decimal("840.00"),
+        None,
+    )
+    assert result.result is not None and result.result.transaction is not None
+    mark = result.result.transaction.amount_inconsistency
+    assert mark is not None
+    assert mark.field == "irpf_category"
+
+
+def test_the_same_substrate_carries_no_mark_once_the_withholding_category_is_named(
+    subject: BulkClassifySubject,
+) -> None:
+    """Named, the withholding explains the gap."""
     result = _classify(subject, taxable_base="4000", iva_amount="840", irpf_category=_ACTIVITY_CATEGORY)
 
     assert result.outcome == "classified"
@@ -143,13 +160,5 @@ def test_the_same_substrate_is_stored_once_the_withholding_category_is_named(sub
         Decimal("840.00"),
         _ACTIVITY_CATEGORY,
     )
-
-
-def test_the_verdict_names_the_irpf_category_as_the_one_input_left_to_the_person() -> None:
-    """The remedy binds the movement and leaves only the category open."""
-    verdict = needs_withholding_category_verdict(transaction_id="abcdef123456")
-
-    assert verdict.failed_condition_id == NEEDS_WITHHOLDING_CATEGORY_CONDITION
-    assert verdict.missing_argument_names == ("irpf_category",)
-    bound = {item.argument_name: item.value for item in verdict.argument_bindings}
-    assert bound == {"irpf_category": None, "transaction_id": "abcdef123456"}
+    assert result.result is not None and result.result.transaction is not None
+    assert result.result.transaction.amount_inconsistency is None

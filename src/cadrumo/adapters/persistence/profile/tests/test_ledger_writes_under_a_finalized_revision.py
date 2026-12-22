@@ -9,7 +9,7 @@ against the movements as they are now.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -35,7 +35,7 @@ from .remove_draft_revision_support import seed_revision_citing_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-_CAPTURED_AT = datetime(2026, 5, 3, 9, 0, tzinfo=UTC)
+_CAPTURED_AT = datetime(1980, 5, 3, 9, 0, tzinfo=UTC)
 
 
 def _citing_revision(
@@ -79,7 +79,7 @@ def test_a_classification_of_a_cited_movement_is_accepted_and_the_declaration_re
             transaction_id=transaction_id,
             command=ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
-                booked_date=date(2026, 5, 2),
+                booked_date=as_checked.transactions[transaction_id].raw.booked_date,
                 amount=Decimal("25.00"),
                 direction=TransactionDirection.OUTGOING,
                 description="fee a finalized 303 cites",
@@ -90,7 +90,7 @@ def test_a_classification_of_a_cited_movement_is_accepted_and_the_declaration_re
                 iva_amount=Decimal("0"),
             ),
             ports=ports,
-            occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+            occurred_at=datetime.now(UTC),
         )
 
     assert classified.ref.transaction_id == transaction_id

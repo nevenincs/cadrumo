@@ -462,7 +462,7 @@ def test_surfaces_agree_on_one_projection(
     assert readiness.profile_id == bucket_id
 
 
-def test_modelo_303_readiness_includes_ledger_preflight_blockers(
+def test_modelo_303_readiness_lists_what_its_movements_lack_without_holding_the_period(
     state_projection_dependencies, authority_operation: PinnedAuthorityOperation
 ) -> None:
     certificate_secret_backend_factory, read_ports = state_projection_dependencies
@@ -515,11 +515,10 @@ def test_modelo_303_readiness_includes_ledger_preflight_blockers(
     readiness = projection.modelo_readiness[0]
     assert readiness.registry_ready is True
     assert readiness.ledger_preflight_required is True
-    assert readiness.ledger_ready is False
-    assert readiness.ready is False
+    assert readiness.ledger_ready is True
     assert readiness.ledger_period == Period.from_year_and_code(2026, "1T")
     assert readiness.ledger_checked_transaction_count == 1
-    # The expense also holds no invoice, so its cuota goes undeducted; that alone would not hold the period.
+    # The expense states no category and holds no invoice, so its cuota goes undeducted; neither holds the period.
     assert sorted(issue.reason.value for issue in readiness.ledger_issues) == [
         "missing_category",
         "missing_deduction_invoice",

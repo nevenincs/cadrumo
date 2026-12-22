@@ -514,9 +514,10 @@ def test_a_verified_revision_leaves_the_invoice_editable_and_then_stops_exportin
         revision, invoice, _report = _sealed_with_invoice(profile.repository, authority=operation, operation=operation)
         assert _export(revision.calculation_revision_id, tmp_path / "before.txt")
 
-        edited = _edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
+        patch = CatalogueInvoicePatch(operation_date=date(2026, 4, 2))
+        edited = _edit(invoice, patch, operation=operation)
 
-        assert edited.operation_date == date(2026, 4, 2)
+        assert edited.operation_date == patch.operation_date
         with pytest.raises(ModeloExportEvidenceMissingError, match="export_invoice_drift"):
             _export(revision.calculation_revision_id, tmp_path / "after.txt")
         assert not (tmp_path / "after.txt").exists()

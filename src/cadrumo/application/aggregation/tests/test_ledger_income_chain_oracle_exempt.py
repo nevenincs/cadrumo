@@ -1,15 +1,12 @@
 """The exempt professional service, driven to the casilla the registry binds.
 
-The sibling module covers a rated invoice, where an unrecorded base moves
-casilla 01 UP: the IVA collected on Hacienda's behalf outweighs the retencion,
-so the bank credit exceeds the ingresos integros and the taxpayer over-declares.
-This module covers the case that runs the other way, and it is the dangerous
-one. An IVA-exempt professional service (LIVA art. 20) has no cuota to offset
-the withholding, so the bank credit is strictly BELOW the ingresos integros:
-without its base, casilla 01 receives the net-of-retencion cash and the return
-under-declares by exactly the withheld amount, while the retencion itself stops
-being determinable at the same time. One missing field, two losses, both in the
-taxpayer's disfavour and neither previously watched.
+The sibling module covers a rated invoice, where the bank credit exceeds the
+ingresos integros: the IVA collected on Hacienda's behalf outweighs the
+retencion. This module covers the case that runs the other way. An IVA-exempt
+professional service (LIVA art. 20) has no cuota to offset the withholding, so
+the bank credit is strictly BELOW the ingresos integros by exactly the withheld
+amount. Without its recorded base the movement therefore reaches no casilla and
+is named as uncategorised; its cash is never taken for the income.
 
 The invoice::
 
@@ -67,7 +64,9 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.transactions.retencion_facts import load_retencion_actividades_rates
+from ..named_movement import NamedMovement
 from ..renta_income_ledger import aggregate_renta_income_ledger
+from ..renta_income_models import RentaIncomeLedgerAggregationIssueReason
 from .renta_income_aggregation_support import (
     M130_MODELO,
     m130_activity_category_matcher,
@@ -110,7 +109,7 @@ _BUCKET = "eeb87dd1-12bd-4e70-8f3e-751d9bb85455"  # was 'bucket-oracle-exempt'
 M130_INGRESOS_CASILLA: CasillaId = validated_casilla_id("01", surface="M130_INGRESOS_CASILLA")
 
 
-def _invoice_row(*, declares_substrate: bool) -> Transaction:
+def _invoice_row(*, declares_substrate: bool, cash: Decimal | None = None) -> Transaction:
     """The one exempt invoice as a ledger row, with or without its substrate.
 
     The substrate-less variant declares no category either, which is the whole
@@ -124,7 +123,7 @@ def _invoice_row(*, declares_substrate: bool) -> Transaction:
         provider_transaction_id="exempt-professional-invoice",
         booked_date=_VALUE_DATE,
         value_date=_VALUE_DATE,
-        amount=_CASH,
+        amount=_CASH if cash is None else cash,
         currency="EUR",
         counterparty="Clinica Ejemplo SL",
         description="Servicios profesionales exentos F-2026-042",
@@ -159,10 +158,13 @@ def _invoice_row(*, declares_substrate: bool) -> Transaction:
 
 def _aggregated(*, declares_substrate: bool, authority: GovernedFactSource):
     """Drive one invoice through the production aggregation link of the chain."""
+    return _aggregated_rows(_invoice_row(declares_substrate=declares_substrate), authority=authority)
+
+
+def _aggregated_rows(*rows: Transaction, authority: GovernedFactSource):
+    """Drive ledger rows through the production aggregation link of the chain."""
     return aggregate_renta_income_ledger(
-        TransactionCatalogue.from_transactions(
-            (_invoice_row(declares_substrate=declares_substrate),), authority=authority
-        ),
+        TransactionCatalogue.from_transactions(rows, authority=authority),
         bucket_id=_BUCKET,
         period=_PERIOD,
         modelo=M130_MODELO,
@@ -280,55 +282,40 @@ def test_the_declared_invoice_raises_no_ungrounded_advisory(operation: PinnedAut
     assert screened.observations == ()
 
 
-def test_the_unrecorded_invoice_under_declares_by_exactly_the_withheld_amount(
+def test_the_unrecorded_invoice_reaches_no_casilla_and_is_named(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Without its base, casilla 01 falls to the cash and the credit is lost.
+    """The bank line alone states neither the base nor its exemption, so it counts nowhere.
 
-    The shortfall is not incidental: casilla 01 loses exactly what the payer
-    withheld, and the retencion itself becomes undeterminable at the same time,
-    so the taxpayer both declares too little income and has nothing to claim
-    against it. Pinning the shortfall to the withheld amount rather than to a
-    bare 150 keeps the two halves tied to one another rather than to a literal.
-
-    The zero credit is the same zero the declared variant shows, which is why
-    the derivation classification is asserted beside it: there the figure exists
-    and is excluded, here no figure exists at all. Collapsing the two would make
-    an undeterminable retencion indistinguishable from a recovered one.
+    Its cash is not a measure of the income: 850 is the base less the retencion,
+    so counting it would under-declare casilla 01 by exactly the withheld 150.
+    The movement is named by the date, description and amount its owner knows it by.
     """
-    revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False, authority=operation)
+    row = _invoice_row(declares_substrate=False)
+    aggregation = _aggregated_rows(row, authority=operation)
 
-    assert len(aggregation.observations) == 1
-    observation = aggregation.observations[0]
-    assert observation.grounding is LedgerIncomeGrounding.CASH_FALLBACK
-    assert observation.withheld_derivation is LedgerWithholdingDerivation.NO_SUBSTRATE
-
-    resolved = resolve_ledger_renta_income_aggregation_binding_values(revision, aggregation.observations)
-    partition = ledger_renta_withholding_derivation_partition(revision, aggregation.observations)
-
-    assert resolved[_INGRESOS_BINDING] == _CASH
-    assert _BASE - resolved[_INGRESOS_BINDING] == _RETENCION
-    assert resolved[_RETENCIONES_BINDING] == Decimal("0")
-    assert partition.unresolved_observations == (observation,)
-    assert partition.inferred_total == Decimal("0"), (
-        "nothing was reconstructed here, so there is no excluded amount to report"
+    assert aggregation.observations == ()
+    (issue,) = aggregation.issues
+    assert issue.transaction_id == row.transaction_id
+    assert issue.reason is RentaIncomeLedgerAggregationIssueReason.UNCATEGORISED_MOVEMENT
+    assert issue.movement == NamedMovement(
+        on=_VALUE_DATE, description="Servicios profesionales exentos F-2026-042", amount=_CASH, currency="EUR"
     )
 
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(modelo_130_revision(), aggregation.observations)
+    assert resolved[_INGRESOS_BINDING] == Decimal("0")
+    assert resolved[_RETENCIONES_BINDING] == Decimal("0")
 
-def test_the_under_declaration_is_surfaced_rather_than_silently_folded(operation: PinnedAuthorityOperation) -> None:
-    """The under-declaring row fires the advisory, naming the disturbed fact.
 
-    This is the only thing standing between the exempt freelancer and a
-    silently short return: the fallback is kept deliberately (dropping the row
-    would under-declare by the whole 850 rather than by 150), so the screen
-    firing IS the closure of the under-declaration direction.
-    """
-    revision = modelo_130_revision()
-    aggregation = _aggregated(declares_substrate=False, authority=operation)
+def test_the_recorded_invoice_counts_in_full_beside_an_unrecorded_one(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The casilla is the recorded base alone: the other receipt neither adds its cash nor holds the box."""
+    recorded = _invoice_row(declares_substrate=True)
+    unrecorded = _invoice_row(declares_substrate=False, cash=Decimal("500.00"))
+    aggregation = _aggregated_rows(recorded, unrecorded, authority=operation)
 
-    screened = ungrounded_ledger_renta_income_observations(revision, aggregation.observations)
-
-    assert len(screened.observations) == 1
-    assert screened.observations[0].target_casilla_id == M130_INGRESOS_CASILLA
-    assert screened.facts == frozenset({"ingresos_integros_sum"})
+    assert [observation.transaction_id for observation in aggregation.observations] == [recorded.transaction_id]
+    assert [issue.transaction_id for issue in aggregation.issues] == [unrecorded.transaction_id]
+    resolved = resolve_ledger_renta_income_aggregation_binding_values(modelo_130_revision(), aggregation.observations)
+    assert resolved[_INGRESOS_BINDING] == _BASE

@@ -629,10 +629,12 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
     the workbench puts into words: a localized label and a reviewed layout are
     shown without a note.
     """
+    from cadrumo.application.aggregation.movements_left_out import MovementGap
     from cadrumo.application.modelo.calculation_notes import (
         CALCULATION_NOTE_ATTENTION,
         DERIVED_GATE_REASONS,
         fact_locale_key,
+        movement_gap_locale_key,
         what_locale_key,
         what_to_do_locale_key,
     )
@@ -729,6 +731,11 @@ def _modelo_workbench_registrations() -> tuple[FStringKeyRegistration, ...]:
             description="application.modelo.calc_diagnostic_fact.* (CalculationNoteSentence)",
             key_factory=lambda value: fact_locale_key(CalculationNoteSentence(value)),
             values=_enum_values(CalculationNoteSentence),
+        ),
+        FStringKeyRegistration(
+            description="application.modelo.calc_diagnostic_words.movement_gap.* (MovementGap)",
+            key_factory=movement_gap_locale_key,
+            values=_enum_values(MovementGap),
         ),
     )
 
