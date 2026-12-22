@@ -93,7 +93,9 @@ def test_a_single_parent_who_has_not_said_whether_they_live_with_the_other_paren
     assert detail.next_step.path == _COHABITATION_FACT
     assert refused.value.translated_message == "application.modelo.projection_words.profile_fact_missing"
     rendered = tr(refused.value.translated_message, **context)
-    assert context["profile_facts"] in rendered and _COHABITATION_FACT not in rendered
+    profile_facts = context["profile_facts"]
+    assert isinstance(profile_facts, str)
+    assert profile_facts in rendered and _COHABITATION_FACT not in rendered
     assert "aeat" not in rendered.lower() and "`" not in rendered
 
 
