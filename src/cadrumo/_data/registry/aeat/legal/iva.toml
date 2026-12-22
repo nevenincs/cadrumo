@@ -2151,8 +2151,11 @@ preámbulo de la Ley 28/2014 lo describe como 'disminuir del 20 al 10 por ciento
 admisible'. Base legal del aviso de prorrata especial obligatoria. El margen y su \
 dirección de comparación se declaran como dato de registro en el parámetro \
 m303-prorrata-especial-obligatoria-margen-porcentaje de cada revision del modelo 303; \
-solo se declara la redacción vigente, y un ejercicio anterior a 2015 se rechaza por \
-carecer de autoridad citable en este corpus."""
+solo se declara la redacción vigente. La redacción anterior (el 'exceda en un 20 por 100' \
+previo al art. 1.26 de la Ley 28/2014) no figura en el corpus incluido, por lo que no se declara \
+ningún valor anterior: un ejercicio hasta 2014 no se rechaza, sino que se proyecta desde la \
+redacción de 2015, como máximo con grado de cálculo y con el aviso de proyección que nombra la \
+edición utilizada."""
 required_text = [
     "La regla de prorrata tendrá dos modalidades de aplicación: general y especial.",
     "La regla de prorrata especial será aplicable en los siguientes supuestos:",

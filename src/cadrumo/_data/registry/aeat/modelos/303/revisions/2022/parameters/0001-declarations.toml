@@ -141,9 +141,10 @@ comparison = "exclusive"  # LIVA art. 107.Uno: "superior a diez puntos"
 #
 # Only the CURRENT redaction is declared. No revision of this modelo covers a
 # pre-2015 filing year, and the bundled consolidated corpus carries only the
-# text in force, so the repealed redaction has no citable authority here. The
-# calculation refuses a pre-2015 ejercicio by name rather than resolving it
-# from a figure nothing in this tree can ground.
+# text in force, so the repealed redaction ("exceda en un 20 por 100") has no
+# citable authority here and no earlier value is declared. An ejercicio up to
+# 2014 is not refused: it projects from the 2015 redaction at calculation grade
+# at most, with the projection warning naming the edition used.
 #
 # Corpus wording: exceda en un 10 por ciento o más del que resultaría por aplicación de la regla de prorrata especial
 
