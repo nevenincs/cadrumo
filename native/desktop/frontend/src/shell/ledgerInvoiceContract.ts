@@ -543,10 +543,11 @@ export type InvoiceLinkedMovementSnapshot = {
  * What the movements linked to an invoice pay of it, beside the payment status
  * the person stored.
  *
- * A link records on the invoice it links the status its coverage supports.
- * `offer` is the status the coverage supports when the stored one says less; a
- * surface offers it as an explicit correction, written through the invoice
- * update with its event.
+ * The invoice's served `payment_status` already states what the coverage
+ * supports. `offer` is the status it supports and the invoice does not state,
+ * which is left to the person for an invoice whose devengo rests on its
+ * collection; a surface offers it as an explicit correction, written through
+ * the invoice update with its event.
  */
 export type InvoiceLinkedPaymentSnapshot = {
   covered: PublicDecimal;
