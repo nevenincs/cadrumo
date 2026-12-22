@@ -167,7 +167,7 @@ def record_to_values(
     )
 
 
-def _in_window_order(facts: Sequence[UserProfileFact]) -> tuple[UserProfileFact, ...]:
+def in_window_order(facts: Sequence[UserProfileFact]) -> tuple[UserProfileFact, ...]:
     """Order facts so the chronologically last effective window wins.
 
     The record model permits several live facts at one path with
@@ -215,9 +215,6 @@ def _in_window_order(facts: Sequence[UserProfileFact]) -> tuple[UserProfileFact,
     return tuple(sorted(facts, key=lambda fact: fact.valid_from or _WINDOWLESS_SENTINEL))
 
 
-in_window_order = _in_window_order
-
-
 def _fact_in_force(fact: UserProfileFact, as_of: date) -> bool:
     """Whether ``fact``'s effective window contains ``as_of``; an absent bound is open.
 
@@ -253,7 +250,7 @@ def _effective_facts_by_path(
     a path stated per ejercicio names no year, so it answers no date.
     """
     effective: dict[str, UserProfileFact] = {}
-    for fact in _in_window_order(facts):
+    for fact in in_window_order(facts):
         if as_of is not None and not _fact_in_force(fact, as_of):
             continue
         effective[fact.path] = fact
@@ -317,7 +314,7 @@ class EffectiveFact(BaseModel):
 
     ``valid_to`` is not consulted, so a fact whose window has closed still
     resolves. That is the shared rule for a read without an ``as_of``, and
-    :func:`_in_window_order` carries the reason: expiry needs an ``as_of`` the
+    :func:`in_window_order` carries the reason: expiry needs an ``as_of`` the
     caller supplies, and resolving it against the clock would make one record
     project differently on different days.
     """
