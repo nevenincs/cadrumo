@@ -115,12 +115,15 @@ refuses, so the set cannot fall behind the code.
 
 
 @dataclass(frozen=True, slots=True)
-class _Parameters:
+class ActivityAssetParameters:
+    """The declared activity-asset parameters of one revision, resolved for one tax year."""
+
     by_id: dict[str, ParameterDefinition]
     revision_id: str
     tax_year: int
 
     def require(self, parameter_id: str) -> ParameterDefinition:
+        """Return a declared parameter, refusing an undeclared id or one the revision does not carry."""
         if parameter_id not in ACTIVITY_ASSET_PARAMETER_IDS:
             raise ActividadAssetValidationError(
                 context={"parameter_id": parameter_id},
@@ -135,6 +138,7 @@ class _Parameters:
         return parameter
 
     def keyed(self, parameter_id: str, key: str) -> Decimal | None:
+        """Return the value a keyed parameter holds for ``key`` in the tax year."""
         return resolve_keyed_bracket(self.require(parameter_id), key=key, filing_year=self.tax_year)
 
     def class_flag(self, parameter_id: str, class_key: str) -> bool:
@@ -157,6 +161,7 @@ class _Parameters:
         return asset_kind is AssetKind.MATERIAL and self.class_flag(_RESTRICTED_VEHICLE_CLASS_ID, class_key)
 
     def scalar(self, parameter_id: str) -> tuple[Decimal, ThresholdComparison]:
+        """Resolve a parameter at the end of the tax year, with its threshold comparison."""
         try:
             resolved = resolve_dated_value(
                 self.require(parameter_id),
@@ -172,6 +177,7 @@ class _Parameters:
         return resolved.value, resolved.comparison
 
     def value(self, parameter_id: str) -> Decimal:
+        """Return the value of a parameter at the end of the tax year."""
         return self.scalar(parameter_id)[0]
 
     def on_date(self, parameter_id: str, axis: DateAxis, on: date) -> Decimal:
@@ -188,6 +194,7 @@ class _Parameters:
         return resolved.value
 
     def reference(self, parameter_id: str, key: str | None = None) -> str:
+        """Return the ``source_reference`` entry that cites a parameter of this revision."""
         suffix = f"{_PARAMETER_KEY_SEPARATOR}{key}" if key is not None else ""
         return f"{_parameter_reference_prefix(self.revision_id)}{parameter_id}{suffix}"
 
@@ -260,7 +267,6 @@ ACTIVITY_ASSET_SHIFT_HOURS_ID = _SHIFT_HOURS_ID
 ACTIVITY_ASSET_USED_BUILDING_AGE_ID = _USED_BUILDING_AGE_ID
 ACTIVITY_ASSET_USED_MULTIPLIER_ID = _USED_MULTIPLIER_ID
 ACTIVITY_ASSET_WEIGHTING_ID = _WEIGHTING_ID
-ActivityAssetParameters = _Parameters
 
 __all__ = [
     "ACTIVITY_ASSET_BUILDING_CLASS_ID",
