@@ -18,8 +18,10 @@ from .....application.aggregation.retencion_soportada_absence_repository import 
 )
 from .....application.aggregation.retencion_soportada_repository import (
     PinnedRetencionSoportadaWriteAuthority,
+    RetencionSoportadaPersistenceError,
     record_retencion_soportada,
 )
+from .....application.retencion_soportada_certificado.ports import RETENCION_SOPORTADA_CERTIFICATE_ROLE
 from .....core.bucket_pointer import require_active_bucket_id
 from .....core.identity.bucket import canonical_bucket_id
 from .....core.retencion_soportada import RetencionSoportadaClase
@@ -29,7 +31,7 @@ from .....domain.renta.retencion_soportada import RetencionSoportadaOrigen, Rete
 from .....domain.renta.retencion_soportada_absence import RetencionSoportadaAbsence
 from ...storage.attachment import AttachmentStore
 from ...storage.runtime_repository import secure_object_repository_for_active_bucket
-from ..retencion_soportada_evidence_custody import RetencionSoportadaEvidenceCustodyAdapter
+from ..certificate_evidence_custody import CertificateEvidenceCustodyAdapter
 from ..retencion_soportada_records import (
     RetencionSoportadaAbsenceRepositoryAdapter,
     RetencionSoportadaRecordRepositoryAdapter,
@@ -40,12 +42,16 @@ __all__ = ["active_bucket_custody", "keep_certificate", "seed_absence_attestatio
 _CAPTURED_AT = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
 
 
-def active_bucket_custody() -> RetencionSoportadaEvidenceCustodyAdapter:
+def active_bucket_custody() -> CertificateEvidenceCustodyAdapter:
     """Return the active bucket's real attachment custody, as the certificate operations compose it."""
     bucket_id = canonical_bucket_id(require_active_bucket_id())
-    return RetencionSoportadaEvidenceCustodyAdapter(
+    return CertificateEvidenceCustodyAdapter(
         store=AttachmentStore(bucket_id=bucket_id, objects=secure_object_repository_for_active_bucket()),
         bucket_id=bucket_id,
+        role=RETENCION_SOPORTADA_CERTIFICATE_ROLE,
+        source_command="aeat app ledger retencion-soportada record",
+        error_type=RetencionSoportadaPersistenceError,
+        code_prefix="retencion_soportada",
     )
 
 

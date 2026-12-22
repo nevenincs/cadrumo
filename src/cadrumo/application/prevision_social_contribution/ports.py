@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Final, Protocol
 from uuid import UUID
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -20,6 +20,9 @@ from ..aggregation.prevision_social_contribution_repository import (
     PrevisionSocialContributionRecordRepository,
     PrevisionSocialContributionWriteAuthority,
 )
+
+PREVISION_SOCIAL_CERTIFICATE_ROLE: Final = "prevision_social_contribution_certificate"
+"""The manifest metadata value that marks a custody object as a pension contribution certificate."""
 
 
 class PrevisionSocialCertificateCustody(PrevisionSocialContributionEvidenceCustody, Protocol):
@@ -47,4 +50,9 @@ class PrevisionSocialPortsFactory(Protocol):
         ...
 
 
-__all__ = ["PrevisionSocialCertificateCustody", "PrevisionSocialPorts", "PrevisionSocialPortsFactory"]
+__all__ = [
+    "PREVISION_SOCIAL_CERTIFICATE_ROLE",
+    "PrevisionSocialCertificateCustody",
+    "PrevisionSocialPorts",
+    "PrevisionSocialPortsFactory",
+]

@@ -23,6 +23,9 @@ from ..aggregation.retencion_soportada_repository import (
     RetencionSoportadaWriteAuthority,
 )
 
+RETENCION_SOPORTADA_CERTIFICATE_ROLE = "retencion_soportada_certificate"
+"""The manifest metadata value that marks a custody object as a payer certificate."""
+
 
 class RetencionSoportadaCertificateCustody(RetencionSoportadaEvidenceCustody, Protocol):
     """Attachment custody that can also take a certificate file the operator names."""
@@ -68,6 +71,7 @@ class RetencionSoportadaCertificadoPortsFactory(Protocol):
 
 
 __all__ = [
+    "RETENCION_SOPORTADA_CERTIFICATE_ROLE",
     "RetencionSoportadaCertificadoPorts",
     "RetencionSoportadaCertificadoPortsFactory",
     "RetencionSoportadaCertificadoRepository",

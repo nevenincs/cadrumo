@@ -18,6 +18,7 @@ import pytest
 
 from .....application.aggregation.prevision_social_contribution_repository import (
     PinnedPrevisionSocialContributionWriteAuthority,
+    PrevisionSocialContributionPersistenceError,
     PrevisionSocialContributionRevisionConflictError,
     PrevisionSocialContributionWriteRefusedError,
     prevision_social_contribution_record_key,
@@ -27,6 +28,7 @@ from .....application.aggregation.prevision_social_contribution_source import (
     PrevisionSocialContributionSourceResolver,
 )
 from .....application.aggregation.source_mesh import CalculationSourceContext, CalculationSourceResolution
+from .....application.prevision_social_contribution.ports import PREVISION_SOCIAL_CERTIFICATE_ROLE
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.bucket_pointer import require_active_bucket_id
 from .....core.casilla_id import validated_casilla_id
@@ -45,7 +47,7 @@ from .....domain.renta.prevision_social_contribution import PrevisionSocialContr
 from ...storage.attachment import AttachmentStore
 from ...storage.runtime_repository import secure_object_repository_for_active_bucket
 from ...storage.tests.secure_sql import isolated_runtime_profile
-from ..prevision_social_contribution_evidence_custody import PrevisionSocialContributionEvidenceCustodyAdapter
+from ..certificate_evidence_custody import CertificateEvidenceCustodyAdapter
 from ..prevision_social_contribution_records import PrevisionSocialContributionRecordRepositoryAdapter
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -70,11 +72,15 @@ def _repository() -> PrevisionSocialContributionRecordRepositoryAdapter:
     return PrevisionSocialContributionRecordRepositoryAdapter(objects=secure_object_repository_for_active_bucket())
 
 
-def _custody() -> PrevisionSocialContributionEvidenceCustodyAdapter:
+def _custody() -> CertificateEvidenceCustodyAdapter:
     bucket_id = canonical_bucket_id(require_active_bucket_id())
-    return PrevisionSocialContributionEvidenceCustodyAdapter(
+    return CertificateEvidenceCustodyAdapter(
         store=AttachmentStore(bucket_id=bucket_id, objects=secure_object_repository_for_active_bucket()),
         bucket_id=bucket_id,
+        role=PREVISION_SOCIAL_CERTIFICATE_ROLE,
+        source_command="aeat app ledger prevision-social record",
+        error_type=PrevisionSocialContributionPersistenceError,
+        code_prefix="prevision_social",
     )
 
 

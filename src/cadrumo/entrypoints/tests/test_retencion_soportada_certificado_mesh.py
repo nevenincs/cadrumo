@@ -21,11 +21,9 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel
 
+from cadrumo.adapters.persistence.profile.certificate_evidence_custody import CertificateEvidenceCustodyAdapter
 from cadrumo.adapters.persistence.profile.retencion_soportada_certificado import (
     RetencionSoportadaCertificadoRepositoryAdapter,
-)
-from cadrumo.adapters.persistence.profile.retencion_soportada_evidence_custody import (
-    RetencionSoportadaEvidenceCustodyAdapter,
 )
 from cadrumo.adapters.persistence.profile.tests.retencion_soportada_seed import active_bucket_custody
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
@@ -145,7 +143,7 @@ class _RacingCustody(RetencionSoportadaCertificateCustody):
         return kept
 
 
-def _custody() -> RetencionSoportadaEvidenceCustodyAdapter:
+def _custody() -> CertificateEvidenceCustodyAdapter:
     return active_bucket_custody()
 
 

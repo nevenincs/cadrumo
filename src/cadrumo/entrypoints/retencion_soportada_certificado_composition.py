@@ -6,16 +6,20 @@ from uuid import UUID
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ..adapters.persistence.profile.certificate_evidence_custody import CertificateEvidenceCustodyAdapter
 from ..adapters.persistence.profile.retencion_soportada_certificado import (
     RetencionSoportadaCertificadoRepositoryAdapter,
 )
-from ..adapters.persistence.profile.retencion_soportada_evidence_custody import (
-    RetencionSoportadaEvidenceCustodyAdapter,
-)
 from ..adapters.persistence.storage.attachment import AttachmentStore
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-from ..application.aggregation.retencion_soportada_repository import PinnedRetencionSoportadaWriteAuthority
-from ..application.retencion_soportada_certificado.ports import RetencionSoportadaCertificadoPorts
+from ..application.aggregation.retencion_soportada_repository import (
+    PinnedRetencionSoportadaWriteAuthority,
+    RetencionSoportadaPersistenceError,
+)
+from ..application.retencion_soportada_certificado.ports import (
+    RETENCION_SOPORTADA_CERTIFICATE_ROLE,
+    RetencionSoportadaCertificadoPorts,
+)
 from ..application.user_profile.access_errors import ProfileAccessRefusedError
 from ..application.user_profile.profile_record_repository import ProfileRecordRepository
 from ..application.user_profile.projections import record_to_path_values
@@ -42,9 +46,13 @@ def build_retencion_soportada_certificado_ports(
     return RetencionSoportadaCertificadoPorts(
         repository=RetencionSoportadaCertificadoRepositoryAdapter(objects=objects),
         authority=PinnedRetencionSoportadaWriteAuthority(operation),
-        custody=RetencionSoportadaEvidenceCustodyAdapter(
+        custody=CertificateEvidenceCustodyAdapter(
             store=AttachmentStore(bucket_id=canonical_bucket_id(str(profile_id)), objects=objects),
             bucket_id=str(profile_id),
+            role=RETENCION_SOPORTADA_CERTIFICATE_ROLE,
+            source_command="aeat app ledger retencion-soportada record",
+            error_type=RetencionSoportadaPersistenceError,
+            code_prefix="retencion_soportada",
         ),
         taxpayer_tax_id=lambda: _profile_tax_id(profile_id, operation),
     )
