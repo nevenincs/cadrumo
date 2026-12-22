@@ -1252,9 +1252,9 @@ application:
         de generar el resultado automático.
       local_recurrence_zero: La recurrencia local del Modelo 303 establece una compensación
         a trasladar de cero.
-      no_usable_authority: 'No hay saldo a compensar de periodos anteriores del modelo
+      no_usable_authority: 'No hay saldo a compensar del periodo anterior del modelo
         303 que se pueda usar: no hay una lectura de tu cartera de la AEAT, ni una
-        declaración anterior, ni un saldo inicial que hayas registrado. Para seguir,
+        declaración de ese periodo, ni un saldo inicial registrado para él. Para seguir,
         indica el saldo inicial de IVA a compensar del periodo anterior: el que quedó
         sin compensar en tu última declaración del modelo 303, o cero si no quedó
         ninguno.'
@@ -3641,6 +3641,21 @@ application:
       iva_wallet_caller_casilla_conflict: El valor de casilla que has aportado entra
         en conflicto con la decisión de conciliación de la cartera de IVA para la
         compensación previa del Modelo 303.
+      iva_wallet_earlier_period_carry_unstated: 'El saldo de IVA a compensar que consta
+        del %{source_period} no llega hasta esta declaración porque faltan por calcular
+        declaraciones anteriores del modelo 303. La primera sin calcular es la del
+        %{first_period}: indica en su Saldo de IVA lo que tu declaración del %{source_period}
+        dejó a compensar, con el motivo y el justificante; después calcúlala y sigue
+        en orden hasta tener calculada la del %{last_period}. Si prefieres no calcularlas,
+        indica en el Saldo de IVA de esta declaración lo que dejó a compensar tu declaración
+        presentada del %{last_period}, o cero si no dejó nada.'
+      iva_wallet_earlier_period_uncalculated: 'El saldo de IVA a compensar que ya
+        consta no llega hasta esta declaración porque faltan por calcular declaraciones
+        anteriores del modelo 303. La primera sin calcular es la del %{first_period}:
+        calcúlala y sigue en orden hasta tener calculada la del %{last_period}. Si
+        prefieres no calcularlas, indica en el Saldo de IVA de esta declaración lo
+        que dejó a compensar tu declaración presentada del %{last_period}, o cero
+        si no dejó nada.'
       iva_wallet_first_period_zero_ungrounded: 'La conciliación del saldo IVA está
         bloqueada para el Modelo 303: es el primer periodo y una compensación anterior
         de cero no tiene respaldo. Inicializa el saldo de apertura de forma explícita

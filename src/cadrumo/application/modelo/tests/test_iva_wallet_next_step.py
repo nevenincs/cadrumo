@@ -30,6 +30,8 @@ from ..iva_wallet_binding import apply_iva_compensation_decision_binding
 from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
 from ..iva_wallet_refusal_profiles import (
     IVA_WALLET_DECLARED_CARRY_SCENARIOS,
+    IVA_WALLET_EARLIER_CALCULATION_SCENARIOS,
+    IVA_WALLET_EARLIER_CARRY_SCENARIOS,
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
     IVA_WALLET_OVERRIDE_SCENARIOS,
     IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS,
@@ -204,9 +206,13 @@ def test_every_refusal_the_opening_balance_settles_names_the_command_on_every_le
             scenario in IVA_WALLET_OVERRIDE_SCENARIOS
             or scenario in IVA_WALLET_DECLARED_CARRY_SCENARIOS
             or scenario in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS
+            or scenario in IVA_WALLET_EARLIER_CARRY_SCENARIOS
         ):
             assert profile.action is not None, f"{leaf} {scenario} names no action"
             assert profile.action.action_id == "operator.modelo.iva_wallet.override"
+        elif scenario in IVA_WALLET_EARLIER_CALCULATION_SCENARIOS:
+            assert profile.action is not None, f"{leaf} {scenario} names no action"
+            assert profile.action.action_id == "operator.modelo.work.calculate"
         else:
             assert profile.action is None, (
                 f"{leaf} {scenario} is settled by neither the opening balance nor an override"

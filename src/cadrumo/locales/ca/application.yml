@@ -1248,12 +1248,12 @@ application:
         de generar el resultat automàtic.
       local_recurrence_zero: La recurrència local del Model 303 estableix una compensació
         a traslladar de zero.
-      no_usable_authority: 'No hi ha cap saldo per compensar de períodes anteriors
+      no_usable_authority: 'No hi ha cap saldo per compensar del període anterior
         del model 303 que es pugui fer servir: no hi ha cap lectura de la teva cartera
-        de l''AEAT, ni una declaració anterior, ni un saldo inicial que hagis registrat.
-        Per continuar, indica el saldo inicial d''IVA per compensar del període anterior:
-        el que va quedar per compensar a la teva última declaració del model 303,
-        o zero si no en va quedar cap.'
+        de l''AEAT, ni una declaració d''aquell període, ni un saldo inicial registrat
+        per a ell. Per continuar, indica el saldo inicial d''IVA per compensar del
+        període anterior: el que va quedar per compensar a la teva última declaració
+        del model 303, o zero si no en va quedar cap.'
       stale_wallet_local_recurrence_requires_override: L'observació de la cartera
         de l'AEAT està desactualitzada; la recurrència local requereix una anul·lació
         expressa del contribuent abans de generar el resultat automàtic.
@@ -3643,6 +3643,22 @@ application:
       iva_wallet_caller_casilla_conflict: El valor de casella que has aportat per
         a la compensació prèvia del Model 303 entra en conflicte amb la decisió de
         conciliació de la cartera de compensació d'IVA.
+      iva_wallet_earlier_period_carry_unstated: 'El saldo d''IVA per compensar que
+        consta del %{source_period} no arriba fins a aquesta declaració perquè falten
+        per calcular declaracions anteriors del model 303. La primera sense calcular
+        és la del %{first_period}: indica al seu Saldo d''IVA el que la teva declaració
+        del %{source_period} va deixar per compensar, amb el motiu i el justificant;
+        després calcula-la i continua en ordre fins a tenir calculada la del %{last_period}.
+        Si prefereixes no calcular-les, indica al Saldo d''IVA d''aquesta declaració
+        el que va deixar per compensar la teva declaració presentada del %{last_period},
+        o zero si no va deixar res.'
+      iva_wallet_earlier_period_uncalculated: 'El saldo d''IVA per compensar que ja
+        consta no arriba fins a aquesta declaració perquè falten per calcular declaracions
+        anteriors del model 303. La primera sense calcular és la del %{first_period}:
+        calcula-la i continua en ordre fins a tenir calculada la del %{last_period}.
+        Si prefereixes no calcular-les, indica al Saldo d''IVA d''aquesta declaració
+        el que va deixar per compensar la teva declaració presentada del %{last_period},
+        o zero si no va deixar res.'
       iva_wallet_first_period_zero_ungrounded: 'La conciliació de la cartera de compensació
         d''IVA està bloquejada per al Model 303: és el primer període i una compensació
         anterior de zero no té cap evidència al darrere. Inicialitza el saldo d''obertura

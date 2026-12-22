@@ -526,7 +526,7 @@
 "application.iva_wallet.decision_reason.local_evidence_unreadable": "A previous Modelo 303 record exists, but it cannot be read as evidence of credit carried forward and no AEAT wallet observation is available. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.local_recurrence_requires_override": "The AEAT wallet is unavailable; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.local_recurrence_zero": "The local Modelo 303 recurrence establishes a zero compensación to carry forward.",
-"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from earlier Modelo 303 periods: no reading of your AEAT wallet, no earlier return and no opening balance you recorded. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
+"application.iva_wallet.decision_reason.no_usable_authority": "There is no usable balance to offset from the previous Modelo 303 period: no reading of your AEAT wallet, no return for that period and no opening balance recorded for it. To continue, state the opening IVA balance to carry forward from the previous period: the amount your last Modelo 303 left to offset, or zero if none was left.",
 "application.iva_wallet.decision_reason.stale_wallet_local_recurrence_requires_override": "The AEAT wallet observation is stale; the local recurrence requires an express taxpayer override before the automatic result is produced.",
 "application.iva_wallet.decision_reason.stale_wallet_no_local_recurrence": "The AEAT wallet observation is stale and no alternative local recurrence is available.",
 "application.iva_wallet.decision_reason.taxpayer_override": "The express taxpayer override was selected; your separately recorded explanation states its basis.",
@@ -1616,6 +1616,8 @@
 "application.modelo.errors.iva_wallet_blocked": "IVA wallet reconciliation is blocked for Modelo 303 (%{divergence}): %{reason}",
 "application.modelo.errors.iva_wallet_caller_binding_conflict": "The value you supplied for the Modelo 303 prior compensation conflicts with the IVA wallet reconciliation decision.",
 "application.modelo.errors.iva_wallet_caller_casilla_conflict": "The box value you supplied for the Modelo 303 prior compensation conflicts with the IVA wallet reconciliation decision.",
+"application.modelo.errors.iva_wallet_earlier_period_carry_unstated": "The IVA balance to offset recorded for %{source_period} does not reach this declaration, because earlier Modelo 303 declarations are not calculated. The first one not calculated is %{first_period}: state in its IVA balance the amount your %{source_period} return left to offset, with the reason and the evidence; then calculate it and continue in order until %{last_period} is calculated. If you would rather not calculate them, state in this declaration's IVA balance the amount your filed return for %{last_period} left to offset, or zero if it left none.",
+"application.modelo.errors.iva_wallet_earlier_period_uncalculated": "The IVA balance to offset that is already recorded does not reach this declaration, because earlier Modelo 303 declarations are not calculated. The first one not calculated is %{first_period}: calculate it, then continue in order until %{last_period} is calculated. If you would rather not calculate them, state in this declaration's IVA balance the amount your filed return for %{last_period} left to offset, or zero if it left none.",
 "application.modelo.errors.iva_wallet_first_period_zero_ungrounded": "IVA wallet reconciliation is blocked for Modelo 303: this is the first period and a zero prior compensation has no evidence behind it. Seed the opening balance explicitly, or pull the wallet from AEAT, so the zero is stated rather than assumed.",
 "application.modelo.errors.iva_wallet_not_seeded": "Modelo 303 calculation requires a seeded IVA compensation history. For the first M303 filing of a fresh profile, seed the IVA compensation opening balance for the filing period with an amount of zero and confirm it.",
 "application.modelo.errors.iva_wallet_refusal_without_verdict": "The refusal of the IVA compensation wallet reconciliation carries no next step. This is a program inconsistency, and nothing you entered caused it.",
@@ -2859,5 +2861,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "39779eb60e9f2bee818b54e44cb26f9487657e8775fe6c79cbe5992c6b0d40ed"
+"source_sha256": "17c10466cde4af866ffeb039932d23bf6f671c3c9da9d3a7a55083b52bd1a259"
 }

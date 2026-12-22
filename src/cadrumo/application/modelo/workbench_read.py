@@ -824,10 +824,11 @@ def _iva_wallet_hold(
     probe = ports.iva_wallet_refusal
     if probe is None or profile is None or unit.filed_calculation_revision_id is not None:
         return None
-    refusal = probe(unit, profile)
-    if refusal is None:
-        return None
+    # The refusal names filing periods in words where it is raised, so it is raised in the form's language.
     with override_settings(cadrumo_output_language=language.value):
+        refusal = probe(unit, profile)
+        if refusal is None:
+            return None
         worded = operation_refusal_words(refusal)
     if worded is None:
         return None

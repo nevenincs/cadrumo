@@ -28,6 +28,7 @@ from ...domain.iva_compensation.reconciliation import (
 )
 from ...domain.modelos.errors import ModeloError
 from ...domain.modelos.work_unit import WorkUnit
+from ..operations.error_detail import served_words_language
 from ..operations.next_step import (
     OperationNextStepErrorMixin,
     OperationNextStepWording,
@@ -36,8 +37,9 @@ from ..operations.next_step import (
 )
 from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .action_errors import ModeloPreconditionErrorMixin
-from .iva_wallet_prior_period import prior_compensation_source_period
+from .iva_wallet_prior_period import UncalculatedCarryChain, prior_compensation_source_period
 from .iva_wallet_refusal_profiles import (
+    IVA_WALLET_CALCULATE_ACTION_ID,
     IVA_WALLET_DECLARED_CARRY_SCENARIOS,
     IVA_WALLET_OPENING_BALANCE_ACTION_ID,
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
@@ -46,7 +48,7 @@ from .iva_wallet_refusal_profiles import (
     IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS,
 )
 from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_failure
-from .projection_next_steps import open_work_step
+from .projection_next_steps import calculate_work_step, create_work_step, open_work_step
 from .refusal_door_verdicts import caller_defect_verdict
 from .work_form_wording import modelo_number, period_words
 
@@ -376,3 +378,70 @@ def raise_iva_wallet_precondition(
     if cause is not None:
         raise error from cause
     raise error
+
+
+def raise_uncalculated_carry_chain(chain: UncalculatedCarryChain, *, modelo: str) -> Never:
+    """Refuse a carry whose recorded balance stops at the first uncalculated declaration of ``chain``.
+
+    The refusal names that declaration's period and what it takes: the carry
+    into it stated in its Saldo de IVA, where the taxpayer still has to, and
+    its calculation. The action and the step are for that earlier declaration,
+    never the refused one, and creating it comes first where the profile holds none.
+    """
+    subject_leaf_key = "modelo.work.calculate"
+    language = served_words_language()
+    first = chain.first_period
+    context: dict[str, object] = {
+        "divergence": "missing",
+        "first_period": period_words(first, language),
+        "last_period": period_words(chain.last_period, language),
+    }
+    if chain.source_period is not None:
+        reason_code = "earlier_period_carry_unstated"
+        context["source_period"] = period_words(chain.source_period, language)
+        action_id = IVA_WALLET_OVERRIDE_ACTION_ID
+        known: dict[str, str | int | bool | Decimal] = {
+            "filing_year": first.filing_year,
+            "period": first.registry_token,
+        }
+        missing: tuple[str, ...] = ("evidence_locator", "reason")
+        if chain.carried_amount is None:
+            missing = ("amount", *missing)
+        else:
+            known["amount"] = chain.carried_amount
+    else:
+        reason_code = "earlier_period_uncalculated"
+        action_id = IVA_WALLET_CALCULATE_ACTION_ID
+        known = {} if chain.declaration is None else {"work_unit_id": chain.declaration.work_unit_id}
+        missing = ("work_unit_id",) if chain.declaration is None else ()
+    if chain.declaration is None:
+        next_step = create_work_step(modelo=modelo, period=first)
+    elif chain.source_period is not None:
+        # That declaration's own form is where its Saldo de IVA is stated.
+        next_step = open_work_step(chain.declaration)
+    else:
+        next_step = calculate_work_step(chain.declaration)
+    raise ModeloIvaWalletReconciliationBlockedError(
+        translated_message=(
+            "application.modelo.errors.iva_wallet_earlier_period_carry_unstated"
+            if chain.source_period is not None
+            else "application.modelo.errors.iva_wallet_earlier_period_uncalculated"
+        ),
+        context={**context, "reason": reason_code},
+        precondition_failure=build_modelo_precondition_failure(
+            subject_leaf_key=subject_leaf_key,
+            condition_id=f"{subject_leaf_key}.iva_wallet.ready",
+            scenario_id=f"{subject_leaf_key}.iva_wallet.{reason_code}",
+            evidence_id=f"{subject_leaf_key}.iva_wallet",
+            evidence_values={
+                "first_uncalculated_year": first.filing_year,
+                "first_uncalculated_period": first.registry_token,
+                "wallet_blocked": True,
+            },
+            provenance=ActionEvidenceProvenance.APPLICATION_STATE,
+            action_id=action_id,
+            action_argument_values=known,
+            missing_action_arguments=missing,
+        ),
+        next_step=next_step,
+    )

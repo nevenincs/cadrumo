@@ -30,6 +30,8 @@ _IVA_WALLET_CALCULATE_SCENARIOS = (
     *_IVA_WALLET_BLOCKED_DECISION_SCENARIOS,
     "caller_binding_conflict",
     "caller_casilla_conflict",
+    "earlier_period_carry_unstated",
+    "earlier_period_uncalculated",
     "first_period_zero_ungrounded",
     "stated_carry_differs_from_override",
     "not_seeded",
@@ -109,6 +111,21 @@ over it in silence. The override entry replaces it, keeping both in the
 history; the new amount is the taxpayer's to give, so the action leaves it open.
 """
 
+IVA_WALLET_EARLIER_CARRY_SCENARIOS: Final[frozenset[str]] = frozenset({"earlier_period_carry_unstated"})
+"""The wallet refusals settled at the first uncalculated earlier Modelo 303, whose own carry the taxpayer states.
+
+A balance is recorded, but the declarations between it and the refused one are
+not calculated, so it does not reach this period. The first of them reads that
+balance and waits for the taxpayer's express override, which the action names
+for that earlier period.
+"""
+
+IVA_WALLET_EARLIER_CALCULATION_SCENARIOS: Final[frozenset[str]] = frozenset({"earlier_period_uncalculated"})
+"""The wallet refusals settled by calculating the first uncalculated earlier Modelo 303, whose own carry is known."""
+
+IVA_WALLET_CALCULATE_ACTION_ID: Final[str] = "operator.modelo.work.calculate"
+"""The catalogue action that calculates the earlier declaration a carry waits for."""
+
 IVA_WALLET_OVERRIDE_ACTION_ID: Final[str] = "operator.modelo.iva_wallet.override"
 """The catalogue action that records an explicit taxpayer override of a period's carry."""
 
@@ -117,10 +134,13 @@ def _iva_wallet_action_id(scenario_code: str) -> str | None:
     """Name the catalogue action that settles one wallet refusal, or None when none does."""
     if scenario_code in IVA_WALLET_OPENING_BALANCE_SCENARIOS:
         return IVA_WALLET_OPENING_BALANCE_ACTION_ID
+    if scenario_code in IVA_WALLET_EARLIER_CALCULATION_SCENARIOS:
+        return IVA_WALLET_CALCULATE_ACTION_ID
     if (
         scenario_code in IVA_WALLET_OVERRIDE_SCENARIOS
         or scenario_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS
         or scenario_code in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS
+        or scenario_code in IVA_WALLET_EARLIER_CARRY_SCENARIOS
     ):
         return IVA_WALLET_OVERRIDE_ACTION_ID
     return None
@@ -156,7 +176,10 @@ IVA_WALLET_REFUSAL_PROFILES: Final[tuple[ManifestActionProfile, ...]] = (
 
 
 __all__ = [
+    "IVA_WALLET_CALCULATE_ACTION_ID",
     "IVA_WALLET_DECLARED_CARRY_SCENARIOS",
+    "IVA_WALLET_EARLIER_CALCULATION_SCENARIOS",
+    "IVA_WALLET_EARLIER_CARRY_SCENARIOS",
     "IVA_WALLET_OPENING_BALANCE_ACTION_ID",
     "IVA_WALLET_OPENING_BALANCE_SCENARIOS",
     "IVA_WALLET_OVERRIDE_ACTION_ID",

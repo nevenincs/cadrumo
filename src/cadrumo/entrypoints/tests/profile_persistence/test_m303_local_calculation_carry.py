@@ -26,6 +26,7 @@ from cadrumo.adapters.persistence.profile.calculation_observations import (
 )
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.application.calculations.iva_compensation_history import seed_iva_compensation_period
 from cadrumo.application.calculations.observations_repository import CalculationObservationPorts
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
 from cadrumo.application.modelo.action_errors import ModeloProfileReadinessError
@@ -42,9 +43,12 @@ from cadrumo.application.modelo.iva_wallet_seed_ports import ModeloIvaWalletSeed
 from cadrumo.application.modelo.tests.work_form_fixture import built_form
 from cadrumo.application.modelo.verification_gate_findings import iva_wallet_error_verification_finding
 from cadrumo.application.modelo.work_form_issue_lines import form_issue_lines
+from cadrumo.application.modelo.work_form_wording import period_words
 from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.next_step import (
+    OperationCalculateWorkStepV1,
     OperationCompleteProfileSetupStepV1,
+    OperationCreateWorkStepV1,
     OperationOpenIvaWalletStepV1,
     OperationOpenProfileFieldStepV1,
     OperationOpenWorkStepV1,
@@ -524,3 +528,165 @@ def test_the_declared_amount_is_refused_once_a_later_return_is_filed(
     assert refused.value.context["blocking_period"] == "3T"
     assert kept is not None
     assert kept.selected_authority == "local_calculation"
+
+
+# A balance recorded for one quarter and used three quarters later: 180.00 stated for 1T.
+_RECORDED_BALANCE = Decimal("180.00")
+
+
+def _record_balance(filing_year: int, quarter: str, amount: Decimal, operation: PinnedAuthorityOperation) -> None:
+    seed_iva_compensation_period(
+        taxpayer_nif=_TAXPAYER_NIF,
+        period=period(filing_year, quarter),
+        amount=amount,
+        seeded_at=datetime(filing_year, 4, 2, 9, 0, tzinfo=UTC),
+        repository=IvaCompensationHistoryRepository(),
+        operation=operation,
+    )
+
+
+def _bound(refused: ModeloIvaWalletReconciliationBlocked) -> dict[str, object]:
+    verdict = refused.precondition_failure.verdict
+    return {item.argument_name: item.value for item in verdict.argument_bindings if item.value is not None}
+
+
+def _refusal(quarters: _Quarters, filing_year: int, quarter: str, operation: PinnedAuthorityOperation):
+    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as refused:
+        quarters.calculate(
+            filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
+        )
+    return refused.value
+
+
+def _words(refused: ModeloIvaWalletReconciliationBlocked) -> str:
+    detail = build_operation_error_detail(refused)
+    assert detail is not None
+    assert detail.refusal_words is not None
+    return detail.refusal_words
+
+
+@pytest.mark.parametrize("filing_year", [year for year in SUPPORTED_YEARS if year + 1 in SUPPORTED_YEARS])
+def test_a_recorded_balance_names_the_first_uncalculated_quarter_until_it_reaches_the_period(
+    tmp_path: Path, filing_year: int, *, operation: PinnedAuthorityOperation
+) -> None:
+    # 180.00 is recorded for 1T and the next year's 1T is asked for. The balance
+    # moves one quarter with each calculation, so the refusal names the first
+    # quarter still to calculate, across the year end, and what it takes there.
+    with secure_backend(tmp_path):
+        _store_profile(filing_year, activity_start=date(filing_year - 1, 1, 1))
+        _record_balance(filing_year, "1T", _RECORDED_BALANCE, operation)
+        quarters = _Quarters(operation=operation)
+
+        no_declaration = _refusal(quarters, filing_year + 1, "1T", operation)
+        no_declaration_words = _words(no_declaration)
+        own_refusal = _refusal(quarters, filing_year, "2T", operation)
+        uncalculated = _refusal(quarters, filing_year + 1, "1T", operation)
+        second_quarter = quarters.work_unit(filing_year, "2T")
+        stored = IvaWalletDecisionRepository(operation=operation).list_decisions()
+
+        record_iva_compensation_override_for_bucket(
+            bucket_id=BUCKET_ID,
+            period=period(filing_year, "2T"),
+            amount=_RECORDED_BALANCE,
+            reason="1T left 180.00 to offset",
+            evidence_locator="1T justificante",
+            ports=_wallet_ports(),
+            operation=operation,
+        )
+        stated = _refusal(quarters, filing_year + 1, "1T", operation)
+        for quarter in ("2T", "3T"):
+            quarters.calculate(
+                filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
+            )
+        only_the_last_left = _refusal(quarters, filing_year + 1, "1T", operation)
+        quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation)
+        reached = quarters.calculate(
+            filing_year + 1, "1T", repercutido=_REPERCUTIDO["1T"], soportado=_SOPORTADO, operation=operation
+        )
+
+    # No figure and no decision is recorded by any refusal.
+    assert stored == ()
+
+    # 2T has no declaration yet: it is created first, and its carry stated.
+    assert no_declaration.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_carry_unstated")
+    step = no_declaration.operation_next_step(OutputLanguage.ES)
+    assert isinstance(step, OperationCreateWorkStepV1)
+    assert (step.filing_year, step.period_code) == (filing_year, "2T")
+    for named in (period(filing_year, "1T"), period(filing_year, "2T"), period(filing_year, "4T")):
+        assert period_words(named) in no_declaration_words
+    assert "%{" not in no_declaration_words
+
+    # Its own calculation is still held for the express override, as before.
+    assert own_refusal.precondition_failure.scenario_id.endswith(".iva_wallet.local_recurrence_requires_override")
+
+    # With a declaration, that declaration is the door; the override names 2T and the recorded amount.
+    door = uncalculated.operation_next_step(OutputLanguage.ES)
+    assert isinstance(door, OperationOpenWorkStepV1)
+    assert door.work_unit_id == second_quarter.work_unit_id
+    verdict = uncalculated.precondition_failure.verdict
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.iva_wallet.override"
+    assert _bound(uncalculated) == {"filing_year": filing_year, "period": "2T", "amount": _RECORDED_BALANCE}
+    assert set(verdict.missing_argument_names) == {"evidence_locator", "reason"}
+
+    # Once stated, 2T only waits to be calculated.
+    assert stated.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_uncalculated")
+    calculate = stated.operation_next_step(OutputLanguage.ES)
+    assert isinstance(calculate, OperationCalculateWorkStepV1)
+    assert calculate.work_unit_id == second_quarter.work_unit_id
+    assert _bound(stated) == {"work_unit_id": second_quarter.work_unit_id}
+
+    # 2T pays 304.50 and uses the 180.00; 3T leaves 325.50, so 4T is the one left.
+    last = only_the_last_left.operation_next_step(OutputLanguage.ES)
+    assert isinstance(last, OperationCreateWorkStepV1)
+    assert (last.filing_year, last.period_code) == (filing_year, "4T")
+
+    # 4T uses the 325.50 against 724.50, so nothing is left to carry.
+    assert reached.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
+
+
+def test_a_recorded_zero_only_asks_for_the_first_uncalculated_quarter_to_be_calculated(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    filing_year = SUPPORTED_YEARS[-1]
+    with secure_backend(tmp_path):
+        _store_profile(filing_year, activity_start=date(filing_year - 1, 1, 1))
+        _record_balance(filing_year, "1T", Decimal("0"), operation)
+        refused = _refusal(_Quarters(operation=operation), filing_year, "4T", operation)
+
+    assert refused.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_uncalculated")
+    step = refused.operation_next_step(OutputLanguage.ES)
+    assert isinstance(step, OperationCreateWorkStepV1)
+    assert (step.filing_year, step.period_code) == (filing_year, "2T")
+    assert refused.precondition_failure.verdict.missing_argument_names == ("work_unit_id",)
+
+
+def test_an_undecided_year_end_credit_leaves_the_amount_to_the_filer(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    # 4T is calculated with a credit a refund could take (LIVA art. 115.Uno), so
+    # what reaches the next 1T is what the filer declares, never the calculation.
+    filing_year = next(year for year in SUPPORTED_YEARS if year + 1 in SUPPORTED_YEARS)
+    with secure_backend(tmp_path):
+        _store_profile(filing_year, activity_start=date(filing_year, 10, 1))
+        quarters = _Quarters(operation=operation)
+        quarters.calculate(filing_year, "4T", repercutido=Decimal("210.00"), soportado=_SOPORTADO, operation=operation)
+        refused = _refusal(quarters, filing_year + 1, "3T", operation)
+
+    assert refused.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_carry_unstated")
+    assert _bound(refused) == {"filing_year": filing_year + 1, "period": "1T"}
+    assert set(refused.precondition_failure.verdict.missing_argument_names) == {"amount", "evidence_locator", "reason"}
+
+
+def test_uncalculated_quarters_with_nothing_recorded_keep_the_opening_balance_door(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    filing_year = SUPPORTED_YEARS[-1]
+    with secure_backend(tmp_path):
+        _store_profile(filing_year, activity_start=date(filing_year - 1, 1, 1))
+        quarters = _Quarters(operation=operation)
+        _refusal(quarters, filing_year, "2T", operation)
+        refused = _refusal(quarters, filing_year, "4T", operation)
+
+    assert refused.precondition_failure.scenario_id.endswith(".iva_wallet.no_usable_authority")
+    assert _bound(refused) == {"filing_year": filing_year, "period": "3T"}

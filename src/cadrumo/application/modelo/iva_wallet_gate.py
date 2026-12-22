@@ -45,6 +45,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Final
 
 from ...core.casilla_id import CasillaId
+from ...core.identity.tax_id import same_tax_identifier
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
@@ -54,6 +55,7 @@ from ...domain.calculations.registry.iva_compensation_annual_partition_bindings 
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ...domain.iva_compensation.reconciliation import (
     DEFAULT_MAX_WALLET_AGE_DAYS,
+    IvaCompensationDecisionReason,
     IvaCompensationOverride,
     IvaCompensationReconciliationDecision,
     is_wallet_stale,
@@ -82,8 +84,17 @@ from .iva_wallet_decision_authority import (
     require_first_period_zero_decision_grounded,
     save_iva_compensation_decision,
 )
-from .iva_wallet_prior_period import PriorModeloCalculations, prior_compensation_source_period
-from .iva_wallet_refusal import blocked_iva_wallet_refusal, iva_wallet_door, raise_iva_wallet_precondition
+from .iva_wallet_prior_period import (
+    PriorModeloCalculations,
+    prior_compensation_source_period,
+    uncalculated_carry_chain,
+)
+from .iva_wallet_refusal import (
+    blocked_iva_wallet_refusal,
+    iva_wallet_door,
+    raise_iva_wallet_precondition,
+    raise_uncalculated_carry_chain,
+)
 from .iva_wallet_values import revision_iva_compensation_amount, taxpayer_nif_from_path_values
 from .work_addressing import ModeloWorkAddress, resolve_optional_modelo_work_address
 
@@ -304,6 +315,47 @@ def _accept_only_zero_supplied_amounts(
     return non_blocking_concrete_zero_authority_decision(decision)
 
 
+def _require_carry_chain_calculated(
+    decision: IvaCompensationReconciliationDecision,
+    *,
+    snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
+    repository: IvaWalletDecisionRepositoryProtocol,
+    observation_repository: CalculationObservationRepositoryProtocol,
+    history_repository: IvaCompensationHistoryRepositoryProtocol,
+    profile_values: Mapping[str, str] | None,
+    prior_calculations: PriorModeloCalculations | None,
+) -> None:
+    """Refuse a carry that is missing only because earlier declarations are not calculated, naming the first.
+
+    A balance recorded for an earlier period reaches this one through the
+    calculation of each declaration in between. Where nothing earlier records
+    a balance, the decision's own refusal stands.
+    """
+    if prior_calculations is None or decision.reason_identity is not IvaCompensationDecisionReason.NO_USABLE_AUTHORITY:
+        return
+    last_period = prior_compensation_source_period(snapshot.revision, decision.target_period, authority=operation)
+    if last_period is None:
+        return
+    chain = uncalculated_carry_chain(
+        last_period,
+        operation=operation,
+        repository=observation_repository,
+        history_repository=history_repository,
+        prior_calculations=prior_calculations,
+        profile_values=profile_values,
+        settled_carry_periods=frozenset(
+            stored.target_period
+            for stored in repository.list_decisions()
+            if not stored.blocked
+            and stored.selected_authority in {"taxpayer_override", "aeat_wallet"}
+            and same_tax_identifier(stored.taxpayer_nif, decision.taxpayer_nif)
+        ),
+    )
+    if chain is not None:
+        raise_uncalculated_carry_chain(chain, modelo=form_for_role("iva.periodic", authority=operation))
+
+
 def resolve_iva_compensation_decision_for_calculation(
     work_unit: IvaWalletTarget,
     *,
@@ -336,7 +388,8 @@ def resolve_iva_compensation_decision_for_calculation(
     projection of the profile the calculation already loaded, or ``None`` when
     it has none. ``prior_calculations`` reads the taxpayer's own calculation of
     the previous period where nothing filed records it; its credit then feeds
-    this period at calculation grade only.
+    this period at calculation grade only. A carry missing only because earlier
+    declarations are not calculated is refused here, naming the first of them.
     """
     if supplied_decision is not None:
         require_persisted_iva_compensation_decision_for_work_unit(
@@ -365,6 +418,16 @@ def resolve_iva_compensation_decision_for_calculation(
     # A carry the filer stated on the declaration stands only while the
     # declaration states it: once withdrawn, the period's authority is derived again.
     if persisted is not None and not (supplied_decision is None and decision_rests_on_stated_carry(persisted)):
+        _require_carry_chain_calculated(
+            persisted,
+            snapshot=snapshot,
+            operation=operation,
+            repository=repository,
+            observation_repository=observation_repository,
+            history_repository=history_repository,
+            profile_values=profile_values,
+            prior_calculations=prior_calculations,
+        )
         return persisted
     supplied_amounts = _supplied_prior_compensation_amounts(
         binding_values=binding_values,
@@ -384,7 +447,7 @@ def resolve_iva_compensation_decision_for_calculation(
             profile_values=profile_values,
             evaluated_at=evaluated_at,
         )
-    return reconcile_local_iva_compensation(
+    derived = reconcile_local_iva_compensation(
         work_unit,
         snapshot=snapshot,
         operation=operation,
@@ -396,6 +459,18 @@ def resolve_iva_compensation_decision_for_calculation(
         evaluated_at=evaluated_at,
         prior_calculations=prior_calculations,
     )
+    if derived is not None:
+        _require_carry_chain_calculated(
+            derived,
+            snapshot=snapshot,
+            operation=operation,
+            repository=repository,
+            observation_repository=observation_repository,
+            history_repository=history_repository,
+            profile_values=profile_values,
+            prior_calculations=prior_calculations,
+        )
+    return derived
 
 
 def require_persisted_iva_compensation_decision_for_work_unit(

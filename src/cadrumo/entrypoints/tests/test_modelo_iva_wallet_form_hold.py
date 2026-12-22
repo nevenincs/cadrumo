@@ -17,7 +17,10 @@ from pathlib import Path
 import pytest
 
 from ...adapters.persistence.profile.calculation_observations import CalculationObservationRepository
+from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ...adapters.persistence.profile.tests.taxpayer_persona_support import seed_modelo_ready_profile
+from ...application.calculations.iva_compensation_history import seed_iva_compensation_period
+from ...application.modelo.work_form_wording import period_words
 from ...application.modelo.work_lifecycle import create_work_unit
 from ...application.modelo.workbench_projection import project_modelo_workbench_form
 from ...application.modelo.workbench_read import ModeloWorkbenchFormReadV1, read_modelo_workbench_form
@@ -36,7 +39,7 @@ from ..adapter_composition_work_ports import build_calculation_action_ports, bui
 from ..operation_composition_inputs import build_modelo_workbench_read_ports
 from .modelo_operation_test_support import MODELO_OPERATION_TEST_ACTOR
 from .production_operation_registry import production_operation_registry
-from .profile_persistence.iva_wallet_engine_support import TARGET_YEAR, store_prior_303_compensation
+from .profile_persistence.iva_wallet_engine_support import TARGET_YEAR, TAXPAYER_NIF, store_prior_303_compensation
 from .registered_executor_case_support import OperationRuntimeCloseWitness, conformance_operation_runtime
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -45,13 +48,13 @@ _CALCULATE = "modelo.work.calculate"
 _PROFILE_CLOCK = datetime(TARGET_YEAR, 4, 2, 9, 0, tzinfo=UTC)
 
 
-def _second_quarter(profile_id: str, operation: PinnedAuthorityOperation) -> WorkUnit:
+def _quarter(profile_id: str, operation: PinnedAuthorityOperation, code: str = "2T") -> WorkUnit:
     return create_work_unit(
         bucket_id=profile_id,
         modelo="303",
         filing_year=TARGET_YEAR,
-        period=Period.from_year_and_code(TARGET_YEAR, "2T"),
-        revision_id=resolved_revision(modelo="303", filing_year=TARGET_YEAR, period="2T").id,
+        period=Period.from_year_and_code(TARGET_YEAR, code),
+        revision_id=resolved_revision(modelo="303", filing_year=TARGET_YEAR, period=code).id,
         actor=MODELO_OPERATION_TEST_ACTOR,
         ports=build_work_lifecycle_ports(bucket_id=profile_id),
         operation=operation,
@@ -81,7 +84,7 @@ def test_the_form_lists_the_wallet_hold_its_calculation_is_refused_for(
     ):
         profile_id = str(profile_uuid)
         seed_modelo_ready_profile(bucket_id=profile_id, at=_PROFILE_CLOCK)
-        unit = _second_quarter(profile_id, operation)
+        unit = _quarter(profile_id, operation)
         store_prior_303_compensation(CalculationObservationRepository(), amount=Decimal("450.00"), period="1T")
         decisions = build_calculation_action_ports(
             bucket_id=profile_id, operation=operation
@@ -148,7 +151,7 @@ def test_a_carry_the_filer_decided_is_no_longer_held(tmp_path: Path, *, operatio
     ):
         profile_id = str(profile_uuid)
         seed_modelo_ready_profile(bucket_id=profile_id, at=_PROFILE_CLOCK)
-        unit = _second_quarter(profile_id, operation)
+        unit = _quarter(profile_id, operation)
         store_prior_303_compensation(CalculationObservationRepository(), amount=Decimal("450.00"), period="1T")
         held = _form(unit, profile_id, operation, OutputLanguage.ES)
         override = "modelo.iva-wallet.override"
@@ -170,3 +173,31 @@ def test_a_carry_the_filer_decided_is_no_longer_held(tmp_path: Path, *, operatio
     assert held.iva_wallet_hold is not None
     assert observed.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED
     assert decided.iva_wallet_hold is None
+
+
+def test_a_balance_stopped_at_an_uncalculated_quarter_names_it_in_the_forms_language(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    with conformance_operation_runtime(tmp_path / "runtime", cleanup=OperationRuntimeCloseWitness()) as (
+        _driver,
+        _registry,
+        profile_uuid,
+    ):
+        profile_id = str(profile_uuid)
+        seed_modelo_ready_profile(bucket_id=profile_id, at=_PROFILE_CLOCK)
+        seed_iva_compensation_period(
+            taxpayer_nif=TAXPAYER_NIF,
+            period=Period.from_year_and_code(TARGET_YEAR, "1T"),
+            amount=Decimal("180.00"),
+            seeded_at=_PROFILE_CLOCK,
+            repository=IvaCompensationHistoryRepository(),
+            operation=operation,
+        )
+        unit = _quarter(profile_id, operation, "4T")
+        holds = {language: _form(unit, profile_id, operation, language).iva_wallet_hold for language in OutputLanguage}
+
+    for language, hold in holds.items():
+        assert hold is not None, language
+        for code in ("1T", "2T", "3T"):
+            assert period_words(Period.from_year_and_code(TARGET_YEAR, code), language) in hold.words, language
+        assert "%{" not in hold.words

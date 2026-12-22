@@ -9,10 +9,8 @@ from typing import Never
 import pytest
 
 from ....core.iva_compensation_provenance import IvaCompensationStateProvenance
-from ....core.modelo import Modelo
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.calculations.registry.relations import RegistryFoldRequirement
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from ...calculations.iva_compensation_history import seed_iva_compensation_period
@@ -70,16 +68,7 @@ def test_a_balance_stated_without_a_design_two_years_below_the_floor_is_usable(
         available_end_amount=_AMOUNT,
         source_observation_key=seeded.source_observation_key,
     )
-    requirement = RegistryFoldRequirement(
-        source_modelo=Modelo("303").value,
-        filing_year=period.filing_year,
-        periods=(_CODE,),
-        source_casilla_ids=("synthetic-casilla",),
-        legal_refs=("ley-37-1992:art-99",),
-        source_refs=("aeat-modelo-303-procedure",),
-    )
-
-    evidence = _operator_declared_carry_evidence(stated, requirement=requirement, source_period=period)
+    evidence = _operator_declared_carry_evidence(stated, source_period=period)
 
     assert evidence.recurrence is not None
     assert evidence.recurrence.amount == _AMOUNT

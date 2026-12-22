@@ -1187,11 +1187,11 @@ application:
         is produced.
       local_recurrence_zero: The local Modelo 303 recurrence establishes a zero compensación
         to carry forward.
-      no_usable_authority: 'There is no usable balance to offset from earlier Modelo
-        303 periods: no reading of your AEAT wallet, no earlier return and no opening
-        balance you recorded. To continue, state the opening IVA balance to carry
-        forward from the previous period: the amount your last Modelo 303 left to
-        offset, or zero if none was left.'
+      no_usable_authority: 'There is no usable balance to offset from the previous
+        Modelo 303 period: no reading of your AEAT wallet, no return for that period
+        and no opening balance recorded for it. To continue, state the opening IVA
+        balance to carry forward from the previous period: the amount your last Modelo
+        303 left to offset, or zero if none was left.'
       stale_wallet_local_recurrence_requires_override: The AEAT wallet observation
         is stale; the local recurrence requires an express taxpayer override before
         the automatic result is produced.
@@ -3481,6 +3481,20 @@ application:
         prior compensation conflicts with the IVA wallet reconciliation decision.
       iva_wallet_caller_casilla_conflict: The box value you supplied for the Modelo
         303 prior compensation conflicts with the IVA wallet reconciliation decision.
+      iva_wallet_earlier_period_carry_unstated: 'The IVA balance to offset recorded
+        for %{source_period} does not reach this declaration, because earlier Modelo
+        303 declarations are not calculated. The first one not calculated is %{first_period}:
+        state in its IVA balance the amount your %{source_period} return left to offset,
+        with the reason and the evidence; then calculate it and continue in order
+        until %{last_period} is calculated. If you would rather not calculate them,
+        state in this declaration''s IVA balance the amount your filed return for
+        %{last_period} left to offset, or zero if it left none.'
+      iva_wallet_earlier_period_uncalculated: 'The IVA balance to offset that is already
+        recorded does not reach this declaration, because earlier Modelo 303 declarations
+        are not calculated. The first one not calculated is %{first_period}: calculate
+        it, then continue in order until %{last_period} is calculated. If you would
+        rather not calculate them, state in this declaration''s IVA balance the amount
+        your filed return for %{last_period} left to offset, or zero if it left none.'
       iva_wallet_first_period_zero_ungrounded: 'IVA wallet reconciliation is blocked
         for Modelo 303: this is the first period and a zero prior compensation has
         no evidence behind it. Seed the opening balance explicitly, or pull the wallet

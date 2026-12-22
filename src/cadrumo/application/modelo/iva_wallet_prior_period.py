@@ -31,7 +31,7 @@ from ...domain.iva_compensation.reconciliation import (
     IvaCompensationReconciliationDecision,
 )
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
-from ...domain.modelos.work_unit import WorkUnitCatalogue, WorkUnitState
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
 from ..calculations.binding_prefill import LocalIvaCompensationRecurrence
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..calculations.m303_carry_ingress import M303CarryIngressError, validate_normalized_m303_carry_observation_envelope
@@ -73,6 +73,10 @@ class PriorModeloCalculations(Protocol):
 
     def latest_revision(self, modelo: str, period: Period) -> CalculationRevision | None:
         """Return the newest live calculation revision of ``modelo`` for ``period``, or ``None``."""
+        ...
+
+    def declarations(self, modelo: str) -> Mapping[Period, WorkUnit]:
+        """Return the live declaration of ``modelo`` each period holds, calculated or not."""
         ...
 
 
@@ -120,6 +124,14 @@ class CataloguePriorModeloCalculations:
         if not live:
             return None
         return max(live, key=lambda revision: (revision.created_at, revision.calculation_revision_id))
+
+    def declarations(self, modelo: str) -> Mapping[Period, WorkUnit]:
+        """Return the live declaration of ``modelo`` each period holds, calculated or not."""
+        return {
+            unit.period: unit
+            for unit in sorted(self._work_units.values(), key=lambda unit: (unit.created_at, unit.work_unit_id))
+            if unit.modelo == modelo and unit.state is not WorkUnitState.DESCARTADO
+        }
 
     def _revisions_by_work_unit(self) -> dict[str, tuple[CalculationRevision, ...]]:
         if self._revisions is None:
@@ -193,13 +205,12 @@ def prior_compensation_source_period(
 def _prior_period_observation_is_usable(
     payload: ObservationEnvelopePayload,
     *,
-    requirement: RegistryFoldRequirement,
     source_period: Period,
     operation: PinnedAuthorityOperation,
 ) -> bool:
     observation = payload.observation
     return (
-        observation.filing_year == requirement.filing_year
+        observation.filing_year == source_period.filing_year
         and observation.period == source_period.registry_token
         and not revision_carry_outcome(payload.registry_snapshot_ref, operation=operation).refused
     )
@@ -219,7 +230,6 @@ def _validated_prior_period_observation(
 def _prior_period_recurrence(
     payload: ObservationEnvelopePayload,
     *,
-    requirement: RegistryFoldRequirement,
     source_period: Period,
 ) -> LocalIvaCompensationRecurrence | None:
     amount = payload.observation.casilla_values.get(_M303_AVAILABLE_COMPENSATION_CASILLA_ID)
@@ -230,7 +240,7 @@ def _prior_period_recurrence(
         amount=amount,
         source_kind=str(payload.source_kind),
         source_modelo=Modelo("303").value,
-        source_filing_year=requirement.filing_year,
+        source_filing_year=source_period.filing_year,
         source_periods=(source_period,),
         source_registry_snapshot_refs=(payload.registry_snapshot_ref,),
         resolved_at=payload.captured_at,
@@ -243,7 +253,6 @@ def _prior_period_recurrence(
 def _operator_declared_carry_evidence(
     state: IvaCompensationPeriodState | None,
     *,
-    requirement: RegistryFoldRequirement,
     source_period: Period,
 ) -> _PriorPeriodCarryEvidence:
     """Project an operator-declared opening balance into prior-period evidence.
@@ -265,7 +274,7 @@ def _operator_declared_carry_evidence(
             amount=state.available_end_amount,
             source_kind=state.provenance.value,
             source_modelo=Modelo("303").value,
-            source_filing_year=requirement.filing_year,
+            source_filing_year=source_period.filing_year,
             source_periods=(source_period,),
             source_registry_snapshot_refs=(
                 () if state.registry_snapshot_ref is None else (state.registry_snapshot_ref,)
@@ -329,7 +338,6 @@ def _local_calculation_refusal(
 def _local_calculation_carry_evidence(
     prior_calculations: PriorModeloCalculations | None,
     *,
-    requirement: RegistryFoldRequirement,
     source_period: Period,
     profile_values: Mapping[str, str] | None,
     authority: GovernedFactSource,
@@ -355,7 +363,7 @@ def _local_calculation_carry_evidence(
             amount=amount,
             source_kind=LOCAL_CALCULATION_SOURCE_KIND,
             source_modelo=modelo,
-            source_filing_year=requirement.filing_year,
+            source_filing_year=source_period.filing_year,
             source_periods=(source_period,),
             source_registry_snapshot_refs=(revision.registry_snapshot_ref,),
             resolved_at=revision.updated_at,
@@ -407,19 +415,36 @@ def prior_period_carry_evidence(
     requirement = _prior_period_observation_requirement(snapshot, authority=operation)
     if requirement is None:
         return _NO_PRIOR_PERIOD_OBSERVATION
-    source_period = _prior_period_source_period(requirement)
+    return _period_closing_balance_evidence(
+        _prior_period_source_period(requirement),
+        operation=operation,
+        repository=repository,
+        history_repository=history_repository,
+        prior_calculations=prior_calculations,
+        profile_values=profile_values,
+    )
+
+
+def _period_closing_balance_evidence(
+    source_period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
+    repository: CalculationObservationRepositoryProtocol,
+    history_repository: IvaCompensationHistoryRepositoryProtocol,
+    prior_calculations: PriorModeloCalculations | None,
+    profile_values: Mapping[str, str] | None,
+) -> _PriorPeriodCarryEvidence:
+    """What the profile holds about the balance ``source_period`` closed with."""
     payload = repository.load_observation(Modelo("303").value, source_period)
     if payload is None:
         declared = _operator_declared_carry_evidence(
             history_repository.load_period(source_period, operation=operation),
-            requirement=requirement,
             source_period=source_period,
         )
         if declared.prior_period_observation_found:
             return declared
         return _local_calculation_carry_evidence(
             prior_calculations,
-            requirement=requirement,
             source_period=source_period,
             profile_values=profile_values,
             authority=operation,
@@ -427,7 +452,6 @@ def prior_period_carry_evidence(
     found = _PriorPeriodCarryEvidence(recurrence=None, prior_period_observation_found=True)
     if not _prior_period_observation_is_usable(
         payload,
-        requirement=requirement,
         source_period=source_period,
         operation=operation,
     ):
@@ -437,7 +461,6 @@ def prior_period_carry_evidence(
         return found
     recurrence = _prior_period_recurrence(
         validated,
-        requirement=requirement,
         source_period=source_period,
     )
     if recurrence is None:
@@ -446,3 +469,91 @@ def prior_period_carry_evidence(
         recurrence=recurrence,
         prior_period_observation_found=True,
     )
+
+
+class UncalculatedCarryChain(NamedTuple):
+    """The earlier Modelo 303 declarations whose missing calculation stops a recorded balance from reaching a period.
+
+    ``first_period`` is the earliest of them and ``last_period`` the one just
+    before the refused declaration; ``declaration`` is the live declaration
+    ``first_period`` holds, if any. ``source_period`` is the period whose
+    balance ``first_period`` reads, named only where that carry waits for the
+    taxpayer to state it; ``carried_amount`` is then the balance their records
+    give, or ``None`` where the earlier return has still to say it.
+    """
+
+    first_period: Period
+    last_period: Period
+    declaration: WorkUnit | None
+    source_period: Period | None = None
+    carried_amount: Decimal | None = None
+
+
+def _carry_waits_for_statement(evidence: _PriorPeriodCarryEvidence) -> bool:
+    """Whether the period reading ``evidence`` is held until the taxpayer states its carry."""
+    if evidence.local_calculation_refusal is not None:
+        return True
+    recurrence = evidence.recurrence
+    return (
+        recurrence is not None
+        and recurrence.source_kind != LOCAL_CALCULATION_SOURCE_KIND
+        and recurrence.amount != Decimal("0")
+    )
+
+
+def uncalculated_carry_chain(
+    last_period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
+    repository: CalculationObservationRepositoryProtocol,
+    history_repository: IvaCompensationHistoryRepositoryProtocol,
+    prior_calculations: PriorModeloCalculations,
+    profile_values: Mapping[str, str] | None,
+    settled_carry_periods: frozenset[Period],
+) -> UncalculatedCarryChain | None:
+    """Find the first uncalculated Modelo 303 between the latest recorded balance and ``last_period``.
+
+    ``last_period`` is the period just before the refused declaration, known to
+    close with no recorded balance. The walk goes back one period at a time to
+    the first whose own carry is known: decided already, as
+    ``settled_carry_periods`` names, or read from an earlier period that
+    closes with a balance. ``None`` when nothing earlier records one, or when
+    what is recorded cannot be read.
+    """
+    modelo = form_for_role("iva.periodic", authority=operation)
+    declarations = prior_calculations.declarations(modelo)
+    recorded = (
+        *(state.period for state in history_repository.list_periods(operation=operation)),
+        *declarations,
+        *settled_carry_periods,
+    )
+    earliest = min((period.start_date for period in recorded if period.kind is last_period.kind), default=None)
+    period = last_period
+    while earliest is not None and period.start_date >= earliest:
+        if period in settled_carry_periods:
+            return UncalculatedCarryChain(period, last_period, declarations.get(period))
+        source_period = period.shifted(-1)
+        if source_period is None:
+            return None
+        evidence = _period_closing_balance_evidence(
+            source_period,
+            operation=operation,
+            repository=repository,
+            history_repository=history_repository,
+            prior_calculations=prior_calculations,
+            profile_values=profile_values,
+        )
+        if evidence.recurrence is not None:
+            if not _carry_waits_for_statement(evidence):
+                return UncalculatedCarryChain(period, last_period, declarations.get(period))
+            return UncalculatedCarryChain(
+                period,
+                last_period,
+                declarations.get(period),
+                source_period=source_period,
+                carried_amount=None if evidence.local_calculation_refusal is not None else evidence.recurrence.amount,
+            )
+        if evidence.prior_period_observation_found:
+            return None
+        period = source_period
+    return None
