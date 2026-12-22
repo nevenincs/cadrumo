@@ -40,7 +40,7 @@ _TRUTHY: frozenset[str] = frozenset(
 _FALSY: frozenset[str] = frozenset({"false", "0", "no", "n", "falso", "nem"})
 
 
-def utils_parse_bool(raw: str | None) -> bool | None:
+def parse_bool(raw: str | None) -> bool | None:
     """Parse a raw string token into a three-state boolean.
 
     Args:
@@ -66,12 +66,7 @@ def utils_parse_bool(raw: str | None) -> bool | None:
     return None
 
 
-#: Public alias — cross-package callers must import ``parse_bool`` rather than
-#: the private ``_parse_bool`` implementation name.
-parse_bool = utils_parse_bool
-
-
-def utils_enum_value(value: object) -> str:
+def enum_value(value: object) -> str:
     """Return ``Enum.value`` when present, otherwise ``str(value)``.
 
     ``None`` maps to ``""`` -- an absent value never renders as the literal
@@ -92,8 +87,3 @@ def utils_enum_value(value: object) -> str:
         return ""
     raw = getattr(value, "value", value)
     return str(raw)
-
-
-#: Public alias — cross-package callers must import ``enum_value`` rather than
-#: the private ``_enum_value`` implementation name.
-enum_value = utils_enum_value
