@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-22 03:00+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo localization team <docs@cadrumo>\n"
 "Language: es\n"
@@ -16,7 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #: ../../how-to/import-bank-statements.md:1
 msgid "Import and manage transactions"
@@ -291,30 +291,32 @@ msgstr "Registra los detalles fiscales en un movimiento manual"
 msgid ""
 "`ledger add` accepts the same tax fields you set during classification, "
 "so you record a complete transaction in one step. `--amount` is the gross"
-" total (taxable base plus VAT), and the tool refuses the row if the base "
-"plus VAT does not match the gross to the cent:"
+" total (taxable base plus VAT). If the base plus VAT does not match the "
+"gross to the cent, the row is saved and marked as inconsistent, and tax "
+"forms leave it out until the figures agree:"
 msgstr ""
 "`ledger add` acepta los mismos campos fiscales que estableces durante la "
-"clasificación, así que registras un movimiento completa en un solo paso. "
-"`--amount` es el total bruto (base imponible más IVA), y la herramienta "
-"rechaza la fila si la base más el IVA no coincide con el bruto hasta el "
-"céntimo:"
+"clasificación, así que registras un movimiento completo en un solo paso. "
+"`--amount` es el total bruto (base imponible más IVA). Si la base más el "
+"IVA no coincide con el bruto hasta el céntimo, la fila se guarda y se "
+"marca como incoherente, y los modelos la dejan fuera hasta que las cifras"
+" cuadren:"
 
-#: ../../how-to/import-bank-statements.md:137
+#: ../../how-to/import-bank-statements.md:138
 msgid "Useful optional fields:"
 msgstr "Campos opcionales útiles:"
 
-#: ../../how-to/import-bank-statements.md:139
+#: ../../how-to/import-bank-statements.md:140
 msgid "`--currency` records a non-euro amount; it defaults to `EUR`."
 msgstr ""
 "`--currency` registra un importe en una moneda distinta del euro; su "
 "valor predeterminado es `EUR`."
 
-#: ../../how-to/import-bank-statements.md:140
+#: ../../how-to/import-bank-statements.md:141
 msgid "`--counterparty` records who you paid or were paid by."
 msgstr "`--counterparty` registra a quién pagaste o quién te pagó."
 
-#: ../../how-to/import-bank-statements.md:141
+#: ../../how-to/import-bank-statements.md:142
 msgid ""
 "`--category-id` assigns the income or expense category. Run `aeat app "
 "ledger categories` to list the ids."
@@ -322,7 +324,7 @@ msgstr ""
 "`--category-id` asigna la categoría de ingreso o gasto. Ejecuta `aeat app"
 " ledger categories` para enumerar los ids."
 
-#: ../../how-to/import-bank-statements.md:143
+#: ../../how-to/import-bank-statements.md:144
 msgid ""
 "`--taxable-base`, `--iva-rate`, and `--iva-amount` record the VAT "
 "breakdown."
@@ -330,7 +332,7 @@ msgstr ""
 "`--taxable-base`, `--iva-rate` e `--iva-amount` registran el desglose del"
 " IVA."
 
-#: ../../how-to/import-bank-statements.md:144
+#: ../../how-to/import-bank-statements.md:145
 #, python-brace-format
 msgid ""
 "`--deduction-kind` names the source of a purchase's input VAT deduction, "
@@ -344,13 +346,13 @@ msgstr ""
 "Consulta {ref}`Clasificar movimientos <say-where-the-input-iva-comes-"
 "from>`."
 
-#: ../../how-to/import-bank-statements.md:148
+#: ../../how-to/import-bank-statements.md:149
 msgid "`--irpf-category` records the IRPF (personal income tax) category."
 msgstr ""
 "`--irpf-category` registra la categoría de IRPF (impuesto sobre la renta "
 "de las personas físicas)."
 
-#: ../../how-to/import-bank-statements.md:149
+#: ../../how-to/import-bank-statements.md:150
 msgid ""
 "`--source-jurisdiction` records the country a movement belongs to, as an "
 "ISO two-letter code, which matters for non-resident scopes."
@@ -359,11 +361,11 @@ msgstr ""
 "como un código ISO de dos letras, que importa para los ámbitos de no "
 "residentes."
 
-#: ../../how-to/import-bank-statements.md:151
+#: ../../how-to/import-bank-statements.md:152
 msgid "`--notes` adds a short note."
 msgstr "`--notes` añade una nota breve."
 
-#: ../../how-to/import-bank-statements.md:153
+#: ../../how-to/import-bank-statements.md:154
 msgid ""
 "For a part-business, part-personal movement, set `--classification MIXED`"
 " and the business share with `--business-pct`, a value from `0` to `1`. "
@@ -377,7 +379,7 @@ msgstr ""
 "hay detrás de estos campos, consulta [Clasificar movimientos](classify-"
 "transactions.md)."
 
-#: ../../how-to/import-bank-statements.md:158
+#: ../../how-to/import-bank-statements.md:159
 msgid ""
 "Use the invoice commands when you also need to track whether an invoice "
 "exists separately from the bank transaction. Received invoices are "
@@ -392,7 +394,7 @@ msgstr ""
 "porcentaje, por ejemplo `--iva-rate 21`, a diferencia de `ledger add`, "
 "que recibe un decimal:"
 
-#: ../../how-to/import-bank-statements.md:168
+#: ../../how-to/import-bank-statements.md:169
 msgid ""
 "For the full invoice-record workflow, see [Attach invoices and receipts "
 "to transactions](ledger-evidence.md)."
@@ -400,11 +402,11 @@ msgstr ""
 "Para el flujo completo de registros de factura, consulta [Adjuntar "
 "facturas y recibos a los movimientos](ledger-evidence.md)."
 
-#: ../../how-to/import-bank-statements.md:171
+#: ../../how-to/import-bank-statements.md:172
 msgid "Review rows"
 msgstr "Revisa las filas"
 
-#: ../../how-to/import-bank-statements.md:173
+#: ../../how-to/import-bank-statements.md:174
 msgid ""
 "List rows, narrow the list with filters, inspect one row, and read its "
 "event history. The example starts from the imported quarter and walks the"
@@ -414,7 +416,7 @@ msgstr ""
 "historial de eventos. El ejemplo parte del trimestre importado y recorre "
 "los comandos de lectura:"
 
-#: ../../how-to/import-bank-statements.md:181
+#: ../../how-to/import-bank-statements.md:182
 msgid ""
 "For a broader review queue, use `ledger review` to inspect selected rows "
 "and `ledger check` to report anomalies across all your records and "
@@ -424,11 +426,11 @@ msgstr ""
 "filas seleccionadas y `ledger check` para informar de anomalías en todos "
 "tus registros y periodos. Ambas son solo locales:"
 
-#: ../../how-to/import-bank-statements.md:189
+#: ../../how-to/import-bank-statements.md:190
 msgid "Export rows for review"
 msgstr "Exporta filas para revisar"
 
-#: ../../how-to/import-bank-statements.md:191
+#: ../../how-to/import-bank-statements.md:192
 msgid ""
 "Export your records to a file. The `--year` and `--period` filter keeps "
 "the export aligned with the transaction dates. Exports are review "
@@ -439,7 +441,7 @@ msgstr ""
 "exportaciones son instantáneas de revisión, no una vía de editar y "
 "reimportar:"
 
-#: ../../how-to/import-bank-statements.md:199
+#: ../../how-to/import-bank-statements.md:200
 msgid ""
 "Add `--export-format xlsx` to write an XLSX snapshot instead, and use the"
 " annual period code `0A` when a whole year is the review scope."
@@ -448,7 +450,7 @@ msgstr ""
 "XLSX, y usa el código de periodo anual `0A` cuando el alcance de la "
 "revisión sea un año completo."
 
-#: ../../how-to/import-bank-statements.md:202
+#: ../../how-to/import-bank-statements.md:203
 msgid ""
 "To change saved rows, use `ledger update`, `ledger classify`, `ledger "
 "allocate`, `ledger split`, or `ledger merge`."
@@ -456,11 +458,11 @@ msgstr ""
 "Para cambiar filas guardadas, usa `ledger update`, `ledger classify`, "
 "`ledger allocate`, `ledger split` o `ledger merge`."
 
-#: ../../how-to/import-bank-statements.md:205
+#: ../../how-to/import-bank-statements.md:206
 msgid "Update a row"
 msgstr "Actualiza una fila"
 
-#: ../../how-to/import-bank-statements.md:207
+#: ../../how-to/import-bank-statements.md:208
 msgid ""
 "Use `ledger update` for editable transaction fields - date, value date, "
 "amount, direction, currency, counterparty, description, taxable base, VAT"
@@ -471,7 +473,7 @@ msgstr ""
 "base imponible, tipo de IVA, cuota de IVA, categoría de IRPF, notas o "
 "etiqueta de grupo:"
 
-#: ../../how-to/import-bank-statements.md:215
+#: ../../how-to/import-bank-statements.md:216
 msgid ""
 "An update gives the transaction a new id; an id you wrote down earlier "
 "still resolves in `view`, `history`, and `track`. For the full correction"
@@ -485,11 +487,11 @@ msgstr ""
 "restablecer filas- consulta [Corregir errores en tus registros](correct-"
 "ledger-entries.md)."
 
-#: ../../how-to/import-bank-statements.md:221
+#: ../../how-to/import-bank-statements.md:222
 msgid "Attach a supporting document to a transaction"
 msgstr "Adjunta un justificante a un movimiento"
 
-#: ../../how-to/import-bank-statements.md:223
+#: ../../how-to/import-bank-statements.md:224
 msgid ""
 "Attach a secure supporting document for a purchase to a transaction. The "
 "supporting document's id comes from `aeat app ledger evidence add`, which"
@@ -506,7 +508,7 @@ msgstr ""
 "uno con otro. `evidence add` recibe el tipo de IVA como porcentaje "
 "(`21`), mientras que `ledger add` recibe un decimal (`0.21`):"
 
-#: ../../how-to/import-bank-statements.md:234
+#: ../../how-to/import-bank-statements.md:235
 msgid ""
 "`attach` is the single door for a purchase's supporting documents. The "
 "`link` command links a transaction to an invoice record only. Its "
@@ -524,11 +526,11 @@ msgstr ""
 "de justificantes y registros de factura, incluida la opción "
 "`--attachment-id` y su limitación actual."
 
-#: ../../how-to/import-bank-statements.md:242
+#: ../../how-to/import-bank-statements.md:243
 msgid "Fix a wrong row"
 msgstr "Corrige una fila incorrecta"
 
-#: ../../how-to/import-bank-statements.md:244
+#: ../../how-to/import-bank-statements.md:245
 msgid ""
 "Splitting a mixed movement into parts, merging a wrong split back, and "
 "archiving, stashing, removing, or resetting rows are all corrections. "
@@ -542,11 +544,11 @@ msgstr ""
 "entries.md) reúne ese flujo, con un ejemplo para cada orden y orientación"
 " sobre cómo elegir la corrección menos destructiva."
 
-#: ../../how-to/import-bank-statements.md:250
+#: ../../how-to/import-bank-statements.md:251
 msgid "Classify rows"
 msgstr "Clasifica las filas"
 
-#: ../../how-to/import-bank-statements.md:252
+#: ../../how-to/import-bank-statements.md:253
 msgid ""
 "Classify rows before calculation. At a minimum, imported business rows "
 "need a business/personal/mixed decision, and expense rows need a "
@@ -556,7 +558,7 @@ msgstr ""
 "actividad importadas necesitan una decisión de actividad/personal/mixta, "
 "y las filas de gasto necesitan una categoría:"
 
-#: ../../how-to/import-bank-statements.md:259
+#: ../../how-to/import-bank-statements.md:260
 msgid ""
 "[Classify transactions](classify-transactions.md) owns the full workflow "
 "- bulk CSV classification, mixed-use allocation, tax fields, stored "
@@ -567,11 +569,11 @@ msgstr ""
 "campos fiscales, reglas guardadas y [sugerencias asistidas por LLM"
 "](classify-with-llm.md)."
 
-#: ../../how-to/import-bank-statements.md:263
+#: ../../how-to/import-bank-statements.md:264
 msgid "Check readiness for a filing period"
 msgstr "Comprueba la preparación para un periodo de presentación"
 
-#: ../../how-to/import-bank-statements.md:265
+#: ../../how-to/import-bank-statements.md:266
 msgid ""
 "Run preflight before calculating a modelo, then check the overall state "
 "of your records. Preflight looks at each record inside the period and "
@@ -586,7 +588,7 @@ msgstr ""
 "cuota de IVA, tipo de IVA o referencia de división que falte, o una "
 "moneda no convertible:"
 
-#: ../../how-to/import-bank-statements.md:274
+#: ../../how-to/import-bank-statements.md:275
 msgid ""
 "The check changes nothing; it names the rows that are not ready so you "
 "fix the raw material before trusting any total. Continue to calculation "
@@ -598,7 +600,7 @@ msgstr ""
 "Continúa al cálculo solo cuando el perfil activo y el periodo objetivo "
 "estén suficientemente listos para el modelo que estás preparando."
 
-#: ../../how-to/import-bank-statements.md:279
+#: ../../how-to/import-bank-statements.md:280
 msgid ""
 "For calculation review in Google Sheets, see [Review calculations with "
 "Google Sheets](review-with-google-sheets.md). That workflow exports a "
@@ -610,11 +612,11 @@ msgstr ""
 "cálculo de un modelo a Sheets; es independiente de la exportación de tus "
 "registros a CSV/XLSX."
 
-#: ../../how-to/import-bank-statements.md:283
+#: ../../how-to/import-bank-statements.md:284
 msgid "If a command stops with an error"
 msgstr "Si un comando se detiene con un error"
 
-#: ../../how-to/import-bank-statements.md:285
+#: ../../how-to/import-bank-statements.md:286
 msgid ""
 "If a command reports that no profile is active, the period is invalid, or"
 " your records are not ready, use [Diagnose and repair your local "
@@ -624,11 +626,11 @@ msgstr ""
 "periodo no es válido o de que tus registros no están listos, usa "
 "[Diagnosticar y reparar tu configuración local](troubleshooting.md)."
 
-#: ../../how-to/import-bank-statements.md:288
+#: ../../how-to/import-bank-statements.md:289
 msgid "Next steps"
 msgstr "Próximos pasos"
 
-#: ../../how-to/import-bank-statements.md:290
+#: ../../how-to/import-bank-statements.md:291
 msgid ""
 "[Import, export, and supporting documents](../reference/import-export-"
 "and-evidence.md) - understand what imported rows mean and how they differ"
@@ -638,15 +640,15 @@ msgstr ""
 "and-evidence.md): entiende qué significan las filas importadas y en qué "
 "se diferencian de los datos fiscales y del justificante de la AEAT."
 
-#: ../../how-to/import-bank-statements.md:293
+#: ../../how-to/import-bank-statements.md:294
 msgid "[Classify transactions](classify-transactions.md)"
 msgstr "[Clasificar movimientos](classify-transactions.md)"
 
-#: ../../how-to/import-bank-statements.md:294
+#: ../../how-to/import-bank-statements.md:295
 msgid "[Classify transactions with an LLM](classify-with-llm.md)"
 msgstr "[Clasificar movimientos con un LLM](classify-with-llm.md)"
 
-#: ../../how-to/import-bank-statements.md:295
+#: ../../how-to/import-bank-statements.md:296
 msgid ""
 "[How your records become tax figures](../explanation/from-records-to-"
 "figures.md)"
@@ -654,18 +656,18 @@ msgstr ""
 "[Cómo tus registros se convierten en cifras fiscales](../explanation"
 "/from-records-to-figures.md)"
 
-#: ../../how-to/import-bank-statements.md:296
+#: ../../how-to/import-bank-statements.md:297
 msgid "[Review calculations with Google Sheets](review-with-google-sheets.md)"
 msgstr "[Revisar los cálculos con Google Sheets](review-with-google-sheets.md)"
 
-#: ../../how-to/import-bank-statements.md:297
+#: ../../how-to/import-bank-statements.md:298
 msgid "[Quickstart: prepare a modelo filing](quickstart.md)"
 msgstr "[Guía rápida: prepara la presentación de un modelo](quickstart.md)"
 
-#: ../../how-to/import-bank-statements.md:298
+#: ../../how-to/import-bank-statements.md:299
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr "[Revisar y aportar las entradas de cálculo](review-calculation-values.md)"
 
-#: ../../how-to/import-bank-statements.md:299
+#: ../../how-to/import-bank-statements.md:300
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Referencia de la CLI](../cli/index.rst)"
