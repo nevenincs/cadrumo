@@ -103,8 +103,6 @@ if TYPE_CHECKING:
     from ..ledger.preflight_memo import HeldLedgerPreflight
     from ..live.borrador_100 import Borrador100SnapshotRepository
 
-_apply_iva_compensation_decision_binding = apply_iva_compensation_decision_binding
-
 
 @dataclass(frozen=True, slots=True)
 class PreparedCalculation:
@@ -287,7 +285,7 @@ def prepare_calculation(
                 operation=operation,
             ),
         )
-        _apply_iva_compensation_decision_binding(
+        apply_iva_compensation_decision_binding(
             work_unit.modelo,
             work_unit.filing_year,
             work_unit.period,
