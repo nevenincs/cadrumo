@@ -12724,6 +12724,14 @@ operation:
         request:
           model:
             ProfilePatchValue:
+              field:
+                question_id:
+                  description: Un question_id de la página questions de user-profile.view.
+                    Responder 0 a descendientes-count declara que no hay descendientes;
+                    los descendientes se registran con user-profile.descendants.
+                value:
+                  description: La respuesta en la forma que admite la pregunta, o
+                    un texto vacío para retirarla.
               summary: Una respuesta del asistente aportada de forma explícita, incluida
                 una respuesta en blanco explícita.
       plantilla-media:
@@ -12833,6 +12841,11 @@ operation:
                 que devolvió la primera página. Una continuación sobre un perfil que
                 ha cambiado se rechaza por obsoleta; vuelve a leer desde el cursor
                 0.'
+            limit:
+              description: Número máximo de elementos por página. Una página también
+                se corta a los 20000 bytes, así que puede traer menos que el límite
+                (unas 25 preguntas) sea cual sea; una página corta es la última solo
+                cuando su next_cursor es null.
             page_kind:
               description: '``facts`` lee los valores guardados del contribuyente;
                 ``questions`` empareja las respuestas de configuración guardadas con

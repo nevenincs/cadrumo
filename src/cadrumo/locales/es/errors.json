@@ -747,6 +747,7 @@
 "errors.refused.modelo_export_cross_bucket": "La revisión apuntada pertenece a un bucket distinto del perfil activo. La exportación solo opera dentro del bucket del perfil activo.",
 "errors.refused.modelo_export_no_active_bucket": "La exportación necesita un perfil activo. Crea o selecciona un perfil y vuelve a intentarlo.",
 "errors.refused.modelo_project_invalid_decimal_override": "Una sobrescritura de proyección no es un importe decimal válido.",
+"errors.refused.modelo_project_profile_facts_missing": "No se hace la proyección mientras falten en el perfil datos que la declaración anual lee.",
 "errors.refused.modelo_project_quarter_incomplete": "No se hace la proyección mientras una declaración trimestral calculada carezca de una casilla que la proyección lee.",
 "errors.refused.modelo_project_region_unstated": "La proyección necesita la comunidad autónoma en la que tributa el contribuyente y el perfil no indica ninguna.",
 "errors.refused.modelo_project_result_unresolved": "No se hace la proyección cuando la declaración anual no ha podido obtener una cifra que la proyección comunica.",
@@ -1134,5 +1135,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c11931e381f9929f65998a97b50b8408155383ee80a8dafc3b806b903ab1c338"
+"source_sha256": "0a20a9676f7501a6db7c82f3d340694db5674cf0a86ce606cdd362119dded3b3"
 }

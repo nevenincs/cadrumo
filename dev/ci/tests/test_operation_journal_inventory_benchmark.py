@@ -1,17 +1,24 @@
 """Scale benchmark: the startup inventory a profile worker reads before its first operation.
 
-The first operation a profile worker admits after a sign-in waits for the
-recovery inventory: every record in the credential-free operation journal is
-named, read and validated, so an unreadable record refuses all hosted work.
-A profile that has been used for months holds thousands of records. This
-module seeds a REAL journal through the canonical adapter (one record settled
-by the journal itself, then copied under new identities) and measures the
-whole inventory through the composed operation services the worker calls.
+The first operation a profile worker admits after a start waits for the
+recovery inventory: every record of the credential-free operation journal that
+is not settled is read and validated, so an unreadable one refuses all hosted
+work. A profile that has been used for months holds thousands of settled
+records and a handful that are not. This module seeds a REAL journal through
+the canonical adapter (one record settled by the journal itself, then copied
+under new identities) and measures the inventory through the composed
+operation services the worker calls.
+
+Two costs are gated. The first inventory of a history no index vouches for
+reads every record once and names the unsettled ones; every inventory after it
+reads only those names, whatever the history's size. Reading the whole history
+at each start cost a long-used profile's first request tens of seconds, so a
+return to it fails the second gate here.
 
 The gate is process CPU-time, which counts the capture threads too; wall-clock
 is an advisory. Reading the inventory page by page re-scanned the directory
 for every 128-record page, which made the cost quadratic in the record count.
-At this scale that cost alone exceeds the budget, so a return to it fails here.
+At this scale that cost alone exceeds the first budget.
 """
 
 from __future__ import annotations
@@ -36,7 +43,6 @@ from cadrumo.application.operations.models import OperationIdentity, OperationTe
 from cadrumo.application.operations.persistence.events import OperationTerminalEvent
 from cadrumo.application.operations.persistence.journal import (
     OperationPersistedSnapshot,
-    OperationRecoveryInventoryDisposition,
 )
 from cadrumo.application.operations.persistence.leases import (
     OperationLeaseDisposition,
@@ -59,6 +65,8 @@ _SAMPLES = 3
 #: The ceiling carries the measured ~1.64x co-residency inflation of CPU-time on
 #: that machine and stays below the replaced reading's quiet cost.
 _BUDGET_CPU_SECONDS = 4.8
+#: Measured about 0.001 CPU-s: one witness and an empty set of names, whatever the history holds.
+_INDEXED_BUDGET_CPU_SECONDS = 0.1
 _WALL_ADVISORY_SECONDS = 5.0
 _WEDGE_WALL_TO_CPU_RATIO = 4.0
 
@@ -166,33 +174,53 @@ def scale_journal() -> Iterator[Path]:
 @pytest.mark.perf
 @pytest.mark.serial
 def test_startup_inventory_cpu_within_budget_at_scale(scale_journal: Path) -> None:
-    """The whole inventory of a long-used profile stays inside its CPU budget."""
-    services = inventory_services(scale_journal)
+    """A long-used profile's first inventory stays inside its CPU budget, and every later one reads no history."""
+    witness = scale_journal / "operation-journals" / "unsettled-operations" / "complete"
+    first_cpu_samples: list[float] = []
+    first_wall_samples: list[float] = []
+    for _ in range(_SAMPLES):
+        # Without its witness the index vouches for nothing, as on a history written before it existed.
+        witness.unlink(missing_ok=True)
+        wall_started = time.perf_counter()
+        cpu_started = time.process_time()
+        first = asyncio.run(inventory_services(scale_journal).recovery_inventory())
+        first_cpu_samples.append(time.process_time() - cpu_started)
+        first_wall_samples.append(time.perf_counter() - wall_started)
+        assert first == (), "every seeded record is settled"
+        assert witness.is_file()
+
     cpu: list[float] = []
     wall: list[float] = []
     for _ in range(_SAMPLES):
         wall_started = time.perf_counter()
         cpu_started = time.process_time()
-        inventory = asyncio.run(services.recovery_inventory())
+        inventory = asyncio.run(inventory_services(scale_journal).recovery_inventory())
         cpu.append(time.process_time() - cpu_started)
         wall.append(time.perf_counter() - wall_started)
-        assert len(inventory.entries) == _RECORDS
-        assert all(entry.disposition is OperationRecoveryInventoryDisposition.TERMINAL for entry in inventory.entries)
+        assert inventory == ()
 
+    first_cpu = statistics.median(first_cpu_samples)
+    first_wall = statistics.median(first_wall_samples)
     cpu_median = statistics.median(cpu)
     wall_median = statistics.median(wall)
     print(
-        f"\n[bench] operation_journal_startup_inventory: records={_RECORDS} cpu_median={cpu_median:.3f}s "
-        f"gate=cpu<{_BUDGET_CPU_SECONDS:.1f}s wall_median={wall_median:.3f}s (wall advisory)"
+        f"\n[bench] operation_journal_startup_inventory: records={_RECORDS} first_cpu_median={first_cpu:.3f}s "
+        f"gate=cpu<{_BUDGET_CPU_SECONDS:.1f}s first_wall_median={first_wall:.3f}s (wall advisory) "
+        f"indexed_cpu_median={cpu_median:.4f}s gate=cpu<{_INDEXED_BUDGET_CPU_SECONDS:.1f}s "
+        f"indexed_wall_median={wall_median:.4f}s"
     )
     wall_advisory_message(
-        "operation_journal_startup_inventory median",
-        wall_seconds=wall_median,
-        cpu_seconds=cpu_median,
+        "operation_journal_startup_inventory first median",
+        wall_seconds=first_wall,
+        cpu_seconds=first_cpu,
         wall_advisory_seconds=_WALL_ADVISORY_SECONDS,
         hang_wall_to_cpu_ratio=_WEDGE_WALL_TO_CPU_RATIO,
     )
-    assert cpu_median < _BUDGET_CPU_SECONDS, (
-        f"startup inventory of {_RECORDS} journal records took {cpu_median:.3f} CPU-s, over the "
-        f"{_BUDGET_CPU_SECONDS:.1f} CPU-s budget (cpu samples={cpu!r})"
+    assert first_cpu < _BUDGET_CPU_SECONDS, (
+        f"first startup inventory of {_RECORDS} journal records took {first_cpu:.3f} CPU-s, over the "
+        f"{_BUDGET_CPU_SECONDS:.1f} CPU-s budget (cpu samples={first_cpu_samples!r})"
+    )
+    assert cpu_median < _INDEXED_BUDGET_CPU_SECONDS, (
+        f"startup inventory of an indexed journal of {_RECORDS} settled records took {cpu_median:.3f} CPU-s, over "
+        f"the {_INDEXED_BUDGET_CPU_SECONDS:.1f} CPU-s budget: it read the history again (cpu samples={cpu!r})"
     )

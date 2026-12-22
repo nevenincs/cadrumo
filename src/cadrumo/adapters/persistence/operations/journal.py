@@ -54,6 +54,7 @@ from ..storage.master_key.login_handover_journal import handover_journal_path
 from .financial_journal_purge import FinancialEditJournalPurgeRefusedError, purge_legacy_financial_edit_journal
 from .journal_advance_log import FoldedJournalRecord, advance_line, advance_log_path, fold_advances
 from .journal_claim_index import OperationClaimIndex
+from .journal_unsettled_index import OperationUnsettledIndex
 from .journal_validation import OperationJournalRecord, validate_advance, validate_lease
 from .lease import OperationLeaseStorage
 
@@ -202,6 +203,9 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         self._claim_index = OperationClaimIndex(
             journal_root=self.root, write_payload=lambda path, payload: self._write_payload(path, payload)
         )
+        self._unsettled_index = OperationUnsettledIndex(
+            journal_root=self.root, write_payload=lambda path, payload: self._write_payload(path, payload)
+        )
 
     @override
     def load(self, operation_id: str) -> OperationJournalRecord:
@@ -347,6 +351,75 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                     tuple(operation_id for operation_id in sorted(present) if operation_id not in known)
                 ),
             )
+
+    def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every record that is not settled, in identifier order and one exclusion.
+
+        Only the records the unsettled index names are read, so the cost follows
+        the work under way and not the profile's history. Each is loaded and
+        validated in full, so the outcome is the one a read of every record
+        would reach for them: the index can only name extra records, which are
+        found settled or absent and dropped from it, and never omits one (see
+        :meth:`_unsettled_candidates_unlocked`). A settled record is not read
+        here; whoever reads it later meets its own refusal.
+        """
+        if not self._validate_existing_root():
+            return ()
+        with exclusive_file_lock(self.lock_target):
+            named = self._unsettled_candidates_unlocked()
+            if named is None:
+                return self._rebuild_unsettled_index_unlocked()
+            present = tuple(operation_id for operation_id in named if os.path.lexists(self.path_for(operation_id)))
+            entries = self._recovery_inventory_entries(present)
+            settled = {
+                entry.operation_id
+                for entry in entries
+                if entry.disposition is OperationRecoveryInventoryDisposition.TERMINAL
+            }
+            for operation_id in named:
+                if operation_id in settled or operation_id not in present:
+                    # A settlement whose name outlived it, or a create that published its name and not its record.
+                    self._unsettled_index.discard_unlocked(operation_id)
+            return tuple(entry for entry in entries if entry.operation_id not in settled)
+
+    def _unsettled_candidates_unlocked(self) -> tuple[OperationId, ...] | None:
+        """Name every record that may be unsettled, a superset of those that are; ``None`` when no index vouches.
+
+        Completeness rests on two writers, both under the journal lock: the
+        rebuild classifies every record from a full scan and only then
+        publishes the completeness witness, and :meth:`create` publishes a
+        record's name before the record. A name is dropped only once its record
+        is settled, and a settled record never changes again, so a name can go
+        stale but no unsettled record can lack one. An absent or unreadable
+        witness, or anything in the index that is not a name, sends the
+        inventory back to the records through one rebuild.
+        """
+        if not self._unsettled_index.is_complete_unlocked():
+            return None
+        try:
+            return self._unsettled_index.names_unlocked()
+        except RepositoryError:
+            return None
+
+    def _rebuild_unsettled_index_unlocked(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every record from a full scan, then name the unsettled ones and witness completeness.
+
+        The scan reads every record exactly as the unindexed inventory did, so
+        a record that cannot be read is returned refused and the witness stays
+        unpublished: until every record is readable, each inventory repeats
+        this scan and refuses the same way.
+        """
+        try:
+            paths = scan_directory(self.root, pattern="*.json", require_root=True)
+        except OSError as exc:
+            raise RepositoryError("cannot scan operation journal inventory") from exc
+        entries = self._recovery_inventory_entries(tuple(sorted(self._inventory_operation_ids(paths))))
+        unsettled = tuple(
+            entry for entry in entries if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
+        )
+        if all(entry.disposition is OperationRecoveryInventoryDisposition.NONTERMINAL for entry in unsettled):
+            self._unsettled_index.publish_rebuild_unlocked(tuple(entry.operation_id for entry in unsettled))
+        return unsettled
 
     def operation_ids(self) -> tuple[OperationId, ...]:
         """Name every record present, in identifier order, reading none of them."""
@@ -598,6 +671,10 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 # naming an absent record, which lookups skip, never a
                 # claim-bearing record the index cannot find.
                 self._claim_index.add_entry_unlocked(snapshot.idempotency_claim.key_digest, snapshot.operation_id)
+            # Name first, for the same reason: a crash between the two writes leaves a
+            # name for an absent record, which the inventory drops, never an unsettled
+            # record the inventory cannot find.
+            self._unsettled_index.add_unlocked(snapshot.operation_id)
             self._write(path, record)
         return snapshot.operation_id
 
@@ -673,6 +750,8 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             # A settled record is kept for as long as its profile is: one file, read with one open.
             self._write(path, record)
             advance_log_path(path).unlink(missing_ok=True)
+            # Only now is the record settled on disk; a name left behind by a crash here is dropped when read.
+            self._unsettled_index.discard_unlocked(snapshot.operation_id)
             return
         self._append_payload(
             advance_log_path(path),
@@ -745,6 +824,11 @@ class OperationJournalRepository(
     async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
         """List every record and classify the unknown ones without blocking the event loop."""
         return await asyncio.to_thread(self._repository.inventory_delta, known)
+
+    @override
+    async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify the records that are not settled without blocking the event loop."""
+        return await asyncio.to_thread(self._repository.unsettled_inventory)
 
     @override
     async def resolve_idempotency(self, claim: OperationIdempotencyClaim) -> str | None:

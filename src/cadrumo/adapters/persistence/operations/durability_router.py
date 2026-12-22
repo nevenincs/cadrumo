@@ -29,6 +29,7 @@ from ....application.operations.persistence.journal import (
     OperationObservationReader,
     OperationPersistedSnapshot,
     OperationRecoveryInventoryDelta,
+    OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
     OperationSecureReferenceStore,
 )
@@ -129,6 +130,10 @@ class DurabilityRoutedOperationPersistence(
     @override
     async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
         return await self._journal.inventory_delta(known=known)
+
+    @override
+    async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        return await self._journal.unsettled_inventory()
 
     @override
     async def resolve_idempotency(self, claim: OperationIdempotencyClaim) -> OperationId | None:

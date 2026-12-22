@@ -1493,6 +1493,8 @@ errors:
       a profile and try again.
     modelo_project_invalid_decimal_override: A projection override is not a valid
       decimal amount.
+    modelo_project_profile_facts_missing: The projection is not made while the profile
+      lacks details the annual return reads.
     modelo_project_quarter_incomplete: A projection is not made while a calculated
       quarterly declaration lacks a box the projection reads.
     modelo_project_region_unstated: A projection needs the region the filer pays tax

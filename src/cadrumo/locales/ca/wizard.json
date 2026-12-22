@@ -66,6 +66,7 @@
 "wizard.setup.descendientes.apellidos-nombre.too_long": "Escriu els cognoms i el nom amb %{limit} caràcters com a màxim.",
 "wizard.setup.descendientes.birth-date.prompt": "Data de naixement",
 "wizard.setup.descendientes.convivencia.prompt": "Aquest descendent conviu amb tu?",
+"wizard.setup.descendientes.count.answer_help": "Respon 0 si no en tens cap. Si tens descendents, afegeix cadascun a l'apartat Descendents: el nombre surt d'allà i aquí no es pot canviar.",
 "wizard.setup.descendientes.count.help": "Compta els fills que poden donar dret al mínim per descendents (art. 58 LIRPF): menors de 25 anys (o qualsevol edat amb discapacitat) que convisquin amb tu.",
 "wizard.setup.descendientes.count.prompt": "Quants descendents (fills) vol declarar?",
 "wizard.setup.descendientes.custodia-compartida.prompt": "La custòdia és compartida amb l'altre progenitor?",
@@ -293,6 +294,8 @@
 "wizard.setup.profile.activity-start-date.prompt": "Des de quina data tens obligacions de declaració / quan et vas donar d'alta? (AAAA-MM-DD, opcional)",
 "wizard.setup.profile.activity.prompt": "Activitat econòmica (text normal; usa l'epígraf IAE si el coneixes)",
 "wizard.setup.profile.address-postcode.prompt": "Codi postal del domicili fiscal",
+"wizard.setup.profile.iae-epigraph.help": "És el grup o epígraf de l'Impost sobre Activitats Econòmiques amb què vas donar d'alta l'activitat, per exemple 763. El trobes a la teva declaració censal (model 036). Deixa'l en blanc si no el coneixes.",
+"wizard.setup.profile.iae-epigraph.prompt": "Quin és l'epígraf IAE de la teva activitat? (opcional)",
 "wizard.setup.profile.iva-regime.choices.exento.description": "Activitat exempta d'IVA (educació, sanitat, assegurances…): no repercuteix ni dedueix IVA.",
 "wizard.setup.profile.iva-regime.choices.exento.label": "Exempt/a",
 "wizard.setup.profile.iva-regime.choices.general.description": "IVA general: repercuteix IVA en vendes, dedueix IVA suportat i presenta el Model 303 trimestral.",
@@ -453,5 +456,5 @@
 "wizard.test.title": "Prova"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c0edc22a57b372d34cf68a13b2fb1f05093662af1a2f53e8a4188e2b3b127fd4"
+"source_sha256": "d6c79af042311be61a0437b51f262225324b260f5098b36b936505561a989ed9"
 }

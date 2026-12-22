@@ -175,6 +175,20 @@ def build_residence_section(
     )
 
 
+def build_iae_epigraph_question(has_activity: WizardVisibility) -> WizardQuestion:
+    """Build the IAE heading question under the flow's own economic-activity gate."""
+    return WizardQuestion(
+        id="iae-epigraph",
+        profile_key="activities.iae_epigraph",
+        widget=WizardWidget.TEXT,
+        prompt=tr("wizard.setup.profile.iae-epigraph.prompt"),
+        help=tr("wizard.setup.profile.iae-epigraph.help"),
+        required=False,
+        visible_when=has_activity,
+        answer_type=str,
+    )
+
+
 def build_activity_section(
     _entity_legal: WizardCondition,
     _has_activity: WizardVisibility,

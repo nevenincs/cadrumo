@@ -133,7 +133,14 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
         "(cursor above 0) passes the previous page's next_cursor and must also pin the profile with "
         "expected_revision and expected_content_digest.",
     )
-    limit: int = Field(default=PROFILE_VIEW_MAX_ITEMS, ge=1, le=PROFILE_VIEW_MAX_ITEMS)
+    limit: int = Field(
+        default=PROFILE_VIEW_MAX_ITEMS,
+        ge=1,
+        le=PROFILE_VIEW_MAX_ITEMS,
+        description="The most items one page may hold. A page is also cut at "
+        f"{PROFILE_VIEW_MAX_RESULT_BYTES} bytes, so it can hold fewer than the limit (around 25 questions) "
+        "whatever the limit is; a short page is the last one only when its next_cursor is null.",
+    )
     expected_revision: int | None = Field(
         default=None,
         ge=1,

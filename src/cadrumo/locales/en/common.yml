@@ -12201,6 +12201,14 @@ operation:
         request:
           model:
             ProfilePatchValue:
+              field:
+                question_id:
+                  description: A question_id from the questions page of user-profile.view.
+                    descendientes-count answered 0 states that there are no descendants;
+                    the descendants themselves are recorded with user-profile.descendants.
+                value:
+                  description: The answer in the form the question takes, or an empty
+                    text to withdraw it.
               summary: One explicitly supplied wizard answer, including an explicit
                 blank.
       plantilla-media:
@@ -12305,6 +12313,11 @@ operation:
               description: 'Required when cursor is above 0: the record_revision the
                 first page returned. A continuation over a changed profile is refused
                 as stale; read from cursor 0 again.'
+            limit:
+              description: The most items one page may hold. A page is also cut at
+                20000 bytes, so it can hold fewer than the limit (around 25 questions)
+                whatever the limit is; a short page is the last one only when its
+                next_cursor is null.
             page_kind:
               description: facts reads saved taxpayer values; questions pairs saved
                 setup answers with canonical prompts, help and choices (no defaults).

@@ -1642,6 +1642,8 @@ errors:
       selecciona un perfil i torna-ho a provar.
     modelo_project_invalid_decimal_override: Una sobreescriptura de projecció no és
       un import decimal vàlid.
+    modelo_project_profile_facts_missing: No es fa la projecció mentre faltin al perfil
+      dades que la declaració anual llegeix.
     modelo_project_quarter_incomplete: No es fa la projecció mentre una declaració
       trimestral calculada no tingui una casella que la projecció llegeix.
     modelo_project_region_unstated: La projecció necessita la comunitat autònoma on

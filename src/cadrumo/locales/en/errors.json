@@ -747,6 +747,7 @@
 "errors.refused.modelo_export_cross_bucket": "The addressed revision belongs to a bucket other than the active profile's. Export only operates within the active profile bucket.",
 "errors.refused.modelo_export_no_active_bucket": "Export requires an active profile. Create or select a profile and try again.",
 "errors.refused.modelo_project_invalid_decimal_override": "A projection override is not a valid decimal amount.",
+"errors.refused.modelo_project_profile_facts_missing": "The projection is not made while the profile lacks details the annual return reads.",
 "errors.refused.modelo_project_quarter_incomplete": "A projection is not made while a calculated quarterly declaration lacks a box the projection reads.",
 "errors.refused.modelo_project_region_unstated": "A projection needs the region the filer pays tax in, and the profile states none.",
 "errors.refused.modelo_project_result_unresolved": "A projection is not made when the annual return could not work out a figure the projection reports.",
@@ -1134,5 +1135,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "14d5bad2852d9bfc6984e483fcb4973a5e243ca1cbd4137dc5767632e502169e"
+"source_sha256": "2d447421b09d42de8aec54b8af2eb2dd52f35502d1f70baa09cad74f3e6b7e7c"
 }

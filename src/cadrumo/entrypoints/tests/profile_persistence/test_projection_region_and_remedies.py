@@ -119,6 +119,9 @@ def test_a_profile_that_states_no_region_is_refused_and_no_region_is_guessed(
     assert all(_names_no_command(sentence) for sentence in words.values())
     detail = _served(refused.value, "en")
     assert detail.error_code == "REFUSED_MODELO_PROJECT_REGION_UNSTATED"
+    context = {entry.key: entry.value for entry in detail.context}
+    assert context["profile_fields"] == "tax_residence.ccaa"
+    assert context["question_ids"] == "tax-residence-ccaa"
     verdict = detail.precondition_verdict()
     assert verdict is not None
     # The region is the filer's own fact, so no catalogue action can state it for them.

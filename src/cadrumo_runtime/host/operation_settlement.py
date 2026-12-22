@@ -38,16 +38,15 @@ async def verify_inventory(host: ProfileWorkerOperationHost) -> None:
         refused = False
         unsettled: set[OperationId] = set()
         try:
-            # One directory scan under one journal exclusion. Reading page by page
-            # rescans the whole directory for every page, quadratic in the journal's size.
+            # Only the records not yet settled: a profile's settled history is never read to start work.
             inventory = await services.recovery_inventory()
-            for entry in inventory.entries:
+            for entry in inventory:
                 if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED:
                     refused = True
                     _log.warning("operation refused for an unreadable journal record operation=%s", entry.operation_id)
             unsettled.update(
                 entry.operation_id
-                for entry in inventory.entries
+                for entry in inventory
                 if entry.disposition is OperationRecoveryInventoryDisposition.NONTERMINAL
             )
         except (RepositoryError, ValueError) as error:

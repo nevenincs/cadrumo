@@ -1619,6 +1619,8 @@ errors:
       o selecciona un perfil y vuelve a intentarlo.
     modelo_project_invalid_decimal_override: Una sobrescritura de proyección no es
       un importe decimal válido.
+    modelo_project_profile_facts_missing: No se hace la proyección mientras falten
+      en el perfil datos que la declaración anual lee.
     modelo_project_quarter_incomplete: No se hace la proyección mientras una declaración
       trimestral calculada carezca de una casilla que la proyección lee.
     modelo_project_region_unstated: La proyección necesita la comunidad autónoma en

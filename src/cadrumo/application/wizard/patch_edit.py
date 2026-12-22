@@ -23,6 +23,7 @@ from ..user_profile.filing_baseline import missing_filing_baseline_flag_groups
 from ..user_profile.profile_record_repository import ProfileRecordRepository
 from ..user_profile.projections import record_to_path_values
 from ..user_profile.validation import refuse_unwritable_profile_values
+from .descendant_count_question import admit_descendant_count_answer
 from .errors import WizardMissingFlagError, WizardPreconditionCondition, wizard_no_action_verdict
 from .imputation_election import ELECTION_QUESTION_IDS, election_changes
 from .models import WizardFlow
@@ -135,7 +136,7 @@ def cleared_profile_paths(flow: WizardFlow, supplied: Mapping[str, str]) -> tupl
     The dated election answers are not here: clearing one clears one ejercicio,
     which :func:`~cadrumo.application.wizard.imputation_election.election_changes` states.
     """
-    questions = {question.id: question for section in flow.sections for question in section.questions}
+    questions = {question.id: question for question in flow.answerable_questions()}
     return tuple(
         question.profile_key
         for question_id, raw in supplied.items()
@@ -164,6 +165,7 @@ def validate_profile_patch(
     """
     refuse_foral_ccaa(supplied, supplied, operation=operation)
     patched_values = profile_values_from_patch(flow, supplied, authority=operation)
+    admit_descendant_count_answer(supplied, current_values)
     if colegio_concertado is not None:
         patched_values["withholding.colegio_concertado"] = "true" if colegio_concertado else "false"
     refuse_unwritable_profile_values(patched_values, schema=operation.profile_decode_context().schema)
@@ -262,8 +264,7 @@ def judge_profile_patch(
         expected_content_digest=expected_content_digest,
         field_paths=tuple(
             question.profile_key
-            for section in flow.sections
-            for question in section.questions
+            for question in flow.answerable_questions()
             if question.id in supplied and question.profile_key is not None
         )
         + (("withholding.colegio_concertado",) if colegio_concertado is not None else ()),

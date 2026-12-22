@@ -66,6 +66,7 @@
 "wizard.setup.descendientes.apellidos-nombre.too_long": "Enter the surnames and name in at most %{limit} characters.",
 "wizard.setup.descendientes.birth-date.prompt": "Date of birth",
 "wizard.setup.descendientes.convivencia.prompt": "Does this descendant live with you?",
+"wizard.setup.descendientes.count.answer_help": "Answer 0 if you have none. If you have descendants, add each one in the Descendants section: the number comes from there and cannot be changed here.",
 "wizard.setup.descendientes.count.help": "Count children who may give the mínimo por descendientes (Art. 58 LIRPF): under 25 (or any age with a disability) living with you.",
 "wizard.setup.descendientes.count.prompt": "How many descendants (children) do you want to declare?",
 "wizard.setup.descendientes.custodia-compartida.prompt": "Is custody shared with the other parent?",
@@ -293,6 +294,8 @@
 "wizard.setup.profile.activity-start-date.prompt": "From what date do you have filing obligations / when did you register? (YYYY-MM-DD, optional)",
 "wizard.setup.profile.activity.prompt": "Business activity (plain text is fine; use the IAE heading if you know it)",
 "wizard.setup.profile.address-postcode.prompt": "Tax address postcode",
+"wizard.setup.profile.iae-epigraph.help": "The group or epigraph of the business activities tax (IAE) you registered the activity under, for example 763. You can find it in your census declaration (Modelo 036). Leave it blank if you do not know it.",
+"wizard.setup.profile.iae-epigraph.prompt": "What is the IAE epigraph of your activity? (optional)",
 "wizard.setup.profile.iva-regime.choices.exento.description": "IVA-exempt activity (education, healthcare, insurance…): no IVA charged, none deducted.",
 "wizard.setup.profile.iva-regime.choices.exento.label": "Exempt",
 "wizard.setup.profile.iva-regime.choices.general.description": "Standard IVA: charge IVA on sales, deduct IVA on purchases, file Modelo 303 quarterly.",
@@ -453,5 +456,5 @@
 "wizard.test.title": "Test"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bb9522474ee5030e0ab0ddff3fc11ac39ee6a34e0e553d70748243e0c0fbef5f"
+"source_sha256": "e1a196ac6f1c3bb0fa128d8f0c602bc3574daa41097ca245cfacb9f8aa519991"
 }

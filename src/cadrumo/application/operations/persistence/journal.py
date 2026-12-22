@@ -429,6 +429,18 @@ class OperationRecoveryInventoryDeltaReader(Protocol):
 
 
 @runtime_checkable
+class OperationUnsettledInventoryReader(Protocol):
+    """Classify the journal records that are not settled, reading no settled record."""
+
+    async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every record that is not settled, in identifier order, under one journal exclusion.
+
+        A record that is not settled and cannot be read is returned refused.
+        """
+        ...
+
+
+@runtime_checkable
 class OperationRecoveryInventoryReader(Protocol):
     """Read credential-free journal identities before authorized recovery."""
 
@@ -440,7 +452,9 @@ class OperationRecoveryInventoryReader(Protocol):
 
 
 @runtime_checkable
-class OperationJournal(OperationRecoveryInventoryReader, OperationRecoveryInventoryDeltaReader, Protocol):
+class OperationJournal(
+    OperationRecoveryInventoryReader, OperationRecoveryInventoryDeltaReader, OperationUnsettledInventoryReader, Protocol
+):
     """Atomic snapshot-plus-event persistence with optimistic revision checks."""
 
     async def load(self, operation_id: OperationId) -> OperationPersistedSnapshot:

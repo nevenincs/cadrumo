@@ -7021,6 +7021,8 @@
 "operation.definition.user-profile.imputation-election.set.name": "Set the imputation election",
 "operation.definition.user-profile.patch.description": "Save several answers to your profile at once.",
 "operation.definition.user-profile.patch.name": "Save profile answers",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.question_id.description": "A question_id from the questions page of user-profile.view. descendientes-count answered 0 states that there are no descendants; the descendants themselves are recorded with user-profile.descendants.",
+"operation.definition.user-profile.patch.request.model.ProfilePatchValue.field.value.description": "The answer in the form the question takes, or an empty text to withdraw it.",
 "operation.definition.user-profile.patch.request.model.ProfilePatchValue.summary": "One explicitly supplied wizard answer, including an explicit blank.",
 "operation.definition.user-profile.plantilla-media.description": "Record the average workforce of a year.",
 "operation.definition.user-profile.plantilla-media.name": "Average workforce",
@@ -7058,6 +7060,7 @@
 "operation.definition.user-profile.view.request.field.cursor.description": "Index of the first item to return. Leave it 0 for the first page. A continuation (cursor above 0) passes the previous page's next_cursor and must also pin the profile with expected_revision and expected_content_digest.",
 "operation.definition.user-profile.view.request.field.expected_content_digest.description": "Required when cursor is above 0: the content_digest the first page returned, sent together with expected_revision.",
 "operation.definition.user-profile.view.request.field.expected_revision.description": "Required when cursor is above 0: the record_revision the first page returned. A continuation over a changed profile is refused as stale; read from cursor 0 again.",
+"operation.definition.user-profile.view.request.field.limit.description": "The most items one page may hold. A page is also cut at 20000 bytes, so it can hold fewer than the limit (around 25 questions) whatever the limit is; a short page is the last one only when its next_cursor is null.",
 "operation.definition.user-profile.view.request.field.page_kind.description": "facts reads saved taxpayer values; questions pairs saved setup answers with canonical prompts, help and choices (no defaults). questions covers scalar setup fields, not all profile facts or tax duties. status describes basic setup readiness only. preferences reads only the saved output language. family_rows reads the stored descendant and ascendant rows with their wording, and the household questions setup asks of this profile with the answer each one states. Read actual facts before asking the user.",
 "operation.definition.user-profile.view.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.user-profile.view.request.model.ProfileViewHouseholdDraft.summary": "The answers of one household row the operator has typed and not saved.",
@@ -10925,5 +10928,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "09c45f3bda9c1af2fa09eca43895b5cf2209e5ab539d33283ce2c3320e8a48ec"
+"source_sha256": "de3b4d15e283a0b2546cd584f289852e1441edf0fc30ee59c72b8b352cd337f8"
 }

@@ -70,11 +70,7 @@ def canonicalise(question: WizardQuestion, value: object) -> str:
 
 
 def _question_by_id(flow: WizardFlow) -> Mapping[str, WizardQuestion]:
-    table: dict[str, WizardQuestion] = {}
-    for section in flow.sections:
-        for question in section.questions:
-            table[question.id] = question
-    return table
+    return {question.id: question for section in flow.sections for question in section.questions}
 
 
 def _field_to_question(flow: WizardFlow) -> Mapping[str, WizardQuestion]:
@@ -119,7 +115,7 @@ def profile_values_from_patch(
     """Project a non-interactive edit patch to schema-path keyed values."""
     from .widgets import validate_widget_answer
 
-    questions = _question_by_id(flow)
+    questions = {question.id: question for question in flow.answerable_questions()}
     values: dict[str, str] = {}
     for question_id, raw in supplied.items():
         question = questions.get(question_id)

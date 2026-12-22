@@ -66,6 +66,7 @@
 "wizard.setup.descendientes.apellidos-nombre.too_long": "Escribe los apellidos y el nombre con %{limit} caracteres como máximo.",
 "wizard.setup.descendientes.birth-date.prompt": "Fecha de nacimiento",
 "wizard.setup.descendientes.convivencia.prompt": "¿Este descendiente convive contigo?",
+"wizard.setup.descendientes.count.answer_help": "Responde 0 si no tienes ninguno. Si tienes descendientes, añade a cada uno en el apartado Descendientes: el número sale de ahí y aquí no se puede cambiar.",
 "wizard.setup.descendientes.count.help": "Cuenta los hijos que pueden dar derecho al mínimo por descendientes (art. 58 LIRPF): menores de 25 años (o cualquier edad con discapacidad) que convivan contigo.",
 "wizard.setup.descendientes.count.prompt": "¿Cuántos descendientes (hijos) quieres declarar?",
 "wizard.setup.descendientes.custodia-compartida.prompt": "¿La custodia es compartida con el otro progenitor?",
@@ -293,6 +294,8 @@
 "wizard.setup.profile.activity-start-date.prompt": "¿Desde qué fecha tienes obligaciones de declaración / cuándo te diste de alta? (AAAA-MM-DD, opcional)",
 "wizard.setup.profile.activity.prompt": "Actividad económica (texto normal; usa el epígrafe IAE si lo conoces)",
 "wizard.setup.profile.address-postcode.prompt": "Código postal del domicilio fiscal",
+"wizard.setup.profile.iae-epigraph.help": "Es el grupo o epígrafe del Impuesto sobre Actividades Económicas con el que diste de alta la actividad, por ejemplo 763. Lo encuentras en tu declaración censal (modelo 036). Déjalo en blanco si no lo conoces.",
+"wizard.setup.profile.iae-epigraph.prompt": "¿Cuál es el epígrafe IAE de tu actividad? (opcional)",
 "wizard.setup.profile.iva-regime.choices.exento.description": "Actividad exenta de IVA (educación, sanidad, seguros…): no repercute ni deduce IVA.",
 "wizard.setup.profile.iva-regime.choices.exento.label": "Exento",
 "wizard.setup.profile.iva-regime.choices.general.description": "IVA general: repercute IVA en ventas, deduce IVA soportado y presenta el Modelo 303 trimestral.",
@@ -453,5 +456,5 @@
 "wizard.test.title": "Prueba"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d53d3a01edaefbd15c4b3f7cd18d39f6e21daa0515e6e16f713a7b4cbbd9403f"
+"source_sha256": "f56fa8da548afbde8cfc544a46317a1c42d7f33cd9684c6edc11bdad90b0fabc"
 }

@@ -127,6 +127,9 @@ wizard:
       convivencia:
         prompt: ¿Este descendiente convive contigo?
       count:
+        answer_help: 'Responde 0 si no tienes ninguno. Si tienes descendientes, añade
+          a cada uno en el apartado Descendientes: el número sale de ahí y aquí no
+          se puede cambiar.'
         help: 'Cuenta los hijos que pueden dar derecho al mínimo por descendientes
           (art. 58 LIRPF): menores de 25 años (o cualquier edad con discapacidad)
           que convivan contigo.'
@@ -701,6 +704,11 @@ wizard:
           de alta? (AAAA-MM-DD, opcional)
       address-postcode:
         prompt: Código postal del domicilio fiscal
+      iae-epigraph:
+        help: Es el grupo o epígrafe del Impuesto sobre Actividades Económicas con
+          el que diste de alta la actividad, por ejemplo 763. Lo encuentras en tu
+          declaración censal (modelo 036). Déjalo en blanco si no lo conoces.
+        prompt: ¿Cuál es el epígrafe IAE de tu actividad? (opcional)
       iva-regime:
         choices:
           exento:

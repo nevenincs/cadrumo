@@ -66,6 +66,7 @@
 "wizard.setup.descendientes.apellidos-nombre.too_long": "Legfeljebb %{limit} karakterben add meg a vezeték- és utónevet.",
 "wizard.setup.descendientes.birth-date.prompt": "Születési dátum",
 "wizard.setup.descendientes.convivencia.prompt": "Ez a leszármazó veled él?",
+"wizard.setup.descendientes.count.answer_help": "Válaszolj 0-val, ha nincs egy sem. Ha vannak leszármazottaid, vedd fel mindegyiket a Leszármazottak részben: a szám onnan származik, itt nem módosítható.",
 "wizard.setup.descendientes.count.help": "Számold meg a gyermekeket, akik után igénybe veheted a leszármazók utáni minimumot (LIRPF 58. cikk): 25 év alattiak (vagy bármely életkorú fogyatékos), akik veled élnek.",
 "wizard.setup.descendientes.count.prompt": "Hány leszármazót (gyermeket) szeretnél bevallani?",
 "wizard.setup.descendientes.custodia-compartida.prompt": "A felügyeletet megosztja a másik szülővel?",
@@ -293,6 +294,8 @@
 "wizard.setup.profile.activity-start-date.prompt": "Mikortól van bevallási kötelezettsége / mikor regisztrált? (ÉÉÉÉ-HH-NN, opcionális)",
 "wizard.setup.profile.activity.prompt": "Gazdasági tevékenység (egyszerű szöveg is megfelelő; használd az IAE fejezetet, ha ismered)",
 "wizard.setup.profile.address-postcode.prompt": "Adóügyi lakcím irányítószáma",
+"wizard.setup.profile.iae-epigraph.help": "A gazdasági tevékenységek adójának (IAE) az a csoportja vagy epigrafusa, amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.",
+"wizard.setup.profile.iae-epigraph.prompt": "Mi a tevékenységed IAE-epigrafusa? (opcionális)",
 "wizard.setup.profile.iva-regime.choices.exento.description": "IVA-mentes tevékenység (oktatás, egészségügy, biztosítás…): nem számít fel és nem von le IVA-t.",
 "wizard.setup.profile.iva-regime.choices.exento.label": "Mentes",
 "wizard.setup.profile.iva-regime.choices.general.description": "Általános IVA: az értékesítésre IVA-t számít fel, a beszerzések IVA-ja levonható, negyedéves Modelo 303.",
@@ -453,5 +456,5 @@
 "wizard.test.title": "Teszt"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "eadea5938fee7e5d0ed5665cf58ae0545226800a3222892ca3a0c021d64d840c"
+"source_sha256": "ba8de04345aacc5c593466a15a8261a01bdc4e091da1bb5553c7bd0e7efa30db"
 }
