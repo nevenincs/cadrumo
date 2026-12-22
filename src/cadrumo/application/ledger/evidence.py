@@ -507,7 +507,10 @@ class PurchaseInvoiceEvidenceSnapshotConflictError(CadrumoError):
     """The target evidence row changed after a result-safety preflight."""
 
 
-def _emit_evidence_event(
+# The evidence event emitter is shared: this module raises it on the evidence
+# paths, and the LLM review workflow raises the same event for a declined draft,
+# which never becomes a transaction.
+def emit_evidence_event(
     *,
     event_repository: BucketEventHistoryRepositoryProtocol,
     bucket_id: str,
@@ -1426,12 +1429,6 @@ class PurchaseInvoiceEvidenceService:
             raise last_conflict
         raise AssertionError("evidence remove retries exhausted without a revision conflict")
 
-
-# Public supporting contract for sibling ledger action services, matching the
-# shape `_actions_common` declares. The evidence event emitter is shared: this
-# module raises it on the evidence paths, and the LLM review workflow raises the
-# same event for a declined draft, which never becomes a transaction.
-emit_evidence_event = _emit_evidence_event
 
 __all__ = [
     "EVIDENCE_NEGATIVE_AMOUNT_REMEDY",
