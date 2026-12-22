@@ -31,6 +31,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .inspection_read_ports import InvoiceInspectionReadPortsFactory
+from .payment_match_operation import load_profile_records
 
 LEDGER_INVOICE_DUPLICATE_OPERATION_DEFINITION_ID: Final = "ledger.invoice.duplicate"
 
@@ -99,15 +100,8 @@ class LedgerInvoiceDuplicateExecutor:
         self, payload: LedgerInvoiceDuplicateRequest, operation: PinnedAuthorityOperation
     ) -> LedgerInvoiceDuplicateResult:
         profile = str(payload.profile_id)
-        ports = self._factory(bucket_id=profile, operation=operation)
-        if ports.bucket_id != profile or ports.invoices.bucket_id != profile:
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        catalogue = ports.invoices.load_authenticated(operation=operation)
-        if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
-            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        stored = (catalogue.get(invoice_id, authority=operation) for invoice_id in sorted(catalogue.invoice_ids()))
         found = likely_duplicate_invoice(
-            (invoice for invoice in stored if invoice is not None),
+            load_profile_records(self._factory, profile, operation),
             kind=payload.kind,
             invoice_number=payload.invoice_number,
             counterparty_tax_id=payload.counterparty_tax_id,

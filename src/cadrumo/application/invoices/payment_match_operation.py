@@ -222,7 +222,7 @@ def _suggestion_out(found: PaymentSuggestion) -> LedgerInvoiceMatchSuggestion:
     )
 
 
-def _load_profile_records(
+def load_profile_records(
     factory: InvoiceInspectionReadPortsFactory, profile: str, operation: PinnedAuthorityOperation
 ) -> tuple[Invoice, ...]:
     """Return the exact profile's invoices, refusing any record of another profile."""
@@ -359,7 +359,7 @@ class LedgerInvoiceMatchExecutor:
     def _answer(
         self, payload: LedgerInvoiceMatchRequest, operation: PinnedAuthorityOperation
     ) -> LedgerInvoiceMatchResult:
-        invoices = _load_profile_records(self._factory, str(payload.profile_id), operation)
+        invoices = load_profile_records(self._factory, str(payload.profile_id), operation)
         staged = {link.transaction_id: link.invoice_id for link in payload.staged}
         weighed = tuple(invoice for invoice in invoices if payload.invoice_id in (None, invoice.invoice_id))
         transactions = _concerned_movements(payload, invoices, weighed, operation=operation)
@@ -461,5 +461,6 @@ __all__ = [
     "LedgerInvoiceMatchSuggestion",
     "build_ledger_invoice_match_definition",
     "build_ledger_invoice_match_registration",
+    "load_profile_records",
     "resolve_ledger_invoice_match_access",
 ]
