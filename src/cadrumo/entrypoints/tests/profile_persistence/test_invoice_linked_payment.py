@@ -354,6 +354,68 @@ def test_a_partial_payment_shows_what_it_covers_and_records_partly_paid(
     assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PARTIALLY_PAID
 
 
+def _forget_recorded_status(
+    objects: SecureObjectRepository, invoice_id: str, *, operation: PinnedAuthorityOperation
+) -> None:
+    """Store the invoice unpaid beside its links, as a link made before links recorded a status left it."""
+    repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    held = repository.load(operation=operation)
+    unpaid = held.invoices[invoice_id].model_copy(update={"payment_status": PaymentStatus.PENDING})
+    repository.save(
+        InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice_id: unpaid}}), operation=operation
+    )
+
+
+@pytest.mark.parametrize(
+    ("paid", "expected"), [("1210.00", PaymentStatus.PAID), ("500.00", PaymentStatus.PARTIALLY_PAID)]
+)
+def test_an_invoice_stored_unpaid_beside_its_links_is_served_as_its_links_pay_it(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation, paid: str, expected: PaymentStatus
+) -> None:
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-020", operation=operation)
+    transfer = _movement(objects, paid, TransactionDirection.INCOMING, "antiguo", operation=operation)
+    _link(objects, transfer, invoice.invoice_id, operation=operation)
+    _forget_recorded_status(objects, invoice.invoice_id, operation=operation)
+
+    listed = _read(InvoiceListRequest(profile_id=_PROFILE), operation)
+    viewed = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=invoice.invoice_id), operation)
+
+    assert isinstance(listed, InvoiceListResult)
+    assert isinstance(viewed, InvoiceViewResult)
+    assert isinstance(viewed.outcome, InvoiceViewSuccess)
+    assert [row.payment_status for row in listed.items] == [expected]
+    assert viewed.outcome.invoice.payment_status is expected
+    assert _payment(invoice.invoice_id, operation).offer is None
+    # A read writes nothing: a declaration calculated from the stored record still matches it.
+    assert _stored_status(objects, invoice.invoice_id, operation=operation) is PaymentStatus.PENDING
+
+
+def test_an_invoice_served_as_paid_is_corrected_from_the_record_shown(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """The record shown states PAID and the stored one PENDING; that is no change since it was opened."""
+    invoice = _invoice(objects, InvoiceKind.ISSUED, "2026-021", operation=operation)
+    transfer = _movement(objects, "1210.00", TransactionDirection.INCOMING, "corregida", operation=operation)
+    _link(objects, transfer, invoice.invoice_id, operation=operation)
+    _forget_recorded_status(objects, invoice.invoice_id, operation=operation)
+    displayed = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=invoice.invoice_id), operation)
+    assert isinstance(displayed, InvoiceViewResult)
+    assert isinstance(displayed.outcome, InvoiceViewSuccess)
+    assert displayed.outcome.invoice.payment_status is PaymentStatus.PAID
+    events, operands = RecordingEvents(), RecordingOperands("served-paid")
+
+    _figure_update(
+        invoice.invoice_id,
+        operation=operation,
+        events=events,
+        operands=operands,
+        baseline=displayed.outcome.invoice,
+    )
+
+    (result,) = operands.stored
+    assert isinstance(result, InvoiceUpdateResult)
+
+
 def test_a_status_set_by_hand_is_kept_and_offered_nothing_it_already_states(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:

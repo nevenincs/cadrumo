@@ -17,7 +17,6 @@ from typing import NamedTuple
 from pydantic import BaseModel
 
 from ...core.aggregation import LedgerWithholdingDerivation
-from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -91,13 +90,15 @@ class SalesInvoiceEvidencePayload(BaseModel):
 class SettlementComparison(NamedTuple):
     """Receipts and what their invoice leaves to be paid, stated in one currency.
 
-    ``across_currencies`` holds when the invoice is stated in a foreign currency and
-    the receipts are not, so both sides meet in EUR at two rates: the invoice's at
-    its devengo (LIVA art. 79.Once) and the receipts' at their collection. What
-    separates them then is an exchange difference of the collection, a gain or loss
-    of the activity apart from the invoice's income, never an overpayment. EUR cash
-    short of the invoice still reads as a part payment unless the person stated the
-    invoice paid (``stated_paid``), when the shortfall is the exchange loss.
+    ``across_currencies`` holds when a receipt is in another currency than the invoice,
+    whichever of the two is foreign, so both sides meet in EUR: the invoice at its own
+    EUR figure, or at its devengo rate (LIVA art. 79.Once), and the receipts at their
+    collection. What separates them then is an exchange difference of the collection, a
+    gain or loss of the activity apart from the invoice's income, never an overpayment.
+    EUR cash short of the invoice still reads as a part payment unless the person stated
+    the invoice paid (``stated_paid``), when the shortfall is the exchange loss. The
+    invoice view reads its linked movements by this same rule
+    (:func:`~cadrumo.domain.invoices.linked_payment.linked_payment`).
     """
 
     cash: Decimal
@@ -117,9 +118,14 @@ class SettlementComparison(NamedTuple):
         )
 
     @property
+    def exceeds(self) -> bool:
+        """Return whether the cash is above what the invoice leaves to be paid, past the link tolerance."""
+        return self.cash - self.owed > INVOICE_MATCH_TOLERANCE
+
+    @property
     def overpaid(self) -> bool:
-        """Return whether the cash exceeds what the invoice leaves to be paid, past the link tolerance."""
-        return not self.across_currencies and self.cash - self.owed > INVOICE_MATCH_TOLERANCE
+        """Return whether the cash exceeds the invoice and no exchange rate between them explains it."""
+        return not self.across_currencies and self.exceeds
 
     @property
     def exchange_difference(self) -> Decimal | None:
@@ -157,8 +163,8 @@ def settlement_comparison(
     other receipt compares in EUR: the movement's own ``value_in_eur`` against that
     figure at the rate stamped on the invoice. A side with
     no EUR value leaves nothing to compare, and the raw figures never stand in for it.
-    An invoice stated in a foreign currency compared so is compared across
-    currencies: see :class:`SettlementComparison`.
+    Figures that meet in EUR so are compared across currencies: see
+    :class:`SettlementComparison`.
     """
     if all(receipt.raw.currency == invoice.currency for receipt in receipts):
         return SettlementComparison(
@@ -171,7 +177,7 @@ def settlement_comparison(
     return SettlementComparison(
         cash=sum((_in_settling_direction(invoice, row, effective_eur_amount(row)) for row in receipts), Decimal("0")),
         owed=owed_eur,
-        across_currencies=invoice.currency != DEFAULT_CURRENCY,
+        across_currencies=True,
         stated_paid=invoice.payment_status is PaymentStatus.PAID,
     )
 

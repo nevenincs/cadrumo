@@ -17,9 +17,8 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import advance_payment_received_role
 from ...domain.invoices.errors import InvoiceLinkError
-from ...domain.invoices.linked_payment import linked_payment
+from ...domain.invoices.linked_payment import linked_payment, supported_payment_status
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.service import link_transaction, unlink_transaction
 from ...domain.transactions.models import TransactionCatalogue
@@ -261,8 +260,6 @@ def _with_supported_payment_status(
     on its collection keeps the status the person stated.
     """
     invoice = result.invoice
-    if invoice.operation_date_role is advance_payment_received_role(authority=operation):
-        return result
     if not isinstance(transactions_repo, InvoiceCitingMovementsReaderProtocol):
         raise InternalInvariantError("an invoice link needs the ledger's keyed read of the movements citing it")
     pool = dict(read_movements_linked_to(transactions_repo, (invoice,), operation=operation).transactions)
@@ -279,13 +276,14 @@ def _with_supported_payment_status(
     if others:
         pool.update(read_movements_linked_to(transactions_repo, others, operation=operation).transactions)
         pool.update(result.transactions.transactions)
-    supported = linked_payment(
+    found = linked_payment(
         invoice,
         pool,
         authority=operation,
         sharing={each.invoice_id: each for each in (invoice, *others)},
-    ).offer
-    if supported is None:
+    )
+    supported = supported_payment_status(invoice, found, authority=operation)
+    if supported is invoice.payment_status:
         return result
     updated = Invoice.model_validate({**invoice.model_dump(mode="python"), "payment_status": supported})
     return result.model_copy(

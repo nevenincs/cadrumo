@@ -25,7 +25,13 @@ from ...domain.attachments.enums import AttachmentSource
 from ...domain.attachments.models import Attachment, normalize_media_type
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.enums import PaymentStatus
-from ...domain.invoices.linked_payment import LinkedPayment, PaymentCoverage, UncountedCause, linked_payment
+from ...domain.invoices.linked_payment import (
+    LinkedPayment,
+    PaymentCoverage,
+    UncountedCause,
+    linked_payment,
+    supported_payment_status,
+)
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.invoices.payment_matching import payment_date
 from ...domain.invoices.service import invoice_settlement
@@ -223,10 +229,11 @@ class InvoiceLinkedMovementSnapshot(BaseModel):
 class InvoiceLinkedPaymentSnapshot(BaseModel):
     """What the movements linked to an invoice pay of it, beside the payment status the person stored.
 
-    A link records on the invoice it links the status its coverage supports.
-    ``offer`` is the status the coverage supports when the stored one says
-    less; a surface offers it as an explicit correction, written through the
-    invoice update with its event.
+    The invoice's served ``payment_status`` already states what the coverage
+    supports. ``offer`` is the status it supports and the invoice does not
+    state, which is left to the person for an invoice whose devengo rests on
+    its collection; a surface offers it as an explicit correction, written
+    through the invoice update with its event.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -249,12 +256,12 @@ class InvoiceLinkedPaymentSnapshot(BaseModel):
     shared_with: tuple[InvoiceId, ...] = ()
 
     @classmethod
-    def from_linked_payment(cls, found: LinkedPayment) -> Self:
-        """Copy the domain reading, each movement by its day, concept and amount."""
+    def from_linked_payment(cls, found: LinkedPayment, *, status: PaymentStatus) -> Self:
+        """Copy the domain reading beside the served ``status``, each movement by its day, concept and amount."""
         return cls(
             covered=_decimal(found.covered),
             coverage=found.coverage,
-            offer=found.offer,
+            offer=None if found.offer is status else found.offer,
             movements=tuple(
                 InvoiceLinkedMovementSnapshot(
                     transaction_id=each.transaction.transaction_id,
@@ -431,8 +438,20 @@ class CatalogueInvoiceSnapshot(BaseModel):
         movements pay, and omitted it says nothing about payment by links.
         ``sharing`` holds the other invoices those movements also pay, with
         their movements among ``transactions``, so a shared payment is shared out.
+        ``payment_status`` is then the status those movements support where the
+        stored one says less.
         """
         provenance = invoice.provenance
+        payment = (
+            None
+            if transactions is None
+            else linked_payment(invoice, transactions, authority=authority, sharing=sharing)
+        )
+        status = (
+            invoice.payment_status
+            if payment is None
+            else supported_payment_status(invoice, payment, authority=authority)
+        )
         return cls(
             invoice_id=invoice.invoice_id,
             bucket_id=invoice.bucket_id,
@@ -446,7 +465,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
             iva_total=_decimal(invoice.iva_total),
             grand_total=_decimal(invoice.grand_total),
             currency=invoice.currency,
-            payment_status=invoice.payment_status,
+            payment_status=status,
             linked_transaction_ids=invoice.linked_transaction_ids,
             source_filename=provenance.source_path.name if provenance is not None else None,
             source_sha256=provenance.source_sha256 if provenance is not None else None,
@@ -500,11 +519,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
             settlement_amount=_decimal(invoice_settlement(invoice, authority=authority)),
             documents=documents.of(invoice.invoice_id),
             linked_payment=(
-                None
-                if transactions is None
-                else InvoiceLinkedPaymentSnapshot.from_linked_payment(
-                    linked_payment(invoice, transactions, authority=authority, sharing=sharing)
-                )
+                None if payment is None else InvoiceLinkedPaymentSnapshot.from_linked_payment(payment, status=status)
             ),
             payment_reference=(
                 None

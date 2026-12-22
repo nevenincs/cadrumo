@@ -14,8 +14,8 @@ from ....domain.calculations.registry.governed_fact_scope import governed_facts_
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.enums import TransactionLifecycleState
 from ...transactions.models import Transaction
-from ..enums import PaymentStatus
-from ..linked_payment import linked_payment
+from ..enums import InvoiceOperationDateRole, PaymentStatus
+from ..linked_payment import linked_payment, supported_payment_status
 from ..models import Invoice
 from .payment_matching_support import build_invoice, build_movement
 
@@ -115,3 +115,32 @@ def test_the_offer_never_restates_or_overrules_what_the_person_stored(
     assert (
         linked_payment(_issued(transfer, status=stored), _by_id(transfer), authority=_pinned_operation()).offer is offer
     )
+
+
+@pytest.mark.parametrize(
+    ("stored", "amount", "status"),
+    [
+        (PaymentStatus.PENDING, "1210.00", PaymentStatus.PAID),
+        (PaymentStatus.PENDING, "500.00", PaymentStatus.PARTIALLY_PAID),
+        (PaymentStatus.PAID, "500.00", PaymentStatus.PAID),
+        (PaymentStatus.CANCELLED, "1210.00", PaymentStatus.CANCELLED),
+    ],
+)
+def test_the_supported_status_is_the_coverage_where_the_stored_one_says_less(
+    stored: PaymentStatus, amount: str, status: PaymentStatus
+) -> None:
+    transfer = _in("cobro", amount)
+    invoice = _issued(transfer, status=stored)
+    found = linked_payment(invoice, _by_id(transfer), authority=_pinned_operation())
+    assert supported_payment_status(invoice, found, authority=_pinned_operation()) is status
+
+
+def test_an_invoice_whose_devengo_rests_on_its_collection_keeps_the_status_stated() -> None:
+    """What the person stated as collected decides what the advance made due, so the coverage is only offered."""
+    transfer = _in("anticipo")
+    invoice = _issued(transfer, status=PaymentStatus.PARTIALLY_PAID).model_copy(
+        update={"operation_date_role": InvoiceOperationDateRole.from_registry("ADVANCE_PAYMENT_RECEIVED")}
+    )
+    found = linked_payment(invoice, _by_id(transfer), authority=_pinned_operation())
+    assert found.offer is PaymentStatus.PAID
+    assert supported_payment_status(invoice, found, authority=_pinned_operation()) is PaymentStatus.PARTIALLY_PAID

@@ -93,8 +93,10 @@ _LINK_REFUSAL_KEYS: Final[
 }
 """The refusal shown for each reason ``ledger.link`` declares."""
 
-_INVOICE_PATCH_ECHOED = ("payment_status", "operation_type", "operation_date")
-"""Typed patch fields the committed snapshot must carry exactly as sent; text fields may be normalised."""
+_INVOICE_PATCH_ECHOED = ("operation_type", "operation_date")
+"""Typed patch fields the committed snapshot must carry exactly as sent; text fields may be normalised.
+
+``payment_status`` is checked apart: linked movements that pay the invoice raise the status served."""
 
 type _Settle[ResultT] = Callable[[ResultT, OperationTerminalCondition, OperationPublicProjectionV1, str], None]
 
@@ -130,6 +132,13 @@ def _invalid() -> RefusalError:
 
 def _patch_is_echoed(invoice: CatalogueInvoiceSnapshot, patch: CatalogueInvoicePatch) -> bool:
     """Whether every selected field the snapshot carries verbatim holds the patched value."""
+    paid_by_links = invoice.linked_payment is not None and invoice.linked_payment.coverage != "none"
+    if (
+        "payment_status" in patch.model_fields_set
+        and invoice.payment_status != patch.payment_status
+        and not paid_by_links
+    ):
+        return False
     return all(
         getattr(invoice, name) == getattr(patch, name)
         for name in _INVOICE_PATCH_ECHOED

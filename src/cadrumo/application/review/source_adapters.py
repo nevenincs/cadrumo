@@ -12,6 +12,7 @@ encrypted repositories remain outer composition concerns.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
@@ -27,6 +28,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.filing.schema import ModeloDraft, ModeloValidationFinding
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import PaymentStatus
+from ...domain.invoices.linked_payment import linked_payment, supported_payment_status
 from ...domain.invoices.models import Invoice
 from ...domain.submission.models import ModeloDraftStatus
 from ...domain.transactions.enums import BusinessClassification, is_classified
@@ -35,6 +37,8 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..filing.draft_review import ModeloApprovalStaleReason
 from ..filing.draft_review_ports import DraftReviewPorts, DraftReviewProfileRepositoryProtocol
 from ..filing.draft_revision_gate import require_modelo_draft_coordinates_current
+from ..invoices.linked_movements import read_movements_linked_to
+from ..ledger.protocols import InvoiceCitingMovementsReaderProtocol
 from ..ledger.read_ports import FacetMovementPageReader
 from ..ledger.recent_movements import read_recent_movements
 from .enums import ReviewSeverity
@@ -234,6 +238,9 @@ def invoices_pending(
 ) -> tuple[InvoiceReviewItem, ...]:
     """Return :class:`InvoiceReviewItem` records for unmatched / disputed / pending invoices.
 
+    An invoice whose linked movements pay it is not pending, whatever status it
+    was stored with: the status read is the one the invoice list serves.
+
     Args:
         ports: Composed application capabilities for the profile to inspect.
         catalogue: Optional :class:`InvoiceCatalogue` override; the repository
@@ -244,9 +251,10 @@ def invoices_pending(
         catalogue = load_invoices(ports=ports, operation=operation)
         if catalogue is None:
             return ()
+    statuses = _payment_statuses(catalogue, ports=ports, operation=operation)
     items: list[InvoiceReviewItem] = []
     for invoice in catalogue.values():
-        result = _classify_invoice(invoice)
+        result = _classify_invoice(invoice, statuses.get(invoice.invoice_id, invoice.payment_status))
         if result is None:
             continue
         severity, reason = result
@@ -270,15 +278,58 @@ def load_invoices(*, ports: DraftReviewPorts, operation: PinnedAuthorityOperatio
         ) from exc
 
 
-def _classify_invoice(invoice: Invoice) -> tuple[ReviewSeverity, str] | None:
-    """First-match-wins severity + reason for invoices."""
+_UNSETTLED_STATUSES = frozenset({PaymentStatus.PENDING, PaymentStatus.OVERDUE, PaymentStatus.PARTIALLY_PAID})
+"""The stored statuses linked movements can show to be paid further."""
+
+
+def _payment_statuses(
+    catalogue: InvoiceCatalogue, *, ports: DraftReviewPorts, operation: PinnedAuthorityOperation
+) -> Mapping[str, PaymentStatus]:
+    """Return the status each linked, unsettled invoice has once its movements are read by key.
+
+    A movement may pay several invoices, so the invoices sharing one, and the
+    movements linked to those, are read too.
+    """
+    unsettled = [
+        invoice
+        for invoice in catalogue.values()
+        if invoice.linked_transaction_ids and invoice.payment_status in _UNSETTLED_STATUSES
+    ]
+    statuses: dict[str, PaymentStatus] = {}
+    if not unsettled:
+        return statuses
+    repository = ports.transaction_repository
+    if not isinstance(repository, InvoiceCitingMovementsReaderProtocol):
+        raise InternalInvariantError(
+            "the review queue needs the ledger's keyed read of the movements citing an invoice"
+        )
+    try:
+        pool = dict(read_movements_linked_to(repository, unsettled, operation=operation).transactions)
+        named = {movement.invoice_id for movement in pool.values()}
+        sharing = {
+            invoice.invoice_id: invoice
+            for invoice in catalogue.values()
+            if invoice.invoice_id in named or not pool.keys().isdisjoint(invoice.linked_transaction_ids)
+        }
+        others = [invoice for invoice in sharing.values() if invoice.payment_status not in _UNSETTLED_STATUSES]
+        pool.update(read_movements_linked_to(repository, others, operation=operation).transactions)
+    except (CadrumoError, ValidationError, OSError, ValueError) as exc:
+        raise _transactions_load_failure(exc) from exc
+    for invoice in unsettled:
+        found = linked_payment(invoice, pool, authority=operation, sharing=sharing)
+        statuses[invoice.invoice_id] = supported_payment_status(invoice, found, authority=operation)
+    return statuses
+
+
+def _classify_invoice(invoice: Invoice, status: PaymentStatus) -> tuple[ReviewSeverity, str] | None:
+    """First-match-wins severity + reason for invoices, by the payment status the invoice has."""
     if invoice.linked_transaction_ids == ():
         return ReviewSeverity.HIGH, "unmatched"
-    if invoice.payment_status is PaymentStatus.OVERDUE:
+    if status is PaymentStatus.OVERDUE:
         return ReviewSeverity.HIGH, "overdue"
-    if invoice.payment_status is PaymentStatus.PENDING:
+    if status is PaymentStatus.PENDING:
         return ReviewSeverity.NORMAL, "payment-pending"
-    if invoice.payment_status is PaymentStatus.PARTIALLY_PAID:
+    if status is PaymentStatus.PARTIALLY_PAID:
         return ReviewSeverity.NORMAL, "partially-paid"
     return None
 

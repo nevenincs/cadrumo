@@ -33,6 +33,7 @@ from ....domain.filing.schema import (
 )
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
+from ....domain.invoices.tests.payment_matching_support import build_movement
 from ....domain.iva.schema import InvoiceKind
 from ....domain.submission.models import ModeloDraftStatus
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -327,6 +328,21 @@ def test_invoices_pending_skips_paid_and_cancelled(tmp_path: Path, operation: Pi
         ),
     )
     assert invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation) == ()
+
+
+@pytest.mark.parametrize(("paid", "severities"), [("121.00", []), ("50.00", [ReviewSeverity.NORMAL])])
+def test_invoices_pending_reads_what_the_linked_movement_pays(
+    paid: str, severities: list[ReviewSeverity], operation: PinnedAuthorityOperation
+) -> None:
+    """Stored PENDING beside a movement of its whole 121,00, the invoice is paid and wants nothing."""
+    movement = build_movement("cobro", amount=paid, direction="INCOMING")
+    invoice = _invoice(payment_status=PaymentStatus.PENDING, linked_transaction_ids=(movement.transaction_id,))
+    ports = draft_review_ports(
+        invoices=build_invoice_catalogue((invoice,)),
+        transactions=TransactionCatalogue.from_transactions((movement,), authority=operation),
+    )
+
+    assert [item.severity for item in invoices_pending(ports=ports, operation=operation)] == severities
 
 
 def test_invoices_pending_emits_invoice_review_item(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:

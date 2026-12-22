@@ -5,6 +5,10 @@ link proves. A USD movement of 1.060,00 worth 530,00 EUR once matched a 1.060,00
 net invoice digit for digit and put the invoice's whole 1.000,00 base into casillas
 0171 and 01, with no finding.
 
+A receipt in another currency than its invoice meets it in EUR. Worth less, it is a
+part payment until the person states the invoice paid; worth more, it pays the invoice
+and the excess is the exchange difference, as the invoice view shows it.
+
 Every figure is invoice arithmetic worked out here, not an engine output. The invoice
 states a 1.000,00 base, 210,00 of IVA at 21 % and 150,00 of retención at 15 %, so
 1.210,00 less 150,00 leaves 1.060,00 to be paid. A share of that is the receipt's EUR
@@ -250,7 +254,9 @@ def test_a_movement_worth_half_the_invoice_declares_half_the_base_on_both_modelo
 ) -> None:
     """USD 1.060,00 worth 530,00 EUR pays half: 500,00 of base, and no stated credit; never the whole 1.000,00."""
     movement = _movement("1060.00", eur="530.00")
-    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
+    transactions, invoices = _linked(
+        _invoice(movement, payment_status=PaymentStatus.PENDING), movement, authority=operation
+    )
 
     annual = _m100(transactions, invoices, operation=operation)
     instalment = _m130(transactions, invoices, operation=operation)
@@ -269,8 +275,13 @@ def test_the_foreign_movement_reads_exactly_as_a_euro_movement_of_the_same_value
     foreign = _movement("1060.00", eur="530.00")
     euro = _movement("530.00", currency="EUR")
 
-    foreign_read = _m100(*_linked(_invoice(foreign), foreign, authority=operation), operation=operation)
-    euro_read = _m100(*_linked(_invoice(euro), euro, authority=operation), operation=operation)
+    foreign_read = _m100(
+        *_linked(_invoice(foreign, payment_status=PaymentStatus.PENDING), foreign, authority=operation),
+        operation=operation,
+    )
+    euro_read = _m100(
+        *_linked(_invoice(euro, payment_status=PaymentStatus.PENDING), euro, authority=operation), operation=operation
+    )
 
     assert foreign_read.binding_values == euro_read.binding_values
 
@@ -280,7 +291,9 @@ def test_without_part_payment_allocation_the_same_figures_in_another_currency_ar
 ) -> None:
     """The digit-for-digit USD match that used to pass is an amount mismatch."""
     movement = _movement("1060.00", eur="530.00")
-    payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
+    payload, refusal = _evidence(
+        _invoice(movement, payment_status=PaymentStatus.PENDING), movement, authority=operation
+    )
 
     assert refusal is SalesInvoiceEvidenceRefusal.AMOUNT_MISMATCH
     assert payload.taxable_base is None
@@ -303,36 +316,49 @@ def test_a_foreign_movement_worth_the_whole_invoice_grounds_it(operation: Pinned
     [
         pytest.param("1060.01", True, id="one-cent-over"),
         pytest.param("1059.99", True, id="one-cent-under"),
-        pytest.param("1060.02", False, id="two-cents-over"),
+        pytest.param("1060.02", True, id="two-cents-over"),
         pytest.param("1059.98", False, id="two-cents-under"),
     ],
 )
 def test_the_link_tolerance_decides_a_settlement(eur: str, settled: bool, operation: PinnedAuthorityOperation) -> None:
-    """One cent either way is the same payment; two cents is not."""
+    """One cent under is the same payment and two cents is not; above it, the excess is the exchange's."""
     movement = _movement("2000.00", eur=eur)
-    payload, refusal = _evidence(_invoice(movement), movement, authority=operation)
+    payload, refusal = _evidence(
+        _invoice(movement, payment_status=PaymentStatus.PENDING), movement, authority=operation
+    )
 
     assert payload.taxable_base == (Decimal("1000.00") if settled else None)
     assert refusal is (None if settled else SalesInvoiceEvidenceRefusal.AMOUNT_MISMATCH)
 
 
-def test_two_cents_over_declares_the_cash_and_says_why_through_the_resolver(
-    operation: PinnedAuthorityOperation,
+@pytest.mark.parametrize("modelo", ["100", "130"])
+@pytest.mark.parametrize("status", [PaymentStatus.PENDING, PaymentStatus.PAID])
+def test_a_euro_invoice_collected_in_pounds_above_its_total_is_paid_with_an_exchange_gain(
+    modelo: str, status: PaymentStatus, operation: PinnedAuthorityOperation
 ) -> None:
-    """Above the tolerance no invoice figure stands: 1.060,02 of cash and the unusable-evidence finding."""
-    movement = _movement("2000.00", eur="1060.02")
-    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
+    """GBP 1.000,00 worth 1.096,39 EUR pays the 1.060,00 EUR owed; the 36,39 EUR above is the exchange's.
 
-    annual = _m100(transactions, invoices, operation=operation)
+    The income stays the invoice's 1.000,00 base and the 150,00 retención, whatever status is stored.
+    """
+    movement = _movement("1000.00", currency="GBP", eur="1096.39")
+    transactions, invoices = _linked(_invoice(movement, payment_status=status), movement, authority=operation)
 
-    assert annual.binding_values[_M100_INCOME] == Decimal("1060.02")
-    assert "unusable_sales_invoice_evidence" in _reasons(annual)
+    read = (_m100 if modelo == "100" else _m130)(transactions, invoices, operation=operation)
+
+    income, credit = (_M100_INCOME, _M100_CREDIT) if modelo == "100" else (_M130_INCOME, _M130_CREDIT)
+    assert read.binding_values[income] == Decimal("1000.00")
+    assert read.binding_values[credit] == Decimal("150.00")
+    assert not any("overpaid_invoice" in diagnostic.message for diagnostic in read.diagnostics)
+    assert "unusable_sales_invoice_evidence" not in _reasons(read)
+    assert _exchange_notes(read) == [(("amount", "36.39"), ("invoice", "F-001"))]
 
 
 def test_two_cents_under_is_a_part_payment_through_the_resolver(operation: PinnedAuthorityOperation) -> None:
     """Below the tolerance it is a share: 1.000,00 x 1.059,98 / 1.060,00 rounds to 999,98."""
     movement = _movement("2000.00", eur="1059.98")
-    transactions, invoices = _linked(_invoice(movement), movement, authority=operation)
+    transactions, invoices = _linked(
+        _invoice(movement, payment_status=PaymentStatus.PENDING), movement, authority=operation
+    )
 
     assert _m100(transactions, invoices, operation=operation).binding_values[_M100_INCOME] == Decimal("999.98")
 
@@ -349,15 +375,29 @@ def test_two_foreign_part_payments_add_up_by_their_eur_values(operation: PinnedA
     assert not any("overpaid_invoice" in diagnostic.message for diagnostic in annual.diagnostics)
 
 
-def test_receipts_overpay_by_their_eur_values_whatever_their_raw_sum(operation: PinnedAuthorityOperation) -> None:
-    """USD 500,00 twice is 1.000,00 raw, under the 1.060,00 owed, but 600,00 EUR twice exceeds it."""
+def test_receipts_settle_by_their_eur_values_whatever_their_raw_sum(operation: PinnedAuthorityOperation) -> None:
+    """USD 500,00 twice is 1.000,00 raw, under the 1.060,00 owed, but 600,00 EUR twice settles it 140,00 above."""
     first = _movement("500.00", eur="600.00", provider_id="cobro-1")
     second = _movement("500.00", eur="600.00", provider_id="cobro-2")
     transactions, invoices = _linked(_invoice(first, second), first, second, authority=operation)
 
     annual = _m100(transactions, invoices, operation=operation)
 
+    assert annual.binding_values[_M100_INCOME] == Decimal("1000.00")
+    assert not any("overpaid_invoice" in diagnostic.message for diagnostic in annual.diagnostics)
+    assert _exchange_notes(annual) == [(("amount", "140.00"), ("invoice", "F-001"))]
+
+
+def test_euro_receipts_above_a_euro_invoice_still_overpay_it(operation: PinnedAuthorityOperation) -> None:
+    """No exchange rate stands between EUR and EUR, so nothing explains the 140,00 above."""
+    first = _movement("600.00", currency="EUR", provider_id="cobro-1")
+    second = _movement("600.00", currency="EUR", provider_id="cobro-2")
+    transactions, invoices = _linked(_invoice(first, second), first, second, authority=operation)
+
+    annual = _m100(transactions, invoices, operation=operation)
+
     assert any("overpaid_invoice" in diagnostic.message for diagnostic in annual.diagnostics)
+    assert _exchange_notes(annual) == []
 
 
 def test_a_movement_with_no_eur_value_is_left_out_and_never_compared_raw(operation: PinnedAuthorityOperation) -> None:

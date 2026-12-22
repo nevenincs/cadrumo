@@ -2,9 +2,10 @@
 
 A link names a movement as the invoice's payment evidence. This module reads
 the links and says what they cover, and the status that coverage supports where
-the stored one says less: the link records that status on the invoice it
-links, and a surface shows the coverage beside the stored status. Nothing here
-lowers a stored status.
+the stored one says less. :func:`supported_payment_status` is the status an
+invoice has: a link records it on the invoice it links, and a read serves it, so
+an invoice whose links or movements changed without a link being made is not
+shown unpaid. Nothing here lowers a stored status.
 
 A linked movement counts toward the coverage when it flows the way the invoice
 is settled and still carries its own amount; a split parent passed its amount
@@ -38,7 +39,7 @@ from typing import TYPE_CHECKING, Literal
 from ...core.external_constants import DEFAULT_CURRENCY
 from ..transactions.enums import TransactionLifecycleState
 from ..transactions.models import Transaction
-from .enums import PaymentStatus
+from .enums import PaymentStatus, advance_payment_received_role
 from .models import Invoice
 from .service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settlement_eur, invoice_settling_direction
 
@@ -298,6 +299,19 @@ def linked_payment(
     )
 
 
+def supported_payment_status(invoice: Invoice, found: LinkedPayment, *, authority: GovernedFactSource) -> PaymentStatus:
+    """Return the payment status ``invoice`` has once its linked movements are read.
+
+    The status the coverage supports stands where the stored one says less. An
+    invoice whose devengo rests on its collection keeps the status the person
+    stated: that status decides what the advance made due, so the coverage is
+    only offered.
+    """
+    if found.offer is None or invoice.operation_date_role == advance_payment_received_role(authority=authority):
+        return invoice.payment_status
+    return found.offer
+
+
 def payment_groups(
     invoices: Sequence[Invoice], transactions: Mapping[str, Transaction]
 ) -> tuple[tuple[tuple[Invoice, ...], tuple[Transaction, ...]], ...]:
@@ -345,4 +359,5 @@ __all__ = [
     "UncountedCause",
     "linked_payment",
     "payment_groups",
+    "supported_payment_status",
 ]

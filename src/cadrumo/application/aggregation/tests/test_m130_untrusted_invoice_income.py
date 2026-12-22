@@ -6,10 +6,13 @@ Worked invoice: 1.000,00 base + 210,00 IVA - 150,00 retencion leaves 1.060,00 to
   RIRPF art. 7, so it needs none declared.
 - Banked at the invoice's amount while the invoice's own figures contradict its category, the
   figures are not used: box 01 is the 1.060,00 that reached the bank, and a note says so.
-- Banked above the invoice, as a foreign transfer converted at another day's rate is, the
-  excess is explained by no document. No criterion explains it either, so box 01 waits on that
-  movement and names it, rather than asking for the criterion.
-- One transfer of 2.130,00 for two such invoices exceeds the one the movement can name.
+- Banked above the invoice in the invoice's own currency, the excess is explained by no
+  document. No criterion explains it either, so box 01 waits on that movement and names it,
+  rather than asking for the criterion.
+- Banked above the invoice by a foreign transfer converted at another day's rate, the invoice
+  is paid: box 01 is its 1.000,00 and a note states the exchange difference.
+- One transfer of 2.130,00 for two such invoices exceeds the one the movement can name, in
+  whatever currency it arrived: the excess is the other invoice's income, not the exchange's.
 """
 
 from __future__ import annotations
@@ -154,8 +157,8 @@ def test_an_invoice_whose_figures_contradict_its_category_leaves_the_banked_cash
 @pytest.mark.parametrize(
     ("eur", "currency", "numbers"),
     [
-        pytest.param("1071.74", "GBP", ("F-1",), id="converted-at-another-rate"),
-        pytest.param("2130.00", "GBP", ("F-1", "F-2"), id="one-transfer-for-two-invoices"),
+        pytest.param("2130.00", "GBP", ("F-1", "F-2"), id="one-foreign-transfer-for-two-invoices"),
+        pytest.param("2130.00", "EUR", ("F-1", "F-2"), id="one-transfer-for-two-invoices"),
         pytest.param("1071.74", "EUR", ("F-1",), id="same-currency"),
     ],
 )
@@ -181,6 +184,26 @@ def test_a_receipt_above_its_invoice_holds_the_box_and_is_named(
     assert _movement_notes(resolution) == {
         f"transaction:{row.transaction_id}": tr("aggregation.renta_income_ledger.unplaced.overpaid_invoice")
     }
+
+
+@pytest.mark.parametrize("facts", _EVERY_STATEMENT)
+def test_a_foreign_receipt_above_its_invoice_places_the_base_and_states_the_exchange_difference(
+    operation: PinnedAuthorityOperation, facts: tuple[UserProfileFact, ...]
+) -> None:
+    row, invoices = _collected("1071.74", currency="GBP", authority=operation)
+
+    resolution = _first_quarter(operation, facts, row, invoices)
+
+    assert resolution.binding_values[INCOME_M130_01] == BASE
+    assert INCOME_M130_01 not in unresolved_bindings(resolution)
+    assert _movement_notes(resolution) == {}
+    assert left_out_movements(resolution) == []
+    (difference,) = [
+        dict(item.fact.values)
+        for item in resolution.diagnostics
+        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE
+    ]
+    assert difference == {"amount": "11.74", "invoice": "F-1"}
 
 
 def test_a_receipt_above_its_invoice_banked_after_the_quarter_still_waits_on_the_criterion(

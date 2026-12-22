@@ -23,7 +23,10 @@ from cadrumo.application.invoices.catalogue_read_operation import (
     InvoiceViewRequest,
     InvoiceViewSuccess,
 )
-from cadrumo.application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
+from cadrumo.application.invoices.catalogue_read_projection import (
+    CatalogueInvoiceSnapshot,
+    InvoiceLinkedPaymentSnapshot,
+)
 from cadrumo.application.invoices.catalogue_remove_operation import (
     INVOICE_REMOVE_OPERATION_DEFINITION_ID,
     InvoiceRemoveRequest,
@@ -312,6 +315,25 @@ def test_update_invoice_rereads_the_baseline_then_sends_only_the_patched_fields(
         patch=InvoiceUpdatePatch.from_patch(_NOTES),
         expected_invoice=_INVOICE,
     )
+
+
+def test_a_status_its_links_already_pay_beyond_is_accepted_as_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The correction to PENDING commits; the record is served PAID because its movement pays it."""
+    paid = _INVOICE.model_copy(
+        update={
+            "payment_status": PaymentStatus.PAID,
+            "linked_payment": InvoiceLinkedPaymentSnapshot(
+                covered=_INVOICE.grand_total, coverage="whole", offer=None, movements=(), missing=()
+            ),
+        }
+    )
+    boundary = install(
+        monkeypatch,
+        Settled(INVOICE_VIEW_OPERATION_DEFINITION_ID, _view(paid)),
+        Settled(INVOICE_UPDATE_OPERATION_DEFINITION_ID, _updated(paid), effect=OperationEffect.UPDATED),
+    )
+    pending = CatalogueInvoicePatch(payment_status=PaymentStatus.PENDING)
+    assert asyncio.run(_doors(boundary).update_invoice(paid, pending)) == paid
 
 
 def test_remove_invoice_rereads_the_baseline_then_removes_it(monkeypatch: pytest.MonkeyPatch) -> None:

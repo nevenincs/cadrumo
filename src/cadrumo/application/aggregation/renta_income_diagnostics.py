@@ -11,6 +11,7 @@ untrusted invoice. The row typing is owned by :mod:`~.renta_income_models`;
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -571,10 +572,35 @@ def _settled_by_shares(amount: Decimal, shares: Sequence[Decimal]) -> Decimal:
     return sum((round_to_cents(amount * share) for share in shares), Decimal("0"))
 
 
+def _receipts_paying_several(invoices: InvoiceCatalogue, *, bucket_id: str) -> frozenset[str]:
+    """Return the movements more than one issued invoice of the profile cites as its payment."""
+    citing = Counter(
+        transaction_id
+        for invoice in invoices.values()
+        if invoice.kind is InvoiceKind.ISSUED and invoice.bucket_id == bucket_id
+        for transaction_id in set(invoice.linked_transaction_ids)
+    )
+    return frozenset(transaction_id for transaction_id, count in citing.items() if count > 1)
+
+
+def _excess_pays_another_invoice(
+    comparison: renta_income_evidence.SettlementComparison, receipts: Sequence[Transaction], several: frozenset[str]
+) -> bool:
+    """Return whether what the receipts hold above the invoice belongs to another invoice one of them pays.
+
+    A movement names one invoice, so the excess of a transfer paying several is the
+    others' income. Read as an exchange difference it would reach no box.
+    """
+    return comparison.exceeds and any(row.transaction_id in several for row in receipts)
+
+
 def overpaid_invoice_issues(
     transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
 ) -> tuple[RentaIncomeLedgerAggregationIssue, ...]:
     """Refuse to place receipts that together exceed what their invoice leaves to be paid.
+
+    An excess across currencies is the exchange difference of the collection, unless
+    a receipt also pays another invoice, whose income the excess then holds.
 
     ``transactions`` is the :class:`TransactionCatalogue`, the profile's transaction catalogue.
 
@@ -584,23 +610,19 @@ def overpaid_invoice_issues(
     for transaction in transactions.values():
         if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE and transaction.invoice_id is not None:
             collected.setdefault(transaction.invoice_id, []).append(transaction)
+    several = _receipts_paying_several(invoices, bucket_id=bucket_id)
     issues: list[RentaIncomeLedgerAggregationIssue] = []
     for invoice_id, receipts in collected.items():
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
             continue
-        if _receipts_within_invoice(invoice, receipts, authority=authority):
+        comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
+        if comparison is None or not (
+            comparison.overpaid or _excess_pays_another_invoice(comparison, receipts, several)
+        ):
             continue
         issues.extend(_overpaid_receipt_issues(invoice, receipts))
     return tuple(issues)
-
-
-def _receipts_within_invoice(
-    invoice: Invoice, receipts: Sequence[Transaction], *, authority: GovernedFactSource
-) -> bool:
-    """Return whether the receipts cannot be compared or stay within the invoice's net cash, past the tolerance."""
-    comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
-    return comparison is None or not comparison.overpaid
 
 
 def _overpaid_receipt_issues(
@@ -621,11 +643,13 @@ def _overpaid_receipt_issues(
 def collection_exchange_differences(
     transactions: TransactionCatalogue, invoices: InvoiceCatalogue, *, bucket_id: str, authority: GovernedFactSource
 ) -> tuple[CollectionExchangeDifference, ...]:
-    """Return what collecting each issued foreign-currency invoice gained or lost on its EUR devengo value.
+    """Return what collecting each issued invoice in another currency gained or lost on its EUR value.
 
     Read for the invoices whose active receipts settle them across currencies, as
-    :class:`~.renta_income_evidence.SettlementComparison` reads them.
+    :class:`~.renta_income_evidence.SettlementComparison` reads them. An excess that
+    pays another invoice is none: :func:`overpaid_invoice_issues` names it.
     """
+    several = _receipts_paying_several(invoices, bucket_id=bucket_id)
     collected: dict[str, list[Transaction]] = {}
     for transaction in transactions.values():
         if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE and transaction.invoice_id is not None:
@@ -637,7 +661,7 @@ def collection_exchange_differences(
             continue
         comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
         difference = None if comparison is None else comparison.exchange_difference
-        if difference is None:
+        if comparison is None or difference is None or _excess_pays_another_invoice(comparison, receipts, several):
             continue
         differences.append(
             CollectionExchangeDifference(
