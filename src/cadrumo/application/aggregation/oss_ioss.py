@@ -361,40 +361,6 @@ def validate_oss_ioss_observations(
     return observations
 
 
-def aggregate_oss_ioss_bindings(
-    revision: ModeloRevision,
-    candidates: Sequence[OssIossLedgerCandidate],
-    *,
-    operation: PinnedAuthorityOperation,
-) -> dict[BindingId, Decimal]:
-    """Validate candidates then resolve every ``ledger_oss_aggregation`` binding.
-
-    Pipeline:
-
-    1. Each candidate is validated through
-       :func:`validate_oss_ioss_observation`, which checks the
-       persisted IVA against the destination MS rate.
-    2. The validated observations are handed off to the registry's
-       :func:`resolve_ledger_oss_aggregation_binding_values`
-       resolver, which filters by every binding's selector and
-       aggregates the matched lines.
-
-    Args:
-        revision: The Modelo 369 :class:`ModeloRevision` whose
-            ``ledger_oss_aggregation`` bindings should be resolved.
-        candidates: Substrate-classified ledger lines for the period.
-        operation: Existing generation-pinned authority operation.
-
-    Returns:
-        A mapping from each binding id on the revision to its
-        aggregated Decimal value.
-    """
-    observations = validate_oss_ioss_observations(candidates, operation=operation)
-    return resolve_ledger_oss_aggregation_binding_values(
-        revision, observations_at_row_level(observations, operation=operation)
-    )
-
-
 def row_level_binding_values(
     revision: ModeloRevision,
     observations: Iterable[OssIossLedgerObservation],
@@ -1128,7 +1094,6 @@ def projection_period(period: Period) -> Period:
 __all__ = [
     "OssIossInvoiceProjection",
     "OssIossLedgerCandidate",
-    "aggregate_oss_ioss_bindings",
     "closed_detail_record_rows",
     "correction_binding_values",
     "detail_binding_values",

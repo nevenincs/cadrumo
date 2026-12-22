@@ -25,7 +25,7 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..iva_ledger import (
     IvaLedgerAggregationIssueReason,
 )
-from ..oss_ioss import OssIossLedgerCandidate, aggregate_oss_ioss_bindings
+from ..oss_ioss import OssIossLedgerCandidate
 from ..oss_ioss_resolver import OssIossLedgerSourceResolver
 from ..source_mesh import (
     CalculationSourceContext,
@@ -660,7 +660,7 @@ def test_iva_source_mesh_resolver_names_an_in_period_movement_missing_a_fact(
     assert not any(resolution.binding_values.values())
 
 
-def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> None:
+def test_oss_source_mesh_resolver_folds_a_candidate_cuota_with_its_provenance() -> None:
     revision = ledger_source_mesh_revision("369", "esquema-union")
     candidates = (
         OssIossLedgerCandidate(
@@ -677,8 +677,6 @@ def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> Non
     )
 
     with bundled_indexed_authority().operation() as operation:
-        aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
-    with bundled_indexed_authority().operation() as operation:
         resolution = OssIossLedgerSourceResolver(
             ports=empty_catalogue_read_ports(),
             candidates=candidates,
@@ -693,7 +691,7 @@ def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> Non
             ),
         )
 
-    assert {binding_id: resolution.binding_values[binding_id] for binding_id in aggregated} == aggregated
+    assert resolution.binding_values["modelo-369-union-de-services-21pct"] == Decimal("19.00")
     assert resolution.source_transaction_ids == ("oss-ledger-1",)
     assert resolution.diagnostics == ()
     references = tuple(item.source_ref for item in resolution.provenance)

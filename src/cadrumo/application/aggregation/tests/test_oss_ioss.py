@@ -67,7 +67,6 @@ from .. import oss_ioss_resolver as oss_ioss_module
 from ..errors import AggregationValidationError
 from ..oss_ioss import (
     OssIossLedgerCandidate,
-    aggregate_oss_ioss_bindings,
     validate_oss_ioss_observation,
     validate_oss_ioss_observations,
 )
@@ -553,72 +552,6 @@ def test_batch_validation_raises_on_first_offending_candidate() -> None:
         pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"),
     ):
         validate_oss_ioss_observations(candidates, operation=operation)
-
-
-# ---------------------------------------------------------------------------
-# aggregate_oss_ioss_bindings — full pipeline against the Modelo 369 registry
-# ---------------------------------------------------------------------------
-
-
-def test_aggregator_routes_validated_observations_to_the_registry() -> None:
-    """End-to-end: validated candidates land in the Modelo 369
-    Esquema Unión binding for DE services issued by an autónomo and
-    the resolver returns the published-rate-weighted sum."""
-
-    revision = _modelo_369_union_revision()
-    candidates = [
-        _candidate(ledger_id="a", base=Decimal("100"), iva=Decimal("19")),
-        _candidate(ledger_id="b", base=Decimal("200"), iva=Decimal("38")),
-    ]
-    with bundled_indexed_authority().operation() as operation:
-        result = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
-    # Both candidates must contribute to the DE-services binding's
-    # aggregate. Inclusion is pinned by requiring the aggregate to
-    # exceed the larger single-candidate value.
-    aggregated = result["modelo-369-union-de-services-21pct"]
-    assert aggregated > Decimal("38"), (
-        f"DE-services aggregate = {aggregated} not greater than max single candidate 38; only one candidate contributed"
-    )
-
-
-def test_aggregator_rejects_when_any_candidate_fails_rate_validation() -> None:
-    """The aggregator never reaches the registry resolver when even
-    one candidate disagrees with the destination rate. The Modelo
-    369 calculation revision never persists an aggregate over bad
-    data."""
-
-    revision = _modelo_369_union_revision()
-    candidates = [
-        _candidate(ledger_id="a", base=Decimal("100"), iva=Decimal("19")),
-        _candidate(ledger_id="b", base=Decimal("200"), iva=Decimal("99")),  # bad
-    ]
-    with (
-        bundled_indexed_authority().operation() as operation,
-        pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"),
-    ):
-        aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
-
-
-def test_aggregator_returns_zero_when_no_candidates_match_a_binding() -> None:
-    """The Modelo 369 Esquema Unión revision still emits a value for
-    every binding even when no candidates match (zero is the natural
-    aggregation of an empty set under sum). The resolver's own
-    coverage of this case is exercised here through the application
-    wrapper to confirm the pipeline does not short-circuit on an
-    empty match."""
-
-    revision = _modelo_369_union_revision()
-    candidates = [
-        _candidate(
-            ledger_id="a",
-            destination=EUMemberState.from_registry("it"),  # not the DE binding's selector
-            base=Decimal("100"),
-            iva=Decimal("22"),  # IT general = 22 %
-        ),
-    ]
-    with bundled_indexed_authority().operation() as operation:
-        result = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
-    assert result["modelo-369-union-de-services-21pct"] == Decimal("0")
 
 
 # ---------------------------------------------------------------------------

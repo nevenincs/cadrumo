@@ -30,7 +30,6 @@ from cadrumo.application.aggregation.errors import (
 )
 from cadrumo.application.aggregation.oss_ioss import (
     OssIossLedgerCandidate,
-    aggregate_oss_ioss_bindings,
 )
 from cadrumo.application.aggregation.oss_ioss_resolver import OssIossLedgerSourceResolver
 from cadrumo.application.aggregation.source_mesh import (
@@ -272,13 +271,9 @@ def test_m369_oss_resolver_folds_real_candidates_at_mesh_boundary() -> None:
                     operation=operation,
                 ),
             )
-        # Cross-check the registry aggregation wrapper agrees with the resolver.
-        with bundled_indexed_authority().operation() as operation:
-            aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
     assert resolution.binding_values[_M369_DE_SERVICES_BINDING] == Decimal("19.00")
     assert resolution.binding_values[_M369_FR_SERVICES_BINDING] == Decimal("40.00")
     assert resolution.binding_values[_M369_DE_GOODS_BINDING] == Decimal("57.00")
-    assert aggregated == {binding_id: resolution.binding_values[binding_id] for binding_id in aggregated}
     # Services take rows; goods have no table until their state of dispatch is known.
     assert [diagnostic.reason for diagnostic in resolution.diagnostics] == ["unrouted_observation"]
     assert BindingSourceKind.LEDGER_OSS_AGGREGATION in resolution.owned_sources
