@@ -29,18 +29,10 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
     OperationEffect,
-    OperationFrontendProjection,
     OperationTerminalCondition,
     profile_operation_subject,
 )
 from ...core.time.clock import now
-from ..operations.access_resolution import (
-    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
-    OperationAccessContext,
-    ResolvedOperationAccess,
-    bind_operation_access_profile,
-    require_declared_action,
-)
 from ..operations.capabilities import (
     RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_CAPABILITIES,
@@ -49,10 +41,11 @@ from ..operations.models import OperationRequest, OperationTerminalReceipt, requ
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
-from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
+from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .access_errors import ProfileAccessRefusedError
+from .desktop_act_access import desktop_person_profile_resolver
 
 DOOR_SWITCH_READ_DEFINITION_ID: Final = "user-profile.door-switch.read"
 DOOR_SWITCH_SET_DEFINITION_ID: Final = "user-profile.door-switch.set"
@@ -220,28 +213,6 @@ _ACTS: Final = (
 )
 
 
-def _resolver(
-    act: _SwitchAct,
-) -> Callable[[OperationRequest[BaseModel], OperationAccessContext], ResolvedOperationAccess]:
-    def resolve(request: OperationRequest[BaseModel], context: OperationAccessContext, /) -> ResolvedOperationAccess:
-        """Admit the act only on the desktop, for a person, for the request's own profile."""
-        if context.frontend is not OperationFrontendProjection.DESKTOP:
-            raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
-        payload = require_access_request_profile_payload(
-            request,
-            definition_id=act.definition_id,
-            payload_type=act.request_type,
-            access_profile_id=context.profile_id,
-        )
-        access = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
-        require_declared_action(context, actions=access.actions)
-        return bind_operation_access_profile(
-            context, access, profile_id=payload.profile_id, definition_id=request.definition_id, periods=frozenset()
-        )
-
-    return resolve
-
-
 def _projector(act: _SwitchAct) -> Callable[[BaseModel, OperationTerminalReceipt], BaseModel]:
     def project(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
         """Release the result only against the successful receipt of its own profile and effect."""
@@ -296,7 +267,7 @@ def door_switch_operations(
             definition=definition,
             public_result_type=DoorSwitchProjection,
             result_projector=_projector(act),
-            access_resolver=_resolver(act),
+            access_resolver=desktop_person_profile_resolver(act.definition_id, act.request_type),
         )
         for definition, act in zip(definitions, _ACTS, strict=True)
     )

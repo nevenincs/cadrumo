@@ -47,18 +47,10 @@ from ...core.credentials import (
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
     OperationEffect,
-    OperationFrontendProjection,
     OperationTerminalCondition,
     profile_operation_subject,
 )
 from ...core.time.clock import now
-from ..operations.access_resolution import (
-    SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS,
-    OperationAccessContext,
-    ResolvedOperationAccess,
-    bind_operation_access_profile,
-    require_declared_action,
-)
 from ..operations.capabilities import (
     RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_CAPABILITIES,
@@ -74,7 +66,7 @@ from ..operations.operation_definition import OperationDefinition, build_single_
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.person_acts import operation_is_persons_act
-from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
+from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.secret_reply import OperationSecretReplyOpener
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -88,6 +80,7 @@ from .api_key_store_port import (
     ApiKeyStorePort,
     ApiKeyStoreRefusal,
 )
+from .desktop_act_access import desktop_person_profile_resolver
 
 API_KEY_ADD_DEFINITION_ID: Final = "user-profile.api-key.add"
 API_KEY_LIST_DEFINITION_ID: Final = "user-profile.api-key.list"
@@ -468,26 +461,6 @@ _ACTS: Final = (
 )
 
 
-def _resolver(act: _KeyAct) -> Callable[[OperationRequest[BaseModel], OperationAccessContext], ResolvedOperationAccess]:
-    def resolve(request: OperationRequest[BaseModel], context: OperationAccessContext, /) -> ResolvedOperationAccess:
-        """Admit the act only on the desktop, for a person, for the request's own profile."""
-        if context.frontend is not OperationFrontendProjection.DESKTOP:
-            raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
-        payload = require_access_request_profile_payload(
-            request,
-            definition_id=act.definition_id,
-            payload_type=act.request_type,
-            access_profile_id=context.profile_id,
-        )
-        access = SINGLE_RUN_COMMITTING_PERIOD_INDEPENDENT_DEFINITION_RESULT_PROFILE_VALUES_ACCESS
-        require_declared_action(context, actions=access.actions)
-        return bind_operation_access_profile(
-            context, access, profile_id=payload.profile_id, definition_id=request.definition_id, periods=frozenset()
-        )
-
-    return resolve
-
-
 def _receipt_effect(result: BaseModel) -> OperationEffect:
     if isinstance(result, ApiKeyAddResult):
         return OperationEffect.UPDATED
@@ -564,7 +537,7 @@ def api_key_operations(
             definition=definition,
             public_result_type=act.projection_type,
             result_projector=_projector(act),
-            access_resolver=_resolver(act),
+            access_resolver=desktop_person_profile_resolver(act.definition_id, act.request_type),
         )
         for definition, act in zip(definitions, _ACTS, strict=True)
     )
