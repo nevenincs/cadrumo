@@ -387,6 +387,3 @@ def validate_ledger_oss_aggregation_binding(binding: BindingDefinition, *, autho
     return ledger_binding_build_diagnostics(
         binding, LedgerOssProvider, validate_ledger_oss_aggregation_binding_definition
     )
-
-
-LedgerOssProvider = LedgerOssProvider

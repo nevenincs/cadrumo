@@ -1256,7 +1256,4 @@ def _aggregate_invoice_binding(
     return aggregator(binding, selector, observations)
 
 
-InvoiceProviderBase = InvoiceProviderBase
-
-
 # ---------------------------------------------------------------------------

@@ -268,9 +268,6 @@ def validate_ledger_renta_gastos_pago_fraccionado_aggregation_binding(
     )
 
 
-LedgerRentaGastosPagoFraccionadoProvider = LedgerRentaGastosPagoFraccionadoProvider
-
-
 def renta_gastos_pago_fraccionado_target_casilla(revision: ModeloRevision, *, modelo: str) -> CasillaId:
     """Return the one box a :class:`ModeloRevision` gives a modelo's instalment expenses.
 

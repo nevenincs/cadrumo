@@ -551,7 +551,3 @@ def resolve_atribucion_binding_row_values(
                 continue
             resolved[(binding.id, row_index)] = value
     return resolved
-
-
-AtribucionMemberProvider = AtribucionMemberProvider
-ForeignAssetProvider = ForeignAssetProvider

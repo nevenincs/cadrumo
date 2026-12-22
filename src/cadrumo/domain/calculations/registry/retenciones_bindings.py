@@ -599,6 +599,3 @@ __all__ = [
     "resolve_retenciones_aggregation_binding_values",
     "validate_retenciones_aggregation_binding",
 ]
-
-
-RetencionesAggregationProvider = RetencionesAggregationProvider

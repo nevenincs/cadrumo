@@ -734,9 +734,6 @@ def validate_ledger_renta_income_aggregation_binding(
     )
 
 
-LedgerRentaIncomeProvider = LedgerRentaIncomeProvider
-
-
 def renta_income_target_casilla(revision: ModeloRevision, *, modelo: str) -> CasillaId:
     """Return the one box a :class:`ModeloRevision` gives a modelo's renta income.
 

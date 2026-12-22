@@ -282,6 +282,3 @@ def validate_ledger_renta_gastos_estimacion_directa_aggregation_binding(
         LedgerRentaGastosEstimacionDirectaProvider,
         validate_ledger_renta_gastos_estimacion_directa_aggregation_binding_definition,
     )
-
-
-LedgerRentaGastosEstimacionDirectaProvider = LedgerRentaGastosEstimacionDirectaProvider
