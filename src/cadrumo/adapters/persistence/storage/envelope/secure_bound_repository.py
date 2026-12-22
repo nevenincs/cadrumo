@@ -23,7 +23,7 @@ composes one.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import ClassVar, cast
 
@@ -32,7 +32,7 @@ from pydantic import BaseModel
 from .....core.classification.policies import SensitivityClass
 from .....core.config import Settings
 from .....core.logging import get_logger
-from .....core.secure_object_write import SecureObjectWrite
+from .....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from .....core.time.clock import now
 from ..crypto.encrypted_columns import secure_object_key_digest
 from ..errors import (
@@ -259,6 +259,30 @@ class SecureBoundRepository[T: BaseModel]:
             max_supported_version=self.schema_version,
         )
 
+    def load_revisioned_row(self, identifier: str) -> tuple[T | None, str]:
+        """Return the payload at ``identifier`` beside the revision it was read at.
+
+        An absent row answers ``None`` with the absent-row revision.
+
+        Raises:
+            ClassificationError: Refused by the shared envelope gate.
+            EnvelopeVersionError: Refused by the shared envelope gate.
+            SecureObjectRowIdentityError: The payload's natural identity differs
+                from ``identifier``.
+        """
+        stored = self.secure_object_repository.load(
+            self.namespace,
+            identifier,
+            expected_class=self.sensitivity,
+            max_supported_version=self.schema_version,
+        )
+        if stored is None:
+            return None, ABSENT_SECURE_OBJECT_REVISION_ID
+        payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
+        if self.extract_identifier(payload) != identifier:
+            raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
+        return payload, stored.revision_id
+
     def payload_filed_under(self, payload: T, identifier: str) -> T:
         """Return ``payload`` once its natural identity matches the key it was looked up under.
 
@@ -444,6 +468,27 @@ class SecureBoundRepository[T: BaseModel]:
             if secure_object_key_digest(identifier) != record.object_key:
                 raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
             yield identifier, payload
+
+    def list_revisioned_rows(self, include: Callable[[T], bool]) -> tuple[tuple[T, str], ...]:
+        """Return each payload ``include`` admits beside its revision, ordered by natural id.
+
+        Every row the repository holds is checked, admitted or not.
+
+        Raises:
+            SecureObjectRowIdentityError: A row's payload rebuilds a different
+                natural id than the key it is filed under.
+        """
+        rows: list[tuple[str, T, str]] = []
+        for stored, envelope in self._iter_validated_rows():
+            payload = envelope.payload
+            identifier = self.extract_identifier(payload)
+            if secure_object_key_digest(identifier) != stored.object_key:
+                raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
+            if include(payload):
+                rows.append((identifier, payload, stored.revision_id))
+        return tuple(
+            (payload, revision_id) for _identifier, payload, revision_id in sorted(rows, key=lambda row: row[0])
+        )
 
     def page_routed(self, lookup_key: str, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, T], ...]:
         """Return at most ``limit`` payloads found by ``lookup_key``, newest route first, each beside its route id.

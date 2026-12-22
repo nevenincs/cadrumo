@@ -30,7 +30,6 @@ from ....application.modelo.credit_resolution_repository import (
 )
 from ....core.classification.policies import SensitivityClass
 from ....core.filing_year import FilingYear
-from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from ....domain.modelos.credit_resolution import CreditResolutionIdentity, CreditResolutionRecord
 from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
@@ -104,22 +103,8 @@ class CreditResolutionRepositoryAdapter(SecureBoundRepository[CreditResolutionRe
     def load_revisioned(self, identity: CreditResolutionIdentity) -> tuple[CreditResolutionRecord | None, str]:
         """Return the stored resolution at ``identity`` and the revision it was read at."""
         return _translate_storage_failure(
-            "credit_resolution_load", lambda: self._load_revisioned(credit_resolution_key(identity))
+            "credit_resolution_load", lambda: self.load_revisioned_row(credit_resolution_key(identity))
         )
-
-    def _load_revisioned(self, identifier: str) -> tuple[CreditResolutionRecord | None, str]:
-        stored = self.secure_object_repository.load(
-            self.namespace,
-            identifier,
-            expected_class=self.sensitivity,
-            max_supported_version=self.schema_version,
-        )
-        if stored is None:
-            return None, ABSENT_SECURE_OBJECT_REVISION_ID
-        payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
-        if self.extract_identifier(payload) != identifier:
-            raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-        return payload, stored.revision_id
 
     @override
     def save_revisioned(self, record: CreditResolutionRecord, *, expected_revision_id: str) -> str:
@@ -129,7 +114,7 @@ class CreditResolutionRepositoryAdapter(SecureBoundRepository[CreditResolutionRe
             self.secure_object_repository.save_many(
                 (self.to_secure_object_write(record, expected_revision_id=expected_revision_id),),
             )
-            _stored, revision_id = self._load_revisioned(self.extract_identifier(record))
+            _stored, revision_id = self.load_revisioned_row(self.extract_identifier(record))
             return revision_id
 
         return _translate_storage_failure("credit_resolution_save", save)

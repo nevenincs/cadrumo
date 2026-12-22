@@ -34,14 +34,12 @@ from ....core.classification.policies import SensitivityClass
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.identity.tax_id import tax_id_identity_token
 from ....core.keyed_digest import keyed_digest_hex
-from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from ....domain.renta.prevision_social_contribution import (
     PrevisionSocialContribution,
     PrevisionSocialContributionIdentity,
 )
-from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
-from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError, SecureObjectRowIdentityError
+from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError
 from ..storage.master_key.active_session import get_active_hmac_subkey
 from ..storage.secure_object_namespaces import PREVISION_SOCIAL_CONTRIBUTION_RECORDS_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
@@ -124,44 +122,20 @@ class PrevisionSocialContributionRecordRepositoryAdapter(
     @override
     def list_revisioned(self, ejercicio: int) -> tuple[tuple[PrevisionSocialContribution, str], ...]:
         """Return every record of ``ejercicio`` with its revision, ordered by object key."""
-
-        def scan() -> tuple[tuple[PrevisionSocialContribution, str], ...]:
-            rows: list[tuple[str, PrevisionSocialContribution, str]] = []
-            for stored, envelope in self._iter_validated_rows():
-                payload = envelope.payload
-                identifier = self.extract_identifier(payload)
-                if secure_object_key_digest(identifier) != stored.object_key:
-                    raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-                if payload.ejercicio == ejercicio:
-                    rows.append((identifier, payload, stored.revision_id))
-            return tuple(
-                (payload, revision_id) for _identifier, payload, revision_id in sorted(rows, key=lambda row: row[0])
-            )
-
-        return _translate_storage_failure("prevision_social_list_records", scan)
+        return _translate_storage_failure(
+            "prevision_social_list_records",
+            lambda: self.list_revisioned_rows(lambda payload: payload.ejercicio == ejercicio),
+        )
 
     @override
     def load_revisioned(
         self, identity: PrevisionSocialContributionIdentity
     ) -> tuple[PrevisionSocialContribution | None, str]:
         """Return the stored record at ``identity`` and the revision it was read at."""
-
-        def load() -> tuple[PrevisionSocialContribution | None, str]:
-            identifier = prevision_social_contribution_record_key(identity)
-            stored = self.secure_object_repository.load(
-                self.namespace,
-                identifier,
-                expected_class=self.sensitivity,
-                max_supported_version=self.schema_version,
-            )
-            if stored is None:
-                return None, ABSENT_SECURE_OBJECT_REVISION_ID
-            payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
-            if self.extract_identifier(payload) != identifier:
-                raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-            return payload, stored.revision_id
-
-        return _translate_storage_failure("prevision_social_load_revisioned", load)
+        return _translate_storage_failure(
+            "prevision_social_load_revisioned",
+            lambda: self.load_revisioned_row(prevision_social_contribution_record_key(identity)),
+        )
 
     @override
     def save_revisioned(self, record: PrevisionSocialContribution, *, expected_revision_id: str) -> None:

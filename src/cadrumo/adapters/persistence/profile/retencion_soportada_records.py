@@ -44,16 +44,14 @@ from ....core.classification.policies import SensitivityClass
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.identity.tax_id import tax_id_identity_token
 from ....core.keyed_digest import keyed_digest_hex
-from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from ....domain.renta.retencion_soportada import RetencionSoportadaIdentity, RetencionSoportadaRecord
 from ....domain.renta.retencion_soportada_absence import (
     RETENCION_SOPORTADA_ABSENCE_KIND,
     RetencionSoportadaAbsence,
     RetencionSoportadaAbsenceIdentity,
 )
-from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
-from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError, SecureObjectRowIdentityError
+from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError
 from ..storage.master_key.active_session import get_active_hmac_subkey
 from ..storage.secure_object_namespaces import RETENCION_SOPORTADA_RECORDS_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
@@ -168,22 +166,8 @@ class RetencionSoportadaRecordRepositoryAdapter(
         """Return the stored record at ``identity`` and the revision it was read at."""
         return _translate_storage_failure(
             "retencion_soportada_load_revisioned",
-            lambda: self._load_revisioned(retencion_soportada_record_key(identity)),
+            lambda: self.load_revisioned_row(retencion_soportada_record_key(identity)),
         )
-
-    def _load_revisioned(self, identifier: str) -> tuple[RetencionSoportadaRecord | None, str]:
-        stored = self.secure_object_repository.load(
-            self.namespace,
-            identifier,
-            expected_class=self.sensitivity,
-            max_supported_version=self.schema_version,
-        )
-        if stored is None:
-            return None, ABSENT_SECURE_OBJECT_REVISION_ID
-        payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
-        if self.extract_identifier(payload) != identifier:
-            raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-        return payload, stored.revision_id
 
     @override
     def save_revisioned(self, record: RetencionSoportadaRecord, *, expected_revision_id: str) -> None:
@@ -237,21 +221,10 @@ class RetencionSoportadaAbsenceRepositoryAdapter(
     @override
     def list_revisioned(self, ejercicio: int) -> tuple[tuple[RetencionSoportadaAbsence, str], ...]:
         """Return every attestation of ``ejercicio``, active or withdrawn, with its revision, ordered by object key."""
-
-        def scan() -> tuple[tuple[RetencionSoportadaAbsence, str], ...]:
-            rows: list[tuple[str, RetencionSoportadaAbsence, str]] = []
-            for stored, envelope in self._iter_validated_rows():
-                payload = envelope.payload
-                identifier = self.extract_identifier(payload)
-                if secure_object_key_digest(identifier) != stored.object_key:
-                    raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-                if payload.ejercicio == ejercicio:
-                    rows.append((identifier, payload, stored.revision_id))
-            return tuple(
-                (payload, revision_id) for _identifier, payload, revision_id in sorted(rows, key=lambda row: row[0])
-            )
-
-        return _translate_storage_failure("retencion_soportada_list_attestations", scan)
+        return _translate_storage_failure(
+            "retencion_soportada_list_attestations",
+            lambda: self.list_revisioned_rows(lambda payload: payload.ejercicio == ejercicio),
+        )
 
     @override
     def load_revisioned(
@@ -260,22 +233,8 @@ class RetencionSoportadaAbsenceRepositoryAdapter(
         """Return the stored attestation at ``identity`` and the revision it was read at."""
         return _translate_storage_failure(
             "retencion_soportada_load_attestation",
-            lambda: self._load_revisioned(retencion_soportada_absence_key(identity)),
+            lambda: self.load_revisioned_row(retencion_soportada_absence_key(identity)),
         )
-
-    def _load_revisioned(self, identifier: str) -> tuple[RetencionSoportadaAbsence | None, str]:
-        stored = self.secure_object_repository.load(
-            self.namespace,
-            identifier,
-            expected_class=self.sensitivity,
-            max_supported_version=self.schema_version,
-        )
-        if stored is None:
-            return None, ABSENT_SECURE_OBJECT_REVISION_ID
-        payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
-        if self.extract_identifier(payload) != identifier:
-            raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-        return payload, stored.revision_id
 
     @override
     def save_revisioned(self, attestation: RetencionSoportadaAbsence, *, expected_revision_id: str) -> str:
@@ -285,7 +244,7 @@ class RetencionSoportadaAbsenceRepositoryAdapter(
             self.secure_object_repository.save_many(
                 (self.to_secure_object_write(attestation, expected_revision_id=expected_revision_id),),
             )
-            _stored, revision_id = self._load_revisioned(self.extract_identifier(attestation))
+            _stored, revision_id = self.load_revisioned_row(self.extract_identifier(attestation))
             return revision_id
 
         return _translate_storage_failure("retencion_soportada_save_attestation", save)

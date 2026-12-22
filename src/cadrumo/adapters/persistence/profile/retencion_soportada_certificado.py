@@ -17,12 +17,7 @@ from ....application.aggregation.retencion_soportada_repository import (
 )
 from ....application.retencion_soportada_certificado.ports import RetencionSoportadaCertificadoRepository
 from ....domain.renta.retencion_soportada import RetencionSoportadaIdentity, RetencionSoportadaRecord
-from ..storage.crypto.encrypted_columns import secure_object_key_digest
-from ..storage.errors import (
-    STORED_RECORD_FAILURES,
-    SecureObjectRevisionConflictError,
-    SecureObjectRowIdentityError,
-)
+from ..storage.errors import STORED_RECORD_FAILURES, SecureObjectRevisionConflictError
 from .retencion_soportada_records import RetencionSoportadaRecordRepositoryAdapter
 
 __all__ = ["RetencionSoportadaCertificadoRepositoryAdapter"]
@@ -37,20 +32,8 @@ class RetencionSoportadaCertificadoRepositoryAdapter(
     @override
     def list_revisioned(self, ejercicio: int) -> tuple[tuple[RetencionSoportadaRecord, str], ...]:
         """Return every payer record of ``ejercicio`` with its revision, ordered by object key."""
-
-        def scan() -> tuple[tuple[RetencionSoportadaRecord, str], ...]:
-            rows: list[tuple[str, RetencionSoportadaRecord, str]] = []
-            for stored, envelope in self._iter_validated_rows():
-                payload = envelope.payload
-                identifier = self.extract_identifier(payload)
-                if secure_object_key_digest(identifier) != stored.object_key:
-                    raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-                if payload.ejercicio == ejercicio:
-                    rows.append((identifier, payload, stored.revision_id))
-            return tuple((payload, revision_id) for _identifier, payload, revision_id in sorted(rows))
-
         try:
-            return scan()
+            return self.list_revisioned_rows(lambda payload: payload.ejercicio == ejercicio)
         except STORED_RECORD_FAILURES as exc:
             raise RetencionSoportadaPersistenceError("retencion_soportada_list_revisioned") from exc
 

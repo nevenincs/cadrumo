@@ -148,15 +148,4 @@ class ClassificationJobRepositoryAdapter(SecureBoundRepository[ClassificationJob
         if re.fullmatch(HEX_PATTERN_64, job_id) is None:
             return None, ABSENT_SECURE_OBJECT_REVISION_ID
         identifier = classification_job_object_key(bucket_id=self._bucket_id, job_id=job_id)
-        stored = self.secure_object_repository.load(
-            self.namespace,
-            identifier,
-            expected_class=self.sensitivity,
-            max_supported_version=self.schema_version,
-        )
-        if stored is None:
-            return None, ABSENT_SECURE_OBJECT_REVISION_ID
-        payload = self._validate_envelope(stored.payload, subject=f"{self.namespace} revisioned row").payload
-        if self.extract_identifier(payload) != identifier:
-            raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
-        return payload, stored.revision_id
+        return self.load_revisioned_row(identifier)
