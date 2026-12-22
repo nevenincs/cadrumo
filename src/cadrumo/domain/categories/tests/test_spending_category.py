@@ -12,18 +12,15 @@ Locks two structural properties on the taxonomy:
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from ....core.errors.hierarchy import InternalInvariantError
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.governed_fact_boundary import validate_governed_model
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
-from ..spending_category import SpendingCategory, SpendingCategoryFamily, family_for, validate_spending_category
-from ..spending_category_catalogue import resolve_spending_category_catalogue
+from ..spending_category import SpendingCategory, SpendingCategoryFamily, family_for
+from ..spending_category_catalogue import require_spending_category, resolve_spending_category_catalogue
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -59,11 +56,7 @@ def test_spending_category_validates_structurally_without_scope_and_governs_with
         with pytest.raises(ValidationError):
             adapter.validate_python("   ")
 
-        validated = validate_spending_category(token, authority=operation)
-        assert validated is token
         assert validate_governed_model(token, authority=operation) is token
 
         with pytest.raises(RegistryValidationError):
-            validate_spending_category("unknown_category_xyz", authority=operation)
-        with pytest.raises(InternalInvariantError, match="explicit GovernedFactSource"):
-            validate_spending_category(token, authority=cast(Any, None))
+            require_spending_category("unknown_category_xyz", authority=operation)

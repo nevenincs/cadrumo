@@ -126,28 +126,6 @@ HOME_OFFICE_FAMILIES: frozenset[SpendingCategoryFamily] = frozenset(
 )
 
 
-def validate_spending_category(
-    value: object,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> SpendingCategory:
-    """Validate and resolve a spending category token using explicit ``authority``."""
-    from .spending_category_catalogue import require_spending_category
-
-    selected = require_explicit_authority(authority, subject="spending category catalogue")
-    if isinstance(value, SpendingCategory):
-        raw = str(value)
-    elif isinstance(value, str):
-        raw = value
-    else:
-        raise CoreValidationError("SpendingCategory must be a string or SpendingCategory token")
-    token = require_spending_category(raw, effective_date=effective_date, authority=selected)
-    if isinstance(value, SpendingCategory) and str(value) == str(token):
-        return value
-    return token
-
-
 def family_for(
     category: SpendingCategory,
     *,
@@ -198,5 +176,4 @@ __all__ = [
     "categories_for_family",
     "family_for",
     "home_office_categories",
-    "validate_spending_category",
 ]
