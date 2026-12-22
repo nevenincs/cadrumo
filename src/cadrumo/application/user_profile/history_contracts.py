@@ -29,12 +29,8 @@ from ..operations.page_contract import PageRequest, PageResult
 _FilterValue = Annotated[str, Field(min_length=1, max_length=4096)]
 
 
-class ProfileHistoryRequest(PageRequest):
-    """An explicit profile target, the inclusive history filters and the page asked for.
-
-    ``cursor`` is the ``next_cursor`` of the page before; it continues only a
-    read with the same filters.
-    """
+class _ProfileHistoryFilters(BaseModel):
+    """An explicit profile target and the inclusive history filters, which a request and its page share."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -57,27 +53,23 @@ class ProfileHistoryRequest(PageRequest):
         return self
 
 
-class ProfileHistoryProjection(PageResult[BucketEventProjection]):
+class ProfileHistoryRequest(_ProfileHistoryFilters, PageRequest):
+    """An explicit profile target, the inclusive history filters and the page asked for.
+
+    ``cursor`` is the ``next_cursor`` of the page before; it continues only a
+    read with the same filters.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+
+class ProfileHistoryProjection(_ProfileHistoryFilters, PageResult[BucketEventProjection]):
     """One page of the selected events with every canonical field, newest recorded first, and its filters."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    profile_id: UUID
-    event_types: tuple[BucketEventType, ...] | None = None
-    since: datetime | None = None
-    until: datetime | None = None
-    object_id: _FilterValue | None = None
-    actor: _FilterValue | None = None
-
-    @field_validator("since", "until")
-    @classmethod
-    @pydantic_validation_boundary
-    def _filters_are_utc(cls, value: datetime | None) -> datetime | None:
-        return validate_utc_aware(value) if value is not None else None
-
     @model_validator(mode="after")
     def _exact_filtered_history(self) -> Self:
-        _require_profile_history_range(self.since, self.until)
         if len({event.event_id for event in self.items}) != len(self.items):
             raise ValueError("profile history repeats an event")
         for event in self.items:
@@ -126,27 +118,13 @@ class ProfileTimelineEvent(BaseModel):
         )
 
 
-class ProfileHistoryTimelineProjection(PageResult[ProfileTimelineEvent]):
+class ProfileHistoryTimelineProjection(_ProfileHistoryFilters, PageResult[ProfileTimelineEvent]):
     """One page of the selected events' declared facts, newest recorded first, and the filters that selected them."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
-    profile_id: UUID
-    event_types: tuple[BucketEventType, ...] | None = None
-    since: datetime | None = None
-    until: datetime | None = None
-    object_id: _FilterValue | None = None
-    actor: _FilterValue | None = None
-
-    @field_validator("since", "until")
-    @classmethod
-    @pydantic_validation_boundary
-    def _filters_are_utc(cls, value: datetime | None) -> datetime | None:
-        return validate_utc_aware(value) if value is not None else None
-
     @model_validator(mode="after")
     def _exact_filtered_timeline(self) -> Self:
-        _require_profile_history_range(self.since, self.until)
         if len({event.event_id for event in self.items}) != len(self.items):
             raise ValueError("profile timeline repeats an event")
         if any(not self._selects(event) for event in self.items):
