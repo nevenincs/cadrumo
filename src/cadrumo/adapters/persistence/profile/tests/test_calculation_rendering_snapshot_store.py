@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
+from contextvars import copy_context
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -44,6 +46,7 @@ from .....domain.modelos.calculation_revision import (
 from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot, SavedRenderingBody
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...storage.errors import SecureObjectRevisionConflictError
+from ...storage.master_key.active_session import current_active_bucket_session
 from ...storage.secure_object_namespaces import (
     MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE,
     MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
@@ -653,6 +656,30 @@ def test_a_changed_catalogue_reuses_the_bodies_its_reader_verified(
     assert len(cold) == len(digests)
     assert reread == []
     assert changed == warm
+
+
+def test_readers_arriving_together_validate_the_catalogue_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    readers = 4
+    with _converted_fixture(tmp_path) as (profile, operation, digests):
+        assert current_active_bucket_session() is not None
+        together = threading.Barrier(readers)
+        loaded: list[Any] = []
+
+        def read() -> None:
+            together.wait(timeout=30)
+            repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
+            loaded.append(repository.load_revisioned(operation=operation)[0])
+
+        with _decoded_bodies(monkeypatch) as decoded:
+            threads = [threading.Thread(target=copy_context().run, args=(read,)) for _ in range(readers)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=120)
+
+    assert len(loaded) == readers
+    assert all(catalogue is loaded[0] for catalogue in loaded)
+    assert len(decoded) == len(digests)
 
 
 def test_a_changed_catalogue_still_refuses_a_verified_row_that_is_gone(tmp_path: Path) -> None:

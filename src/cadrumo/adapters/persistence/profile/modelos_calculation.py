@@ -50,7 +50,7 @@ import contextlib
 import json
 import logging
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Generator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from functools import cache, partial
@@ -277,7 +277,27 @@ class _SessionValidatedCatalogues:
         self._held: WeakKeyDictionary[BucketSession, tuple[ReferenceType[Engine], _ValidatedCatalogue]] = (
             WeakKeyDictionary()
         )
+        self._turns: WeakKeyDictionary[BucketSession, Lock] = WeakKeyDictionary()
         self._lock = Lock()
+
+    @contextlib.contextmanager
+    def validation_turn(self) -> Generator[None]:
+        """Let one reader of the current session validate at a time.
+
+        Readers that arrive together would otherwise each decode the same row,
+        every one of them slowed by the others; the ones that wait find the
+        first reader's result held when their turn comes.
+        """
+        session = current_active_bucket_session()
+        if session is None or session.sealed:
+            yield
+            return
+        with self._lock:
+            turn = self._turns.get(session)
+            if turn is None:
+                turn = self._turns[session] = Lock()
+        with turn:
+            yield
 
     def held(self, engine: Engine) -> _ValidatedCatalogue | None:
         """Return the catalogue validated under the current session on ``engine``, if any."""
@@ -694,10 +714,18 @@ class CalculationRevisionCatalogueRepository:
             aggregate_context=aggregate_context,
             rendering_rows=tuple((digest, rendering_revisions.get(digest)) for digest in referenced),
         )
-        if held is not None and held.inputs.matches(inputs) and len(rendering_revisions) == len(referenced):
+        complete = len(rendering_revisions) == len(referenced)
+        if held is not None and held.inputs.matches(inputs) and complete:
             catalogue = held.catalogue
         else:
-            catalogue = self._validate_afresh(record.payload, inputs=inputs, held=held, referenced=referenced)
+            with _SESSION_VALIDATED_CATALOGUES.validation_turn():
+                # A reader that validated while this one waited left its result with the session.
+                newest = _SESSION_VALIDATED_CATALOGUES.held(engine) or held
+                if newest is not None and newest.inputs.matches(inputs) and complete:
+                    catalogue = newest.catalogue
+                    self._last_validated = newest
+                else:
+                    catalogue = self._validate_afresh(record.payload, inputs=inputs, held=newest, referenced=referenced)
         _catalogue_phase("load_validation_end")
         _OVERRIDE_FREE_PAYLOADS.remember(record.payload, catalogue)
         return catalogue, record.revision_id
