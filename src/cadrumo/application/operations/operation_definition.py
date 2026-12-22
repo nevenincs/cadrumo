@@ -242,4 +242,31 @@ def build_single_phase_definition(
     )
 
 
-__all__ = ["OperationDefinition", "OperationExecutorFactory", "build_single_phase_definition"]
+def build_profile_single_phase_definition(
+    *,
+    definition_id: str,
+    request_type: type[BaseModel],
+    result_type: type[BaseModel],
+    executor_type: type[object],
+    build: Callable[[], object],
+    capabilities: OperationCapabilities,
+) -> OperationDefinition:
+    """Declare a single-phase operation on the request's profile that is no person's act."""
+    return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
+        definition_id=definition_id,
+        request_type=request_type,
+        subject_reference=OperationSubjectReferenceV1.profile(),
+        result_type=result_type,
+        executor_type=executor_type,
+        build=build,
+        capabilities=capabilities,
+    )
+
+
+__all__ = [
+    "OperationDefinition",
+    "OperationExecutorFactory",
+    "build_profile_single_phase_definition",
+    "build_single_phase_definition",
+]

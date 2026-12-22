@@ -10,13 +10,11 @@ from pydantic import BaseModel
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationTerminalReceipt, require_terminal_receipt_match
-from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
-from ..operations.person_act_declaration import OperationPersonAct
+from ..operations.operation_definition import OperationDefinition, build_profile_single_phase_definition
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationSchemaBindingV1,
 )
-from ..operations.subject_reference import OperationSubjectReferenceV1
 from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -49,58 +47,42 @@ from .evidence_review_summaries import LedgerEvidenceReviewSummaryProjection
 from .read_access import resolve_ledger_request_read_access
 
 
-def _build_definition(
-    *,
-    definition_id: str,
-    request_type: type[BaseModel],
-    result_type: type[BaseModel],
-    executor_type: type[object],
-    build: Callable[[], object],
-) -> OperationDefinition:
-    return build_single_phase_definition(
-        person_act=OperationPersonAct.NONE,
-        definition_id=definition_id,
-        request_type=request_type,
-        subject_reference=OperationSubjectReferenceV1.profile(),
-        result_type=result_type,
-        executor_type=executor_type,
-        build=build,
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
-    )
-
-
 def build_ledger_evidence_followup_definitions(
     ports: LedgerEvidenceFollowupOperationPorts,
 ) -> tuple[OperationDefinition, ...]:
     """Build the five exact-profile follow-up read definitions."""
     return (
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
             request_type=LedgerEvidenceAttachmentQueueRequest,
             result_type=LedgerEvidenceAttachmentQueueExecutionResult,
             executor_type=LedgerEvidenceAttachmentQueueExecutor,
             build=lambda: LedgerEvidenceAttachmentQueueExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
         ),
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
             request_type=LedgerEvidenceAttachmentViewRequest,
             result_type=LedgerEvidenceAttachmentViewExecutionResult,
             executor_type=LedgerEvidenceAttachmentViewExecutor,
             build=lambda: LedgerEvidenceAttachmentViewExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
         ),
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
             request_type=LedgerEvidenceReviewListRequest,
             result_type=LedgerEvidenceReviewListExecutionResult,
             executor_type=LedgerEvidenceReviewListExecutor,
             build=lambda: LedgerEvidenceReviewListExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
         ),
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
             request_type=LedgerEvidenceReviewViewRequest,
             result_type=LedgerEvidenceReviewViewExecutionResult,
             executor_type=LedgerEvidenceReviewViewExecutor,
             build=lambda: LedgerEvidenceReviewViewExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
         ),
     )
 
@@ -109,12 +91,13 @@ def build_ledger_evidence_review_summary_definition(
     ports: LedgerEvidenceFollowupOperationPorts,
 ) -> OperationDefinition:
     """Build the review read that serves the review view without document text."""
-    return _build_definition(
+    return build_profile_single_phase_definition(
         definition_id=LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceReviewViewRequest,
         result_type=LedgerEvidenceReviewSummaryExecutionResult,
         executor_type=LedgerEvidenceReviewSummaryExecutor,
         build=lambda: LedgerEvidenceReviewSummaryExecutor(ports),
+        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
     )
 
 

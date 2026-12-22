@@ -9,10 +9,8 @@ from pydantic import BaseModel
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
 from ..operations.models import OperationTerminalReceipt
-from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
-from ..operations.person_act_declaration import OperationPersonAct
+from ..operations.operation_definition import OperationDefinition, build_profile_single_phase_definition
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
-from ..operations.subject_reference import OperationSubjectReferenceV1
 from .read_contracts import (
     REVIEW_QUEUE_OPERATION_DEFINITION_ID,
     REVIEW_VIEW_OPERATION_DEFINITION_ID,
@@ -31,42 +29,24 @@ from .read_projections import (
 )
 
 
-def _build_definition(
-    *,
-    definition_id: str,
-    request_type: type[BaseModel],
-    result_type: type[BaseModel],
-    executor_type: type[object],
-    build: Callable[[], object],
-) -> OperationDefinition:
-    return build_single_phase_definition(
-        person_act=OperationPersonAct.NONE,
-        definition_id=definition_id,
-        request_type=request_type,
-        subject_reference=OperationSubjectReferenceV1.profile(),
-        result_type=result_type,
-        executor_type=executor_type,
-        build=build,
-        capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
-    )
-
-
 def build_review_read_definitions(ports: ReviewReadOperationPorts) -> tuple[OperationDefinition, ...]:
     """Build the exact queue and item-view definitions over shared read ports."""
     return (
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=REVIEW_QUEUE_OPERATION_DEFINITION_ID,
             request_type=ReviewQueueReadRequest,
             result_type=ReviewQueueReadExecutionResult,
             executor_type=ReviewQueueReadExecutor,
             build=lambda: ReviewQueueReadExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
         ),
-        _build_definition(
+        build_profile_single_phase_definition(
             definition_id=REVIEW_VIEW_OPERATION_DEFINITION_ID,
             request_type=ReviewViewReadRequest,
             result_type=ReviewViewReadExecutionResult,
             executor_type=ReviewViewReadExecutor,
             build=lambda: ReviewViewReadExecutor(ports),
+            capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
         ),
     )
 
