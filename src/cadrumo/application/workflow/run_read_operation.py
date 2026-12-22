@@ -92,44 +92,35 @@ class WorkflowRunReadProjection(BaseModel):
         return self
 
 
-class WorkflowRunListResult(PageResult[WorkflowRunSnapshot]):
+class _WorkflowRunPage(PageResult[WorkflowRunSnapshot]):
+    """One profile's page of runs, holding each run once and never more than its total."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    result_version: Literal[1] = 1
+    profile_id: UUID
+    total: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _unique(self) -> Self:
+        if len({run.run_id for run in self.items}) != len(self.items):
+            raise ValueError("workflow inventory repeats a run identity")
+        if len(self.items) > self.total:
+            raise ValueError("workflow page serves more runs than the profile holds")
+        return self
+
+
+class WorkflowRunListResult(_WorkflowRunPage):
     """Private encrypted snapshot of one page of runs, newest recorded first.
 
     ``total`` counts every run of the profile, from the count the store keeps as they are recorded.
     """
 
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    result_version: Literal[1] = 1
-    profile_id: UUID
-    total: int = Field(ge=0)
 
-    @model_validator(mode="after")
-    def _unique(self) -> Self:
-        if len({run.run_id for run in self.items}) != len(self.items):
-            raise ValueError("workflow inventory repeats a run identity")
-        if len(self.items) > self.total:
-            raise ValueError("workflow page serves more runs than the profile holds")
-        return self
-
-
-class WorkflowRunListProjection(PageResult[WorkflowRunSnapshot]):
+class WorkflowRunListProjection(_WorkflowRunPage):
     """Independent public projection of the same page of terminal summaries.
 
     ``total`` counts every run of the profile, from the count the store keeps as they are recorded.
     """
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    result_version: Literal[1] = 1
-    profile_id: UUID
-    total: int = Field(ge=0)
-
-    @model_validator(mode="after")
-    def _unique(self) -> Self:
-        if len({run.run_id for run in self.items}) != len(self.items):
-            raise ValueError("workflow inventory repeats a run identity")
-        if len(self.items) > self.total:
-            raise ValueError("workflow page serves more runs than the profile holds")
-        return self
 
 
 def project_workflow_run_read_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
