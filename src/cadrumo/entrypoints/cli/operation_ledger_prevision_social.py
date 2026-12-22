@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Final, Never
-from uuid import UUID
+from typing import Final
 
 import typer
-from pydantic import BaseModel
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
-from cadrumo_client.commands.profile_binding import require_profile_client
-from cadrumo_client.commands.registered_operation import run_registered_operation
-from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
-from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...application.prevision_social_contribution.contracts import (
     PREVISION_SOCIAL_LIST_OPERATION_DEFINITION_ID,
@@ -28,20 +21,16 @@ from ...application.prevision_social_contribution.requests import (
 from ...application.prevision_social_contribution.results import (
     PrevisionSocialListProjection,
     PrevisionSocialMutationProjection,
-    PrevisionSocialRefusalProjection,
     PrevisionSocialRowProjection,
 )
-from ...core.errors.hierarchy import InternalInvariantError
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import OperationEffect, OperationTerminalCondition
+from .operation_ledger_certificate_records import submit_certificate_mutation, submit_profile_operation
 from .prevision_social_results import (
     PrevisionSocialListResult,
     PrevisionSocialRecordResult,
     PrevisionSocialRemoveResult,
     PrevisionSocialRowPayload,
 )
-
-_REFUSAL_EFFECTS = frozenset({OperationEffect.NONE, OperationEffect.PARTIAL})
-"""A refusal leaves nothing, or only the certificate bytes custody kept before the record was refused."""
 
 _REFUSAL_MESSAGE_LOCALE_KEYS: Final[dict[str, str]] = {
     "identity_mismatch": "aggregation.prevision_social_contribution.errors.identity_mismatch",
@@ -65,59 +54,6 @@ _REFUSAL_MESSAGE_LOCALE_KEYS: Final[dict[str, str]] = {
 }
 
 
-def _run[ProjectionT: BaseModel](
-    ctx: typer.Context,
-    request: BaseModel,
-    *,
-    definition_id: str,
-    result_type: type[ProjectionT],
-    allow_refusal_detail: bool,
-) -> RegisteredOperationCompletion[ProjectionT]:
-    profile_id = getattr(request, "profile_id", None)
-    if not isinstance(profile_id, UUID):
-        raise InternalInvariantError("pension contribution request has no typed profile identity")
-    client: FrontendClient = require_profile_client(ctx, expected_profile_id=profile_id)
-    completed = run_registered_operation(
-        client,
-        request,
-        definition_id=definition_id,
-        subject_ref=profile_operation_subject(str(client.profile_id)),
-        result_type=result_type,
-        request_version=1,
-        result_version=1,
-        timeout=120,
-        allow_refusal_detail=allow_refusal_detail,
-    )
-    if getattr(completed.projection, "profile_id", None) != client.profile_id:
-        raise invalid_completion_error(completed)
-    return completed
-
-
-def _raise_refusal(
-    completed: RegisteredOperationCompletion[PrevisionSocialMutationProjection],
-    refusal: PrevisionSocialRefusalProjection,
-) -> Never:
-    message = _REFUSAL_MESSAGE_LOCALE_KEYS.get(refusal.reason)
-    if (
-        message is None
-        or completed.terminal_condition is not OperationTerminalCondition.REFUSED
-        or completed.effect not in _REFUSAL_EFFECTS
-        or completed.refusal_code != refusal.code
-    ):
-        raise invalid_completion_error(completed)
-    raise CliRefusedBoundaryError(
-        translated_message=message,
-        context={
-            "operation_id": str(completed.operation_id),
-            "terminal_condition": completed.terminal_condition.value,
-            "effect": completed.effect.value,
-            "refusal_code": refusal.code,
-            "reason": refusal.reason,
-            "ejercicio": refusal.ejercicio,
-        },
-    )
-
-
 def _row_payload(row: PrevisionSocialRowProjection) -> PrevisionSocialRowPayload:
     return PrevisionSocialRowPayload(
         ejercicio=row.ejercicio,
@@ -137,44 +73,15 @@ def _row_payload(row: PrevisionSocialRowProjection) -> PrevisionSocialRowPayload
     )
 
 
-def _mutation(
-    ctx: typer.Context,
-    request: PrevisionSocialRecordRequest | PrevisionSocialRemoveRequest,
-    *,
-    definition_id: str,
-    outcome: str,
-) -> tuple[RegisteredOperationCompletion[PrevisionSocialMutationProjection], PrevisionSocialMutationProjection]:
-    completed = _run(
-        ctx,
-        request,
-        definition_id=definition_id,
-        result_type=PrevisionSocialMutationProjection,
-        allow_refusal_detail=True,
-    )
-    projection = completed.projection
-    if projection.outcome == "refused":
-        if projection.refusal is None:
-            raise invalid_completion_error(completed)
-        _raise_refusal(completed, projection.refusal)
-    if (
-        projection.outcome != outcome
-        or projection.count is None
-        or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
-        or completed.effect is not OperationEffect.UPDATED
-        or completed.refusal_code is not None
-    ):
-        raise invalid_completion_error(completed)
-    return completed, projection
-
-
 def list_prevision_social(ctx: typer.Context, request: PrevisionSocialListRequest) -> PrevisionSocialListResult:
     """Read the stored contribution records of one ejercicio through the profile worker."""
-    completed = _run(
+    completed = submit_profile_operation(
         ctx,
         request,
         definition_id=PREVISION_SOCIAL_LIST_OPERATION_DEFINITION_ID,
         result_type=PrevisionSocialListProjection,
         allow_refusal_detail=False,
+        subject_words="pension contribution",
     )
     projection = completed.projection
     if (
@@ -194,11 +101,14 @@ def list_prevision_social(ctx: typer.Context, request: PrevisionSocialListReques
 
 def record_prevision_social(ctx: typer.Context, request: PrevisionSocialRecordRequest) -> PrevisionSocialRecordResult:
     """Record or correct one contribution certificate through the profile worker."""
-    completed, projection = _mutation(
+    completed, projection = submit_certificate_mutation(
         ctx,
         request,
         definition_id=PREVISION_SOCIAL_RECORD_OPERATION_DEFINITION_ID,
         outcome="recorded",
+        result_type=PrevisionSocialMutationProjection,
+        message_keys=_REFUSAL_MESSAGE_LOCALE_KEYS,
+        subject_words="pension contribution",
     )
     if projection.row is None or projection.count is None:
         raise invalid_completion_error(completed)
@@ -211,11 +121,14 @@ def record_prevision_social(ctx: typer.Context, request: PrevisionSocialRecordRe
 
 def remove_prevision_social(ctx: typer.Context, request: PrevisionSocialRemoveRequest) -> PrevisionSocialRemoveResult:
     """Remove one contribution record through the profile worker."""
-    completed, projection = _mutation(
+    completed, projection = submit_certificate_mutation(
         ctx,
         request,
         definition_id=PREVISION_SOCIAL_REMOVE_OPERATION_DEFINITION_ID,
         outcome="removed",
+        result_type=PrevisionSocialMutationProjection,
+        message_keys=_REFUSAL_MESSAGE_LOCALE_KEYS,
+        subject_words="pension contribution",
     )
     if projection.count is None or projection.row is not None:
         raise invalid_completion_error(completed)

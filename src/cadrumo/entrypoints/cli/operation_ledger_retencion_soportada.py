@@ -2,18 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Never
-from uuid import UUID
-
 import typer
-from pydantic import BaseModel
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
-from cadrumo_client.commands.profile_binding import require_profile_client
-from cadrumo_client.commands.registered_operation import run_registered_operation
-from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
-from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...application.retencion_soportada_certificado.contracts import (
     RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
@@ -28,20 +19,16 @@ from ...application.retencion_soportada_certificado.requests import (
 from ...application.retencion_soportada_certificado.results import (
     RetencionSoportadaListProjection,
     RetencionSoportadaMutationProjection,
-    RetencionSoportadaRefusalProjection,
     RetencionSoportadaRowProjection,
 )
-from ...core.errors.hierarchy import InternalInvariantError
-from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...core.operations import OperationEffect, OperationTerminalCondition
+from .operation_ledger_certificate_records import submit_certificate_mutation, submit_profile_operation
 from .retencion_soportada_results import (
     RetencionSoportadaListResult,
     RetencionSoportadaRecordResult,
     RetencionSoportadaRemoveResult,
     RetencionSoportadaRowPayload,
 )
-
-_REFUSAL_EFFECTS = frozenset({OperationEffect.NONE, OperationEffect.PARTIAL})
-"""A refusal leaves nothing, or only the certificate bytes custody kept before the record was refused."""
 
 _REFUSAL_MESSAGE_LOCALE_KEYS = {
     "own_tax_id": "aggregation.retencion_soportada.errors.own_tax_id",
@@ -58,59 +45,6 @@ _REFUSAL_MESSAGE_LOCALE_KEYS = {
     "validation": "aggregation.retencion_soportada.errors.validation",
     "trabajo_certificate_figure_missing": "aggregation.retencion_soportada.errors.trabajo_certificate_figure_missing",
 }
-
-
-def _run[ProjectionT: BaseModel](
-    ctx: typer.Context,
-    request: BaseModel,
-    *,
-    definition_id: str,
-    result_type: type[ProjectionT],
-    allow_refusal_detail: bool,
-) -> RegisteredOperationCompletion[ProjectionT]:
-    profile_id = getattr(request, "profile_id", None)
-    if not isinstance(profile_id, UUID):
-        raise InternalInvariantError("suffered-withholding request has no typed profile identity")
-    client: FrontendClient = require_profile_client(ctx, expected_profile_id=profile_id)
-    completed = run_registered_operation(
-        client,
-        request,
-        definition_id=definition_id,
-        subject_ref=profile_operation_subject(str(client.profile_id)),
-        result_type=result_type,
-        request_version=1,
-        result_version=1,
-        timeout=120,
-        allow_refusal_detail=allow_refusal_detail,
-    )
-    if getattr(completed.projection, "profile_id", None) != client.profile_id:
-        raise invalid_completion_error(completed)
-    return completed
-
-
-def _raise_refusal(
-    completed: RegisteredOperationCompletion[RetencionSoportadaMutationProjection],
-    refusal: RetencionSoportadaRefusalProjection,
-) -> Never:
-    message = _REFUSAL_MESSAGE_LOCALE_KEYS.get(refusal.reason)
-    if (
-        message is None
-        or completed.terminal_condition is not OperationTerminalCondition.REFUSED
-        or completed.effect not in _REFUSAL_EFFECTS
-        or completed.refusal_code != refusal.code
-    ):
-        raise invalid_completion_error(completed)
-    raise CliRefusedBoundaryError(
-        translated_message=message,
-        context={
-            "operation_id": str(completed.operation_id),
-            "terminal_condition": completed.terminal_condition.value,
-            "effect": completed.effect.value,
-            "refusal_code": refusal.code,
-            "reason": refusal.reason,
-            "ejercicio": refusal.ejercicio,
-        },
-    )
 
 
 def _row_payload(row: RetencionSoportadaRowProjection) -> RetencionSoportadaRowPayload:
@@ -133,46 +67,17 @@ def _row_payload(row: RetencionSoportadaRowProjection) -> RetencionSoportadaRowP
     )
 
 
-def _mutation(
-    ctx: typer.Context,
-    request: RetencionSoportadaRecordRequest | RetencionSoportadaRemoveRequest,
-    *,
-    definition_id: str,
-    outcome: str,
-) -> tuple[RegisteredOperationCompletion[RetencionSoportadaMutationProjection], RetencionSoportadaMutationProjection]:
-    completed = _run(
-        ctx,
-        request,
-        definition_id=definition_id,
-        result_type=RetencionSoportadaMutationProjection,
-        allow_refusal_detail=True,
-    )
-    projection = completed.projection
-    if projection.outcome == "refused":
-        if projection.refusal is None:
-            raise invalid_completion_error(completed)
-        _raise_refusal(completed, projection.refusal)
-    if (
-        projection.outcome != outcome
-        or projection.count is None
-        or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
-        or completed.effect is not OperationEffect.UPDATED
-        or completed.refusal_code is not None
-    ):
-        raise invalid_completion_error(completed)
-    return completed, projection
-
-
 def list_retencion_soportada(
     ctx: typer.Context, request: RetencionSoportadaListRequest
 ) -> RetencionSoportadaListResult:
     """Read the stored payer records of one ejercicio through the profile worker."""
-    completed = _run(
+    completed = submit_profile_operation(
         ctx,
         request,
         definition_id=RETENCION_SOPORTADA_LIST_OPERATION_DEFINITION_ID,
         result_type=RetencionSoportadaListProjection,
         allow_refusal_detail=False,
+        subject_words="suffered-withholding",
     )
     projection = completed.projection
     if (
@@ -194,11 +99,14 @@ def record_retencion_soportada(
     ctx: typer.Context, request: RetencionSoportadaRecordRequest
 ) -> RetencionSoportadaRecordResult:
     """Record or replace one payer certificate through the profile worker."""
-    completed, projection = _mutation(
+    completed, projection = submit_certificate_mutation(
         ctx,
         request,
         definition_id=RETENCION_SOPORTADA_RECORD_OPERATION_DEFINITION_ID,
         outcome="recorded",
+        result_type=RetencionSoportadaMutationProjection,
+        message_keys=_REFUSAL_MESSAGE_LOCALE_KEYS,
+        subject_words="suffered-withholding",
     )
     if projection.row is None or projection.count is None:
         raise invalid_completion_error(completed)
@@ -213,11 +121,14 @@ def remove_retencion_soportada(
     ctx: typer.Context, request: RetencionSoportadaRemoveRequest
 ) -> RetencionSoportadaRemoveResult:
     """Remove one payer record through the profile worker."""
-    completed, projection = _mutation(
+    completed, projection = submit_certificate_mutation(
         ctx,
         request,
         definition_id=RETENCION_SOPORTADA_REMOVE_OPERATION_DEFINITION_ID,
         outcome="removed",
+        result_type=RetencionSoportadaMutationProjection,
+        message_keys=_REFUSAL_MESSAGE_LOCALE_KEYS,
+        subject_words="suffered-withholding",
     )
     if projection.count is None or projection.row is not None:
         raise invalid_completion_error(completed)
