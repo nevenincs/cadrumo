@@ -30,8 +30,9 @@ from cadrumo.domain.calculations.registry.tests.published_authority import Publi
 
 from ....core.errors.hierarchy import ProfileAnswerTypeError
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo, load_descendant_info
+from ..descendant import DescendantInfo
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -145,7 +146,9 @@ def test_unset_and_an_explicit_no_are_distinguishable_end_to_end(operation: Pinn
         dict(descendant_facts_from_list((unset, declined), authority=operation)), authority=operation
     )
 
-    assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=operation) for d in (unset, declined))
+    assert reloaded == tuple(
+        load_governed_model(DescendantInfo, d.model_dump(), authority=operation) for d in (unset, declined)
+    )
     assert reloaded[0].dependencia_economica is None
     assert reloaded[1].dependencia_economica is False
 
@@ -307,7 +310,7 @@ def test_the_profile_anualidades_figure_survives_a_strict_roundtrip(operation: P
     assert reloaded == original.model_copy(
         update={
             "descendientes": tuple(
-                load_descendant_info(d.model_dump(), authority=operation) for d in original.descendientes
+                load_governed_model(DescendantInfo, d.model_dump(), authority=operation) for d in original.descendientes
             )
         }
     )

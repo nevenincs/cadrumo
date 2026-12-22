@@ -8,28 +8,23 @@ change ledger validation, and accented / foral-alias parsing in
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, cast
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from ....core.errors.hierarchy import InternalInvariantError, ProfileAnswerTypeError
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 from ...calculations.registry.errors import RegistryValidationError
-from ...calculations.registry.governed_fact_boundary import validate_governed_model
+from ...calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    validate_governed_model,
+)
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
-from ..ccaa import CCAA, ccaa_from_iso_code, ccaa_from_label, ccaa_member, validate_ccaa
+from ..ccaa import CCAA, require_ccaa
 from ..errors import ForalRegimeError
-from ..tax_residence import (
-    ResidenceChange,
-    TaxResidenceProfile,
-    create_residence_change,
-    create_tax_residence_profile,
-    load_tax_residence_profile_json,
-    parse_tax_region,
-    validate_tax_residence_profile,
-)
+from ..tax_residence import ResidenceChange, TaxResidenceProfile, parse_tax_region
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -38,10 +33,20 @@ EXERCISE = filing_year_envelope().horizon
 
 def test_tax_residence_profile_is_strict_frozen(operation: PinnedAuthorityOperation) -> None:
     with outside_governed_fact_validation():
-        madrid = ccaa_member("MADRID", authority=operation)
-        cataluna = ccaa_member("CATALUNA", authority=operation)
-        residence = create_tax_residence_profile(authority=operation, ccaa=madrid)
-        assert validate_tax_residence_profile(residence, authority=operation) is residence
+        madrid = CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("MADRID"))
+        )
+        cataluna = CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CATALUNA"))
+        )
+        residence = load_governed_model(
+            TaxResidenceProfile,
+            {
+                "ccaa": madrid,
+            },
+            authority=operation,
+        )
+        assert validate_governed_model(residence, authority=operation) is residence
         with pytest.raises(ValidationError, match=r"frozen"):
             residence.__setattr__("ccaa", cataluna)
         with pytest.raises(ValidationError, match=r"Extra inputs are not permitted"):
@@ -50,13 +55,18 @@ def test_tax_residence_profile_is_strict_frozen(operation: PinnedAuthorityOperat
 
 def test_tax_residence_profile_round_trips_json_schema_version(operation: PinnedAuthorityOperation) -> None:
     with outside_governed_fact_validation():
-        cataluna = ccaa_member("CATALUNA", authority=operation)
-        residence = create_tax_residence_profile(
-            authority=operation,
-            ccaa=cataluna,
-            tax_residence_since=date(EXERCISE + 1, 1, 1),
+        cataluna = CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CATALUNA"))
         )
-        reparsed = load_tax_residence_profile_json(residence.model_dump_json(), authority=operation)
+        residence = load_governed_model(
+            TaxResidenceProfile,
+            {
+                "ccaa": cataluna,
+                "tax_residence_since": date(EXERCISE + 1, 1, 1),
+            },
+            authority=operation,
+        )
+        reparsed = load_governed_model_json(TaxResidenceProfile, residence.model_dump_json(), authority=operation)
     assert reparsed == residence
     assert reparsed.schema_version == "1"
 
@@ -68,13 +78,18 @@ def test_tax_residence_profile_rejects_unknown_schema_version() -> None:
 
 def test_residence_change_validates_closed_ccaa(operation: PinnedAuthorityOperation) -> None:
     with outside_governed_fact_validation():
-        andalucia = ccaa_member("ANDALUCIA", authority=operation)
-        change = create_residence_change(
+        andalucia = CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("ANDALUCIA"))
+        )
+        change = load_governed_model(
+            ResidenceChange,
+            {
+                "from_ccaa": None,
+                "to_ccaa": "Andalucía",
+                "effective_from": date(EXERCISE + 1, 1, 1),
+                "reason": "move",
+            },
             authority=operation,
-            from_ccaa=None,
-            to_ccaa="Andalucía",
-            effective_from=date(EXERCISE + 1, 1, 1),
-            reason="move",
         )
         assert change.to_ccaa == andalucia
         assert validate_governed_model(change, authority=operation) is change
@@ -88,97 +103,27 @@ def test_ccaa_validates_structurally_without_scope_and_governs_with_authority(
     with outside_governed_fact_validation():
         token = adapter.validate_python("madrid")
         assert str(token) == "madrid"
-        assert validate_ccaa(token, authority=operation) is token
+        assert require_ccaa(token, authority=operation) is token
         assert validate_governed_model(token, authority=operation) is token
         with pytest.raises(ValidationError):
             adapter.validate_python("   ")
         with pytest.raises(RegistryValidationError):
-            validate_ccaa("atlantis", authority=operation)
-        with pytest.raises(InternalInvariantError, match="explicit GovernedFactSource"):
-            validate_ccaa(token, authority=cast(Any, None))
+            require_ccaa("atlantis", authority=operation)
 
 
 def test_parse_tax_region_accepts_accented_display_names(operation: PinnedAuthorityOperation) -> None:
     with outside_governed_fact_validation():
-        assert parse_tax_region("Aragón", authority=operation) == ccaa_member("ARAGON", authority=operation)
-        assert parse_tax_region("Cataluña", authority=operation) == ccaa_member("CATALUNA", authority=operation)
-        assert parse_tax_region("Castilla y León", authority=operation) == ccaa_member(
-            "CASTILLA_Y_LEON", authority=operation
+        assert parse_tax_region("Aragón", authority=operation) == CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("ARAGON"))
+        )
+        assert parse_tax_region("Cataluña", authority=operation) == CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CATALUNA"))
+        )
+        assert parse_tax_region("Castilla y León", authority=operation) == CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CASTILLA_Y_LEON"))
         )
 
 
 def test_parse_tax_region_refuses_accented_foral_alias(operation: PinnedAuthorityOperation) -> None:
     with outside_governed_fact_validation(), pytest.raises(ForalRegimeError, match=r"País Vasco"):
         parse_tax_region("País Vasco", authority=operation)
-
-
-def test_ccaa_from_iso_code_maps_all_common_regime_codes(operation: PinnedAuthorityOperation) -> None:
-    """CCAA ISO resolution maps every 3-letter code using explicit authority."""
-    with outside_governed_fact_validation():
-        mapping = {
-            "AND": ccaa_member("ANDALUCIA", authority=operation),
-            "ARA": ccaa_member("ARAGON", authority=operation),
-            "AST": ccaa_member("ASTURIAS", authority=operation),
-            "BAL": ccaa_member("BALEARES", authority=operation),
-            "CAN": ccaa_member("CANARIAS", authority=operation),
-            "CAB": ccaa_member("CANTABRIA", authority=operation),
-            "CLM": ccaa_member("CASTILLA_LA_MANCHA", authority=operation),
-            "CYL": ccaa_member("CASTILLA_Y_LEON", authority=operation),
-            "CAT": ccaa_member("CATALUNA", authority=operation),
-            "VAL": ccaa_member("COMUNIDAD_VALENCIANA", authority=operation),
-            "EXT": ccaa_member("EXTREMADURA", authority=operation),
-            "GAL": ccaa_member("GALICIA", authority=operation),
-            "LAR": ccaa_member("LA_RIOJA", authority=operation),
-            "MAD": ccaa_member("MADRID", authority=operation),
-            "MUR": ccaa_member("MURCIA", authority=operation),
-        }
-        for code, expected in mapping.items():
-            assert ccaa_from_iso_code(code, authority=operation) == expected
-
-
-def test_ccaa_from_iso_code_is_case_insensitive(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation():
-        expected = ccaa_member("ANDALUCIA", authority=operation)
-        assert ccaa_from_iso_code("and", authority=operation) == expected
-        assert ccaa_from_iso_code("And", authority=operation) == expected
-
-
-def test_ccaa_from_iso_code_raises_key_error_for_unknown_code(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation(), pytest.raises(KeyError, match="XXX"):
-        ccaa_from_iso_code("XXX", authority=operation)
-
-
-def test_ccaa_from_label_accepts_canonical_value(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation():
-        assert ccaa_from_label("andalucia", authority=operation) == ccaa_member("ANDALUCIA", authority=operation)
-        assert ccaa_from_label("madrid", authority=operation) == ccaa_member("MADRID", authority=operation)
-        assert ccaa_from_label("castilla_la_mancha", authority=operation) == ccaa_member(
-            "CASTILLA_LA_MANCHA", authority=operation
-        )
-
-
-def test_ccaa_from_label_accepts_iso_code(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation():
-        expected = ccaa_member("ANDALUCIA", authority=operation)
-        assert ccaa_from_label("AND", authority=operation) == expected
-        assert ccaa_from_label("and", authority=operation) == expected
-
-
-def test_ccaa_from_label_normalises_hyphens(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation():
-        assert ccaa_from_label("castilla-la-mancha", authority=operation) == ccaa_member(
-            "CASTILLA_LA_MANCHA", authority=operation
-        )
-        assert ccaa_from_label("comunidad-valenciana", authority=operation) == ccaa_member(
-            "COMUNIDAD_VALENCIANA", authority=operation
-        )
-
-
-def test_ccaa_from_label_refuses_an_undeclared_label(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation(), pytest.raises(ProfileAnswerTypeError, match="is not declared"):
-        ccaa_from_label("atlantis", authority=operation)
-
-
-def test_ccaa_from_label_refuses_an_excluded_foral_territory(operation: PinnedAuthorityOperation) -> None:
-    with outside_governed_fact_validation(), pytest.raises(ProfileAnswerTypeError, match="excluded foral territory"):
-        ccaa_from_label("pais_vasco", authority=operation)

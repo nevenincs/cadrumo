@@ -37,9 +37,7 @@ from ...core.registry_token import RegistryToken, StrictRegistryToken
 from ...core.validity_window import ValidityWindow
 from ..calculations.registry.governed_fact_boundary import (
     load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from .errors import IvaValidationError
@@ -589,34 +587,9 @@ class IvaRateRecord(_IvaStrictFrozen):
         return self
 
 
-def validate_iva_rate_record(record: IvaRateRecord, *, authority: GovernedFactSource) -> IvaRateRecord:
-    """Validate an existing :class:`IvaRateRecord` against ``authority``."""
-    return validate_governed_model(record, authority=authority)
-
-
 def create_iva_rate_record(*, authority: GovernedFactSource, **fields: object) -> IvaRateRecord:
     """Construct and govern-validate an :class:`IvaRateRecord`."""
     return load_governed_model(IvaRateRecord, fields, authority=authority)
-
-
-def load_iva_rate_record(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaRateRecord:
-    """Decode and govern-validate an :class:`IvaRateRecord` from raw data."""
-    return load_governed_model(IvaRateRecord, data, authority=authority, strict=strict)
-
-
-def load_iva_rate_record_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaRateRecord:
-    """Decode and govern-validate an :class:`IvaRateRecord` from JSON."""
-    return load_governed_model_json(IvaRateRecord, payload, authority=authority, strict=strict)
 
 
 class IvaCitation(_IvaStrictFrozen):

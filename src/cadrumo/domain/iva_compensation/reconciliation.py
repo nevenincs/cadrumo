@@ -32,8 +32,6 @@ from ...core.time.clock import MADRID_TZ, now
 from ...core.time.utc import UtcInstant
 from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
     validate_governed_model,
 )
@@ -246,35 +244,6 @@ def validate_iva_compensation_reconciliation_decision(
 ) -> IvaCompensationReconciliationDecision:
     """Validate an :class:`IvaCompensationReconciliationDecision` against ``authority``."""
     return validate_governed_model(decision, authority=authority)
-
-
-def create_iva_compensation_reconciliation_decision(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> IvaCompensationReconciliationDecision:
-    """Construct and govern-validate an :class:`IvaCompensationReconciliationDecision`."""
-    return load_governed_model(IvaCompensationReconciliationDecision, fields, authority=authority)
-
-
-def load_iva_compensation_reconciliation_decision(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationReconciliationDecision:
-    """Decode and govern-validate an :class:`IvaCompensationReconciliationDecision` from raw data."""
-    return load_governed_model(IvaCompensationReconciliationDecision, data, authority=authority, strict=strict)
-
-
-def load_iva_compensation_reconciliation_decision_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationReconciliationDecision:
-    """Decode and govern-validate an :class:`IvaCompensationReconciliationDecision` from JSON."""
-    return load_governed_model_json(IvaCompensationReconciliationDecision, payload, authority=authority, strict=strict)
 
 
 def _validate_empty_authority_source_periods(source: IvaCompensationAuthoritySource) -> None:
@@ -1087,10 +1056,7 @@ __all__ = [
     "IvaCompensationReconciliationDecision",
     "IvaCompensationWalletObservationProtocol",
     "LocalIvaCompensationRecurrenceProtocol",
-    "create_iva_compensation_reconciliation_decision",
     "is_wallet_stale",
-    "load_iva_compensation_reconciliation_decision",
-    "load_iva_compensation_reconciliation_decision_json",
     "local_recurrence_authority_source",
     "reconcile_iva_compensation_wallet",
     "validate_iva_compensation_reconciliation_decision",

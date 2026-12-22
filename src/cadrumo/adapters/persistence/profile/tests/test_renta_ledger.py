@@ -44,6 +44,7 @@ from cadrumo.application.invoices.catalogue_reads_ports import InvoiceCatalogueR
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.i18n.translatable import Translatable as tr
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 from cadrumo.domain.categories.profile import CategoryProfile
 from cadrumo.domain.categories.proportionality import (
     CategoryCitation,
@@ -53,7 +54,7 @@ from cadrumo.domain.categories.proportionality import (
     parse_http_url,
 )
 from cadrumo.domain.categories.spending_category import SpendingCategory
-from cadrumo.domain.contribuyente.ccaa import ccaa_member
+from cadrumo.domain.contribuyente.ccaa import CCAA
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -848,7 +849,13 @@ def test_repository_wrapper_threads_profile_residence_into_region_override_selec
         TransactionCatalogue.from_transactions((row,), authority=authority_operation), operation=authority_operation
     )
     overrides = {
-        ccaa_member("CANARIAS", authority=authority_operation): {
+        CCAA.from_registry(
+            str(
+                resolve_ccaa_catalogue(effective_date=None, authority=authority_operation).require_member_name(
+                    "CANARIAS"
+                )
+            )
+        ): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios")
             )

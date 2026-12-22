@@ -29,8 +29,9 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo, create_descendant_info, load_descendant_info
+from ..descendant import DescendantInfo, create_descendant_info
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -212,7 +213,8 @@ class TestDescendantInfoValidation:
     def test_discapacidad_grado_rejects_invalid_value(self, operation: PinnedAuthorityOperation) -> None:
         # NEGATIVE TEST: deliberately invalid grado.
         with outside_governed_fact_validation(), pytest.raises(ValueError, match="governed catalogue accepts"):
-            load_descendant_info(
+            load_governed_model(
+                DescendantInfo,
                 {"birth_date": date(FILING_YEAR - 14, 1, 1), "discapacidad_grado": 50},
                 authority=operation,
             )
@@ -391,7 +393,9 @@ class TestDescendantFactsRoundtrip:
         facts = descendant_facts_from_list(original, authority=governed_fact_scope)
         fact_dict = dict(facts)
         reloaded = descendant_list_from_facts(fact_dict, authority=governed_fact_scope)
-        assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in original)
+        assert reloaded == tuple(
+            load_governed_model(DescendantInfo, d.model_dump(), authority=governed_fact_scope) for d in original
+        )
 
     def test_anti_tautology_missing_birth_date_drops_entry(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Anti-tautology: removing birth_date from facts → entry is silently dropped on reload.

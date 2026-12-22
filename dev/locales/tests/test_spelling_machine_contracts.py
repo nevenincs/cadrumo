@@ -10,7 +10,8 @@ from cadrumo.application.ledger.models import BULK_CLASSIFY_ALLOWED_COLUMNS
 from cadrumo.application.modelo.local_observation_spreadsheet import parse_casilla_value_spreadsheet
 from cadrumo.core.click_context import argv_requests_json
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.contribuyente.ccaa import ccaa_from_label, ccaa_member
+from cadrumo.domain.calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
+from cadrumo.domain.contribuyente.ccaa import CCAA
 from cadrumo.domain.iva.prorrata import InputClassification
 from cadrumo.domain.modelos.calculation_revision_amendment import M303RectificativaMotive
 from cadrumo.entrypoints.cli.command_operation_table import COMMAND_OPERATION_ROWS
@@ -55,10 +56,16 @@ def test_residence_examples_are_accepted_profile_values(operation: PinnedAuthori
         isinstance(parameter, OptionSpec) and "--tax-residence-ccaa" in parameter.declarations
         for parameter in create.spec.parameters
     )
-    assert ccaa_from_label("madrid", authority=operation) == ccaa_member("MADRID", authority=operation)
-    assert ccaa_from_label("cataluna", authority=operation) == ccaa_member("CATALUNA", authority=operation)
-    assert ccaa_from_label("comunidad-valenciana", authority=operation) == ccaa_member(
-        "COMUNIDAD_VALENCIANA", authority=operation
+    assert CCAA.from_label("madrid", authority=operation) == CCAA.from_registry(
+        str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("MADRID"))
+    )
+    assert CCAA.from_label("cataluna", authority=operation) == CCAA.from_registry(
+        str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CATALUNA"))
+    )
+    assert CCAA.from_label("comunidad-valenciana", authority=operation) == CCAA.from_registry(
+        str(
+            resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("COMUNIDAD_VALENCIANA")
+        )
     )
 
 

@@ -40,7 +40,6 @@ from ..calculations.registry.form_codes import (
 )
 from ..calculations.registry.governed_fact_boundary import (
     authority_context,
-    load_governed_model,
     require_explicit_authority,
     validate_governed_model,
 )
@@ -361,71 +360,6 @@ class ForeignAssetRegister(BaseModel):
         raise ForeignAssetRegisterError(f"asset {asset_ref!r} is not registered")
 
 
-def create_foreign_asset_register_entry(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> ForeignAssetRegisterEntry:
-    """Construct a :class:`ForeignAssetRegisterEntry` and validate its governed facts."""
-    return load_governed_model(ForeignAssetRegisterEntry, fields, authority=authority)
-
-
-def load_foreign_asset_register_entry(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ForeignAssetRegisterEntry:
-    """Load a :class:`ForeignAssetRegisterEntry` and validate its governed facts."""
-    return load_governed_model(ForeignAssetRegisterEntry, data, authority=authority, strict=strict)
-
-
-def validate_foreign_asset_register_entry(
-    entry: ForeignAssetRegisterEntry,
-    *,
-    authority: GovernedFactSource,
-) -> ForeignAssetRegisterEntry:
-    """Validate an existing :class:`ForeignAssetRegisterEntry` against ``authority``."""
-    return validate_governed_model(entry, authority=authority)
-
-
-def create_foreign_asset_declaration_entry(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> ForeignAssetDeclarationEntry:
-    """Construct a :class:`ForeignAssetDeclarationEntry` and validate its governed facts."""
-    return load_governed_model(ForeignAssetDeclarationEntry, fields, authority=authority)
-
-
-def load_foreign_asset_declaration_entry(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ForeignAssetDeclarationEntry:
-    """Load a :class:`ForeignAssetDeclarationEntry` and validate its governed facts."""
-    return load_governed_model(ForeignAssetDeclarationEntry, data, authority=authority, strict=strict)
-
-
-def validate_foreign_asset_declaration_entry(
-    entry: ForeignAssetDeclarationEntry,
-    *,
-    authority: GovernedFactSource,
-) -> ForeignAssetDeclarationEntry:
-    """Validate an existing :class:`ForeignAssetDeclarationEntry` against ``authority``."""
-    return validate_governed_model(entry, authority=authority)
-
-
-def create_foreign_asset_register(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> ForeignAssetRegister:
-    """Construct a :class:`ForeignAssetRegister` and validate its governed facts."""
-    return load_governed_model(ForeignAssetRegister, fields, authority=authority)
-
-
 def load_foreign_asset_register(
     data: object,
     *,
@@ -450,15 +384,6 @@ def load_foreign_asset_register_json(
     return validate_governed_model(register, authority=selected)
 
 
-def validate_foreign_asset_register(
-    register: ForeignAssetRegister,
-    *,
-    authority: GovernedFactSource,
-) -> ForeignAssetRegister:
-    """Validate an existing :class:`ForeignAssetRegister` against ``authority``."""
-    return validate_governed_model(register, authority=authority)
-
-
 __all__ = [
     "FOREIGN_ASSET_REGISTER_SCHEMA_VERSION",
     "ForeignAssetDeclarationEntry",
@@ -470,14 +395,6 @@ __all__ = [
     "M720AssetRef",
     "M720DeclarantCondition",
     "M720IdentifierScheme",
-    "create_foreign_asset_declaration_entry",
-    "create_foreign_asset_register",
-    "create_foreign_asset_register_entry",
-    "load_foreign_asset_declaration_entry",
     "load_foreign_asset_register",
-    "load_foreign_asset_register_entry",
     "load_foreign_asset_register_json",
-    "validate_foreign_asset_declaration_entry",
-    "validate_foreign_asset_register",
-    "validate_foreign_asset_register_entry",
 ]

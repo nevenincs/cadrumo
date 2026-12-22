@@ -39,6 +39,7 @@ from ....core.prorrata_register import (
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.schema_references import RegistrySnapshotRef
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
@@ -51,9 +52,6 @@ from ..register import (
     ProrrataRegisterEntry,
     ProrrataRegisterValidationError,
     SectorDefinition,
-    create_prorrata_register,
-    create_prorrata_register_entry,
-    load_prorrata_especial_transition_evidence,
     resolve_provisional_percentage,
 )
 
@@ -126,14 +124,17 @@ def test_carried_entry_rejects_explicitly_empty_registry_snapshot_refs(
 ) -> None:
     """A required field cannot be used as an empty compatibility stamp."""
     with pytest.raises(ProrrataRegisterValidationError, match="require source_registry_snapshot_refs"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON - 2,
-            regime=ProrrataRegisterRegime.from_registry("general"),
-            especial_transition=None,
-            provisional_percentage=Decimal("80"),
-            provisional_provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
-            source_observation_ref=f"303:{_HORIZON - 3}:4T",
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON - 2,
+                "regime": ProrrataRegisterRegime.from_registry("general"),
+                "especial_transition": None,
+                "provisional_percentage": Decimal("80"),
+                "provisional_provenance": ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+                "source_observation_ref": f"303:{_HORIZON - 3}:4T",
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
 
@@ -250,13 +251,16 @@ def test_entry_provenance_requires_percentage() -> None:
 def test_entry_authorised_requires_reference(operation: GovernedFactSource) -> None:
     """An aeat_autorizada provenance without an authorisation reference is rejected."""
     with pytest.raises(ProrrataRegisterValidationError, match="requires an authorisation_reference"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON - 2,
-            regime=ProrrataRegisterRegime.from_registry("general"),
-            especial_transition=None,
-            provisional_percentage=Decimal("60"),
-            provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON - 2,
+                "regime": ProrrataRegisterRegime.from_registry("general"),
+                "especial_transition": None,
+                "provisional_percentage": Decimal("60"),
+                "provisional_provenance": ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
 
@@ -264,14 +268,17 @@ def test_entry_authorised_requires_reference(operation: GovernedFactSource) -> N
 def test_entry_carried_forbids_authorisation_reference(operation: GovernedFactSource) -> None:
     """A carried provenance may not carry an authorisation reference."""
     with pytest.raises(ProrrataRegisterValidationError, match="permitted only for an AEAT-authorised"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON - 2,
-            regime=ProrrataRegisterRegime.from_registry("general"),
-            especial_transition=None,
-            provisional_percentage=Decimal("80"),
-            provisional_provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
-            authorisation_reference="should-not-be-here",
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON - 2,
+                "regime": ProrrataRegisterRegime.from_registry("general"),
+                "especial_transition": None,
+                "provisional_percentage": Decimal("80"),
+                "provisional_provenance": ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+                "authorisation_reference": "should-not-be-here",
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
 
@@ -292,15 +299,18 @@ def test_entry_partial_settlement_rejected() -> None:
 def test_entry_source_observation_only_for_carried(operation: GovernedFactSource) -> None:
     """A source observation reference is permitted only for a carried entry."""
     with pytest.raises(ProrrataRegisterValidationError, match="carried_prior_definitiva"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON - 2,
-            regime=ProrrataRegisterRegime.from_registry("general"),
-            especial_transition=None,
-            provisional_percentage=Decimal("60"),
-            provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
-            authorisation_reference="AEAT-AUTH-2024-0007",
-            source_observation_ref=f"303:{_HORIZON - 3}:4T",
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON - 2,
+                "regime": ProrrataRegisterRegime.from_registry("general"),
+                "especial_transition": None,
+                "provisional_percentage": Decimal("60"),
+                "provisional_provenance": ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
+                "authorisation_reference": "AEAT-AUTH-2024-0007",
+                "source_observation_ref": f"303:{_HORIZON - 3}:4T",
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
 
@@ -399,7 +409,8 @@ def test_transition_evidence_is_closed_bounded_and_entry_transition_is_required(
             {"kind": ProrrataEspecialTransitionKind.from_registry("opcion"), "evidence_reference": "   "},
         )
     with pytest.raises((pydantic.ValidationError, RegistryValidationError)):
-        load_prorrata_especial_transition_evidence(
+        load_governed_model(
+            ProrrataEspecialTransitionEvidence,
             {"kind": "option", "evidence_reference": "operator-ref"},
             authority=operation,
         )
@@ -441,47 +452,72 @@ def test_transition_state_and_prior_year_continuity_are_structural(
         evidence_reference="operator-revocation-2026",
     )
     with pytest.raises(ProrrataRegisterValidationError, match="option requires current especial"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON,
-            regime=ProrrataRegisterRegime.from_registry("general"),
-            especial_transition=option,
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON,
+                "regime": ProrrataRegisterRegime.from_registry("general"),
+                "especial_transition": option,
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
     with pytest.raises(ProrrataRegisterValidationError, match="revocation requires current general"):
-        create_prorrata_register_entry(
-            ejercicio=_HORIZON,
-            regime=ProrrataRegisterRegime.from_registry("especial"),
-            especial_transition=revocation,
-            source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegisterEntry,
+            {
+                "ejercicio": _HORIZON,
+                "regime": ProrrataRegisterRegime.from_registry("especial"),
+                "especial_transition": revocation,
+                "source_registry_snapshot_refs": (),
+            },
             authority=operation,
         )
-    continuing = create_prorrata_register_entry(
-        ejercicio=_HORIZON - 1,
-        regime=ProrrataRegisterRegime.from_registry("especial"),
-        especial_transition=None,
-        source_registry_snapshot_refs=(),
+    continuing = load_governed_model(
+        ProrrataRegisterEntry,
+        {
+            "ejercicio": _HORIZON - 1,
+            "regime": ProrrataRegisterRegime.from_registry("especial"),
+            "especial_transition": None,
+            "source_registry_snapshot_refs": (),
+        },
         authority=operation,
     )
-    option_entry = create_prorrata_register_entry(
-        ejercicio=_HORIZON,
-        regime=ProrrataRegisterRegime.from_registry("especial"),
-        especial_transition=option,
-        source_registry_snapshot_refs=(),
+    option_entry = load_governed_model(
+        ProrrataRegisterEntry,
+        {
+            "ejercicio": _HORIZON,
+            "regime": ProrrataRegisterRegime.from_registry("especial"),
+            "especial_transition": option,
+            "source_registry_snapshot_refs": (),
+        },
         authority=operation,
     )
     with pytest.raises(ProrrataRegisterValidationError, match="cannot repeat an immediately prior especial"):
-        create_prorrata_register(entries=(continuing, option_entry), authority=operation)
-    revocation_entry = create_prorrata_register_entry(
-        ejercicio=_HORIZON,
-        regime=ProrrataRegisterRegime.from_registry("general"),
-        especial_transition=revocation,
-        source_registry_snapshot_refs=(),
+        load_governed_model(
+            ProrrataRegister,
+            {
+                "entries": (continuing, option_entry),
+            },
+            authority=operation,
+        )
+    revocation_entry = load_governed_model(
+        ProrrataRegisterEntry,
+        {
+            "ejercicio": _HORIZON,
+            "regime": ProrrataRegisterRegime.from_registry("general"),
+            "especial_transition": revocation,
+            "source_registry_snapshot_refs": (),
+        },
         authority=operation,
     )
-    assert create_prorrata_register(entries=(continuing, revocation_entry), authority=operation).entries[-1] is (
-        revocation_entry
-    )
+    assert load_governed_model(
+        ProrrataRegister,
+        {
+            "entries": (continuing, revocation_entry),
+        },
+        authority=operation,
+    ).entries[-1] is (revocation_entry)
 
 
 def test_option_b_entry_constructs_without_ambient_scope_and_validates_with_authority(

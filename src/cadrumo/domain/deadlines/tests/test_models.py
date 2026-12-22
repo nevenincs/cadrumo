@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from ....core.period import Period
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
-from ...calculations.registry.governed_fact_boundary import load_governed_model_json
+from ...calculations.registry.governed_fact_boundary import load_governed_model, load_governed_model_json
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..errors import ProfileError
 from ..festivos import DeadlineHolidayCoverage
@@ -32,7 +32,6 @@ from ..models import (
     ObligationStatus,
     Schedule,
     TaxpayerProfile,
-    load_taxpayer_profile,
 )
 from ..profiles import taxpayer_profile_from_mapping
 
@@ -98,7 +97,8 @@ class TestTaxpayerProfile:
 
     def test_iva_regime_must_be_known(self, operation: PinnedAuthorityOperation) -> None:
         with pytest.raises(RegistryValidationError, match=r"IVA regime 'WHATEVER' is not declared"):
-            load_taxpayer_profile(
+            load_governed_model(
+                TaxpayerProfile,
                 {
                     "tax_id": "12345678Z",
                     "iva_regime": "WHATEVER",

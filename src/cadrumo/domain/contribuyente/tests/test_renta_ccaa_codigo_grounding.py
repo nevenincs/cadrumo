@@ -21,7 +21,8 @@ from test_support.authority_operation import pinned_operation_for_tests
 from ....core.directory_scan import scan_directory
 from ....core.resources.bundled_data import bundled_path
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ..ccaa import CCAA, ccaa_choices, ccaa_member
+from ...calculations.registry.ccaa_catalogue import ccaa_choices, resolve_ccaa_catalogue
+from ..ccaa import CCAA
 from ..renta_codes import modelo100_ccaa_codigo, renta_modelo100_ccaa_codigos
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -170,8 +171,12 @@ def test_the_grounding_detects_a_swapped_codigo(governed_fact_scope: PinnedAutho
     the wrong comunidad.
     """
     documented = _authoritative_table()
-    madrid = ccaa_member("MADRID", authority=governed_fact_scope)
-    murcia = ccaa_member("MURCIA", authority=governed_fact_scope)
+    madrid = CCAA.from_registry(
+        str(resolve_ccaa_catalogue(effective_date=None, authority=governed_fact_scope).require_member_name("MADRID"))
+    )
+    murcia = CCAA.from_registry(
+        str(resolve_ccaa_catalogue(effective_date=None, authority=governed_fact_scope).require_member_name("MURCIA"))
+    )
     swapped = dict(renta_modelo100_ccaa_codigos(authority=governed_fact_scope))
     swapped[madrid], swapped[murcia] = (
         renta_modelo100_ccaa_codigos(authority=governed_fact_scope)[murcia],

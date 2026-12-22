@@ -5,7 +5,8 @@ from decimal import Decimal
 import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ..models import IrpfEstimationRegime, IVARegime, TaxpayerProfile, load_taxpayer_profile_json
+from ...calculations.registry.governed_fact_boundary import load_governed_model_json
+from ..models import IrpfEstimationRegime, IVARegime, TaxpayerProfile
 from ..profiles import taxpayer_profile_from_mapping
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -54,7 +55,7 @@ def test_taxpayer_profile_round_trips_objective_estimation_exclusion_volumes(
         objective_estimation_prior_year_purchases_eur=Decimal("250000.01"),
     )
 
-    restored = load_taxpayer_profile_json(original.model_dump_json(), authority=operation)
+    restored = load_governed_model_json(TaxpayerProfile, original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.objective_estimation_prior_year_gross_income_eur == Decimal("250000.01")

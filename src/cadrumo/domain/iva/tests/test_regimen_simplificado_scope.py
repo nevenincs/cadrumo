@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from ....core.filing_projection_ref import M303RegimenSimplificadoFact
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.m303_schema_vocabulary import m303_regime_composition_simplified_scope
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -24,7 +25,6 @@ from ..regimen_simplificado_rows import (
     M303RegimenSimplificadoScope,
     M303RegimenSimplificadoScopeDecision,
     RegimenSimplificadoFilingRows,
-    create_regimen_simplificado_filing_rows,
     validate_regimen_simplificado_filing_rows,
 )
 
@@ -93,33 +93,36 @@ def test_regimen_simplificado_rows_governed_boundaries_run_outside_ambient_scope
     evidence = FilingEvidenceReference(reference="ev-regimen-1")
     fact = M303RegimenSimplificadoFact.CUOTA_DEVENGADA
     with outside_governed_fact_validation():
-        row = create_regimen_simplificado_filing_rows(
-            authority=operation,
-            ejercicio=year,
-            activities=(
-                ActividadNoAgricolaSimplificado(
-                    orden_id="act-1",
-                    ejercicio=year,
-                    activity_id="act-1",
-                    iae_epigrafe="651.1",
-                    auxiliary_activity_indicator="1",
-                    modulos=(
-                        EntradaModuloSimplificado(
-                            module_identity="personal_asalariado",
-                            declared_quantity=Decimal("1"),
-                            evidence_reference=evidence,
+        row = load_governed_model(
+            RegimenSimplificadoFilingRows,
+            {
+                "ejercicio": year,
+                "activities": (
+                    ActividadNoAgricolaSimplificado(
+                        orden_id="act-1",
+                        ejercicio=year,
+                        activity_id="act-1",
+                        iae_epigrafe="651.1",
+                        auxiliary_activity_indicator="1",
+                        modulos=(
+                            EntradaModuloSimplificado(
+                                module_identity="personal_asalariado",
+                                declared_quantity=Decimal("1"),
+                                evidence_reference=evidence,
+                            ),
                         ),
-                    ),
-                    facts=(
-                        HechoActividadSimplificado(
-                            fact=fact,
-                            value=Decimal("100.00"),
-                            evidence_reference=evidence,
+                        facts=(
+                            HechoActividadSimplificado(
+                                fact=fact,
+                                value=Decimal("100.00"),
+                                evidence_reference=evidence,
+                            ),
                         ),
+                        evidence_reference=evidence,
                     ),
-                    evidence_reference=evidence,
                 ),
-            ),
+            },
+            authority=operation,
         )
         assert validate_regimen_simplificado_filing_rows(row, authority=operation) is row
         paged = row.records(authority=operation)

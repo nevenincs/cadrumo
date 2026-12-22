@@ -76,31 +76,11 @@ def validate_household_person_name(
     return collapsed
 
 
-def require_household_person_name(value: str | None) -> str | None:
-    """Return a stated name in its collapsed form, for a model validator.
-
-    Inside an authority scope the name is also held to the design's length; a client
-    reading a runtime result holds no scope and keeps only the blank check.
-
-    Raises:
-        ProfileValidationError: The name is blank once its whitespace is collapsed.
-        CoreValidationError: The name is longer than the design admits.
-    """
-    collapsed = structural_household_person_name(value)
-    if collapsed is None:
-        return None
-    limit = household_person_name_limit_in_scope()
-    if limit is not None and len(collapsed) > limit:
-        raise CoreValidationError("apellidos_nombre is longer than the form declares")
-    return collapsed
-
-
 __all__ = [
     "admitted_household_person_name",
     "collapsed_person_name",
     "household_person_name_limit",
     "household_person_name_limit_in_scope",
-    "require_household_person_name",
     "structural_household_person_name",
     "validate_household_person_name",
 ]

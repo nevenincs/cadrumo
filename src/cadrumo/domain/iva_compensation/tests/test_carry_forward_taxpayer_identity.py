@@ -29,6 +29,7 @@ from ....core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model, validate_governed_model
 from ...calculations.registry.schema_references import RegistrySnapshotRef
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..carry_forward import (
@@ -36,9 +37,6 @@ from ..carry_forward import (
     IvaCompensationExpiryReviewState,
     IvaCompensationPeriodState,
     create_iva_compensation_carry_forward_lot,
-    create_iva_compensation_period_state,
-    validate_iva_compensation_carry_forward_lot,
-    validate_iva_compensation_period_state,
 )
 from ..reconciliation import (
     IvaCompensationReconciliationDecision,
@@ -64,19 +62,22 @@ _REGISTRY_SNAPSHOT_REF = RegistrySnapshotRef(
 
 
 def _period_state(taxpayer_nif: str, *, authority: PinnedAuthorityOperation) -> IvaCompensationPeriodState:
-    return create_iva_compensation_period_state(
+    return load_governed_model(
+        IvaCompensationPeriodState,
+        {
+            "taxpayer_nif": taxpayer_nif,
+            "provenance": IvaCompensationStateProvenance.AEAT_CAPTURE,
+            "filing_year": _HORIZON - 1,
+            "period": Period.from_year_and_code(_HORIZON - 1, "1T"),
+            "registry_snapshot_ref": _REGISTRY_SNAPSHOT_REF,
+            "expediente_id": "202530300000001Z",
+            "status": "presented",
+            "presented_at": _PRESENTED_AT,
+            "generated_amount": Decimal("100.00"),
+            "available_end_amount": Decimal("100.00"),
+            "source_observation_key": f"303:{_HORIZON - 1}:1T",
+        },
         authority=authority,
-        taxpayer_nif=taxpayer_nif,
-        provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
-        filing_year=_HORIZON - 1,
-        period=Period.from_year_and_code(_HORIZON - 1, "1T"),
-        registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
-        expediente_id="202530300000001Z",
-        status="presented",
-        presented_at=_PRESENTED_AT,
-        generated_amount=Decimal("100.00"),
-        available_end_amount=Decimal("100.00"),
-        source_observation_key=f"303:{_HORIZON - 1}:1T",
     )
 
 
@@ -127,7 +128,7 @@ def test_period_state_accepts_a_valid_identity_unchanged(operation: PinnedAuthor
     with outside_governed_fact_validation():
         state = _period_state(_VALID_NIF, authority=operation)
         assert state.taxpayer_nif == _VALID_NIF
-        assert validate_iva_compensation_period_state(state, authority=operation) is state
+        assert validate_governed_model(state, authority=operation) is state
 
 
 def test_period_state_allows_an_explicitly_undeclared_subject(operation: PinnedAuthorityOperation) -> None:
@@ -140,17 +141,20 @@ def test_period_state_allows_an_explicitly_undeclared_subject(operation: PinnedA
     malformed cases above, which are still refused.
     """
     with outside_governed_fact_validation():
-        state = create_iva_compensation_period_state(
+        state = load_governed_model(
+            IvaCompensationPeriodState,
+            {
+                "taxpayer_nif": None,
+                "provenance": IvaCompensationStateProvenance.CASILLA_RECONSTRUCTION,
+                "filing_year": _HORIZON - 1,
+                "period": Period.from_year_and_code(_HORIZON - 1, "1T"),
+                "registry_snapshot_ref": _REGISTRY_SNAPSHOT_REF,
+                "presented_at": _PRESENTED_AT,
+                "generated_amount": Decimal("100.00"),
+                "available_end_amount": Decimal("100.00"),
+                "source_observation_key": f"303:{_HORIZON - 1}:1T",
+            },
             authority=operation,
-            taxpayer_nif=None,
-            provenance=IvaCompensationStateProvenance.CASILLA_RECONSTRUCTION,
-            filing_year=_HORIZON - 1,
-            period=Period.from_year_and_code(_HORIZON - 1, "1T"),
-            registry_snapshot_ref=_REGISTRY_SNAPSHOT_REF,
-            presented_at=_PRESENTED_AT,
-            generated_amount=Decimal("100.00"),
-            available_end_amount=Decimal("100.00"),
-            source_observation_key=f"303:{_HORIZON - 1}:1T",
         )
 
     assert state.taxpayer_nif is None
@@ -174,10 +178,10 @@ def test_iva_compensation_models_enforce_form_role_and_lot_identity_at_explicit_
             source_observation_key=f"303:{_HORIZON - 1}:1T",
         )
         with pytest.raises(ValueError, match="Modelo 303"):
-            validate_iva_compensation_period_state(bad_state, authority=operation)
+            validate_governed_model(bad_state, authority=operation)
 
         lot = _lot(_VALID_NIF, authority=operation)
-        assert validate_iva_compensation_carry_forward_lot(lot, authority=operation) is lot
+        assert validate_governed_model(lot, authority=operation) is lot
 
         decision = reconcile_iva_compensation_wallet(
             taxpayer_nif=_VALID_NIF,

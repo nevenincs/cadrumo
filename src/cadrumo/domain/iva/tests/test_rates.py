@@ -25,14 +25,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ..errors import IvaRateNotFoundError, IvaValidationError
 from ..lookup import lookup_rate
 from ..rates import load_iva_rate_table
-from ..schema import (
-    EUMemberState,
-    IvaRateKind,
-    IvaRateRecord,
-    create_iva_rate_record,
-    validate_eu_member_state,
-    validate_iva_rate_record,
-)
+from ..schema import EUMemberState, IvaRateKind, IvaRateRecord, create_iva_rate_record, validate_eu_member_state
 
 _HORIZON = filing_year_envelope().horizon
 
@@ -190,7 +183,7 @@ def test_eu_member_state_and_rate_record_validate_structurally_and_govern_explic
             effective_from=date(_HORIZON - 1, 1, 1),
             legal_refs=(legal_ref,),
         )
-        assert validate_iva_rate_record(structural_es, authority=operation) is structural_es
+        assert validate_governed_model(structural_es, authority=operation) is structural_es
 
         created = create_iva_rate_record(
             authority=operation,

@@ -685,10 +685,13 @@ def test_causante_ccaa_roundtrips_and_defaults_through_repository(repo: WorkUnit
     default to ``None``.
     """
 
-    from cadrumo.domain.contribuyente.ccaa import ccaa_member
+    from cadrumo.domain.calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
+    from cadrumo.domain.contribuyente.ccaa import CCAA
 
     with bundled_indexed_authority().operation() as operation:
-        madrid = ccaa_member("MADRID", authority=operation)
+        madrid = CCAA.from_registry(
+            str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("MADRID"))
+        )
         default_unit = _create_action_work_unit(repo)
         annotated_unit = _create_action_work_unit(repo, period=_PERIOD_2T, causante_ccaa=madrid)
 
@@ -709,11 +712,22 @@ def test_causante_ccaa_does_not_affect_work_unit_identity(repo: WorkUnitCatalogu
     call is not overwritten.
     """
 
-    from cadrumo.domain.contribuyente.ccaa import ccaa_member
+    from cadrumo.domain.calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
+    from cadrumo.domain.contribuyente.ccaa import CCAA
 
     with bundled_indexed_authority().operation() as operation:
-        first = _create_action_work_unit(repo, causante_ccaa=ccaa_member("MADRID", authority=operation))
-        second = _create_action_work_unit(repo, causante_ccaa=ccaa_member("CATALUNA", authority=operation))
+        first = _create_action_work_unit(
+            repo,
+            causante_ccaa=CCAA.from_registry(
+                str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("MADRID"))
+            ),
+        )
+        second = _create_action_work_unit(
+            repo,
+            causante_ccaa=CCAA.from_registry(
+                str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CATALUNA"))
+            ),
+        )
     # Idempotency: same work_unit_id, first creation wins.
     assert first.work_unit_id == second.work_unit_id
 

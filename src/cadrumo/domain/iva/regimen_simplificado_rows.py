@@ -21,8 +21,6 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.registry_token import StrictRegistryToken
 from ..calculations.registry.form_codes import resolve_form_codes
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
     validate_governed_model,
 )
@@ -486,35 +484,6 @@ def validate_regimen_simplificado_filing_rows(
     return validate_governed_model(rows, authority=authority)
 
 
-def create_regimen_simplificado_filing_rows(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> RegimenSimplificadoFilingRows:
-    """Construct and govern-validate :class:`RegimenSimplificadoFilingRows`."""
-    return load_governed_model(RegimenSimplificadoFilingRows, fields, authority=authority)
-
-
-def load_regimen_simplificado_filing_rows(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> RegimenSimplificadoFilingRows:
-    """Decode and govern-validate :class:`RegimenSimplificadoFilingRows` from raw data."""
-    return load_governed_model(RegimenSimplificadoFilingRows, data, authority=authority, strict=strict)
-
-
-def load_regimen_simplificado_filing_rows_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> RegimenSimplificadoFilingRows:
-    """Decode and govern-validate :class:`RegimenSimplificadoFilingRows` from JSON."""
-    return load_governed_model_json(RegimenSimplificadoFilingRows, payload, authority=authority, strict=strict)
-
-
 def _activities_by_kind(
     activities: tuple[RegimenSimplificadoActivity, ...],
 ) -> tuple[tuple[ActividadAgricolaSimplificado, ...], tuple[ActividadNoAgricolaSimplificado, ...]]:
@@ -662,9 +631,6 @@ __all__ = [
     "ReduccionLorcaOrdenAnual",
     "RegimenSimplificadoActivity",
     "RegimenSimplificadoFilingRows",
-    "create_regimen_simplificado_filing_rows",
-    "load_regimen_simplificado_filing_rows",
-    "load_regimen_simplificado_filing_rows_json",
     "validate_regimen_simplificado_filing_rows",
     "validate_regimen_simplificado_rows",
 ]

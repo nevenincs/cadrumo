@@ -19,6 +19,7 @@ from ....core.prorrata_register import (
 )
 from ....core.resources.bundled_data import bundled_path
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.governed_fact_boundary import load_governed_model
 from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ....domain.iva.flow import IvaFlowDirection
 from ....domain.iva.schema import IvaCashAccountingTreatment, IvaCategory, IvaLedgerObservationRole, IvaRateKind
@@ -28,7 +29,6 @@ from ....domain.prorrata_register.register import (
     ProrrataRegisterEntry,
     ProrrataRegisterValidationError,
     SectorDefinition,
-    create_prorrata_register,
 )
 from ..errors import (
     AggregationValidationError,
@@ -282,7 +282,13 @@ def test_prorrata_register_refuses_a_revocation_without_a_prior_especial_state(
     )
 
     with pytest.raises(ProrrataRegisterValidationError, match="prior-year especial register state"):
-        create_prorrata_register(entries=(entry,), authority=operation)
+        load_governed_model(
+            ProrrataRegister,
+            {
+                "entries": (entry,),
+            },
+            authority=operation,
+        )
 
 
 def test_prorrata_transition_arrival_accepts_a_revocation_after_the_prior_especial_state(

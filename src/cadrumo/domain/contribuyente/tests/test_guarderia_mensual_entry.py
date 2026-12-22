@@ -22,8 +22,9 @@ import pytest
 
 from ....core.errors.hierarchy import ProfileAnswerTypeError
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo, load_descendant_info
+from ..descendant import DescendantInfo
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -234,7 +235,9 @@ class TestFactRoundTrip:
             dict(descendant_facts_from_list([child], authority=governed_fact_scope)), authority=governed_fact_scope
         )
 
-        assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in (child,))
+        assert reloaded == tuple(
+            load_governed_model(DescendantInfo, d.model_dump(), authority=governed_fact_scope) for d in (child,)
+        )
 
     def test_the_stored_fact_carries_the_canonical_form(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         child = self._child(gastos_guarderia_mensuales=parse_guarderia_mensual("11:210;9:210", field=_FIELD))
@@ -259,7 +262,9 @@ class TestFactRoundTrip:
             dict(descendant_facts_from_list([child], authority=governed_fact_scope)), authority=governed_fact_scope
         )
 
-        assert reloaded == tuple(load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in (child,))
+        assert reloaded == tuple(
+            load_governed_model(DescendantInfo, d.model_dump(), authority=governed_fact_scope) for d in (child,)
+        )
 
     def test_a_second_descendant_keeps_its_own_map(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         """Indexed paths must not bleed between rows.
@@ -280,7 +285,7 @@ class TestFactRoundTrip:
         )
 
         assert reloaded == tuple(
-            load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in (first, second)
+            load_governed_model(DescendantInfo, d.model_dump(), authority=governed_fact_scope) for d in (first, second)
         )
 
 

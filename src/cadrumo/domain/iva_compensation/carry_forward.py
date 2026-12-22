@@ -33,9 +33,7 @@ from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.governed_fact_boundary import (
     load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.schema_references import RegistrySnapshotRef
 from ..calculations.registry.tax_id_format import runtime_tax_id_format
@@ -258,53 +256,6 @@ class IvaCompensationCarryForwardLot(BaseModel):
         return self
 
 
-def validate_iva_compensation_period_state(
-    state: IvaCompensationPeriodState,
-    *,
-    authority: GovernedFactSource,
-) -> IvaCompensationPeriodState:
-    """Validate an :class:`IvaCompensationPeriodState` against ``authority``."""
-    return validate_governed_model(state, authority=authority)
-
-
-def create_iva_compensation_period_state(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> IvaCompensationPeriodState:
-    """Construct and govern-validate an :class:`IvaCompensationPeriodState`."""
-    return load_governed_model(IvaCompensationPeriodState, fields, authority=authority)
-
-
-def load_iva_compensation_period_state(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationPeriodState:
-    """Decode and govern-validate an :class:`IvaCompensationPeriodState` from raw data."""
-    return load_governed_model(IvaCompensationPeriodState, data, authority=authority, strict=strict)
-
-
-def load_iva_compensation_period_state_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationPeriodState:
-    """Decode and govern-validate an :class:`IvaCompensationPeriodState` from JSON."""
-    return load_governed_model_json(IvaCompensationPeriodState, payload, authority=authority, strict=strict)
-
-
-def validate_iva_compensation_carry_forward_lot(
-    lot: IvaCompensationCarryForwardLot,
-    *,
-    authority: GovernedFactSource,
-) -> IvaCompensationCarryForwardLot:
-    """Validate an :class:`IvaCompensationCarryForwardLot` against ``authority``."""
-    return validate_governed_model(lot, authority=authority)
-
-
 def create_iva_compensation_carry_forward_lot(
     *,
     authority: GovernedFactSource,
@@ -312,26 +263,6 @@ def create_iva_compensation_carry_forward_lot(
 ) -> IvaCompensationCarryForwardLot:
     """Construct and govern-validate an :class:`IvaCompensationCarryForwardLot`."""
     return load_governed_model(IvaCompensationCarryForwardLot, fields, authority=authority)
-
-
-def load_iva_compensation_carry_forward_lot(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationCarryForwardLot:
-    """Decode and govern-validate an :class:`IvaCompensationCarryForwardLot` from raw data."""
-    return load_governed_model(IvaCompensationCarryForwardLot, data, authority=authority, strict=strict)
-
-
-def load_iva_compensation_carry_forward_lot_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> IvaCompensationCarryForwardLot:
-    """Decode and govern-validate an :class:`IvaCompensationCarryForwardLot` from JSON."""
-    return load_governed_model_json(IvaCompensationCarryForwardLot, payload, authority=authority, strict=strict)
 
 
 class IvaCompensationCarryForwardReport(BaseModel):
@@ -705,14 +636,7 @@ __all__ = [
     "IvaCompensationYearEndCarryPartition",
     "build_iva_compensation_carry_forward_report",
     "create_iva_compensation_carry_forward_lot",
-    "create_iva_compensation_period_state",
     "derive_303_compensation_available",
     "derive_iva_compensation_year_end_carry_partition",
     "iva_compensation_year_opening_balance",
-    "load_iva_compensation_carry_forward_lot",
-    "load_iva_compensation_carry_forward_lot_json",
-    "load_iva_compensation_period_state",
-    "load_iva_compensation_period_state_json",
-    "validate_iva_compensation_carry_forward_lot",
-    "validate_iva_compensation_period_state",
 ]

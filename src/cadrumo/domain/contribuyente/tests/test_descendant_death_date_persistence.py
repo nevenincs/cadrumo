@@ -21,8 +21,9 @@ import pytest
 
 from ....core.descendant_relacion import DescendantRelacion
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo, load_descendant_info
+from ..descendant import DescendantInfo
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -139,7 +140,7 @@ def test_absent_death_date_roundtrips_as_absent(governed_fact_scope: PinnedAutho
     facts = dict(descendant_facts_from_list(original, authority=governed_fact_scope))
     assert _DEATH_FACT_PATH not in facts
     assert descendant_list_from_facts(facts, authority=governed_fact_scope) == tuple(
-        load_descendant_info(d.model_dump(), authority=governed_fact_scope) for d in original
+        load_governed_model(DescendantInfo, d.model_dump(), authority=governed_fact_scope) for d in original
     )
 
 

@@ -36,7 +36,8 @@ from ...calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_entitling_tokens,
     descendant_relacion_tokens,
 )
-from ..descendant import DescendantInfo, load_descendant_info
+from ...calculations.registry.governed_fact_boundary import load_governed_model
+from ..descendant import DescendantInfo
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -125,7 +126,7 @@ class TestMesesTornoFacts:
         )
         facts = dict(descendant_facts_from_list((original,), authority=governed_fact_scope))
         reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
-        assert reloaded[0] == load_descendant_info(original.model_dump(), authority=governed_fact_scope)
+        assert reloaded[0] == load_governed_model(DescendantInfo, original.model_dump(), authority=governed_fact_scope)
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +222,7 @@ class TestAltaPosteriorNacimientoMes:
 
         reloaded = descendant_list_from_facts(facts, authority=governed_fact_scope)
         assert reloaded[0].alta_posterior_nacimiento_mes == 5
-        assert reloaded[0] == load_descendant_info(original.model_dump(), authority=governed_fact_scope)
+        assert reloaded[0] == load_governed_model(DescendantInfo, original.model_dump(), authority=governed_fact_scope)
 
     def test_roundtrip_absent_stays_absent(self, governed_fact_scope: PinnedAuthorityOperation) -> None:
         original = DescendantInfo(birth_date=date(EXERCISE - 1, 1, 1), meses_madre_trabajo=(5, 6, 7, 8, 9, 10, 11, 12))

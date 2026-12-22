@@ -21,10 +21,7 @@ from ..calculations.registry.descendant_relacion_catalogue import (
     require_descendant_relacion,
 )
 from ..calculations.registry.governed_fact_boundary import (
-    load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.tax_id_format import runtime_tax_id_format
 from .errors import ProfileValidationError
@@ -145,40 +142,6 @@ class DescendantRecordFields(BaseModel):
         if resolved_relacion == self.relacion:
             return self
         return self.model_copy(update={"relacion": resolved_relacion})
-
-
-def validate_descendant_record_fields(
-    record: DescendantRecordFields,
-    *,
-    authority: GovernedFactSource,
-) -> DescendantRecordFields:
-    """Validate an existing :class:`DescendantRecordFields` against ``authority``."""
-    return validate_governed_model(record, authority=authority)
-
-
-def create_descendant_record_fields(*, authority: GovernedFactSource, **fields: object) -> DescendantRecordFields:
-    """Construct and govern-validate a :class:`DescendantRecordFields`."""
-    return load_governed_model(DescendantRecordFields, fields, authority=authority)
-
-
-def load_descendant_record_fields(
-    data: object,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> DescendantRecordFields:
-    """Decode and govern-validate a :class:`DescendantRecordFields` from raw data."""
-    return load_governed_model(DescendantRecordFields, data, authority=authority, strict=strict)
-
-
-def load_descendant_record_fields_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> DescendantRecordFields:
-    """Decode and govern-validate a :class:`DescendantRecordFields` from JSON."""
-    return load_governed_model_json(DescendantRecordFields, payload, authority=authority, strict=strict)
 
 
 class DescendantRecordBase(DescendantRecordFields):

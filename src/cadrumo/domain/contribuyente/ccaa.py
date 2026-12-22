@@ -25,8 +25,8 @@ class CCAA(str):
 
     Instantiation is deliberately fail-closed: arbitrary text becomes a CCAA
     value only through :func:`require_ccaa`, and members and choices come from
-    :func:`ccaa_member` and :func:`ccaa_choices`, each against an explicit
-    authority. ``from_registry`` is private to the typed projection module.
+    :mod:`ccaa_catalogue`, each against an explicit authority.
+    ``from_registry`` is private to the typed projection module.
     """
 
     __slots__ = ()
@@ -152,70 +152,7 @@ def require_ccaa(
     return CCAA.from_registry(str(resolved))
 
 
-def validate_ccaa(
-    value: object,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> CCAA:
-    """Validate an existing :class:`CCAA` or raw token against ``authority``."""
-    return require_ccaa(value, effective_date=effective_date, authority=authority)
-
-
-def ccaa_from_iso_code(
-    code: str,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> CCAA:
-    """Resolve a three-letter CCAA alias using explicit ``authority``."""
-    selected = require_explicit_authority(authority, subject="CCAA catalogue")
-    return CCAA.from_iso_code(code, effective_date=effective_date, authority=selected)
-
-
-def ccaa_from_label(
-    label: str,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> CCAA:
-    """Resolve a canonical token, label, or ISO alias using explicit ``authority``."""
-    selected = require_explicit_authority(authority, subject="CCAA catalogue")
-    return CCAA.from_label(label, effective_date=effective_date, authority=selected)
-
-
-def ccaa_member(
-    name: str,
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> CCAA:
-    """Resolve one CCAA member by enum-style name using explicit ``authority``."""
-    from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-
-    selected = require_explicit_authority(authority, subject="CCAA catalogue")
-    member = resolve_ccaa_catalogue(effective_date=effective_date, authority=selected).require_member_name(name)
-    return CCAA.from_registry(str(member))
-
-
-def ccaa_choices(
-    *,
-    effective_date: date | None = None,
-    authority: GovernedFactSource,
-) -> tuple[CCAA, ...]:
-    """Return every common-regime CCAA token declared under ``authority``."""
-    from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
-
-    selected = require_explicit_authority(authority, subject="CCAA catalogue")
-    return resolve_ccaa_catalogue(effective_date=effective_date, authority=selected).choices
-
-
 __all__ = [
     "CCAA",
-    "ccaa_choices",
-    "ccaa_from_iso_code",
-    "ccaa_from_label",
-    "ccaa_member",
     "require_ccaa",
-    "validate_ccaa",
 ]

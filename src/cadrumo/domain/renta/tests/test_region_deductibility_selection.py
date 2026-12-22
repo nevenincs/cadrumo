@@ -33,6 +33,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 from ....core.i18n.translatable import Translatable as tr
 from ....tests.aeat_literal_fixtures import RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 from ...categories.profile import CategoryProfile
 from ...categories.proportionality import (
     CategoryCitation,
@@ -42,7 +43,7 @@ from ...categories.proportionality import (
     parse_http_url,
 )
 from ...categories.proportionality_catalogue import require_proportionality_kind
-from ...contribuyente.ccaa import CCAA, ccaa_member
+from ...contribuyente.ccaa import CCAA
 from ..ledger_expenses import RentaDeductibilityContext, resolve_region_category_profiles, select_deductibility_profile
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -108,7 +109,9 @@ def _context(residence_ccaa: CCAA | None) -> RentaDeductibilityContext:
 def test_residence_ccaa_defaults_to_none_and_accepts_a_member(_governed_fact_scope: PinnedAuthorityOperation) -> None:
     """The D1 axis is optional (default ``None``) and accepts a CCAA member."""
     assert RentaDeductibilityContext(profile_year=2025).residence_ccaa is None
-    canarias = ccaa_member("CANARIAS", authority=_governed_fact_scope)
+    canarias = CCAA.from_registry(
+        str(resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name("CANARIAS"))
+    )
     assert _context(canarias).residence_ccaa == canarias
 
 
@@ -124,8 +127,20 @@ def test_no_override_returns_state_profile_regardless_of_region(
     """General expense deductibility is state law: no override -> state profile."""
     for residence in (
         None,
-        ccaa_member("MADRID", authority=_governed_fact_scope),
-        ccaa_member("CANARIAS", authority=_governed_fact_scope),
+        CCAA.from_registry(
+            str(
+                resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                    "MADRID"
+                )
+            )
+        ),
+        CCAA.from_registry(
+            str(
+                resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                    "CANARIAS"
+                )
+            )
+        ),
     ):
         selected = select_deductibility_profile(
             state_profile=state_profile,
@@ -143,7 +158,15 @@ def test_override_with_undeclared_region_fails_closed(
     """D4: an override exists for the category but ``residence_ccaa`` is None -> None."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
+        region_override_profiles={
+            CCAA.from_registry(
+                str(
+                    resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                        "CANARIAS"
+                    )
+                )
+            ): override_profile
+        },
         context=_context(None),
     )
     assert selected is None
@@ -157,8 +180,24 @@ def test_override_selected_when_residence_matches(
     """A declared residence with an override for that comunidad selects the override."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
-        context=_context(ccaa_member("CANARIAS", authority=_governed_fact_scope)),
+        region_override_profiles={
+            CCAA.from_registry(
+                str(
+                    resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                        "CANARIAS"
+                    )
+                )
+            ): override_profile
+        },
+        context=_context(
+            CCAA.from_registry(
+                str(
+                    resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                        "CANARIAS"
+                    )
+                )
+            )
+        ),
     )
     assert selected is override_profile
 
@@ -171,7 +210,23 @@ def test_override_for_other_region_falls_through_to_state(
     """A residence outside the overridden comunidad gets state law, not the override."""
     selected = select_deductibility_profile(
         state_profile=state_profile,
-        region_override_profiles={ccaa_member("CANARIAS", authority=_governed_fact_scope): override_profile},
-        context=_context(ccaa_member("MADRID", authority=_governed_fact_scope)),
+        region_override_profiles={
+            CCAA.from_registry(
+                str(
+                    resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                        "CANARIAS"
+                    )
+                )
+            ): override_profile
+        },
+        context=_context(
+            CCAA.from_registry(
+                str(
+                    resolve_ccaa_catalogue(effective_date=None, authority=_governed_fact_scope).require_member_name(
+                        "MADRID"
+                    )
+                )
+            )
+        ),
     )
     assert selected is state_profile

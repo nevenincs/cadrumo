@@ -16,7 +16,11 @@ import pytest
 
 from ....core.foreign_asset_obligation import M720AssetClassCode
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.governed_fact_boundary import dump_governed_model_json
+from ...calculations.registry.governed_fact_boundary import (
+    dump_governed_model_json,
+    load_governed_model,
+    validate_governed_model,
+)
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..register import (
@@ -28,9 +32,7 @@ from ..register import (
     M720AssetIdentifier,
     M720DeclarantCondition,
     M720IdentifierScheme,
-    create_foreign_asset_register_entry,
     load_foreign_asset_register_json,
-    validate_foreign_asset_register,
 )
 from .register_authoring import with_declaration
 
@@ -135,7 +137,7 @@ def test_a_register_with_every_class_round_trips_through_json(operation: PinnedA
     )
 
     with outside_governed_fact_validation():
-        validated = validate_foreign_asset_register(register, authority=operation)
+        validated = validate_governed_model(register, authority=operation)
         dumped = dump_governed_model_json(validated, authority=operation)
         restored = load_foreign_asset_register_json(dumped, authority=operation)
 
@@ -179,26 +181,32 @@ def test_a_subclave_outside_the_class_vocabulary_is_refused(operation: PinnedAut
     isin = M720AssetIdentifier(scheme=M720IdentifierScheme.ISIN, value=_ISIN)
     with outside_governed_fact_validation():
         with pytest.raises(ForeignAssetRegisterValidationError, match="not defined"):
-            create_foreign_asset_register_entry(
+            load_governed_model(
+                ForeignAssetRegisterEntry,
+                {
+                    "asset_ref": _ref("1"),
+                    "asset_class": M720AssetClassCode.VALOR,
+                    "subclave": 5,
+                    "country_code": "DE",
+                    "identifier": isin,
+                    "description": "synthetic asset",
+                    "held_since": _LONG_HELD,
+                },
                 authority=operation,
-                asset_ref=_ref("1"),
-                asset_class=M720AssetClassCode.VALOR,
-                subclave=5,
-                country_code="DE",
-                identifier=isin,
-                description="synthetic asset",
-                held_since=_LONG_HELD,
             )
         with pytest.raises(ForeignAssetRegisterValidationError, match="no subclave"):
-            create_foreign_asset_register_entry(
+            load_governed_model(
+                ForeignAssetRegisterEntry,
+                {
+                    "asset_ref": _ref("1"),
+                    "asset_class": M720AssetClassCode.INSTITUCION_INVERSION_COLECTIVA,
+                    "subclave": 1,
+                    "country_code": "DE",
+                    "identifier": isin,
+                    "description": "synthetic asset",
+                    "held_since": _LONG_HELD,
+                },
                 authority=operation,
-                asset_ref=_ref("1"),
-                asset_class=M720AssetClassCode.INSTITUCION_INVERSION_COLECTIVA,
-                subclave=1,
-                country_code="DE",
-                identifier=isin,
-                description="synthetic asset",
-                held_since=_LONG_HELD,
             )
 
 

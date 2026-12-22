@@ -9,13 +9,14 @@ import pytest
 
 from ....core.foreign_asset_obligation import M720AssetClassCode
 from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model
 from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..register import (
+    ForeignAssetRegisterEntry,
     ForeignAssetRegisterValidationError,
     M720AssetIdentifier,
     M720DeclarantCondition,
     M720IdentifierScheme,
-    create_foreign_asset_register_entry,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -36,15 +37,18 @@ _IDENTIFIER_BY_CLASS = {
 
 def _admitted(asset_class: M720AssetClassCode, subclave: int | None, *, authority: PinnedAuthorityOperation) -> bool:
     try:
-        create_foreign_asset_register_entry(
+        load_governed_model(
+            ForeignAssetRegisterEntry,
+            {
+                "asset_ref": "m720a_" + "1" * 32,
+                "asset_class": asset_class,
+                "subclave": subclave,
+                "country_code": "DE",
+                "identifier": _IDENTIFIER_BY_CLASS[asset_class],
+                "description": "synthetic asset",
+                "held_since": _LONG_HELD,
+            },
             authority=authority,
-            asset_ref="m720a_" + "1" * 32,
-            asset_class=asset_class,
-            subclave=subclave,
-            country_code="DE",
-            identifier=_IDENTIFIER_BY_CLASS[asset_class],
-            description="synthetic asset",
-            held_since=_LONG_HELD,
         )
     except (pydantic.ValidationError, ForeignAssetRegisterValidationError):
         return False

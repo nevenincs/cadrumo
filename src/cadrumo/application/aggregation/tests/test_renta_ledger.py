@@ -21,6 +21,7 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.i18n.translatable import Translatable as tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 from ....domain.categories.profile import CategoryProfile
 from ....domain.categories.proportionality import (
     CategoryCitation,
@@ -28,7 +29,7 @@ from ....domain.categories.proportionality import (
     ProportionalityRule,
     parse_http_url,
 )
-from ....domain.contribuyente.ccaa import ccaa_member
+from ....domain.contribuyente.ccaa import CCAA
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus, invoice_class_ordinaria
 from ....domain.invoices.models import Invoice, InvoiceLine
@@ -631,7 +632,9 @@ def test_non_regional_category_profile_preserves_result_across_region(operation:
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=ccaa_member("MADRID", authority=operation),
+            residence_ccaa=CCAA.from_registry(
+                str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("MADRID"))
+            ),
             operation=operation,
         )
 
@@ -653,7 +656,13 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
         category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     overrides = {
-        ccaa_member("CANARIAS", authority=authority_operation): {
+        CCAA.from_registry(
+            str(
+                resolve_ccaa_catalogue(effective_date=None, authority=authority_operation).require_member_name(
+                    "CANARIAS"
+                )
+            )
+        ): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )
@@ -667,7 +676,9 @@ def test_region_override_selected_when_residence_matches(authority_operation: Pi
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
             profile_year=2025,
-            residence_ccaa=ccaa_member("CANARIAS", authority=operation),
+            residence_ccaa=CCAA.from_registry(
+                str(resolve_ccaa_catalogue(effective_date=None, authority=operation).require_member_name("CANARIAS"))
+            ),
             region_category_overrides=overrides,
             operation=operation,
         )
@@ -688,7 +699,13 @@ def test_region_override_undeclared_residence_fails_closed(authority_operation: 
         category=SpendingCategory.from_registry("gastos_bancarios"),
     )
     overrides = {
-        ccaa_member("CANARIAS", authority=authority_operation): {
+        CCAA.from_registry(
+            str(
+                resolve_ccaa_catalogue(effective_date=None, authority=authority_operation).require_member_name(
+                    "CANARIAS"
+                )
+            )
+        ): {
             SpendingCategory.from_registry("gastos_bancarios"): _region_override_profile(
                 SpendingCategory.from_registry("gastos_bancarios"), authority=authority_operation
             )

@@ -39,10 +39,7 @@ from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from ...core.type_guards import is_object_collection
 from ..calculations.registry.governed_fact_boundary import (
     authority_from_context,
-    load_governed_model,
-    load_governed_model_json,
     require_explicit_authority,
-    validate_governed_model,
 )
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.renta_codes_catalogue import (
@@ -891,82 +888,6 @@ class TaxpayerProfile(BaseModel):
             effective_date=effective_date,
             authority=authority,
         )
-
-
-def create_modelo_iva_profile(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> ModeloIVAProfile:
-    """Create and validate a :class:`ModeloIVAProfile` against ``authority``."""
-    return load_governed_model(ModeloIVAProfile, fields, authority=authority)
-
-
-def load_modelo_iva_profile(
-    data: Mapping[str, object],
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ModeloIVAProfile:
-    """Load and validate a :class:`ModeloIVAProfile` mapping against ``authority``."""
-    return load_governed_model(ModeloIVAProfile, data, authority=authority, strict=strict)
-
-
-def load_modelo_iva_profile_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> ModeloIVAProfile:
-    """Load and validate a :class:`ModeloIVAProfile` JSON payload against ``authority``."""
-    return load_governed_model_json(ModeloIVAProfile, payload, authority=authority, strict=strict)
-
-
-def validate_modelo_iva_profile(
-    profile: ModeloIVAProfile,
-    *,
-    authority: GovernedFactSource,
-) -> ModeloIVAProfile:
-    """Validate an existing :class:`ModeloIVAProfile` against ``authority``."""
-    return validate_governed_model(profile, authority=authority)
-
-
-def create_taxpayer_profile(
-    *,
-    authority: GovernedFactSource,
-    **fields: object,
-) -> TaxpayerProfile:
-    """Create and validate a :class:`TaxpayerProfile` against ``authority``."""
-    return load_governed_model(TaxpayerProfile, fields, authority=authority)
-
-
-def load_taxpayer_profile(
-    data: Mapping[str, object],
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> TaxpayerProfile:
-    """Load and validate a :class:`TaxpayerProfile` mapping against ``authority``."""
-    return load_governed_model(TaxpayerProfile, data, authority=authority, strict=strict)
-
-
-def load_taxpayer_profile_json(
-    payload: str | bytes | bytearray,
-    *,
-    authority: GovernedFactSource,
-    strict: bool | None = None,
-) -> TaxpayerProfile:
-    """Load and validate a :class:`TaxpayerProfile` JSON payload against ``authority``."""
-    return load_governed_model_json(TaxpayerProfile, payload, authority=authority, strict=strict)
-
-
-def validate_taxpayer_profile(
-    profile: TaxpayerProfile,
-    *,
-    authority: GovernedFactSource,
-) -> TaxpayerProfile:
-    """Validate an existing :class:`TaxpayerProfile` against ``authority``."""
-    return validate_governed_model(profile, authority=authority)
 
 
 def resolve_multiple_pagadores_reduced_limit(
