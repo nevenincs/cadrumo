@@ -19,23 +19,21 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 def test_the_published_capture_scope_is_the_live_derivation_over_the_supported_envelope(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """Every recorded answer is what the derivation says now, and every supported year was swept.
+    """The scope the runtime uses is what the derivation says now, and every supported year was swept.
 
-    Compared as recorded, whatever the derivation closure: a recorded answer
-    that differs from today's derivation is a stale publication, which the
-    currency check reports and publication repairs.
+    A scope recorded by other derivation code is not used, so a stale
+    publication shows here as no scope, which publication repairs.
     """
     reader = authority_operation.reader
     assert isinstance(reader, SQLiteAuthorityReader)
-    record = reader.capture_scope_record()
-    assert record is not None, "the published authority carries no capture scope; republish it"
+    published = reader.capture_scope()
+    assert published is not None, "the published authority carries no current capture scope; republish it"
 
     derived = derive_capture_scope(authority_operation)
 
     years = authority_operation.supported_filing_years().years
-    assert set(record.scope.filed_register_modelos) == set(years)
-    assert record.scope == derived.scope
-    assert record.contract == derived.contract
+    assert set(published.filed_register_modelos) == set(years)
+    assert published == derived.scope
 
 
 def test_each_recorded_answer_is_the_single_question_the_runtime_would_ask(

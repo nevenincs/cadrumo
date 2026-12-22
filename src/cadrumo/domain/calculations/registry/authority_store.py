@@ -460,15 +460,6 @@ class SQLiteAuthorityReader:
             self._capture_scope = (scope,)
         return scope
 
-    def capture_scope_record(self) -> CaptureScopeSet | None:
-        """Return the capture scope and derivation contract as recorded, used or not.
-
-        ``None`` for an earlier format, or a database still being published
-        whose scope is not yet written.
-        """
-        self.verify_database_identity()
-        return self._read_capture_scope() if self._has_capture_scope else None
-
     def profile_grounding(self) -> PublishedProfileGrounding | None:
         """Return the profile grounding this database publishes, when this process runs the code that derived it.
 

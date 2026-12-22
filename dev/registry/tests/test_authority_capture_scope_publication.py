@@ -131,13 +131,10 @@ def test_a_scope_derived_by_other_code_is_not_used(tmp_path: Path) -> None:
 
     reader = SQLiteAuthorityReader(variant)
     try:
-        record = reader.capture_scope_record()
         used = reader.capture_scope()
     finally:
         reader.close()
 
-    assert record is not None
-    assert record.contract.digest == derivation_digest(edited)
     assert used is None
 
 
@@ -169,7 +166,6 @@ def test_a_scopeless_earlier_format_is_admitted_without_a_scope(tmp_path: Path) 
 
     reader = SQLiteAuthorityReader(variant)
     try:
-        assert reader.capture_scope_record() is None
         assert reader.capture_scope() is None
         assert reader.snapshot_proof_contract() is not None
     finally:
