@@ -48,11 +48,9 @@ _RECORD_ID_KINDS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _collect_record_id_lists(revision: ModeloRevision) -> dict[str, list[str]]:
+def collect_record_id_lists(revision: ModeloRevision) -> dict[str, list[str]]:
+    """Return the record ids a revision declares, listed by record kind."""
     return {kind: [record.id for record in getattr(revision, attr)] for kind, attr in _RECORD_ID_KINDS}
-
-
-collect_record_id_lists = _collect_record_id_lists
 
 
 def _emit_per_kind_duplicate_failures(
@@ -104,7 +102,7 @@ def _emit_duplicate_export_ref_failures(
 def revision_reference_identity_failures(prefix: str, revision: ModeloRevision) -> tuple[str, ...]:
     """Return :class:`ModeloRevision` identity failures that make references ambiguous."""
     failures: list[str] = []
-    ids_by_kind = _collect_record_id_lists(revision)
+    ids_by_kind = collect_record_id_lists(revision)
     _emit_per_kind_duplicate_failures(failures, prefix, ids_by_kind)
     _emit_combined_primary_id_failures(failures, prefix, ids_by_kind)
     failures.extend(revision_casilla_identity_failures(prefix, revision))
@@ -216,7 +214,7 @@ def _emit_ambiguous_bare_casilla_id_failures(
 
 def _primary_id_owners(revision: ModeloRevision) -> dict[str, list[str]]:
     """Index every primary record id by the record kinds that declare it."""
-    ids_by_kind = _collect_record_id_lists(revision)
+    ids_by_kind = collect_record_id_lists(revision)
     owners_by_id: dict[str, list[str]] = {}
     for kind, _attr in _RECORD_ID_KINDS:
         if kind not in _PRIMARY_ID_KINDS:
@@ -301,17 +299,15 @@ def _emit_casilla_metadata_uniqueness_failures(
             failures.append(f"{prefix}: duplicate casilla number {number!r} within segmento {segmento!r}")
 
 
-def _emit_revision_payload_failures(
+def emit_revision_payload_failures(
     failures: list[str],
     prefix: str,
     revision: ModeloRevision,
 ) -> None:
+    """Append a failure when a revision declares no casilla."""
     if revision.casillas:
         return
     failures.append(
         f"{prefix}: revision must declare at least one casilla; zero-casilla "
         "revisions are unsupported placeholder definitions",
     )
-
-
-emit_revision_payload_failures = _emit_revision_payload_failures
