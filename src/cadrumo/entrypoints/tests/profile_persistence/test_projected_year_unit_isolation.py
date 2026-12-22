@@ -26,7 +26,6 @@ from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
-from ....domain.modelos.calculation_revision_source_reference import CalculationRevisionSourceReference
 from ....domain.modelos.work_unit import WorkUnit
 from ...adapter_composition import profile_adapter_composition
 from ...adapter_composition_work_ports import build_work_lifecycle_ports
@@ -87,25 +86,3 @@ def test_a_projected_303_unit_leaves_another_modelo_calculable_and_its_form_read
     assert projected_form.year_projection.direction is TemporalProjectionDirection.BACKWARD
     assert projected_form.year_projection.reachable_grade is not RegistryAuthorityGrade.FILING
     assert projected_form.year_projection.words is not None
-
-
-def test_the_ledger_guard_reads_each_revision_reference_the_catalogue_holds(tmp_path: Path) -> None:
-    with (
-        profile_adapter_composition(),
-        seeded_operator_work(tmp_path, modelo="130", filing_year=filing_year_envelope().horizon) as work,
-    ):
-        _create_projected_303(work)
-        work.recalculate()
-        references = work.ports.calculation_repository.load_source_references()
-        catalogue = work.ports.calculation_repository.load(operation=work.operation)
-
-    assert references, "no stored revision, so this proves nothing"
-    assert {reference.calculation_revision_id: reference for reference in references} == {
-        revision.calculation_revision_id: CalculationRevisionSourceReference(
-            calculation_revision_id=revision.calculation_revision_id,
-            work_unit_id=revision.work_unit_id,
-            state=revision.state,
-            source_transaction_ids=tuple(revision.source_transaction_ids),
-        )
-        for revision in catalogue.values()
-    }

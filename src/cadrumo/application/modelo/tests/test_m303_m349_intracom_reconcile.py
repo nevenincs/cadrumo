@@ -42,11 +42,9 @@ from ....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
-from ....domain.modelos.calculation_revision_source_reference import CalculationRevisionSourceReference
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.errors import ModeloValidationError
 from ....domain.modelos.repository import upsert_work_unit
-from ....domain.modelos.tests.revision_source_references import source_references_of
 from ....domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
 from ...calculations.tests.filing_evidence import general_m303_filing_evidence
@@ -152,9 +150,6 @@ class _InMemoryCalculationRevisionRepository:
     @property
     def bucket_id(self) -> str | None:
         return _BUCKET_ID
-
-    def load_source_references(self) -> tuple[CalculationRevisionSourceReference, ...]:
-        return source_references_of(self._catalogue)
 
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         return self._catalogue
