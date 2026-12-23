@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import contextvars
 from contextlib import ExitStack
 from functools import cache
@@ -19,4 +20,13 @@ def _enter_published_authority_operation() -> PinnedAuthorityOperation:
 @cache
 def pinned_operation_for_tests() -> PinnedAuthorityOperation:
     """Return one published authority pin for tests that exercise formula APIs directly."""
-    return _LEASE_CONTEXT.run(_enter_published_authority_operation)
+    operation = _LEASE_CONTEXT.run(_enter_published_authority_operation)
+    # The lease's governed-fact token belongs to the private context; left to the
+    # collector at shutdown it would be reset from another context and refused.
+    atexit.register(_release_published_authority_operation)
+    return operation
+
+
+def _release_published_authority_operation() -> None:
+    pinned_operation_for_tests.cache_clear()
+    _LEASE_CONTEXT.run(_LEASES.close)
