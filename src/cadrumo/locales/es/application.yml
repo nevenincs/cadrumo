@@ -2197,10 +2197,11 @@ application:
           no lo es, corrige la causa, el sentido o la opción registrada de la factura
           y vuelve a calcular.
       invoice_reverse_charge_cuota_not_derivable:
-        what: Una factura recibida con inversión del sujeto pasivo no tiene tipo de
-          IVA, así que no se ha calculado el IVA que debes por ella.
-        what_to_do: Indica el tipo de IVA de esa factura en tus registros y vuelve
-          a calcular.
+        what: Una factura recibida con inversión del sujeto pasivo no indica tipo
+          de IVA, ni tampoco su pago, así que el IVA que debes por ella queda fuera
+          de esta declaración.
+        what_to_do: Indica el tipo de IVA en el pago de esa factura, o en la propia
+          factura, y vuelve a calcular.
       iva_compensation_annual_source_evidence_failure:
         what: El IVA anual a compensar o arrastrar se apoya en registros que no tienen
           justificante.
@@ -2663,8 +2664,9 @@ application:
         o una venta localizados allí, cambia su categoría de IVA a no sujeta por reglas
         de localización.'
       invoice_reverse_charge_rate_missing: La factura {invoice_number} de {counterparty},
-        del {row_date}, {row_amount}, no indica su tipo de IVA, así que falta en esta
-        declaración el IVA que debes por ella. Indica el tipo de IVA en la factura.
+        del {row_date}, {row_amount}, no indica su tipo de IVA, ni tampoco su pago,
+        así que falta en esta declaración el IVA que debes por ella. Indica el tipo
+        de IVA en su pago o en la factura.
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fuera de esta declaración: el movimiento que
         la paga indica otra base u otra cuota.'

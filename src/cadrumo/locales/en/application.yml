@@ -2090,10 +2090,10 @@ application:
           not, correct the invoice's cause, direction or recorded election, then calculate
           again.
       invoice_reverse_charge_cuota_not_derivable:
-        what: A received invoice with reverse charge has no VAT rate, so the VAT you
-          owe on it was not worked out.
-        what_to_do: Record the VAT rate on that invoice in your records, then calculate
-          again.
+        what: A received invoice with reverse charge states no IVA rate, and neither
+          does its payment, so the IVA you owe on it is left out of this declaration.
+        what_to_do: State the IVA rate on that invoice's payment, or on the invoice
+          itself, and calculate again.
       iva_compensation_annual_source_evidence_failure:
         what: The yearly VAT to carry forward or offset rests on records that are
           missing proof.
@@ -2538,8 +2538,9 @@ application:
         service or sale is located there, change its IVA category to not subject under
         the place-of-supply rules.'
       invoice_reverse_charge_rate_missing: Invoice {invoice_number} from {counterparty},
-        of {row_date}, {row_amount}, does not state its IVA rate, so the IVA you owe
-        on it is missing from this declaration. State the IVA rate on the invoice.
+        of {row_date}, {row_amount}, does not state its IVA rate, and neither does
+        its payment, so the IVA you owe on it is missing from this declaration. State
+        the IVA rate on its payment or on the invoice.
       ledger_invoice_left_out: 'Invoice {invoice_number} from {counterparty}, of {row_date},
         {row_amount}, is left out of this declaration: the movement paying it states
         another base or IVA amount.'

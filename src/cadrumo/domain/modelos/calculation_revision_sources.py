@@ -592,12 +592,14 @@ class CalculationSourceIssue(BaseModel):
     source produced no value, named by ``casilla_id``, which must never read as
     a zero. ``unhandled_binding_source`` is a declared source with no
     executable route. ``source_domain_not_ready`` is a source store that could
-    not be read yet. ``invoice_reverse_charge_cuota_not_derivable`` is a
-    reverse-charge invoice whose IVA owed could not be derived.
+    not be read yet.
     ``m349_operation_unclassified`` is an invoice with a party in another member
     state and no cuota whose Modelo 349 operation no record states, so the
     recapitulativa leaves it out.
     These block filing until a recalculation clears them.
+    ``invoice_reverse_charge_cuota_not_derivable`` is a reverse-charge purchase
+    left out because no record states its rate; it is named and withholds
+    nothing.
     ``terminal_origin_mismatch`` is a value that reached the declaration by an
     undeclared route; it persists so a reopened declaration still shows it, but
     withholds nothing, because the route it reports may lack a terminal origin by

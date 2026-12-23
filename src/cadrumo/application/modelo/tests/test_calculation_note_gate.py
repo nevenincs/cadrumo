@@ -130,7 +130,7 @@ def _issue(reason: str, **fields: object) -> CalculationSourceIssue:
 def test_a_blocking_note_refuses_with_its_own_sentence_and_names_every_reason() -> None:
     revision = _revision(
         _issue("unrouted_declarable_quantity", binding_source=BindingSourceKind.LEDGER_IVA_AGGREGATION),
-        _issue("invoice_reverse_charge_cuota_not_derivable"),
+        _issue("m349_operation_unclassified"),
     )
 
     with override_settings(cadrumo_output_language="en"), pytest.raises(ModeloCalculationBlockedError) as refused:
@@ -139,7 +139,7 @@ def test_a_blocking_note_refuses_with_its_own_sentence_and_names_every_reason() 
     error = refused.value
     context = error.context or {}
     assert error.code.code == "REFUSED_MODELO_CALCULATION_BLOCKED"
-    assert context["reasons"] == "invoice_reverse_charge_cuota_not_derivable,unrouted_declarable_quantity"
+    assert context["reasons"] == "m349_operation_unclassified,unrouted_declarable_quantity"
     assert context["action"] == "export"
     assert error.translated_message == "application.modelo.calc_diagnostic.unrouted_declarable_quantity.what"
 

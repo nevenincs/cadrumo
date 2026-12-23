@@ -9,9 +9,9 @@ related:
   - '[[2026-09-21-iva-workflow-reference]]'
 supersedes:
   - '2026-09-21-iva-workflow-adr'
-modified: '2026-11-08'
+modified: '2026-12-23'
 body_schema: 'body-v2'
-body_hash: 'sha256:0edb750a0c06df793d8454116ae5aedbbc6c2f6210fc460b6c29fee725908e48'
+body_hash: 'sha256:e2054db5efa5cae539813064db9f7d0e8e0d7fe19a5d645119a90d0aa5404894'
 ---
 # `iva-workflow` adr: `The invoice is the IVA source; the movement is its payment evidence` | (**status:** `accepted`)
 
@@ -46,6 +46,8 @@ The cause is by decision, not by accident. `2026-09-21-iva-workflow-adr` kept in
 - One bound: a linked movement classified as a bien de inversión acquisition stays the observation carrier, and the invoices it pays leave the invoice source, because the bienes de inversión register pairs each record with that acquisition movement.
 - An unlinked movement keeps its own IVA facts (tickets with no invoice) and is otherwise unchanged. Where the match queue proposes a pair between such a movement, carrying figures of its own, and an in-period invoice, a structured double-count finding blocks calculation until the pair is linked or dismissed. A movement with no figures of its own cannot double count and raises nothing.
 - A received domestic invoice is its own deduction authority (`invoice_evidence`). Its deduction kind comes from the linked movements' recorded deduction classification where they agree; otherwise it is `domestic_current` when every cuota line's EUR base is strictly below the registry's art. 108 escaso-valor threshold (fact 0032, "sea inferior a") for the devengo date; otherwise the kind is unresolved and reported as a blocking finding naming the invoice and the movement that pays it. No other default is invented.
+- A received intra-EU invoice is its own deduction authority too (`intra_eu_self_assessment`): LIVA art. 97.Uno.2.º and 4.º make the supplier's invoice the document that justifies the deduction of an intra-community acquisition of goods and of a service from another member state, provided the operation is consigned in the recipient's own return, which the same row does by accruing the self-assessed cuota. Its kind is `intra_eu_current` when every cuota line's EUR base is strictly below the art. 108.Dos.5.º threshold; at or above it the kind stays unresolved and named, as for a domestic purchase. (Amended 2026-12-23, approved by the coordinator.)
+- Under inversión del sujeto pasivo the supplier charges no IVA, so an invoice stating none and a payment stating the self-assessed cuota agree when their bases do. The cuota (LIVA art. 84.Uno.2.º) is computed at the rate the payment records; the stored invoice keeps what the document says. With no rate recorded on either, or payments recording different rates, the purchase is left out and named without withholding the filing. No rate is assumed. (Amended 2026-12-23, approved by the coordinator.)
 - Ledger readiness and calculation run one shared check (`period_invoice_iva_side`) over the same invoices, paying movements and findings, so the ledger never calls a period ready that calculation then refuses. A blocking finding refuses calculation before anything is written: the refusal is `REFUSED` with effect none, names the movement by date, description and amount in the served language, and offers an `open_movement` step.
 - A received invoice counts as the art. 97 document when the record holds its source document (an attachment linked to the invoice, which is how a confirmed PDF or structured e-invoice is kept) or a paying movement carries registered purchase-invoice evidence. An invoice with neither is a typed finding with a step that opens the invoice, graded like the existing deductible-evidence gap: advisory at calculation, blocking at verification, export and local filing.
 - A sealed revision guards the invoices it declared (its invoice fingerprint rows) against deletion; payment movements are no longer its sources and are not guarded by it.

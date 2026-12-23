@@ -457,12 +457,13 @@ _INTRA_EU_SERVICE = IvaCategory("intra_community_service_acquisition_reverse_cha
 _INTRA_EU_CUOTA = Decimal("420.00")
 
 
-def _received_intra_eu_service(*, linked_to: str | None = None) -> Invoice:
+def _received_intra_eu_service(*, linked_to: str | None = None, base: Decimal = _BASE) -> Invoice:
     """A service bought from a supplier established in another Member State.
 
     The supplier invoices the base alone; the line carries the rate and cuota
     the recipient self-assesses under LIVA art. 84.Uno.2.º.
     """
+    cuota = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice.model_validate(
         {
             "bucket_id": "29292929-2929-4929-8929-292929292929",
@@ -472,9 +473,9 @@ def _received_intra_eu_service(*, linked_to: str | None = None) -> Invoice:
             "counterparty_name": "Cloud Example GmbH",
             "counterparty_tax_id": "DE123456789",
             "counterparty_country": "DE",
-            "base_total": format(_BASE, "f"),
-            "iva_total": format(_INTRA_EU_CUOTA, "f"),
-            "grand_total": format(_BASE + _INTRA_EU_CUOTA, "f"),
+            "base_total": format(base, "f"),
+            "iva_total": format(cuota, "f"),
+            "grand_total": format(base + cuota, "f"),
             "currency": "EUR",
             "payment_status": "PENDING",
             "invoice_class": invoice_class_ordinaria(authority=_pinned_operation()),
@@ -484,10 +485,10 @@ def _received_intra_eu_service(*, linked_to: str | None = None) -> Invoice:
                 {
                     "description": "Alojamiento en la nube",
                     "quantity": "1",
-                    "unit_price": format(_BASE, "f"),
-                    "subtotal": format(_BASE, "f"),
+                    "unit_price": format(base, "f"),
+                    "subtotal": format(base, "f"),
                     "iva_rate": IvaRate.from_registry("RATE_21").value,
-                    "iva_amount": format(_INTRA_EU_CUOTA, "f"),
+                    "iva_amount": format(cuota, "f"),
                 },
             ],
         },
@@ -547,14 +548,13 @@ def test_a_cuota_bearing_intra_eu_invoice_keeps_its_declared_self_assessment(
     assert from_invoice == from_ledger
 
 
-def test_an_unlinked_intra_eu_invoice_is_withheld() -> None:
-    """An intra-EU acquisition is never a domestic current deduction, so the invoice alone grounds nothing.
+def test_an_unlinked_intra_eu_invoice_at_the_threshold_is_withheld() -> None:
+    """At the art. 108 escaso-valor threshold the purchase may be a bien de inversión, which the person says.
 
-    Its deduction stays withheld whatever its base, and the period reports it as
-    a finding instead of inventing an ``intra_eu_current`` family; the
+    Its deduction stays withheld and the period reports it as a finding; the
     self-assessed devengo is declared all the same (LIVA arts. 75 and 84.Uno.2.º).
     """
-    invoice = _received_intra_eu_service()
+    invoice = _received_intra_eu_service(base=_escaso_valor())
     screened = screened_invoice_iva_result(
         invoice, linked_movements=(), period=_INVOICE_QUARTER, operation=_pinned_operation()
     )

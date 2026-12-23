@@ -76,71 +76,71 @@ import type {
  * source produced no value, named by `casilla_id`, which must never read as a
  * zero. `unhandled_binding_source` is a declared source with no executable
  * route. `source_domain_not_ready` is a source store that could not be read
- * yet. `invoice_reverse_charge_cuota_not_derivable` is a reverse-charge
- * invoice whose IVA owed could not be derived. `m349_operation_unclassified`
- * is an invoice with a party in another member state and no cuota whose Modelo
- * 349 operation no record states, so the recapitulativa leaves it out. These
- * block filing until a recalculation clears them. `terminal_origin_mismatch`
- * is a value that reached the declaration by an undeclared route; it persists
- * so a reopened declaration still shows it, but withholds nothing, because the
- * route it reports may lack a terminal origin by design.
- * `ledger_amortization_row_unregistered` is a ledger row in an amortization
- * category no registered element owns. `activity_asset_foral_territory` is a
- * period in a foral territory, whose amortization is determined under foral
- * rules. `activity_asset_residence_unresolved` is a tax residence that could
- * not be read while the register holds elements. These three persist in the
- * same way: the amortization is left out and the rest of the declaration
- * stands. The other activity-asset reasons persist as durable notes for the
- * same cause: what was known about the register at calculation stays with the
- * filed record. None of them withholds anything. `advisory_binding_value` is a
- * value a binding produced whose declared grade cap stops it at calculation:
- * it names the box the value reaches and the binding, and withholds filing
- * until a recalculation under an uncapped binding clears it. `value_outcome`
- * is what the resolver stated beside that value: a proven zero persists too,
- * so a reopened declaration still shows the zero was proven, and withholds
- * nothing; a capped note without a stated outcome withholds. Only that reason
- * carries an outcome. `credit_source_disagreement` is a credit casilla whose
- * value source and a declared cross-check source differ by any amount; it
- * carries the whole `SourceDisagreementFact` in `disagreement` and withholds
- * filing. `credit_cross_check_absent` is a declared cross-check source with
- * nothing to compare, which reads "not cross-checked", never agreement, and
- * withholds nothing. `credit_resolution_stale` is a figure the operator
- * accepted that is now disputed in another way than the one accepted: the
- * resolution no longer covers it, the disagreement it restates still withholds
- * filing, and the note itself withholds nothing. `fact` states such a note's
- * own row, element, interval and amount. `binding_source` is `None` only where
- * the condition names no binding source kind. outcome.
- * `household_rows_incomplete` is a household group whose stated count is
- * larger than the rows the profile records: the recorded rows are used and the
- * group is not proven complete; it withholds nothing.
- * `household_row_fact_unstated` is a stored household row that omits a fact
- * the official design requires of every row, such as an ascendant's NIF: it
- * withholds checking, exporting and filing until the profile states the fact.
- * `ascendant_disability_minimum_not_computed` is an ascendant the mínimo por
- * ascendientes reaches whose grade reaches the disability threshold: the
- * disability minimum for that ascendant is not computed, so it withholds
- * checking, exporting and filing rather than leave the minimum silently out.
- * `descendant_minimum_not_computed` is a profile that neither records a
- * descendant nor states that there are none: the mínimo por descendientes is
- * left unworked rather than read as zero, the result does not include it, and
- * it withholds nothing. `prior_value_not_applied` is an amount the official
- * text applies only when a figure of an earlier return holds, left out of the
- * result while the filer has not stated that figure; it withholds nothing,
- * since leaving a reduction out cannot lower the tax. `prior_period_unfiled`
- * is an earlier period of this ejercicio that is not filed, whose figures were
- * read from its own latest calculation: it withholds checking, exporting and
- * filing until that period is filed and this declaration is calculated again.
- * `withholding_invoice_partly_paid` is a received invoice whose retención is
- * declared in proportion to the payments linked to it, and
- * `withholding_period_attested_empty` a withholding period whose zero rests on
- * the profile's statement that it paid nothing subject to retención; neither
- * withholds anything. `withholding_period_unstated_empty` is a withholding
- * period that holds no retención while the profile does not state that it paid
- * nothing subject to one: its figures are zero, and it withholds checking,
- * exporting and filing until the profile states the period.
- * `income_family_not_computed` is an income family the taxpayer has, by
- * classified ledger rows or a profile declaration, and the application has no
- * calculator for: it withholds checking, exporting and filing until the
+ * yet. `m349_operation_unclassified` is an invoice with a party in another
+ * member state and no cuota whose Modelo 349 operation no record states, so
+ * the recapitulativa leaves it out. These block filing until a recalculation
+ * clears them. `invoice_reverse_charge_cuota_not_derivable` is a reverse-
+ * charge purchase left out because no record states its rate; it is named and
+ * withholds nothing. `terminal_origin_mismatch` is a value that reached the
+ * declaration by an undeclared route; it persists so a reopened declaration
+ * still shows it, but withholds nothing, because the route it reports may lack
+ * a terminal origin by design. `ledger_amortization_row_unregistered` is a
+ * ledger row in an amortization category no registered element owns.
+ * `activity_asset_foral_territory` is a period in a foral territory, whose
+ * amortization is determined under foral rules.
+ * `activity_asset_residence_unresolved` is a tax residence that could not be
+ * read while the register holds elements. These three persist in the same way:
+ * the amortization is left out and the rest of the declaration stands. The
+ * other activity-asset reasons persist as durable notes for the same cause:
+ * what was known about the register at calculation stays with the filed
+ * record. None of them withholds anything. `advisory_binding_value` is a value
+ * a binding produced whose declared grade cap stops it at calculation: it
+ * names the box the value reaches and the binding, and withholds filing until
+ * a recalculation under an uncapped binding clears it. `value_outcome` is what
+ * the resolver stated beside that value: a proven zero persists too, so a
+ * reopened declaration still shows the zero was proven, and withholds nothing;
+ * a capped note without a stated outcome withholds. Only that reason carries
+ * an outcome. `credit_source_disagreement` is a credit casilla whose value
+ * source and a declared cross-check source differ by any amount; it carries
+ * the whole `SourceDisagreementFact` in `disagreement` and withholds filing.
+ * `credit_cross_check_absent` is a declared cross-check source with nothing to
+ * compare, which reads "not cross-checked", never agreement, and withholds
+ * nothing. `credit_resolution_stale` is a figure the operator accepted that is
+ * now disputed in another way than the one accepted: the resolution no longer
+ * covers it, the disagreement it restates still withholds filing, and the note
+ * itself withholds nothing. `fact` states such a note's own row, element,
+ * interval and amount. `binding_source` is `None` only where the condition
+ * names no binding source kind. outcome. `household_rows_incomplete` is a
+ * household group whose stated count is larger than the rows the profile
+ * records: the recorded rows are used and the group is not proven complete; it
+ * withholds nothing. `household_row_fact_unstated` is a stored household row
+ * that omits a fact the official design requires of every row, such as an
+ * ascendant's NIF: it withholds checking, exporting and filing until the
+ * profile states the fact. `ascendant_disability_minimum_not_computed` is an
+ * ascendant the mínimo por ascendientes reaches whose grade reaches the
+ * disability threshold: the disability minimum for that ascendant is not
+ * computed, so it withholds checking, exporting and filing rather than leave
+ * the minimum silently out. `descendant_minimum_not_computed` is a profile
+ * that neither records a descendant nor states that there are none: the mínimo
+ * por descendientes is left unworked rather than read as zero, the result does
+ * not include it, and it withholds nothing. `prior_value_not_applied` is an
+ * amount the official text applies only when a figure of an earlier return
+ * holds, left out of the result while the filer has not stated that figure; it
+ * withholds nothing, since leaving a reduction out cannot lower the tax.
+ * `prior_period_unfiled` is an earlier period of this ejercicio that is not
+ * filed, whose figures were read from its own latest calculation: it withholds
+ * checking, exporting and filing until that period is filed and this
+ * declaration is calculated again. `withholding_invoice_partly_paid` is a
+ * received invoice whose retención is declared in proportion to the payments
+ * linked to it, and `withholding_period_attested_empty` a withholding period
+ * whose zero rests on the profile's statement that it paid nothing subject to
+ * retención; neither withholds anything. `withholding_period_unstated_empty`
+ * is a withholding period that holds no retención while the profile does not
+ * state that it paid nothing subject to one: its figures are zero, and it
+ * withholds checking, exporting and filing until the profile states the
+ * period. `income_family_not_computed` is an income family the taxpayer has,
+ * by classified ledger rows or a profile declaration, and the application has
+ * no calculator for: it withholds checking, exporting and filing until the
  * family's casillas are entered by hand. `fact` states such a note's own row,
  * element, interval and amount. `binding_source` is `None` only where the
  * condition names no binding source kind. `precedence_tier_divergence` is a

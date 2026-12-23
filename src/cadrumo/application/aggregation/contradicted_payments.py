@@ -166,8 +166,9 @@ def _group_contradicts(
     the link tolerance, for the cent each was rounded to.
 
     Under inversión del sujeto pasivo the supplier is paid the base alone and the
-    recipient self-assesses the cuota (LIVA art. 84.Uno.2.º), so a movement
-    stating no cuota there agrees with an invoice carrying the self-assessed one.
+    recipient self-assesses the cuota (LIVA art. 84.Uno.2.º). Either record may
+    hold that cuota and the other none, so a cuota only one side states there is
+    no disagreement; two different ones still are.
     """
     figures = _group_figures(invoices, movements) if movements else None
     if figures is None:
@@ -177,8 +178,10 @@ def _group_contradicts(
     if any(cash is None for cash in sums):
         return False
     (base_paid, cuota_paid), (base_owed, cuota_owed) = sums, (owed for _, owed in figures)
-    if cuota_paid == 0 and all(recipient_self_assesses(invoice, authority=authority) for invoice in invoices):
-        cuota_owed = Decimal(0)
+    if (cuota_paid == 0 or cuota_owed == 0) and all(
+        recipient_self_assesses(invoice, authority=authority) for invoice in invoices
+    ):
+        cuota_paid = cuota_owed = Decimal(0)
     return any(
         paid is not None and abs(round_to_cents(paid) - owed) > tolerance
         for paid, owed in ((base_paid, base_owed), (cuota_paid, cuota_owed))
