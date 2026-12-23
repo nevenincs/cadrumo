@@ -7,13 +7,18 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AsyncExitStack
 from functools import partial
 from pathlib import Path
 from typing import cast
 
 from ..adapters.inbound.justificante.parser import parse_justificante_bytes
 from ..adapters.outbound.aeat.browser.factory import default_browser_session_factory
-from ..adapters.outbound.aeat.sede.declarations import open_declarations_register, shared_playwright
+from ..adapters.outbound.aeat.sede.declarations import (
+    DeclaracionesRegisterSession,
+    open_declarations_register,
+    shared_playwright,
+)
 from ..adapters.outbound.aeat.sede.declarations_remote import extract_csv_from_url
 from ..adapters.outbound.aeat.sede.filed_observation_persistence import FilingReconciliationAdapter
 from ..adapters.outbound.aeat.verify.contract import (
@@ -23,6 +28,7 @@ from ..adapters.outbound.aeat.verify.contract import (
 )
 from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ..adapters.persistence.profile.calculation_observations import CalculationObservationRepository
+from ..adapters.persistence.profile.filed_register_ledger import FiledRegisterLedgerRepository
 from ..adapters.persistence.profile.justificante import JustificanteRepository
 from ..adapters.persistence.profile.justificante_capture_snapshots import (
     active_justificante_capture_count,
@@ -40,6 +46,12 @@ from ..application.calculations.observations_repository import ObservationSource
 from ..application.live.expedientes_ports import ExpedientesDeclaration
 from ..application.live.filed_data_ports import FiledEffectGuard
 from ..application.live.filed_observation_ports import FiledObservationProtocol
+from ..application.live.filed_register_ledger import (
+    FiledRegisterLedgerPort,
+    FiledRegisterReading,
+    filed_register_sweep_needed,
+)
+from ..application.live.filed_register_sweep import FiledRegisterAnswerKind
 from ..application.live.justificante import (
     JustificanteCaptureSnapshot,
     JustificanteCaptureSnapshotRepository,
@@ -59,7 +71,7 @@ from ..application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.errors.hierarchy import InternalInvariantError
-from ..core.time.clock import now
+from ..core.time.clock import now, today_madrid
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.justificante.schema import Justificante
 
@@ -117,13 +129,52 @@ class _LiveRead:
         certificate_secret_backend_factory: CertificateSecretBackendFactory,
         operator_scope_ports: OperatorScopePorts,
         operation: PinnedAuthorityOperation,
+        register_ledger: FiledRegisterLedgerPort,
     ) -> None:
         self._certificate_secret_backend_factory = certificate_secret_backend_factory
         self._operator_scope_ports = operator_scope_ports
         self._operation = operation
+        self._register_ledger = register_ledger
         self._session: AeatSession | None = None
         self._settings: Settings | None = None
         self._declarations: dict[str, ExpedientesDeclaration] = {}
+        self._register: DeclaracionesRegisterSession | None = None
+        self._opened: AsyncExitStack | None = None
+
+    async def _open_register(self, session: AeatSession, settings: Settings) -> DeclaracionesRegisterSession:
+        """Return the one register this read opens, kept open from the listing to the receipt."""
+        if self._register is not None:
+            return self._register
+        opened = AsyncExitStack()
+        try:
+            playwright = await opened.enter_async_context(shared_playwright(session))
+            register = await opened.enter_async_context(
+                open_declarations_register(
+                    session,
+                    operation=self._operation,
+                    settings=settings,
+                    playwright=playwright,
+                    through_engine=settings.cadrumo_live_filed_register_questions == "engine",
+                )
+            )
+        except BaseException:
+            await opened.aclose()
+            raise
+        self._opened, self._register = opened, register
+        return register
+
+    def _stored_listing(self, modelo: str, year: int) -> tuple[ExpedientesDeclaration, ...] | None:
+        """Return the pair's rows from the register reading a sync keeps, or ``None`` when it must be asked."""
+        ledger = self._register_ledger.load()
+        if filed_register_sweep_needed(((modelo, year),), ledger, today=today_madrid(), moment=now()):
+            return None
+        answer = FiledRegisterReading(ledger=ledger).answer(modelo, year)
+        return answer.rows if answer.kind is FiledRegisterAnswerKind.ROWS and answer.rows else None
+
+    async def close(self) -> None:
+        opened, self._opened, self._register = self._opened, None, None
+        if opened is not None:
+            await opened.aclose()
 
     async def declarations(
         self,
@@ -142,15 +193,10 @@ class _LiveRead:
             effect_guard=effect_guard,
             on_session_write=on_session_write,
         )
-        async with (
-            shared_playwright(session) as playwright,
-            open_declarations_register(
-                session,
-                operation=self._operation,
-                settings=settings,
-                playwright=playwright,
-            ) as register,
-        ):
+        # A pair the stored reading answers is not asked again: the receipt's own search finds its row.
+        declarations = self._stored_listing(modelo, year)
+        if declarations is None:
+            register = await self._open_register(session, settings)
             declarations = tuple(await register.walk(modelo=modelo, ejercicio=year))
         self._session = session
         self._settings = settings
@@ -172,16 +218,8 @@ class _LiveRead:
         declaration = self._declarations.get(expediente_id)
         if session is None or settings is None or declaration is None:
             raise InternalInvariantError("live justificante capture requires declaration discovery")
-        async with (
-            shared_playwright(session) as playwright,
-            open_declarations_register(
-                session,
-                operation=self._operation,
-                settings=settings,
-                playwright=playwright,
-            ) as register,
-        ):
-            artefact, body = await register.capture_justificante(declaration)
+        register = await self._open_register(session, settings)
+        artefact, body = await register.capture_justificante(declaration)
         return CapturedJustificante(
             expediente_id=declaration.expediente_id,
             csv=extract_csv_from_url(str(artefact.source_url)),
@@ -328,7 +366,12 @@ def build_justificante_live_read_port(
     operation: PinnedAuthorityOperation,
 ) -> JustificanteLiveReadPort:
     """Bind the authenticated live justificante reader."""
-    return _LiveRead(certificate_secret_backend_factory, operator_scope_ports, operation)
+    return _LiveRead(
+        certificate_secret_backend_factory,
+        operator_scope_ports,
+        operation,
+        FiledRegisterLedgerRepository(),
+    )
 
 
 def build_justificante_authenticity_verifier() -> JustificanteAuthenticityVerifierPort:

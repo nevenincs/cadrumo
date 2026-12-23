@@ -1160,15 +1160,19 @@ async def capture_justificante_snapshot_outcome(
     authority_operation: PinnedAuthorityOperation,
 ) -> JustificanteCaptureOutcome:
     """Capture a justificante and report the separate metadata and filing-evidence outcomes."""
-    declarations = await read_port.declarations(
-        modelo=modelo, year=year, effect_guard=effect_guard, on_session_write=on_session_write
-    )
-    expediente = resolve_period_declaration(
-        declarations=declarations,
-        modelo=modelo,
-        period=period,
-    )
-    capture = await read_port.capture(expediente_id=expediente.expediente_id)
+    try:
+        declarations = await read_port.declarations(
+            modelo=modelo, year=year, effect_guard=effect_guard, on_session_write=on_session_write
+        )
+        expediente = resolve_period_declaration(
+            declarations=declarations,
+            modelo=modelo,
+            period=period,
+        )
+        capture = await read_port.capture(expediente_id=expediente.expediente_id)
+    finally:
+        # The listing and the receipt share one open register, so the pair is searched once.
+        await read_port.close()
     async with _local_effect_boundary(effect_guard):
         persisted = service.capture(
             modelo=modelo,

@@ -187,6 +187,9 @@ class _ReadPort:
             pdf_sha256=_PDF_SHA256,
         )
 
+    async def close(self) -> None:
+        self.events.append("remote-read-closed")
+
 
 class _Verifier:
     def __init__(self, events: list[str], *, resources: ObservableBrowserResources) -> None:

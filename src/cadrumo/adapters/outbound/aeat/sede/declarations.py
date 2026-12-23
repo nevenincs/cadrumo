@@ -413,6 +413,11 @@ class _RegisterForm:
         self._years: dict[str, tuple[int, ...]] = {}
         self._loads = 0
 
+    @property
+    def drivable(self) -> bool:
+        """Return whether the form is loaded and nothing covers it."""
+        return self._drivable
+
     def shows(self, declaration: ExpedientesDeclaration) -> bool:
         """Return whether the last completed search returned ``declaration``'s row."""
         return (
@@ -1185,6 +1190,10 @@ class DeclaracionesRegisterSession:
         """
         if self._last_failure is not None and self._failures_in_a_row >= _FAILED_SEARCHES_LIMIT:
             raise self._last_failure.with_traceback(None)
+        listed = await self._rows_through_engine(modelo=modelo, ejercicio=ejercicio)
+        if listed is not None:
+            self._failures_in_a_row = 0
+            return listed
         try:
             results = await self._form.search(modelo=modelo, ejercicio=ejercicio)
         except SedeNavigationError as exc:
@@ -1216,18 +1225,49 @@ class DeclaracionesRegisterSession:
         )
         return results
 
+    async def _rows_through_engine(
+        self, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy = READ_GUARD_POLICY
+    ) -> tuple[ExpedientesDeclaration, ...] | None:
+        """Return one pair's rows as the page's own engine lists them, or ``None`` when that proved nothing.
+
+        ``None`` leaves the pair to the form on screen: this register does not
+        ask through the engine, or the engine gave no listing.
+        """
+        if not self._through_engine:
+            return None
+        try:
+            if not self._form.drivable:
+                await self._form.load()
+            answer = await self._form.ask_through_engine(modelo=modelo, ejercicio=ejercicio, read_policy=read_policy)
+        except SedeNavigationError as exc:
+            _raise_if_session_ended(exc)
+            return None
+        if answer is None or answer.kind not in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
+            return None
+        return answer.rows
+
     async def capture_justificante(self, declaration: ExpedientesDeclaration) -> tuple[FiledDeclaracionArtefact, bytes]:
-        """Read the selected register row's receipt without requiring calculation extraction."""
+        """Read the selected register row's receipt without requiring calculation extraction.
+
+        A form that already shows the row is not searched again; one that does
+        not is searched once, through the page's own engine when this register
+        asks that way and on screen otherwise.
+        """
         snapshot = registry_snapshot_for_declaration(declaration, operation=self._operation)
         read_policy = read_guard_policy_from_snapshot(snapshot)
-        self._form.forget()
-        if not await drive_search(
-            self._page,
-            modelo=declaration.modelo,
-            ejercicio=declaration.ejercicio,
-            read_policy=read_policy,
-        ):
-            raise SedeNavigationError("AEAT declarations register no longer offers the selected filing year")
+        if not self._form.shows(declaration):
+            await self._rows_through_engine(
+                modelo=declaration.modelo, ejercicio=declaration.ejercicio, read_policy=read_policy
+            )
+        if not self._form.shows(declaration):
+            self._form.forget()
+            if not await drive_search(
+                self._page,
+                modelo=declaration.modelo,
+                ejercicio=declaration.ejercicio,
+                read_policy=read_policy,
+            ):
+                raise SedeNavigationError("AEAT declarations register no longer offers the selected filing year")
         current = register_rows_from_snapshot(
             await self._page.content(),
             modelo=declaration.modelo,
@@ -1247,6 +1287,7 @@ class DeclaracionesRegisterSession:
             cell_index=selected.justificante_cell_index,
             kind="justificante_pdf",
             read_policy=read_policy,
+            engine_page=self._page if self._through_engine else None,
         )
 
     async def capture_observation(

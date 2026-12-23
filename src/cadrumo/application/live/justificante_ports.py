@@ -127,6 +127,10 @@ class JustificanteLiveReadPort(Protocol):
         """Capture one authenticated receipt for an expediente."""
         ...
 
+    async def close(self) -> None:
+        """Release whatever the read kept open between the listing and the receipt."""
+        ...
+
 
 class JustificanteAuthenticityVerifierPort(Protocol):
     """Read-only CSV cotejo operation."""
