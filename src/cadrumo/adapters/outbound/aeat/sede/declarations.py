@@ -132,6 +132,7 @@ _SEARCH_EXCHANGE_START_MS: Final = 2000
 _UNREAD_MODELOS_LIMIT: Final = 3
 # Searches failed in a row before a sweep stops driving the form.
 _FAILED_SEARCHES_LIMIT: Final = 4
+_MODELO_MISSING_STAGE: Final = "modelo_option_missing"
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
 _FORM_COMPLAINT_SELECTOR: Final = ".z-messagebox-window, .z-errorbox"
@@ -338,10 +339,6 @@ def filed_register_ejercicio_options(html: str) -> tuple[int, ...]:
 def _not_reused(modelo: str, ejercicio: int, reason: str) -> None:
     """Record why a search could not be trusted on the form as it stood."""
     log.info("declarations register form not reused modelo=%s ejercicio=%d reason=%s", modelo, ejercicio, reason)
-
-
-class _ModeloNotOfferedError(SedeNavigationError):
-    """The form works and does not offer the modelo asked for."""
 
 
 class _RegisterForm:
@@ -713,10 +710,11 @@ class DeclaracionesRegisterSession:
             raise self._last_failure.with_traceback(None)
         try:
             results = await self._form.search(modelo=modelo, ejercicio=ejercicio)
-        except _ModeloNotOfferedError:
-            self._failures_in_a_row = 0
-            raise
         except SedeNavigationError as exc:
+            if (exc.context or {}).get("stage") == _MODELO_MISSING_STAGE:
+                # The form works; it only lacks the modelo.
+                self._failures_in_a_row = 0
+                raise
             self._failures_in_a_row += 1
             self._last_failure = exc
             log.info(
@@ -995,13 +993,13 @@ async def drive_search(
         option_match=modelo,
         read_policy=read_policy,
     ):
-        raise _ModeloNotOfferedError(
+        raise SedeNavigationError(
             f"AEAT declarations register does not offer modelo {modelo!r}",
             translated_message=tr("adapters.sede.errors.modelo_unavailable"),
             failure_mode=SedeFailureMode.EXTERNAL_SHAPE_CHANGED,
             context=await declarations_page_shape_context_from_page(
                 page,
-                stage="modelo_option_missing",
+                stage=_MODELO_MISSING_STAGE,
                 modelo=modelo,
                 ejercicio=ejercicio,
             ),
