@@ -17,6 +17,7 @@ from typing import override
 
 import pytest
 
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.tests.withholding_zero_blocks import zeroed_withholding_blocks
@@ -49,7 +50,7 @@ from .withholding_filer_profile_support import withholding_work_profile
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _BUCKET = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-_YEAR = 2025
+_YEAR = filing_year_envelope().horizon
 _QUARTERS = ("1T", "2T", "3T", "4T")
 _Billed = tuple[Invoice, tuple[Transaction, ...]]
 
