@@ -106,7 +106,7 @@ const ADMITTED: &[(&str, Kind)] = &[
     ("ledger.evidence.attachment_view", Read),
     ("ledger.evidence.batch", Write),
     ("ledger.evidence.confirm", Write),
-    ("ledger.evidence.extract", Write),
+    ("ledger.evidence.extract", Read),
     ("ledger.evidence.list", Read),
     ("ledger.evidence.page", Read),
     ("ledger.evidence.probe", Read),
