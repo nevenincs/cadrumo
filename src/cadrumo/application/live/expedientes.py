@@ -32,16 +32,22 @@ from pydantic import BaseModel, Field
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import SnapshotId
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.time.clock import now
+from ...core.time.clock import now, today_madrid
 from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
 from ..auth.operator_scope_ports import OperatorScopePorts
 from ..auth.protocols import BrowserSessionFactoryPort
-from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import LiveApplicationInputError
 from .expedientes_ports import ExpedientesDeclaration, ExpedientesPorts
 from .filed_capture_queries import filed_capture_modelos
+from .filed_register_ledger import (
+    FiledRegisterLedger,
+    FiledRegisterReading,
+    filed_register_sweep_needed,
+    read_filed_register,
+    store_filed_register_ledger,
+)
+from .filed_register_sweep import FiledRegisterAnswerKind, filed_register_failure_text
 from .remote_state_models import ExpedientesBulkCaptureFailureRow, ExpedientesBulkCaptureReport
-from .remote_state_outcomes import bounded_context_text
 from .session import SessionWriteReporter, active_verified_session
 from .snapshot_base import (
     SnapshotNotFoundError,
@@ -237,8 +243,17 @@ async def capture_expedientes_bulk(
     authority_operation: PinnedAuthorityOperation,
     effect_guard: ExpedientesEffectGuard,
     on_session_write: SessionWriteReporter | None = None,
+    full: bool = False,
+    cancelled: Callable[[], bool] | None = None,
 ) -> ExpedientesBulkCaptureReport:
-    """Capture each requested declaration-register view while reporting isolated failures."""
+    """Report the declaration register for the requested modelos and years from one register sweep.
+
+    Each pair is read from the remembered answers when they still hold and asked
+    in one sweep otherwise, so a capture that follows another read of the same
+    register asks nothing again. A pair that failed, was not asked or is not
+    readable with this sign-in is a failure row; the sweep's answers are stored
+    once, after its last question, with the snapshot.
+    """
     if year_from > year_to:
         raise LiveApplicationInputError(
             translated_message="live.errors.year_range_invalid",
@@ -266,27 +281,31 @@ async def capture_expedientes_bulk(
     successful_query_count = 0
     newly_persisted = False
 
-    async with ports.declaration_reader.open_register(
-        session, settings=settings, authority_operation=authority_operation
-    ) as register:
-        for code in resolved_modelos:
-            for year in range(year_to, year_from - 1, -1):
-                try:
-                    declarations = await register.walk(modelo=code, ejercicio=year)
-                except ProfileAccessRefusedError:
-                    raise
-                except Exception as exc:
-                    failures.append(
-                        ExpedientesBulkCaptureFailureRow(
-                            modelo=code,
-                            year=year,
-                            error_type=exc.__class__.__name__,
-                            message=bounded_context_text(exc),
-                        ),
-                    )
-                    continue
-                successful_query_count += 1
-                declarations_for_snapshot.extend(declarations)
+    grid = tuple((code, year) for code in resolved_modelos for year in range(year_to, year_from - 1, -1))
+    ledger = ports.register_ledger.load() if ports.register_ledger is not None else FiledRegisterLedger()
+    moment, today = now(), today_madrid()
+    reading = FiledRegisterReading(ledger=ledger)
+    # The register is opened only when the ledger leaves something to ask.
+    if filed_register_sweep_needed(grid, ledger, today=today, moment=moment, full=full):
+        async with ports.declaration_reader.open_register(
+            session, settings=settings, authority_operation=authority_operation
+        ) as register:
+            reading = await read_filed_register(
+                grid, ledger=ledger, register=register, today=today, moment=moment, full=full, cancelled=cancelled
+            )
+        if ports.register_ledger is not None:
+            await store_filed_register_ledger(ports.register_ledger, reading.ledger, effect_guard=effect_guard)
+    for code, year in grid:
+        answer = reading.answer(code, year)
+        if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
+            successful_query_count += 1
+            declarations_for_snapshot.extend(answer.rows)
+            continue
+        # A pair with no listing is named as such, never counted as nothing filed.
+        error_type, message = filed_register_failure_text(answer)
+        failures.append(
+            ExpedientesBulkCaptureFailureRow(modelo=code, year=year, error_type=error_type, message=message),
+        )
 
     if successful_query_count:
         capture = ExpedientesCapture(

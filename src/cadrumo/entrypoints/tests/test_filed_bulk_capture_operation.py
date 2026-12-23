@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,7 +25,6 @@ from cadrumo.application.live.filed_data_ports import (
     FiledArtefactSink,
     FiledDataCapturePort,
     FiledDataRegisterPort,
-    FiledDeclarationAvailabilityReportProtocol,
     FiledEffectGuard,
 )
 from cadrumo.application.live.filed_history_operation import FiledHistoryComposition
@@ -90,19 +88,6 @@ class _NeverOpenFiledDataPort:
         on_session_write: SessionWriteReporter | None = None,
     ) -> AbstractAsyncContextManager[FiledDataRegisterPort]:
         raise AssertionError(f"unsupported-only preview unexpectedly opened register: {operation}")
-
-    async def discover_availability(
-        self,
-        *,
-        operation: str,
-        effect_guard: FiledEffectGuard | None = None,
-        on_session_write: SessionWriteReporter | None = None,
-        authority_operation: PinnedAuthorityOperation,
-        modelos: Collection[str] | None = None,
-        ask: Callable[[str, int], bool] | None = None,
-        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-    ) -> FiledDeclarationAvailabilityReportProtocol:
-        raise AssertionError("unsupported-only preview unexpectedly read register availability")
 
     async def capture_source_observations(
         self,

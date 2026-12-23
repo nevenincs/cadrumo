@@ -63,6 +63,7 @@ from ..adapters.persistence.profile.calculation_observations import (
     CalculationObservationRepository,
     IvaWalletDecisionRepository,
 )
+from ..adapters.persistence.profile.filed_register_ledger import FiledRegisterLedgerRepository
 from ..adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ..adapters.persistence.profile.iva_remote_state import IvaRemoteStateAcquisitionManifestRepository
 from ..adapters.persistence.profile.justificante import JustificanteRepository
@@ -322,6 +323,7 @@ def compose_filed_observation_persistence_ports(
         parser=FiledObservationParserAdapter(),
         transformation=transformation,
         observation_persistence=FiledObservationStoreAdapter(root=output_root, objects=objects),
+        register_ledger=FiledRegisterLedgerRepository(objects=objects),
         calculation_repository=CalculationObservationRepositoryAdapter(repository=calculation_repository),
         iva_history_repository=IvaHistoryRepositoryAdapter(repository=iva_history_repository),
         iva_observation_persistence=IvaObservationPersistenceAdapter(),

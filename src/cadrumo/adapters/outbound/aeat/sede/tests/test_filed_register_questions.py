@@ -148,3 +148,27 @@ def test_two_worker_pages_answer_the_plan_between_them_like_one() -> None:
     assert result == alone
     assert sorted(register.searches) == sorted(plan)
     assert register.form_loads == 2
+
+
+def test_a_modelo_with_no_year_to_choose_fails_and_does_not_spoil_the_next() -> None:
+    register = FakeRegister(_FILED, modelos=("036", "303"), years=(YEAR,), yearless=("036",))
+
+    result = _sweep(register, (("036", YEAR), ("303", YEAR)))
+
+    assert _answers(result) == {
+        ("036", YEAR): FiledRegisterFailureReason.FORM_UNDRIVABLE.value,
+        ("303", YEAR): _FILED[("303", YEAR)],
+    }
+
+
+def test_a_form_that_stops_giving_years_is_left_and_keeps_what_it_answered() -> None:
+    broken = ("036", "100", "111")
+    register = FakeRegister(_FILED, modelos=("303", *broken, "190"), years=(YEAR,), yearless=broken)
+
+    result = _sweep(register, tuple((modelo, YEAR) for modelo in ("303", *broken, "190")))
+
+    assert _answers(result) == {
+        ("303", YEAR): _FILED[("303", YEAR)],
+        **{(modelo, YEAR): FiledRegisterFailureReason.FORM_UNDRIVABLE.value for modelo in broken},
+        ("190", YEAR): FiledRegisterAnswerKind.NOT_ASKED.value,
+    }

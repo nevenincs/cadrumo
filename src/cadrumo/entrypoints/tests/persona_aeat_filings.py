@@ -13,8 +13,7 @@ history.
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Generator
+from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, time
@@ -23,9 +22,6 @@ from uuid import UUID
 from ...adapters.outbound.aeat.sede.schema import (
     FiledDeclaracionArtefact,
     FiledDeclaracionObservation,
-    FiledDeclarationAvailability,
-    FiledDeclarationAvailabilityReport,
-    FiledRegisterAnswer,
     ObservedCasillaValue,
 )
 from ...application.auth.certificate_secret_backend import CertificateSecretBackendFactory
@@ -42,6 +38,11 @@ from ...application.live.filed_data_ports import (
 )
 from ...application.live.filed_observation_ports import FiledObservationProtocol
 from ...application.live.session import SessionWriteReporter
+from ...application.live.tests.walked_register_questions import (
+    TEST_SIGN_IN_METHOD,
+    WalkedRegisterQuestions,
+    walked_question_forms,
+)
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.casilla_value_kind import CasillaValueKind
 from ...core.external_constants import load_external_constants
@@ -204,6 +205,12 @@ class _RecordedRegisterSession:
                 return filing
         raise LookupError(f"the register holds no expediente {declaration.expediente_id}")
 
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         return tuple(
             filing.declaration
@@ -258,38 +265,6 @@ class RecordedAeatRegister:
     ) -> AsyncGenerator[FiledDataRegisterPort]:
         del operation, authority_operation, effect_guard, on_session_write
         yield _RecordedRegisterSession(self._active())
-
-    async def discover_availability(
-        self,
-        *,
-        operation: str,
-        effect_guard: FiledEffectGuard | None = None,
-        on_session_write: SessionWriteReporter | None = None,
-        authority_operation: PinnedAuthorityOperation,
-        modelos: Collection[str] | None = None,
-        ask: Callable[[str, int], bool] | None = None,
-        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-    ) -> FiledDeclarationAvailabilityReport:
-        del operation, effect_guard, on_session_write, on_modelo_read
-        years: dict[str, Counter[int]] = {}
-        for filing in self._active():
-            years.setdefault(filing.declaration.modelo, Counter())[filing.declaration.ejercicio] += 1
-        return FiledDeclarationAvailabilityReport(
-            items=tuple(
-                FiledDeclarationAvailability(
-                    modelo=modelo,
-                    ejercicios=tuple(sorted(offered, reverse=True)),
-                    answers=tuple(
-                        FiledRegisterAnswer(ejercicio=year, declaration_count=offered[year])
-                        for year in sorted(offered, reverse=True)
-                        if ask is not None and ask(modelo, year)
-                    ),
-                )
-                for modelo, offered in sorted(years.items())
-                if modelos is None or modelo in modelos
-            ),
-            discovered_at=now(),
-        )
 
     async def capture_source_observations(
         self,

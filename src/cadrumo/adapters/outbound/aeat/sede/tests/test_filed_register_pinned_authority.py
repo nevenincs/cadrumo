@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -34,7 +35,7 @@ async def test_open_register_passes_the_pinned_authority_and_closes_both_scopes(
     session = cast(AeatSession, object())
     settings = Settings.model_construct(cadrumo_live_filed_register_walk_timeout_ms=4321)
     playwright = cast(Playwright, object())
-    register = cast(DeclaracionesRegisterSession, object())
+    register = cast(DeclaracionesRegisterSession, SimpleNamespace(question_forms=()))
     expected_secret_backend_factory = cast(CertificateSecretBackendFactory, object())
     expected_browser_session_factory = cast(BrowserSessionFactoryPort, object())
     expected_operator_scope_ports = cast(OperatorScopePorts, object())
@@ -83,7 +84,9 @@ async def test_open_register_passes_the_pinned_authority_and_closes_both_scopes(
         operation: PinnedAuthorityOperation,
         settings: Settings,
         playwright: Playwright | None = None,
+        workers: int = 1,
     ) -> AsyncGenerator[DeclaracionesRegisterSession]:
+        assert workers == expected_settings.cadrumo_live_filed_register_sweep_workers
         assert received_session is session
         assert operation is pinned_authority
         assert settings is expected_settings

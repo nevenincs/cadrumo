@@ -8,7 +8,7 @@ small structural ports by an outer composition root.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import TYPE_CHECKING, Protocol
 
@@ -23,6 +23,7 @@ from .session import SessionWriteReporter
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import ModeloRevision
+    from .filed_register_sweep import FiledRegisterQuestionPort
 
 
 class FiledRegisterDeclarationProtocol(FiledDeclarationProtocol, Protocol):
@@ -160,6 +161,16 @@ class FiledDataRegisterPort(Protocol):
         """Return the configured timeout for one register walk."""
         ...
 
+    @property
+    def sign_in_method(self) -> str:
+        """Return how the taxpayer is signed in."""
+        ...
+
+    @property
+    def question_forms(self) -> Sequence[FiledRegisterQuestionPort]:
+        """Return the open forms a register sweep asks on, one per worker."""
+        ...
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         """Read one modelo/year register result."""
         ...
@@ -192,24 +203,6 @@ class FiledDataCapturePort(Protocol):
         on_session_write: SessionWriteReporter | None = None,
     ) -> AbstractAsyncContextManager[FiledDataRegisterPort]:
         """Open one reusable register session for a walk or capture sweep."""
-        ...
-
-    async def discover_availability(
-        self,
-        *,
-        operation: str,
-        effect_guard: FiledEffectGuard | None = None,
-        on_session_write: SessionWriteReporter | None = None,
-        authority_operation: PinnedAuthorityOperation,
-        modelos: Collection[str] | None = None,
-        ask: Callable[[str, int], bool] | None = None,
-        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-    ) -> FiledDeclarationAvailabilityReportProtocol:
-        """Read the register's offered modelo/year options and search the pairs ``ask`` accepts.
-
-        ``modelos`` bounds whose years are read; the other offered modelos come
-        back with no year. ``on_modelo_read`` is told how many are done of how many.
-        """
         ...
 
     async def capture_source_observations(

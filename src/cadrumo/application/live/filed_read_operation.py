@@ -35,10 +35,11 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_capture_queries import list_filed_data, list_filed_data_bulk
 from .filed_data import FiledDataListingRow
-from .filed_data_ports import FiledDataCapturePort
+from .filed_data_ports import FiledDataCapturePort, LocalEffectTracker
 from .filed_history_discovery import FiledHistoryDiscoveryReport, discover_filed_history, resolve_discovery_profile
-from .filed_history_events import FILED_HISTORY_MODELO_PROGRESS_UNIT
+from .filed_history_events import FILED_HISTORY_PAIR_PROGRESS_UNIT
 from .filed_history_operation import FiledHistoryBrowserResourcesFactory, FiledHistoryProviderPreflight
+from .filed_observation_ports import FiledObservationPersistencePorts
 from .live_operation_execution import (
     own_provider_browser,
     publish_live_read_report,
@@ -203,6 +204,11 @@ class FiledReadComposition(Protocol):
         """Return the authenticated Sede register port."""
         ...
 
+    @property
+    def ports(self) -> FiledObservationPersistencePorts:
+        """Return the persistence bundle that carries the register ledger."""
+        ...
+
 
 class FiledReadCompositionFactory(Protocol):
     """Compose filed-register readers under the operation's held authority pin."""
@@ -331,12 +337,12 @@ class FiledDiscoverExecutor:
         resources = await own_provider_browser(
             context, self._browser_resources_factory, acquire_phase=_DISCOVER_PHASES[1]
         )
-        session_receipt = await track_capture_session(context, may_write=False)
+        # The sweep's answers are kept, so an interruption is never read as no change.
+        session_receipt = await track_capture_session(context, may_write=True)
+        local = LocalEffectTracker(context.cancellation.irreversible_section)
 
-        async def modelo_read(completed: int, total: int) -> None:
-            await context.events.progress(
-                completed=completed, total=total, unit_code=FILED_HISTORY_MODELO_PROGRESS_UNIT
-            )
+        async def pair_answered(completed: int, total: int) -> None:
+            await context.events.progress(completed=completed, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT)
 
         with (
             retain_failed_operation_resources(context.cleanup, family=OperationOwnedResource.PROCESS),
@@ -346,18 +352,18 @@ class FiledDiscoverExecutor:
                 filed_data_port=composition.filed_data_port,
                 profile=profile,
                 operation=context.authority_operation,
-                effect_guard=context.cancellation.irreversible_section,
+                effect_guard=local.enter,
                 on_session_write=session_receipt,
                 year_from=request.payload.year_from,
                 year_to=request.payload.year_to,
-                search_register=True,
-                on_modelo_read=modelo_read,
+                register_ledger=composition.ports.register_ledger,
+                on_answer=pair_answered,
             )
         return await publish_live_read_report(
             context,
             report,
             result_phase=_DISCOVER_PHASES[2],
-            effect=session_receipt.combine(OperationEffect.NONE),
+            effect=session_receipt.combine(OperationEffect.UPDATED if local.started else OperationEffect.NONE),
             task_name="filed-discover-result",
         )
 

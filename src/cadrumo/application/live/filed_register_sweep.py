@@ -71,6 +71,9 @@ class FiledRegisterPairAnswer(BaseModel):
     kind: FiledRegisterAnswerKind
     rows: tuple[ExpedientesDeclaration, ...] = ()
     failure_reason: FiledRegisterFailureReason | None = None
+    #: For an incomplete listing: the rows the page showed and the rows it said there are.
+    rendered_count: int | None = Field(default=None, ge=0)
+    declared_total: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -79,6 +82,10 @@ class FiledRegisterPairAnswer(BaseModel):
             raise ValueError("only a listing answer carries rows")
         if (self.failure_reason is not None) != (self.kind is FiledRegisterAnswerKind.FAILED):
             raise ValueError("a failed answer, and only a failed answer, names its reason")
+        if (self.rendered_count is not None or self.declared_total is not None) and (
+            self.failure_reason is not FiledRegisterFailureReason.INCOMPLETE_LISTING
+        ):
+            raise ValueError("only an incomplete listing carries row counts")
         if any((row.modelo, row.ejercicio) != (self.modelo, self.ejercicio) for row in self.rows):
             raise ValueError("a listing answer carries only its own pair's rows")
         return self
@@ -96,11 +103,32 @@ def filed_register_answer(
     *,
     rows: Sequence[ExpedientesDeclaration] = (),
     failure_reason: FiledRegisterFailureReason | None = None,
+    rendered_count: int | None = None,
+    declared_total: int | None = None,
 ) -> FiledRegisterPairAnswer:
     """Build one answer."""
     return FiledRegisterPairAnswer(
-        modelo=modelo, ejercicio=ejercicio, kind=kind, rows=tuple(rows), failure_reason=failure_reason
+        modelo=modelo,
+        ejercicio=ejercicio,
+        kind=kind,
+        rows=tuple(rows),
+        failure_reason=failure_reason,
+        rendered_count=rendered_count,
+        declared_total=declared_total,
     )
+
+
+def filed_register_failure_text(answer: FiledRegisterPairAnswer) -> tuple[str, str]:
+    """Return the type and the message that report a pair the register gave no listing for.
+
+    Such a pair is named as exactly what happened to it (failed, with the
+    reason; not asked; not readable with this sign-in) and never as nothing filed.
+    """
+    reason = answer.failure_reason.value if answer.failure_reason is not None else answer.kind.value
+    message = f"the register gave no listing for modelo {answer.modelo} ejercicio {answer.ejercicio}: {reason}"
+    if answer.rendered_count is not None and answer.declared_total is not None:
+        message += f" (rendered {answer.rendered_count} of {answer.declared_total} declared rows)"
+    return f"filed_register_{reason}", message
 
 
 class FiledRegisterQuestionPort(Protocol):
@@ -201,9 +229,9 @@ async def _work(
     """Ask one worker's questions, modelo by modelo, on its own form."""
     form_failures = 0
     for modelo, ejercicios in questions:
-        settled: FiledRegisterAnswerKind | None = (
-            None if modelo in sweep.offered else FiledRegisterAnswerKind.NOT_OFFERED
-        )
+        # A register that names what it offers settles the rest at once; one
+        # that names nothing is asked pair by pair.
+        settled = FiledRegisterAnswerKind.NOT_OFFERED if sweep.offered and modelo not in sweep.offered else None
         for ejercicio in ejercicios:
             if settled is not None:
                 await sweep.record(filed_register_answer(modelo, ejercicio, settled))
@@ -316,5 +344,6 @@ __all__ = [
     "FiledRegisterSweepResult",
     "deal_filed_register_questions",
     "filed_register_answer",
+    "filed_register_failure_text",
     "sweep_filed_register",
 ]

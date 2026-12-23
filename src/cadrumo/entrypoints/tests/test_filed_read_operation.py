@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -18,7 +18,6 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.live.filed_data_ports import (
     FiledDataCapturePort,
     FiledDataRegisterPort,
-    FiledDeclarationAvailabilityReportProtocol,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
@@ -60,6 +59,11 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.deadlines.models import TaxpayerProfile
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 
+from ...application.live.tests.walked_register_questions import (
+    TEST_SIGN_IN_METHOD,
+    WalkedRegisterQuestions,
+    walked_question_forms,
+)
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from .supervised_operation_rig import (
     ProcessResourceScope,
@@ -125,6 +129,12 @@ class _SyntheticRegister:
         self.walk_calls: list[tuple[str, int]] = []
         self.failed_pair: tuple[str, int] | None = None
 
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         self._trace.append("register-walk")
         self.walk_calls.append((modelo, ejercicio))
@@ -179,29 +189,6 @@ class _SyntheticFiledDataPort:
         self.register_authorities.append(authority_operation)
         self._trace.append("register-open")
         yield cast(FiledDataRegisterPort, self.register)
-
-    async def discover_availability(
-        self,
-        *,
-        operation: str,
-        effect_guard: FiledEffectGuard | None = None,
-        on_session_write: SessionWriteReporter | None = None,
-        authority_operation: PinnedAuthorityOperation,
-        modelos: Collection[str] | None = None,
-        ask: Callable[[str, int], bool] | None = None,
-        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-    ) -> FiledDeclarationAvailabilityReportProtocol:
-        del authority_operation
-        assert modelos is not None and "303" in modelos
-        assert ask is not None and ask("303", _FILING_YEAR)
-        assert on_modelo_read is not None
-        await on_modelo_read(1, 1)
-        assert self._resource_is_active()
-        assert operation == "live-expedientes-read"
-        assert effect_guard is not None and on_session_write is not None
-        self.availability_operations.append(operation)
-        self._trace.append("availability-read")
-        return cast(FiledDeclarationAvailabilityReportProtocol, self._availability)
 
 
 @dataclass(frozen=True, slots=True)

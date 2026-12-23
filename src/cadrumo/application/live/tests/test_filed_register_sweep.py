@@ -89,6 +89,7 @@ class _Opened:
     def __init__(self, *forms: _Form, sign_in_method: str = _METHOD) -> None:
         self.question_forms = forms
         self.sign_in_method = sign_in_method
+        self.walk_timeout_ms = 5000
 
 
 def _kinds(answers: tuple[FiledRegisterPairAnswer, ...]) -> dict[tuple[str, int], FiledRegisterAnswerKind]:
@@ -232,7 +233,6 @@ async def test_a_later_sync_asks_only_open_years_failures_and_pairs_never_answer
         today=_TODAY,
         moment=earlier,
         fresh_seconds=900,
-        question_timeout_seconds=5,
     )
     assert reading.asked_now == frozenset(grid)
 
@@ -245,7 +245,6 @@ async def test_a_later_sync_asks_only_open_years_failures_and_pairs_never_answer
         today=_TODAY,
         moment=_NOW,
         fresh_seconds=900,
-        question_timeout_seconds=5,
     )
 
     assert later.question_forms[0].asked == [("303", _OPEN), ("303", _OPEN - 1), ("130", _CLOSED)]
@@ -265,7 +264,6 @@ async def test_a_refused_modelo_is_asked_again_only_under_another_sign_in_or_a_f
         today=_TODAY,
         moment=earlier,
         fresh_seconds=900,
-        question_timeout_seconds=5,
     )
     fresh_since = _NOW - timedelta(seconds=900)
 
@@ -291,7 +289,6 @@ async def test_the_operations_of_one_sync_share_the_first_ones_sweep() -> None:
         today=_TODAY,
         moment=_NOW,
         fresh_seconds=900,
-        question_timeout_seconds=5,
     )
     minutes_later = _NOW + timedelta(minutes=5)
 
@@ -314,7 +311,6 @@ async def test_a_failed_answer_is_kept_as_failed_and_asked_again() -> None:
         today=_TODAY,
         moment=_NOW,
         fresh_seconds=900,
-        question_timeout_seconds=5,
     )
 
     assert reading.answer("303", _CLOSED).kind is FiledRegisterAnswerKind.FAILED

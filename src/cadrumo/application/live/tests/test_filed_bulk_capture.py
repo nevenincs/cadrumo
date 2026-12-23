@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Never, cast
@@ -19,6 +19,7 @@ from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.operations import OperationEffect
 from ....core.period import Period
+from ....core.time.clock import today_madrid
 from ....domain.buckets.event import BucketEvent
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -59,10 +60,10 @@ from ..filed_history_discovery import (
     FiledHistoryDiscoveryPair,
     FiledHistoryDiscoveryReport,
     FiledHistoryOnboardingRun,
-    expected_but_not_found_notice,
 )
 from ..filed_history_pull import filed_history_pair_outcomes, pull_filed_history
 from ..filed_observation_ports import FiledObservationArtefactProtocol, FiledObservedCasillaProtocol
+from ..filed_register_ledger import FiledRegisterLedger
 from ..iva_remote_state_ports import IvaRemoteStatePort
 from ..notification_ports import NotificationsPorts
 from ..remote_state_models import (
@@ -72,6 +73,7 @@ from ..remote_state_models import (
 )
 from ..session import SessionWriteReporter
 from .filed_observation_test_support import in_memory_filed_observation_test_bundle
+from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -728,6 +730,12 @@ class _AccountingRegister:
         self.captures: list[str] = []
         self.opened = 0
 
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[_Declaration, ...]:
         """Return independent full register counts before the use case applies a cap."""
         self.walks.append((modelo, ejercicio))
@@ -781,10 +789,10 @@ def _annual_declaration(year: int, suffix: str) -> _Declaration:
 
 
 @pytest.mark.parametrize("dry_run", [False, True], ids=["persisted", "preview"])
-def test_bulk_pair_accounting_distinguishes_preview_rows_and_unattempted_cap(
+def test_bulk_pair_accounting_distinguishes_preview_rows_and_the_cap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool
 ) -> None:
-    """The cap cannot turn present or unwalked filings into proven remote emptiness."""
+    """The cap bounds what is read of the listed rows; the register is still asked for every pair."""
     from .. import filed_data_capture as capture_module
 
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
@@ -807,13 +815,13 @@ def test_bulk_pair_accounting_distinguishes_preview_rows_and_unattempted_cap(
             )
         )
     report.require_consistent()
-    assert register.walks == [("100", 2025)]
+    assert register.walks == [("100", 2025), ("100", 2024)]
     assert register.captures == ["12345678901234567891"]
     assert [(pair.modelo, pair.year) for pair in report.pair_outcomes] == [("100", 2025), ("100", 2024)]
     first, capped = report.pair_outcomes
     assert first.walk_attempted and first.walk_completed
     assert (first.row_count, first.reached_count, first.captured_count) == (2, 1, 0 if dry_run else 1)
-    assert not capped.walk_attempted and not capped.walk_completed
+    assert capped.walk_attempted and capped.walk_completed
     assert (capped.row_count, capped.reached_count, capped.captured_count) == (0, 0, 0)
     assert report.reached_count == 1
     assert report.captured_count == (0 if dry_run else 1)
@@ -834,9 +842,103 @@ def test_bulk_pair_accounting_distinguishes_preview_rows_and_unattempted_cap(
         pairs=pairs, dry_run=dry_run, reached_count=report.reached_count, captured_count=report.captured_count
     )
     assert [pair.row_count for pair in pairs] == [2, 0]
-    assert [pair.walk_completed for pair in pairs] == [True, False]
-    assert run.genuinely_empty_pairs == ()
-    assert expected_but_not_found_notice(run) is None
+    assert [pair.walk_completed for pair in pairs] == [True, True]
+    # The capped year was asked and the register listed nothing for it: that is a real answer.
+    assert [(pair.modelo, pair.ejercicio) for pair in run.genuinely_empty_pairs] == [("100", 2024)]
+
+
+class _MemoryLedger:
+    """Keep the register ledger in memory, counting its writes."""
+
+    def __init__(self) -> None:
+        self.ledger = FiledRegisterLedger()
+        self.stores = 0
+
+    def load(self) -> FiledRegisterLedger:
+        return self.ledger
+
+    def store(self, ledger: FiledRegisterLedger) -> None:
+        self.ledger = ledger
+        self.stores += 1
+
+
+def test_a_second_capture_asks_nothing_again_and_reads_only_what_is_not_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    closed = today_madrid().year - 3
+    first_row, second_row = _annual_declaration(closed, "1"), _annual_declaration(closed, "2")
+    register = _AccountingRegister({("100", closed): (first_row,)})
+    ledger = _MemoryLedger()
+    ports = in_memory_filed_observation_test_bundle().ports
+
+    def capture(**scope: object) -> BulkFiledDataCaptureReport:
+        with bundled_indexed_authority().operation() as operation:
+            return asyncio.run(
+                capture_filed_data_bulk(
+                    filed_data_port=cast(FiledDataCapturePort, register),
+                    ports=ports,
+                    pairs=(("100", closed),),
+                    output_root=tmp_path,
+                    sync_run_repository=_AccountingRunRepository(),
+                    register_ledger=ledger,
+                    operation=operation,
+                    **cast(Any, scope),
+                )
+            )
+
+    first = capture()
+    assert (register.walks, register.captures, register.opened) == ([("100", closed)], [first_row.expediente_id], 1)
+    assert (first.captured_count, first.failures, ledger.stores) == (1, (), 1)
+
+    # Everything is remembered and held: no register, no question, no receipt.
+    again = capture()
+    assert (register.walks, register.captures, register.opened) == ([("100", closed)], [first_row.expediente_id], 1)
+    assert again.captured_count == 0 and again.failures == ()
+    assert [(pair.walk_completed, pair.row_count) for pair in again.pair_outcomes] == [(True, 1)]
+
+    # A full sync asks again, finds one new row, and reads every receipt.
+    register.rows = {("100", closed): (first_row, second_row)}
+    full = capture(full=True)
+    assert register.walks == [("100", closed)] * 2
+    assert register.captures == [first_row.expediente_id, first_row.expediente_id, second_row.expediente_id]
+    assert full.captured_count == 2
+
+    # A preview keeps nothing: it neither stores the ledger nor counts as an answer.
+    stores = ledger.stores
+    capture(full=True, dry_run=True)
+    assert ledger.stores == stores
+
+
+def test_a_pair_the_sweep_was_stopped_before_is_reported_as_not_asked_never_as_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    year = today_madrid().year - 3
+    register = _AccountingRegister({})
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=(("100", year), ("130", year)),
+                output_root=tmp_path,
+                dry_run=True,
+                cancelled=lambda: bool(register.walks),
+                operation=operation,
+            )
+        )
+
+    assert register.walks == [("100", year)]
+    assert [(failure.modelo, failure.error_type) for failure in report.failures] == [
+        ("130", "filed_register_not_asked")
+    ]
+    asked, stopped = report.pair_outcomes
+    assert asked.walk_completed and not (stopped.walk_attempted or stopped.walk_completed)
 
 
 @pytest.mark.parametrize("failed_capture", [False, True], ids=["same-period", "remote-failure"])
@@ -957,7 +1059,7 @@ def _ragged_grid() -> tuple[tuple[str, int], ...]:
 def test_exact_pair_capture_reads_only_the_nominated_pairs_in_walk_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool
 ) -> None:
-    """A ragged grid is not widened to its modelos-by-years rectangle."""
+    """A ragged grid is not widened to its modelos-by-years rectangle, and each pair is asked once."""
     from .. import filed_data_capture as capture_module
 
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
@@ -978,7 +1080,7 @@ def test_exact_pair_capture_reads_only_the_nominated_pairs_in_walk_order(
             )
         )
     report.require_consistent()
-    assert register.walks == list(grid)
+    assert sorted(register.walks) == sorted(grid)
     assert register.opened == 1
     assert report.modelos == ("130", "100")
     assert (report.year_from, report.year_to) == (year - 2, year)
@@ -1017,8 +1119,13 @@ def test_exact_pair_capture_reports_a_refusal_on_each_nominated_pair(
             )
         )
     report.require_consistent()
-    assert register.walks == list(grid)
+    # The sweep stops asking a register that fails three questions running; the rest are reported as not asked.
+    assert set(register.walks) <= set(grid)
     assert [(failure.modelo, failure.year) for failure in report.failures] == list(grid)
+    assert {failure.error_type for failure in report.failures} <= {
+        "filed_register_form_undrivable",
+        "filed_register_not_asked",
+    }
     assert report.failed_count == len(grid)
 
 
@@ -1115,13 +1222,47 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
                 operation=operation,
             )
         )
-    assert register.walks == list(grid)
+    assert sorted(register.walks) == sorted(grid)
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [unreadable, *grid]
     not_walked, *walked = run.pairs
     assert not (not_walked.walk_attempted or not_walked.walk_completed or not_walked.refused)
     assert not_walked not in run.genuinely_empty_pairs
     assert all(pair.walk_completed and not pair.refused for pair in walked)
     assert run.stage_failures == ()
+
+
+def test_a_pull_opens_one_register_and_asks_each_pair_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Discovery and the capture are two readings of one sweep on one open register."""
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    register = _AccountingRegister({})
+    ledger = _MemoryLedger()
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=ledger)
+
+    with bundled_indexed_authority().operation() as operation:
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, _UNREACHED_PORT),
+                browser_session_factory=cast(BrowserSessionFactoryPort, _UNREACHED_PORT),
+                operator_scope_ports=cast(OperatorScopePorts, _UNREACHED_PORT),
+                filed_data_port=cast(FiledDataCapturePort, register),
+                iva_remote_state_port=cast(IvaRemoteStatePort, _UNREACHED_PORT),
+                notifications_ports=cast(NotificationsPorts, _UNREACHED_PORT),
+                ports=ports,
+                output_root=tmp_path,
+                iva_wallet_target=_unreached_wallet_target,
+                sync_run_repository=_AccountingRunRepository(),
+                operation=operation,
+            )
+        )
+
+    assert register.opened == 1
+    assert register.walks and len(register.walks) == len(set(register.walks))
+    assert ledger.stores == 1
+    # A pair the registry does not plan a capture for is refused before the register; every other was answered.
+    planned = [pair for pair in run.pairs if pair.failure_type != "LiveApplicationInputError"]
+    assert planned and all(pair.walk_completed and not pair.refused for pair in planned)
 
 
 @pytest.mark.parametrize(

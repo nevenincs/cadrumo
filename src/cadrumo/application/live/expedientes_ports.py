@@ -9,7 +9,7 @@ outside this module.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -28,6 +28,8 @@ from .snapshot_base import PagedSnapshotRepository
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..auth.session_types import AeatSession
+    from .filed_register_ledger import FiledRegisterLedgerPort
+    from .filed_register_sweep import FiledRegisterQuestionPort
 
 
 class ExpedientesDeclaration(BaseModel):
@@ -62,6 +64,21 @@ class ExpedientesDeclaration(BaseModel):
 class ExpedientesRegisterProtocol(Protocol):
     """Reusable authenticated declaration-register read session."""
 
+    @property
+    def walk_timeout_ms(self) -> int:
+        """Return the longest one register question may take."""
+        ...
+
+    @property
+    def sign_in_method(self) -> str:
+        """Return how the taxpayer is signed in."""
+        ...
+
+    @property
+    def question_forms(self) -> Sequence[FiledRegisterQuestionPort]:
+        """Return the open forms a register sweep asks on, one per worker."""
+        ...
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
         """Return application-owned rows for one modelo/year query."""
         ...
@@ -90,6 +107,8 @@ class ExpedientesPorts:
 
     declaration_reader: ExpedientesDeclarationReaderProtocol
     snapshot_repository_factory: ExpedientesSnapshotRepositoryFactory
+    #: The remembered register answers; without it every sweep asks everything and keeps nothing.
+    register_ledger: FiledRegisterLedgerPort | None = None
 
 
 class ExpedientesPortsFactory(Protocol):

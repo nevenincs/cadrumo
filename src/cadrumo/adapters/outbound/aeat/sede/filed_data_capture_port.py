@@ -5,7 +5,7 @@ Source acquisition is scoped by the requested :class:`ModeloRevision`.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import cast, override
@@ -28,6 +28,7 @@ from .....application.live.filed_data_ports import (
     FiledRegisterDeclarationProtocol,
 )
 from .....application.live.filed_observation_ports import FiledObservationProtocol
+from .....application.live.filed_register_sweep import FiledRegisterPairAnswer, FiledRegisterQuestionPort
 from .....application.live.session import SessionWriteReporter, active_verified_session
 from .....application.user_profile.access_errors import ProfileAccessRefusedError
 from .....core.errors.hierarchy import AuthError
@@ -36,7 +37,6 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import ModeloRevision
 from .declarations import (
     DeclaracionesRegisterSession,
-    discover_filed_declaration_availability,
     open_declarations_register,
     shared_playwright,
 )
@@ -161,6 +161,24 @@ async def capture_deferred_sede_observation(
     return _DeferredSedeObservation(observation=observation, staged=staged)
 
 
+class SedeRegisterQuestions(FiledRegisterQuestionPort):
+    """One form of the Sede register, with its failures translated at the port."""
+
+    def __init__(self, form: FiledRegisterQuestionPort) -> None:
+        """Bind the form of one open page."""
+        self._form = form
+
+    @override
+    async def offered_modelos(self) -> tuple[str, ...]:
+        """Load the form and return every modelo it offers."""
+        return await call_adapter("filed_register_open", self._form.offered_modelos)
+
+    @override
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        """Ask the form for one pair."""
+        return await call_adapter("filed_register_walk", lambda: self._form.answer(modelo=modelo, ejercicio=ejercicio))
+
+
 class _SedeFiledDataRegisterPort(FiledDataRegisterPort):
     """Adapt one concrete register session to the application register port."""
 
@@ -168,12 +186,25 @@ class _SedeFiledDataRegisterPort(FiledDataRegisterPort):
         """Bind one already-open Sede register and its configured timeout."""
         self._register = register
         self._walk_timeout_ms = walk_timeout_ms
+        self._question_forms = tuple(SedeRegisterQuestions(form) for form in register.question_forms)
 
     @property
     @override
     def walk_timeout_ms(self) -> int:
         """Return the timeout resolved by the outer Sede composition."""
         return self._walk_timeout_ms
+
+    @property
+    @override
+    def sign_in_method(self) -> str:
+        """Return how the taxpayer is signed in."""
+        return self._register.sign_in_method
+
+    @property
+    @override
+    def question_forms(self) -> tuple[FiledRegisterQuestionPort, ...]:
+        """Return the open forms a register sweep asks on, one per worker."""
+        return self._question_forms
 
     @override
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
@@ -257,6 +288,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                     operation=authority_operation,
                     settings=settings,
                     playwright=playwright,
+                    workers=settings.cadrumo_live_filed_register_sweep_workers,
                 ) as register,
             ):
                 yield _SedeFiledDataRegisterPort(
@@ -273,55 +305,6 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
             raise
         except Exception as exc:
             raise _translate_adapter_error("filed_register_open", exc) from exc
-
-    @override
-    async def discover_availability(
-        self,
-        *,
-        operation: str,
-        effect_guard: FiledEffectGuard | None = None,
-        on_session_write: SessionWriteReporter | None = None,
-        authority_operation: PinnedAuthorityOperation,
-        modelos: Collection[str] | None = None,
-        ask: Callable[[str, int], bool] | None = None,
-        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-    ):
-        """Read the register option lists, and the answers asked for, through the application port."""
-        session, settings = await call_adapter(
-            "filed_register_session",
-            lambda: active_verified_session(
-                certificate_secret_backend_factory=self._certificate_secret_backend_factory,
-                browser_session_factory=self._browser_session_factory,
-                operation=operation,
-                operator_scope_ports=self._operator_scope_ports,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                authority_operation=authority_operation,
-            ),
-        )
-        try:
-            async with shared_playwright(session) as playwright:
-                return await call_adapter(
-                    "filed_register_discovery",
-                    lambda: discover_filed_declaration_availability(
-                        session,
-                        settings=settings,
-                        playwright=playwright,
-                        modelos=modelos,
-                        ask=ask,
-                        on_modelo_read=on_modelo_read,
-                    ),
-                )
-        except (
-            LiveApplicationError,
-            ProfileAccessRefusedError,
-            AutomationCustodyError,
-            RefusalError,
-            AuthError,
-        ):
-            raise
-        except Exception as exc:
-            raise _translate_adapter_error("filed_register_discovery", exc) from exc
 
     @override
     async def capture_source_observations(

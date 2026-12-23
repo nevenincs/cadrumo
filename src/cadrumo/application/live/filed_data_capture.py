@@ -33,9 +33,11 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
@@ -44,9 +46,10 @@ from cadrumo_client.contracts.contracts import RefusalError
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.errors.hierarchy import InternalInvariantError
+from ...core.logging import get_logger
 from ...core.period import Period
 from ...core.sync_surface import SyncSurface
-from ...core.time.clock import now
+from ...core.time.clock import now, today_madrid
 from ..storage.sync_runs.persist import record_sync_run
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -55,7 +58,7 @@ from ..storage.sync_runs.records import (
     sync_run_record_key,
 )
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .errors import LiveApplicationInputError, raise_if_aeat_session_ended
+from .errors import LiveAeatSessionEndedError, LiveApplicationInputError, raise_if_aeat_session_ended
 from .filed_capture_accumulator import FiledCaptureAccumulator
 from .filed_capture_finalizer import FiledCaptureFailurePolicy, finalize_filed_capture
 from .filed_capture_queries import (
@@ -63,7 +66,6 @@ from .filed_capture_queries import (
     filed_data_capture_failure_row,
     plan_filed_capture_pair_queries,
     plan_filed_capture_queries,
-    walk_or_failure_row,
 )
 from .filed_data import (
     select_declarations_for_capture,
@@ -92,6 +94,15 @@ from .filed_history_events import (
     emit_filed_history_refusal,
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
+from .filed_register_ledger import (
+    FiledRegisterLedger,
+    FiledRegisterLedgerPort,
+    FiledRegisterReading,
+    filed_register_sweep_needed,
+    read_filed_register,
+    store_filed_register_ledger,
+)
+from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_failure_text
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -189,6 +200,9 @@ async def capture_filed_data(
         calculation_observation_count=len(calculation_observation_keys),
         calculation_observation_keys=tuple(calculation_observation_keys),
     )
+
+
+log = get_logger(__name__)
 
 
 def _declarations_within_limit(
@@ -490,105 +504,172 @@ async def _emit_filed_capture_pair_phases(
     state.persistence_started = True
 
 
-async def _capture_filed_data_query_pair(
-    code: str,
-    year: int,
+@dataclass(slots=True)
+class _FetchedPair:
+    """One pair's register rows and what was read of them, held in memory until the single store."""
+
+    code: str
+    year: int
+    row_count: int
+    captures: list[_DeferredFiledDeclarationCapture | _ImmediateFiledDeclarationCapture]
+
+
+def _pair_outcome(
+    code: str, year: int, *, attempted: bool, completed: bool, row_count: int = 0
+) -> FiledCapturePairOutcome:
+    return FiledCapturePairOutcome(
+        modelo=code,
+        year=year,
+        walk_attempted=attempted,
+        walk_completed=completed,
+        row_count=row_count,
+        reached_count=0,
+        captured_count=0,
+    )
+
+
+def _register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:
+    """Report a pair the register gave no listing for as exactly that, never as nothing filed."""
+    error_type, message = filed_register_failure_text(answer)
+    return FiledDataCaptureFailureRow(
+        modelo=answer.modelo, year=answer.ejercicio, error_type=error_type, message=message
+    )
+
+
+def _declaration_key(declaration: FiledRegisterDeclarationProtocol) -> tuple[str, int, Period, str]:
+    return declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id
+
+
+async def _fetch_pair_declarations(
+    query_pairs: Sequence[tuple[str, int]],
+    reading: FiledRegisterReading,
     *,
-    opened_register: FiledDataRegisterPort,
-    walk_timeout_ms: int,
-    accumulator: FiledCaptureAccumulator,
+    opened_register: FiledDataRegisterPort | None,
+    session_ended: bool = False,
+    held: Callable[[tuple[str, int, Period, str]], bool] | None,
     ports: FiledObservationPersistencePorts,
-    bucket_id: str,
-    output_root: Path,
     limit: int | None,
     dry_run: bool,
     failures: list[FiledDataCaptureFailureRow],
     effect_guard: FiledEffectGuard | None,
     events: FiledHistoryEventSink | None,
-    pair_completed: int,
-    pair_total: int,
-    phase_state: _CapturePairPhaseState,
     pair_outcomes: dict[tuple[str, int], FiledCapturePairOutcome],
-) -> tuple[int, bool]:
-    """Walk and absorb one pair, returning progress and whether the cap is met."""
-    coordinate = (code, year)
-    pair_outcomes[coordinate] = FiledCapturePairOutcome(
-        modelo=code,
-        year=year,
-        walk_attempted=True,
-        walk_completed=False,
-        row_count=0,
-        reached_count=0,
-        captured_count=0,
-    )
-    declarations = await walk_or_failure_row(
-        opened_register.walk(modelo=code, ejercicio=year),
-        modelo=code,
-        year=year,
-        timeout_ms=walk_timeout_ms,
-        failures=failures,
-    )
-    pair_completed += 1
-    if declarations is None:
+    cancelled: Callable[[], bool] | None,
+) -> list[_FetchedPair]:
+    """Read from the AEAT every declaration the register listed and Cadrumo does not hold yet.
+
+    Nothing is stored here. ``held`` names the declarations already in custody,
+    which are not fetched again. With no open register only the pair accounting
+    is made, which is all there is to do when nothing new was listed.
+    """
+    fetched: list[_FetchedPair] = []
+    reached = 0
+    capture_announced = False
+    listed: list[tuple[str, int, FiledRegisterPairAnswer]] = []
+    # Every pair is accounted for by what the register said before any declaration is read.
+    for code, year in query_pairs:
+        answer = reading.answer(code, year)
+        if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
+            pair_outcomes[code, year] = _pair_outcome(
+                code, year, attempted=True, completed=True, row_count=len(answer.rows)
+            )
+            listed.append((code, year, answer))
+            continue
+        pair_outcomes[code, year] = _pair_outcome(
+            code, year, attempted=answer.kind is not FiledRegisterAnswerKind.NOT_ASKED, completed=False
+        )
+        failures.append(_register_failure_row(answer))
         await emit_filed_history_refusal(events, FILED_HISTORY_PAIR_REFUSAL_CODE)
-    await emit_filed_history_progress(
-        events,
-        completed=pair_completed,
-        total=pair_total,
-        unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT,
-    )
-    if declarations is None:
-        return pair_completed, False
-    pair_outcomes[coordinate] = FiledCapturePairOutcome(
-        modelo=code,
-        year=year,
-        walk_attempted=True,
-        walk_completed=True,
-        row_count=len(declarations),
-        reached_count=0,
-        captured_count=0,
-    )
-    within_limit = _declarations_within_limit(
-        declarations,
-        limit=limit,
-        reached_count=accumulator.reached_count,
-    )
-    if within_limit is None:
-        return pair_completed, True
-    reached_before = accumulator.reached_count
-    captured_before = len(accumulator.observation_paths)
-    await _emit_filed_capture_pair_phases(
-        events=events,
-        declarations=within_limit,
-        dry_run=dry_run,
-        state=phase_state,
-    )
-    await absorb_declarations(
-        within_limit,
-        opened_register=opened_register,
-        accumulator=accumulator,
-        ports=ports,
-        bucket_id=bucket_id,
-        output_root=output_root,
-        dry_run=dry_run,
-        modelo=code,
-        year=year,
-        failures=failures,
-        effect_guard=effect_guard,
-        events=events,
-    )
-    outcome = FiledCapturePairOutcome(
-        modelo=code,
-        year=year,
-        walk_attempted=True,
-        walk_completed=True,
-        row_count=len(declarations),
-        reached_count=accumulator.reached_count - reached_before,
-        captured_count=len(accumulator.observation_paths) - captured_before,
-    )
-    outcome.require_consistent()
-    pair_outcomes[coordinate] = outcome
-    return pair_completed, limit is not None and accumulator.reached_count >= limit
+    for code, year, answer in listed:
+        wanted = tuple(row for row in answer.rows if held is None or not held(_declaration_key(row)))
+        within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached)
+        if within_limit is None:
+            break
+        if not within_limit or session_ended or (cancelled is not None and cancelled()):
+            continue
+        if opened_register is None:
+            raise InternalInvariantError("filed declarations to read but no open register")
+        if not capture_announced:
+            await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DECLARATION_CAPTURE)
+            capture_announced = True
+        pair = _FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[])
+        await emit_filed_history_progress(
+            events, completed=0, total=len(within_limit), unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT
+        )
+        for completed, declaration in enumerate(within_limit, start=1):
+            began = monotonic()
+            captured = await _capture_filed_declaration(
+                declaration,
+                opened_register=opened_register,
+                ports=ports,
+                dry_run=dry_run,
+                modelo=code,
+                year=year,
+                failures=failures,
+                effect_guard=effect_guard,
+                events=events,
+            )
+            log.info(
+                "filed declaration read modelo=%s ejercicio=%d read=%s seconds=%.2f",
+                code,
+                year,
+                captured is not None,
+                monotonic() - began,
+            )
+            if captured is not None:
+                pair.captures.append(captured)
+                reached += 1
+            await emit_filed_history_progress(
+                events,
+                completed=completed,
+                total=len(within_limit),
+                unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
+            )
+        fetched.append(pair)
+        if limit is not None and reached >= limit:
+            break
+    return fetched
+
+
+async def _store_fetched_pairs(
+    fetched: Sequence[_FetchedPair],
+    *,
+    accumulator: FiledCaptureAccumulator,
+    ports: FiledObservationPersistencePorts,
+    bucket_id: str,
+    output_root: Path,
+    dry_run: bool,
+    effect_guard: FiledEffectGuard | None,
+    events: FiledHistoryEventSink | None,
+    pair_outcomes: dict[tuple[str, int], FiledCapturePairOutcome],
+) -> None:
+    """Store, in one pass after the last remote read, everything the sweep fetched."""
+    if not dry_run and any(pair.captures for pair in fetched):
+        await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PERSISTENCE)
+    for pair in fetched:
+        reached_before = accumulator.reached_count
+        captured_before = len(accumulator.observation_paths)
+        for captured in pair.captures:
+            await _absorb_filed_declaration_capture(
+                captured,
+                accumulator=accumulator,
+                ports=ports,
+                bucket_id=bucket_id,
+                output_root=output_root,
+                dry_run=dry_run,
+                effect_guard=effect_guard,
+            )
+        outcome = FiledCapturePairOutcome(
+            modelo=pair.code,
+            year=pair.year,
+            walk_attempted=True,
+            walk_completed=True,
+            row_count=pair.row_count,
+            reached_count=accumulator.reached_count - reached_before,
+            captured_count=len(accumulator.observation_paths) - captured_before,
+        )
+        outcome.require_consistent()
+        pair_outcomes[pair.code, pair.year] = outcome
 
 
 async def _capture_filed_data_query_pairs(
@@ -608,42 +689,94 @@ async def _capture_filed_data_query_pairs(
     events: FiledHistoryEventSink | None = None,
     pair_completed: int = 0,
     pair_total: int | None = None,
+    register_ledger: FiledRegisterLedgerPort | None = None,
+    full: bool = False,
+    cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
-) -> int:
-    """Walk, cap, and absorb every queryable pair in canonical sweep order."""
+) -> None:
+    """Sweep the register once, fetch what it lists and Cadrumo lacks, then store everything in one pass.
+
+    With ``register_ledger`` the sweep asks only what the ledger says is still
+    to ask and a declaration already held is not fetched again; without it
+    every pair is asked and every listed declaration is read. No local write
+    happens between two requests to the AEAT.
+    """
     total = pair_total if pair_total is not None else len(query_pairs)
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_REGISTER_ACCESS)
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PAIR_WALK)
-    phase_state = _CapturePairPhaseState()
-    async with filed_data_port.open_register(
-        operation="live-expedientes-read",
-        authority_operation=operation,
+    remembers = register_ledger is not None
+    ledger = register_ledger.load() if register_ledger is not None else FiledRegisterLedger()
+    moment, today = now(), today_madrid()
+    held = ports.observation_persistence.holds_observation if remembers and not full else None
+    reading = FiledRegisterReading(ledger=ledger)
+    sweep_needed = filed_register_sweep_needed(query_pairs, ledger, today=today, moment=moment, full=full)
+
+    async def answered(completed: int, _planned: int) -> None:
+        await emit_filed_history_progress(
+            events,
+            completed=min(total, pair_completed + completed),
+            total=total,
+            unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT,
+        )
+
+    def lists_something_new() -> bool:
+        return any(
+            held is None or not held(_declaration_key(row))
+            for code, year in query_pairs
+            for row in reading.answer(code, year).rows
+        )
+
+    fetch = partial(
+        _fetch_pair_declarations,
+        query_pairs,
+        held=held,
+        ports=ports,
+        limit=limit,
+        dry_run=dry_run,
+        failures=failures,
         effect_guard=effect_guard,
-        on_session_write=on_session_write,
-    ) as opened_register:
-        for code, year in query_pairs:
-            pair_completed, limit_reached = await _capture_filed_data_query_pair(
-                code,
-                year,
-                opened_register=opened_register,
-                walk_timeout_ms=opened_register.walk_timeout_ms,
-                accumulator=accumulator,
-                ports=ports,
-                bucket_id=bucket_id,
-                output_root=output_root,
-                limit=limit,
-                dry_run=dry_run,
-                failures=failures,
-                effect_guard=effect_guard,
-                events=events,
-                pair_completed=pair_completed,
-                pair_total=total,
-                phase_state=phase_state,
-                pair_outcomes=pair_outcomes,
-            )
-            if limit_reached:
-                return pair_completed
-    return pair_completed
+        events=events,
+        pair_outcomes=pair_outcomes,
+        cancelled=cancelled,
+    )
+    if sweep_needed or lists_something_new():
+        async with filed_data_port.open_register(
+            operation="live-expedientes-read",
+            authority_operation=operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        ) as opened_register:
+            if sweep_needed:
+                reading = await read_filed_register(
+                    query_pairs,
+                    ledger=ledger,
+                    register=opened_register,
+                    today=today,
+                    moment=moment,
+                    full=full,
+                    cancelled=cancelled,
+                    on_answer=answered,
+                )
+            # Nothing more can be read once the AEAT has ended the session.
+            fetched = await fetch(reading, opened_register=opened_register, session_ended=reading.session_ended)
+    else:
+        fetched = await fetch(reading, opened_register=None)
+    await emit_filed_history_progress(events, completed=total, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT)
+    await _store_fetched_pairs(
+        fetched,
+        accumulator=accumulator,
+        ports=ports,
+        bucket_id=bucket_id,
+        output_root=output_root,
+        dry_run=dry_run,
+        effect_guard=effect_guard,
+        events=events,
+        pair_outcomes=pair_outcomes,
+    )
+    if register_ledger is not None and reading.sweep is not None and not dry_run:
+        await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
+    if reading.session_ended:
+        raise LiveAeatSessionEndedError()
 
 
 def _dry_run_bulk_filed_capture_report(
@@ -918,6 +1051,9 @@ async def capture_filed_data_bulk(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
+    register_ledger: FiledRegisterLedgerPort | None = None,
+    full: bool = False,
+    cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Capture filed declarations across a year range and return a :class:`BulkFiledDataCaptureReport`.
@@ -956,6 +1092,12 @@ async def capture_filed_data_bulk(
             facts at the canonical workflow boundaries.
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record a provider session write in the operation receipt.
+        register_ledger: The remembered register answers. With it only the pairs
+            still to ask are asked, and a declaration already held is not read
+            again; without it every pair is asked and every declaration read.
+        full: Ask every pair and read every declaration whatever is remembered.
+        cancelled: Whether the caller wants the sweep to stop between two
+            requests; what was read stands and the rest is reported as not asked.
     """
     if year_from is not None and year_to is not None and year_from > year_to:
         raise LiveApplicationInputError(
@@ -1012,6 +1154,9 @@ async def capture_filed_data_bulk(
         pair_completed=len(failures),
         pair_total=pair_total,
         pair_outcomes=pair_outcomes,
+        register_ledger=register_ledger,
+        full=full,
+        cancelled=cancelled,
     )
 
     return await _settle_bulk_filed_capture_report(

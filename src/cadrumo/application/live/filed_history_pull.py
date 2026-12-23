@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Collection, Mapping, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 if TYPE_CHECKING:
     from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
@@ -28,7 +29,10 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import raise_if_aeat_session_ended
 from .filed_data_capture import capture_filed_data_bulk
 from .filed_data_ports import (
+    DeferredFiledObservations,
+    FiledArtefactSink,
     FiledDataCapturePort,
+    FiledDataRegisterPort,
     FiledEffectGuard,
     LocalEffectTracker,
 )
@@ -51,7 +55,7 @@ from .filed_history_events import (
     emit_filed_history_phase,
     emit_filed_history_refusal,
 )
-from .filed_observation_ports import FiledObservationPersistencePorts
+from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
 from .notification_ports import NotificationsPorts
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
@@ -65,7 +69,9 @@ if TYPE_CHECKING:
     from datetime import date
 
     from ...core.period import Period
+    from ...domain.calculations.registry.schema import ModeloRevision
     from ...domain.deadlines.models import TaxpayerProfile
+    from .filed_register_ledger import FiledRegisterLedgerPort
 
 
 type FiledHistoryWalletTarget = Callable[[date], Period | None]
@@ -101,7 +107,91 @@ class FiledHistoryDiscoveryPort(Protocol):
         operation: PinnedAuthorityOperation,
         year_from: int | None = None,
         year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        store: bool = True,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport: ...
+
+
+class _OneOpenRegister(FiledDataCapturePort):
+    """Serve every stage of one pull from the same open register.
+
+    The register is opened, with its one sign-in check and one browser, by the
+    first stage that needs it and handed unchanged to the next; a pull that
+    finds every answer remembered and nothing new to read opens none.
+    """
+
+    def __init__(self, port: FiledDataCapturePort, stack: AsyncExitStack) -> None:
+        self._port = port
+        self._stack = stack
+        self._opened: FiledDataRegisterPort | None = None
+
+    @asynccontextmanager
+    @override
+    async def open_register(
+        self,
+        *,
+        operation: str,
+        authority_operation: PinnedAuthorityOperation,
+        effect_guard: FiledEffectGuard | None = None,
+        on_session_write: SessionWriteReporter | None = None,
+    ) -> AsyncGenerator[FiledDataRegisterPort]:
+        if self._opened is None:
+            self._opened = await self._stack.enter_async_context(
+                self._port.open_register(
+                    operation=operation,
+                    authority_operation=authority_operation,
+                    effect_guard=effect_guard,
+                    on_session_write=on_session_write,
+                )
+            )
+        yield self._opened
+
+    @override
+    async def capture_source_observations(
+        self,
+        revision: ModeloRevision,
+        *,
+        filing_year: int,
+        period: Period,
+        artefact_sink: FiledArtefactSink | None = None,
+        operation: str,
+        effect_guard: FiledEffectGuard | None = None,
+        on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
+    ) -> tuple[FiledObservationProtocol, ...]:
+        return await self._port.capture_source_observations(
+            revision,
+            filing_year=filing_year,
+            period=period,
+            artefact_sink=artefact_sink,
+            operation=operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+            authority_operation=authority_operation,
+        )
+
+    @override
+    async def capture_source_observations_deferred(
+        self,
+        revision: ModeloRevision,
+        *,
+        filing_year: int,
+        period: Period,
+        operation: str,
+        effect_guard: FiledEffectGuard | None = None,
+        on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
+    ) -> DeferredFiledObservations:
+        return await self._port.capture_source_observations_deferred(
+            revision,
+            filing_year=filing_year,
+            period=period,
+            operation=operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+            authority_operation=authority_operation,
+        )
 
 
 def filed_history_pair_outcomes(
@@ -179,6 +269,7 @@ async def _capture_discovered_filed_history(
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
+    cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Capture exactly the nominated pairs, in discovery's walk order."""
@@ -193,6 +284,8 @@ async def _capture_discovered_filed_history(
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         events=events,
+        register_ledger=ports.register_ledger,
+        cancelled=cancelled,
         operation=operation,
     )
 
@@ -332,9 +425,15 @@ async def pull_filed_history(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
+    cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> FiledHistoryOnboardingRun:
     """Sequence discovery, bulk filed capture, IVA wallet and notificaciones.
+
+    Discovery and the capture read the register through one sweep: discovery
+    asks what the ledger says is still to ask, stores the answers, and the
+    capture reads those answers and fetches only the declarations not yet held,
+    on the same open register, with one sign-in check and one browser.
 
     Composes existing primitives and adds no capture mechanism of its own. In
     particular it does NOT wrap the register walk in its own error handling: the
@@ -364,7 +463,7 @@ async def pull_filed_history(
             discovery signal. ``None`` yields a run with no taxpayer-specific
             denominator, reported as such.
         today: Reference date for applicability and the year span.
-        year_from: First filing year to pull; every offered year when omitted.
+        year_from: First filing year to pull; the first supported filing year when omitted.
         year_to: Last filing year to pull; the current year when omitted.
         limit: Optional cap on captured declaraciones, forwarded unchanged.
         dry_run: Read the discovered filed-declaration scope without persisting
@@ -382,6 +481,8 @@ async def pull_filed_history(
             identifiers, safe unit counters, and stable refusal scopes.
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record provider session writes from each authenticated stage.
+        cancelled: Whether the caller wants the register sweep to stop between
+            two requests; what was read stands and the rest is reported as not asked.
         operation: Generation-pinned authority operation.
 
     Returns:
@@ -391,43 +492,50 @@ async def pull_filed_history(
 
     resolved_today = today or today_madrid()
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DISCOVERY)
-    discovery = await discover(
-        filed_data_port=filed_data_port,
-        profile=profile,
-        today=resolved_today,
-        effect_guard=effect_guard,
-        on_session_write=on_session_write,
-        operation=operation,
-        year_from=year_from,
-        year_to=year_to,
-    )
-    # A modelo Cadrumo has no register read for is not a failed read of it: the
-    # pair stays in the outcome as never walked.
-    readable = readable_register_modelos(operation)
-    walk_pairs = tuple(pair for pair in discovery.walk_pairs if pair[0] in readable)
-    if not walk_pairs:
-        await emit_filed_history_refusal(events, FILED_HISTORY_DISCOVERY_REFUSAL_CODE)
-        return FiledHistoryOnboardingRun(
-            pairs=(),
-            dry_run=dry_run,
-            carries_a_taxpayer_specific_denominator=discovery.carries_a_taxpayer_specific_denominator,
-            scoping_signal=discovery.scoping_signal,
-            stage_failures=("discovery: no modelo/ejercicio pair to walk",),
+    async with AsyncExitStack() as register_scope:
+        one_register = _OneOpenRegister(filed_data_port, register_scope)
+        discovery = await discover(
+            filed_data_port=one_register,
+            profile=profile,
+            today=resolved_today,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+            operation=operation,
+            year_from=year_from,
+            year_to=year_to,
+            register_ledger=ports.register_ledger,
+            # A preview writes nothing, so the capture asks for its answers again.
+            store=not dry_run,
+            cancelled=cancelled,
         )
+        # A modelo Cadrumo has no register read for is not a failed read of it: the
+        # pair stays in the outcome as never walked.
+        readable = readable_register_modelos(operation)
+        walk_pairs = tuple(pair for pair in discovery.walk_pairs if pair[0] in readable)
+        if not walk_pairs:
+            await emit_filed_history_refusal(events, FILED_HISTORY_DISCOVERY_REFUSAL_CODE)
+            return FiledHistoryOnboardingRun(
+                pairs=(),
+                dry_run=dry_run,
+                carries_a_taxpayer_specific_denominator=discovery.carries_a_taxpayer_specific_denominator,
+                scoping_signal=discovery.scoping_signal,
+                stage_failures=("discovery: no modelo/ejercicio pair to walk",),
+            )
 
-    capture = await _capture_discovered_filed_history(
-        walk_pairs,
-        filed_data_port=filed_data_port,
-        output_root=output_root,
-        ports=ports,
-        limit=limit,
-        dry_run=dry_run,
-        sync_run_repository=sync_run_repository,
-        effect_guard=effect_guard,
-        on_session_write=on_session_write,
-        events=events,
-        operation=operation,
-    )
+        capture = await _capture_discovered_filed_history(
+            walk_pairs,
+            filed_data_port=one_register,
+            output_root=output_root,
+            ports=ports,
+            limit=limit,
+            dry_run=dry_run,
+            sync_run_repository=sync_run_repository,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+            events=events,
+            cancelled=cancelled,
+            operation=operation,
+        )
     pairs = filed_history_pair_outcomes(
         discovery, capture, not_planned=frozenset(discovery.walk_pairs) - frozenset(walk_pairs)
     )

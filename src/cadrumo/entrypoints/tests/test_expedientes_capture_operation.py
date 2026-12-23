@@ -36,6 +36,11 @@ from ...application.live.expedientes_capture_operation import (
 from ...application.live.expedientes_ports import ExpedientesDeclaration, ExpedientesPorts
 from ...application.live.filed_capture_queries import filed_capture_modelos
 from ...application.live.snapshot_base import PagedSnapshotRepository
+from ...application.live.tests.walked_register_questions import (
+    TEST_SIGN_IN_METHOD,
+    WalkedRegisterQuestions,
+    walked_question_forms,
+)
 from ...application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
@@ -124,6 +129,13 @@ def test_single_capture_is_profile_bound_guarded_deduplicated_and_supervised(
         repository = _SnapshotRepository(events, bucket_id=profile.bucket_id)
 
         class Register:
+            walk_timeout_ms = 1000
+            sign_in_method = TEST_SIGN_IN_METHOD
+
+            @property
+            def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+                return walked_question_forms(self)
+
             async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
                 events.append(f"remote-walk:{modelo}:{ejercicio}")
                 return (_declaration(modelo),)
@@ -268,6 +280,13 @@ def test_bulk_capture_projects_isolated_query_failures_after_all_remote_reads(
     )
 
     class Register:
+        walk_timeout_ms = 1000
+        sign_in_method = TEST_SIGN_IN_METHOD
+
+        @property
+        def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+            return walked_question_forms(self)
+
         async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
             events.append(f"remote-walk:{modelo}:{ejercicio}")
             if modelo == "AUTH":
@@ -447,6 +466,13 @@ def test_bulk_capture_without_named_modelos_asks_only_for_those_with_a_register_
     walked: list[tuple[str, int]] = []
 
     class Register:
+        walk_timeout_ms = 1000
+        sign_in_method = TEST_SIGN_IN_METHOD
+
+        @property
+        def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+            return walked_question_forms(self)
+
         async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
             walked.append((modelo, ejercicio))
             return ()

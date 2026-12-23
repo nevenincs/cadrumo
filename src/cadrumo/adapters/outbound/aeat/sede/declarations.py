@@ -24,10 +24,9 @@ legal and source references.
 
 from __future__ import annotations
 
-import asyncio
 import re
 import unicodedata
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from time import monotonic
 from typing import TYPE_CHECKING, Final, override
@@ -44,7 +43,6 @@ from .....core.config import Settings
 from .....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from .....core.i18n.render import tr
 from .....core.logging import get_logger
-from .....core.time.clock import now
 from .....domain.calculations.registry.remote_state_guard import RemoteStateGuardPolicy
 
 # Importing the renta package registers the first-slice routing
@@ -87,9 +85,6 @@ from .errors import SedeFailureMode, SedeNavigationError, SedeParseError
 from .schema import (
     FiledDeclaracionArtefact,
     FiledDeclaracionObservation,
-    FiledDeclarationAvailability,
-    FiledDeclarationAvailabilityReport,
-    FiledRegisterAnswer,
 )
 from .zk_exchange import ZkExchanges
 
@@ -612,6 +607,14 @@ class _RegisterForm:
             years = await self.offered_ejercicios(modelo)
             if years is None:
                 return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_OFFERED)
+            if not years:
+                # A modelo with no year to choose was not read: that is a failure, never nothing filed.
+                return filed_register_answer(
+                    modelo,
+                    ejercicio,
+                    FiledRegisterAnswerKind.FAILED,
+                    failure_reason=FiledRegisterFailureReason.FORM_UNDRIVABLE,
+                )
             self._years[modelo] = years
         if ejercicio not in self._years[modelo]:
             # Not offered is the form's own answer: no search, and nothing to load again.
@@ -656,6 +659,8 @@ class _RegisterForm:
                 ejercicio,
                 FiledRegisterAnswerKind.FAILED,
                 failure_reason=FiledRegisterFailureReason.INCOMPLETE_LISTING,
+                rendered_count=_count(exc, "rendered_count"),
+                declared_total=_count(exc, "declared_total"),
             )
         if any(row.expediente_id in shown_ids for row in rows):
             return _not_reused(modelo, ejercicio, "rows of the previous search")
@@ -714,6 +719,12 @@ class _RegisterForm:
         return self._exchanges
 
 
+def _count(refusal: SedeParseError, name: str) -> int | None:
+    """Return a row count a refusal carries, when it carries one."""
+    value = (refusal.context or {}).get(name)
+    return value if isinstance(value, int) and value >= 0 else None
+
+
 async def _close_form_message(page: Page, *, read_policy: RemoteStateGuardPolicy) -> bool:
     """Dismiss the message the form is showing; return whether it is gone."""
     assert_declarations_read_browser_action("close-register-message", policy=read_policy)
@@ -765,168 +776,6 @@ class OnScreenRegisterQuestions(FiledRegisterQuestionPort):
     async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
         """Ask the form for one pair."""
         return await self._form.ask(modelo=modelo, ejercicio=ejercicio)
-
-
-async def discover_filed_declaration_availability(
-    session: AeatSession,
-    *,
-    settings: Settings | None = None,
-    playwright: Playwright | None = None,
-    modelos: Collection[str] | None = None,
-    ask: Callable[[str, int], bool] | None = None,
-    on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-) -> FiledDeclarationAvailabilityReport:
-    """Read what the declaraciones register OFFERS and, for the pairs asked about, what it HOLDS.
-
-    Opens the register form once, enumerates the modelo combobox's full option
-    set, then selects each modelo in turn and enumerates the ejercicio
-    combobox's option set for it. The option lists are the same for every
-    taxpayer as far as anyone has seen, so on their own they say nothing about
-    what this one filed. Only a search does: for each offered pair ``ask``
-    accepts, the register is searched and the number of declarations it lists is
-    recorded. Nothing is downloaded or persisted.
-
-    A caller may UNION the offered pairs into a walk grid, but may never measure
-    completeness against them. A pair that was not asked about, or whose search
-    failed, is reported as exactly that and never as one with no declaration.
-
-    A modelo whose ejercicio enumeration fails is reported with ``years_read``
-    false rather than failing the whole read. A session AEAT has ended does fail
-    the read, and so does a form that gives no years from the start: every later
-    answer would be missing for the same reason.
-
-    Args:
-        session: Authenticated AEAT session whose ``storage_state_path`` carries
-            valid cookies.
-        settings: Optional :class:`Settings` override.
-        playwright: Optional pre-started Playwright instance, typically from
-            :func:`shared_playwright`. Caller owns its lifetime.
-        modelos: The modelos whose years are read; every offered one when ``None``.
-            The others are still reported as offered, with no year.
-        ask: Whether to search the register for one offered ``(modelo, ejercicio)``.
-            ``None`` searches nothing.
-        on_modelo_read: Told how many of the modelos to read have been read.
-
-    Returns:
-        A :class:`FiledDeclarationAvailabilityReport` of the offered pairs and the
-        answers to those asked about.
-
-    Raises:
-        SedeNavigationError: When the register form does not load or cannot be
-            driven, or AEAT ends the session.
-        SedeParseError: When the modelo combobox renders no modelo-shaped option.
-    """
-    resolved_settings = settings or Settings()
-    async with _open_register_page(session, settings=settings, playwright=playwright) as (page, _context):
-        return await read_register_availability(
-            page,
-            search_timeout_ms=resolved_settings.cadrumo_live_filed_register_walk_timeout_ms,
-            modelos=modelos,
-            ask=ask,
-            on_modelo_read=on_modelo_read,
-        )
-
-
-async def read_register_availability(
-    page: Page,
-    *,
-    search_timeout_ms: int,
-    modelos: Collection[str] | None = None,
-    ask: Callable[[str, int], bool] | None = None,
-    on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
-) -> FiledDeclarationAvailabilityReport:
-    """Read the offered pairs and the asked answers on an authenticated page.
-
-    The arguments are those of :func:`discover_filed_declaration_availability`.
-    """
-    items: list[FiledDeclarationAvailability] = []
-    form = _RegisterForm(page)
-    offered = await form.offered_modelos()
-    read = tuple(modelo for modelo in offered if modelos is None or modelo in modelos)
-    log.info(
-        "discover_filed_declaration_availability: register offers %d modelo option(s), reading %d",
-        len(offered),
-        len(read),
-    )
-    items.extend(FiledDeclarationAvailability(modelo=modelo) for modelo in offered if modelo not in read)
-    any_read = False
-    unread_in_a_row = 0
-    for position, modelo in enumerate(read, start=1):
-        item = await _read_modelo_availability(
-            form,
-            modelo,
-            ask=ask,
-            search_timeout_seconds=search_timeout_ms / 1000,
-        )
-        items.append(item)
-        any_read = any_read or item.years_read
-        unread_in_a_row = 0 if item.years_read else unread_in_a_row + 1
-        if not any_read and position >= min(_UNREAD_MODELOS_LIMIT, len(read)):
-            raise SedeNavigationError(
-                f"declaraciones register gave the years of none of the first {position} modelo(s) read",
-                translated_message=tr("adapters.sede.errors.parse_failed"),
-                failure_mode=SedeFailureMode.EXTERNAL_SHAPE_CHANGED,
-            )
-        if unread_in_a_row >= _UNREAD_MODELOS_LIMIT:
-            # The form stopped working part way. What it answered stands, and
-            # the modelos it never came to are reported as not read.
-            log.warning(
-                "discover_filed_declaration_availability: form stopped answering after %d of %d modelo(s)",
-                position,
-                len(read),
-            )
-            items.extend(FiledDeclarationAvailability(modelo=left, years_read=False) for left in read[position:])
-            break
-        if on_modelo_read is not None:
-            await on_modelo_read(position, len(read))
-    return FiledDeclarationAvailabilityReport(items=tuple(items), discovered_at=now())
-
-
-async def _read_modelo_availability(
-    form: _RegisterForm,
-    modelo: str,
-    *,
-    ask: Callable[[str, int], bool] | None,
-    search_timeout_seconds: float,
-) -> FiledDeclarationAvailability:
-    """Read one modelo's offered years and answer the pairs ``ask`` accepts."""
-    try:
-        ejercicios = await form.offered_ejercicios(modelo)
-    except (SedeNavigationError, SedeParseError) as exc:
-        _raise_if_session_ended(exc)
-        log.info(
-            "discover_filed_declaration_availability: ejercicio enumeration failed modelo=%s error=%s",
-            modelo,
-            exc.__class__.__name__,
-        )
-        # The form may have been left half driven; the next modelo needs a whole one.
-        try:
-            await form.offered_modelos()
-        except (SedeNavigationError, SedeParseError) as again:
-            _raise_if_session_ended(again)
-        return FiledDeclarationAvailability(modelo=modelo, years_read=False)
-    if ejercicios is None:
-        log.info("discover_filed_declaration_availability: modelo option vanished between reads modelo=%s", modelo)
-        return FiledDeclarationAvailability(modelo=modelo, years_read=False)
-    answers: list[FiledRegisterAnswer] = []
-    for ejercicio in ejercicios:
-        if ask is None or not ask(modelo, ejercicio):
-            continue
-        count: int | None = None
-        try:
-            async with asyncio.timeout(search_timeout_seconds):
-                rows = await form.search(modelo=modelo, ejercicio=ejercicio)
-            count = None if rows is None else len(rows)
-        except (SedeNavigationError, SedeParseError, TimeoutError) as exc:
-            _raise_if_session_ended(exc)
-            log.info(
-                "discover_filed_declaration_availability: search failed modelo=%s ejercicio=%d error=%s",
-                modelo,
-                ejercicio,
-                exc.__class__.__name__,
-            )
-        answers.append(FiledRegisterAnswer(ejercicio=ejercicio, declaration_count=count))
-    return FiledDeclarationAvailability(modelo=modelo, ejercicios=ejercicios, answers=tuple(answers))
 
 
 def _raise_if_session_ended(exc: Exception) -> None:
@@ -1649,7 +1498,6 @@ __all__ = [
     "DeclaracionesRegisterSession",
     "open_declarations_register",
     "parse_presented_at",
-    "read_register_availability",
     "shared_playwright",
     "walk_declarations_register",
 ]

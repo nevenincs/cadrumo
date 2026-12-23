@@ -331,6 +331,13 @@ class FiledDeclaracionObservationStore:
             self._observations.save(observation)
         return _logical_path(_OBSERVATION_NAMESPACE, self._observations.extract_identifier(observation))
 
+    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
+        """Return whether an observation is stored under this modelo, year, period and expediente."""
+        with self._crypto_scope():
+            return (
+                self._observations.stored_record(filed_declaracion_observation_object_key(*observation_key)) is not None
+            )
+
     def load_observation(self, path: Path) -> FiledDeclaracionObservation:
         """Load and decrypt a :class:`FiledDeclaracionObservation` from the encrypted store.
 

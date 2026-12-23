@@ -35,19 +35,30 @@ class FiledRegisterLedgerRepository(FiledRegisterLedgerPort):
     """Keep one profile's register ledger in its encrypted secure-object store."""
 
     def __init__(self, *, bucket_id: str | None = None, objects: SecureObjectRepository | None = None) -> None:
-        """Bind the store of ``bucket_id``, or of the active profile when neither is given."""
-        self._records = _FiledRegisterLedgerRecords(bucket_id=bucket_id, objects=objects)
+        """Name the store of ``bucket_id``, or of the active profile when neither is given.
+
+        The store is opened by the first read or write, so composing an
+        operation that never reads the register opens nothing.
+        """
+        self._bucket_id = bucket_id
+        self._objects = objects
+        self._opened: _FiledRegisterLedgerRecords | None = None
+
+    def _records(self) -> _FiledRegisterLedgerRecords:
+        if self._opened is None:
+            self._opened = _FiledRegisterLedgerRecords(bucket_id=self._bucket_id, objects=self._objects)
+        return self._opened
 
     @override
     def load(self) -> FiledRegisterLedger:
         """Return the stored ledger, empty when the profile has none."""
-        stored = self._records.load(FILED_REGISTER_LEDGER_KEY)
+        stored = self._records().load(FILED_REGISTER_LEDGER_KEY)
         return FiledRegisterLedger() if stored is None else stored
 
     @override
     def store(self, ledger: FiledRegisterLedger) -> None:
         """Replace the stored ledger."""
-        self._records.save(ledger)
+        self._records().save(ledger)
 
 
 __all__ = ["FiledRegisterLedgerRepository"]

@@ -15,7 +15,7 @@ import pytest
 from playwright.async_api import Error as PlaywrightError
 
 from ......domain.calculations.registry.authority import bundled_indexed_authority
-from ..declarations import DeclaracionesRegisterSession, read_register_availability
+from ..declarations import DeclaracionesRegisterSession
 from ..declarations_diagnostics import click_obstacle, impersonal_words
 from ..errors import SedeNavigationError
 from .declarations_register_test_support import offline_aeat_session
@@ -62,79 +62,6 @@ def test_an_answer_that_is_not_the_searchs_own_is_asked_again_on_a_new_form(trou
 
     assert answers == [_FILED[("303", _YEAR)], _FILED[("303", _YEAR - 1)]]
     assert register.form_loads == 2
-
-
-def test_the_availability_read_counts_what_the_register_holds() -> None:
-    register = _Register(_FILED, modelos=("036", "100", "303"))
-    progress: list[tuple[int, int]] = []
-
-    async def read_progress(completed: int, total: int) -> None:
-        progress.append((completed, total))
-
-    async def read():
-        async with _browser_page(register) as page:
-            return await read_register_availability(
-                page,
-                search_timeout_ms=10_000,
-                modelos={"100", "303"},
-                ask=lambda _modelo, ejercicio: ejercicio >= _YEAR - 1,
-                on_modelo_read=read_progress,
-            )
-
-    report = asyncio.run(read())
-
-    assert report.answered_pairs == (
-        ("100", _YEAR, 0),
-        ("100", _YEAR - 1, 1),
-        ("303", _YEAR, 2),
-        ("303", _YEAR - 1, 1),
-    )
-    assert {item.modelo: item.ejercicios for item in report.items} == {
-        "036": (),
-        "100": register.years,
-        "303": register.years,
-    }
-    assert register.form_loads == 1
-    assert progress == [(1, 2), (2, 2)]
-
-
-def _read_all(register: _Register):
-    async def read():
-        async with _browser_page(register) as page:
-            return await read_register_availability(
-                page, search_timeout_ms=10_000, ask=lambda _modelo, _ejercicio: True
-            )
-
-    return asyncio.run(read())
-
-
-def test_a_modelo_whose_years_cannot_be_read_is_named_and_does_not_spoil_the_next() -> None:
-    report = _read_all(_Register(_FILED, modelos=("036", "303"), years=(_YEAR,), yearless=("036",)))
-
-    assert [(item.modelo, item.years_read) for item in report.items] == [("036", False), ("303", True)]
-    assert report.answered_pairs == (("303", _YEAR, 2),)
-
-
-def test_a_form_that_stops_working_part_way_keeps_what_it_answered() -> None:
-    broken = ("036", "100", "111")
-    register = _Register(_FILED, modelos=("303", *broken, "190"), years=(_YEAR,), yearless=broken)
-
-    report = _read_all(register)
-
-    assert report.answered_pairs == (("303", _YEAR, 2),)
-    assert [(item.modelo, item.years_read) for item in report.items] == [
-        ("303", True),
-        *((modelo, False) for modelo in (*broken, "190")),
-    ]
-
-
-def test_a_form_that_gives_no_years_at_all_fails_the_read() -> None:
-    register = _Register(_FILED, modelos=("036", "100", "111", "303"), yearless=("036", "100", "111", "303"))
-
-    with pytest.raises(SedeNavigationError):
-        _read_all(register)
-
-    assert register.form_loads < len(register.modelos) + 1
 
 
 def test_a_blocked_click_is_explained_by_what_covers_it_and_never_by_its_text() -> None:
@@ -186,20 +113,6 @@ def test_modelos_the_form_does_not_offer_never_stop_a_sweep() -> None:
                 return len(await session.walk(modelo="303", ejercicio=_YEAR))
 
     assert asyncio.run(sweep()) == 2
-
-
-def test_a_search_answered_with_a_message_is_unanswered_and_does_not_spoil_the_next_modelo() -> None:
-    register = _Register(_FILED, modelos=("184", "303"), years=(_YEAR, _YEAR - 1), refuses=("184",))
-
-    report = _read_all(register)
-
-    assert [(item.modelo, item.years_read) for item in report.items] == [("184", True), ("303", True)]
-    assert report.answered_pairs == (
-        ("184", _YEAR, None),
-        ("184", _YEAR - 1, None),
-        ("303", _YEAR, 2),
-        ("303", _YEAR - 1, 1),
-    )
 
 
 def test_messages_about_one_modelo_never_stop_a_sweep() -> None:

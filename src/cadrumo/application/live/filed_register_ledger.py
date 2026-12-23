@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
+from .filed_data_ports import FiledEffectGuard
 from .filed_register_sweep import (
     FiledRegisterAnswerKind,
     FiledRegisterPairAnswer,
@@ -106,6 +107,11 @@ class FiledRegisterLedgerPort(Protocol):
 
 class OpenedFiledRegister(Protocol):
     """An authenticated register, open for one sync's questions."""
+
+    @property
+    def walk_timeout_ms(self) -> int:
+        """Return the longest one register question may take."""
+        ...
 
     @property
     def sign_in_method(self) -> str:
@@ -217,7 +223,6 @@ async def read_filed_register(
     register: OpenedFiledRegister,
     today: date,
     moment: datetime,
-    question_timeout_seconds: float,
     fresh_seconds: int = FILED_REGISTER_ANSWER_FRESH_SECONDS,
     full: bool = False,
     cancelled: Callable[[], bool] | None = None,
@@ -239,7 +244,7 @@ async def read_filed_register(
     sweep = await sweep_filed_register(
         plan,
         forms=register.question_forms,
-        question_timeout_seconds=question_timeout_seconds,
+        question_timeout_seconds=register.walk_timeout_ms / 1000,
         cancelled=cancelled,
         on_answer=on_answer,
     )
@@ -247,6 +252,17 @@ async def read_filed_register(
         ledger=ledger.with_sweep(sweep, asked_at=moment, sign_in_method=register.sign_in_method),
         sweep=sweep,
     )
+
+
+async def store_filed_register_ledger(
+    port: FiledRegisterLedgerPort, ledger: FiledRegisterLedger, *, effect_guard: FiledEffectGuard | None
+) -> None:
+    """Store the ledger inside the caller's local-effect fence, when it has one."""
+    if effect_guard is None:
+        port.store(ledger)
+        return
+    async with effect_guard():
+        port.store(ledger)
 
 
 __all__ = [
@@ -259,4 +275,5 @@ __all__ = [
     "filed_register_sweep_needed",
     "plan_filed_register_questions",
     "read_filed_register",
+    "store_filed_register_ledger",
 ]

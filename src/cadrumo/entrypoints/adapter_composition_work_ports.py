@@ -540,6 +540,7 @@ def build_ledger_evidence_verify_ports(*, bucket_id: str) -> LedgerEvidenceVerif
 
 def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
     """Compose translated Sede reading and encrypted expedientes persistence."""
+    from ..adapters.persistence.profile.filed_register_ledger import FiledRegisterLedgerRepository
     from ..adapters.persistence.profile.snapshots import SecureSnapshotRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..adapters.persistence.storage.secure_object_namespaces import LIVE_EXPEDIENTES_SNAPSHOT_NAMESPACE
@@ -555,6 +556,7 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
         ExpedientesPorts,
         ExpedientesRegisterProtocol,
     )
+    from ..application.live.filed_register_sweep import FiledRegisterQuestionPort
     from ..application.user_profile.access_errors import ProfileAccessRefusedError
 
     def snapshot_repository_factory(bucket: str) -> SecureSnapshotRepository[PersistedExpedientesSnapshot]:
@@ -581,8 +583,31 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
     class SedeExpedientesRegister(ExpedientesRegisterProtocol):
         """Expose the concrete Sede register session, which yields application rows."""
 
-        def __init__(self, register: DeclaracionesRegisterSession) -> None:
+        def __init__(
+            self,
+            register: DeclaracionesRegisterSession,
+            *,
+            walk_timeout_ms: int,
+            question_forms: tuple[FiledRegisterQuestionPort, ...],
+        ) -> None:
             self._register = register
+            self._walk_timeout_ms = walk_timeout_ms
+            self._question_forms = question_forms
+
+        @property
+        @override
+        def walk_timeout_ms(self) -> int:
+            return self._walk_timeout_ms
+
+        @property
+        @override
+        def sign_in_method(self) -> str:
+            return self._register.sign_in_method
+
+        @property
+        @override
+        def question_forms(self) -> tuple[FiledRegisterQuestionPort, ...]:
+            return self._question_forms
 
         @override
         async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
@@ -606,6 +631,7 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
         ):
             # Local reads compose these ports too; only opening the Sede register needs the browser stack.
             from ..adapters.outbound.aeat.sede.declarations import open_declarations_register, shared_playwright
+            from ..adapters.outbound.aeat.sede.filed_data_capture_port import SedeRegisterQuestions
 
             try:
                 async with (
@@ -615,9 +641,14 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
                         operation=authority_operation,
                         settings=settings,
                         playwright=playwright,
+                        workers=settings.cadrumo_live_filed_register_sweep_workers,
                     ) as register,
                 ):
-                    yield SedeExpedientesRegister(register)
+                    yield SedeExpedientesRegister(
+                        register,
+                        walk_timeout_ms=settings.cadrumo_live_filed_register_walk_timeout_ms,
+                        question_forms=tuple(SedeRegisterQuestions(form) for form in register.question_forms),
+                    )
             except (LiveApplicationError, ProfileAccessRefusedError):
                 raise
             except Exception as exc:
@@ -629,6 +660,7 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
     return ExpedientesPorts(
         declaration_reader=SedeExpedientesDeclarationReader(),
         snapshot_repository_factory=snapshot_repository_factory,
+        register_ledger=FiledRegisterLedgerRepository(bucket_id=bucket_id),
     )
 
 
