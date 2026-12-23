@@ -159,6 +159,7 @@
         "cadrumo.adapters.outbound.aeat.sede.observation_store",
         "cadrumo.adapters.outbound.aeat.sede.schema",
         "cadrumo.adapters.outbound.aeat.sede.signed_in_identity",
+        "cadrumo.adapters.outbound.aeat.sede.zk_engine",
         "cadrumo.adapters.outbound.aeat.sede.zk_exchange",
         "cadrumo.adapters.outbound.aeat.verify",
         "cadrumo.adapters.outbound.aeat.verify.contract",
