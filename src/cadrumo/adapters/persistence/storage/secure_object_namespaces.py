@@ -576,6 +576,18 @@ SYNC_RUN_RECORDS_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.STRUCTURED_CUSTODY,
 )
+LIVE_FILED_REGISTER_LEDGER_NAMESPACE = SecureObjectNamespaceDefinition(
+    key="live_filed_register_ledger",
+    namespace="cadrumo.application.live.filed_register_ledger",
+    owner="cadrumo.application.live",
+    sensitivity=SensitivityClass.FINANCIAL,
+    schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
+    # One record per profile: the last answer the AEAT register of filed
+    # declarations gave for every modelo and year a sync has asked.
+    object_key_grammar="filed-register",
+    scope=StorageNamespaceScope.PROFILE_LOCAL,
+    custody_disposition=StorageCustodyDisposition.STRUCTURED_CUSTODY,
+)
 IVA_COMPENSATION_HISTORY_NAMESPACE = SecureObjectNamespaceDefinition(
     key="iva_compensation_history",
     namespace="cadrumo.calculations.iva_compensation.history",

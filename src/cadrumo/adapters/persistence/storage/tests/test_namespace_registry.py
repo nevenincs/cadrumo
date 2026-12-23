@@ -102,6 +102,7 @@ _EXPECTED_NAMESPACE_KEYS_IN_ORDER = (
     "modelo_credit_resolutions",
     "modelo_edit_receipt",
     "sync_run_records",
+    "live_filed_register_ledger",
     "iva_compensation_history",
     "live_iva_remote_state_acquisitions",
     "application_evidence_bundles",

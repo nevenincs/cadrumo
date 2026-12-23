@@ -26,11 +26,20 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
+import unicodedata
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Final
+from time import monotonic
+from typing import TYPE_CHECKING, Final, override
 
 from .....application.live.expedientes_ports import ExpedientesDeclaration
+from .....application.live.filed_register_sweep import (
+    FiledRegisterAnswerKind,
+    FiledRegisterFailureReason,
+    FiledRegisterPairAnswer,
+    FiledRegisterQuestionPort,
+    filed_register_answer,
+)
 from .....core.config import Settings
 from .....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from .....core.i18n.render import tr
@@ -140,6 +149,17 @@ _WORKING_FORM_STAGES: Final = frozenset({_MODELO_MISSING_STAGE, _COMPLAINT_STAGE
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
 _FORM_COMPLAINT_SELECTOR: Final = ".z-messagebox-window, .z-errorbox"
+# The controls that dismiss a message, the window's own button before its corner.
+_MESSAGE_CLOSE_CONTROLS: Final = (
+    ".z-messagebox-button, .z-messagebox button, button.z-button",
+    ".z-window-close, .z-window-icon, .z-errorbox-close, .z-errorbox-icon",
+)
+_MESSAGE_CLOSE_MS: Final = 1500
+# What the register says of a modelo it does not show to this way of signing in.
+_SIGN_IN_REFUSAL_WORDS: Final = "tipo de autenticacion no valido"
+# Times one sweep may load a form again after its first load, once the form is
+# proven undrivable. A message is never such a proof: it is read and closed.
+_SWEEP_RELOADS_LIMIT: Final = 2
 
 
 def assert_declarations_read_landing(
@@ -389,6 +409,8 @@ class _RegisterForm:
         self._ejercicio: int | None = None
         self._expediente_ids: frozenset[str] = frozenset()
         self._drivable = False
+        self._years: dict[str, tuple[int, ...]] = {}
+        self._loads = 0
 
     def shows(self, declaration: ExpedientesDeclaration) -> bool:
         """Return whether the last completed search returned ``declaration``'s row."""
@@ -403,12 +425,12 @@ class _RegisterForm:
         self._modelo = self._ejercicio = None
         self._expediente_ids = frozenset()
 
-    async def offered_modelos(self) -> tuple[str, ...]:
+    async def offered_modelos(self, *, promptly: bool = False) -> tuple[str, ...]:
         """Load the form and return every modelo it offers."""
         exchanges = self._observed()
         self.forget()
         self._drivable = False
-        await _open_register_form(self._page)
+        await _open_register_form(self._page, promptly=promptly)
         self._drivable = True
         await _open_combobox(self._page, label_text="Modelo (*)", option_pattern=MODELO_OPTION_RE, exchanges=exchanges)
         return filed_register_modelo_options(await self._page.content())
@@ -527,6 +549,150 @@ class _RegisterForm:
             return _not_reused(modelo, ejercicio, "rows of the previous search")
         return rows
 
+    async def load(self) -> tuple[str, ...]:
+        """Load the form for a sweep, count the load, and return the modelos it offers."""
+        began = monotonic()
+        self._loads += 1
+        # A form loaded again was not drivable the first time, so it gets the unhurried load.
+        modelos = await self.offered_modelos(promptly=self._loads == 1)
+        log.info(
+            "declarations register form loaded load=%d modelos=%d seconds=%.2f",
+            self._loads,
+            len(modelos),
+            monotonic() - began,
+        )
+        return modelos
+
+    async def ask(
+        self, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy = READ_GUARD_POLICY
+    ) -> FiledRegisterPairAnswer:
+        """Answer one sweep question on the form as it stands, and classify what the register said.
+
+        A message is read, classified and closed, and the form is used again. The
+        form is loaded again only when it is proven undrivable, and no more than
+        a few times in one sweep; after that every question fails at once.
+        """
+        try:
+            for _attempt in range(2):
+                if not self._drivable:
+                    if self._loads > _SWEEP_RELOADS_LIMIT:
+                        break
+                    await self.load()
+                answer = await self._ask_on_form(modelo=modelo, ejercicio=ejercicio, read_policy=read_policy)
+                if answer is not None:
+                    return answer
+                self._drivable = False
+                self.forget()
+        except (PlaywrightError, SedeNavigationError, SedeParseError) as exc:
+            self._drivable = False
+            self.forget()
+            if isinstance(exc, SedeNavigationError) and exc.failure_mode == SedeFailureMode.SESSION_ENDED.value:
+                return filed_register_answer(
+                    modelo,
+                    ejercicio,
+                    FiledRegisterAnswerKind.FAILED,
+                    failure_reason=FiledRegisterFailureReason.SESSION_ENDED,
+                )
+            _not_reused(modelo, ejercicio, exc.__class__.__name__)
+        except BaseException:
+            # A question cut short leaves a form nobody can vouch for.
+            self._drivable = False
+            self.forget()
+            raise
+        return filed_register_answer(
+            modelo, ejercicio, FiledRegisterAnswerKind.FAILED, failure_reason=FiledRegisterFailureReason.FORM_UNDRIVABLE
+        )
+
+    async def _ask_on_form(
+        self, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy
+    ) -> FiledRegisterPairAnswer | None:
+        """Answer one question on a loaded form, or return ``None`` when the form proves nothing."""
+        page, exchanges = self._page, self._observed()
+        if self._modelo != modelo or modelo not in self._years:
+            years = await self.offered_ejercicios(modelo)
+            if years is None:
+                return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_OFFERED)
+            self._years[modelo] = years
+        if ejercicio not in self._years[modelo]:
+            # Not offered is the form's own answer: no search, and nothing to load again.
+            return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_OFFERED)
+        shown_ids = frozenset[str]() if self._ejercicio == ejercicio else self._expediente_ids
+        self._ejercicio = None
+        self._expediente_ids = frozenset()
+        if not await select_combobox_value(
+            page,
+            label_text="Ejercicio (*)",
+            option_pattern=EJERCICIO_OPTION_RE,
+            option_match=str(ejercicio),
+            read_policy=read_policy,
+            exchanges=exchanges,
+        ):
+            return _not_reused(modelo, ejercicio, "year not selected")
+        if not await self._selected(modelo=modelo, ejercicio=ejercicio):
+            return _not_reused(modelo, ejercicio, "form shows another search")
+        answered_before = exchanges.answered
+        await _press_buscar(page, modelo=modelo, ejercicio=ejercicio, read_policy=read_policy)
+        answered = await _after_form_action(
+            page,
+            exchanges,
+            answered_before=answered_before,
+            unobserved_ms=0,
+            start_within_ms=_SEARCH_EXCHANGE_START_MS,
+        )
+        assert_declarations_read_landing(page.url, policy=read_policy)
+        shown = await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).all_inner_texts()
+        if shown:
+            return await self._answer_message(
+                " ".join(shown), modelo=modelo, ejercicio=ejercicio, read_policy=read_policy
+            )
+        if not answered:
+            return _not_reused(modelo, ejercicio, f"search not seen answered; last requests {exchanges.recent}")
+        try:
+            rows = register_rows_from_snapshot(await page.content(), modelo=modelo, ejercicio=ejercicio)
+        except SedeParseError as exc:
+            _not_reused(modelo, ejercicio, exc.__class__.__name__)
+            return filed_register_answer(
+                modelo,
+                ejercicio,
+                FiledRegisterAnswerKind.FAILED,
+                failure_reason=FiledRegisterFailureReason.INCOMPLETE_LISTING,
+            )
+        if any(row.expediente_id in shown_ids for row in rows):
+            return _not_reused(modelo, ejercicio, "rows of the previous search")
+        self._ejercicio = ejercicio
+        self._expediente_ids = frozenset(row.expediente_id for row in rows)
+        return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.ROWS, rows=rows)
+
+    async def _answer_message(
+        self, message: str, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy
+    ) -> FiledRegisterPairAnswer:
+        """Classify a message the register answered with, close it, and keep the form."""
+        plain = "".join(
+            character
+            for character in unicodedata.normalize("NFKD", message.casefold())
+            if not unicodedata.combining(character)
+        )
+        refusal = _SIGN_IN_REFUSAL_WORDS in " ".join(plain.split())
+        closed = await _close_form_message(self._page, read_policy=read_policy)
+        log.info(
+            "declarations register answered with a message modelo=%s ejercicio=%d sign_in_refusal=%s closed=%s "
+            "words=%r",
+            modelo,
+            ejercicio,
+            refusal,
+            closed,
+            impersonal_words(message),
+        )
+        if not closed:
+            # A message that stays covers the form: that, and only that, is undrivable.
+            self._drivable = False
+            self.forget()
+        if refusal:
+            return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_READABLE_WITH_SIGN_IN)
+        return filed_register_answer(
+            modelo, ejercicio, FiledRegisterAnswerKind.FAILED, failure_reason=FiledRegisterFailureReason.FORM_MESSAGE
+        )
+
     async def _selected(self, *, modelo: str, ejercicio: int) -> bool:
         """Return whether the form's own fields name exactly this search."""
         for label_text, pattern, wanted in (
@@ -546,6 +712,59 @@ class _RegisterForm:
         if self._exchanges is None:
             self._exchanges = ZkExchanges(self._page)
         return self._exchanges
+
+
+async def _close_form_message(page: Page, *, read_policy: RemoteStateGuardPolicy) -> bool:
+    """Dismiss the message the form is showing; return whether it is gone."""
+    assert_declarations_read_browser_action("close-register-message", policy=read_policy)
+    shown = page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True)
+    for controls in _MESSAGE_CLOSE_CONTROLS:
+        try:
+            control = shown.locator(controls).filter(visible=True).first
+            if not await control.count():
+                continue
+            await control.click(timeout=_MESSAGE_CLOSE_MS)
+        except PlaywrightError as exc:
+            log.info("declarations register click failed control='message' obstacle=%s", click_obstacle(exc))
+            continue
+        if await _message_gone(page):
+            return True
+    try:
+        await page.keyboard.press("Escape")
+    except PlaywrightError:
+        return False
+    return await _message_gone(page)
+
+
+async def _message_gone(page: Page) -> bool:
+    """Return whether no message is showing shortly after an attempt to close one."""
+    try:
+        await (
+            page.locator(_FORM_COMPLAINT_SELECTOR)
+            .filter(visible=True)
+            .first.wait_for(state="hidden", timeout=_MESSAGE_CLOSE_MS)
+        )
+    except PlaywrightError:
+        return False
+    return True
+
+
+class OnScreenRegisterQuestions(FiledRegisterQuestionPort):
+    """Answer register questions by driving the on-screen form of one page."""
+
+    def __init__(self, form: _RegisterForm) -> None:
+        """Bind the form this worker owns."""
+        self._form = form
+
+    @override
+    async def offered_modelos(self) -> tuple[str, ...]:
+        """Load the form and return every modelo it offers."""
+        return await self._form.load()
+
+    @override
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        """Ask the form for one pair."""
+        return await self._form.ask(modelo=modelo, ejercicio=ejercicio)
 
 
 async def discover_filed_declaration_availability(
@@ -726,6 +945,7 @@ class DeclaracionesRegisterSession:
         context: BrowserContext,
         *,
         operation: PinnedAuthorityOperation,
+        worker_pages: Sequence[Page] = (),
     ) -> None:
         """Bind the live session, page and browser context this reader drives."""
         self.session = session
@@ -733,8 +953,22 @@ class DeclaracionesRegisterSession:
         self._context = context
         self._operation = operation
         self._form = _RegisterForm(page)
+        self._question_forms = (
+            OnScreenRegisterQuestions(self._form),
+            *(OnScreenRegisterQuestions(_RegisterForm(other)) for other in worker_pages),
+        )
         self._failures_in_a_row = 0
         self._last_failure: SedeNavigationError | None = None
+
+    @property
+    def sign_in_method(self) -> str:
+        """Return how the taxpayer is signed in."""
+        return self.session.provider_kind.value
+
+    @property
+    def question_forms(self) -> tuple[FiledRegisterQuestionPort, ...]:
+        """Return one question form per worker page; the first is this session's own page."""
+        return self._question_forms
 
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
         """Return :class:`ExpedientesDeclaration` rows for one ``(modelo, ejercicio)`` query.
@@ -882,13 +1116,19 @@ async def open_declarations_register(
     operation: PinnedAuthorityOperation,
     settings: Settings | None = None,
     playwright: Playwright | None = None,
+    workers: int = 1,
 ) -> AsyncGenerator[DeclaracionesRegisterSession]:
-    """Open a :class:`DeclaracionesRegisterSession` for repeated filed-declaration register reads."""
+    """Open a :class:`DeclaracionesRegisterSession` for repeated filed-declaration register reads.
+
+    ``workers`` is how many pages a register sweep may ask on at once. They share
+    the one browser context, and so the one signed-in session.
+    """
     async with _open_register_page(session, settings=settings, playwright=playwright) as (
         page,
         context,
     ):
-        yield DeclaracionesRegisterSession(session, page, context, operation=operation)
+        worker_pages = [await context.new_page() for _ in range(max(1, workers) - 1)]
+        yield DeclaracionesRegisterSession(session, page, context, operation=operation, worker_pages=worker_pages)
 
 
 @asynccontextmanager
@@ -1118,8 +1358,12 @@ async def _open_register_form(
     modelo: str | None = None,
     ejercicio: int | None = None,
     read_policy: RemoteStateGuardPolicy = READ_GUARD_POLICY,
+    promptly: bool = False,
 ) -> None:
     """Navigate to the register form and refuse anything that is not it.
+
+    ``promptly`` goes on as soon as the form's own label shows instead of
+    waiting for the network to fall silent and then a fixed while longer.
 
     Extracted so the search driver and the availability reader share ONE way in.
     A second navigation path would carry its own copy of the login-wall check,
@@ -1138,7 +1382,7 @@ async def _open_register_form(
         assert_declarations_read_http("GET", LISTING_URL, policy=read_policy)
         await page.goto(
             LISTING_URL,
-            wait_until=PLAYWRIGHT_WAIT_NETWORKIDLE,
+            wait_until="domcontentloaded" if promptly else PLAYWRIGHT_WAIT_NETWORKIDLE,
             timeout=navigation_timeout_ms(),
         )
     except PlaywrightError as exc:
@@ -1153,7 +1397,10 @@ async def _open_register_form(
                 ejercicio=ejercicio,
             ),
         ) from exc
-    await page.wait_for_timeout(1500)
+    if promptly:
+        await _form_or_alert_shown(page)
+    else:
+        await page.wait_for_timeout(1500)
     await _continue_alert_modal(page, read_policy=read_policy)
 
     final_url = page.url
@@ -1195,6 +1442,22 @@ async def _open_register_form(
                 ejercicio=ejercicio,
             ),
         ) from exc
+
+
+async def _form_or_alert_shown(page: Page) -> None:
+    """Wait until the form's label or the alert that covers it is showing, whichever comes first.
+
+    Returns in either case, and when neither shows in time: the checks that
+    follow refuse a page that is not the form.
+    """
+    try:
+        await (
+            page.get_by_text("Modelo (*)", exact=True)
+            .or_(page.locator("#alertsModal"))
+            .first.wait_for(state="visible", timeout=get_form_interaction_timeout_ms())
+        )
+    except PlaywrightError:
+        return
 
 
 async def _open_combobox(

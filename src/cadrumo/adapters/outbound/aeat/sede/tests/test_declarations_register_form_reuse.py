@@ -10,142 +10,20 @@ changes only when, and as, the server answers.
 from __future__ import annotations
 
 import asyncio
-import json
-from collections.abc import AsyncGenerator, Mapping
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Page, Route, async_playwright
 
-from ......core.config import override_settings
 from ......domain.calculations.registry.authority import bundled_indexed_authority
-from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..declarations import DeclaracionesRegisterSession, read_register_availability
 from ..declarations_diagnostics import click_obstacle, impersonal_words
 from ..errors import SedeNavigationError
 from .declarations_register_test_support import offline_aeat_session
+from .zk_register_fake import YEAR as _YEAR
+from .zk_register_fake import FakeRegister as _Register
+from .zk_register_fake import browser_page as _browser_page
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
-
-_YEAR = filing_year_envelope().horizon
-_EMPTY = "No se han encontrado resultados para la consulta realizada."
-
-_FORM = """<!doctype html><html><body>
-<div id="complaint" class="z-messagebox-window" style="display:none;position:fixed;inset:0">El modelo no corresponde a PERSON NAME 00000000T</div>
-<div><span>Modelo (*)</span><input class="z-combobox-input" id="modelo"><a class="z-combobox-button" href="#">v</a></div>
-<div id="modelos" class="z-combobox-popup" style="display:none">%(modelos)s</div>
-<div><span>Ejercicio (*)</span><input class="z-combobox-input" id="ejercicio"><a class="z-combobox-button" href="#">v</a></div>
-<div id="years" class="z-combobox-popup" style="display:none"></div>
-<button class="z-button">Buscar</button>
-<div class="z-listbox" id="grid"></div>
-<script>
-  const el = (id) => document.getElementById(id);
-  async function post(event) {
-    const reply = await fetch("../events", {method: "POST", body: JSON.stringify(event)});
-    if (!reply.ok) return;
-    const answer = await reply.json();
-    if (answer.close) document.querySelectorAll(".z-combobox-button").forEach((b) => b.remove());
-    if (answer.years) el("years").innerHTML = answer.years
-      .map((y) => `<div class="z-comboitem-text">${y}</div>`).join("");
-    if (answer.rows !== undefined) el("grid").innerHTML = answer.rows;
-    if (answer.complaint) el("complaint").style.display = "block";
-  }
-  // The button opens a closed list and closes an open one; only one list is open at a time.
-  function toggle(list) {
-    for (const popup of document.querySelectorAll(".z-combobox-popup")) {
-      popup.style.display = popup === list && popup.style.display === "none" ? "block" : "none";
-    }
-  }
-  document.addEventListener("click", (click) => {
-    const button = click.target.closest(".z-combobox-button");
-    if (button) toggle(button.parentElement.nextElementSibling);
-    const option = click.target.closest(".z-comboitem-text");
-    if (option) {
-      toggle(null);
-      const isYear = option.parentElement.id === "years";
-      el(isYear ? "ejercicio" : "modelo").value = option.textContent;
-      if (!isYear) post({modelo: option.textContent.split(" ")[0]});
-    }
-    if (click.target.closest("button")) {
-      post({search: [el("modelo").value.split(" ")[0], Number(el("ejercicio").value)]});
-    }
-  });
-</script></body></html>"""
-
-
-def _rows(expedientes: tuple[str, ...]) -> str:
-    if not expedientes:
-        return f'<div class="z-listitem"><div class="z-listcell">{_EMPTY}</div></div>'
-    return "".join(
-        '<div class="z-listitem">'
-        + "".join(
-            f'<div class="z-listcell">{text}</div>'
-            for text in ("", "", "", expediente, "0A", "ALTA", f"01/02/{_YEAR} 10:00:00", "Ver", "Ver")
-        )
-        + "</div>"
-        for expediente in expedientes
-    )
-
-
-@dataclass
-class _Register:
-    """A register that holds ``filed`` and answers the searches listed in ``trouble`` badly, once each."""
-
-    filed: Mapping[tuple[str, int], tuple[str, ...]]
-    modelos: tuple[str, ...] = ("100", "303")
-    years: tuple[int, ...] = (_YEAR, _YEAR - 1, _YEAR - 2)
-    trouble: dict[tuple[str, int], str] = field(default_factory=dict)
-    refuses: tuple[str, ...] = ()
-    yearless: tuple[str, ...] = ()
-    form_loads: int = 0
-    searches: list[tuple[str, int]] = field(default_factory=list)
-
-    async def serve(self, route: Route) -> None:
-        """Answer one browser request."""
-        request = route.request
-        if request.is_navigation_request():
-            self.form_loads += 1
-            options = "".join(f'<div class="z-comboitem-text">{code} - FORM</div>' for code in self.modelos)
-            await route.fulfill(content_type="text/html", body=_FORM % {"modelos": options})
-            return
-        if request.method != "POST":
-            await route.fulfill(status=204, body="")
-            return
-        event = json.loads(request.post_data or "{}")
-        if event.get("modelo") in self.yearless:
-            await route.fulfill(json={"close": True})
-            return
-        if "modelo" in event:
-            await route.fulfill(json={"years": self.years})
-            return
-        pair = (event["search"][0], event["search"][1])
-        self.searches.append(pair)
-        trouble = self.trouble.pop(pair, None)
-        if trouble == "refused":
-            await route.fulfill(status=500, body="")
-        elif trouble == "complaint" or pair[0] in self.refuses:
-            await route.fulfill(json={"complaint": True})
-        elif trouble == "previous rows":
-            await route.fulfill(json={"rows": _rows(self.filed[self.searches[-2]])})
-        else:
-            await route.fulfill(json={"rows": _rows(self.filed.get(pair, ()))})
-
-
-@asynccontextmanager
-async def _browser_page(register: _Register) -> AsyncGenerator[Page]:
-    async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(headless=True)
-        try:
-            page = await (await browser.new_context()).new_page()
-            await page.route("**/*", register.serve)
-            with override_settings(
-                cadrumo_browser_form_interaction_timeout_ms=3000, cadrumo_browser_buscar_settle_ms=300
-            ):
-                yield page
-        finally:
-            await browser.close()
 
 
 async def _walk(register: _Register, *pairs: tuple[str, int]) -> list[tuple[str, ...]]:
