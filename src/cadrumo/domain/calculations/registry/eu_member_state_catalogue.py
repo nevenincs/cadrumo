@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from types import MappingProxyType
 from typing import Final
@@ -41,11 +41,17 @@ class EuMemberStateCatalogue:
 
     definitions: tuple[EuMemberStateDefinition, ...]
     aliases: Mapping[str, EUMemberState]
+    # Derived once: every row of a ledger read asks for membership, many times each.
+    _state_set: frozenset[EUMemberState] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Derive the declared member-state membership."""
+        object.__setattr__(self, "_state_set", frozenset(definition.token for definition in self.definitions))
 
     @property
     def all_states(self) -> frozenset[EUMemberState]:
         """Return every member-state token declared by the selected fact."""
-        return frozenset(definition.token for definition in self.definitions)
+        return self._state_set
 
     @property
     def choices(self) -> tuple[EUMemberState, ...]:

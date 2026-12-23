@@ -19,6 +19,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..calculations.registry.errors import RegistryValidationError
+from ..calculations.registry.governed_fact_editions import remembered_registry_answer
 from ..calculations.registry.iva_deduction_catalogue import (
     require_iva_deduction_evidence_authority,
     require_iva_deduction_fact_kind,
@@ -265,6 +266,7 @@ def _source_families_admitting(
     )
 
 
+@remembered_registry_answer
 def admits_iva_deduction_classification(
     *,
     category: IvaCategory,

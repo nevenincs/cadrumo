@@ -20,7 +20,7 @@ from datetime import date
 from pathlib import Path
 from secrets import token_bytes
 from threading import RLock
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final, cast
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.hashing import content_hash_hex, sha256_hex
@@ -80,6 +80,12 @@ if TYPE_CHECKING:
 _LOGGER = get_logger(__name__)
 
 _SnapshotKey = tuple[str, int, str, date | None, str | None, RegistryAuthorityGrade]
+
+#: Bound on one operation's remembered public answers; a dated read of every
+#: day of several years asks a few tens of thousands of distinct questions.
+_ANSWERS_LIMIT: Final = 65_536
+
+_NOT_REMEMBERED: Final = object()
 
 
 type RegistryAuthorityProjection = RegistryRevisionInspection | RegistrySnapshot
@@ -494,6 +500,28 @@ class PinnedAuthorityOperation:
         default_factory=dict, init=False, repr=False, compare=False
     )
     _listed_modelo_ids: list[tuple[str, ...]] = field(default_factory=list, init=False, repr=False, compare=False)
+    _answers: dict[Hashable, object] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def remembered_answer[T](self, key: Hashable, compute: Callable[[], T]) -> T:
+        """Return the public registry answer ``key`` names, computed once while this pinned authority lives.
+
+        ``key`` names every input of ``compute`` besides this generation, and
+        only by public registry coordinates: fact and modelo identities, dates,
+        closed tokens and the projecting function itself, never a taxpayer
+        value. The answers belong to this object and are released with it. A
+        refusal is never kept, so it is raised again on the next read.
+        """
+        answers = self._answers
+        found = answers.get(key, _NOT_REMEMBERED)
+        if found is not _NOT_REMEMBERED:
+            # Cast rationale: a key is stored only here, with the answer of the compute that names it.
+            return cast("T", found)  # nosemgrep: no-cast-in-domain-application
+        answer = compute()
+        with self._state_lock:
+            if len(answers) >= _ANSWERS_LIMIT:
+                answers.pop(next(iter(answers)))
+            answers[key] = answer
+        return answer
 
     def pin(self) -> AuthorityGenerationPin:
         """Return this operation's already-leased generation pin."""

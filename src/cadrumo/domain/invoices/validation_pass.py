@@ -82,6 +82,36 @@ def invoice_validation_pass(
     yield active_memo
 
 
+#: The keyword each projection takes its authority by, read from its signature once per function.
+_AUTHORITY_KEYWORDS: WeakKeyDictionary[Callable[..., object], str | None] = WeakKeyDictionary()
+
+
+def _declared_authority_keyword(projection: Callable[..., object]) -> str | None:
+    """Return the first of ``authority`` and ``operation`` that ``projection`` accepts by keyword."""
+    try:
+        parameters = signature(projection).parameters
+    except (TypeError, ValueError):
+        return None
+    for name in ("authority", "operation"):
+        parameter = parameters.get(name)
+        if parameter is not None and parameter.kind in (Parameter.POSITIONAL_OR_KEYWORD, Parameter.KEYWORD_ONLY):
+            return name
+    return None
+
+
+def _authority_keyword(projection: Callable[..., object]) -> str | None:
+    """Return :func:`_declared_authority_keyword` of ``projection``, kept per function object."""
+    function = getattr(projection, "__func__", projection)
+    try:
+        return _AUTHORITY_KEYWORDS[function]
+    except KeyError:
+        keyword = _declared_authority_keyword(projection)
+        _AUTHORITY_KEYWORDS[function] = keyword
+        return keyword
+    except TypeError:
+        return _declared_authority_keyword(projection)
+
+
 def _invoke_projection[R](
     projection: Callable[..., R],
     authority: GovernedFactSource,
@@ -90,17 +120,9 @@ def _invoke_projection[R](
     **kwargs: object,
 ) -> R:
     """Pass the source to projections that declare an authority parameter."""
-    try:
-        parameters = signature(projection).parameters
-    except (TypeError, ValueError):
-        return projection(*args, **kwargs)
-    for name in ("authority", "operation"):
-        parameter = parameters.get(name)
-        if parameter is not None and parameter.kind in (Parameter.POSITIONAL_OR_KEYWORD, Parameter.KEYWORD_ONLY):
-            if name not in kwargs:
-                projection_kwargs = {**kwargs, name: authority}
-                return projection(*args, **projection_kwargs)
-            break
+    keyword = _authority_keyword(projection)
+    if keyword is not None and keyword not in kwargs:
+        return projection(*args, **{**kwargs, keyword: authority})
     return projection(*args, **kwargs)
 
 

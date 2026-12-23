@@ -90,6 +90,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Self, override
 
 from ...core.registry_token import StrictRegistryToken
+from ..calculations.registry.governed_fact_editions import remembered_registry_answer
 from ..calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from .schema import InvoiceKind, IvaCategory
 
@@ -120,6 +121,7 @@ class IvaFlowDirection(StrictRegistryToken):
         return self
 
 
+@remembered_registry_answer
 def flow_direction_for_invoice_kind(
     invoice_kind: InvoiceKind,
     *,
@@ -148,6 +150,7 @@ def _flow_direction_catalogue(effective_date: date, *, authority: GovernedFactSo
     return resolve_iva_flow_direction_catalogue(effective_date=effective_date, authority=authority)
 
 
+@remembered_registry_answer
 def derive_flow_for_classification(
     *,
     category: IvaCategory,
@@ -253,6 +256,7 @@ def settlement_sides_for_flow(
     return _flow_direction_catalogue(effective_date, authority=authority).settlement_sides_for(flow)
 
 
+@remembered_registry_answer
 def is_devengada_flow(flow: IvaFlowDirection, *, effective_date: date, authority: GovernedFactSource) -> bool:
     """Return ``True`` iff ``flow`` contributes to cuota devengada.
 
@@ -265,6 +269,7 @@ def is_devengada_flow(flow: IvaFlowDirection, *, effective_date: date, authority
     return _flow_direction_catalogue(effective_date, authority=authority).is_devengada(flow)
 
 
+@remembered_registry_answer
 def is_deducible_flow(flow: IvaFlowDirection, *, effective_date: date, authority: GovernedFactSource) -> bool:
     """Return ``True`` iff ``flow`` contributes to cuota deducible.
 

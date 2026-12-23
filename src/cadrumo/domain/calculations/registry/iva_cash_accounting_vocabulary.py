@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from ...iva.schema import IvaCashAccountingTreatment
@@ -13,6 +13,7 @@ from .facts.resolution import (
     required_mapping_entry,
     unique_mapping_tokens,
 )
+from .governed_fact_editions import remembered_registry_answer
 from .governed_fact_scope import GovernedFactSource
 from .iva_schema_vocabulary_source import (
     SCHEMA_VOCABULARY_SUBJECT,
@@ -45,11 +46,17 @@ class IvaCashAccountingTreatmentCatalogue:
     definitions: tuple[IvaCashAccountingTreatmentDefinition, ...]
     none_token: IvaCashAccountingTreatment
     supplier_regime_token: IvaCashAccountingTreatment
+    # Derived once: every row of a ledger read asks for membership, many times each.
+    _treatment_set: frozenset[IvaCashAccountingTreatment] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Derive the declared treatment membership."""
+        object.__setattr__(self, "_treatment_set", frozenset(definition.token for definition in self.definitions))
 
     @property
     def all_treatments(self) -> frozenset[IvaCashAccountingTreatment]:
         """Return every cash-accounting treatment declared by the registry."""
-        return frozenset(definition.token for definition in self.definitions)
+        return self._treatment_set
 
     def require(self, value: object) -> IvaCashAccountingTreatment:
         """Validate and return one registry-declared cash-accounting treatment."""
@@ -71,6 +78,7 @@ class IvaCashAccountingTreatmentCatalogue:
         return next(definition for definition in self.definitions if definition.token == token)
 
 
+@remembered_registry_answer
 def resolve_iva_cash_accounting_catalogue(
     *,
     effective_date: date,

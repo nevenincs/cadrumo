@@ -17,6 +17,7 @@ from .facts.resolution import MappingFactQuery, ResolvedGovernedFact, ResolvedMa
 from .facts.schema import GovernedFactCatalogue
 from .form_codes import form_codes_in_scope
 from .governed_fact_boundary import require_explicit_authority
+from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
@@ -142,6 +143,11 @@ def tax_id_format_from_catalogue(catalogue: GovernedFactCatalogue) -> SpanishTax
 
 def tax_id_format(authority: GovernedFactSource, *, effective_date: date) -> SpanishTaxIdFormat:
     """Resolve the format from one explicitly supplied established authority."""
+    # Asked for every printed identifier; the format changes only with the fact's edition.
+    return answer_per_edition((TAX_ID_FORMAT_FACT_ID,), _format_on, effective_date=effective_date, authority=authority)
+
+
+def _format_on(*, effective_date: date, authority: GovernedFactSource) -> SpanishTaxIdFormat:
     return _format_from_resolved(
         authority.resolve_governed_fact(
             MappingFactQuery(

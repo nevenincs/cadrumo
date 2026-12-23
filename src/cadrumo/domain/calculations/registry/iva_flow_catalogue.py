@@ -10,7 +10,7 @@ falling back to a Python catalogue.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Final
 
@@ -74,11 +74,17 @@ class IvaFlowDirectionCatalogue:
     supplier_reverse_charge_token: IvaFlowDirection
     devengada_token: IvaSettlementSide
     deducible_token: IvaSettlementSide
+    # Derived once: every row of a ledger read asks for membership, many times each.
+    _choices: tuple[IvaFlowDirection, ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Derive the authored flow order."""
+        object.__setattr__(self, "_choices", tuple(item.token for item in self.definitions))
 
     @property
     def choices(self) -> tuple[IvaFlowDirection, ...]:
         """Return flow tokens in the order authored by the facts registry."""
-        return tuple(item.token for item in self.definitions)
+        return self._choices
 
     @property
     def settlement_choices(self) -> tuple[IvaSettlementSide, ...]:

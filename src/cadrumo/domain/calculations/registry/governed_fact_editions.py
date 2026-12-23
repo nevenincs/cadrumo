@@ -33,15 +33,16 @@ from bisect import bisect_right
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import wraps
 from threading import Lock
 from typing import TYPE_CHECKING, Final, cast
 from weakref import ReferenceType, ref
 
 from ....core.errors.hierarchy import InternalInvariantError
+from .authority import PinnedAuthorityOperation
 from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 
 if TYPE_CHECKING:
-    from .authority import PinnedAuthorityOperation
     from .facts.schema import GovernedFact
 
 
@@ -79,6 +80,16 @@ def governed_fact_edition_span(
     ``None`` when the authority does not expose its fact definitions, so the
     caller resolves ``coordinate`` itself, exactly as before.
     """
+    if isinstance(authority, PinnedAuthorityOperation):
+        named = fact_ids if isinstance(fact_ids, tuple) else tuple(fact_ids)
+        return authority.remembered_answer(
+            (governed_fact_edition_span, named, coordinate),
+            lambda: _edition_span(authority, named, coordinate),
+        )
+    return _edition_span(authority, fact_ids, coordinate)
+
+
+def _edition_span(authority: GovernedFactSource, fact_ids: Iterable[str], coordinate: date) -> EditionSpan | None:
     edges = _declared_edges(authority, tuple(sorted(set(fact_ids))))
     if edges is None:
         return None
@@ -93,8 +104,6 @@ def governed_fact_edition_span(
 
 
 def _declared_edges(authority: GovernedFactSource, fact_ids: tuple[str, ...]) -> tuple[date, ...] | None:
-    from .authority import PinnedAuthorityOperation
-
     if isinstance(authority, PinnedAuthorityOperation):
         generation_key = (authority.generation.logical_generation, fact_ids)
         with _EDGES_LOCK:
@@ -202,17 +211,31 @@ def answer_per_edition[T](
     every edition inside the support envelope, never the run date, so it is
     kept per generation alone. With any authority but a published one it is
     computed on the date itself. A refusal is never kept, so it is raised
-    again on each read.
+    again on each read. A published authority also keeps each answer under
+    the exact date it was asked for, so a repeated read skips the span.
     """
-    from .authority import PinnedAuthorityOperation
-
     selected = authority
+    if isinstance(selected, PinnedAuthorityOperation):
+        return selected.remembered_answer(
+            (answer_per_edition, fact_ids, projection, args, effective_date),
+            lambda: _answer_per_span(fact_ids, projection, args, effective_date=effective_date, authority=selected),
+        )
     if not callable(getattr(selected, "resolve_governed_fact", None)) or not callable(
         getattr(selected, "supported_filing_years", None)
     ):
         raise InternalInvariantError("answer_per_edition requires an explicit GovernedFactSource")
-    if not isinstance(selected, PinnedAuthorityOperation):
-        return projection(*args, effective_date=effective_date, authority=selected)
+    return projection(*args, effective_date=effective_date, authority=selected)
+
+
+def _answer_per_span[T](
+    fact_ids: tuple[str, ...],
+    projection: Callable[..., T],
+    args: tuple[Hashable, ...],
+    *,
+    effective_date: date | None,
+    authority: PinnedAuthorityOperation,
+) -> T:
+    selected = authority
     span = None if effective_date is None else governed_fact_edition_span(selected, fact_ids, effective_date)
     if effective_date is not None and span is None:
         return projection(*args, effective_date=effective_date, authority=selected)
@@ -244,6 +267,18 @@ def answer_per_generation[T](
     The answer must depend only on ``args`` and the published facts, so every
     authority of one generation shares it. A refusal is never kept.
     """
+    return authority.remembered_answer(
+        (answer_per_generation, projection, args),
+        lambda: _answer_per_generation(projection, args, authority=authority),
+    )
+
+
+def _answer_per_generation[T](
+    projection: Callable[..., T],
+    args: tuple[Hashable, ...],
+    *,
+    authority: PinnedAuthorityOperation,
+) -> T:
     key = (authority.generation.logical_generation, projection, args)
     with _ANSWERS_LOCK:
         if key in _ANSWERS:
@@ -256,4 +291,35 @@ def answer_per_generation[T](
     return answer
 
 
-__all__ = ["EditionSpan", "answer_per_edition", "answer_per_generation", "governed_fact_edition_span"]
+def remembered_registry_answer[**P, R](question: Callable[P, R]) -> Callable[P, R]:
+    """Keep each answer of ``question`` on the published authority it was asked of.
+
+    ``question`` names its authority as the keyword ``authority`` or
+    ``operation``, takes every other argument as a hashable public registry
+    coordinate (a date, a modelo or a closed registry token, never a
+    taxpayer value), and reads nothing but those arguments and that
+    authority: no run date, no profile. An answer is then the same for as
+    long as the authority lives, so it is computed once per distinct
+    question and released with the authority. Asked of any other source, or
+    with the authority passed positionally, ``question`` runs every time. A
+    refusal is never kept.
+    """
+
+    @wraps(question)
+    def remembered(*args: P.args, **kwargs: P.kwargs) -> R:
+        authority = kwargs.get("authority", kwargs.get("operation"))
+        if not isinstance(authority, PinnedAuthorityOperation):
+            return question(*args, **kwargs)
+        key = (question, args, tuple(item for item in kwargs.items() if item[1] is not authority))
+        return authority.remembered_answer(key, lambda: question(*args, **kwargs))
+
+    return remembered
+
+
+__all__ = [
+    "EditionSpan",
+    "answer_per_edition",
+    "answer_per_generation",
+    "governed_fact_edition_span",
+    "remembered_registry_answer",
+]

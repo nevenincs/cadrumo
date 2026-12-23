@@ -20,6 +20,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_editions import remembered_registry_answer
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.iva_cash_accounting_vocabulary import resolve_iva_cash_accounting_catalogue
 from ...domain.calculations.registry.iva_category_catalogue import (
@@ -107,6 +108,7 @@ from .iva_transaction_projection import (
 from .shared_issue_reasons import business_state_issue_reason
 
 
+@remembered_registry_answer
 def _resolve_iva_registry_declarations(
     *,
     effective_date: date,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from types import MappingProxyType
 from typing import Final
@@ -50,11 +50,17 @@ class SpendingCategoryCatalogue:
     The activity-asset register is the only route to their deduction, so a row in
     one of them routes no deductible amount to any casilla.
     """
+    # Derived once: every row of a ledger read asks for membership, many times each.
+    _category_set: frozenset[SpendingCategory] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Derive the declared category membership."""
+        object.__setattr__(self, "_category_set", frozenset(self.categories))
 
     @property
     def all_categories(self) -> frozenset[SpendingCategory]:
         """Return every category declared by the selected authority."""
-        return frozenset(self.categories)
+        return self._category_set
 
     def require(self, value: object) -> SpendingCategory:
         """Return one category only when the selected authority declares it."""

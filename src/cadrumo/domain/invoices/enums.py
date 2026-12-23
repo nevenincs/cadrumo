@@ -25,7 +25,7 @@ from ...core.registry_token import RegistryToken, StrictRegistryToken
 from ...core.time.clock import today_madrid
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ..calculations.registry.governed_fact_editions import answer_per_edition
+from ..calculations.registry.governed_fact_editions import answer_per_edition, remembered_registry_answer
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
     require_governed_fact_authority,
@@ -687,6 +687,7 @@ def _resolve_numeric_iva_rate_slot_fact(
     return resolved
 
 
+@remembered_registry_answer
 def iva_rate_percentage(
     rate: IvaRate,
     on_date: date,

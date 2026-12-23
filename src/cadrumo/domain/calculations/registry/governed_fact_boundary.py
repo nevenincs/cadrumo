@@ -635,6 +635,16 @@ class GovernedProjectionCache[KeyT: Hashable, ValueT]:
     ) -> ValueT:
         """Return the cached projection for ``(authority, key)`` or compute and store it."""
         selected = require_explicit_authority(authority, subject="GovernedProjectionCache.get_or_compute")
+        if isinstance(selected, _pinned_operation_type()):
+            return selected.remembered_answer((self, key), lambda: self._get_or_compute(selected, key, compute))
+        return self._get_or_compute(selected, key, compute)
+
+    def _get_or_compute(
+        self,
+        selected: GovernedFactSource,
+        key: KeyT,
+        compute: Callable[[], ValueT],
+    ) -> ValueT:
         is_pinned = isinstance(selected, _pinned_operation_type())
         owner_key: object = selected.generation.logical_generation if is_pinned else id(selected)
         full_key: tuple[object, ...] = (owner_key, key)

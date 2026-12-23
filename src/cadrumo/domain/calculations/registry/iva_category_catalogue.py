@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 from types import MappingProxyType
@@ -69,16 +69,25 @@ class IvaCategoryCatalogue:
     exclusions: Mapping[tuple[Modelo, IvaCategory], IvaCategoryExclusion]
     spending_category_categories: Mapping[str, IvaCategory]
     """The IVA category a spending category places its payments in by nature, keyed by spending category id."""
+    # Derived once: every row of a ledger read asks for membership, many times each.
+    _categories: tuple[IvaCategory, ...] = field(init=False, repr=False, compare=False)
+    _category_set: frozenset[IvaCategory] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Derive the authored category order and membership."""
+        categories = tuple(definition.token for definition in self.definitions)
+        object.__setattr__(self, "_categories", categories)
+        object.__setattr__(self, "_category_set", frozenset(categories))
 
     @property
     def all_categories(self) -> tuple[IvaCategory, ...]:
         """Return the registry-declared categories in authored order."""
-        return tuple(definition.token for definition in self.definitions)
+        return self._categories
 
     @property
     def all_category_set(self) -> frozenset[IvaCategory]:
         """Return the registry-declared category membership."""
-        return frozenset(self.all_categories)
+        return self._category_set
 
     def require(self, value: object) -> IvaCategory:
         """Return one category only when this projection declares it."""
