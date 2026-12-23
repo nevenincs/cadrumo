@@ -67,6 +67,7 @@ from .bienes_inversion import BienesInversionIvaRegisterRepository
 from .ledger_month_totals import LedgerMonthTotalsStore, MonthDelta, month_of
 from .ledger_readiness import record_ledger_change
 from .store_upgrade import ProfileStoreNeedsUpgradeError
+from .stored_row_text import stored_row_may_mention
 from .transaction_authority_validation import validate_iva_authority_migration
 from .transaction_date_projection import (
     OUT_OF_WINDOW_ROW_PROJECTION_LIMIT,
@@ -1628,10 +1629,45 @@ class TransactionCatalogueRepository:
             ).scalars()
         }
 
+    @translating_transaction_storage_failures
+    def load_window_mentioning(
+        self, start: date, end: date, text: str, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the window's rows that could hold ``text``, validating only those.
+
+        The window is :meth:`partition_by_date_range`'s in-window half. Every
+        row is decrypted and authenticated as there; a row whose stored JSON
+        holds no string that could contain ``text`` once case-folded is left
+        unvalidated and out of the result. The result is a superset of the
+        window's rows whose description, counterparty or category contains
+        ``text``, which the caller's text filter still narrows.
+        """
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            in_window_ids = self._in_window_ids(session, start, end)
+        needle = text.casefold()
+        transactions = self._load_transactions_by_ids(
+            in_window_ids,
+            read_context="text window read",
+            operation=operation,
+            admits=lambda payload: stored_row_may_mention(payload, needle),
+        )
+        return catalogue_from_loaded_transactions(transactions)
+
     def _load_transactions_by_ids(
-        self, transaction_ids: Iterable[str], *, read_context: str, operation: PinnedAuthorityOperation
+        self,
+        transaction_ids: Iterable[str],
+        *,
+        read_context: str,
+        operation: PinnedAuthorityOperation,
+        admits: Callable[[bytes], bool] | None = None,
     ) -> list[Transaction]:
-        """Load selected transaction rows through one targeted secure-object batch."""
+        """Load selected transaction rows through one targeted secure-object batch.
+
+        ``admits`` sees each decrypted row before validation; a row it refuses
+        is neither validated nor returned. A row answered from the revision
+        cache is already validated and is returned without it.
+        """
         from ..storage.crypto.encrypted_columns import HashedLookup
 
         selected_ids = tuple(sorted(transaction_ids))
@@ -1656,7 +1692,7 @@ class TransactionCatalogueRepository:
         )
         for record in records:
             transaction_id = transaction_id_by_digest.get(bytes(record.object_key))
-            if transaction_id is None:
+            if transaction_id is None or (admits is not None and not admits(record.payload)):
                 continue
             envelope = self._decode_targeted_row(record.payload, read_context=read_context, operation=operation)
             transaction = withhold_figures_without_business(envelope.payload, authority=operation)

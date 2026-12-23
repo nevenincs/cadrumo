@@ -36,7 +36,7 @@ from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
 from .actions_common import resolve_transaction_repository
 from .manual_read import catalogue_member_result, list_manual_transactions, read_period_selection
 from .models import ManualLedgerTransactionResult
-from .read_ports import DatedMovementPageReader, FacetMovementPageReader, LedgerReadPorts
+from .read_ports import DatedMovementPageReader, FacetMovementPageReader, LedgerReadPorts, TextWindowReader
 from .review_filter import ledger_review_query_for_spec
 from .review_projection import filter_ledger_review_rows, keyed_review_event_transaction_ids
 
@@ -527,11 +527,14 @@ def query_ledger_transaction_list(
     if dated is not None:
         return dated
     # A selection the indexes cannot place is answered from a period's rows, never the whole ledger's.
-    catalogue = read_period_selection(
-        resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository),
-        query.spec.period,
-        operation=operation,
-    )
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
+    period = query.spec.period
+    text = query.spec.text
+    if text is not None and period is not None and period.has_date_span() and isinstance(repository, TextWindowReader):
+        # Only rows that could hold the text are validated; the text filter below still decides each one.
+        catalogue = repository.load_window_mentioning(period.start_date, period.end_date, text, operation=operation)
+    else:
+        catalogue = read_period_selection(repository, period, operation=operation)
     results = list_manual_transactions(bucket_id=bucket_id, catalogue=catalogue)
     results = _filter_by_review_spec(
         results,

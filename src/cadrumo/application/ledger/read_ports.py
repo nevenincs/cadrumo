@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.invoices.catalogue import InvoiceCatalogue
     from ...domain.transactions.facets import TransactionFacet
-    from ...domain.transactions.models import Transaction
+    from ...domain.transactions.models import Transaction, TransactionCatalogue
     from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
 
 
@@ -61,6 +61,17 @@ class FacetMovementPageReader(Protocol):
 
         ``among`` keeps only the transactions it names; with it ``facets`` may be empty.
         """
+        ...
+
+
+@runtime_checkable
+class TextWindowReader(Protocol):
+    """Offer a period's rows narrowed, before validation, to those whose stored text could hold a search."""
+
+    def load_window_mentioning(
+        self, start: date, end: date, text: str, *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return a superset of the window's rows whose description, counterparty or category holds ``text``."""
         ...
 
 
