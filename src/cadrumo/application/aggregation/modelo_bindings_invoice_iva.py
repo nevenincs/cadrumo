@@ -838,11 +838,11 @@ def reverse_charge_underivable_diagnostics(
                 if invoice.iva_category is not None and invoice.iva_category
                 else "no category"
             )
-            + ", so the recipient owes the self-assessed cuota, but no line states a rated tier to compute "
+            + ", so the recipient owes the self-assessed cuota, but neither it nor its payment states a rate to compute "
             "it from -- the cuota is NOT declared on this modelo"
         ),
         remedy=lambda _invoice: (
-            "Record the IVA rate of the supply on the invoice, then recalculate so the "
+            "Record the IVA rate on the payment or on the invoice, then recalculate so the "
             "self-assessment reaches its casilla"
         ),
         fact=lambda invoice: _named_invoice_fact(CalculationNoteSentence.INVOICE_REVERSE_CHARGE_RATE_MISSING, invoice),
