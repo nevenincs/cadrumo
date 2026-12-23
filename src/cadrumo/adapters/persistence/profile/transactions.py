@@ -452,6 +452,13 @@ class TransactionCatalogueRepository:
         """Migrate the catalogue and return its reciprocal Bienes authority."""
         if asset_profile_id != self._bucket_id:
             raise LedgerStorageError("transaction and bienes-inversion profiles must be identical")
+        # Only a row stored below its namespace's current schema is migrated. The stored version column
+        # answers that for the whole ledger at once, so a migrated store has no row read or keyed here.
+        if not any(
+            self._objects.holds_rows_below_schema_version(definition.namespace, definition.schema_version)
+            for definition in (TRANSACTION_CATALOGUE_NAMESPACE, PROFILE_BIENES_INVERSION_IVA_REGISTER_NAMESPACE)
+        ):
+            return BienesInversionIvaRegisterRepository(bucket_id=asset_profile_id).load()
         listed_ids = self._membership_list_ids(require_current=False)
         if listed_ids is None:
             with self._objects.guarded_session_scope() as session:

@@ -21,6 +21,7 @@ from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....domain.transactions.repository import transaction_object_key
 from ...storage.crypto.encrypted_columns import secure_object_key_digest
+from ...storage.errors import EnvelopeVersionError
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.sql.session import session_scope
@@ -238,3 +239,65 @@ def test_a_tampered_stored_row_is_refused_by_the_explicit_revalidation(
                 operation=_authority_operation,
                 fully_validated=True,
             )
+
+
+def _mark_row_stale(profile: Any, transaction: Transaction) -> None:
+    stored_key = secure_object_key_digest(transaction_object_key(profile.bucket_id, transaction.transaction_id))
+    with session_scope(profile.repository.engine) as session:
+        session.execute(
+            update(secure_objects_table)
+            .where(
+                secure_objects_table.c.namespace == TRANSACTION_CATALOGUE_NAMESPACE.namespace,
+                secure_objects_table.c.object_key == stored_key,
+            )
+            .values(schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version - 1),
+        )
+
+
+def test_the_iva_authority_migration_reads_no_row_of_a_current_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A ledger stored wholly under the current schema is answered by its version column, not by its rows."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
+            TransactionCatalogue.from_transactions(
+                [_transaction(f"row-{index}") for index in range(3)], authority=_authority_operation
+            ),
+            operation=_authority_operation,
+        )
+        migrations = _count(monkeypatch, "migrate_targets_atomically")
+        version_scans = _count(monkeypatch, "peek_many_schema_versions")
+        row_reads = _count(monkeypatch, "load_many_current")
+
+        register = TransactionCatalogueRepository(bucket_id=profile.bucket_id).migrate_iva_deduction_authority(
+            asset_profile_id=profile.bucket_id, operation=_authority_operation
+        )
+
+    assert migrations == []
+    assert version_scans == []
+    assert row_reads == []
+    assert register.records == ()
+
+
+def test_one_stale_row_still_runs_the_iva_authority_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _authority_operation: PinnedAuthorityOperation
+) -> None:
+    """TEETH: a row below the current schema reaches the whole-ledger migration exactly as before."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        stale = _transaction("row-stale")
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
+            TransactionCatalogue.from_transactions(
+                [_transaction("row-current"), stale], authority=_authority_operation
+            ),
+            operation=_authority_operation,
+        )
+        _mark_row_stale(profile, stale)
+        migrations = _count(monkeypatch, "migrate_targets_atomically")
+
+        # The stored version has no upgrade path, so the migration refuses the row it was asked to upgrade.
+        with pytest.raises(EnvelopeVersionError):
+            TransactionCatalogueRepository(bucket_id=profile.bucket_id).migrate_iva_deduction_authority(
+                asset_profile_id=profile.bucket_id, operation=_authority_operation
+            )
+
+    assert migrations == ["migrate_targets_atomically"]
