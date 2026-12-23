@@ -10,9 +10,6 @@ from typing import Final, Protocol
 
 from ...core.i18n.render import tr as render_tr
 from ...core.period import Period
-from ...domain.bienes_inversion.register import (
-    BienesInversionIvaRegister,
-)
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import (
@@ -60,19 +57,17 @@ from ...domain.iva.schema import (
     spanish_eu_member_state,
 )
 from ...domain.iva.vehicle_use import IvaVehicleUse
-from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from .business_proportion import business_proportion
 from .currency_predicates import effective_eur_taxable_base, lacks_eur_tax_substrate
 from .iva_ledger import (
     AnnualDeducibleTotalsByRegime,
+    IvaLedgerAggregation,
     IvaLedgerAggregationIssue,
     IvaLedgerAggregationIssueReason,
-    aggregate_iva_ledger_observations_from_repositories,
 )
 from .iva_ledger_apportionment import deducible_cuota_binding_ids, resolve_iva_ledger_binding_values
 
@@ -95,23 +90,17 @@ def _unclassified_deducible_soportado_count(observations: Sequence[IvaLedgerObse
 
 
 def compute_annual_deducible_totals_by_regime(
+    aggregation: IvaLedgerAggregation,
     *,
-    bucket_id: str,
-    ejercicio: int,
     revision: ModeloRevision,
-    prorrata_register_repository: ProrrataRegisterRepositoryProtocol,
-    transaction_repository: TransactionCatalogueRepositoryProtocol,
-    invoice_reader: InvoiceCatalogueReader,
-    investment_asset_register: BienesInversionIvaRegister,
-    investment_asset_profile_id: str,
     operation: PinnedAuthorityOperation,
 ) -> AnnualDeducibleTotalsByRegime | None:
     """Compute the ejercicio's deducible IVA cuota under both prorrata regimes.
 
     The plumbing for the LIVA art. 103.Dos.2.º mandatory-especial settlement
-    check. Aggregates the ejercicio's annual IVA observations ONCE
-    (:func:`aggregate_iva_ledger_observations_from_repositories` over the
-    canonical ``0A`` annual :class:`~core.period.Period`), then resolves
+    check. Reads the ejercicio's annual IVA observations, aggregated once by
+    :func:`aggregate_iva_ledger_observations_from_repositories` over the
+    canonical ``0A`` annual :class:`~core.period.Period`, then resolves
     :func:`resolve_iva_ledger_binding_values` TWICE over the same observations —
     once with a GENERAL-stamped and once with an ESPECIAL-stamped
     :class:`IvaLedgerProrrataApportionment` at the register's resolved percentage
@@ -132,22 +121,15 @@ def compute_annual_deducible_totals_by_regime(
     rather than crashing on a non-comparable input.
 
     Args:
-        bucket_id: Active bucket whose annual ledger and prorrata register are
-            read.
-        ejercicio: The filing year whose annual deducible totals are computed.
+        aggregation: The ejercicio's annual IVA aggregation, over the bucket's
+            ledger, invoices, prorrata register and bienes-inversion authority.
         revision: The target :class:`ModeloRevision` whose deducible cuota
             bindings are summed.
-        transaction_repository: Required bucket-bound catalogue capability.
-        invoice_reader: The same bucket's invoice catalogue, the IVA source
-            of every invoiced operation.
-        prorrata_register_repository: Canonical register repository for the
-            same bucket as the transaction catalogue.
-        investment_asset_register: Bienes-inversion authority the year's
-            investment acquisitions are reciprocal to; a year that acquired a
-            bien de inversión cannot aggregate without it.
-        investment_asset_profile_id: Profile that owns that register.
-        operation: Caller-owned pinned authority operation retained through the
-            annual aggregation.
+        operation: Caller-owned pinned authority operation the aggregation was
+            built under.
+
+    Raises:
+        ValueError: When ``aggregation`` is not the whole ejercicio's window.
 
     See Also:
         :class:`AnnualDeducibleTotalsByRegime`
@@ -155,17 +137,8 @@ def compute_annual_deducible_totals_by_regime(
         :func:`~application.calculations.prorrata_especial_advisory.build_prorrata_especial_mandatory_advisory`
             Consumes the two totals to build the mandatory-especial advisory.
     """
-    period = Period.from_year_and_code(ejercicio, "0A")
-    aggregation = aggregate_iva_ledger_observations_from_repositories(
-        bucket_id=bucket_id,
-        period=period,
-        transaction_repository=transaction_repository,
-        invoice_reader=invoice_reader,
-        investment_asset_register=investment_asset_register,
-        investment_asset_profile_id=investment_asset_profile_id,
-        operation=operation,
-        prorrata_register_repository=prorrata_register_repository,
-    )
+    if aggregation.period != Period.from_year_and_code(aggregation.period.filing_year, "0A"):
+        raise ValueError("the annual deducible totals require the complete annual ledger window")
     apportionment = aggregation.prorrata_apportionment
     if apportionment is None:
         return None

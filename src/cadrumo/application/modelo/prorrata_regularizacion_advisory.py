@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from contextlib import nullcontext
+from dataclasses import dataclass
 from decimal import Decimal
 
 from ...core.aggregation import BindingSourceKind
@@ -45,7 +46,7 @@ from ...domain.iva.prorrata_especial_parameters import (
 )
 from ...domain.prorrata_register.register import ProrrataRegisterError
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from ..aggregation.iva_ledger import aggregate_iva_ledger_observations_from_repositories
+from ..aggregation.iva_ledger import IvaLedgerAggregation, aggregate_iva_ledger_observations_from_repositories
 from ..aggregation.iva_ledger_classification import compute_annual_deducible_totals_by_regime
 from ..aggregation.prorrata_volume import project_prorrata_declared_volume_rollup
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
@@ -86,11 +87,7 @@ def _settlement_prorrata_diagnostics(
     modelo: str,
     filing_year: int,
     missing_carry_diagnostics: tuple[CalculationSourceDiagnostic, ...],
-    prorrata_register_repository: ProrrataRegisterServiceRepositoryProtocol,
-    transaction_repository: TransactionCatalogueRepositoryProtocol,
-    invoice_reader: InvoiceCatalogueReader,
-    bienes_inversion_repository: BienesInversionIvaRegisterRepositoryProtocol,
-    bucket_id: str | None,
+    annual_aggregation: IvaLedgerAggregation | None,
     operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Append settlement-only prorrata diagnostics in their canonical order."""
@@ -98,11 +95,7 @@ def _settlement_prorrata_diagnostics(
         revision,
         modelo=modelo,
         filing_year=filing_year,
-        prorrata_register_repository=prorrata_register_repository,
-        transaction_repository=transaction_repository,
-        invoice_reader=invoice_reader,
-        bienes_inversion_repository=bienes_inversion_repository,
-        bucket_id=bucket_id,
+        annual_aggregation=annual_aggregation,
         operation=operation,
     )
     return (*missing_carry_diagnostics, *especial_diagnostics)
@@ -161,7 +154,7 @@ def collect_prorrata_regularizacion_diagnostics(
 
     with nullcontext(operation) as authority:
         try:
-            rollup = _annual_volume_rollup(
+            annual = _annual_volume_rollup(
                 revision,
                 casilla_values,
                 modelo=modelo,
@@ -175,6 +168,7 @@ def collect_prorrata_regularizacion_diagnostics(
             )
         except ProrrataRegisterError as exc:
             return (_prorrata_storage_degraded_diagnostic(bucket_id, exc),)
+        rollup = None if annual is None else annual.rollup
         missing_carry_diagnostics = _missing_carry_diagnostics(
             revision,
             casilla_values,
@@ -203,11 +197,7 @@ def collect_prorrata_regularizacion_diagnostics(
                 modelo=modelo,
                 filing_year=filing_year,
                 missing_carry_diagnostics=missing_carry_diagnostics,
-                prorrata_register_repository=prorrata_register_repository,
-                transaction_repository=transaction_repository,
-                invoice_reader=invoice_reader,
-                bienes_inversion_repository=bienes_inversion_repository,
-                bucket_id=bucket_id,
+                annual_aggregation=None if annual is None else annual.aggregation,
                 operation=authority,
             ),
         )
@@ -218,11 +208,7 @@ def _especial_mandatory_diagnostics(
     *,
     modelo: str,
     filing_year: int,
-    prorrata_register_repository: ProrrataRegisterServiceRepositoryProtocol,
-    transaction_repository: TransactionCatalogueRepositoryProtocol,
-    invoice_reader: InvoiceCatalogueReader,
-    bienes_inversion_repository: BienesInversionIvaRegisterRepositoryProtocol,
-    bucket_id: str | None,
+    annual_aggregation: IvaLedgerAggregation | None,
     operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return the LIVA art. 103.Dos.2.º mandatory-especial settlement diagnostic.
@@ -242,20 +228,17 @@ def _especial_mandatory_diagnostics(
       names the obligation and the enabling ``--input-classification`` /
       ``elect-especial`` actions, carrying NO fabricated amounts.
 
+    ``annual_aggregation`` is the ejercicio's annual IVA aggregation the volume
+    rollup already built; it is ``None`` when the bucket id is absent.
+
     Returns an empty tuple when no register apportionment resolves, the register
     is sectorized (a named v1 deferral), or the bucket id is absent.
     """
-    if bucket_id is None:
+    if annual_aggregation is None:
         return ()
     totals = compute_annual_deducible_totals_by_regime(
-        bucket_id=bucket_id,
-        ejercicio=filing_year,
+        annual_aggregation,
         revision=revision,
-        prorrata_register_repository=prorrata_register_repository,
-        transaction_repository=transaction_repository,
-        invoice_reader=invoice_reader,
-        investment_asset_register=bienes_inversion_repository.load(),
-        investment_asset_profile_id=bucket_id,
         operation=operation,
     )
     if totals is None:
@@ -386,6 +369,14 @@ def _missing_carry_diagnostics(
     return () if diagnostic is None else (diagnostic,)
 
 
+@dataclass(frozen=True, slots=True)
+class _AnnualLedger:
+    """The ejercicio's annual IVA aggregation and the prorrata volume rollup projected from it."""
+
+    aggregation: IvaLedgerAggregation
+    rollup: ProrrataDeclaredVolumeLedgerRollup
+
+
 def _annual_volume_rollup(
     revision: ModeloRevision,
     casilla_values: Mapping[CasillaId, Decimal],
@@ -398,7 +389,8 @@ def _annual_volume_rollup(
     prorrata_register_repository: ProrrataRegisterServiceRepositoryProtocol,
     bienes_inversion_repository: BienesInversionIvaRegisterRepositoryProtocol,
     operation: PinnedAuthorityOperation,
-) -> ProrrataDeclaredVolumeLedgerRollup | None:
+) -> _AnnualLedger | None:
+    """Aggregate the ejercicio's IVA ledger once and roll its prorrata volumes up against the declared ones."""
     if bucket_id is None:
         return None
     total_id = casilla_id_for_unambiguous_revision_semantic_role(
@@ -421,12 +413,13 @@ def _annual_volume_rollup(
         investment_asset_profile_id=bucket_id,
         operation=operation,
     )
-    return project_prorrata_declared_volume_rollup(
+    rollup = project_prorrata_declared_volume_rollup(
         aggregation,
         declared_volume_total=casilla_values.get(total_id) if total_id is not None else None,
         declared_volume_con_derecho=casilla_values.get(right_id) if right_id is not None else None,
         operation=operation,
     )
+    return _AnnualLedger(aggregation=aggregation, rollup=rollup)
 
 
 def _prorrata_storage_degraded_diagnostic(

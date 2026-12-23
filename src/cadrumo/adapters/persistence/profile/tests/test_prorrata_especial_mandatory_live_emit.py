@@ -33,12 +33,16 @@ See Also:
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from .....application.aggregation import iva_ledger
+from .....application.aggregation.iva_ledger_classification import compute_annual_deducible_totals_by_regime
 from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
 from .....application.modelo.calculation_diagnostics import collect_bucket_aggregation_advisory_diagnostics
 from .....application.modelo.prorrata_regularizacion_advisory import collect_prorrata_regularizacion_diagnostics
@@ -46,6 +50,7 @@ from .....application.prorrata_register.service import ProrrataRegisterService
 from .....core.external_constants import OutputLanguage
 from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from .....core.modelo import Modelo
+from .....core.period import Period
 from .....core.prorrata_register import (
     ProrrataProvisionalProvenance,
     ProrrataRegisterRegime,
@@ -479,3 +484,65 @@ def test_fires_through_live_calculate_fan_out(tmp_path: Path, *, operation: Pinn
     obligation = [d for d in diagnostics if d.reason == "prorrata_especial_obligatoria"]
     assert len(obligation) == 1
     assert obligation[0].source_kind == "prorrata_especial_mandatory"
+
+
+def test_settlement_aggregates_the_year_once_and_reports_the_totals_of_an_independent_aggregation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
+) -> None:
+    """The volume rollup and the art. 103.Dos.2.º totals share one annual aggregation, with unchanged totals."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
+        _seed_general_that_over_deducts(profile, operation)
+        aggregate: Callable[..., object] = iva_ledger.aggregate_iva_ledger_observations
+        calls: list[object] = []
+
+        def counting(*args: Any, **kwargs: Any) -> object:
+            calls.append(kwargs.get("period"))
+            return aggregate(*args, **kwargs)
+
+        with monkeypatch.context() as patched:
+            patched.setattr(iva_ledger, "aggregate_iva_ledger_observations", counting)
+            especial = _especial_diagnostics(_collect())
+        assert len(calls) == 1
+
+        # The totals a separate whole-year aggregation of the same store gives.
+        with bundled_indexed_authority().operation() as independent:
+            totals = compute_annual_deducible_totals_by_regime(
+                iva_ledger.aggregate_iva_ledger_observations_from_repositories(
+                    bucket_id=_BUCKET,
+                    period=Period.from_year_and_code(_EJERCICIO, "0A"),
+                    prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+                    transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+                    invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+                    investment_asset_register=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET).load(),
+                    investment_asset_profile_id=_BUCKET,
+                    operation=independent,
+                ),
+                revision=_revision(),
+                operation=independent,
+            )
+
+    assert totals is not None
+    assert [diagnostic.reason for diagnostic in especial] == ["prorrata_especial_obligatoria"]
+    assert _parenthesised_amounts(especial[0].message) == [
+        totals.deduction_under_general,
+        totals.deduction_under_especial,
+    ]
+
+
+def test_annual_deducible_totals_refuse_an_aggregation_short_of_the_year(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
+        _seed_general_that_over_deducts(profile, operation)
+        quarter = iva_ledger.aggregate_iva_ledger_observations_from_repositories(
+            bucket_id=_BUCKET,
+            period=Period.from_year_and_code(_EJERCICIO, "1T"),
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+            investment_asset_register=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET).load(),
+            investment_asset_profile_id=_BUCKET,
+            operation=operation,
+        )
+    with pytest.raises(ValueError, match="complete annual ledger window"):
+        compute_annual_deducible_totals_by_regime(quarter, revision=_revision(), operation=operation)
