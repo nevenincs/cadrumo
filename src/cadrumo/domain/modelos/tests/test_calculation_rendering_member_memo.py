@@ -400,3 +400,17 @@ def test_members_validated_under_another_owner_are_validated_again(
     assert again.registry_snapshot.modelo is not first.registry_snapshot.modelo
     assert fresh.registry_snapshot.modelo is not again.registry_snapshot.modelo
     assert fresh == again
+
+
+def test_a_held_snapshot_and_its_members_are_admitted_to_the_walk_under_their_owner_alone(
+    operation: PinnedAuthorityOperation, saved: dict[str, str]
+) -> None:
+    from ...calculations.registry.governed_fact_boundary import PUBLIC_WALKS
+
+    body = _read_cut(_body(saved["1T"]), operation)
+    snapshot = body.registry_snapshot
+
+    assert PUBLIC_WALKS.admitted(snapshot, operation) is not None
+    assert PUBLIC_WALKS.admitted(snapshot.legal, operation) is not None
+    assert PUBLIC_WALKS.admitted(snapshot, _DistinctOwner(operation)) is None
+    assert PUBLIC_WALKS.admitted(body, operation) is None

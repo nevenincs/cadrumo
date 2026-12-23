@@ -33,7 +33,7 @@ from dataclasses import fields as dataclass_fields
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from functools import wraps
+from functools import partial, wraps
 from threading import RLock
 from types import NoneType, UnionType
 from typing import (
@@ -405,14 +405,98 @@ def _validate_dataclass_children(
     return replace(value, **updates), True
 
 
+@dataclass(slots=True, eq=False)
+class _PublicWalk:
+    """One admitted public object, held so its identity stays its own, and whether a walk of it passed."""
+
+    value: object
+    clean: bool = False
+
+
+class PublicWalkMemo:
+    """Public registry objects whose governed walk under one governed-fact owner is not repeated once passed.
+
+    The validated members of saved registry snapshots are shared objects: every
+    stored body and revision of one registry revision holds the same member,
+    and the recursive walk visited each of them again for every holder. Only
+    an object a holder of public registry content admits is remembered, by
+    identity, and only for the owner it was admitted under; taxpayer data is
+    never admitted. The memo holds each admitted object, so its identity
+    cannot pass to another object while it is remembered, and releases
+    everything held for an owner with that owner.
+
+    An object counts as walked once a walk of it under its owner returned the
+    very object unchanged. A refusal or a replacement is never remembered, so
+    it is walked again; an equal object that is not the very same is walked as
+    any other. Registry content is validated against the owner's governed
+    facts alone, never the run date, so a passed walk holds for the owner's
+    lifetime.
+    """
+
+    __slots__ = ("_lock", "owners")
+
+    def __init__(self) -> None:
+        """Start with nothing admitted."""
+        self.owners: dict[int, tuple[ReferenceType[GovernedFactSource], dict[int, _PublicWalk]]] = {}
+        self._lock = RLock()
+
+    def admit(self, authority: GovernedFactSource, value: object) -> None:
+        """Remember the walk of the public object ``value`` under ``authority`` once it passes."""
+        key = id(authority)
+        with self._lock:
+            held = self.owners.get(key)
+            if held is None or held[0]() is not authority:
+                try:
+                    reference = ref(authority, partial(self._release, key))
+                except TypeError:
+                    return
+                held = (reference, {})
+                self.owners[key] = held
+            held[1].setdefault(id(value), _PublicWalk(value=value))
+
+    def admitted(self, value: object, authority: GovernedFactSource) -> _PublicWalk | None:
+        """The admission of the very object ``value`` under ``authority``, if any."""
+        held = self.owners.get(id(authority))
+        if held is None or held[0]() is not authority:
+            return None
+        walk = held[1].get(id(value))
+        return walk if walk is not None and walk.value is value else None
+
+    def _release(self, key: int, reference: ReferenceType[GovernedFactSource]) -> None:
+        # Runs inside garbage collection on any thread, so it must not wait for the lock.
+        held = self.owners.get(key)
+        if held is not None and held[0] is reference:
+            self.owners.pop(key, None)
+
+
+PUBLIC_WALKS = PublicWalkMemo()
+
+
 def _validate_value_recursive(
     value: object,
     *,
     authority: GovernedFactSource,
 ) -> tuple[object, bool]:
-    val_type = type(value)
-    if val_type in _PRIMITIVE_EXACT_TYPES:
+    if type(value) in _PRIMITIVE_EXACT_TYPES:
         return value, False
+    if PUBLIC_WALKS.owners:
+        walk = PUBLIC_WALKS.admitted(value, authority)
+        if walk is not None:
+            if walk.clean:
+                return value, False
+            walked = _walked_value(value, authority=authority)
+            if walked[0] is value and not walked[1]:
+                walk.clean = True
+            return walked
+    return _walked_value(value, authority=authority)
+
+
+def _walked_value(
+    value: object,
+    *,
+    authority: GovernedFactSource,
+) -> tuple[object, bool]:
+    val_type = type(value)
     if val_type is tuple or val_type is list or val_type is frozenset or val_type is set:
         if _is_object_sequence(value):
             return _validate_sequence_children(value, authority=authority)

@@ -51,6 +51,7 @@ from ..calculations.registry.field_absence import (
     later_absent_when_none,
 )
 from ..calculations.registry.governed_fact_boundary import (
+    PUBLIC_WALKS,
     authority_context,
     authority_from_context,
     load_governed_model,
@@ -680,11 +681,13 @@ class VerifiedRegistryMemo:
                 if held is None and retained + member.payload_bytes <= self._max_payload_bytes:
                     self._members[member_key] = member
                     self._named.setdefault((owner_id, name), []).append(member)
+                    PUBLIC_WALKS.admit(selected, member.value)
                     retained += member.payload_bytes
                     continue
                 complete = False
             if complete and key not in self._entries:
                 self._entries[key] = _VerifiedRegistry(owner=owner, snapshot=snapshot)
+                PUBLIC_WALKS.admit(selected, snapshot)
 
     def canonical_fields(
         self,
