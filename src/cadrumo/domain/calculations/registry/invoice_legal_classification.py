@@ -131,6 +131,16 @@ class IssuerMinoracionElectionDefinition:
     legal_refs: tuple[str, ...]
 
 
+type StatedVocabularyDefinition = (
+    InvoiceClassDefinition
+    | RectificationMethodDefinition
+    | RectificationCauseDefinition
+    | RectificationDirectionDefinition
+    | IssuerIncreaseElectionDefinition
+    | IssuerMinoracionElectionDefinition
+)
+
+
 @dataclass(frozen=True, slots=True)
 class InvoiceLegalClassificationCatalogue:
     """Complete dated projection of fact 0141."""
@@ -159,6 +169,18 @@ class InvoiceLegalClassificationCatalogue:
     issuer_autoliquidacion_rectificativa_token: IssuerIncreaseElection
     procedimiento_120_3_lgt_token: IssuerMinoracionElection
     regularizacion_en_autoliquidacion_token: IssuerMinoracionElection
+
+    @property
+    def stated_vocabularies(self) -> Mapping[str, tuple[StatedVocabularyDefinition, ...]]:
+        """Return the declared choices of every invoice field a person states from this fact, by field name."""
+        return {
+            "invoice_class": self.invoice_classes,
+            "rectification_method": self.rectification_methods,
+            "rectification_cause": self.rectification_causes,
+            "rectification_direction": self.rectification_directions,
+            "issuer_increase_election": self.issuer_increase_elections,
+            "issuer_minoracion_election": self.issuer_minoracion_elections,
+        }
 
     @property
     def art_80_cause_choices(self) -> tuple[RectificationCause, ...]:

@@ -19,6 +19,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.evidence import (
     MediaKind,
     PurchaseInvoiceEvidence,
+    PurchaseInvoiceEvidenceResult,
     PurchaseInvoiceEvidenceService,
 )
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
@@ -129,3 +130,41 @@ def test_evidence_add_retries_and_commits_row_with_its_event(
     assert own_event.object_id == result.record.evidence_id
     if race == "event_catalogue":
         assert any(event.object_id == _CONCURRENT_ID for event in event_catalogue.events.values())
+
+
+def test_an_add_names_the_records_that_already_held_the_same_file(
+    secure_objects: SecureObjectRepository, pdf_file
+) -> None:
+    service = PurchaseInvoiceEvidenceService(
+        ports=LedgerEvidencePorts(
+            evidence_repository=LedgerEvidenceRepositoryAdapter(objects=secure_objects),
+            attachment_ingestor=LedgerEvidenceAttachmentIngestor(store=AttachmentStore(objects=secure_objects)),
+            bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
+            document_shape_probe=probe_document_shape,
+        ),
+    )
+
+    def add(*, invoice_number: str | None = None, idempotency_key: str | None = None) -> PurchaseInvoiceEvidenceResult:
+        return service.add(
+            bucket_id=_BUCKET_ID,
+            source_path=pdf_file,
+            invoice_number=invoice_number,
+            idempotency_key=idempotency_key,
+        )
+
+    first = add(idempotency_key="first")
+    replayed = add(idempotency_key="first")
+    second = add()
+    numbered = add(invoice_number="FAC-1")
+    held = add(invoice_number="fac-1")
+
+    ids = [item.record.evidence_id for item in (first, second, numbered)]
+    assert len(set(ids)) == 3
+    assert first.same_document_evidence_ids == ()
+    # The same key is the same add answered again, not a second copy.
+    assert replayed.record == first.record and replayed.same_document_evidence_ids == ()
+    assert second.same_document_evidence_ids == (ids[0],)
+    assert set(numbered.same_document_evidence_ids) == set(ids[:2])
+    # Nothing was stored: the record returned is one of those that held the file.
+    assert held.record.evidence_id == ids[2] and held.bucket_event_ids == ()
+    assert set(held.same_document_evidence_ids) == set(ids)

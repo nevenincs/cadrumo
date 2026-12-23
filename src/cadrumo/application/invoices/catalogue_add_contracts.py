@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -24,6 +24,7 @@ from ...domain.invoices.business_premises import (
 )
 from ...domain.invoices.enums import IvaRate
 from ...domain.invoices.errors import InvoiceValidationError
+from ...domain.invoices.figures import figure_refusal, line_rate_undeclared_finding
 from ...domain.invoices.models import InvoiceLine
 from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
 from ...domain.iva.schema import InvoiceKind, IvaRateKind
@@ -64,6 +65,16 @@ DeclaredFxRate = Annotated[
 """The one wire definition of a stated exchange rate, shared by add, update and preview."""
 
 
+# LIVA art. 92 lets a taxpayer deduct only the cuotas accrued in the Spanish territory, so a foreign VAT is cost.
+LINE_IVA_RATE_DESCRIPTION: Final = (
+    "The line's Spanish IVA rate as one of the slots payload_vocabulary lists, never a percentage. A foreign VAT has "
+    "no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax inside "
+    "unit_price and subtotal, and an iva_category that is not subject, such as operacion_no_sujeta for a service or "
+    "purchase located outside Spain."
+)
+"""The one wire description of a line's rate, shared by add and preview."""
+
+
 class InvoiceAddValidationRefusedError(CadrumoError):
     """An invoice the add operation refused as invalid or duplicate.
 
@@ -83,7 +94,7 @@ class InvoiceAddLine(BaseModel):
     quantity: PublicDecimal
     unit_price: PublicDecimal
     subtotal: PublicDecimal
-    iva_rate: str = Field(min_length=1, max_length=128)
+    iva_rate: str = Field(min_length=1, max_length=128, description=LINE_IVA_RATE_DESCRIPTION)
     iva_amount: PublicDecimal
     spending_category_id: str | None = Field(default=None, max_length=128)
     oss_rate_kind: str | None = Field(default=None, max_length=128)
@@ -111,9 +122,7 @@ class InvoiceAddLine(BaseModel):
         """Project tokens from already-resolved catalogues and refuse unknown input."""
         iva_rate = next((slot for slot in rate_slots if str(slot) == self.iva_rate), None)
         if iva_rate is None:
-            raise InvoiceValidationError(
-                "invoice line IVA rate is not declared by the active registry", context={"fields": ("iva_rate",)}
-            )
+            raise figure_refusal(line_rate_undeclared_finding(self.iva_rate))
         oss_rate_kind: IvaRateKind | None = None
         if self.oss_rate_kind is not None:
             normalized_kind = self.oss_rate_kind.strip()
@@ -460,6 +469,7 @@ __all__ = [
     "INVOICE_ADD_VALIDATION_REFUSAL_CODE",
     "INVOICE_LINE_DESCRIPTION_MAX_LENGTH",
     "INVOICE_NUMBER_RECORDED_LOCALE_KEY",
+    "LINE_IVA_RATE_DESCRIPTION",
     "InvoiceAddBusinessPremisesLease",
     "InvoiceAddExecutionResult",
     "InvoiceAddLine",

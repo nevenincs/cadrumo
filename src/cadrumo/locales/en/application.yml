@@ -998,7 +998,10 @@ application:
         line_rate_coverage_gap: Cadrumo has no rates on record for %{slot} on %{on_date},
           so it cannot apply it.
         line_rate_not_in_force: The IVA rate %{slot} was not in force on %{on_date}.
-        line_rate_undeclared: The IVA rate %{slot} is not one the registry declares.
+        line_rate_undeclared: '%{slot} is not a Spanish IVA rate the registry declares.
+          If the invoice charges a foreign VAT, that is not Spanish IVA: enter the
+          line as not subject (NOT_SUBJECT), with IVA 0 and the foreign tax inside
+          the price, under a category that is not subject.'
         line_subtotal_mismatch: The stated subtotal, %{stated}, differs by more than
           a cent from quantity times unit price, %{expected}.
         nonnumeric_grand_total_identity: When every line is exempt or not subject,
@@ -1009,9 +1012,9 @@ application:
           recargo de equivalencia must be zero.
         printed_total_differs: The printed total, %{printed}, differs from the calculated
           total, %{computed}.
-        rate_date_projected: 'The IVA rates for %{on_date} are read from the nearest
-          declarations, from %{nearest}: this date is older than the filing years
-          Cadrumo covers, so they are a projection, not grounded for filing.'
+        rate_date_projected: 'The registry publishes no IVA rate for %{on_date}. The
+          rates shown are the nearest published ones, from %{nearest}: they are a
+          projection, not grounded for filing.'
         rate_date_unresolved: The registry declares no IVA rates for %{on_date}, so
           no IVA can be worked out.
         recargo_above_iva_total: The recargo de equivalencia, %{stated}, cannot exceed
@@ -1105,6 +1108,8 @@ application:
           fact.
         rectification_regularisation_period_without_election: State the route you
           chose before the period you regularise in.
+        rectification_value_undeclared: 'The registry declares no such value for {field}.
+          Use one of: {accepted}.'
         rectified_invoice_not_allowed: Only a factura rectificativa names an invoice
           it rectifies.
         rectified_invoice_required: A factura rectificativa must name the invoice
@@ -1138,6 +1143,45 @@ application:
           the link update.
         transaction_not_found: Transaction %{transaction_id} was not found in the
           transaction catalogue.
+    stated_vocabulary:
+      invoice_class:
+        ordinaria: Complete invoice
+        rectificativa: Corrective invoice
+        simplificada: Simplified invoice
+      issuer_increase_election:
+        autoliquidacion_rectificativa: File a corrective return for the original period,
+          with surcharge and late-payment interest (LIVA art. 89.Cinco)
+        incluir_en_el_periodo: Declare the increase in the return of the period of
+          the correction; only for an art. 80 cause or an error founded in law (LIVA
+          art. 89.Cinco)
+      issuer_minoracion_election:
+        procedimiento_120_3_lgt: Ask the tax agency to rectify the original return
+          (LGT art. 120.3); no return here declares the reduction
+        regularizacion_en_autoliquidacion: Declare the reduction in the return of
+          the period of the correction or a later one within a year, and refund the
+          customer the excess (LIVA art. 89.Cinco)
+      rectification_cause:
+        art_80_cuatro: The charged IVA is wholly or partly uncollectible (LIVA art.
+          80.Cuatro)
+        art_80_dos: The operation was wholly or partly set aside, or its price changed
+          (LIVA art. 80.Dos)
+        art_80_seis: The price was provisional when the tax accrued and is now known
+          (LIVA art. 80.Seis)
+        art_80_tres: The customer was declared insolvent (concurso) after the operation
+          accrued (LIVA art. 80.Tres)
+        art_80_uno_1: Returned reusable packaging and containers (LIVA art. 80.Uno.1)
+        art_80_uno_2: Discounts and rebates granted after the operation (LIVA art.
+          80.Uno.2)
+        error_fundado_de_derecho: The charged IVA was set wrongly through an error
+          founded in law (LIVA art. 89)
+        otra_modificacion: Any other change to the base and the IVA
+      rectification_direction:
+        aumento: The correction raises the base and the IVA
+        minoracion: The correction lowers the base and the IVA
+      rectification_method:
+        diferencia: The invoice states only the amount of the correction
+        sustitucion: The invoice states the full figures after the correction, and
+          also the amount corrected
     wizard:
       errors:
         build_failed: 'invoice wizard refused: %{detail}'

@@ -481,6 +481,8 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.documents.record.supplier",
         "desktop.ledger.documents.record.taxable_base",
         "desktop.ledger.documents.record_added",
+        "desktop.ledger.documents.record_added_again",
+        "desktop.ledger.documents.record_held",
         "desktop.ledger.documents.record_refused",
         "desktop.ledger.documents.record_removed",
         "desktop.ledger.documents.record_saved",

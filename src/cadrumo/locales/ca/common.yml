@@ -3058,6 +3058,9 @@ desktop:
         supplier: Proveïdor
         taxable_base: Base imposable
       record_added: Document afegit
+      record_added_again: Document afegit. El mateix fitxer ja estava desat en un
+        altre registre.
+      record_held: Aquest document ja estava desat; no s'ha afegit res.
       record_refused: Escriu-ho com 2026-10-15, 60,50 o 21
       record_removed: Registre eliminat
       record_saved: Registre desat
@@ -7737,10 +7740,13 @@ mcp:
         per lots), payload_vocabulary també enumera els tokens de categoria d''IVA
         amb el seu significat a iva_categories, a més d''iva_category_paths, que indica
         on és el camp; els tokens es paginen amb vocabulary_limit i vocabulary_cursor.
-        La descripció per defecte omet el catàleg per mantenir petit l''esquema. Per
-        a pàgines de vocabulari opcionals defineix vocabulary_limit (1–20) i després
-        vocabulary_cursor amb next_cursor; les pàgines estan limitades en bytes. Mantén
-        logical_generation sense canvis entre pàgines'
+        accepted_values enumera tots els valors que admeten la classe de factura,
+        les dades de la rectificació, les opcions de l''emissor i el tipus de cada
+        línia, amb el seu significat i les rutes que els porten. La descripció per
+        defecte omet el catàleg per mantenir petit l''esquema. Per a pàgines de vocabulari
+        opcionals defineix vocabulary_limit (1–20) i després vocabulary_cursor amb
+        next_cursor; les pàgines estan limitades en bytes. Mantén logical_generation
+        sense canvis entre pàgines'
       title: Descriure una operació
     execute:
       description: 'Envia una operació registrada amb l''autoritat actual del perfil.
@@ -9022,6 +9028,11 @@ operation:
         add:
           description: Desa un justificant en aquest perfil.
           name: Afegir un document
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta des d'on es llegeix una ruta de fitxer
+                  relativa. Omet-la si la ruta és absoluta.
         add-stream:
           description: Desa el document rebut per l’entrada protegida al magatzem
             xifrat del perfil.
@@ -9036,6 +9047,10 @@ operation:
           description: Desa diversos justificants alhora.
           name: Afegir diversos documents
           request:
+            field:
+              source_directory:
+                description: La carpeta absoluta des d'on es llegeix una ruta de fitxer
+                  relativa. Omet-la si la ruta és absoluta.
             model:
               InvoiceKind:
                 summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
@@ -9083,6 +9098,11 @@ operation:
         probe:
           description: Comprova un fitxer que has triat abans de desar-lo.
           name: Comprovar un fitxer
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta des d'on es llegeix una ruta de fitxer
+                  relativa. Omet-la si la ruta és absoluta.
         query:
           description: Cerca documents desats, o un per la seva referència.
           name: Cercar documents
@@ -9400,6 +9420,11 @@ operation:
           add:
             description: Adjunta a un inventari un document que tries.
             name: Afegir un document a l'inventari
+            request:
+              field:
+                source_directory:
+                  description: La carpeta absoluta des d'on es llegeix una ruta de
+                    fitxer relativa. Omet-la si la ruta és absoluta.
         inspect:
           description: Mostra un inventari amb els seus moviments i la seva història.
           name: Detall d'un inventari
@@ -9602,6 +9627,15 @@ operation:
                 summary: Transport estricte d'alta de factura; el domini s'encarrega
                   de la normalització i de les invariants.
               InvoiceAddLine:
+                field:
+                  iva_rate:
+                    description: 'El tipus d''IVA espanyol de la línia, com un dels
+                      tokens que llista `payload_vocabulary`, mai un percentatge.
+                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
+                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
+                      dins d''unit_price i subtotal, i una iva_category no subjecta,
+                      com operacion_no_sujeta per a un servei o una compra localitzats
+                      fora d''Espanya.'
                 summary: Entrada de línia tancada i segura per a JSON que el treballador
                   resol en una línia canònica amb data.
               InvoiceKind:
@@ -9619,6 +9653,11 @@ operation:
         attach_document:
           description: Adjunta a una factura un fitxer o un document desat.
           name: Adjuntar un document a una factura
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta des d'on es llegeix una ruta de fitxer
+                  relativa. Omet-la si la ruta és absoluta.
         detach_document:
           description: Deixa de registrar un document desat com a origen d'una factura.
             El document continua desat i el pots adjuntar a una altra factura.
@@ -9736,6 +9775,15 @@ operation:
                 summary: Les dades de local d'un esborrany tal com es van escriure;
                   es pregunta per qualsevol durada i una troballa servida ho respon.
               InvoiceFiguresPreviewLine:
+                field:
+                  iva_rate:
+                    description: 'El tipus d''IVA espanyol de la línia, com un dels
+                      tokens que llista `payload_vocabulary`, mai un percentatge.
+                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
+                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
+                      dins d''unit_price i subtotal, i una iva_category no subjecta,
+                      com operacion_no_sujeta per a un servei o una compra localitzats
+                      fora d''Espanya.'
                 summary: Una línia de l'esborrany. Les xifres declarades són les que
                   imprimeix el document; la resta és tipat.
               InvoiceFiguresPreviewStored:

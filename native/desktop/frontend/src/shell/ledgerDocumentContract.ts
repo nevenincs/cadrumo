@@ -168,6 +168,7 @@ export type LedgerEvidenceAddProjection = {
   profile_id: string;
   record: LedgerEvidenceRecordProjection;
   bucket_event_ids: string[];
+  same_document_evidence_ids: string[];
 };
 
 /**
@@ -184,6 +185,10 @@ export type LedgerEvidenceAddRequest = {
   iva_amount?: string | null;
   notes?: string;
   idempotency_key?: string | null;
+  /**
+   * The absolute folder a relative file path is read from. Leave it out when
+   * the path is absolute.
+   */
   source_directory?: string | null;
 };
 
@@ -251,6 +256,10 @@ export type LedgerEvidenceBatchProjection = {
 export type LedgerEvidenceBatchRequest = {
   profile_id: string;
   sources: FileToken[];
+  /**
+   * The absolute folder a relative file path is read from. Leave it out when
+   * the path is absolute.
+   */
   source_directory?: string | null;
   direction: InvoiceKind;
 };
@@ -345,6 +354,10 @@ export type LedgerEvidenceProbeProjection = {
 export type LedgerEvidenceProbeRequest = {
   profile_id: string;
   source_path: FileToken;
+  /**
+   * The absolute folder a relative file path is read from. Leave it out when
+   * the path is absolute.
+   */
   source_directory?: string | null;
 };
 

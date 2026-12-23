@@ -29,6 +29,7 @@ from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from ..calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
+from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ..calculations.registry.iva_category_catalogue import require_iva_category
 from ..calculations.registry.travel_agency_mediation import require_travel_agency_mediation
 from ..iva.classification import TransactionKind
@@ -54,6 +55,7 @@ from .enums import (
     resolve_invoice_legal_mention,
 )
 from .errors import InvoiceValidationError
+from .rule_findings import undeclared_vocabulary_finding, undeclared_vocabulary_refusal
 from .validation_pass import answer_once, answer_once_per_edition
 
 __all__ = [
@@ -249,7 +251,21 @@ def _resolve_enum_field_value(
             )
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
-        raise InvoiceValidationError(rule.message, context={"field": rule.field}) from exc
+        raise _undeclared_value_refusal(rule, effective_date=effective_date, authority=authority) from exc
+
+
+def _undeclared_value_refusal(
+    rule: _EnumFieldRule, *, effective_date: date | None, authority: GovernedFactSource
+) -> InvoiceValidationError:
+    """Refuse a value its vocabulary omits, naming the accepted ones where the invoice classification declares them."""
+    if effective_date is not None and _DATED_ENUM_FACTS.get(rule.enum) == _LEGAL_CLASSIFICATION_FACTS:
+        catalogue = resolve_invoice_legal_classification_catalogue(effective_date=effective_date, authority=authority)
+        definitions = catalogue.stated_vocabularies.get(rule.field)
+        if definitions is not None:
+            return undeclared_vocabulary_refusal(
+                undeclared_vocabulary_finding(rule.field, (item.token for item in definitions), rule.message)
+            )
+    return InvoiceValidationError(rule.message, context={"field": rule.field})
 
 
 def _coerce_enum_field(
