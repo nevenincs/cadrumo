@@ -281,8 +281,8 @@ def _require_aggregated_summary_fields(self: ModeloAggregateProjection, aggregat
     """Require complete summary fields and the exact periodic withholding window."""
     if self.refusal_reason is not None or any(value is None for value in aggregate_fields):
         raise ValueError("aggregated result requires the canonical summary fields")
-    if self.received_invoice_findings and self.withholding_window is None:
-        raise ValueError("received invoice findings belong to a periodic withholding window")
+    if self.received_invoice_findings and self.withholding_window is None and self.calculation_revision_id is None:
+        raise ValueError("received invoice findings belong to a periodic window or an annual summary's calculation")
     if len({finding.kind for finding in self.received_invoice_findings}) != len(self.received_invoice_findings):
         raise ValueError("received invoice findings are counted once per reason")
 

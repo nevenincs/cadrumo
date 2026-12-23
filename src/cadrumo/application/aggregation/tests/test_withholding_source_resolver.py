@@ -424,6 +424,7 @@ def test_resolve_decides_cadence_and_disclosure_years_from_the_supplied_operatio
         profile, filing_year=2024, operation=authority_operation
     )
     detail = resolver.load_calculation_detail(
+        bucket_id="operator",
         modelo="193",
         period=Period.from_year_and_code(2024, "0A"),
         revision=_revision_with(binding),

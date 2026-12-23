@@ -9,7 +9,9 @@ relations. The pull and calculate surfaces read this ONE store
 
 Each annual modelo declares how its source is composed in
 the routing fact's annual composition: Modelo 190 folds the active quarterly
-Modelo 111 projections, and Modelo 193 adds the pending and settled
+Modelo 111 projections and, beside them, the retenciones the received invoices
+state that Modelo 111 counts in each quarter
+(:mod:`~cadrumo.application.aggregation.annual_invoice_percepciones`), and Modelo 193 adds the pending and settled
 disclosure phases of captured Modelo 123 capital allocations to its manual
 window. Every other modelo reads its own window.
 
@@ -61,7 +63,13 @@ from ...domain.calculations.registry.withholding_bindings import (
     resolve_withholding_binding_values,
 )
 from ...domain.filing.declared_party_name_filing import PartyNameRefusals
+from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPersistenceError, InvoiceCatalogueReadPorts
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader, InvoiceSourcePersistenceError
+from .annual_invoice_percepciones import (
+    AnnualInvoicePercepciones,
+    annual_invoice_diagnostics,
+    read_annual_invoice_percepciones,
+)
 from .errors import AggregationValidationError
 from .m193_phase_materialization import (
     Modelo193PhaseAmountField,
@@ -192,6 +200,29 @@ def _provenance_token(observation: WithholdingObservation) -> str:
     return sha256_hex(value.encode("utf-8"))
 
 
+def _invoice_contributor_provenance(
+    invoices: AnnualInvoicePercepciones, *, source_modelo: Modelo | None
+) -> tuple[CalculationSourceProvenance, ...]:
+    """Link each invoice-stated annual row to the received invoice it derives from."""
+    if source_modelo is None:
+        return ()
+    return tuple(
+        CalculationSourceProvenance(
+            resolver_id=WithholdingSourceResolver.resolver_id,
+            resolved_binding_source=BindingSourceKind.WITHHOLDING,
+            contributor_source_kind=BindingSourceKind.PAYABLE_INVOICE.value,
+            contributor_binding_source=BindingSourceKind.PAYABLE_INVOICE,
+            lineage_role=CalculationSourceLineageRole.CONTRIBUTOR,
+            source_ref=f"invoice:{observation.source_id}",
+            parent_source_ref=_percepcion_source_ref(observation),
+            terminal_origin=TerminalOriginClass.PERCEPTOR_OBSERVATION,
+            source_modelo=source_modelo.value,
+            source_filing_year=observation.transaction_date.year,
+        )
+        for observation in invoices.observations
+    )
+
+
 def _phase_allocation_token(row: Modelo193PhaseRow) -> str:
     """Return an opaque reference to the recognition and settlement behind one phase row."""
     value = ":".join(
@@ -254,22 +285,25 @@ def _settled_amount_authority_diagnostics(
 
 @dataclass(frozen=True, slots=True)
 class AnnualWithholdingDetail:
-    """The stored per-perceptor-clave rows one modelo's calculation reads.
+    """The per-perceptor-clave rows one modelo's calculation reads.
 
     ``window`` is the percepción window its composition reads. ``phase_rows``
     are the disclosure phases materialised beside it from the captured
     allocations of ``phase_source_modelo``, which is ``None`` when the
-    composition adds no phase rows.
+    composition adds no phase rows. ``invoices`` are the rows and findings of the
+    received invoices ``periodic_modelo`` counts in the year's quarters.
     """
 
     window: tuple[WithholdingObservation, ...]
     phase_rows: tuple[Modelo193PhaseRow, ...]
     phase_source_modelo: Modelo | None
+    invoices: AnnualInvoicePercepciones
+    periodic_modelo: Modelo | None
 
     @property
     def observations(self) -> tuple[WithholdingObservation, ...]:
-        """Return every row the calculation materialises: the window, then each phase row's annual detail."""
-        return (*self.window, *(row.annual_detail for row in self.phase_rows))
+        """Return every row the calculation materialises: the window, the invoices' rows, then each phase row's."""
+        return (*self.window, *self.invoices.observations, *(row.annual_detail for row in self.phase_rows))
 
 
 def _refuse_allocation_collisions(
@@ -354,15 +388,19 @@ class WithholdingSourceResolver:
         *,
         ports: PercepcionObservationPorts,
         retencion_ports: RetencionObservationPorts,
+        invoice_catalogue: InvoiceCatalogueReadPorts | None = None,
         filing_names: CounterpartyFilingNameReader | None = None,
     ) -> None:
-        """Bind the bucket-scoped percepciones and retención capabilities.
+        """Bind the bucket-scoped percepciones, retención and invoice capabilities.
 
+        ``invoice_catalogue`` is absent where only stored rows are read; no
+        received invoice is then counted and none is reported.
         ``filing_names`` is absent where no record naming a perceptor is built;
         no name slot is then filled and none is reported.
         """
         self._ports = ports
         self._retencion_ports = retencion_ports
+        self._invoice_catalogue = invoice_catalogue
         self._filing_names = filing_names
 
     def _window(
@@ -379,6 +417,28 @@ class WithholdingSourceResolver:
                 period.filing_year,
             )
         return repository.load_observations(modelo, period)
+
+    def _invoice_rows(
+        self,
+        composition: AnnualWithholdingComposition,
+        *,
+        bucket_id: str,
+        filing_year: int,
+        window: tuple[WithholdingObservation, ...],
+        operation: PinnedAuthorityOperation,
+    ) -> AnnualInvoicePercepciones:
+        """Return the rows of the received invoices the composition's periodic modelo counts beside ``window``."""
+        if self._invoice_catalogue is None or composition.periodic_percepciones is None:
+            return AnnualInvoicePercepciones()
+        return read_annual_invoice_percepciones(
+            bucket_id=bucket_id,
+            periodic_modelo=composition.periodic_percepciones.value,
+            filing_year=filing_year,
+            stored_percepciones=window,
+            retencion_ports=self._retencion_ports,
+            invoice_catalogue=self._invoice_catalogue,
+            operation=operation,
+        )
 
     def _disclosure_phase_rows(
         self,
@@ -404,13 +464,14 @@ class WithholdingSourceResolver:
     def load_calculation_detail(
         self,
         *,
+        bucket_id: str,
         modelo: str,
         period: Period,
         revision: ModeloRevision,
         cadence: Callable[[], WithholdingFilerCadence],
         operation: PinnedAuthorityOperation,
     ) -> AnnualWithholdingDetail | None:
-        """Return the stored per-perceptor-clave rows the calculation reads for ``modelo`` in ``period``.
+        """Return the per-perceptor-clave rows the calculation reads for ``modelo`` in ``period``.
 
         ``None`` when ``revision`` declares no withholding binding: the
         calculation then reads nothing from this store, which is a different
@@ -442,6 +503,14 @@ class WithholdingSourceResolver:
             window=window,
             phase_rows=phase_rows,
             phase_source_modelo=composition.capital_disclosure_retenciones,
+            invoices=self._invoice_rows(
+                composition,
+                bucket_id=bucket_id,
+                filing_year=period.filing_year,
+                window=window,
+                operation=operation,
+            ),
+            periodic_modelo=composition.periodic_percepciones,
         )
 
     def _declared_perceptors(
@@ -472,13 +541,18 @@ class WithholdingSourceResolver:
         try:
             with source_context_operation(context) as operation:
                 detail = self.load_calculation_detail(
+                    bucket_id=context.bucket_id,
                     modelo=context.modelo,
                     period=context.period,
                     revision=context.revision,
                     cadence=lambda: _work_profile_cadence(context, operation=operation),
                     operation=operation,
                 )
-        except (PercepcionObservationPersistenceError, RetencionObservationPersistenceError) as exc:
+        except (
+            PercepcionObservationPersistenceError,
+            RetencionObservationPersistenceError,
+            InvoiceCatalogueReadPersistenceError,
+        ) as exc:
             return storage_degradation_resolution(
                 resolver_id=self.resolver_id,
                 owned_sources=self.owned_sources,
@@ -552,8 +626,18 @@ class WithholdingSourceResolver:
             owned_sources=self.owned_sources,
             binding_values=binding_values,
             row_binding_values=row_binding_values,
-            diagnostics=(*diagnostics, *_settled_amount_authority_diagnostics(detail.phase_rows)),
-            provenance=(*_provenance(observations), *phase_provenance),
+            diagnostics=(
+                *diagnostics,
+                *annual_invoice_diagnostics(
+                    detail.invoices, resolver_id=self.resolver_id, source_kind=_WITHHOLDING_SOURCE.value
+                ),
+                *_settled_amount_authority_diagnostics(detail.phase_rows),
+            ),
+            provenance=(
+                *_provenance(observations),
+                *_invoice_contributor_provenance(detail.invoices, source_modelo=detail.periodic_modelo),
+                *phase_provenance,
+            ),
         )
 
 

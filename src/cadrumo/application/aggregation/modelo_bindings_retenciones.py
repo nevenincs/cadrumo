@@ -481,7 +481,12 @@ class RetencionesAggregationSourceResolver:
         )
         observations = (*observations, *invoices.observations)
         findings = (
-            *(_finding_diagnostic(self.resolver_id, finding) for finding in invoices.findings),
+            *(
+                received_invoice_finding_diagnostic(
+                    finding, resolver_id=self.resolver_id, source_kind="retenciones_aggregation"
+                )
+                for finding in invoices.findings
+            ),
             *(_uncaptured_prize_diagnostic(self.resolver_id, payment) for payment in prizes),
         )
         if not observations and findings:
@@ -734,7 +739,7 @@ def _unstated_empty_diagnostic(
 
 
 def _partly_paid_diagnostic(
-    resolver_id: str, finding: ReceivedInvoiceWithholdingFinding
+    finding: ReceivedInvoiceWithholdingFinding, *, resolver_id: str, source_kind: str
 ) -> CalculationSourceDiagnostic:
     """Name an invoice declared in proportion to its payments, with the share declared and the share left out.
 
@@ -743,12 +748,12 @@ def _partly_paid_diagnostic(
     """
     return CalculationSourceDiagnostic(
         reason="withholding_invoice_partly_paid",
-        source_kind="retenciones_aggregation",
+        source_kind=source_kind,
         resolver_id=resolver_id,
         source_ref=f"invoice:{finding.invoice_id}",
         message=(
             f"received invoice {finding.invoice_id} is partly paid: {finding.recognised_retencion} of its "
-            f"{finding.retencion} retención is declared in this period and {finding.outstanding_retencion} is "
+            f"{finding.retencion} retención is declared and {finding.outstanding_retencion} is "
             "recognised by no payment yet"
         ),
         fact=CalculationNoteFact.of(
@@ -762,7 +767,9 @@ def _partly_paid_diagnostic(
     )
 
 
-def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFinding) -> CalculationSourceDiagnostic:
+def received_invoice_finding_diagnostic(
+    finding: ReceivedInvoiceWithholdingFinding, *, resolver_id: str, source_kind: str
+) -> CalculationSourceDiagnostic:
     """Hold back the declaration on a received invoice whose stated retención it cannot place.
 
     The retención was recorded, so completing the declaration without it would
@@ -770,10 +777,10 @@ def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFin
     partly paid invoice is declared in proportion, so it is only named.
     """
     if finding.kind is ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID:
-        return _partly_paid_diagnostic(resolver_id, finding)
+        return _partly_paid_diagnostic(finding, resolver_id=resolver_id, source_kind=source_kind)
     return CalculationSourceDiagnostic(
         reason="source_domain_not_ready",
-        source_kind="retenciones_aggregation",
+        source_kind=source_kind,
         resolver_id=resolver_id,
         source_ref=f"invoice:{finding.invoice_id}",
         message=(

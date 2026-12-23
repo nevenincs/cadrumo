@@ -525,11 +525,17 @@ def _run_annual_190(
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
     percepciones: _PercepcionRepository,
+    invoice_catalogue: InvoiceCatalogueReadPorts | None = None,
 ) -> tuple[ModeloAggregateProjection, RecordingEvents]:
     events = RecordingEvents()
     operands = _Operands()
     window_service = _WindowService()
-    ports = _ports(window_service=window_service, percepciones=percepciones, authority=authority_operation)
+    ports = _ports(
+        window_service=window_service,
+        percepciones=percepciones,
+        invoice_catalogue=invoice_catalogue,
+        authority=authority_operation,
+    )
     executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
     context = _executor_context(events, operands, authority_operation=authority_operation)
     monkeypatch.setattr(
@@ -594,6 +600,41 @@ def test_annual_summary_without_stored_rows_names_the_absent_family_instead_of_a
     assert projection.clave_breakdown == ()
     assert projection.absent_source_families == (BindingSourceKind.WITHHOLDING,)
     assert projection.calculation_revision_id is not None
+
+
+@pytest.mark.parametrize(
+    ("professional_nif", "claves", "finding_kinds"),
+    [
+        (NATURAL_PERSON_PROFESSIONAL_NIF, [("G", 1, "300.00", "45.00")], []),
+        (PROFESSIONAL_COMPANY_NIF, [], [ReceivedInvoiceWithholdingFindingKind.ENTITY_PROFESSIONAL_FEE]),
+    ],
+    ids=["declared", "held-back"],
+)
+def test_annual_summary_reports_the_invoice_retencion_its_calculation_reads(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+    professional_nif: str,
+    claves: list[tuple[str, int, str, str]],
+    finding_kinds: list[ReceivedInvoiceWithholdingFindingKind],
+) -> None:
+    """The 190 report shows the invoice row, or the finding, that the quarter's 111 shows."""
+    invoices, movements = professional_fee_quarter(
+        _YEAR,
+        tax_id=professional_nif,
+        irpf_category="actividad_economica",
+        bucket_id=str(_PROFILE),
+        authority=authority_operation,
+    )
+
+    projection, _events = _run_annual_190(
+        monkeypatch, authority_operation, _PercepcionRepository(), invoice_catalogue_ports(invoices, movements)
+    )
+
+    assert [
+        (row.clave, row.percepcion_count, row.percibido_total.decimal, row.retencion_total.decimal)
+        for row in projection.clave_breakdown or ()
+    ] == claves
+    assert [finding.kind for finding in projection.received_invoice_findings] == finding_kinds
 
 
 def _snapshot_observation() -> RetencionObservation:

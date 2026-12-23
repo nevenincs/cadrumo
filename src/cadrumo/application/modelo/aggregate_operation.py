@@ -299,6 +299,7 @@ class ModeloAggregateExecutor:
             calculation_rows = self._calculation_rows(command, ports, profile_id, operation)
             if calculation_rows is not None:
                 command = command.model_copy(update={"retencion_observations": calculation_rows.retenciones or ()})
+                invoice_findings = calculation_rows.invoice_findings
             preflight_result = aggregate_per_modelo(command, operation=operation)
         if preflight_result.provider is not provider:
             raise InternalInvariantError(
@@ -396,6 +397,8 @@ class ModeloAggregateExecutor:
             operation=operation,
             retencion_ports=RetencionObservationPorts(repository=ports.retencion_observation_repository),
             percepcion_ports=PercepcionObservationPorts(repository=ports.percepcion_observation_repository),
+            invoice_catalogue=ports.invoice_catalogue,
+            bucket_id=ports.profile_id,
             cadence=lambda: load_bucket_withholding_filer_cadence(
                 bucket_id=profile_id,
                 filing_year=command.period.filing_year,
