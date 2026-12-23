@@ -12,7 +12,7 @@ untrusted invoice. The row typing is owned by :mod:`~.renta_income_models`;
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
@@ -29,6 +29,7 @@ from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa, rectified_invoices
 from . import renta_income_evidence
+from .currency_predicates import effective_eur_amount
 from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
@@ -41,6 +42,7 @@ from .renta_imputation import (
 from .renta_income_models import (
     AccruedUnpaidIncome,
     CollectionExchangeDifference,
+    InvoiceIssuedBeforeActivity,
     RectificativaCorrection,
     RentaIncomeLedgerAggregationIssue,
     RentaIncomeLedgerAggregationIssueReason,
@@ -100,12 +102,78 @@ def invoice_enters_window(
     criteria: ImputationCriteria,
     authority: GovernedFactSource,
 ) -> bool:
-    """Return whether this bucket's invoice of ``kind`` accrues inside the window or is carried into it."""
+    """Return whether this bucket's invoice of ``kind`` accrues inside the window or is carried into it.
+
+    An invoice issued before the activity started is none of its income, so it enters no window.
+    """
     accrual = invoice_accrual_date(invoice, authority=authority)
     if invoice.kind is not kind or invoice.bucket_id != bucket_id or accrual is None:
         return False
+    if kind is InvoiceKind.ISSUED and criteria.precedes_activity(accrual, as_of=window_end):
+        return False
     entry = accrual_entry_date(accrual, criteria, through_year=window_end.year, authority=authority)
     return entry is not None and window_start <= entry <= window_end
+
+
+def _issued_before_activity(
+    invoice: Invoice, criteria: ImputationCriteria, *, as_of: date, authority: GovernedFactSource
+) -> bool:
+    """Return whether this is an issued invoice that accrued before the activity started."""
+    accrual = linked_accrual_date(invoice, kind=InvoiceKind.ISSUED, authority=authority)
+    return accrual is not None and criteria.precedes_activity(accrual, as_of=as_of)
+
+
+def unpaid_before_activity_start(
+    transactions: TransactionCatalogue,
+    invoices: InvoiceCatalogue,
+    *,
+    bucket_id: str,
+    window_start: date,
+    window_end: date,
+    criteria: ImputationCriteria,
+    authority: GovernedFactSource,
+) -> tuple[InvoiceIssuedBeforeActivity, ...]:
+    """Name the issued invoices of the window left out for preceding the activity that no receipt names.
+
+    An invoice with a receipt is named by that movement, which is left out for the same reason.
+    """
+    if criteria.usable(window_end.year, authority=authority) is not ActivityImputationCriterion.DEVENGO:
+        return ()
+    return tuple(
+        InvoiceIssuedBeforeActivity.of(invoice)
+        for invoice in invoices.values()
+        if invoice.bucket_id == bucket_id
+        and not is_rectificativa(invoice, authority=authority)
+        and _issued_before_activity(invoice, criteria, as_of=window_end, authority=authority)
+        and (accrual := invoice_accrual_date(invoice, authority=authority)) is not None
+        and window_start <= accrual <= window_end
+        and not _rows_of(invoice, transactions)
+    )
+
+
+def before_activity_start_diagnostics(
+    left_out: Sequence[InvoiceIssuedBeforeActivity], *, resolver_id: str
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each unpaid invoice left out because the activity had not started when it accrued."""
+    return tuple(
+        CalculationSourceDiagnostic(
+            reason="ledger_movement_incomplete",
+            source_kind="ledger_renta_income_aggregation",
+            resolver_id=resolver_id,
+            source_ref=f"invoice:{each.invoice_id}",
+            message=f"issued invoice {each.number} is left out: it is dated before the activity started",
+            fact=CalculationNoteFact.of(
+                CalculationNoteSentence.ISSUED_INVOICE_BEFORE_ACTIVITY_START,
+                rows=(each.invoice_id,),
+                invoice=each.number,
+                counterparty=each.counterparty,
+                row_date=each.on.isoformat(),
+                row_amount=each.total,
+                row_currency=each.currency,
+            ),
+        )
+        for each in left_out
+    )
 
 
 def _accrues_in_window(
@@ -347,7 +415,11 @@ def _read_corrections(
         refusal = _correction_refusal(invoice, candidates, window_end=window_end, authority=authority)
         if refusal is not None:
             refused.append(f"{refusal.value}: rectificativa {invoice.invoice_number}")
-        elif target is not None and _accrues_by(target, window_end, authority=authority):
+        elif (
+            target is not None
+            and _accrues_by(target, window_end, authority=authority)
+            and not _issued_before_activity(target, criteria, as_of=window_end, authority=authority)
+        ):
             targets[target.invoice_id] = target
             corrected.setdefault(target.invoice_id, []).append(invoice)
     admitted = _admit_corrections(corrected, targets, refused)
@@ -640,7 +712,9 @@ def overpaid_invoice_issues(
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
             continue
-        if not window.concerns(invoice, receipts, authority=authority):
+        if not window.concerns(invoice, receipts, authority=authority) or _issued_before_activity(
+            invoice, window.criteria, as_of=window.end, authority=authority
+        ):
             continue
         comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
         if comparison is None or not (
@@ -672,6 +746,8 @@ def collection_exchange_differences(
     *,
     bucket_id: str,
     window: CollectionWindow,
+    business_share: Callable[[Transaction], Decimal | None],
+    counts: Callable[[Transaction], bool] = lambda _row: True,
     authority: GovernedFactSource,
 ) -> tuple[CollectionExchangeDifference, ...]:
     """Return what collecting each issued invoice in another currency gained or lost on its EUR value.
@@ -679,6 +755,12 @@ def collection_exchange_differences(
     Read for the invoices whose active receipts settle them across currencies, as
     :class:`~.renta_income_evidence.SettlementComparison` reads them. An excess that
     pays another invoice is none: :func:`overpaid_invoice_issues` names it.
+
+    A difference belongs to the window its last receipt is banked in, whenever the
+    invoice accrued (LIRPF art. 14.2.e). ``business_share`` gives the part of a
+    receipt that is the activity's, ``None`` when it is no income of it: such a
+    receipt leaves its invoice's difference out with it. ``counts`` says whether the
+    declaration takes the yield of the activity a receipt belongs to.
     """
     several = _receipts_paying_several(invoices, bucket_id=bucket_id)
     collected: dict[str, list[Transaction]] = {}
@@ -690,46 +772,82 @@ def collection_exchange_differences(
         invoice = invoices.get(invoice_id)
         if invoice is None or invoice.kind is not InvoiceKind.ISSUED or invoice.bucket_id != bucket_id:
             continue
-        if not window.concerns(invoice, receipts, authority=authority):
+        collected_on = max(row.raw.value_date or row.raw.booked_date for row in receipts)
+        if not window.start <= collected_on <= window.end or _issued_before_activity(
+            invoice, window.criteria, as_of=window.end, authority=authority
+        ):
             continue
         comparison = renta_income_evidence.settlement_comparison(invoice, receipts, authority=authority)
         difference = None if comparison is None else comparison.exchange_difference
         if comparison is None or difference is None or _excess_pays_another_invoice(comparison, receipts, several):
             continue
+        share = _activity_share(receipts, business_share)
+        amount = Decimal("0") if share is None else round_to_cents(difference * share)
+        if amount == 0:
+            continue
         differences.append(
             CollectionExchangeDifference(
                 invoice_id=invoice.invoice_id,
                 invoice_number=invoice.invoice_number,
-                amount_eur=round_to_cents(difference),
+                amount_eur=amount,
                 transaction_ids=tuple(sorted(row.transaction_id for row in receipts)),
+                collected_on=collected_on,
+                counted=all(counts(row) for row in receipts),
             )
         )
     return tuple(sorted(differences, key=lambda each: each.invoice_id))
 
 
+def _activity_share(
+    receipts: Sequence[Transaction], business_share: Callable[[Transaction], Decimal | None]
+) -> Decimal | None:
+    """Weigh each receipt's business share by its EUR amount, or ``None`` when one is no income of the activity."""
+    activity = total = Decimal("0")
+    for row in receipts:
+        share = business_share(row)
+        amount = effective_eur_amount(row)
+        if share is None:
+            return None
+        activity += amount * share
+        total += amount
+    return activity / total if total else None
+
+
 def exchange_difference_diagnostics(
-    differences: Sequence[CollectionExchangeDifference], *, resolver_id: str
+    differences: Sequence[CollectionExchangeDifference],
+    *,
+    source_kind: str = "ledger_renta_income_aggregation",
+    resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Report each collection's exchange difference beside the invoice income it leaves unchanged."""
-    return tuple(
-        CalculationSourceDiagnostic(
-            reason="source_issue",
-            source_kind="ledger_renta_income_aggregation",
-            resolver_id=resolver_id,
-            message=(
-                f"Invoice {each.invoice_number} counts at its EUR value at devengo; its collection "
-                f"differs by {each.amount_eur} EUR. That is an exchange difference of the activity "
-                "(a gain when positive, a loss when negative), not an overpayment, and it is not added to any box."
-            )[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
-            source_ref=f"collection_exchange_difference:{each.invoice_id}",
-            fact=CalculationNoteFact.of(
-                CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE,
-                rows=each.transaction_ids,
-                invoice=each.invoice_number,
-                amount=each.amount_eur,
-            ),
-        )
-        for each in differences
+    """Say of each collection's exchange difference whether it counts as income, as an expense or in no box."""
+    return tuple(_exchange_difference_diagnostic(each, source_kind, resolver_id) for each in differences)
+
+
+def _exchange_difference_diagnostic(
+    difference: CollectionExchangeDifference, source_kind: str, resolver_id: str
+) -> CalculationSourceDiagnostic:
+    amount = difference.amount_eur
+    if not difference.counted:
+        sentence, counted_as = CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE, "is not added to any box"
+    elif amount > 0:
+        sentence, counted_as = CalculationNoteSentence.COLLECTION_EXCHANGE_GAIN, "counts as income of the activity"
+    else:
+        sentence, counted_as = CalculationNoteSentence.COLLECTION_EXCHANGE_LOSS, "counts as an expense of the activity"
+    return CalculationSourceDiagnostic(
+        reason="source_issue",
+        source_kind=source_kind,
+        resolver_id=resolver_id,
+        message=(
+            f"Invoice {difference.invoice_number} counts at its EUR value at devengo; its collection "
+            f"differs by {amount} EUR. That exchange difference {counted_as}."
+        )[:DIAGNOSTIC_MESSAGE_MAX_LENGTH],
+        source_ref=f"collection_exchange_difference:{difference.invoice_id}",
+        fact=CalculationNoteFact.of(
+            sentence,
+            rows=difference.transaction_ids,
+            invoice=difference.invoice_number,
+            amount=abs(amount) if difference.counted else amount,
+        ),
     )
 
 

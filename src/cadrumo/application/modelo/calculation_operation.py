@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language
 from ...core.operations import (
@@ -38,6 +39,8 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .calculation_action_ports import CalculationActionPortsFactory
 from .calculation_advisory_projection import ModeloCalculationAdvisories
 from .calculation_bucket_actions import refuse_blocked_ledger_preflight, refuse_unworkable_retenciones_window
+from .calculation_helpers import resolve_registry_snapshot_for_work_unit
+from .calculation_missing_result import calculation_missing_result
 from .calculation_projection import ModeloCalculationSnapshot
 from .m303_ordinary_filing_evidence_authoring import resolve_ordinary_m303_filing_instance_evidence
 from .metadata_projection import ModeloWorkMetadataSnapshot
@@ -78,6 +81,9 @@ def calculation_public_result(
 ) -> ModeloWorkCalculatePublicResultV3:
     """Project the exact canonical return without post-publication catalogue reads."""
     language = OutputLanguage(output_language())
+    snapshot = resolve_registry_snapshot_for_work_unit(
+        result.work_unit, grade=RegistryAuthorityGrade.CALCULATION, operation=operation
+    )
     return ModeloWorkCalculatePublicResultV3(
         work_unit_id=result.work_unit.work_unit_id,
         calculation_revision_id=result.revision.calculation_revision_id,
@@ -97,6 +103,14 @@ def calculation_public_result(
         ),
         words_language=language,
         replaced_head=replaced_head,
+        missing_result=calculation_missing_result(
+            str(result.work_unit.modelo),
+            snapshot.revision,
+            unresolved_bindings=result.unresolved_bindings,
+            unresolved_casillas=result.unresolved_casillas,
+            language=language,
+            operation=operation,
+        ),
     )
 
 

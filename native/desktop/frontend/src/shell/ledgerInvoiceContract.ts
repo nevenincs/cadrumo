@@ -147,6 +147,14 @@ export type InvoiceAddLine = {
   quantity: PublicDecimal;
   unit_price: PublicDecimal;
   subtotal: PublicDecimal;
+  /**
+   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists,
+   * never a percentage. A foreign VAT has no slot, since it is not Spanish
+   * IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax
+   * inside unit_price and subtotal, and an iva_category that is not subject,
+   * such as operacion_no_sujeta for a service or purchase located outside
+   * Spain.
+   */
   iva_rate: string;
   iva_amount: PublicDecimal;
   spending_category_id?: string | null;
@@ -254,6 +262,10 @@ export type InvoiceDocumentAttachRequest = {
   profile_id: string;
   invoice_id: string;
   source_path?: FileToken | null;
+  /**
+   * The absolute folder a relative file path is read from. Leave it out when
+   * the path is absolute.
+   */
   source_directory?: string | null;
   evidence_id?: string | null;
 };
@@ -329,6 +341,14 @@ export type InvoiceFiguresPreviewLine = {
   description?: string | null;
   quantity?: PublicDecimal | null;
   unit_price?: PublicDecimal | null;
+  /**
+   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists,
+   * never a percentage. A foreign VAT has no slot, since it is not Spanish
+   * IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax
+   * inside unit_price and subtotal, and an iva_category that is not subject,
+   * such as operacion_no_sujeta for a service or purchase located outside
+   * Spain.
+   */
   iva_rate?: string | null;
   subtotal?: PublicDecimal | null;
   iva_amount?: PublicDecimal | null;
@@ -629,6 +649,7 @@ export type InvoiceRuleFindingCode =
   | "currency_invalid"
   | "invoice_class_undeclared"
   | "iva_category_undeclared"
+  | "rectification_value_undeclared"
   | "intra_community_spanish_identification"
   | "operation_type_required"
   | "m349_clave_category_mismatch"
@@ -713,6 +734,7 @@ export type InvoiceUpdateValues = {
    */
   declared_fx_rate?: PublicDecimal | null;
   taxable_base?: PublicDecimal | null;
+  iva_rate?: PublicDecimal | null;
   iva_amount?: PublicDecimal | null;
   total?: PublicDecimal | null;
 };

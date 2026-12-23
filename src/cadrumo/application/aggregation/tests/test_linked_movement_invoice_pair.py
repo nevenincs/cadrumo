@@ -23,7 +23,7 @@ from ....domain.calculations.registry.ledger_iva_bindings import IvaLedgerObserv
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
-from ....domain.iva.schema import InvoiceKind
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.tests.held_transaction_catalogue import HeldTransactionCatalogue
 from ..contradicted_payments import ContradictedPayment
@@ -136,6 +136,22 @@ def test_a_linked_pair_one_cent_apart_is_one_purchase_at_the_invoice_figures(
 
 
 @pytest.mark.parametrize("year", _YEARS)
+@pytest.mark.parametrize(("base", "agrees"), [("100.00", True), ("90.00", False)])
+def test_a_payment_stating_no_cuota_agrees_with_a_self_assessed_one_on_the_same_base(
+    year: int, base: str, agrees: bool, operation: PinnedAuthorityOperation
+) -> None:
+    """The supplier is paid the base alone; the cuota is the recipient's own (LIVA art. 84.Uno.2.º)."""
+    movement = _purchase("pair-isp", year, base=base, cuota="0.00")
+    invoice = _received("R-ISP", year, base="100.00", cuota="21.00", paid_by=(movement,)).model_copy(
+        update={"iva_category": IvaCategory("domestic_reverse_charge")}
+    )
+
+    side = _side(year, (invoice,), (movement,), authority=operation)
+
+    assert (side.contradicted == ()) is agrees
+
+
+@pytest.mark.parametrize("year", _YEARS)
 def test_a_linked_pair_two_cents_apart_is_left_out_and_named(year: int, operation: PinnedAuthorityOperation) -> None:
     movement = _purchase("pair-cents", year, base="11.12", cuota="2.33")
     invoice = _received("R-CENTS", year, base="11.12", cuota="2.35", paid_by=(movement,))
@@ -151,16 +167,14 @@ def test_an_unlinked_movement_and_invoice_are_a_double_count(year: int, operatio
     movement = _purchase("pair-unlinked", year, base="82.64", cuota="17.35")
     invoice = _received("R-UN", year, base="82.64", cuota="17.35")
 
-    findings = _side(year, (invoice,), (movement,), authority=operation).source.findings
+    side = _side(year, (invoice,), (movement,), authority=operation)
 
-    assert (
-        InvoiceIvaFinding(
-            reason=InvoiceIvaFindingReason.MOVEMENT_DOUBLE_COUNT,
-            invoice_id=invoice.invoice_id,
-            transaction_id=movement.transaction_id,
-        )
-        in findings
-    )
+    (counted,) = side.double_counted
+    assert (counted.transaction_id, counted.invoice_id) == (movement.transaction_id, invoice.invoice_id)
+    assert movement.transaction_id not in side.unpaid_window.transactions
+    assert side.source.findings == ()
+    (observation,) = side.source.observations
+    assert observation.ledger_id == f"invoice:{invoice.invoice_id}:0"
 
 
 @pytest.mark.parametrize("year", _YEARS)

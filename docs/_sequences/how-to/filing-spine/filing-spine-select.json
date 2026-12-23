@@ -11,7 +11,7 @@
     {"argv":["aeat","app","ledger","attach","c866d7043d518f43f8d261b5c7d6437f1363d6dc16be0d68184bc64e5b0a9860","--purchase-invoice-evidence-id","0021fb5b1e7a777c"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2026","--period","1T"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","ledger","add","--date","2026-03-20","--amount","121","--direction","INCOMING","--description","Selector transition sale","--classification","BUSINESS","--taxable-base","100","--iva-rate","0.21","--iva-amount","21","--iva-category","domestic_general","--idempotency-key","filing-spine-selector-transition"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","--modelo","303","--year","2026","--period","1T","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"selected_revision_id","value":"85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","--modelo","303","--year","2026","--period","1T","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"selected_revision_id","value":"2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {
       "argv": [
         "aeat",
@@ -103,7 +103,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832",
+          "calculation_revision_id": "2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -869,7 +869,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832",
+          "calculation_revision_id": "2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1553,7 +1553,7 @@
         "modelo",
         "work",
         "revision",
-        "85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832"
+        "2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463"
       ],
       "captures": [],
       "envelope": {
@@ -1628,7 +1628,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832",
+          "calculation_revision_id": "2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -2393,7 +2393,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "85a9caff228fc2aaaab4411dac409333a268115bdbab90483c484fa30f042832",
+          "calculation_revision_id": "2b33126ac09e152ea476f2271d04003dc8f647e04869cdd7490888b3c801a463",
           "casilla_values": {
             "01": "0.00",
             "02": "0",

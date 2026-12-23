@@ -24,7 +24,8 @@ from ....domain.invoices.business_premises import BusinessPremisesLease, Situaci
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode, rule_finding_words_key
-from ....domain.iva.schema import InvoiceKind
+from ....domain.invoices.service import invoice_settlement
+from ....domain.iva.schema import InvoiceKind, IvaCategory
 from ....domain.transactions.date_partition import LedgerDatePartition
 from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
@@ -97,6 +98,26 @@ def _build(invoice_number: str) -> Invoice:
             issued_at=_ISSUED_AT,
             taxable_base=Decimal("100.00"),
             iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
+
+
+def _build_reverse_charge(invoice_number: str) -> Invoice:
+    """A service from a supplier outside the EU, recorded with no IVA as the document prints it."""
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Example Software Inc.",
+            counterparty_tax_id="US123456789",
+            counterparty_country="US",
+            invoice_number=invoice_number,
+            issued_at=_ISSUED_AT,
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("0"),
+            iva_category=IvaCategory("domestic_reverse_charge"),
             currency="EUR",
             rate_provider=exchange_rate_provider(),
             operation=operation,
@@ -336,6 +357,42 @@ def test_a_corrected_base_recomputes_the_cuota_at_the_line_rate_and_records_the_
     event = creation_ports.event_repository.load().events[event_id]
     assert event.object_id == original.invoice_id
     assert event.payload["corrected_invoice_id"] == corrected.invoice_id
+
+
+def test_a_stated_rate_gives_a_zero_rated_reverse_charge_invoice_its_self_assessed_cuota() -> None:
+    """A foreign service recorded at 0 % corrected to 21 % carries 21.00 of cuota on its 100.00 base."""
+    creation_ports = in_memory_catalogue_creation_ports()
+    original = create_catalogue_invoice(invoice=_build_reverse_charge("F-0321"), ports=creation_ports).invoice
+    assert original.iva_total == Decimal("0.00")
+
+    corrected = update_catalogue_invoice(
+        bucket_id=_BUCKET_ID,
+        invoice_id=original.invoice_id,
+        patch=CatalogueInvoicePatch(iva_rate=Decimal("21")),
+        ports=_lifecycle_ports(creation_ports),
+        authority=_pinned_operation(),
+    ).invoice
+
+    assert (corrected.base_total, corrected.iva_total) == (Decimal("100.00"), Decimal("21.00"))
+    assert str(corrected.lines[0].iva_rate) == "RATE_21"
+    assert invoice_settlement(corrected, authority=_pinned_operation()) == Decimal("100.00")
+
+
+def test_a_rate_no_law_publishes_is_refused_and_leaves_the_invoice() -> None:
+    creation_ports = in_memory_catalogue_creation_ports()
+    original = create_catalogue_invoice(invoice=_build("F-0322"), ports=creation_ports).invoice
+
+    with pytest.raises(InvoiceValidationError) as refused:
+        update_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            invoice_id=original.invoice_id,
+            patch=CatalogueInvoicePatch(iva_rate=Decimal("13")),
+            ports=_lifecycle_ports(creation_ports),
+            authority=_pinned_operation(),
+        )
+
+    assert refused.value.translated_message == "application.invoices.creation.errors.unsupported_iva_rate"
+    assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
 
 
 def test_a_base_correction_on_a_one_sided_invoice_link_is_refused() -> None:

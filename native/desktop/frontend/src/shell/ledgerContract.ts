@@ -447,6 +447,7 @@ export const INVOICE_UPDATE_FIELDS = [
   "payment_id",
   "declared_fx_rate",
   "taxable_base",
+  "iva_rate",
   "iva_amount",
   "total",
 ] as const;

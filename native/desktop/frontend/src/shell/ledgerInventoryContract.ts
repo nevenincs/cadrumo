@@ -359,6 +359,10 @@ export type InventoryEvidenceAddProjection = {
 export type InventoryEvidenceAddRequest = {
   profile_id: string;
   source_path: FileToken;
+  /**
+   * The absolute folder a relative file path is read from. Leave it out when
+   * the path is absolute.
+   */
   source_directory?: string | null;
 };
 

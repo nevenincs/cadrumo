@@ -259,7 +259,7 @@ class RetencionesAggregationSourceResolver:
         period: Period,
         stored: tuple[RetencionObservation, ...],
         authority: PinnedAuthorityOperation,
-        movements: _MovementsReadOnce | None = None,
+        movements: MovementsReadOnce | None = None,
     ) -> ReceivedInvoiceWithholding:
         """Read the received invoices a periodic modelo declares, beside the ``stored`` rows.
 
@@ -281,7 +281,7 @@ class RetencionesAggregationSourceResolver:
             return ReceivedInvoiceWithholding(observations=(), findings=())
         return received_invoice_withholding(
             invoices,
-            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).paying(
+            (movements or MovementsReadOnce(self._invoice_catalogue.transaction_reader)).paying(
                 received_retencion_invoices(invoices, bucket_id=bucket_id), operation=authority
             ),
             bucket_id=bucket_id,
@@ -298,7 +298,7 @@ class RetencionesAggregationSourceResolver:
         period: Period,
         stored: tuple[RetencionObservation, ...],
         authority: PinnedAuthorityOperation,
-        movements: _MovementsReadOnce | None = None,
+        movements: MovementsReadOnce | None = None,
     ) -> tuple[UncapturedPrizePayment, ...]:
         """Read the window's paid prizes that bear retención and no ``stored`` allocation declares.
 
@@ -308,7 +308,7 @@ class RetencionesAggregationSourceResolver:
         if self._invoice_catalogue is None or not settles_prize_withholding(modelo, authority=authority):
             return ()
         return uncaptured_prize_payments(
-            (movements or _MovementsReadOnce(self._invoice_catalogue.transaction_reader)).dated_in(
+            (movements or MovementsReadOnce(self._invoice_catalogue.transaction_reader)).dated_in(
                 period, operation=authority
             ),
             modelo=modelo,
@@ -367,10 +367,10 @@ class RetencionesAggregationSourceResolver:
             return None
         return _empty_window_refusal(context)
 
-    def _movements_read_once(self) -> _MovementsReadOnce | None:
+    def _movements_read_once(self) -> MovementsReadOnce | None:
         """One ledger read for the invoice and prize readings of a single window."""
         return (
-            None if self._invoice_catalogue is None else _MovementsReadOnce(self._invoice_catalogue.transaction_reader)
+            None if self._invoice_catalogue is None else MovementsReadOnce(self._invoice_catalogue.transaction_reader)
         )
 
     def _attested_empty_profile_path(self, context: CalculationSourceContext) -> str | None:
@@ -481,7 +481,12 @@ class RetencionesAggregationSourceResolver:
         )
         observations = (*observations, *invoices.observations)
         findings = (
-            *(_finding_diagnostic(self.resolver_id, finding) for finding in invoices.findings),
+            *(
+                received_invoice_finding_diagnostic(
+                    finding, resolver_id=self.resolver_id, source_kind="retenciones_aggregation"
+                )
+                for finding in invoices.findings
+            ),
             *(_uncaptured_prize_diagnostic(self.resolver_id, payment) for payment in prizes),
         )
         if not observations and findings:
@@ -541,14 +546,16 @@ class RetencionesAggregationSourceResolver:
         )
 
 
-class _MovementsReadOnce:
-    """One window's ledger movements, each reading made once and shared by its invoice and prize readings."""
+class MovementsReadOnce:
+    """Ledger movements read once each and shared: by a window's invoice and prize readings, or a year's quarters."""
 
-    __slots__ = ("_dated", "_reader")
+    __slots__ = ("_dated", "_paying", "_reader")
 
     def __init__(self, reader: TransactionCatalogueReader) -> None:
+        """Read through ``reader``, holding each reading for the next caller."""
         self._reader = reader
         self._dated: dict[Period, TransactionCatalogue] = {}
+        self._paying: dict[tuple[str, ...], TransactionCatalogue] = {}
 
     def dated_in(self, period: Period, *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """The movements any of whose dates lies in ``period``, which holds every prize paid in it."""
@@ -560,12 +567,13 @@ class _MovementsReadOnce:
 
     def paying(self, invoices: tuple[Invoice, ...], *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
         """The movements ``invoices`` name or that name them, read by key."""
-        paying = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
-        citing = self._reader.transaction_ids_citing_invoices(
-            tuple(invoice.invoice_id for invoice in invoices), operation=operation
-        )
-        paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
-        return self._reader.load_by_ids(sorted(paying), operation=operation)
+        invoice_ids = tuple(invoice.invoice_id for invoice in invoices)
+        if invoice_ids not in self._paying:
+            paying = {transaction_id for invoice in invoices for transaction_id in invoice.linked_transaction_ids}
+            citing = self._reader.transaction_ids_citing_invoices(invoice_ids, operation=operation)
+            paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
+            self._paying[invoice_ids] = self._reader.load_by_ids(sorted(paying), operation=operation)
+        return self._paying[invoice_ids]
 
 
 def _attestation_door(context: CalculationSourceContext) -> str | None:
@@ -734,7 +742,7 @@ def _unstated_empty_diagnostic(
 
 
 def _partly_paid_diagnostic(
-    resolver_id: str, finding: ReceivedInvoiceWithholdingFinding
+    finding: ReceivedInvoiceWithholdingFinding, *, resolver_id: str, source_kind: str
 ) -> CalculationSourceDiagnostic:
     """Name an invoice declared in proportion to its payments, with the share declared and the share left out.
 
@@ -743,12 +751,12 @@ def _partly_paid_diagnostic(
     """
     return CalculationSourceDiagnostic(
         reason="withholding_invoice_partly_paid",
-        source_kind="retenciones_aggregation",
+        source_kind=source_kind,
         resolver_id=resolver_id,
         source_ref=f"invoice:{finding.invoice_id}",
         message=(
             f"received invoice {finding.invoice_id} is partly paid: {finding.recognised_retencion} of its "
-            f"{finding.retencion} retención is declared in this period and {finding.outstanding_retencion} is "
+            f"{finding.retencion} retención is declared and {finding.outstanding_retencion} is "
             "recognised by no payment yet"
         ),
         fact=CalculationNoteFact.of(
@@ -762,7 +770,9 @@ def _partly_paid_diagnostic(
     )
 
 
-def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFinding) -> CalculationSourceDiagnostic:
+def received_invoice_finding_diagnostic(
+    finding: ReceivedInvoiceWithholdingFinding, *, resolver_id: str, source_kind: str
+) -> CalculationSourceDiagnostic:
     """Hold back the declaration on a received invoice whose stated retención it cannot place.
 
     The retención was recorded, so completing the declaration without it would
@@ -770,10 +780,10 @@ def _finding_diagnostic(resolver_id: str, finding: ReceivedInvoiceWithholdingFin
     partly paid invoice is declared in proportion, so it is only named.
     """
     if finding.kind is ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID:
-        return _partly_paid_diagnostic(resolver_id, finding)
+        return _partly_paid_diagnostic(finding, resolver_id=resolver_id, source_kind=source_kind)
     return CalculationSourceDiagnostic(
         reason="source_domain_not_ready",
-        source_kind="retenciones_aggregation",
+        source_kind=source_kind,
         resolver_id=resolver_id,
         source_ref=f"invoice:{finding.invoice_id}",
         message=(

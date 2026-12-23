@@ -325,6 +325,7 @@ LEDGER_INVOICE_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option(
                 "taxable_base", ("--taxable-base",), "cli.app.ledger.invoice.update_taxable_base_help"
             ),
+            optional_text_option("iva_rate", ("--iva-rate",), "cli.app.ledger.invoice.update_iva_rate_help"),
             STATED_IVA_AMOUNT_OPTION,
             STATED_TOTAL_OPTION,
             boolean_flag_option(

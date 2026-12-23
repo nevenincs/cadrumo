@@ -20,14 +20,16 @@ _YEAR = filing_year_envelope().horizon
 _RENTA_YEAR = newest_authored_edition("100")
 
 
-def ledger_raw_transaction(provider_id: str, *, booked_date: date, amount: Decimal) -> RawTransaction:
-    """Return one manual EUR ledger row with deterministic synthetic provenance."""
+def ledger_raw_transaction(
+    provider_id: str, *, booked_date: date, amount: Decimal, currency: str = "EUR"
+) -> RawTransaction:
+    """Return one manual ledger row with deterministic synthetic provenance."""
     return RawTransaction(
         provider_transaction_id=provider_id,
         booked_date=booked_date,
         value_date=booked_date,
         amount=amount,
-        currency="EUR",
+        currency=currency,
         counterparty="Cliente o proveedor",
         description=f"ledger row {provider_id}",
         provenance=RawProvenance(

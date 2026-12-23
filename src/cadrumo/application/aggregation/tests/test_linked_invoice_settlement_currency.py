@@ -73,6 +73,8 @@ _M100_INCOME = "renta-ledger-income-0171"
 _M100_CREDIT = "renta-ledger-actividad-retenciones-0599"
 _M130_INCOME = "modelo-130-actividad-economica-ingresos-cumulative"
 _M130_CREDIT = "modelo-130-actividad-economica-retenciones-cumulative"
+_GAIN = CalculationNoteSentence.COLLECTION_EXCHANGE_GAIN
+_LOSS = CalculationNoteSentence.COLLECTION_EXCHANGE_LOSS
 
 
 def _movement(
@@ -338,7 +340,8 @@ def test_a_euro_invoice_collected_in_pounds_above_its_total_is_paid_with_an_exch
 ) -> None:
     """GBP 1.000,00 worth 1.096,39 EUR pays the 1.060,00 EUR owed; the 36,39 EUR above is the exchange's.
 
-    The income stays the invoice's 1.000,00 base and the 150,00 retención, whatever status is stored.
+    The income is the invoice's 1.000,00 base and the 150,00 retención, whatever status is stored. The
+    instalment adds the gain to it; the annual return has a box of its own for it, which no income row fills.
     """
     movement = _movement("1000.00", currency="GBP", eur="1096.39")
     transactions, invoices = _linked(_invoice(movement, payment_status=status), movement, authority=operation)
@@ -346,11 +349,12 @@ def test_a_euro_invoice_collected_in_pounds_above_its_total_is_paid_with_an_exch
     read = (_m100 if modelo == "100" else _m130)(transactions, invoices, operation=operation)
 
     income, credit = (_M100_INCOME, _M100_CREDIT) if modelo == "100" else (_M130_INCOME, _M130_CREDIT)
-    assert read.binding_values[income] == Decimal("1000.00")
+    gain = Decimal("0") if modelo == "100" else Decimal("36.39")
+    assert read.binding_values[income] == Decimal("1000.00") + gain
     assert read.binding_values[credit] == Decimal("150.00")
     assert not any("overpaid_invoice" in diagnostic.message for diagnostic in read.diagnostics)
     assert "unusable_sales_invoice_evidence" not in _reasons(read)
-    assert _exchange_notes(read) == [(("amount", "36.39"), ("invoice", "F-001"))]
+    assert _exchange_notes(read) == [(_GAIN, "36.39")]
 
 
 def test_two_cents_under_is_a_part_payment_through_the_resolver(operation: PinnedAuthorityOperation) -> None:
@@ -385,7 +389,7 @@ def test_receipts_settle_by_their_eur_values_whatever_their_raw_sum(operation: P
 
     assert annual.binding_values[_M100_INCOME] == Decimal("1000.00")
     assert not any("overpaid_invoice" in diagnostic.message for diagnostic in annual.diagnostics)
-    assert _exchange_notes(annual) == [(("amount", "140.00"), ("invoice", "F-001"))]
+    assert _exchange_notes(annual) == [(_GAIN, "140.00")]
 
 
 def test_euro_receipts_above_a_euro_invoice_still_overpay_it(operation: PinnedAuthorityOperation) -> None:
@@ -463,12 +467,12 @@ def test_a_third_currency_settles_a_rated_foreign_invoice_through_eur(operation:
     assert payload.retencion_amount == Decimal("75.00")
 
 
-def _exchange_notes(resolution: CalculationSourceResolution) -> list[tuple[tuple[str, str], ...]]:
+def _exchange_notes(resolution: CalculationSourceResolution) -> list[tuple[CalculationNoteSentence, str]]:
+    """Each exchange note as whether it is a gain or a loss, and its amount."""
     return [
-        diagnostic.fact.values
+        (diagnostic.fact.sentence, dict(diagnostic.fact.values)["amount"])
         for diagnostic in resolution.diagnostics
-        if diagnostic.fact is not None
-        and diagnostic.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE
+        if diagnostic.fact is not None and diagnostic.fact.sentence in (_GAIN, _LOSS)
     ]
 
 
@@ -479,7 +483,8 @@ def test_a_rated_foreign_invoice_collected_in_euro_above_its_value_is_paid_with_
     """USD 1.060,00 to be paid at the invoice's 0,50 is 530,00 EUR; a bank credit of 560,00 EUR settles it.
 
     The 30,00 EUR above is the exchange difference of the collection, not an
-    overpayment: the income stays the invoice's 500,00 base and the 75,00 retención.
+    overpayment: the invoice still counts for its 500,00 base and the 75,00 retención,
+    and the instalment adds the gain, which the annual return declares in another box.
     """
     movement = _movement("560.00", currency="EUR")
     transactions, invoices = _linked(
@@ -491,10 +496,11 @@ def test_a_rated_foreign_invoice_collected_in_euro_above_its_value_is_paid_with_
     read = (_m100 if modelo == "100" else _m130)(transactions, invoices, operation=operation)
 
     income, credit = (_M100_INCOME, _M100_CREDIT) if modelo == "100" else (_M130_INCOME, _M130_CREDIT)
-    assert read.binding_values[income] == Decimal("500.00")
+    gain = Decimal("0") if modelo == "100" else Decimal("30.00")
+    assert read.binding_values[income] == Decimal("500.00") + gain
     assert read.binding_values[credit] == Decimal("75.00")
     assert not any("overpaid_invoice" in diagnostic.message for diagnostic in read.diagnostics)
-    assert _exchange_notes(read) == [(("amount", "30.00"), ("invoice", "F-001"))]
+    assert _exchange_notes(read) == [(_GAIN, "30.00")]
 
 
 def test_a_rated_foreign_invoice_collected_short_in_euro_is_a_part_payment_unless_stated_paid(
@@ -518,7 +524,7 @@ def test_a_rated_foreign_invoice_collected_short_in_euro_is_a_part_payment_unles
     assert pending.binding_values[_M100_INCOME] == Decimal("471.70")
     assert _exchange_notes(pending) == []
     assert paid.binding_values[_M100_INCOME] == Decimal("500.00")
-    assert _exchange_notes(paid) == [(("amount", "-30.00"), ("invoice", "F-001"))]
+    assert _exchange_notes(paid) == [(_LOSS, "30.00")]
 
 
 def test_modelo_347_reads_a_cash_accounting_invoice_the_same_with_or_without_a_link() -> None:

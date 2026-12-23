@@ -26,7 +26,7 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -46,6 +46,8 @@ from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa
 from .contradicted_payments import ContradictedPayment, LeftOutRecords, contradicted_payments
 from .invoice_devengo import invoice_devengo_in_period
+from .movements_left_out import MovementGap, left_out_movement_diagnostic
+from .named_movement import NamedMovement
 from .source_mesh import CalculationSourceDiagnostic
 
 if TYPE_CHECKING:
@@ -76,9 +78,6 @@ class InvoiceIvaFindingReason(StrEnum):
     DEDUCTION_FAMILY_UNRESOLVED = "invoice_deduction_family_unresolved"
     #: An invoice whose declared category its counterparty contradicts.
     CATEGORY_CONTRADICTED = "invoice_category_contradicted"
-    #: An unlinked movement with its own IVA figures that the payment matcher
-    #: pairs with an in-period invoice.
-    MOVEMENT_DOUBLE_COUNT = "movement_invoice_double_count"
     #: A taxpayer under the régimen especial del criterio de caja (LIVA
     #: art. 163 terdecies) whose period holds invoices: accrual follows payment
     #: there, and invoices carry no payment-date schedule to place it.
@@ -138,7 +137,6 @@ class InvoiceIvaFinding(BaseModel):
     reason: InvoiceIvaFindingReason
     #: ``None`` only for a finding about the whole period, never one invoice.
     invoice_id: InvoiceId | None = None
-    transaction_id: str | None = Field(default=None, min_length=1, max_length=128)
     #: The rectification facts the invoice's side needs and the record does not
     #: hold, in declaration order, so the finding names the fields the person
     #: opens rather than the family. Empty on every other reason, and also
@@ -416,11 +414,13 @@ class PeriodInvoiceIvaSide:
     """The invoice side of one period, as calculation and ledger readiness both read it."""
 
     payments: InvoicePaymentPartition
-    #: The window's movements no source invoice names: they keep their own IVA facts.
+    #: The window's movements no source invoice names or matches: they keep their own IVA facts.
     unpaid_window: TransactionCatalogue
     source: InvoiceIvaSource
     #: Payments whose movements and invoices state different figures: neither is a source, and both are named.
     contradicted: tuple[ContradictedPayment, ...]
+    #: Unlinked movements whose operation an invoice of the period already declares: the invoice counts alone.
+    double_counted: tuple[DoubleCountedMovement, ...] = ()
 
 
 def period_invoice_iva_side(
@@ -450,36 +450,38 @@ def period_invoice_iva_side(
         ),
         operation=operation,
     )
-    unpaid_window = TransactionCatalogue.from_transactions(
-        (
-            transaction
-            for transaction in window.values()
-            if transaction.transaction_id not in payments.paid_transaction_ids
-        ),
-        authority=operation,
-    )
     contradicted = contradicted_payments(
         payments.source_invoices, payments.linked_movements, repository=repository, operation=operation
     )
     left_out = LeftOutRecords.of(contradicted).invoice_ids
+    declaring = (
+        payments
+        if not left_out
+        else replace(
+            payments,
+            source_invoices=tuple(
+                invoice for invoice in payments.source_invoices if invoice.invoice_id not in left_out
+            ),
+        )
+    )
+    unlinked = tuple(
+        transaction
+        for transaction in window.values()
+        if transaction.transaction_id not in payments.paid_transaction_ids
+    )
+    double_counted = _double_counted_movements(
+        declaring, bucket_id=bucket_id, period=period, unlinked_movements=unlinked, operation=operation
+    )
+    declared_by_invoice = {counted.transaction_id for counted in double_counted}
     return PeriodInvoiceIvaSide(
         payments=payments,
-        unpaid_window=unpaid_window,
-        source=invoice_iva_source(
-            payments
-            if not left_out
-            else replace(
-                payments,
-                source_invoices=tuple(
-                    invoice for invoice in payments.source_invoices if invoice.invoice_id not in left_out
-                ),
-            ),
-            bucket_id=bucket_id,
-            period=period,
-            unlinked_movements=tuple(unpaid_window.values()),
-            operation=operation,
+        unpaid_window=TransactionCatalogue.from_transactions(
+            (transaction for transaction in unlinked if transaction.transaction_id not in declared_by_invoice),
+            authority=operation,
         ),
+        source=invoice_iva_source(declaring, bucket_id=bucket_id, period=period, operation=operation),
         contradicted=contradicted,
+        double_counted=double_counted,
     )
 
 
@@ -577,15 +579,41 @@ def _screen_findings(screen: ScreenedInvoiceIva, *, authority: GovernedFactSourc
     return findings
 
 
-def _double_count_findings(
+@dataclass(frozen=True, slots=True)
+class DoubleCountedMovement:
+    """A movement left out because an unlinked invoice of the period already declares its operation."""
+
+    transaction_id: str
+    movement: NamedMovement
+    invoice_id: str
+
+
+def double_counted_movement_diagnostics(
+    movements: Iterable[DoubleCountedMovement], *, resolver_id: str
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each movement left out because the invoice it matches declares the operation."""
+    return tuple(
+        left_out_movement_diagnostic(
+            counted.transaction_id,
+            counted.movement,
+            MovementGap.MATCHES_UNLINKED_INVOICE,
+            reason="ledger_movement_incomplete",
+            source_kind="ledger_iva_aggregation",
+            resolver_id=resolver_id,
+        )
+        for counted in movements
+    )
+
+
+def _double_counted_movements(
     partition: InvoicePaymentPartition,
     *,
     bucket_id: str,
     period: Period,
-    unlinked_movements: Sequence[Transaction],
+    unlinked_movements: Iterable[Transaction],
     operation: PinnedAuthorityOperation,
-) -> list[InvoiceIvaFinding]:
-    """Return a finding per unlinked self-figured movement the matcher pairs with an in-period invoice."""
+) -> tuple[DoubleCountedMovement, ...]:
+    """Return each unlinked self-figured movement the matcher pairs with an in-period invoice."""
     from .modelo_bindings_invoice_iva import invoice_iva_in_period
 
     in_period = tuple(
@@ -596,17 +624,16 @@ def _double_count_findings(
     self_figured = tuple(
         movement
         for movement in unlinked_movements
-        if movement.transaction_id not in partition.paid_transaction_ids
-        and (movement.taxable_base is not None or movement.iva_amount is not None)
+        if (movement.taxable_base is not None or movement.iva_amount is not None)
     )
-    return [
-        InvoiceIvaFinding(
-            reason=InvoiceIvaFindingReason.MOVEMENT_DOUBLE_COUNT,
-            invoice_id=suggestion.pair.invoice.invoice_id,
+    return tuple(
+        DoubleCountedMovement(
             transaction_id=suggestion.pair.transaction.transaction_id,
+            movement=NamedMovement.of(suggestion.pair.transaction),
+            invoice_id=suggestion.pair.invoice.invoice_id,
         )
         for suggestion in suggest_payments(self_figured, in_period, authority=operation)
-    ]
+    )
 
 
 def invoice_iva_source(
@@ -614,7 +641,6 @@ def invoice_iva_source(
     *,
     bucket_id: str,
     period: Period,
-    unlinked_movements: Sequence[Transaction],
     operation: PinnedAuthorityOperation,
 ) -> InvoiceIvaSource:
     """Project the period's source invoices and report what blocks filing grade."""
@@ -627,17 +653,11 @@ def invoice_iva_source(
         linked_movements=partition.linked_movements,
         operation=operation,
     )
-    findings = _screen_findings(screen, authority=operation)
-    findings.extend(
-        _double_count_findings(
-            partition,
-            bucket_id=bucket_id,
-            period=period,
-            unlinked_movements=unlinked_movements,
-            operation=operation,
-        )
+    return InvoiceIvaSource(
+        observations=screen.observations,
+        findings=tuple(_screen_findings(screen, authority=operation)),
+        screen=screen,
     )
-    return InvoiceIvaSource(observations=screen.observations, findings=tuple(findings), screen=screen)
 
 
 def cash_accounting_enrolled(record: UserProfileRecord | None, *, as_of: date) -> bool:
@@ -680,13 +700,7 @@ def invoice_iva_finding_diagnostics(
             reason="iva_selected_scope_evidence_failure",
             source_kind="ledger_iva_aggregation",
             resolver_id=resolver_id,
-            source_ref=(
-                f"transaction:{finding.transaction_id}"
-                if finding.transaction_id is not None
-                else f"invoice:{finding.invoice_id}"
-                if finding.invoice_id is not None
-                else None
-            ),
+            source_ref=(f"invoice:{finding.invoice_id}" if finding.invoice_id is not None else None),
             message=f"selected-scope IVA evidence failure: {finding.reason.value}",
         )
         for finding in findings
@@ -694,6 +708,7 @@ def invoice_iva_finding_diagnostics(
 
 
 __all__ = [
+    "DoubleCountedMovement",
     "InvoiceIvaFinding",
     "InvoiceIvaFindingReason",
     "InvoiceIvaSource",
@@ -702,6 +717,7 @@ __all__ = [
     "TransactionCatalogueByIdReader",
     "cash_accounting_enrolled",
     "documented_invoice_ids",
+    "double_counted_movement_diagnostics",
     "invoice_iva_finding_diagnostics",
     "invoice_iva_source",
     "invoices_missing_source_document",

@@ -45,6 +45,8 @@ DEFAULT_MAX_WALLET_AGE_DAYS: Final[int] = 31
 _FILED_HISTORY_OBSERVATION: Final = "filed_history_observation"
 LOCAL_CALCULATION_SOURCE_KIND: Final = "local_calculation"
 """The source kind of a prior Modelo 303 the taxpayer calculated here and has not filed."""
+DECLARED_OPENING_BALANCE_LOCATOR_PREFIX: Final = "iva-compensation-history:303:"
+"""Begins the locator of a carry read from the opening balance the person declared for the earlier period."""
 _REGISTRY_DERIVED_AUTHORITY_SOURCE_KINDS: Final[frozenset[str]] = frozenset(
     {_FILED_HISTORY_OBSERVATION, "local_recurrence", LOCAL_CALCULATION_SOURCE_KIND}
 )
@@ -101,6 +103,7 @@ class IvaCompensationDecisionReason(StrEnum):
     FILED_HISTORY_REQUIRES_OVERRIDE = "filed_history_requires_override"
     LOCAL_RECURRENCE_ZERO = "local_recurrence_zero"
     LOCAL_RECURRENCE_REQUIRES_OVERRIDE = "local_recurrence_requires_override"
+    DECLARED_OPENING_BALANCE = "declared_opening_balance"
     STALE_WALLET_NO_LOCAL_RECURRENCE = "stale_wallet_no_local_recurrence"
     STALE_WALLET_LOCAL_RECURRENCE_REQUIRES_OVERRIDE = "stale_wallet_local_recurrence_requires_override"
     WALLET_LOCAL_RECURRENCE_DIVERGENCE = "wallet_local_recurrence_divergence"
@@ -785,6 +788,9 @@ def _missing_wallet_decision(
             reason_identity=IvaCompensationDecisionReason.LOCAL_RECURRENCE_ZERO,
             wallet_captured_at=None,
         )
+    # The person's declared opening balance is already their explicit statement
+    # of the figure, so it carries as declared and is not asked for again.
+    declared = is_declared_opening_balance_source(local_recurrence_source)
     return _decision(
         ctx,
         selected_authority="local_recurrence",
@@ -793,9 +799,13 @@ def _missing_wallet_decision(
         local_recurrence_amount=ctx.local_recurrence_amount,
         override_amount=None,
         divergence="wallet_missing",
-        blocked=True,
+        blocked=not declared,
         stale_wallet=False,
-        reason_identity=IvaCompensationDecisionReason.LOCAL_RECURRENCE_REQUIRES_OVERRIDE,
+        reason_identity=(
+            IvaCompensationDecisionReason.DECLARED_OPENING_BALANCE
+            if declared
+            else IvaCompensationDecisionReason.LOCAL_RECURRENCE_REQUIRES_OVERRIDE
+        ),
         wallet_captured_at=None,
     )
 
@@ -952,6 +962,15 @@ def _is_filed_history_source(source: IvaCompensationAuthoritySource | None) -> b
     return source is not None and source.source_kind == _FILED_HISTORY_OBSERVATION
 
 
+def is_declared_opening_balance_source(source: IvaCompensationAuthoritySource | None) -> bool:
+    """Whether ``source`` carries the opening balance the person declared for the earlier period."""
+    return (
+        source is not None
+        and source.source_kind == "local_recurrence"
+        and source.source_locator.startswith(DECLARED_OPENING_BALANCE_LOCATOR_PREFIX)
+    )
+
+
 def _is_local_calculation_source(source: IvaCompensationAuthoritySource | None) -> bool:
     return source is not None and source.source_kind == LOCAL_CALCULATION_SOURCE_KIND
 
@@ -1045,6 +1064,7 @@ def _madrid_business_date(instant: datetime) -> date:
 
 
 __all__ = [
+    "DECLARED_OPENING_BALANCE_LOCATOR_PREFIX",
     "DEFAULT_MAX_WALLET_AGE_DAYS",
     "LOCAL_CALCULATION_REFUSALS",
     "LOCAL_CALCULATION_SOURCE_KIND",
@@ -1056,6 +1076,7 @@ __all__ = [
     "IvaCompensationReconciliationDecision",
     "IvaCompensationWalletObservationProtocol",
     "LocalIvaCompensationRecurrenceProtocol",
+    "is_declared_opening_balance_source",
     "is_wallet_stale",
     "local_recurrence_authority_source",
     "reconcile_iva_compensation_wallet",

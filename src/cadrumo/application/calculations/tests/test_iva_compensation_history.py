@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 from pydantic import ValidationError
 
+from ....core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ....core.period import Period, PeriodError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -112,6 +113,50 @@ def test_iva_compensation_carry_forward_report_preserves_unallocated_application
 
     assert report.lots == ()
     assert report.unallocated_applied_amount == Decimal("25.00")
+
+
+def _declared(period_code: str, amount: str, *, year: int = _WALLET_YEAR) -> IvaCompensationPeriodState:
+    """An opening balance the person declared as pending at the end of one period."""
+    return state(filing_year=year, period=period_code, available=Decimal(amount)).model_copy(
+        update={"provenance": IvaCompensationStateProvenance.OPERATOR_SEED}
+    )
+
+
+def test_the_same_balance_declared_at_two_periods_counts_once(operation: PinnedAuthorityOperation) -> None:
+    """A declared balance is all the credit pending at that period's end, so stating it again adds nothing."""
+    report = build_iva_compensation_carry_forward_report(
+        (_declared("4T", "150.00", year=_WALLET_YEAR - 1), _declared("1T", "150.00")),
+        as_of_year=_WALLET_YEAR,
+        operation=operation,
+    )
+
+    (lot,) = report.lots
+    assert (lot.source_filing_year, lot.source_period.registry_token) == (_WALLET_YEAR - 1, "4T")
+    assert lot.remaining_amount == Decimal("150.00")
+
+
+def test_a_later_declared_balance_adds_only_what_the_earlier_one_did_not_hold(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    report = build_iva_compensation_carry_forward_report(
+        (_declared("4T", "150.00", year=_WALLET_YEAR - 1), _declared("1T", "210.00")),
+        as_of_year=_WALLET_YEAR,
+        operation=operation,
+    )
+
+    assert [lot.remaining_amount for lot in report.lots] == [Decimal("150.00"), Decimal("60.00")]
+
+
+def test_a_later_lower_declared_balance_leaves_only_that_much_pending(operation: PinnedAuthorityOperation) -> None:
+    """Less credit pending than before means the oldest of it was used in between."""
+    report = build_iva_compensation_carry_forward_report(
+        (_declared("4T", "150.00", year=_WALLET_YEAR - 1), _declared("1T", "90.00")),
+        as_of_year=_WALLET_YEAR,
+        operation=operation,
+    )
+
+    (lot,) = report.lots
+    assert (lot.applied_amount, lot.remaining_amount) == (Decimal("60.00"), Decimal("90.00"))
 
 
 def test_wallet_reports_filed_closing_carry_when_opening_lots_are_missing(operation: PinnedAuthorityOperation) -> None:

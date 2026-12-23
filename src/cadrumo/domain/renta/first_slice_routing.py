@@ -20,6 +20,14 @@ from ..calculations.registry.governed_fact_scope import GovernedFactSource, requ
 from ..calculations.registry.schema_base import DateAxis
 
 _REGULARIZATION_PREFIX = "regularization"
+_EXCHANGE_DIFFERENCE_PREFIX = "exchange_difference"
+
+
+class ExchangeDifferenceSide(StrEnum):
+    """Which way collecting an invoice in another currency moved its EUR value."""
+
+    GAIN = "gain"
+    LOSS = "loss"
 
 
 class RegularizationFlow(StrEnum):
@@ -187,8 +195,8 @@ def _record_routing_metadata(key: str, value: str, metadata: dict[str, str]) -> 
     prefix, separator, _ = key.partition(".")
     if separator == "." and prefix == "selector":
         return False
-    if separator == "." and prefix == _REGULARIZATION_PREFIX:
-        # Read by resolve_first_slice_regularization_routing; the category route ignores it.
+    if separator == "." and prefix in (_REGULARIZATION_PREFIX, _EXCHANGE_DIFFERENCE_PREFIX):
+        # Each is read by a resolver of its own; the category route ignores it.
         return True
     if key not in {"modelo", "revision", "applicability.source", "source_kind"}:
         raise RegistryValidationError(f"first-slice routing contains unknown declaration key {key!r}")
@@ -302,8 +310,50 @@ def resolve_first_slice_regularization_routing[CategoryT](
     return routes
 
 
+def resolve_first_slice_exchange_difference_routing[CategoryT](
+    *,
+    category_type: type[CategoryT],
+    casilla_factory: Callable[[object], CasillaId],
+    model_code: str,
+    fact_id: str,
+    effective_date: date,
+    authority: GovernedFactSource,
+    category_tokens: Callable[[GovernedFactSource, date], Collection[CategoryT]] | None = None,
+) -> dict[ExchangeDifferenceSide, CasillaId]:
+    """Resolve the box the selected edition gives an exchange gain and the one it gives a loss.
+
+    The dated routing declaration that places each expense category states both, as
+    ``exchange_difference.<side>``; an edition stating only one, or neither, is refused.
+    """
+    normalized_model_code = _validate_routing_request(model_code, effective_date, category_type)
+    selected_authority = require_governed_fact_authority(authority, subject="first-slice routing")
+    members_by_name = _routing_members_by_name(category_type, selected_authority, effective_date, category_tokens)
+    selected_revision = _selected_model_revision(selected_authority, normalized_model_code, effective_date)
+    resolved = _resolve_routing_fact(selected_authority, fact_id, effective_date)
+    metadata, _ = _materialize_routing_entries(resolved, members_by_name, casilla_factory)
+    _validate_routing_metadata(metadata, normalized_model_code, selected_revision)
+    routes: dict[ExchangeDifferenceSide, CasillaId] = {}
+    for entry in resolved.payload.entries:
+        prefix, _, side_name = str(entry.key).partition(".")
+        if prefix != _EXCHANGE_DIFFERENCE_PREFIX:
+            continue
+        try:
+            side = ExchangeDifferenceSide(side_name)
+            target = casilla_factory(entry.value)
+        except (TypeError, ValueError) as exc:
+            raise RegistryValidationError(f"registry routing of exchange difference {entry.key!r} is invalid") from exc
+        if side in routes:
+            raise RegistryValidationError(f"registry routing repeats exchange difference {entry.key!r}")
+        routes[side] = target
+    if set(routes) != set(ExchangeDifferenceSide):
+        raise RegistryValidationError("registry routing must place both exchange gains and exchange losses")
+    return routes
+
+
 __all__ = [
+    "ExchangeDifferenceSide",
     "RegularizationFlow",
+    "resolve_first_slice_exchange_difference_routing",
     "resolve_first_slice_expense_routing",
     "resolve_first_slice_regularization_routing",
 ]

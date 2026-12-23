@@ -37,7 +37,11 @@ from ....application.modelo.calculation_bucket_actions import (
 )
 from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
-from ....application.modelo.work_missing_input import ModeloWorkMissingInputError
+from ....application.modelo.work_missing_input import (
+    CALCULATION_REFUSING_ABSENCE_FAMILIES,
+    ModeloWorkMissingInputError,
+)
+from ....application.operator_actions.models import PreconditionVerdict
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.errors.error_codes import resolve_error_message
 from ....core.period import Period
@@ -169,6 +173,7 @@ def _calculate_m100(
     *,
     filing_year: int,
     casilla_inputs: Mapping[CasillaId, Decimal] | None = None,
+    binding_values: Mapping[BindingId, Decimal] | None = None,
 ) -> BucketAggregationCalculationResult:
     snapshot = published_authority_operation().snapshot("100", filing_year=filing_year, period=_PERIOD)
     work_repo = WorkUnitCatalogueRepository(objects=secure_objects)
@@ -190,6 +195,7 @@ def _calculate_m100(
             work_unit.work_unit_id,
             ports=build_calculation_action_ports(bucket_id=work_unit.bucket_id, operation=operation),
             casilla_inputs=casilla_inputs,
+            binding_values=binding_values,
             clock=_CLOCK,
         )
 
@@ -324,9 +330,11 @@ def test_m100_prior_return_without_the_older_remainders_refuses_naming_them(
     with pytest.raises(ModeloWorkMissingInputError) as refused:
         _calculate_m100(secure_objects, filing_year=_NEWEST_EDITION)
 
-    assert refused.value.translated_message == "application.modelo.errors.previous_filing_unobserved"
+    assert refused.value.translated_message == "application.modelo.errors.previous_filing_unobserved_several"
     context = refused.value.context or {}
     assert context["source_boxes"] == "1384, 1387, 1390"
+    # The three older openings those remainders feed are asked together.
+    assert context["boxes"] == "1380, 1382, 1385"
     assert (context["source_modelo"], context["source_filing_year"], context["source_period"]) == (
         "100",
         _NEWEST_EDITION - 1,
@@ -335,6 +343,52 @@ def test_m100_prior_return_without_the_older_remainders_refuses_naming_them(
     words = resolve_error_message(refused.value, locale="es")
     assert f"la declaración del Modelo 100 · Anual {_NEWEST_EDITION - 1} que tienes guardada" in words
     assert "no muestra las casillas 1384, 1387, 1390" in words
+
+
+def test_m100_prior_return_without_any_carry_box_asks_for_every_opening_balance_at_once(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    """One refusal names every balance the stored return leaves unknown, and answering them all lets it calculate."""
+    obs_repo = CalculationObservationRepository(objects=secure_objects)
+    seed_persona_profile("autonomo-fontanero", bucket_id=_BUCKET_ID, at=_CLOCK)
+    InventoryLedgerRepository(objects=secure_objects).save(
+        InventoryLedgerDocument(ledgers=(inventory_ledger("actividad"),))
+    )
+    _save_observation(
+        obs_repo,
+        modelo="100",
+        filing_year=_NEWEST_EDITION - 1,
+        period=_PERIOD,
+        casilla_values={_BASE_IMPONIBLE_GENERAL: Decimal("1000.00")},
+    )
+    _seed_zero_pagos_quarters(obs_repo, filing_year=_NEWEST_EDITION)
+
+    with pytest.raises(ModeloWorkMissingInputError) as refused:
+        _calculate_m100(secure_objects, filing_year=_NEWEST_EDITION)
+
+    verdict = refused.value.terminal_precondition_verdict
+    assert isinstance(verdict, PreconditionVerdict)
+    (evidence,) = verdict.evidence
+    asked = str(evidence.values["open_carries"]).split(",")
+    boxes = str(evidence.values["boxes"]).split(",")
+    revision = published_authority_operation().snapshot("100", filing_year=_NEWEST_EDITION, period=_PERIOD).revision
+    stated_by_the_filer = {
+        binding.id
+        for binding in revision.bindings
+        if binding.absence_attestation in CALCULATION_REFUSING_ABSENCE_FAMILIES
+        and not binding.absence_attestation.row_grain
+    }
+    assert set(asked) == stated_by_the_filer
+    words = resolve_error_message(refused.value, locale="es")
+    assert "%{" not in words
+    assert all(box in words for box in boxes), words
+    assert not any(binding_id in words for binding_id in asked), words
+
+    result = _calculate_m100(
+        secure_objects, filing_year=_NEWEST_EDITION, binding_values=dict.fromkeys(asked, Decimal("0"))
+    )
+
+    assert Decimal(result.revision.casilla_values[_OPENING_PENDING]) == Decimal("0")
 
 
 def test_m100_base_liquidable_carry_is_grounded_in_art_50_not_art_48() -> None:

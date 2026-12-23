@@ -200,6 +200,8 @@ class CalculationNoteSentence(StrEnum):
     CLAIM_GAP_FREE_METHOD = "claim_gap_free_method"
     INSTALMENT_FREE_GAP = "instalment_free_gap"
     ACCRUAL_UNAVAILABLE = "accrual_unavailable"
+    ACCRUAL_CLASS_OUTSIDE_TABLE = "accrual_class_outside_table"
+    """An element keeps a class of the other modality's amortization table, so no charge can be worked out."""
     AMORTIZATION_BOX_UNBOUND = "amortization_box_unbound"
     ACTIVITY_UNDECLARED = "activity_undeclared"
     AGRARIAN_EXCLUDED = "agrarian_excluded"
@@ -219,12 +221,22 @@ class CalculationNoteSentence(StrEnum):
     """One movement left out because it is incomplete, by its date, description and amount and what it lacks."""
     LEDGER_INVOICE_LEFT_OUT = "ledger_invoice_left_out"
     """One invoice left out beside the movement that contradicts it, by its number, counterparty, date and total."""
+    INVOICE_NOT_SUBJECT_CUSTOMER_ABROAD = "invoice_not_subject_customer_abroad"
+    """A sale recorded as not subject within Spain although its customer is abroad, by number, customer and total."""
+    INVOICE_REVERSE_CHARGE_RATE_MISSING = "invoice_reverse_charge_rate_missing"
+    """A reverse-charge purchase that states no IVA rate, by its number, supplier, date and total."""
     RECEIVED_INVOICE_LEFT_OUT = "received_invoice_left_out"
     """A received invoice left out because no counted movement names it, by its number, counterparty, date and total."""
     RECEIVED_INVOICE_PART_LEFT_OUT = "received_invoice_part_left_out"
     """A received invoice counted only for what its movements state, named the same way."""
     COLLECTION_EXCHANGE_DIFFERENCE = "collection_exchange_difference"
-    """Collecting a foreign-currency invoice at another rate than its devengo gained or lost EUR."""
+    """Collecting a foreign-currency invoice gained or lost EUR on its devengo value, and no box takes it."""
+    COLLECTION_EXCHANGE_GAIN = "collection_exchange_gain"
+    """Collecting a foreign-currency invoice brought more EUR than its devengo value, counted as income."""
+    COLLECTION_EXCHANGE_LOSS = "collection_exchange_loss"
+    """Collecting a foreign-currency invoice brought less EUR than its devengo value, counted as an expense."""
+    ISSUED_INVOICE_BEFORE_ACTIVITY_START = "issued_invoice_before_activity_start"
+    """An unpaid issued invoice left out because it accrued before the activity started."""
     RECEIVED_INVOICES_UNCLASSIFIED = "received_invoices_unclassified"
     EXPENSE_ITEMS_UNPLACED = "expense_items_unplaced"
     """Ledger movements that RIRPF art. 7 places in no ejercicio hold the box they would reach."""
@@ -329,6 +341,8 @@ class CalculationNoteSentence(StrEnum):
     """A received invoice states a retención and lacks the supplier's NIF or a euro value."""
     WITHHOLDING_INVOICE_PARTLY_PAID = "withholding_invoice_partly_paid"
     """A received invoice's linked payments cover part of it, so part of its retención is declared."""
+    WITHHOLDING_INVOICE_SUBCLAVE_UNSTATED = "withholding_invoice_subclave_unstated"
+    """A received invoice's retención rate belongs to several Modelo 190 subclaves, so its row states none."""
     WITHHOLDING_PERIOD_ATTESTED_EMPTY = "withholding_period_attested_empty"
     """The profile states the period paid nothing subject to retención: its figures are zero and no return is due."""
     WITHHOLDING_PERIOD_UNSTATED_EMPTY = "withholding_period_unstated_empty"
@@ -588,12 +602,14 @@ class CalculationSourceIssue(BaseModel):
     source produced no value, named by ``casilla_id``, which must never read as
     a zero. ``unhandled_binding_source`` is a declared source with no
     executable route. ``source_domain_not_ready`` is a source store that could
-    not be read yet. ``invoice_reverse_charge_cuota_not_derivable`` is a
-    reverse-charge invoice whose IVA owed could not be derived.
+    not be read yet.
     ``m349_operation_unclassified`` is an invoice with a party in another member
     state and no cuota whose Modelo 349 operation no record states, so the
     recapitulativa leaves it out.
     These block filing until a recalculation clears them.
+    ``invoice_reverse_charge_cuota_not_derivable`` is a reverse-charge purchase
+    left out because no record states its rate; it is named and withholds
+    nothing.
     ``terminal_origin_mismatch`` is a value that reached the declaration by an
     undeclared route; it persists so a reopened declaration still shows it, but
     withholds nothing, because the route it reports may lack a terminal origin by

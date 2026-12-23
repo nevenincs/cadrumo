@@ -432,10 +432,10 @@ def test_a_capital_subsidy_with_no_schedule_is_left_out_and_named_under_either_c
     assert not {"unresolved_binding", "source_domain_not_ready"} & set(reasons(resolution))
 
 
-def test_a_part_paid_received_invoice_under_accrual_is_counted_in_the_quarter_and_named_in_the_year(
+def test_a_part_paid_received_invoice_under_accrual_is_counted_and_named_in_both_returns(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """The quarter counts what the payment states; the annual return takes only a payment that settles its invoice."""
+    """Both returns count the base the payment states and name the part of the invoice still unpaid."""
     amount, base = Decimal("48.40"), Decimal("40.00")
     unlinked = expense_row(date(LATER, 4, 2), evidence_id=None, amount=amount, base=base)
     invoice = received(date(LATER, 4, 1), linked=(unlinked.transaction_id,))
@@ -447,9 +447,11 @@ def test_a_part_paid_received_invoice_under_accrual_is_counted_in_the_quarter_an
         ActivityAssetHistory(), rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation
     )
     assert "unresolved_binding" not in set(reasons(resolution))
-    assert sum(resolution.binding_values.values(), Decimal("0")) == 0
-    assert left_out_movements(resolution) == [(row.transaction_id, "amount_mismatch")]
-    assert left_out_invoices(resolution) == [(invoice.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT)]
+    assert sum(resolution.binding_values.values(), Decimal("0")) == base
+    assert left_out_movements(resolution) == []
+    assert left_out_invoices(resolution) == [
+        (invoice.invoice_id, CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT)
+    ]
 
     quarter = resolve_m130(
         ActivityAssetHistory(), "2T", rows=(row,), profile=profile, year=LATER, invoices=invoices, operation=operation

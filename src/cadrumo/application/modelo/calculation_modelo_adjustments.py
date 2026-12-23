@@ -78,9 +78,10 @@ from .refusal_door_verdicts import operator_choice_verdict
 from .work_form_wording import modelo_number
 
 if TYPE_CHECKING:
-    from .reconciliation_sources import ReconciliationSourceNeed
+    from .reconciliation_sources import ReconciliationAbsentBoxes, ReconciliationSourceNeed
 
 type ReconciliationSourceNeedsReader = Callable[[tuple[RelationId, ...]], tuple[ReconciliationSourceNeed, ...]]
+type ReconciliationAbsentBoxesReader = Callable[[tuple[RelationId, ...]], tuple[ReconciliationAbsentBoxes, ...]]
 """Read where each source declaration of the given unproven reconciliation relations stands."""
 
 
@@ -555,12 +556,14 @@ def _incomplete_reconciliation_error(
     missing_targets: Sequence[CasillaId],
     missing_annuals: Sequence[CasillaId],
     source_needs: tuple[ReconciliationSourceNeed, ...] = (),
+    absent_boxes: tuple[ReconciliationAbsentBoxes, ...] = (),
 ) -> ModeloCrossPeriodCleanStateError:
     """Name the 303 periods, bindings and boxes whose missing evidence blocks the M390 reconciliation.
 
     ``source_needs`` says why each source declaration's filed values are not
     there yet; when it names any, the refusal lists them in the words of the
-    refusal's language and serves the first one's step.
+    refusal's language and serves the first one's step. Once every source is
+    filed, ``absent_boxes`` names the boxes their stored figures still lack.
     """
     missing_periods = _required_relation_periods(snapshot, frozenset(missing_relations))
     language = OutputLanguage(output_language())
@@ -574,15 +577,29 @@ def _incomplete_reconciliation_error(
             ),
         }
         if source_needs
+        else {
+            "modelo_words": modelo_number(str(work_unit.modelo), language),
+            "year": str(work_unit.filing_year),
+            "sources": "; ".join(absent.words(language) for absent in absent_boxes),
+            "missing_303_period_casillas": tuple(
+                f"{absent.period.registry_token}:{casilla_id}"
+                for absent in absent_boxes
+                for casilla_id in absent.casilla_ids
+            ),
+        }
+        if absent_boxes
         else {}
     )
+    sources = source_needs or absent_boxes
     return ModeloCrossPeriodCleanStateError(
         translated_message=(
             "application.modelo.errors.cross_period_sources_not_filed"
             if source_needs
+            else "application.modelo.errors.cross_period_source_boxes_missing"
+            if absent_boxes
             else "application.modelo.errors.cross_period_clean_state_incomplete"
         ),
-        next_step=source_needs[0].next_step() if source_needs else None,
+        next_step=sources[0].next_step() if sources else None,
         context={
             "modelo": str(work_unit.modelo),
             "filing_year": str(work_unit.filing_year),
@@ -626,11 +643,13 @@ def raise_if_m390_303_reconciliation_would_save_silent_zero(
     supplied_casilla_ids: frozenset[CasillaId],
     answered_binding_ids: frozenset[BindingId],
     source_needs: ReconciliationSourceNeedsReader | None = None,
+    absent_boxes: ReconciliationAbsentBoxesReader | None = None,
 ) -> None:
     """Refuse an M390 draft that would save zero 303 reconciliation slots from missing fold-in evidence.
 
     ``source_needs`` reads where each source declaration of the unproven
     relations stands, so the refusal names them as the to-do list does.
+    ``absent_boxes`` reads the boxes those declarations lack once all are filed.
 
     A calculated zero proves a slot has nothing to reconcile only when every
     value it was folded from was supplied: an operator entry, a resolved
@@ -680,6 +699,8 @@ def raise_if_m390_303_reconciliation_would_save_silent_zero(
     if not missing_bindings:
         return
 
+    unproven = tuple(missing_relations)
+    needs = () if source_needs is None else source_needs(unproven)
     raise _incomplete_reconciliation_error(
         work_unit,
         snapshot,
@@ -687,7 +708,8 @@ def raise_if_m390_303_reconciliation_would_save_silent_zero(
         missing_bindings=missing_bindings,
         missing_targets=missing_targets,
         missing_annuals=missing_annuals,
-        source_needs=() if source_needs is None else source_needs(tuple(missing_relations)),
+        source_needs=needs,
+        absent_boxes=() if needs or absent_boxes is None else absent_boxes(unproven),
     )
 
 

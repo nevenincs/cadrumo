@@ -6,7 +6,7 @@ family = "mapping"
 variant_id = "modelo-100-first-slice-expense-routing-mapping:2022"
 date_axis = "filing_period"
 valid_to = 2022-12-31
-source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2022-dictionary", "boe-lirpf-statutory-facts"]
+source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2022-dictionary", "boe-lirpf-statutory-facts", "aeat-renta-2022-manual-parte1"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
@@ -16,10 +16,17 @@ required_text = ["Modelo 100"]
 # The 2022 dictionary numbers every routed target exactly as the 2025 edition does.
 [[fact.variants.source_citations]]
 source_ref = "aeat-dr-100-2022-dictionary"
-required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles"]
+required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles", "[0178][Otros ingresos]"]
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
+
+# A collection in another currency makes further income or a further expense of the activity
+# (LIRPF art. 14.2.e). No rubric names it, so the manual's residual ones take it: "otros
+# ingresos de gestion" and "otros gastos fiscalmente deducibles".
+[[fact.variants.source_citations]]
+source_ref = "aeat-renta-2022-manual-parte1"
+required_text = ["Otros ingresos de gestión", "no figuren expresamente recogidos en las anteriores rúbricas"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -65,6 +72,8 @@ entries = [
   { key = "selector.TRIBUTOS_FISCALMENTE_DEDUCIBLES", value = "0206" },
   { key = "selector.CUOTAS_COLEGIALES", value = "0217" },
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
+  { key = "exchange_difference.gain", value = "0178" },
+  { key = "exchange_difference.loss", value = "0217" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -94,7 +103,7 @@ required_text = ["reducción"]
 # rubric for the activity's further yield is "otros ingresos", box 0178 in its dictionary.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2023-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
+required_text = ["Otros ingresos de gestión", "no figuren expresamente recogidos en las anteriores rúbricas", "regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -143,6 +152,8 @@ entries = [
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
+  { key = "exchange_difference.gain", value = "0178" },
+  { key = "exchange_difference.loss", value = "0217" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -172,7 +183,7 @@ required_text = ["reducción"]
 # rubric for the activity's further yield is "otros ingresos", box 0178 in its dictionary.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2024-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
+required_text = ["Otros ingresos de gestión", "no figuren expresamente recogidos en las anteriores rúbricas", "regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -221,6 +232,8 @@ entries = [
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
+  { key = "exchange_difference.gain", value = "0178" },
+  { key = "exchange_difference.loss", value = "0217" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -243,7 +256,7 @@ required_text = ["reducción"]
 # deductible expense of the year it is paid or refunded, not of the year it regularises.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2025-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "se consignara en la casilla [0196]", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio en la casilla [0178]"]
+required_text = ["Otros ingresos de gestión", "no figuren expresamente recogidos en las anteriores rúbricas", "regularizacion de las cuotas del reta", "se consignara en la casilla [0196]", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio en la casilla [0178]"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -292,6 +305,8 @@ entries = [
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0196" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0197" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
+  { key = "exchange_difference.gain", value = "0178" },
+  { key = "exchange_difference.loss", value = "0217" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]

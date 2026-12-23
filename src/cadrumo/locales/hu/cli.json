@@ -306,8 +306,9 @@
 "cli.app.ledger.invoice.stream_source_sha256_help": "A munkafüzet bájtjainak az előnézetben megjelenő SHA-256 értéke.",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "A --figures-stdin kapcsoló vagy a számadatok kapcsolói használhatók. Javításonként egy forrást válasszon.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "A javítás számainak beolvasása decimális karakterláncként egy JSON-objektumból az átirányított szabványos bemenetről.",
-"cli.app.ledger.invoice.update_figures_stdin_refused": "Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`, `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate` mezők legalább egyike tartalmazzon decimális karakterláncot.",
+"cli.app.ledger.invoice.update_figures_stdin_refused": "Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`, `iva_rate`, `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate` mezők legalább egyike tartalmazzon decimális karakterláncot.",
 "cli.app.ledger.invoice.update_help": "Üzleti számla adatainak frissítése.",
+"cli.app.ledger.invoice.update_iva_rate_help": "Javított áfakulcs, százalékban. Fordított adózású számlánál az önadózás kulcsa. Ha az áfa összege nincs megadva, a rendszer ezzel a kulccsal számolja újra.",
 "cli.app.ledger.invoice.update_taxable_base_help": "Javított adóalap. Ha az áfa összege nincs megadva, a rendszer a tétel kulcsával számolja újra. A számla azonosítójának változásakor a kapcsolatok megmaradnak. A lezárt bevallásban figyelembe vett számlához helyesbítő számla szükséges.",
 "cli.app.ledger.invoice.view_help": "Egy egyeztetési katalógusbeli számla megjelenítése azonosító vagy egyértelmű előtag alapján.",
 "cli.app.ledger.invoice.wizard_help": "Irányított, nem interaktív kézi bevitel, ha a kinyerés nem elérhető.",
@@ -2549,5 +2550,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "45b71c72fa5f72789e69035a31a547e2348aff0598e7fe7513cb5b280e9a0284"
+"source_sha256": "b873264877012bc1f1ec8d5a14de99d5a30af49fb01dbd92bed7c37a11492a48"
 }

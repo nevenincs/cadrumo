@@ -21,9 +21,16 @@ import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.bindings import CasillaObservation
-from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.facts.payloads import MappingFactEntry, MappingFactPayload
-from ...calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact, ResolvedMappingFact
+from ...calculations.registry.facts.resolution import (
+    GovernedFactQuery,
+    ResolvedGovernedFact,
+    ResolvedMappingFact,
+    ResolvedScalarFact,
+    ScalarFactQuery,
+)
+from ...calculations.registry.schema_base import DateAxis
+from ...calculations.registry.schema_references import TemporalProjectionDirection
 from ...calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ...calculations.registry.tests.legal_inventory import legal_reference_ids
 from ...calculations.registry.tests.published_authority import PublishedGovernedFactSource
@@ -729,15 +736,27 @@ def test_calculations_resolve_fact_specific_temporal_axes_and_provenance() -> No
     assert rebeca.source_refs == _REBECA_SOURCE_REFS
 
 
-def test_art7p_resolution_fails_closed_outside_fact_temporal_coverage() -> None:
-    with pytest.raises(RegistryValidationError):
-        calculate_art_7p_exemption(
-            annual_salary=Decimal("73000"),
-            qualifying_days=365,
-            facts=MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_flag="foreign"),
-            authority=_AUTHORITY,
-            filing_period=date(1900, 1, 1),
-        )
+def test_art7p_resolution_projects_a_period_before_every_edition_from_the_earliest(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """A filing period before every edition reads the floor edition's cap, marked as projected backward."""
+    art7p = calculate_art_7p_exemption(
+        annual_salary=Decimal("73000"),
+        qualifying_days=365,
+        facts=MaritimeWorkerFacts(worker_class="trabajador_del_mar", vessel_flag="foreign"),
+        authority=_AUTHORITY,
+        filing_period=date.min,
+    )
+    cap = _AUTHORITY.resolve_governed_fact(
+        ScalarFactQuery(fact_id="lirpf-art-7p-exemption-cap", date_axis=DateAxis.FILING_PERIOD, effective_date=date.min)
+    )
+
+    assert isinstance(cap, ResolvedScalarFact)
+    assert cap.projection_direction is TemporalProjectionDirection.BACKWARD
+    assert cap.projected_from_date == authority_operation.supported_filing_years().date_envelope().floor
+    # Ley 35/2006 art. 7.p): "con el límite máximo de 60.100 euros anuales".
+    assert cap.payload.value == art7p.value == Decimal("60100")
+    assert art7p.source_refs == _ART_7P_SOURCE_REFS
 
 
 def test_runtime_legal_and_source_refs_resolve_to_bundled_catalogues(

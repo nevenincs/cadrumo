@@ -998,7 +998,10 @@ application:
         line_rate_coverage_gap: Cadrumo has no rates on record for %{slot} on %{on_date},
           so it cannot apply it.
         line_rate_not_in_force: The IVA rate %{slot} was not in force on %{on_date}.
-        line_rate_undeclared: The IVA rate %{slot} is not one the registry declares.
+        line_rate_undeclared: '%{slot} is not a Spanish IVA rate the registry declares.
+          If the invoice charges a foreign VAT, that is not Spanish IVA: enter the
+          line as not subject (NOT_SUBJECT), with IVA 0 and the foreign tax inside
+          the price, under a category that is not subject.'
         line_subtotal_mismatch: The stated subtotal, %{stated}, differs by more than
           a cent from quantity times unit price, %{expected}.
         nonnumeric_grand_total_identity: When every line is exempt or not subject,
@@ -1009,9 +1012,9 @@ application:
           recargo de equivalencia must be zero.
         printed_total_differs: The printed total, %{printed}, differs from the calculated
           total, %{computed}.
-        rate_date_projected: 'The IVA rates for %{on_date} are read from the nearest
-          declarations, from %{nearest}: this date is older than the filing years
-          Cadrumo covers, so they are a projection, not grounded for filing.'
+        rate_date_projected: 'The registry publishes no IVA rate for %{on_date}. The
+          rates shown are the nearest published ones, from %{nearest}: they are a
+          projection, not grounded for filing.'
         rate_date_unresolved: The registry declares no IVA rates for %{on_date}, so
           no IVA can be worked out.
         recargo_above_iva_total: The recargo de equivalencia, %{stated}, cannot exceed
@@ -1105,6 +1108,8 @@ application:
           fact.
         rectification_regularisation_period_without_election: State the route you
           chose before the period you regularise in.
+        rectification_value_undeclared: 'The registry declares no such value for {field}.
+          Use one of: {accepted}.'
         rectified_invoice_not_allowed: Only a factura rectificativa names an invoice
           it rectifies.
         rectified_invoice_required: A factura rectificativa must name the invoice
@@ -1138,6 +1143,45 @@ application:
           the link update.
         transaction_not_found: Transaction %{transaction_id} was not found in the
           transaction catalogue.
+    stated_vocabulary:
+      invoice_class:
+        ordinaria: Complete invoice
+        rectificativa: Corrective invoice
+        simplificada: Simplified invoice
+      issuer_increase_election:
+        autoliquidacion_rectificativa: File a corrective return for the original period,
+          with surcharge and late-payment interest (LIVA art. 89.Cinco)
+        incluir_en_el_periodo: Declare the increase in the return of the period of
+          the correction; only for an art. 80 cause or an error founded in law (LIVA
+          art. 89.Cinco)
+      issuer_minoracion_election:
+        procedimiento_120_3_lgt: Ask the tax agency to rectify the original return
+          (LGT art. 120.3); no return here declares the reduction
+        regularizacion_en_autoliquidacion: Declare the reduction in the return of
+          the period of the correction or a later one within a year, and refund the
+          customer the excess (LIVA art. 89.Cinco)
+      rectification_cause:
+        art_80_cuatro: The charged IVA is wholly or partly uncollectible (LIVA art.
+          80.Cuatro)
+        art_80_dos: The operation was wholly or partly set aside, or its price changed
+          (LIVA art. 80.Dos)
+        art_80_seis: The price was provisional when the tax accrued and is now known
+          (LIVA art. 80.Seis)
+        art_80_tres: The customer was declared insolvent after the operation accrued
+          (LIVA art. 80.Tres)
+        art_80_uno_1: Returned reusable packaging and containers (LIVA art. 80.Uno.1)
+        art_80_uno_2: Discounts and rebates granted after the operation (LIVA art.
+          80.Uno.2)
+        error_fundado_de_derecho: The charged IVA was set wrongly through an error
+          founded in law (LIVA art. 89)
+        otra_modificacion: Any other change to the base and the IVA
+      rectification_direction:
+        aumento: The correction raises the base and the IVA
+        minoracion: The correction lowers the base and the IVA
+      rectification_method:
+        diferencia: The invoice states only the amount of the correction
+        sustitucion: The invoice states the full figures after the correction, and
+          also the amount corrected
     wizard:
       errors:
         build_failed: 'invoice wizard refused: %{detail}'
@@ -1150,6 +1194,8 @@ application:
         local recurrence for the previous Modelo 303 compensación.
       caller_zero_matches_local_authority: The caller-supplied zero matches the persisted
         local zero authority.
+      declared_opening_balance: The opening IVA balance you declared for the earlier
+        period is carried forward.
       filed_history_requires_override: There is no AEAT wallet evidence; the recurrence
         from your recorded filings needs an express override from you before the automatic
         result is produced.
@@ -2088,10 +2134,10 @@ application:
           not, correct the invoice's cause, direction or recorded election, then calculate
           again.
       invoice_reverse_charge_cuota_not_derivable:
-        what: A received invoice with reverse charge has no VAT rate, so the VAT you
-          owe on it was not worked out.
-        what_to_do: Record the VAT rate on that invoice in your records, then calculate
-          again.
+        what: A received invoice with reverse charge states no IVA rate, and neither
+          does its payment, so the IVA you owe on it is left out of this declaration.
+        what_to_do: State the IVA rate on that invoice's payment, or on the invoice
+          itself, and calculate again.
       iva_compensation_annual_source_evidence_failure:
         what: The yearly VAT to carry forward or offset rests on records that are
           missing proof.
@@ -2382,6 +2428,10 @@ application:
           the period to that profile question: no return is filed then. If you paid
           something, record the received invoice and its payment. Then calculate again.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: its class, "{table_class}", is not
+        in the depreciation table of your direct estimation method, so its charge
+        cannot be worked out and is not included. Correct the asset and choose one
+        of these classes: {table_classes}.'
       accrual_unavailable: '{element}: its depreciation charge could not be worked
         out, so it is not included.'
       activity_undeclared: '{element}: its purchase has no type of activity and another
@@ -2438,6 +2488,12 @@ application:
         is an exchange difference of your activity (a gain when positive, a loss when
         negative), not an overpayment, and it is not added to any box: include it
         yourself where it belongs.'
+      collection_exchange_gain: Invoice {invoice} counts at its EUR value on its devengo
+        date; collecting it brought {amount} more than that. That is an exchange gain,
+        and it is added to the income of your activity.
+      collection_exchange_loss: Invoice {invoice} counts at its EUR value on its devengo
+        date; collecting it brought {amount} less than that. That is an exchange loss,
+        and it is added to the expenses of your activity.
       credit_cross_check_absent: 'Box {box}: there is nothing in {cross_check} to
         compare, so this figure is not cross-checked.'
       credit_resolution_applied: 'Box {box}: you accepted {accepted}, the amount in
@@ -2530,6 +2586,19 @@ application:
         do not say which ledger entry books them.'
       inventory_retired_book_holds_stock: A retired {year} stock book still holds
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
+      invoice_not_subject_customer_abroad: 'Invoice {invoice_number} to {counterparty},
+        of {row_date}, {row_amount}, is left out of this declaration: it is recorded
+        as not subject within Spain, but your customer is in another country. If the
+        service or sale is located there, change its IVA category to not subject under
+        the place-of-supply rules.'
+      invoice_reverse_charge_rate_missing: Invoice {invoice_number} from {counterparty},
+        of {row_date}, {row_amount}, does not state its IVA rate, and neither does
+        its payment, so the IVA you owe on it is missing from this declaration. State
+        the IVA rate on its payment or on the invoice.
+      issued_invoice_before_activity_start: 'Invoice {invoice} to {counterparty},
+        of {row_date}, {row_amount}, is left out of this declaration: it is dated
+        before your activity started. If the activity started earlier, correct that
+        date in your profile.'
       ledger_invoice_left_out: 'Invoice {invoice_number} from {counterparty}, of {row_date},
         {row_amount}, is left out of this declaration: the movement paying it states
         another base or IVA amount.'
@@ -2769,6 +2838,9 @@ application:
         {counterparty} states a withholding of {amount} on rent that matches neither
         the general rent withholding rate nor the Ceuta/Melilla rate for its date.
         Check the invoice's base and withholding.
+      withholding_invoice_subclave_unstated: Received invoice {invoice} from {counterparty}
+        bears withholding of {amount} at a rate shared by more than one Modelo 190
+        subclave. Record that withholding with the subclave that applies.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} to {end}: your
         profile says no payment was subject to withholding.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} to {end}: no withholding
@@ -2805,6 +2877,7 @@ application:
         activity_marked_pending_annual_review: it is marked as part of the activity
           and still needs your review
         amount_mismatch: its amount does not match the invoice it pays
+        before_activity_start: it is dated before your activity started
         capital_subsidy_schedule_unknown: how the capital subsidy is spread over the
           years is missing
         cash_accounting_evidence_incoherent: its cash accounting facts do not agree
@@ -2843,6 +2916,8 @@ application:
         missing_taxable_base: its taxable base is missing
         missing_usage_ratio: the share of this expense that belongs to the activity
           is missing
+        movement_invoice_double_count: it matches an invoice not yet linked that already
+          declares the operation; link the two or dismiss the pair
         non_arising_category_for_invoice_side: its IVA category does not fit a receipt
           or a payment like this one
         non_zero_rate_on_zero_cuota_category: it states an IVA rate and its category
@@ -2862,6 +2937,13 @@ application:
         previous_year_economic_activity_net_income: your net income from economic
           activities
       unnamed_element: An asset with no name
+    calculate_missing_result:
+      awaiting: 'The calculation was saved as a draft, but it gives no result yet:
+        the result box (%{boxes}) is empty because data for boxes %{awaited} is missing.
+        Supply it, then calculate again.'
+      unexplained: 'The calculation was saved as a draft, but it gives no result yet:
+        the result box (%{boxes}) is empty. Review the boxes this calculation left
+        without a value, then calculate again.'
     calculation_report:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
         filing evidence. Official evidence comes from AEAT after filing: justificante;
@@ -3217,6 +3299,9 @@ application:
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
       cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
         for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
+      cross_period_source_boxes_missing: '%{modelo_words} %{year} adds up boxes of
+        the filed declarations of its year, and these have no figure for them: %{sources}.
+        Record those boxes as they were filed, then calculate it again.'
       cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the filed declarations
         of its year, and these are not recorded as filed yet: %{sources}. Once they
         are, calculate it again.'
@@ -3799,6 +3884,12 @@ application:
         %{binding}. A box it does not show is unknown, not zero: record that return
         with those boxes, or state the amount of the input %{binding} yourself, then
         calculate again. Nothing was saved.'
+      previous_filing_unobserved_several: 'Modelo %{modelo} · %{period_words} cannot
+        be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
+        does not show boxes %{source_boxes}, which boxes %{boxes} depend on. A box
+        it does not show is unknown, not zero: record that return with those boxes,
+        or state the amounts of boxes %{boxes} yourself, all at once, then calculate
+        again. Nothing was saved.'
       previous_filing_unobserved_unprinted: 'Modelo %{modelo} · %{period_words} cannot
         be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
         does not show boxes %{source_boxes}, which the input %{binding} carries from
@@ -4756,6 +4847,7 @@ application:
         text: the document's text
         verification_url: the verification address
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: boxes with no figure: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: still to calculate, check and record as filed'
         unfiled: '%{modelo}, %{period}: checked, but still to record as filed'

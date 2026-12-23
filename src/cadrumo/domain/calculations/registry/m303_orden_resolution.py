@@ -42,7 +42,8 @@ def resolve_m303_regimen_simplificado_snapshot(
     record_design = _unique_active_record_design(
         sources=registry_snapshot.sources,
         revision_source_refs=registry_snapshot.revision.source_refs,
-        filing_year=registry_snapshot.filing_year,
+        # A projected year is drawn on the design of the edition it projects from.
+        filing_year=registry_snapshot.edition_filing_year,
         period=registry_snapshot.period,
         authority=authority,
     )

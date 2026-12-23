@@ -102,6 +102,7 @@ from . import shared_issue_reasons
 from .contradicted_payments import ContradictedPayment
 from .errors import AggregationValidationError
 from .invoice_iva_source import (
+    DoubleCountedMovement,
     InvoiceIvaFinding,
     period_invoice_iva_side,
 )
@@ -564,6 +565,8 @@ class IvaLedgerAggregation(BaseModel):
     invoice_findings: tuple[InvoiceIvaFinding, ...] = ()
     # Payments whose movement and invoice state different figures: neither is observed, both are named.
     contradicted_payments: tuple[ContradictedPayment, ...] = ()
+    # Unlinked movements an invoice of the period already declares: the invoice is observed, the movement named.
+    double_counted_movements: tuple[DoubleCountedMovement, ...] = ()
     # The invoice screen's advisories, for the resolver's diagnostics. Read it
     # through ``invoice_screen_of``; it is process-local and never serialized.
     invoice_screen: object | None = Field(default=None, exclude=True, repr=False)
@@ -733,6 +736,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             "invoice_ids": invoice_side.source.screen.invoice_ids,
             "invoice_findings": invoice_side.source.findings,
             "contradicted_payments": invoice_side.contradicted,
+            "double_counted_movements": invoice_side.double_counted,
             "invoice_screen": invoice_side.source.screen,
         },
     )

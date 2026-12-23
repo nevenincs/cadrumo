@@ -692,7 +692,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "adb0fd8bc97bbdc90c91e726c76977437d3bef5e8c141fb3b0b9de8cd2af434d",
+          "calculation_revision_id": "11c1a50805f63d5ac81fd1fe81bda23c11aefac2d80c026952c26bfb0479793c",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1281,7 +1281,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision adb0fd8bc97bbdc90c91e726c76977437d3bef5e8c141fb3b0b9de8cd2af434d (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 11c1a50805f63d5ac81fd1fe81bda23c11aefac2d80c026952c26bfb0479793c (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",

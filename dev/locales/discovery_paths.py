@@ -137,12 +137,6 @@ def registry_inputs() -> tuple[Path, ...]:
     return tuple(sorted(path for path in root.rglob("*.toml") if path.is_file()))
 
 
-def docs_metadata_inputs() -> tuple[Path, ...]:
-    """The documentation metadata TOML the f-string registry's terminology and legal catalogues read."""
-    root = REPO_ROOT / "dev" / "docs" / "metadata"
-    return tuple(sorted(path for path in root.rglob("*.toml") if path.is_file()))
-
-
 def navigation_register_inputs() -> tuple[Path, ...]:
     """The navigation register file the client's validating loader reads."""
     from cadrumo_client.contracts import navigation
@@ -222,7 +216,7 @@ DISCOVERY_PATHS: tuple[DiscoveryPath, ...] = (
     DiscoveryPath(
         "f-string registry",
         _fstring_keys,
-        (tooling_inputs, product_source_inputs, docs_metadata_inputs, operation_contract_manifest_inputs),
+        (tooling_inputs, product_source_inputs, operation_contract_manifest_inputs),
     ),
     DiscoveryPath("command specs", _command_spec_keys, (tooling_inputs, product_source_inputs)),
     DiscoveryPath("category profile registry", _category_profile_keys, (tooling_inputs, registry_inputs)),

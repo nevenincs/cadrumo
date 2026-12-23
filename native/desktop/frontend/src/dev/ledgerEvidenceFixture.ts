@@ -664,6 +664,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
           profile_id: profileId,
           record: projected(record),
           bucket_event_ids: [],
+          same_document_evidence_ids: [],
         };
       }
     }
@@ -683,12 +684,16 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       ...readableFile(kind === "pdf" || kind === "xml" ? "pdf" : "image", at),
       source_path: file.name,
     };
+    const earlier = ledger.evidence
+      .filter((held) => held.source_sha256 === sha)
+      .map((held) => held.evidence_id);
     ledger.evidence.push(record);
     if (key !== null) keyed.set(key, record.evidence_id);
     return {
       profile_id: profileId,
       record: projected(record),
       bucket_event_ids: events(),
+      same_document_evidence_ids: earlier,
     };
   }
   const UPDATE_FIELDS = [

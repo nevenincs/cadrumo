@@ -341,6 +341,9 @@ _IVA_WALLET_DECISION_REASON_LOCALE_KEYS: Final[dict[IvaCompensationDecisionReaso
     IvaCompensationDecisionReason.LOCAL_RECURRENCE_REQUIRES_OVERRIDE: (
         "application.iva_wallet.decision_reason.local_recurrence_requires_override"
     ),
+    IvaCompensationDecisionReason.DECLARED_OPENING_BALANCE: (
+        "application.iva_wallet.decision_reason.declared_opening_balance"
+    ),
     IvaCompensationDecisionReason.STALE_WALLET_NO_LOCAL_RECURRENCE: (
         "application.iva_wallet.decision_reason.stale_wallet_no_local_recurrence"
     ),

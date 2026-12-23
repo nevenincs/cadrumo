@@ -567,9 +567,18 @@ export function EvidenceRecords({
       } else unsettledKeys.current.delete(file.name);
       await port.forgetFiles([file.token]).catch(() => undefined);
       if (sent.kind === "done") {
-        say(t("desktop.ledger.documents.record_added"));
+        const { record, same_document_evidence_ids: earlier } = sent.result;
+        say(
+          t(
+            earlier.length === 0
+              ? "desktop.ledger.documents.record_added"
+              : earlier.includes(record.evidence_id)
+                ? "desktop.ledger.documents.record_held"
+                : "desktop.ledger.documents.record_added_again",
+          ),
+        );
         onWritten();
-        onSelect(sent.result.record.evidence_id);
+        onSelect(record.evidence_id);
       } else
         setAddFailed(
           sent.kind === "unknown"

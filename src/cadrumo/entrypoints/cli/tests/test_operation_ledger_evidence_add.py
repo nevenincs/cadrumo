@@ -91,6 +91,7 @@ def test_add_bridge_uses_canonical_decimal_wire_text_and_correlates_record(
         profile_id=_PROFILE,
         record=_record(),
         bucket_event_ids=("d" * 64,),
+        same_document_evidence_ids=(),
     )
     captured = _bind(monkeypatch, projection=projection, effect=OperationEffect.UPDATED)
 
@@ -126,6 +127,7 @@ def test_keyed_add_replay_allows_original_path_and_empty_event_but_requires_upda
         profile_id=_PROFILE,
         record=_record(evidence_id=evidence_id, source_path="earlier/invoice.pdf"),
         bucket_event_ids=(),
+        same_document_evidence_ids=(),
     )
     captured = _bind(monkeypatch, projection=projection, effect=OperationEffect.UPDATED)
 

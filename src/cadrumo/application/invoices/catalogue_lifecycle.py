@@ -120,7 +120,7 @@ def remove_catalogue_invoice(
 
 
 #: The printed figures a correction can state; any of them re-identifies the invoice.
-FIGURE_CORRECTION_FIELDS: Final = ("taxable_base", "iva_amount", "total")
+FIGURE_CORRECTION_FIELDS: Final = ("taxable_base", "iva_rate", "iva_amount", "total")
 
 
 class CatalogueInvoicePatch(BaseModel):
@@ -130,8 +130,10 @@ class CatalogueInvoicePatch(BaseModel):
     identity fields outside this correction surface.
 
     The figures a patch can state are the ones the invoice prints and were
-    entered wrongly: ``taxable_base``, ``iva_amount`` (the cuota, RD 1619/2012
-    art. 6.1.j) and ``total``. A stated cuota is kept as printed within a
+    entered wrongly: ``taxable_base``, ``iva_rate`` (the percentage),
+    ``iva_amount`` (the cuota, RD 1619/2012 art. 6.1.j) and ``total``. A
+    reverse-charge invoice prints no rate, so there ``iva_rate`` is the one the
+    recipient self-assesses at. A stated cuota is kept as printed within a
     cent of base x rate; without one it is recomputed from the base. The totals
     can change its content-derived id. The guarded correction carries exact
     movement links and document anchors forward, and records both ids.
@@ -194,6 +196,8 @@ class CatalogueInvoicePatch(BaseModel):
     #: is recomputed from it at that line's own rate, so the totals, and with
     #: them the content-addressed id, follow; see :func:`_rebased_payload`.
     taxable_base: Decimal | None = None
+    #: The percentage the one line is charged, or self-assessed, at, corrected.
+    iva_rate: Decimal | None = None
     #: The cuota the invoice prints, corrected; kept within a cent of base x rate.
     iva_amount: Decimal | None = None
     #: The total the invoice prints, a check on the corrected figures.
@@ -242,6 +246,7 @@ def _rebased_payload(
     payload: dict[str, object],
     *,
     taxable_base: Decimal | None,
+    iva_rate: Decimal | None,
     iva_amount: Decimal | None,
     grand_total: Decimal | None,
     devengo_date: date,
@@ -252,7 +257,7 @@ def _rebased_payload(
 
     An omitted base keeps the line's own; a stated cuota is kept as printed and
     the invoice's validation screens it within a cent of base x rate, while an
-    omitted one is recomputed at the line's own rate. A stated total must be the
+    omitted one is recomputed at the line's rate, the stated one if given. A stated total must be the
     sum the record keeps, or it is refused by name. The figures move the totals,
     and the invoice id is content-addressed over the
     total, so the corrected record carries a new id; the update event records
@@ -264,7 +269,7 @@ def _rebased_payload(
     from ...core.money.rounding import round_to_cents
     from ...domain.invoices.enums import iva_rate_percentage
     from ...domain.invoices.figures import computed_grand_total, computed_line_iva
-    from .catalogue_creation import stated_total_refusal
+    from .catalogue_creation import resolve_iva_rate_slot, stated_total_refusal
 
     if len(existing.lines) != 1 or existing.lines[0].quantity != Decimal(1):
         raise InvoiceValidationError(
@@ -278,10 +283,11 @@ def _rebased_payload(
         )
     (line,) = existing.lines
     base_total = line.subtotal if taxable_base is None else round_to_cents(taxable_base)
+    rate_slot = (
+        line.iva_rate if iva_rate is None else resolve_iva_rate_slot(iva_rate, devengo_date, authority=authority)
+    )
     if iva_amount is None:
-        iva_amount = computed_line_iva(
-            base_total, iva_rate_percentage(line.iva_rate, devengo_date, authority=authority)
-        )
+        iva_amount = computed_line_iva(base_total, iva_rate_percentage(rate_slot, devengo_date, authority=authority))
     total = computed_grand_total(base_total, iva_amount, None) + (existing.suplido_amount or Decimal(0))
     if grand_total is not None and grand_total != total:
         raise stated_total_refusal(stated=grand_total, expected=total)
@@ -292,6 +298,7 @@ def _rebased_payload(
         | {
             "unit_price": format(base_total, "f"),
             "subtotal": format(base_total, "f"),
+            "iva_rate": str(rate_slot),
             "iva_amount": format(iva_amount, "f"),
         }
     ]
@@ -331,6 +338,7 @@ def _admitted_correction(
             existing,
             payload,
             taxable_base=figures["taxable_base"],
+            iva_rate=figures["iva_rate"],
             iva_amount=figures["iva_amount"],
             grand_total=figures["total"],
             devengo_date=devengo_date or existing.issued_at,

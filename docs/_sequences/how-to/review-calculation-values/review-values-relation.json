@@ -165,238 +165,22 @@
         "active_profile": "docs-sequence-sandbox",
         "command": "modelo.work.calculate",
         "notices": [
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "prevision_social_contribution",
-              "detail": "No pension contribution certificate is recorded for this year, so Cadrumo leaves the contribution boxes blank. Record each certificate, or enter the boxes yourself as operator values.",
-              "level": "missing",
-              "reason": "source_issue",
-              "remedy": "Record each pension contribution certificate with app ledger prevision-social record, or enter the contribution boxes by hand with the modelo work edit action.",
-              "resolver_id": "prevision_social_contribution",
-              "source_kind": "prevision_social_contribution"
-            },
-            "message": "No pension contribution certificate is recorded for this year, so the contribution boxes are not worked out.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "inventory",
-              "detail": "inventory source missing_activity_ledgers: no complete 2025 inventory activity ledger is available",
-              "level": "blocks",
-              "reason": "source_domain_not_ready",
-              "remedy": "Open the inventory book of each activity in estimacion directa for the ejercicio and record its closing value, the existencias finales valued at acquisition price. For an activity that held no existencias, open the book with no stock and record its closing at zero, so the rows read zero on that statement.",
-              "resolver_id": "inventory",
-              "source_kind": "inventory"
-            },
-            "message": "Your activity in direct assessment has no 2025 stock book, so its stock is unknown. In Ledger › Assets › Stock, add the 2025 stock book and set its closing value; if you held no stock, add it with no stock and set the closing value to zero.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_id": "renta-inventory-activity-closing-increase-0177",
-              "binding_source": "inventory",
-              "box": "0177",
-              "casilla_id": "0177",
-              "detail": "binding 'renta-inventory-activity-closing-increase-0177' (casilla '0177') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.",
-              "level": "blocks",
-              "reason": "unresolved_binding",
-              "source_kind": "inventory"
-            },
-            "message": "Cadrumo could not work out a figure from your data, so it would have shown a silent zero.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_id": "renta-inventory-activity-acquisition-cost-0181",
-              "binding_source": "inventory",
-              "box": "0181",
-              "casilla_id": "0181",
-              "detail": "binding 'renta-inventory-activity-acquisition-cost-0181' (casilla '0181') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.",
-              "level": "blocks",
-              "reason": "unresolved_binding",
-              "source_kind": "inventory"
-            },
-            "message": "Cadrumo could not work out a figure from your data, so it would have shown a silent zero.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_id": "renta-inventory-activity-closing-decrease-0182",
-              "binding_source": "inventory",
-              "box": "0182",
-              "casilla_id": "0182",
-              "detail": "binding 'renta-inventory-activity-closing-decrease-0182' (casilla '0182') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.",
-              "level": "blocks",
-              "reason": "unresolved_binding",
-              "source_kind": "inventory"
-            },
-            "message": "Cadrumo could not work out a figure from your data, so it would have shown a silent zero.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_id": "renta-profile-minimo-descendientes-estatal",
-              "binding_source": "profile",
-              "box": "0513",
-              "casilla_id": "0513",
-              "detail": "the profile states neither a row of 'renta_family.descendiente' nor that there is none; the minimum is left out of the result until the filer states them, or that there are none",
-              "level": "missing",
-              "reason": "descendant_minimum_not_computed",
-              "resolver_id": "profile",
-              "source_kind": "profile",
-              "source_ref": "profile:<profile-id>:rows:renta_family.descendiente"
-            },
-            "message": "To calculate box 0513, record in your profile: Descendant.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_id": "renta-profile-minimo-descendientes-autonomico",
-              "binding_source": "profile",
-              "box": "0514",
-              "casilla_id": "0514",
-              "detail": "the profile states neither a row of 'renta_family.descendiente' nor that there is none; the minimum is left out of the result until the filer states them, or that there are none",
-              "level": "missing",
-              "reason": "descendant_minimum_not_computed",
-              "resolver_id": "profile",
-              "source_kind": "profile",
-              "source_ref": "profile:<profile-id>:rows:renta_family.descendiente"
-            },
-            "message": "To calculate box 0514, record in your profile: Descendant.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "retencion_soportada",
-              "box": "0596",
-              "casilla_id": "0596",
-              "detail": "credit casilla '0596': cross-check 'borrador' (binding:renta-retencion-soportada-trabajo) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "binding:renta-retencion-soportada-trabajo"
-            },
-            "message": "Box 0596: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "retencion_soportada",
-              "box": "0597",
-              "casilla_id": "0597",
-              "detail": "credit casilla '0597': cross-check 'borrador' (binding:renta-retencion-soportada-capital-mobiliario) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "binding:renta-retencion-soportada-capital-mobiliario"
-            },
-            "message": "Box 0597: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "box": "0598",
-              "casilla_id": "0598",
-              "detail": "credit casilla '0598': cross-check 'retencion_soportada' (income_class:arrendamiento_inmueble_urbano) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "income_class:arrendamiento_inmueble_urbano"
-            },
-            "message": "Box 0153: there is nothing in the payer certificates to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "ledger_renta_income_aggregation",
-              "box": "0599",
-              "casilla_id": "0599",
-              "detail": "credit casilla '0599': cross-check 'retencion_soportada' (income_class:actividad_economica) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "income_class:actividad_economica"
-            },
-            "message": "Box 0599: there is nothing in the payer certificates to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "ledger_renta_income_aggregation",
-              "box": "0599",
-              "casilla_id": "0599",
-              "detail": "credit casilla '0599': cross-check 'borrador' (binding:renta-ledger-actividad-retenciones-0599) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "binding:renta-ledger-actividad-retenciones-0599"
-            },
-            "message": "Box 0599: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "ledger_renta_income_aggregation",
-              "box": "0599",
-              "casilla_id": "0599",
-              "detail": "credit casilla '0599': cross-check 'filed_observation' (filed:130:4T:06) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "filed:130:4T:06"
-            },
-            "message": "Box 0599: there is nothing in the return you filed to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "modelo.work.calculate.source_advisory",
-            "context": {
-              "binding_source": "retencion_soportada",
-              "box": "0603",
-              "casilla_id": "0603",
-              "detail": "credit casilla '0603': cross-check 'borrador' (binding:renta-retencion-soportada-ganancia-patrimonial) holds nothing to compare, so the figure is not cross-checked",
-              "level": "check",
-              "reason": "credit_cross_check_absent",
-              "source_kind": "credit_reconciliation",
-              "source_ref": "binding:renta-retencion-soportada-ganancia-patrimonial"
-            },
-            "message": "Box 0603: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.",
-            "severity": "warning"
-          },
-          {
-            "action": null,
-            "code": "config.login.session_not_persisted",
-            "context": null,
-            "message": "Profile authentication supplied to this command applies to this process only; supply it again to the next process.",
-            "severity": "warning"
-          }
+          {"action":null,"code":"modelo.work.calculate.missing_result","context":{"awaited_binding_ids":"renta-inventory-activity-acquisition-cost-0181,renta-inventory-activity-closing-decrease-0182,renta-inventory-activity-closing-increase-0177","casilla_ids":"0670"},"message":"The calculation was saved as a draft, but it gives no result yet: the result box (0670) is empty because data for boxes 0177, 0181, 0182 is missing. Supply it, then calculate again.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"prevision_social_contribution","detail":"No pension contribution certificate is recorded for this year, so Cadrumo leaves the contribution boxes blank. Record each certificate, or enter the boxes yourself as operator values.","level":"missing","reason":"source_issue","remedy":"Record each pension contribution certificate with app ledger prevision-social record, or enter the contribution boxes by hand with the modelo work edit action.","resolver_id":"prevision_social_contribution","source_kind":"prevision_social_contribution"},"message":"No pension contribution certificate is recorded for this year, so the contribution boxes are not worked out.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"inventory","detail":"inventory source missing_activity_ledgers: no complete 2025 inventory activity ledger is available","level":"blocks","reason":"source_domain_not_ready","remedy":"Open the inventory book of each activity in estimacion directa for the ejercicio and record its closing value, the existencias finales valued at acquisition price. For an activity that held no existencias, open the book with no stock and record its closing at zero, so the rows read zero on that statement.","resolver_id":"inventory","source_kind":"inventory"},"message":"Your activity in direct assessment has no 2025 stock book, so its stock is unknown. In Ledger › Assets › Stock, add the 2025 stock book and set its closing value; if you held no stock, add it with no stock and set the closing value to zero.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_id":"renta-inventory-activity-closing-increase-0177","binding_source":"inventory","box":"0177","casilla_id":"0177","detail":"binding 'renta-inventory-activity-closing-increase-0177' (casilla '0177') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.","level":"blocks","reason":"unresolved_binding","source_kind":"inventory"},"message":"Cadrumo could not work out a figure from your data, so it would have shown a silent zero.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_id":"renta-inventory-activity-acquisition-cost-0181","binding_source":"inventory","box":"0181","casilla_id":"0181","detail":"binding 'renta-inventory-activity-acquisition-cost-0181' (casilla '0181') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.","level":"blocks","reason":"unresolved_binding","source_kind":"inventory"},"message":"Cadrumo could not work out a figure from your data, so it would have shown a silent zero.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_id":"renta-inventory-activity-closing-decrease-0182","binding_source":"inventory","box":"0182","casilla_id":"0182","detail":"binding 'renta-inventory-activity-closing-decrease-0182' (casilla '0182') declares present source <BindingSourceKind.INVENTORY: 'inventory'> whose resolver produced no value; the bound casilla would otherwise default to a silent zero. Supply the source records before filing.","level":"blocks","reason":"unresolved_binding","source_kind":"inventory"},"message":"Cadrumo could not work out a figure from your data, so it would have shown a silent zero.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_id":"renta-profile-minimo-descendientes-estatal","binding_source":"profile","box":"0513","casilla_id":"0513","detail":"the profile states neither a row of 'renta_family.descendiente' nor that there is none; the minimum is left out of the result until the filer states them, or that there are none","level":"missing","reason":"descendant_minimum_not_computed","resolver_id":"profile","source_kind":"profile","source_ref":"profile:<profile-id>:rows:renta_family.descendiente"},"message":"To calculate box 0513, record in your profile: Descendant.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_id":"renta-profile-minimo-descendientes-autonomico","binding_source":"profile","box":"0514","casilla_id":"0514","detail":"the profile states neither a row of 'renta_family.descendiente' nor that there is none; the minimum is left out of the result until the filer states them, or that there are none","level":"missing","reason":"descendant_minimum_not_computed","resolver_id":"profile","source_kind":"profile","source_ref":"profile:<profile-id>:rows:renta_family.descendiente"},"message":"To calculate box 0514, record in your profile: Descendant.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"retencion_soportada","box":"0596","casilla_id":"0596","detail":"credit casilla '0596': cross-check 'borrador' (binding:renta-retencion-soportada-trabajo) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"binding:renta-retencion-soportada-trabajo"},"message":"Box 0596: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"retencion_soportada","box":"0597","casilla_id":"0597","detail":"credit casilla '0597': cross-check 'borrador' (binding:renta-retencion-soportada-capital-mobiliario) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"binding:renta-retencion-soportada-capital-mobiliario"},"message":"Box 0597: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"box":"0598","casilla_id":"0598","detail":"credit casilla '0598': cross-check 'retencion_soportada' (income_class:arrendamiento_inmueble_urbano) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"income_class:arrendamiento_inmueble_urbano"},"message":"Box 0153: there is nothing in the payer certificates to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"ledger_renta_income_aggregation","box":"0599","casilla_id":"0599","detail":"credit casilla '0599': cross-check 'retencion_soportada' (income_class:actividad_economica) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"income_class:actividad_economica"},"message":"Box 0599: there is nothing in the payer certificates to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"ledger_renta_income_aggregation","box":"0599","casilla_id":"0599","detail":"credit casilla '0599': cross-check 'borrador' (binding:renta-ledger-actividad-retenciones-0599) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"binding:renta-ledger-actividad-retenciones-0599"},"message":"Box 0599: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"ledger_renta_income_aggregation","box":"0599","casilla_id":"0599","detail":"credit casilla '0599': cross-check 'filed_observation' (filed:130:4T:06) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"filed:130:4T:06"},"message":"Box 0599: there is nothing in the return you filed to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"modelo.work.calculate.source_advisory","context":{"binding_source":"retencion_soportada","box":"0603","casilla_id":"0603","detail":"credit casilla '0603': cross-check 'borrador' (binding:renta-retencion-soportada-ganancia-patrimonial) holds nothing to compare, so the figure is not cross-checked","level":"check","reason":"credit_cross_check_absent","source_kind":"credit_reconciliation","source_ref":"binding:renta-retencion-soportada-ganancia-patrimonial"},"message":"Box 0603: there is nothing in the AEAT borrador to compare, so this figure is not cross-checked.","severity":"warning"},
+          {"action":null,"code":"config.login.session_not_persisted","context":null,"message":"Profile authentication supplied to this command applies to this process only; supply it again to the next process.","severity":"warning"}
         ],
         "result": {
           "authorization_state": null,
@@ -421,7 +205,6 @@
             "renta-inmueble-total-renta-imputada-0089": "0",
             "renta-inmueble-total-retenciones-0153": "0",
             "renta-ledger-actividad-retenciones-0599": "0",
-            "renta-ledger-expense-0178-reta-regularization-excess": "0",
             "renta-ledger-expense-0183-deductible": "0",
             "renta-ledger-expense-0186-deductible": "0",
             "renta-ledger-expense-0191-deductible": "0",
@@ -440,6 +223,7 @@
             "renta-ledger-expense-0217-deductible": "0",
             "renta-ledger-expense-0227-deductible": "0",
             "renta-ledger-income-0171": "0",
+            "renta-ledger-otros-ingresos-0178": "0",
             "renta-maritime-annual-salary": "0",
             "renta-maritime-gross-navigation-income": "0",
             "renta-maritime-path-rebeca": "false",
@@ -487,7 +271,7 @@
             "renta-saldo-negativo-rcm-ahorro-em3-pendiente-inicio": "0",
             "renta-saldo-negativo-rcm-ahorro-em4-pendiente-inicio": "0"
           },
-          "calculation_revision_id": "418cc51cfe679f76138d529e8ccd831b73ea3afd4c0016ecf13623313df81dc6",
+          "calculation_revision_id": "5784224c50ac4195cf5c478d8366b8a01a5a3f1dcb6afb6303ea050410b57cae",
           "casilla_values": {
             "0002": "0",
             "0003": "24000",
@@ -4468,7 +4252,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 418cc51cfe679f76138d529e8ccd831b73ea3afd4c0016ecf13623313df81dc6 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 5784224c50ac4195cf5c478d8366b8a01a5a3f1dcb6afb6303ea050410b57cae (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"retencion-soportada:2025:trabajo:03db3aff10f31f9bc6be483d4dae776ac1f39a4bc8b5139b29a5592c96bf7e47"},
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"profile:<profile-id>:taxpayer_type.irpf_income_categories:2025:capital_mobiliario"},

@@ -259,9 +259,15 @@ def evidence_add_stream(
 
 def _emit_evidence_add(ctx: typer.Context, *, result: LedgerEvidenceAddProjection, command: str) -> None:
     record_payload = dict(result.record.model_dump(mode="json"))
-    payload = {**record_payload, "bucket_event_ids": list(result.bucket_event_ids)}
+    payload = {
+        **record_payload,
+        "bucket_event_ids": list(result.bucket_event_ids),
+        "same_document_evidence_ids": list(result.same_document_evidence_ids),
+    }
     lines = _evidence_text_lines_payload(record_payload)
     lines.append(f"bucket_event_ids\t{','.join(result.bucket_event_ids)}")
+    if result.same_document_evidence_ids:
+        lines.append(f"same_document_evidence_ids\t{','.join(result.same_document_evidence_ids)}")
     emit_envelope(ctx, command=command, result=EvidenceAddResult.model_validate(payload), lines=lines)
 
 

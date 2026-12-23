@@ -1057,8 +1057,10 @@ application:
         line_rate_coverage_gap: Cadrumo no tiene tipos registrados para %{slot} el
           %{on_date}, así que no puede aplicarlo.
         line_rate_not_in_force: El tipo de IVA %{slot} no estaba vigente el %{on_date}.
-        line_rate_undeclared: El tipo de IVA %{slot} no figura entre los que declara
-          el registro.
+        line_rate_undeclared: '%{slot} no es un tipo de IVA español que declare el
+          registro. Si la factura lleva un IVA extranjero, no es IVA español: anota
+          la línea como no sujeta (NOT_SUBJECT), con IVA 0 y el impuesto extranjero
+          dentro del precio, en una categoría no sujeta.'
         line_subtotal_mismatch: El subtotal indicado, %{stated}, difiere en más de
           un céntimo de cantidad por precio unitario, %{expected}.
         nonnumeric_grand_total_identity: Si todas las líneas son exentas o no sujetas,
@@ -1069,9 +1071,9 @@ application:
           el recargo debe ser cero.
         printed_total_differs: El total impreso, %{printed}, difiere del total calculado,
           %{computed}.
-        rate_date_projected: 'Los tipos de IVA del %{on_date} se leen de las declaraciones
-          más cercanas, desde el %{nearest}: esta fecha es anterior a los ejercicios
-          que cubre Cadrumo, así que son una proyección y no sirven de base para presentar.'
+        rate_date_projected: 'El registro no publica un tipo de IVA para el %{on_date}.
+          Los que ves son los publicados más cercanos, desde el %{nearest}: son una
+          proyección y no sirven de base para presentar.'
         rate_date_unresolved: El registro no declara tipos de IVA para el %{on_date},
           así que no se puede calcular el IVA.
         recargo_above_iva_total: El recargo, %{stated}, no puede superar el IVA total,
@@ -1168,6 +1170,8 @@ application:
           dato de rectificación.
         rectification_regularisation_period_without_election: Indica la vía que elegiste
           antes del periodo en que regularizas.
+        rectification_value_undeclared: 'El registro no declara ese valor para {field}.
+          Usa uno de estos: {accepted}.'
         rectified_invoice_not_allowed: Solo una factura rectificativa indica la factura
           que rectifica.
         rectified_invoice_required: Una factura rectificativa debe indicar la factura
@@ -1202,6 +1206,46 @@ application:
           de aplicar el enlace.
         transaction_not_found: No se encontró la transacción %{transaction_id} en
           el catálogo de transacciones.
+    stated_vocabulary:
+      invoice_class:
+        ordinaria: Factura completa
+        rectificativa: Factura rectificativa
+        simplificada: Factura simplificada
+      issuer_increase_election:
+        autoliquidacion_rectificativa: Presentas una autoliquidación rectificativa
+          del periodo original, con recargo e intereses de demora (art. 89.Cinco LIVA)
+        incluir_en_el_periodo: Declaras el aumento en la autoliquidación del periodo
+          de la rectificación; solo por una causa del art. 80 o un error fundado de
+          derecho (art. 89.Cinco LIVA)
+      issuer_minoracion_election:
+        procedimiento_120_3_lgt: Pides a la AEAT que rectifique la autoliquidación
+          original (art. 120.3 LGT); ninguna autoliquidación de aquí declara la minoración
+        regularizacion_en_autoliquidacion: Declaras la minoración en la autoliquidación
+          del periodo de la rectificación o en otra posterior dentro de un año, y
+          devuelves al cliente el exceso (art. 89.Cinco LIVA)
+      rectification_cause:
+        art_80_cuatro: El crédito por el IVA repercutido es total o parcialmente incobrable
+          (art. 80.Cuatro LIVA)
+        art_80_dos: La operación quedó sin efecto, total o parcialmente, o se alteró
+          su precio (art. 80.Dos LIVA)
+        art_80_seis: El precio era provisional en el devengo y ahora ya se conoce
+          (art. 80.Seis LIVA)
+        art_80_tres: El destinatario fue declarado en concurso después del devengo
+          (art. 80.Tres LIVA)
+        art_80_uno_1: Devolución de envases y embalajes reutilizables (art. 80.Uno.1
+          LIVA)
+        art_80_uno_2: Descuentos y bonificaciones concedidos después de la operación
+          (art. 80.Uno.2 LIVA)
+        error_fundado_de_derecho: El IVA repercutido se fijó mal por un error fundado
+          de derecho (art. 89 LIVA)
+        otra_modificacion: Cualquier otra modificación de la base y la cuota
+      rectification_direction:
+        aumento: La rectificación aumenta la base y la cuota
+        minoracion: La rectificación reduce la base y la cuota
+      rectification_method:
+        diferencia: La factura indica solo el importe de la rectificación
+        sustitucion: La factura indica las cifras completas ya rectificadas y también
+          el importe de la rectificación
     wizard:
       errors:
         build_failed: 'el asistente de facturas rechazó: %{detail}'
@@ -1215,6 +1259,8 @@ application:
         303.
       caller_zero_matches_local_authority: El cero proporcionado por el llamador coincide
         con la autoridad local de cero persistida.
+      declared_opening_balance: Se traslada el saldo inicial de IVA a compensar que
+        declaraste para el periodo anterior.
       filed_history_requires_override: No hay prueba de la cartera de la AEAT; la
         recurrencia de tus presentaciones registradas requiere una anulación expresa
         por tu parte antes de generar el resultado automático.
@@ -2195,10 +2241,11 @@ application:
           no lo es, corrige la causa, el sentido o la opción registrada de la factura
           y vuelve a calcular.
       invoice_reverse_charge_cuota_not_derivable:
-        what: Una factura recibida con inversión del sujeto pasivo no tiene tipo de
-          IVA, así que no se ha calculado el IVA que debes por ella.
-        what_to_do: Indica el tipo de IVA de esa factura en tus registros y vuelve
-          a calcular.
+        what: Una factura recibida con inversión del sujeto pasivo no indica tipo
+          de IVA, ni tampoco su pago, así que el IVA que debes por ella queda fuera
+          de esta declaración.
+        what_to_do: Indica el tipo de IVA en el pago de esa factura, o en la propia
+          factura, y vuelve a calcular.
       iva_compensation_annual_source_evidence_failure:
         what: El IVA anual a compensar o arrastrar se apoya en registros que no tienen
           justificante.
@@ -2498,6 +2545,10 @@ application:
           Si pagaste algo, registra la factura recibida y su pago. Después, vuelve
           a calcular.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: su clase, «{table_class}», no está
+        en la tabla de amortización de tu modalidad de estimación directa, así que
+        su dotación no se puede calcular y no se incluye. Corrige el elemento y elige
+        una de estas clases: {table_classes}.'
       accrual_unavailable: '{element}: no se ha podido calcular su dotación, así que
         no se incluye.'
       activity_undeclared: '{element}: su compra no indica tipo de actividad y otro
@@ -2556,6 +2607,12 @@ application:
         que eso. Es una diferencia de cambio de tu actividad (ganancia si es positiva,
         pérdida si es negativa), no un pago en exceso, y no se suma a ninguna casilla:
         inclúyela tú donde corresponda.'
+      collection_exchange_gain: La factura {invoice} cuenta por su valor en EUR en
+        la fecha de devengo; al cobrarla has recibido {amount} más que eso. Es una
+        ganancia por diferencia de cambio y se suma a los ingresos de tu actividad.
+      collection_exchange_loss: La factura {invoice} cuenta por su valor en EUR en
+        la fecha de devengo; al cobrarla has recibido {amount} menos que eso. Es una
+        pérdida por diferencia de cambio y se suma a los gastos de tu actividad.
       credit_cross_check_absent: 'Casilla {box}: según {cross_check}, no hay nada
         que comparar, así que esta cifra no está contrastada.'
       credit_resolution_applied: 'Casilla {box}: aceptaste {accepted}, el importe
@@ -2655,6 +2712,19 @@ application:
       inventory_retired_book_holds_stock: Un libro de existencias de {year} dado de
         baja todavía tiene existencias. En Libro › Activos › Existencias, restáuralo
         o corrige sus existencias.
+      invoice_not_subject_customer_abroad: 'La factura {invoice_number} a {counterparty},
+        del {row_date}, {row_amount}, queda fuera de esta declaración: consta como
+        no sujeta dentro de España, pero tu cliente está en otro país. Si es un servicio
+        o una venta localizados allí, cambia su categoría de IVA a no sujeta por reglas
+        de localización.'
+      invoice_reverse_charge_rate_missing: La factura {invoice_number} de {counterparty},
+        del {row_date}, {row_amount}, no indica su tipo de IVA, ni tampoco su pago,
+        así que falta en esta declaración el IVA que debes por ella. Indica el tipo
+        de IVA en su pago o en la factura.
+      issued_invoice_before_activity_start: 'La factura {invoice} a {counterparty},
+        del {row_date}, {row_amount}, queda fuera de esta declaración: es anterior
+        a la fecha de inicio de tu actividad. Si la actividad empezó antes, corrige
+        esa fecha en tu perfil.'
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fuera de esta declaración: el movimiento que
         la paga indica otra base u otra cuota.'
@@ -2901,6 +2971,9 @@ application:
         {counterparty} declara una retención de {amount} sobre un alquiler que no
         coincide ni con el tipo general de retención sobre alquileres ni con el de
         Ceuta y Melilla para su fecha. Comprueba la base y la retención de la factura.
+      withholding_invoice_subclave_unstated: La factura recibida {invoice} de {counterparty}
+        lleva una retención de {amount} a un tipo que comparten varias subclaves del
+        modelo 190. Registra esa retención con la subclave que corresponda.
       withholding_period_attested_empty: 'Modelo {modelo}, del {start} al {end}: tu
         perfil indica que no hubo pagos sujetos a retención.'
       withholding_period_unstated_empty: 'Modelo {modelo}, del {start} al {end}: no
@@ -2937,6 +3010,7 @@ application:
         activity_marked_pending_annual_review: está marcado como de la actividad y
           falta revisarlo
         amount_mismatch: su importe no coincide con la factura que paga
+        before_activity_start: es anterior a la fecha de inicio de tu actividad
         capital_subsidy_schedule_unknown: falta cómo se reparte la subvención de capital
           entre los años
         cash_accounting_evidence_incoherent: sus datos del criterio de caja no concuerdan
@@ -2974,6 +3048,8 @@ application:
         missing_ownership_share: falta tu porcentaje de titularidad
         missing_taxable_base: falta su base imponible
         missing_usage_ratio: falta qué proporción de este gasto es de la actividad
+        movement_invoice_double_count: coincide con una factura sin vincular que ya
+          declara la operación; vincúlalos o descarta la pareja
         non_arising_category_for_invoice_side: su categoría de IVA no corresponde
           a un cobro o a un pago como este
         non_zero_rate_on_zero_cuota_category: indica un tipo de IVA y su categoría
@@ -2993,6 +3069,13 @@ application:
         previous_year_economic_activity_net_income: tu rendimiento neto de actividades
           económicas
       unnamed_element: Un elemento sin nombre
+    calculate_missing_result:
+      awaiting: 'El cálculo se ha guardado como borrador, pero todavía no da un resultado:
+        la casilla del resultado (%{boxes}) está vacía porque faltan datos de las
+        casillas %{awaited}. Indícalos y vuelve a calcular.'
+      unexplained: 'El cálculo se ha guardado como borrador, pero todavía no da un
+        resultado: la casilla del resultado (%{boxes}) está vacía. Revisa las casillas
+        sin valor de este cálculo y vuelve a calcular.'
     calculation_report:
       local_calculation_notice: 'Informe de cálculo local de Cadrumo. No es evidencia
         oficial de presentación ante la AEAT. La evidencia oficial la emite la AEAT
@@ -3359,6 +3442,9 @@ application:
       cross_period_clean_state_incomplete: 'La prueba de estado limpio entre periodos
         está incompleta para el modelo {modelo} {period} {filing_year}; incidencias
         pendientes: {finding_count}.'
+      cross_period_source_boxes_missing: 'El %{modelo_words} de %{year} suma casillas
+        de las declaraciones presentadas de su ejercicio, y a estas les falta la cifra:
+        %{sources}. Anota esas casillas como se presentaron y vuelve a calcularlo.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma las declaraciones
         presentadas de su ejercicio, y estas aún no constan como presentadas: %{sources}.
         Cuando lo estén, vuelve a calcularlo.'
@@ -3969,6 +4055,13 @@ application:
         %{boxes} arrastra de ella como el dato %{binding}. Una casilla que no muestra
         es desconocida, no cero: registra esa declaración con esas casillas o indica
         tú el importe del dato %{binding}, y vuelve a calcular. No se ha guardado
+        nada.'
+      previous_filing_unobserved_several: 'Todavía no se puede calcular el Modelo
+        %{modelo} · %{period_words}: la declaración del Modelo %{source_modelo} ·
+        %{source_period_words} que tienes guardada no muestra las casillas %{source_boxes},
+        de las que dependen las casillas %{boxes}. Una casilla que no muestra es desconocida,
+        no cero: registra esa declaración con esas casillas o indica tú, de una vez,
+        el importe de las casillas %{boxes}, y vuelve a calcular. No se ha guardado
         nada.'
       previous_filing_unobserved_unprinted: 'Todavía no se puede calcular el Modelo
         %{modelo} · %{period_words}: la declaración del Modelo %{source_modelo} ·
@@ -4986,6 +5079,7 @@ application:
         text: el texto del documento
         verification_url: la dirección de verificación
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: casillas sin cifra: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: falta calcularla, comprobarla y registrarla
           como presentada'

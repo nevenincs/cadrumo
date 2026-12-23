@@ -236,7 +236,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "checked_revision_id",
-          "value": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08"
+          "value": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb"
         }
       ],
       "envelope": null,
@@ -255,7 +255,7 @@
         "modelo",
         "work",
         "verify",
-        "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08"
+        "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb"
       ],
       "captures": [],
       "envelope": null,
@@ -313,7 +313,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "stated_revision_id",
-          "value": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08"
+          "value": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb"
         }
       ],
       "envelope": {
@@ -324,11 +324,11 @@
             "action": null,
             "code": "modelo.work.attest_work_income.reused_sealed_revision",
             "context": {
-              "calculation_revision_id": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
-              "current_calculation_revision_id": "89d7f7355d21bd921f5200cf3ee3fb02371f7902b9cd2b0d19edcb09a47a9623",
+              "calculation_revision_id": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
+              "current_calculation_revision_id": "e8e73f5fb3143822745a4d1fd41325b05281f80fedc0999c9f8e6a4ef932e025",
               "state": "verificado_completo"
             },
-            "message": "These inputs match calculation ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08 (state: checked and complete). No new draft was created. Select this saved calculation by its revision ID, or change the inputs.",
+            "message": "These inputs match calculation 6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb (state: checked and complete). No new draft was created. Select this saved calculation by its revision ID, or change the inputs.",
             "severity": "info"
           },
           {
@@ -342,11 +342,11 @@
         "result": {
           "applied": true,
           "bucket_id": "<bucket-id>",
-          "calculation_revision_id": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
+          "calculation_revision_id": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
           "filing_year": 2025,
           "findings": [],
           "modelo": "100",
-          "receipt_id": "6014fb7d561c12c8da62e0c4888254fa73449b856ec8c5cbd32e67029cda62a3",
+          "receipt_id": "77f108218923eb169faae92ea813396104f4fe5b4a8f6e78fae02197fccb4141",
           "statements": [
             {
               "action_words": "I have no employer contributions or protected-estate contributions to state",
@@ -382,7 +382,7 @@
         "export",
         "d36dd9ebe261dac47a36150e43ff53fdb815d4d1a45c0adbd4b8cdafd119d9fd",
         "--revision",
-        "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
+        "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
         "--output",
         "./modelo-100.boe"
       ],
@@ -493,10 +493,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "426db3e4c9bace03dd7e9742179f3e2a4f4a8d538740a1fb4b3ac53751444fe9",
+          "bucket_event_id": "41029f72d9844f802929e4c420c60b9eb944b338e42612f9e764b59a8d5ab93f",
           "bucket_id": "<bucket-id>",
           "byte_size": 2986,
-          "calculation_revision_id": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
+          "calculation_revision_id": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
           "file_sha256": "df63bb7a63de15dfb95065a60717f70705dbea393f220435bd86e74ef2077cf9",
           "filing_year": 2025,
           "format": "xml-dictionary",

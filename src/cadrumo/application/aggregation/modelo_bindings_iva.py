@@ -50,6 +50,7 @@ from .invoice_devengo import (
 )
 from .invoice_iva_source import (
     cash_accounting_enrolled,
+    double_counted_movement_diagnostics,
     invoice_iva_finding_diagnostics,
     period_invoice_iva_findings,
 )
@@ -74,6 +75,7 @@ from .modelo_bindings_invoice_iva import (
     out_of_window_summary_diagnostics,
     recargo_rate_mismatch_diagnostics,
     reverse_charge_underivable_diagnostics,
+    sale_abroad_recorded_as_domestic_diagnostics,
 )
 from .modelo_bindings_support import (
     STORAGE_DEGRADATION_ERRORS,
@@ -566,6 +568,10 @@ class LedgerIvaAggregationSourceResolver:
                 invoice_screen.reverse_charge_underivable,
                 resolver_id=self.resolver_id,
             )
+            + sale_abroad_recorded_as_domestic_diagnostics(
+                invoice_screen.sales_abroad_recorded_as_domestic,
+                resolver_id=self.resolver_id,
+            )
             + category_counterparty_mismatch_diagnostics(
                 invoice_screen.category_counterparty_mismatches,
                 resolver_id=self.resolver_id,
@@ -617,6 +623,7 @@ class LedgerIvaAggregationSourceResolver:
                 source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
             )
+            + double_counted_movement_diagnostics(aggregation.double_counted_movements, resolver_id=self.resolver_id)
         )
 
     def _unrouted_diagnostics(

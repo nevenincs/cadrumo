@@ -79,6 +79,7 @@ class _InvoiceCorrectionFigures(MachineSecretPayload):
     """Decimal strings for the numeric fields accepted by invoice update."""
 
     taxable_base: SecretStr | None = None
+    iva_rate: SecretStr | None = None
     iva_amount: SecretStr | None = None
     total: SecretStr | None = None
     retention_rate: SecretStr | None = None

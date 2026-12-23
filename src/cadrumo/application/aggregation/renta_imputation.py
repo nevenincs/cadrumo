@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
+from ...core.parsing.dates import parse_iso8601_date
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.cash_election_minimum_years import cash_election_minimum_years
@@ -86,11 +87,14 @@ def accruing_invoices(
 ) -> tuple[Invoice, ...]:
     """Return the bucket's invoices of ``kind`` accruing in the window, or carried into it by a change of criterion.
 
-    An unknown accrual is read at its issue date.
+    An unknown accrual is read at its issue date. An invoice issued before the activity started is
+    none of its income, so it is not returned.
     """
 
     def reaches_window(invoice: Invoice, *, authority: GovernedFactSource) -> bool:
         accrual = invoice_accrual_date(invoice, authority=authority) or invoice.issued_at
+        if kind is InvoiceKind.ISSUED and criteria.precedes_activity(accrual, as_of=end):
+            return False
         entry = accrual_entry_date(accrual, criteria, through_year=end.year, authority=authority)
         return start <= accrual <= end or (entry is not None and start <= entry <= end)
 
@@ -184,6 +188,7 @@ ACCRUAL_DEFAULT_SOURCE_KIND: Final[str] = "irpf_accrual_legal_default"
 ACCRUAL_DEFAULT_LEGAL_REFS: Final[tuple[LegalRefId, ...]] = ("ley-35-2006:art-14", "rd-439-2007:art-7")
 """LIRPF art. 14.1.b and RIRPF art. 7: activity income and expense follow accrual unless cash is elected."""
 
+_ACTIVITY_START_PATH: Final[str] = "censo.activity_start_date"
 _CRITERION_PATH: Final[str] = "irpf.activity_income_imputation_criterion"
 _COMMERCIAL_ACCOUNTING_PATH: Final[str] = "irpf.codigo_comercio_accounting"
 _ESTIMATION_REGIME_PATH: Final[str] = "irpf.estimation_regime"
@@ -240,6 +245,23 @@ class ImputationCriteria:
         if len(values) != 1:
             return None
         return ActivityImputationCriterion(str(next(iter(values))))
+
+    def precedes_activity(self, day: date, *, as_of: date) -> bool:
+        """Say whether income of ``day`` is earlier than the activity start date in force on ``as_of``.
+
+        The pago fraccionado and the annual return declare the yield of the activity, which has
+        none before it starts. The start date in force on the window's last day is read, so an
+        activity resumed later does not move the start of the one a past year declares. With no
+        start date, or two that disagree, nothing is known to precede it.
+        """
+        starts = {
+            started
+            for fact in profile_facts_at(self.facts, _ACTIVITY_START_PATH)
+            if (fact.valid_from is None or fact.valid_from <= as_of)
+            and (fact.valid_to is None or fact.valid_to >= as_of)
+            and (started := parse_iso8601_date(str(fact.value))) is not None
+        }
+        return len(starts) == 1 and day < next(iter(starts))
 
     def unsettled(self, year: int, *, authority: GovernedFactSource) -> str | None:
         """Say why ``year`` states no single criterion and the legal default cannot stand for it, or ``None``.

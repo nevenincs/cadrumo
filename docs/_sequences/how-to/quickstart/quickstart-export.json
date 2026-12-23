@@ -283,10 +283,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "f149096299ea2a18b62a3f4f2d3051cd4a74d5f9ee4728a9830bceed90ef51d3",
+          "bucket_event_id": "4bcef013dd7608317a22fbdb27ba5c1e27ebfe442831b56de021209ca48bf4c5",
           "bucket_id": "<bucket-id>",
           "byte_size": 946,
-          "calculation_revision_id": "8cd9888e48e7564c6f6e79cb678b463c0be9dcee4878cd82c5967f5a48456c92",
+          "calculation_revision_id": "acb8054f7aed90262fe5457e1cbe898d89efee0188e1dff9a9dcb672ab1cfa8e",
           "file_sha256": "77e3d52f4b731a1ce2a2bc30b3c88ee091ce17b370140d5db054aa32e1a22942",
           "filing_year": 2026,
           "format": "fichero-boe",

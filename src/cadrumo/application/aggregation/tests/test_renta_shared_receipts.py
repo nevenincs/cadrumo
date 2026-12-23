@@ -91,7 +91,7 @@ def _differences(resolution: CalculationSourceResolution) -> list[dict[str, str]
     return [
         dict(item.fact.values)
         for item in resolution.diagnostics
-        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE
+        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_GAIN
     ]
 
 
@@ -117,7 +117,9 @@ def test_one_receipt_for_two_invoices_declares_both(
 
     resolution = _quarter(operation, facts, (row,), invoices)
 
-    assert resolution.binding_values[INCOME_M130_01] == _BOTH
+    assert resolution.binding_values[INCOME_M130_01] == _BOTH + sum(
+        (Decimal(difference["amount"]) for difference in differences), Decimal("0")
+    )
     assert resolution.binding_values[_CREDIT_M130_06] == Decimal("300.00")
     assert unresolved_bindings(resolution) == set()
     assert left_out_movements(resolution) == []

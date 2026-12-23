@@ -409,6 +409,12 @@ class PurchaseInvoiceEvidenceResult(BaseModel):
 
     record: PurchaseInvoiceEvidence
     bucket_event_ids: tuple[str, ...] = ()
+    same_document_evidence_ids: tuple[str, ...] = ()
+    """The records that already held an added document, oldest first; empty when its bytes are new.
+
+    An add that stored nothing because the document was held names its own record here. A
+    repeated idempotency key is the same add answered again, so it names none.
+    """
 
 
 def _load(ports: LedgerEvidencePorts, bucket_id: str) -> list[PurchaseInvoiceEvidence]:
@@ -417,6 +423,8 @@ def _load(ports: LedgerEvidencePorts, bucket_id: str) -> list[PurchaseInvoiceEvi
 
 _EVIDENCE_EVENT_PAYLOAD_VERSION = 1
 _EVIDENCE_MUTATION_ATTEMPTS = 4
+MAX_SAME_DOCUMENT_EVIDENCE_IDS = 20
+"""How many earlier records of one document an add names."""
 
 
 def prepare_purchase_invoice_evidence_update(
@@ -939,8 +947,11 @@ def _commit_evidence_add(
         if replay := _keyed_add_replay([] if keyed_prior is None else [keyed_prior], facts, keyed_id):
             return replay
         same_source = evidence_repository.holding_source(bucket_id=facts.bucket_id, source_sha256=facts.digest)
+        same_document_ids = tuple(
+            row.evidence_id for row in sorted(same_source, key=lambda row: (row.created_at, row.evidence_id))
+        )[:MAX_SAME_DOCUMENT_EVIDENCE_IDS]
         if held := _held_document_replay(list(same_source), facts):
-            return held
+            return held.model_copy(update={"same_document_evidence_ids": same_document_ids})
         existing_ids = _StoredEvidenceIds(evidence_repository, facts.bucket_id)
         evidence_id = keyed_id
         if evidence_id is None:
@@ -983,7 +994,9 @@ def _commit_evidence_add(
         except LedgerPersistenceConflictError as exc:
             last_conflict = exc
             continue
-        return PurchaseInvoiceEvidenceResult(record=record, bucket_event_ids=(event.event_id,))
+        return PurchaseInvoiceEvidenceResult(
+            record=record, bucket_event_ids=(event.event_id,), same_document_evidence_ids=same_document_ids
+        )
     if last_conflict is not None:
         raise last_conflict
     raise AssertionError("evidence add retries exhausted without a revision conflict")

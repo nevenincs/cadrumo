@@ -121,6 +121,8 @@ _VALUES = {
     "invoice": "F-2025/0042",
     "counterparty": "Asesoría Ejemplo SL",
     "record": "2",
+    "table_class": "Equipos electrónicos",
+    "table_classes": "Maquinaria; Elementos de transporte",
     "payer": "Banco Ejemplo SA",
     "country": "FR",
     "figure": "irpf.previous_year_economic_activity_net_income",

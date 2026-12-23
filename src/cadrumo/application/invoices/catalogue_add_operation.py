@@ -35,7 +35,14 @@ from ...domain.invoices.business_premises import BusinessPremisesLease
 from ...domain.invoices.enums import InvoiceClass, IvaRate, iva_rate_slots_on
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.models import Invoice, InvoiceLine
-from ...domain.invoices.rule_findings import refusal_fields
+from ...domain.invoices.rule_findings import (
+    InvoiceRuleFinding,
+    InvoiceRuleFindingCode,
+    invoice_rule_refusal,
+    refusal_fields,
+    undeclared_vocabulary_finding,
+    undeclared_vocabulary_refusal,
+)
 from ...domain.iva.schema import IvaCategory
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -295,8 +302,12 @@ def _invoice_add_category(
         None,
     )
     if category is None:
-        raise InvoiceValidationError(
-            "IVA category is not declared by the active registry", context={"fields": ("iva_category",)}
+        raise invoice_rule_refusal(
+            InvoiceRuleFinding(
+                InvoiceRuleFindingCode.IVA_CATEGORY_UNDECLARED,
+                "IVA category is not declared by the active registry",
+                ("iva_category",),
+            )
         )
     return category
 
@@ -320,8 +331,12 @@ def _invoice_add_class(
         None,
     )
     if invoice_class is None:
-        raise InvoiceValidationError(
-            "invoice class is not declared by the active registry", context={"fields": ("invoice_class",)}
+        raise undeclared_vocabulary_refusal(
+            undeclared_vocabulary_finding(
+                "invoice_class",
+                class_catalogue.invoice_class_choices,
+                "invoice class is not declared by the active registry",
+            )
         )
     return invoice_class
 

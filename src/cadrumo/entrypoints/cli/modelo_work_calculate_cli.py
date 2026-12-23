@@ -20,6 +20,7 @@ from ...application.modelo.m303_filing_answer_contracts import ModeloWorkCalcula
 from ...application.modelo.m303_filing_evidence import m303_filing_evidence_failure
 from ...application.modelo.work_calculation_contracts import (
     ModeloWorkCalculateCallerContext,
+    ModeloWorkCalculateMissingResult,
     ModeloWorkCalculatePublicResultV3,
     ModeloWorkCalculateRequest,
 )
@@ -29,7 +30,7 @@ from ...core.hashing import canonical_json_bytes
 from ...core.i18n.render import output_language as current_output_language
 from ...core.i18n.render import tr
 from ...core.irnr import M210GrossIncomeSourceMode
-from ...core.json_contract import Notice
+from ...core.json_contract import Notice, NoticeSeverity
 from ...core.rescate_type import RescateType
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from .common import common_no_active_profile_refusal, emit_envelope
@@ -232,6 +233,23 @@ def run_work_calculate(
     _emit_work_calculation(ctx, projection)
 
 
+def _missing_result_notices(missing: ModeloWorkCalculateMissingResult | None) -> list[Notice]:
+    """Warn that the saved draft gives no result, in the words the calculation served."""
+    if missing is None:
+        return []
+    return [
+        Notice(
+            severity=NoticeSeverity.WARNING,
+            code="modelo.work.calculate.missing_result",
+            message=missing.words,
+            context={
+                "casilla_ids": ",".join(missing.casilla_ids),
+                "awaited_binding_ids": ",".join(missing.awaited_binding_ids),
+            },
+        )
+    ]
+
+
 def _emit_work_calculation(ctx: typer.Context, projection: ModeloWorkCalculatePublicResultV3) -> None:
     snapshot = projection.calculation
     advisories = projection.advisories
@@ -260,6 +278,7 @@ def _emit_work_calculation(ctx: typer.Context, projection: ModeloWorkCalculatePu
     statement_notices, statement_lines = replaced_head_statement_output(
         projection.replaced_head, command="modelo.work.calculate"
     )
+    missing_result_notices = _missing_result_notices(projection.missing_result)
     try:
         result = WorkCalculateResult.model_validate(
             {
@@ -289,9 +308,11 @@ def _emit_work_calculation(ctx: typer.Context, projection: ModeloWorkCalculatePu
             *work_plazo_lines_from_posture(posture),
             *source_advisory_lines,
             *statement_lines,
+            *(f"warning\t{notice.message}" for notice in missing_result_notices),
             saved_confirmation,
         ],
         notices=[
+            *missing_result_notices,
             *statement_notices,
             *(
                 [

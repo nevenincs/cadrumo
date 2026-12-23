@@ -164,13 +164,31 @@ class ModeloWorkCalculateReplacedHead(BaseModel):
         return self
 
 
+class ModeloWorkCalculateMissingResult(BaseModel):
+    """Why a saved calculation is not ready: the box that holds the declaration's result has no value.
+
+    ``casilla_ids`` are the result boxes left empty, and ``awaited_binding_ids``
+    the entries of ``unresolved_bindings`` they read, directly or through other
+    empty boxes; it is empty when no source input is what holds them back.
+    ``words`` says both in the result's ``words_language``.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    casilla_ids: Annotated[tuple[Annotated[str, Field(min_length=1, max_length=256)], ...], Field(min_length=1)]
+    awaited_binding_ids: tuple[Annotated[str, Field(min_length=1, max_length=256)], ...]
+    words: Annotated[str, Field(min_length=1, max_length=4_096)]
+
+
 class ModeloWorkCalculatePublicResultV3(BaseModel):
     """Writer-returned calculation facts and advisories under the same authority.
 
     A box in ``unresolved_casillas`` or bound by a binding in
     ``unresolved_bindings`` has no value in ``calculation``. Both lists, and the
     words in them, are the Modelo 100 projection's, in ``words_language``; they
-    describe this run and are not stored with the revision.
+    describe this run and are not stored with the revision. ``missing_result``
+    is set when what they leave empty includes the declaration's result: the
+    calculation is saved as a draft and is not ready.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -188,6 +206,8 @@ class ModeloWorkCalculatePublicResultV3(BaseModel):
     #: ``None`` when the work unit had no calculation before this one, or when
     #: this one left the same revision current.
     replaced_head: ModeloWorkCalculateReplacedHead | None = None
+    #: ``None`` when the calculation gives a result, zero included, or the modelo declares none.
+    missing_result: ModeloWorkCalculateMissingResult | None = None
 
     @model_validator(mode="after")
     def _same_publication(self) -> Self:
@@ -202,7 +222,16 @@ class ModeloWorkCalculatePublicResultV3(BaseModel):
             self.unresolved_bindings,
             self.unresolved_casillas,
         )
+        if self.missing_result is not None:
+            self._require_missing_result_unresolved(self.missing_result)
         return self
+
+    def _require_missing_result_unresolved(self, missing: ModeloWorkCalculateMissingResult) -> None:
+        empty = {row.casilla_id for row in (*self.unresolved_casillas, *self.unresolved_bindings)}
+        if not empty.issuperset(missing.casilla_ids) or not {
+            row.binding_id for row in self.unresolved_bindings
+        }.issuperset(missing.awaited_binding_ids):
+            raise ValueError("a missing result names a box or an input the calculation did not leave unresolved")
 
     def _require_parent_coordinates(self) -> None:
         if (

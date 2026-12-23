@@ -377,7 +377,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
+          "value": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47"
         }
       ],
       "envelope": {
@@ -468,7 +468,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1056,7 +1056,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1153,7 +1153,7 @@
         "modelo",
         "work",
         "verify",
-        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
+        "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47"
       ],
       "captures": [],
       "envelope": {
@@ -1205,7 +1205,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1249,7 +1249,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
+          "verification_report_id": "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -1281,7 +1281,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.file\nfiling_record_id\te7cb0c35ea48a0df5450bb687866cb6f1cdaed18f8501966fadfdf0c45701629\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.file\nfiling_record_id\t1a6c81ea13a729e42b6e35c5376c8e358e40bc2069439698997ed6e35621aa6e\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -1338,10 +1338,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "1be5101075f056917aaf04a3ec69bad4b989bda4e4e03f9caf0121075d5f9db7",
+          "bucket_event_id": "98f1905e37fe4c5ff801bfffd4489bb2f454f3d8d570d0d892a29a9a799c6e3b",
           "bucket_id": "<bucket-id>",
           "byte_size": 2948,
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "file_sha256": "172aa359db8236b841ea0f48c4f9b9425d0138a191b62f1887ab797c6d6bf97a",
           "filing_year": 2026,
           "format": "fichero-boe",

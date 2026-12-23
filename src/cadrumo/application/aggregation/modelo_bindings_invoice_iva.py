@@ -11,13 +11,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Protocol
+from typing import Final, Protocol
 
 from pydantic import ValidationError
 
 from ...core.aggregation import BindingSourceKind
 from ...core.i18n.translatable import Translatable as tr
-from ...core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
+from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -41,7 +41,7 @@ from ...domain.calculations.registry.ledger_iva_bindings import (
 )
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.invoices.catalogue import refusal_naming_invoice
-from ...domain.invoices.enums import IvaRate, iva_rate_kind, iva_rate_percentage
+from ...domain.invoices.enums import IvaRate, iva_rate_kind, iva_rate_percentage, iva_rate_slots_on
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.invoices.rectification_modification import (
@@ -54,9 +54,11 @@ from ...domain.invoices.rectification_period import (
     RectificationPeriodRoute,
     decide_rectification_period,
 )
+from ...domain.invoices.service import recipient_self_assesses
 from ...domain.iva.components import registry_category_projection
-from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance
-from ...domain.iva.errors import IvaValidationError
+from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance, purchase_document_deduction_authority
+from ...domain.iva.errors import IvaRateNotFoundError, IvaValidationError
+from ...domain.iva.establishment import SPAIN_COUNTRY_CODE
 from ...domain.iva.flow import (
     IvaFlowDirection,
     derive_flow_for_classification,
@@ -67,7 +69,13 @@ from ...domain.iva.flow import (
 from ...domain.iva.invoice_classification import classify_invoice_line_for_iva, invoice_line_to_iva_observation
 from ...domain.iva.prorrata import InputClassification
 from ...domain.iva.recargo_equivalencia import recargo_rate_record_for_applied_rate
-from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
+from ...domain.iva.schema import (
+    InvoiceKind,
+    IvaCategory,
+    IvaLedgerObservationRole,
+    IvaRateKind,
+)
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.models import Transaction
 from ..invoices.source_observations import is_rectificativa, rectified_invoices
@@ -126,12 +134,21 @@ class DeductionAuthority(Protocol):
         """The differentiated prorrata sector the deduction is apportioned to."""
 
 
+#: The deduction catalogue's category groups the supplier's invoice justifies, with the current kind of each.
+_CURRENT_KIND_BY_CATEGORY_PROJECTION: Final[tuple[tuple[str, str], ...]] = (
+    ("category.domestic", "domestic_current"),
+    ("category.intra_eu", "intra_eu_current"),
+)
+
+
 @dataclass(frozen=True, slots=True)
 class InvoiceEvidenceDeduction:
-    """A received domestic invoice as its own ``domestic_current`` deduction authority.
+    """A received invoice as its own current deduction authority.
 
-    Fact 0085 names ``invoice_evidence`` as the authority a domestic deduction
-    requires (LIVA art. 97, RIVA art. 99), and LIVA art. 108.Dos.5.º excludes
+    LIVA art. 97.Uno makes the supplier's invoice the document that justifies
+    the deduction of a domestic purchase (1.º), of an intra-community
+    acquisition of goods (2.º) and of a service from another member state (4.º);
+    fact 0085 names the evidence each requires. LIVA art. 108.Dos.5.º excludes
     from the bienes de inversión every acquisition below the escaso-valor
     threshold, so such a line can only be a current deduction.
     """
@@ -454,14 +471,14 @@ def _declared_category_line_observation(
     # The rate slot still supplies the rate kind and the applied rate; only the
     # category, and the flow it implies, come from the invoice's declaration --
     # the order the bank-transaction feed resolves them in.
-    classification = classify_invoice_line_for_iva(
-        iva_rate=line.iva_rate,
-        invoice_kind=invoice.kind,
-        on_date=devengo_date,
-        operation=operation,
-    )
-    if classification is None or classification.rate_kind is None:
-        return None
+    rate_kind = iva_rate_kind(line.iva_rate, devengo_date, authority=operation)
+    if rate_kind is None:
+        # The not-subject slot carries no tier. A supply the place-of-supply
+        # rules locate abroad still declares its base, at the catalogue's
+        # no-percentage tier; an art. 7 operation has no box to declare it in.
+        if _is_domestic_not_subject(category, effective_date=devengo_date, operation=operation):
+            return None
+        rate_kind = resolve_iva_rate_kind_catalogue(effective_date=devengo_date, authority=operation).exempt_token
     flow_direction = derive_flow_for_classification(
         category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
     )
@@ -481,7 +498,7 @@ def _declared_category_line_observation(
             ledger_id=ledger_id,
             transaction_date=devengo_date,
             category=category,
-            rate_kind=classification.rate_kind,
+            rate_kind=rate_kind,
             flow_direction=flow_direction,
             base_amount=base_amount_eur,
             iva_amount=iva_amount_eur,
@@ -500,6 +517,33 @@ def _declared_category_line_observation(
             prorrata_sector_id=(deduction_authority.prorrata_sector_id if deduction_authority is not None else None),
             one_stop_shop_regime=invoice.oss_ioss_regime,
         )
+
+
+def _is_domestic_not_subject(
+    category: IvaCategory, *, effective_date: date, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether ``category`` is the LIVA art. 7 one: an operation in Spain that the tax does not reach."""
+    catalogue = resolve_iva_category_catalogue(effective_date=effective_date, authority=operation)
+    return catalogue.require(category) == catalogue.require("domestic_not_subject")
+
+
+def _sale_abroad_recorded_as_domestic(
+    invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether an issued invoice to a customer abroad is recorded as an operation in Spain that is not subject.
+
+    A supply the customer's country takes out of the territory (LIVA arts. 68 to
+    70) is declared in its own box, and an art. 7 operation in none. The record
+    may be right, so nothing is reclassified: the invoice is named for the
+    person to say which of the two it is.
+    """
+    return (
+        invoice.kind is InvoiceKind.ISSUED
+        and invoice.iva_category is not None
+        and invoice.counterparty_country != SPAIN_COUNTRY_CODE
+        and _is_domestic_not_subject(invoice.iva_category, effective_date=devengo_date, operation=operation)
+        and any(line_contributes_to_the_iva_screen(line.subtotal, line.iva_amount) for line in invoice.lines)
+    )
 
 
 def iva_category_unresolved(
@@ -639,6 +683,64 @@ def reverse_charge_cuota_not_derivable(invoice: Invoice, *, operation: PinnedAut
     )
 
 
+def self_assessed_invoice(
+    invoice: Invoice,
+    *,
+    linked_movements: Sequence[Transaction],
+    devengo_date: date,
+    operation: PinnedAuthorityOperation,
+) -> Invoice:
+    """Read a received reverse charge with the cuota its recipient owes, at the rate the records state.
+
+    The supplier charges no IVA, so the document states no cuota and mostly no
+    rate; the recipient owes the cuota all the same (LIVA art. 84.Uno.2.º), at
+    the rate of the operation. A line that states a rate is read at it, and any
+    other at the one the filer recorded on the payment. No rate is assumed: with
+    none recorded, or payments that record different ones, the line stays as it
+    is and :func:`reverse_charge_cuota_not_derivable` names the invoice.
+
+    The stored invoice keeps what the document says; this reading feeds the
+    declaration alone.
+    """
+    if not recipient_self_assesses(invoice, authority=operation):
+        return invoice
+    recorded = _recorded_iva_rate_slot(linked_movements, devengo_date, operation=operation)
+    lines: list[InvoiceLine] = []
+    for line in invoice.lines:
+        slot, percentage = line.iva_rate, iva_rate_percentage(line.iva_rate, devengo_date, authority=operation)
+        if (percentage is None or percentage == Decimal("0")) and recorded is not None:
+            slot, percentage = recorded
+        if line.iva_amount == Decimal("0") and percentage is not None and percentage > Decimal("0"):
+            cuota = round_to_cents(line.subtotal * percentage)
+            lines.append(line.model_copy(update={"iva_rate": slot, "iva_amount": cuota}))
+        else:
+            lines.append(line)
+    return invoice.model_copy(update={"lines": tuple(lines)})
+
+
+def _recorded_iva_rate_slot(
+    linked_movements: Sequence[Transaction], on_date: date, *, operation: PinnedAuthorityOperation
+) -> tuple[IvaRate, Decimal] | None:
+    """The slot in force on ``on_date`` of the one positive rate the payments record, or ``None``."""
+    recorded = {
+        movement.iva_rate
+        for movement in linked_movements
+        if movement.iva_rate is not None and movement.iva_rate > Decimal("0")
+    }
+    if len(recorded) != 1:
+        return None
+    (rate,) = recorded
+    for slot in iva_rate_slots_on(on_date, authority=operation):
+        try:
+            percentage = iva_rate_percentage(slot, on_date, authority=operation)
+        except (IvaRateNotFoundError, RegistryValidationError):
+            # A transitional slot outside its statutory window is no rate of that day.
+            continue
+        if percentage is not None and percentage == rate:
+            return slot, percentage
+    return None
+
+
 def category_counterparty_mismatch_diagnostics(
     invoices: Sequence[Invoice],
     *,
@@ -679,6 +781,36 @@ def category_counterparty_mismatch_diagnostics(
     )
 
 
+def _named_invoice_fact(sentence: CalculationNoteSentence, invoice: Invoice) -> CalculationNoteFact:
+    """Name ``invoice`` in ``sentence`` by its number, counterparty, date and total."""
+    return CalculationNoteFact.of(
+        sentence,
+        rows=(invoice.invoice_id,),
+        row_date=invoice.issued_at.isoformat(),
+        invoice_number=invoice.invoice_number,
+        counterparty=invoice.counterparty_name,
+        row_amount=invoice.grand_total,
+        row_currency=invoice.currency,
+    )
+
+
+def sale_abroad_recorded_as_domestic_diagnostics(
+    invoices: Sequence[Invoice],
+    *,
+    resolver_id: str,
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each sale to a customer abroad left out because it is recorded as not subject within Spain."""
+    return source_diagnostics_for(
+        invoices,
+        reason="ledger_movement_incomplete",
+        source_kind="ledger_iva_aggregation",
+        resolver_id=resolver_id,
+        source_ref=lambda invoice: f"invoice:{invoice.invoice_id}",
+        message=lambda _invoice: "sale to a customer abroad recorded as a domestic operation that is not subject",
+        fact=lambda invoice: _named_invoice_fact(CalculationNoteSentence.INVOICE_NOT_SUBJECT_CUSTOMER_ABROAD, invoice),
+    )
+
+
 def reverse_charge_underivable_diagnostics(
     invoices: Sequence[Invoice],
     *,
@@ -706,13 +838,14 @@ def reverse_charge_underivable_diagnostics(
                 if invoice.iva_category is not None and invoice.iva_category
                 else "no category"
             )
-            + ", so the recipient owes the self-assessed cuota, but no line states a rated tier to compute "
-            "it from -- the cuota is NOT declared on this modelo"
+            + ", so the recipient owes the self-assessed cuota, but neither it nor its payment "
+            "states a rate to compute it from -- the cuota is NOT declared on this modelo"
         ),
         remedy=lambda _invoice: (
-            "Record the rate the supply bore on the invoice line, keeping its cuota at zero, "
-            "then recalculate so the self-assessment reaches its casilla"
+            "Record the IVA rate on the payment or on the invoice, then recalculate so the "
+            "self-assessment reaches its casilla"
         ),
+        fact=lambda invoice: _named_invoice_fact(CalculationNoteSentence.INVOICE_REVERSE_CHARGE_RATE_MISSING, invoice),
     )
 
 
@@ -961,9 +1094,9 @@ class ScreenedInvoiceIva:
             caller can disclose how their period placement was arrived at.
         category_counterparty_mismatches: invoices withheld because the declared
             category and the counterparty country contradict each other.
-        reverse_charge_underivable: invoices declaring a reverse charge whose
-            line carries no rate slot, so no cuota can be derived without
-            inventing one.
+        reverse_charge_underivable: received reverse charges neither the
+            document nor its payment records a rate for, so their self-assessed
+            cuota is left out and they are named.
         deduction_authority_missing: received invoices whose lines contribute
             IVA evidence but whose deduction family resolves neither from the
             paying movements' agreed classification nor from the invoice itself
@@ -1000,6 +1133,9 @@ class ScreenedInvoiceIva:
             territory or regime the operation falls under, so they are
             declared under none and the period is blocked until the operator
             records the category on the invoice.
+        sales_abroad_recorded_as_domestic: issued invoices to a customer abroad
+            recorded as an operation in Spain that is not subject (LIVA art. 7),
+            which no box declares. They are left out and named, and block nothing.
     """
 
     observations: tuple[IvaLedgerObservation, ...] = ()
@@ -1014,6 +1150,7 @@ class ScreenedInvoiceIva:
     rectificativas: tuple[ScreenedRectificativa, ...] = ()
     used_goods_margin_unmodelled: tuple[Invoice, ...] = ()
     iva_category_unresolved: tuple[Invoice, ...] = ()
+    sales_abroad_recorded_as_domestic: tuple[Invoice, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1041,6 +1178,7 @@ class _ScreenedInvoiceIvaResult:
     rectificativa_issued_refusal: IssuedRectificationDeclarationRefusal | None = None
     used_goods_margin_unmodelled: bool = False
     iva_category_unresolved: bool = False
+    sale_abroad_recorded_as_domestic: bool = False
 
 
 def invoice_screen_of(aggregation: IvaLedgerAggregation) -> ScreenedInvoiceIva:
@@ -1142,6 +1280,7 @@ class _FlaggedInvoices:
     rectificativas: list[ScreenedRectificativa] = field(default_factory=list)
     used_goods_margin_unmodelled: list[Invoice] = field(default_factory=list)
     iva_category_unresolved: list[Invoice] = field(default_factory=list)
+    sales_abroad_recorded_as_domestic: list[Invoice] = field(default_factory=list)
 
     def record(self, invoice: Invoice, screened: _ScreenedInvoiceIvaResult) -> None:
         if screened.rectificativa is not None and screened.rectificativa_period is not None:
@@ -1159,6 +1298,8 @@ class _FlaggedInvoices:
             self.used_goods_margin_unmodelled.append(invoice)
         if screened.iva_category_unresolved:
             self.iva_category_unresolved.append(invoice)
+        if screened.sale_abroad_recorded_as_domestic:
+            self.sales_abroad_recorded_as_domestic.append(invoice)
         if screened.reverse_charge_underivable:
             self.reverse_charge_underivable.append(invoice)
         if screened.recargo_rate_divergence is not None:
@@ -1232,6 +1373,7 @@ def _collect_screened_invoice_results(
         rectificativas=tuple(flagged.rectificativas),
         used_goods_margin_unmodelled=tuple(flagged.used_goods_margin_unmodelled),
         iva_category_unresolved=tuple(flagged.iva_category_unresolved),
+        sales_abroad_recorded_as_domestic=tuple(flagged.sales_abroad_recorded_as_domestic),
     )
 
 
@@ -1530,6 +1672,9 @@ def screened_invoice_iva_result(
             category_counterparty_mismatch=False,
             iva_category_unresolved=True,
         )
+    invoice = self_assessed_invoice(
+        invoice, linked_movements=linked_movements, devengo_date=devengo.devengo_date, operation=operation
+    )
     reverse_charge_underivable = reverse_charge_cuota_not_derivable(invoice, operation=operation)
     recargo_rate_divergence = modelo_bindings_invoice_iva_recargo_rate_divergence(
         invoice,
@@ -1582,6 +1727,9 @@ def screened_invoice_iva_result(
         ),
         deduction_authority_missing=deduction_authority_missing,
         category_counterparty_mismatch=category_counterparty_mismatch,
+        sale_abroad_recorded_as_domestic=_sale_abroad_recorded_as_domestic(
+            invoice, devengo_date=devengo.devengo_date, operation=operation
+        ),
     )
 
 
@@ -1682,13 +1830,22 @@ def _agreed_classification(classified: Sequence[Transaction]) -> Transaction | N
     return classified[0] if len(identities) == 1 else None
 
 
-def _category_is_domestic(invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation) -> bool:
-    """Return whether the invoice declares an IVA category, and it is a domestic one."""
-    declarations = resolve_iva_deduction_catalogue(effective_date=devengo_date, authority=operation).declarations
-    domestic_categories = frozenset(
-        token.strip() for token in declarations["category.domestic"].split(",") if token.strip()
-    )
-    return invoice.iva_category is not None and invoice.iva_category.value in domestic_categories
+def _current_deduction_kind(
+    invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation
+) -> IvaDeductionFactKind | None:
+    """The current deduction the invoice's own category belongs to, or ``None`` when its document is not enough.
+
+    A domestic purchase and an intra-community one are justified by the
+    supplier's invoice (LIVA art. 97.Uno.1.º, 2.º and 4.º). An import is not.
+    """
+    if invoice.iva_category is None:
+        return None
+    catalogue = resolve_iva_deduction_catalogue(effective_date=devengo_date, authority=operation)
+    for category_projection, kind_token in _CURRENT_KIND_BY_CATEGORY_PROJECTION:
+        declared = catalogue.declarations[category_projection].split(",")
+        if invoice.iva_category.value in {token.strip() for token in declared}:
+            return IvaDeductionFactKind.from_registry(kind_token)
+    return None
 
 
 def _has_line_at_or_above(invoice: Invoice, threshold: Decimal) -> bool:
@@ -1712,12 +1869,12 @@ def invoice_deduction_authority(
     """Return the deduction identity a received invoice is declared under, or ``None``.
 
     The linked movements' recorded classification wins when they carry one and
-    agree on all of it. Otherwise a domestic invoice whose every cuota line sits
-    below the LIVA art. 108.Dos.5.º escaso-valor threshold is its own
-    ``domestic_current`` authority (fact 0085: ``invoice_evidence``). Anything
-    else -- a line that may be a bien de inversión, an import, an intra-EU
-    acquisition, linked movements that disagree -- has no identity, and the
-    caller reports the invoice instead of inventing one.
+    agree on all of it. Otherwise a domestic or intra-community invoice whose
+    every cuota line sits below the LIVA art. 108.Dos.5.º escaso-valor threshold
+    is its own current deduction (LIVA art. 97.Uno, fact 0085). Anything else --
+    a line that may be a bien de inversión, an import, linked movements that
+    disagree -- has no identity, and the caller reports the invoice instead of
+    inventing one.
     """
     if invoice.kind is not InvoiceKind.RECEIVED:
         return None
@@ -1733,15 +1890,19 @@ def invoice_deduction_authority(
         ):
             return None
         return agreed
-    if not _category_is_domestic(invoice, devengo_date=devengo_date, operation=operation):
+    kind = _current_deduction_kind(invoice, devengo_date=devengo_date, operation=operation)
+    if kind is None:
+        return None
+    evidence_authority = purchase_document_deduction_authority(kind, effective_date=devengo_date, authority=operation)
+    if evidence_authority is None:
         return None
     threshold = bien_inversion_threshold(operation_date=devengo_date, operation=operation)
     if _has_line_at_or_above(invoice, threshold):
         return None
     return InvoiceEvidenceDeduction(
-        deduction_fact_kind=IvaDeductionFactKind.from_registry("domestic_current"),
+        deduction_fact_kind=kind,
         deduction_provenance=IvaDeductionClassificationProvenance(
-            authority=IvaDeductionEvidenceAuthority.from_registry("invoice_evidence"),
+            authority=evidence_authority,
             source_locator=f"invoice:{invoice.invoice_id}",
             evidence_digest=invoice.invoice_id,
         ),

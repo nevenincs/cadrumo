@@ -983,12 +983,29 @@ export type ModeloUnusedHeadStatement = {
 export type ModeloWorkCalculateCallerContext = "replay_head" | "explicit";
 
 /**
+ * Why a saved calculation is not ready: the box that holds the declaration's
+ * result has no value.
+ *
+ * `casilla_ids` are the result boxes left empty, and `awaited_binding_ids` the
+ * entries of `unresolved_bindings` they read, directly or through other empty
+ * boxes; it is empty when no source input is what holds them back. `words`
+ * says both in the result's `words_language`.
+ */
+export type ModeloWorkCalculateMissingResult = {
+  casilla_ids: string[];
+  awaited_binding_ids: string[];
+  words: string;
+};
+
+/**
  * Writer-returned calculation facts and advisories under the same authority.
  *
  * A box in `unresolved_casillas` or bound by a binding in
  * `unresolved_bindings` has no value in `calculation`. Both lists, and the
  * words in them, are the Modelo 100 projection's, in `words_language`; they
- * describe this run and are not stored with the revision.
+ * describe this run and are not stored with the revision. `missing_result` is
+ * set when what they leave empty includes the declaration's result: the
+ * calculation is saved as a draft and is not ready.
  */
 export type ModeloWorkCalculatePublicResultV3 = {
   result_version: 3;
@@ -1002,6 +1019,7 @@ export type ModeloWorkCalculatePublicResultV3 = {
   unresolved_casillas: ProjectUnresolvedCasillaProjection[];
   words_language: OutputLanguage;
   replaced_head: ModeloWorkCalculateReplacedHead | null;
+  missing_result: ModeloWorkCalculateMissingResult | null;
 };
 
 /**
@@ -1060,43 +1078,6 @@ export type ModeloWorkDeadlinePostureSnapshot = {
   days_remaining: number | null;
   days_overdue: number | null;
   conditional_recargo_preview: ModeloWorkRecargoPreviewSnapshot | null;
-};
-
-/**
- * The exact unit an operator approved for discard.
- *
- * Discard is destructive, so approval is bound to a state rather than to an
- * id: the unit must still be the one that was shown. Carrying the observed
- * `updated_at` is what makes a stale approval refusable instead of silently
- * discarding a unit that moved after the operator looked at it.
- */
-export type ModeloWorkDiscardBaseline = {
-  work_unit_id: string;
-  name: string;
-  observed_updated_at: string;
-};
-
-/**
- * The committed discard and its writer-returned private metadata snapshot.
- */
-export type ModeloWorkDiscardPublicResultV2 = {
-  result_version: 2;
-  work_unit_id: string;
-  bucket_id: string;
-  discarded: true;
-  unit: ModeloWorkMetadataSnapshot;
-};
-
-/**
- * The approved unit and the reason recorded against its discard.
- *
- * `actor` is recorded as sent for a person's session. An automation's session
- * is recorded under its own session label, whatever the request carries.
- */
-export type ModeloWorkDiscardRequest = {
-  baseline: ModeloWorkDiscardBaseline;
-  reason?: string | null;
-  actor: string;
 };
 
 /**

@@ -85,7 +85,6 @@ GATE_REFUSED_REASONS: Final[frozenset[str]] = frozenset(
     {
         "unrouted_observation",
         "unrouted_declarable_quantity",
-        "invoice_reverse_charge_cuota_not_derivable",
         "m349_operation_unclassified",
         "unresolved_binding",
         "unhandled_binding_source",
@@ -228,6 +227,8 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "iva_movement_uncategorised": _C,
         # Not part of the declaration until its facts are complete; the filing is complete without it.
         "ledger_movement_incomplete": _C,
+        # Its self-assessed cuota is left out until its rate is recorded; the invoice is named.
+        "invoice_reverse_charge_cuota_not_derivable": _C,
         # Two sources hold different values for a figure that reaches no exported box.
         "precedence_tier_divergence_advisory": _C,
         # For the filer's information.
