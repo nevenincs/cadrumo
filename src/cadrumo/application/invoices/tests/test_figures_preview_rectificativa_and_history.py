@@ -119,12 +119,11 @@ def test_a_rectification_direction_the_registry_does_not_declare_is_refused_nami
     answer = _preview(_credit_note(rectification_direction="credit_note"), operation=operation)
 
     assert answer.verdict == "would_refuse"
-    other = [item for item in answer.rule_findings if item.code is InvoiceRuleFindingCode.OTHER_INVOICE_RULE]
-    assert len(other) == 1
-    assert other[0].fields == ("rectification_direction",)
-    values = {item.key: item.value for item in other[0].values}
-    assert values["fields"] == "rectification_direction"
-    assert "accepted values: minoracion, aumento" in str(values["cause"])
+    (named,) = answer.rule_findings
+    assert named.code is InvoiceRuleFindingCode.RECTIFICATION_VALUE_UNDECLARED
+    assert named.fields == ("rectification_direction",)
+    values = {item.key: item.value for item in named.values}
+    assert values == {"field": "rectification_direction", "accepted": "minoracion, aumento"}
 
 
 def test_a_refusal_naming_no_rule_carries_its_cause_and_fields() -> None:
@@ -181,11 +180,12 @@ def test_an_undeclared_class_lists_the_classes_the_registry_accepts(
     assert set(str(accepted).split(", ")) == {"ORDINARIA", "SIMPLIFICADA", "RECTIFICATIVA"}
 
 
-def test_an_issued_invoice_older_than_every_vocabulary_edition_previews_with_the_projection_warning(
+def test_an_issued_invoice_older_than_every_vocabulary_edition_previews_as_add_accepts_it(
     operation: PinnedAuthorityOperation,
 ) -> None:
     # Fifteen years below the registry floor lies before the first edition of every invoice
     # vocabulary (the classes are authored from RD 1619/2012's entry into force), so each projects.
+    # The IVA rates of that date are published, so nothing calls them a projection.
     floor = operation.supported_filing_years().date_envelope().floor
     draft = preview_draft(
         preview_line(unit_price="100", subtotal="100", iva_rate="NOT_SUBJECT", iva_amount="0"),
@@ -201,7 +201,5 @@ def test_an_issued_invoice_older_than_every_vocabulary_edition_previews_with_the
     answer = _preview(draft, operation=operation)
 
     assert answer.verdict == "would_accept", answer.rule_findings
-    projected = [item for item in answer.findings if item.code is FigureFindingCode.RATE_DATE_PROJECTED]
-    assert len(projected) == 1
-    assert projected[0].severity == "warning"
+    assert FigureFindingCode.RATE_DATE_PROJECTED not in [item.code for item in answer.findings]
     assert answer.invoice_id == _added_id(draft, operation)

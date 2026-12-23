@@ -48,6 +48,7 @@ from ...domain.invoices.figures import (
     compute_invoice_figures,
     compute_line_figures,
     dated_rate_slots,
+    line_rate_undeclared_finding,
     rate_refusal_finding,
 )
 from ...domain.invoices.models import Invoice
@@ -126,7 +127,7 @@ def _rate_date_unresolved_finding(on_date: date) -> FigureFinding:
 def _rate_date_projected_finding(on_date: date, nearest: date) -> FigureFinding:
     return FigureFinding(
         FigureFindingCode.RATE_DATE_PROJECTED,
-        "these IVA rates are read from the nearest declarations; this date predates the filing years",
+        "these IVA rates are read from the nearest edition; the registry publishes none for this date",
         ("iva_rate", "operation_date", "issued_at"),
         severity=FigureFindingSeverity.WARNING,
         values={"on_date": on_date.isoformat(), "nearest": nearest.isoformat()},
@@ -136,12 +137,14 @@ def _rate_date_projected_finding(on_date: date, nearest: date) -> FigureFinding:
 def _rate_date_findings(
     on_date: date,
     slots: tuple[DatedRateSlot, ...] | None,
-    operation: PinnedAuthorityOperation,
 ) -> tuple[FigureFinding, ...]:
+    """Warn only when a rate was read from another edition: a published one is in force, whatever the filing years."""
     if slots is None:
         return (_rate_date_unresolved_finding(on_date),)
-    floor = operation.supported_filing_years().date_envelope().floor
-    return (_rate_date_projected_finding(on_date, floor),) if on_date < floor else ()
+    editions = [slot.projected_from for slot in slots if slot.projected_from is not None]
+    if not editions:
+        return ()
+    return (_rate_date_projected_finding(on_date, min(editions, key=lambda edge: abs(edge - on_date))),)
 
 
 def _slots_on_date(
@@ -151,15 +154,6 @@ def _slots_on_date(
     """Return the date's slots; a registry failure is corrupt authority and stays a failure."""
     with validating_governed_facts(operation):
         return dated_rate_slots(on_date, authority=operation)
-
-
-def _rate_undeclared_finding(token: str) -> FigureFinding:
-    return FigureFinding(
-        FigureFindingCode.LINE_RATE_UNDECLARED,
-        "invoice line IVA rate is not declared by the active registry",
-        ("iva_rate",),
-        values={"slot": token},
-    )
 
 
 def _line_figures(
@@ -179,7 +173,7 @@ def _line_figures(
     rate_findings: tuple[FigureFinding, ...] = ()
     if line.iva_rate is not None and slots is not None:
         if slot is None:
-            rate_findings = (_rate_undeclared_finding(line.iva_rate),)
+            rate_findings = (line_rate_undeclared_finding(line.iva_rate),)
         elif not slot.in_force:
             rate_findings = (rate_refusal_finding(slot.slot, on_date, coverage_gap=slot.coverage_gap),)
     if not rate_findings:
@@ -523,7 +517,7 @@ def _preview_invoice_figures(
     request = _with_rate_line(request, on_date, operation)
     lines = tuple(_line_figures(line, slots, on_date) for line in request.lines)
     invoice = _invoice_figures(request, lines)
-    date_findings = _rate_date_findings(on_date, slots, operation)
+    date_findings = _rate_date_findings(on_date, slots)
     line_findings = tuple(finding for figures in lines for finding in figures.findings)
     every_finding = (*date_findings, *line_findings, *invoice.findings)
     missing = _missing_fields(request)

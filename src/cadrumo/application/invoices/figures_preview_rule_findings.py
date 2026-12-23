@@ -36,6 +36,7 @@ from ...domain.invoices.rule_findings import (
     refusal_causes,
     refusal_fields,
     stated_refusal_fields,
+    undeclared_vocabulary_finding,
 )
 from ...domain.invoices.validators import validate_counterparty_tax_id, validate_country_code
 from ...domain.iva.schema import InvoiceKind, IvaCategory
@@ -197,13 +198,7 @@ def _stated_class(
             authority=operation
         )
     except InvoiceValidationError as refused:
-        accepted = resolve_invoice_legal_classification_catalogue(authority=operation).invoice_class_choices
-        return InvoiceRuleFinding(
-            InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED,
-            str(refused),
-            ("invoice_class",),
-            values={"accepted": ", ".join(str(token) for token in accepted)},
-        )
+        return rule_finding_of(refused)
 
 
 def _stated_category(
@@ -214,7 +209,7 @@ def _stated_category(
     try:
         return declared_invoice_category(request.iva_category, effective_date=on_date, authority_operation=operation)
     except InvoiceValidationError as refused:
-        return InvoiceRuleFinding(InvoiceRuleFindingCode.IVA_CATEGORY_UNDECLARED, str(refused), ("iva_category",))
+        return rule_finding_of(refused)
 
 
 def _class_rule_findings(
@@ -275,7 +270,7 @@ def _rectification_token_findings(
         return ()
     catalogue = resolve_invoice_legal_classification_catalogue(effective_date=on_date, authority=operation)
     return tuple(
-        other_rule_finding((name,), cause=refused)
+        undeclared_vocabulary_finding(name, (item.token for item in catalogue.stated_vocabularies[name]), refused)
         for name, value in stated
         if value is not None
         for refused in (_undeclared_rectification_token(catalogue, name, value),)

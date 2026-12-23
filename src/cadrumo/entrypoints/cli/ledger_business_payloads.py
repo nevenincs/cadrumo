@@ -408,7 +408,12 @@ class EvidenceRecordPayload(OutputSchema):
 
 
 class EvidenceAddResult(EvidenceRecordPayload):
-    """JSON envelope for ``aeat app ledger evidence add``."""
+    """JSON envelope for ``aeat app ledger evidence add``.
+
+    ``same_document_evidence_ids`` names the records that already held the added document.
+    """
+
+    same_document_evidence_ids: list[str] = []
 
 
 class EvidenceViewResult(EvidenceRecordPayload):

@@ -424,7 +424,12 @@ def _runtime_registrations(
     from dev.locales.desktop_entry_option_keys import ENTRY_OPTION_KEYS, SERVED_ONLY_ENTRY_OPTION_KEYS
     from dev.locales.desktop_modelo_choice_keys import MODELO_CHOICE_KEYS
     from dev.locales.inventory_fstring_registrations import inventory_dynamic_registrations
-    from dev.locales.invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS
+    from dev.locales.invoice_figures_preview_keys import (
+        FINDING_KEYS,
+        RATE_SLOT_KEYS,
+        RULE_FINDING_KEYS,
+        STATED_VOCABULARY_KEYS,
+    )
     from dev.locales.record_group_fstring_registrations import record_group_dynamic_registrations
 
     from .m303_carry_fstring_registrations import m303_carry_error_registration
@@ -534,6 +539,11 @@ def _runtime_registrations(
             description="application.invoices.figures_preview.rule_finding.* (words of the closed document rules)",
             key_factory=lambda key: key,
             values=tuple(sorted(RULE_FINDING_KEYS)),
+        ),
+        FStringKeyRegistration(
+            description="application.invoices.stated_vocabulary.* (meanings of the declared classification values)",
+            key_factory=lambda key: key,
+            values=tuple(sorted(STATED_VOCABULARY_KEYS)),
         ),
         FStringKeyRegistration(
             description="application.invoices.figures_preview.rate_slot.* (words of the declared IVA rate slots)",

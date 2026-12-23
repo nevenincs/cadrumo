@@ -24,6 +24,10 @@ from cadrumo.application.invoices.catalogue_add_operation import (
     build_invoice_add_definition,
     build_invoice_add_registration,
 )
+from cadrumo.application.invoices.document_attach_operation import (
+    build_invoice_document_attach_definition,
+    build_invoice_document_attach_registration,
+)
 from cadrumo.application.invoices.figures_preview_operation import (
     build_invoice_figures_preview_definition,
     build_invoice_figures_preview_registration,
@@ -60,6 +64,9 @@ from cadrumo.core.time.clock import today_madrid
 from cadrumo.domain.calculations.registry import iva_category_catalogue
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.invoice_legal_classification import (
+    resolve_invoice_legal_classification_catalogue,
+)
 from cadrumo.domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from cadrumo_client.transport.frontend_client import FrontendClient
 
@@ -386,7 +393,61 @@ def test_a_described_request_that_names_an_iva_category_points_to_where_it_does(
     reply = described_reply(description, language="en")
 
     # The default description keeps the schema small: it says where the category goes and how to page the list.
-    assert reply["payload_vocabulary"] == {"iva_category_paths": paths, "next_cursor": 0}
+    vocabulary = reply["payload_vocabulary"]
+    assert {key: vocabulary[key] for key in ("iva_category_paths", "next_cursor")} == {
+        "iva_category_paths": paths,
+        "next_cursor": 0,
+    }
+    # A batch row states its rate as a fraction, so only an invoice's own short vocabularies are listed.
+    assert ("accepted_values" in vocabulary) == definition_id.startswith("ledger.invoice.")
+
+
+@pytest.mark.parametrize("language", ["en", "es"])
+def test_a_described_invoice_lists_every_accepted_classification_value_and_line_rate(
+    shipped_registry: OperationRegistry, language: str
+) -> None:
+    reply = described_reply(shipped_registry.describe_public_definition("ledger.invoice.add"), language=language)
+
+    vocabulary = reply["payload_vocabulary"]
+    listed = {item["field"]: item for item in vocabulary["accepted_values"]}
+    assert vocabulary["accepted_values_as_of"] == today_madrid().isoformat()
+    # RD 1619/2012 arts. 6, 7 and 15 name the three classes and the two ways of stating a correction.
+    assert [value["token"] for value in listed["invoice_class"]["values"]] == [
+        "ORDINARIA",
+        "SIMPLIFICADA",
+        "RECTIFICATIVA",
+    ]
+    assert [value["token"] for value in listed["rectification_method"]["values"]] == ["diferencia", "sustitucion"]
+    assert [value["token"] for value in listed["rectification_direction"]["values"]] == ["minoracion", "aumento"]
+    assert listed["iva_rate"]["paths"] == ["lines[].iva_rate"]
+    assert {"RATE_21", "EXEMPT", "NOT_SUBJECT"} <= {value["token"] for value in listed["iva_rate"]["values"]}
+    with bundled_indexed_authority().operation() as operation:
+        catalogue = resolve_invoice_legal_classification_catalogue(authority=operation)
+    for field, definitions in catalogue.stated_vocabularies.items():
+        assert listed[field]["paths"] == [field]
+        assert [value["token"] for value in listed[field]["values"]] == [str(item.token) for item in definitions]
+        for value, item in zip(listed[field]["values"], definitions, strict=True):
+            assert value["meaning"].strip()
+            # The authority words its descriptions in English only; what is served is the reader's own language.
+            assert value["meaning"] != item.description
+    assert len(canonical_json_bytes(vocabulary)) < 8_000
+
+
+def test_a_described_document_request_leaves_its_folder_to_the_caller() -> None:
+    attach = build_invoice_document_attach_definition(_unused_ports)
+    registry = OperationRegistry(
+        definitions=(attach,), public_registrations=(build_invoice_document_attach_registration(attach),)
+    )
+    description = registry.describe_public_definition(attach.definition_id)
+
+    schema = described_reply(description, language="en")["description"]["request_json_schema"]
+
+    folder = schema["properties"]["source_directory"]
+    # No desktop host fills a field over this protocol, so the mark it reads is not served.
+    assert "x-cadrumo-filled-by" in json.dumps(description.request_json_schema)
+    assert "x-cadrumo-filled-by" not in json.dumps(schema)
+    assert "source_directory" not in schema["required"]
+    assert "absolute" in folder["description"]
 
 
 @pytest.mark.parametrize("language", ["en", "es"])

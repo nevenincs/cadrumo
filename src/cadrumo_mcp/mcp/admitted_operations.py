@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol, cast
 from uuid import UUID, uuid4
@@ -39,6 +39,7 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
+from cadrumo.core.models import OPERATION_FILLED_BY_SCHEMA_KEY
 from cadrumo.core.operations import OperationDurability, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -290,7 +291,7 @@ def described_reply(
     reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
     # The fingerprinted schema carries no prose; its words are served in the reader's language.
     reply["description"]["request_json_schema"] = worded_request_schema(
-        description.contract.definition_id, description.request_json_schema, language=language
+        description.contract.definition_id, _caller_filled_schema(description.request_json_schema), language=language
     )
     if description.contract.transient_financial_operand is not None:
         reply["operator_input_json_schema"] = worded_json_schema(
@@ -306,6 +307,17 @@ def described_reply(
     if vocabulary is not None:
         reply[PAYLOAD_VOCABULARY_MEMBER] = vocabulary
     return reply
+
+
+def _caller_filled_schema(schema: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
+    """Return the schema without the desktop host's field marks: over this protocol the caller states every field."""
+
+    def unmarked(value: JsonValue) -> JsonValue:
+        if isinstance(value, dict):
+            return {key: unmarked(member) for key, member in value.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
+        return [unmarked(member) for member in value] if isinstance(value, list) else value
+
+    return {key: unmarked(member) for key, member in schema.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
 
 
 def _operator_input_json_schema() -> dict[str, object]:

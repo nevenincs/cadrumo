@@ -183,6 +183,49 @@ def test_undeclared_registry_tokens_are_validation_refusals(overrides: dict[str,
     assert len(ports.invoice_repository.load()) == 0
 
 
+_CORRECTION: dict[str, object] = {
+    "invoice_class": "RECTIFICATIVA",
+    "series": "R",
+    "rectifies_invoice_number": "F-1",
+    "rectification_method": "diferencia",
+    "rectification_cause": "otra_modificacion",
+    "rectification_direction": "minoracion",
+}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "field", "stated"),
+    (
+        ({"invoice_class": "FACTURA"}, "invoice_class", "ORDINARIA, SIMPLIFICADA, RECTIFICATIVA"),
+        (_CORRECTION | {"rectification_method": "wrong"}, "rectification_method", "diferencia, sustitucion"),
+        (_CORRECTION | {"rectification_cause": "wrong"}, "rectification_cause", "error_fundado_de_derecho"),
+        (_CORRECTION | {"rectification_direction": "wrong"}, "rectification_direction", "minoracion, aumento"),
+    ),
+)
+def test_a_refused_classification_value_names_its_field_and_the_accepted_values(
+    overrides: dict[str, object], field: str, stated: str, monkeypatch
+) -> None:
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))
+    ports = in_memory_catalogue_creation_ports()
+
+    with private_authority_lease() as authority_operation:
+        context = _Context(authority_operation)
+        request = OperationRequest[InvoiceAddRequest](
+            definition_id=INVOICE_ADD_OPERATION_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+            payload=_request(**overrides),
+        )
+        refused = asyncio.run(InvoiceAddExecutor(lambda **_binding: ports).execute(request, context))
+
+    assert isinstance(refused, OperationRefusalEvidence)
+    assert context.operands.value is not None
+    result = context.operands.value.result
+    assert result.refusal_fields == (field,)
+    assert result.refusal_words is not None and stated in result.refusal_words
+    assert len(ports.invoice_repository.load()) == 0
+
+
 def test_an_invoice_older_than_the_filing_years_is_kept_as_a_dated_record(monkeypatch) -> None:
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(add_operation, "require_active_bucket_id", lambda: str(_PROFILE))

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11243,
+  "count": 11242,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -4296,7 +4296,6 @@
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2012, 8, 31)",
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2012, 9, 1)",
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2020, 12, 31)",
-    "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2021, 1, 1)",
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2024, 11, 1)",
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2024, 11, 1)",
     "src/cadrumo/application/invoices/tests/test_figures_preview_operation.py: year date: date(2026, 4, 1)",

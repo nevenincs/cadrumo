@@ -11,11 +11,15 @@ An ``iva_category`` field names a token of the published authority's IVA
 category catalogue, which every request model checks it against. Wherever a
 request schema carries that field, the described contract names the paths that
 hold it, with optional bounded pages of the tokens and what each means.
+
+An invoice's class, its rectification facts, its issuer elections and the rate
+of a line are short vocabularies of the same authority. A schema that carries
+one is described with every accepted value and what it means.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Final
 
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_PATCH_OPERATION_DEFINITION_ID
@@ -32,6 +36,19 @@ _PROFILE_ANSWER_PATH: Final = "values[].question_id"
 _IVA_CATEGORY_FIELD: Final = "iva_category"
 # The words a person reads for each category token, the same the ledger shows and exports.
 _IVA_CATEGORY_MEANING_PREFIX: Final = "desktop.ledger.iva_category."
+_LINE_RATE_FIELD: Final = "iva_rate"
+# Only an invoice line names its rate by slot; elsewhere the field of that name is a fraction.
+_LINE_RATE_PATH_SUFFIX: Final = "lines[].iva_rate"
+# The invoice fields fact 0141 declares the values of, in the order a contract lists them.
+CLASSIFICATION_FIELDS: Final = (
+    "invoice_class",
+    "rectification_method",
+    "rectification_cause",
+    "rectification_direction",
+    "issuer_increase_election",
+    "issuer_minoracion_election",
+)
+CLASSIFICATION_MEANING_PREFIX: Final = "application.invoices.stated_vocabulary."
 _PAGE_ROWS: Final = 20
 _PAGE_BYTES: Final = 8_000
 
@@ -103,16 +120,82 @@ def iva_categories(language: str) -> dict[str, Any]:
     return {"as_of": as_of.isoformat(), "logical_generation": generation, "categories": categories}
 
 
+def accepted_invoice_values(paths: Mapping[str, tuple[str, ...]], language: str) -> dict[str, Any]:
+    """List every value the published authority accepts today at ``paths``, field by field, with what it means.
+
+    Imported on use, so that describing any other operation loads none of it.
+    """
+    from cadrumo.application.invoices.figures_preview_projection import rate_slot_label_key
+    from cadrumo.core.i18n.render import lookup_translation
+    from cadrumo.core.time.clock import today_madrid
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+    from cadrumo.domain.calculations.registry.invoice_legal_classification import (
+        resolve_invoice_legal_classification_catalogue,
+    )
+    from cadrumo.domain.invoices.enums import iva_rate_slots_on
+
+    as_of = today_madrid()
+    with bundled_indexed_authority().operation() as operation:
+        declared = resolve_invoice_legal_classification_catalogue(
+            effective_date=as_of, authority=operation
+        ).stated_vocabularies
+        slots = iva_rate_slots_on(as_of, authority=operation) if _LINE_RATE_FIELD in paths else ()
+    values: dict[str, list[dict[str, str]]] = {
+        field: [
+            {
+                "token": str(item.token),
+                "meaning": lookup_translation(
+                    f"{CLASSIFICATION_MEANING_PREFIX}{field}.{str(item.token).lower()}", locale=language
+                )
+                or item.description,
+            }
+            for item in declared[field]
+        ]
+        for field in CLASSIFICATION_FIELDS
+        if field in paths
+    }
+    if slots:
+        values[_LINE_RATE_FIELD] = [
+            {
+                "token": str(slot),
+                "meaning": lookup_translation(rate_slot_label_key(str(slot)), locale=language) or str(slot),
+            }
+            for slot in slots
+        ]
+    return {
+        "accepted_values_as_of": as_of.isoformat(),
+        "accepted_values": [
+            {"field": field, "paths": list(paths[field]), "values": rows} for field, rows in values.items()
+        ],
+    }
+
+
 def iva_category_paths(schema: Mapping[str, Any]) -> tuple[str, ...]:
     """Return every payload path at which ``schema`` places an ``iva_category`` field, in schema order."""
+    return _field_paths(schema, (_IVA_CATEGORY_FIELD,)).get(_IVA_CATEGORY_FIELD, ())
+
+
+def invoice_value_paths(schema: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """Return the payload paths of every invoice field whose accepted values the authority declares."""
+    found = _field_paths(schema, (*CLASSIFICATION_FIELDS, _LINE_RATE_FIELD))
+    rates = tuple(path for path in found.pop(_LINE_RATE_FIELD, ()) if path.endswith(_LINE_RATE_PATH_SUFFIX))
+    return {**found, **({_LINE_RATE_FIELD: rates} if rates else {})}
+
+
+def _field_paths(schema: Mapping[str, Any], fields: Collection[str]) -> dict[str, tuple[str, ...]]:
     definitions = schema.get("$defs")
-    found: list[str] = []
-    _collect_paths(schema, "", definitions if isinstance(definitions, Mapping) else {}, found, frozenset())
-    return tuple(dict.fromkeys(found))
+    found: dict[str, list[str]] = {}
+    _collect_paths(schema, "", definitions if isinstance(definitions, Mapping) else {}, fields, found, frozenset())
+    return {field: tuple(dict.fromkeys(paths)) for field, paths in found.items()}
 
 
 def _collect_paths(
-    node: object, path: str, definitions: Mapping[str, Any], found: list[str], expanding: frozenset[str]
+    node: object,
+    path: str,
+    definitions: Mapping[str, Any],
+    fields: Collection[str],
+    found: dict[str, list[str]],
+    expanding: frozenset[str],
 ) -> None:
     if not isinstance(node, Mapping):
         return
@@ -121,20 +204,20 @@ def _collect_paths(
         name = reference.rsplit("/", 1)[-1]
         # A model that holds itself is walked once along each path.
         if name not in expanding:
-            _collect_paths(definitions.get(name), path, definitions, found, expanding | {name})
+            _collect_paths(definitions.get(name), path, definitions, fields, found, expanding | {name})
     for combinator in ("anyOf", "oneOf", "allOf"):
         members = node.get(combinator)
         if isinstance(members, Sequence) and not isinstance(members, str):
             for member in members:
-                _collect_paths(member, path, definitions, found, expanding)
-    _collect_paths(node.get("items"), f"{path}[]", definitions, found, expanding)
+                _collect_paths(member, path, definitions, fields, found, expanding)
+    _collect_paths(node.get("items"), f"{path}[]", definitions, fields, found, expanding)
     properties = node.get("properties")
     if isinstance(properties, Mapping):
         for name, member in properties.items():
             field_path = f"{path}.{name}" if path else str(name)
-            if name == _IVA_CATEGORY_FIELD:
-                found.append(field_path)
-            _collect_paths(member, field_path, definitions, found, expanding)
+            if name in fields:
+                found.setdefault(str(name), []).append(field_path)
+            _collect_paths(member, field_path, definitions, fields, found, expanding)
 
 
 def _page(rows: list[dict[str, Any]], member: str, oversized: str, *, limit: int, cursor: int) -> dict[str, Any]:
@@ -166,9 +249,26 @@ def payload_vocabulary(
     """
     if definition_id == PROFILE_PATCH_OPERATION_DEFINITION_ID:
         return _profile_vocabulary(language, limit=limit, cursor=cursor)
-    paths = iva_category_paths(request_schema)
+    categories = _iva_category_vocabulary(iva_category_paths(request_schema), language, limit=limit, cursor=cursor)
+    values = _invoice_value_vocabulary(invoice_value_paths(request_schema), language)
+    return {**categories, **values} or None
+
+
+def _invoice_value_vocabulary(paths: Mapping[str, tuple[str, ...]], language: str) -> dict[str, Any]:
     if not paths:
-        return None
+        return {}
+    try:
+        return accepted_invoice_values(paths, language)
+    except (AuthorityStoreError, RegistryError) as error:
+        return {
+            "accepted_values": [{"field": field, "paths": list(found)} for field, found in paths.items()],
+            "accepted_values_unavailable": refusal_code(error),
+        }
+
+
+def _iva_category_vocabulary(paths: tuple[str, ...], language: str, *, limit: int, cursor: int) -> dict[str, Any]:
+    if not paths:
+        return {}
     if limit == 0:
         return {"iva_category_paths": list(paths), "next_cursor": cursor}
     try:

@@ -796,11 +796,23 @@ def iva_rate_slot_is_published(
 
     ``False`` means :func:`iva_rate_percentage` read the nearest edition: the
     figure prices a line, but neither confirms nor refutes one a document stated.
+    """
+    return iva_rate_slot_projected_from(rate, on_date, authority=authority) is None
+
+
+def iva_rate_slot_projected_from(
+    rate: IvaRate,
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> date | None:
+    """Return the edition edge the slot's percentage on ``on_date`` was read from, or ``None`` for a published rate.
+
     A nonnumeric or zero slot has no edition to be missing.
     """
     declarations = _iva_rate_slot_registry_declarations(rate, on_date, authority=authority)
     if declarations["numeric"] != "true":
-        return True
+        return None
     operation = _pinned_iva_rate_operation(authority)
     kind = _iva_rate_slot_kind(declarations, on_date, authority=authority)
     if (
@@ -810,14 +822,16 @@ def iva_rate_slot_is_published(
             authority=operation,
         ).zero_token
     ):
-        return True
-    return resolve_iva_rate(
+        return None
+    resolved = resolve_iva_rate(
         spanish_eu_member_state(effective_date=rate_vocabulary_date(on_date, operation), authority=operation),
         kind,
         on_date,
         rate_role=declarations["rate_role"],
         operation=operation,
-    ).published_on_date
+    )
+    # A date below the support floor is projected as to filing grade only: inside its window the rate is the law's own.
+    return None if resolved.published_on_date else resolved.projected_from_date
 
 
 def iva_rate_kind(rate: IvaRate, on_date: date, *, authority: GovernedFactSource) -> IvaRateKind | None:
@@ -905,6 +919,7 @@ __all__ = [
     "iva_rate_kind",
     "iva_rate_percentage",
     "iva_rate_slot_is_published",
+    "iva_rate_slot_projected_from",
     "operation_performed_role",
     "require_invoice_class",
     "require_invoice_operation_date_role",

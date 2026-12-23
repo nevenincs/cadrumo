@@ -19,6 +19,8 @@ type Function = ast.FunctionDef | ast.AsyncFunctionDef
 type Trail = frozenset[tuple[Symbol, str]]
 
 RECEIVER_NAMES: Final[frozenset[str]] = frozenset({"self", "cls"})
+# The client runner's name, as its callers import it from ``cadrumo_client.transport.client_event_loop``.
+CLIENT_COROUTINE_RUNNER: Final[str] = "run_client_coroutine"
 NO_TRAIL: Final[Trail] = frozenset[tuple[Symbol, str]]()
 
 
@@ -220,15 +222,22 @@ class Facts:
 
 
 def runs_a_coroutine(expression: ast.expr) -> TypeGuard[ast.Call]:
-    """Whether an expression is ``asyncio.run(...)`` over exactly one coroutine."""
+    """Whether an expression runs exactly one coroutine to completion and returns its result.
+
+    That is ``asyncio.run(...)`` or the client's ``run_client_coroutine(...)``,
+    which runs its coroutine as ``asyncio.run`` does and only reports a host out
+    of sockets differently.
+    """
+    if not isinstance(expression, ast.Call) or len(expression.args) != 1 or expression.keywords:
+        return False
+    function = expression.func
+    if isinstance(function, ast.Name):
+        return function.id == CLIENT_COROUTINE_RUNNER
     return (
-        isinstance(expression, ast.Call)
-        and isinstance(expression.func, ast.Attribute)
-        and expression.func.attr == "run"
-        and isinstance(expression.func.value, ast.Name)
-        and expression.func.value.id == "asyncio"
-        and len(expression.args) == 1
-        and not expression.keywords
+        isinstance(function, ast.Attribute)
+        and function.attr == "run"
+        and isinstance(function.value, ast.Name)
+        and function.value.id == "asyncio"
     )
 
 

@@ -1047,7 +1047,10 @@ application:
           %{on_date} napjára, ezért nem alkalmazhatja.
         line_rate_not_in_force: A(z) %{slot} áfakulcs nem volt hatályban %{on_date}
           napján.
-        line_rate_undeclared: A(z) %{slot} áfakulcsot nem deklarálja a nyilvántartás.
+        line_rate_undeclared: 'A(z) %{slot} nem olyan spanyol áfakulcs, amelyet a
+          nyilvántartás ismer. Ha a számlán külföldi áfa szerepel, az nem spanyol
+          áfa: a tételt az áfa hatályán kívüliként (NOT_SUBJECT) vedd fel, 0 áfával,
+          a külföldi adót az árba foglalva, áfa hatályán kívüli kategóriával.'
         line_subtotal_mismatch: A megadott részösszeg (%{stated}) több mint egy centtel
           eltér a mennyiség és az egységár szorzatától (%{expected}).
         nonnumeric_grand_total_identity: Ha minden sor mentes vagy az áfa hatályán
@@ -1058,10 +1061,9 @@ application:
           az egyenértékűségi pótdíj nulla kell legyen.
         printed_total_differs: A számlán nyomtatott végösszeg (%{printed}) eltér a
           kiszámított végösszegtől (%{computed}).
-        rate_date_projected: 'A(z) %{on_date} napi áfakulcsok a legközelebbi, %{nearest}
-          napjától érvényes bejegyzésekből származnak: ez a dátum régebbi a Cadrumo
-          által lefedett adóéveknél, ezért vetítésről van szó, amely nem szolgál benyújtás
-          alapjául.'
+        rate_date_projected: 'A nyilvántartásban nincs közzétett áfakulcs %{on_date}
+          napjára. A látható kulcsok a legközelebbi közzétettek, %{nearest} napjától:
+          vetítések, amelyek nem szolgálnak benyújtás alapjául.'
         rate_date_unresolved: A nyilvántartás nem ad meg áfakulcsot %{on_date} napjára,
           ezért az áfa nem számolható ki.
         recargo_above_iva_total: Az egyenértékűségi pótdíj (%{stated}) nem haladhatja
@@ -1153,6 +1155,8 @@ application:
           számla adja meg.
         rectification_regularisation_period_without_election: Add meg a választott
           utat, mielőtt megadod az önellenőrzés időszakát.
+        rectification_value_undeclared: 'A nyilvántartás nem ismer ilyen értéket ehhez:
+          {field}. Ezek közül választhatsz: {accepted}.'
         rectified_invoice_not_allowed: Helyesbített számlát csak factura rectificativa
           nevezhet meg.
         rectified_invoice_required: A factura rectificativának meg kell neveznie a
@@ -1187,6 +1191,46 @@ application:
           alkalmazása után.
         transaction_not_found: A(z) %{transaction_id} tranzakció nem található a tranzakciós
           katalógusban.
+    stated_vocabulary:
+      invoice_class:
+        ordinaria: Teljes adattartalmú számla
+        rectificativa: Helyesbítő számla
+        simplificada: Egyszerűsített számla
+      issuer_increase_election:
+        autoliquidacion_rectificativa: Helyesbítő bevallást nyújtasz be az eredeti
+          időszakra, pótlékkal és késedelmi kamattal (LIVA 89.Cinco. cikk)
+        incluir_en_el_periodo: A növekedést a helyesbítés időszakának bevallásában
+          szerepelteted; csak a 80. cikk szerinti ok vagy jogi tévedés esetén (LIVA
+          89.Cinco. cikk)
+      issuer_minoracion_election:
+        procedimiento_120_3_lgt: Az eredeti bevallás helyesbítését az AEAT-tól kéred
+          (LGT 120.3. cikk); a csökkenést itt egyik bevallás sem tartalmazza
+        regularizacion_en_autoliquidacion: A csökkenést a helyesbítés időszakának
+          vagy egy éven belüli későbbi időszaknak a bevallásában szerepelteted, és
+          a többletet visszafizeted a vevőnek (LIVA 89.Cinco. cikk)
+      rectification_cause:
+        art_80_cuatro: Az áthárított áfa részben vagy egészben behajthatatlan (LIVA
+          80.Cuatro. cikk)
+        art_80_dos: Az ügylet részben vagy egészben hatályát vesztette, vagy megváltozott
+          az ára (LIVA 80.Dos. cikk)
+        art_80_seis: Az ár az adófizetési kötelezettség keletkezésekor ideiglenes
+          volt, és mára ismertté vált (LIVA 80.Seis. cikk)
+        art_80_tres: A vevő ellen az adófizetési kötelezettség keletkezése után fizetésképtelenségi
+          eljárás (concurso) indult (LIVA 80.Tres. cikk)
+        art_80_uno_1: Újrahasználható csomagolóeszközök visszaadása (LIVA 80.Uno.1.
+          cikk)
+        art_80_uno_2: Az ügylet után adott kedvezmények és engedmények (LIVA 80.Uno.2.
+          cikk)
+        error_fundado_de_derecho: Az áthárított áfát jogi tévedés miatt rosszul állapították
+          meg (LIVA 89. cikk)
+        otra_modificacion: Az adóalap és az áfa bármely egyéb módosítása
+      rectification_direction:
+        aumento: A helyesbítés növeli az adóalapot és az áfát
+        minoracion: A helyesbítés csökkenti az adóalapot és az áfát
+      rectification_method:
+        diferencia: A számla csak a helyesbítés összegét tünteti fel
+        sustitucion: A számla a helyesbítés utáni teljes összegeket és a helyesbítés
+          összegét is feltünteti
     wizard:
       errors:
         build_failed: 'a számlavarázsló elutasította: %{detail}'

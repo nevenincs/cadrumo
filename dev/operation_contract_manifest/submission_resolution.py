@@ -154,7 +154,7 @@ class SubmissionResolutionFlow(SubmissionFactsFlow):
         if isinstance(expression, ast.Await):
             expression = expression.value
         elif runs_a_coroutine(expression):
-            # ``asyncio.run`` returns what the coroutine it is handed returns, as ``await`` does.
+            # A coroutine runner returns what the coroutine it is handed returns, as ``await`` does.
             expression = expression.args[0]
         if isinstance(expression, ast.Name) and scope.binds(expression.id):
             return self._classes_of_name(scope, expression.id)
