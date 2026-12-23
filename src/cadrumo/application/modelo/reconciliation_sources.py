@@ -26,6 +26,7 @@ from typing import Annotated, Final
 
 from pydantic import BaseModel, StringConstraints
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
@@ -34,7 +35,6 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RelationId
 from ...domain.calculations.registry.schema import RegistrySnapshot
-from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,

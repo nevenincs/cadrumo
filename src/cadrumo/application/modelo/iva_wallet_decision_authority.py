@@ -18,6 +18,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final, Protocol
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import Period
 from ...core.type_guards import is_object_collection
@@ -25,7 +26,6 @@ from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
-from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.iva_compensation.reconciliation import (
     IvaCompensationDecisionReason,
     IvaCompensationOverride,

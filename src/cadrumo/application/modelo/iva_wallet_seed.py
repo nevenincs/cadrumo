@@ -33,6 +33,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import TYPE_CHECKING, override
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.decimal.constants import ZERO
 from ...core.modelo import Modelo
 from ...core.operator_action_enums import ActionEvidenceProvenance
@@ -40,7 +41,6 @@ from ...core.period import Period
 from ...domain.buckets.event import BUCKET_EVENT_PAYLOAD_VALUE_MAX_LENGTH
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.form_codes import form_for_role
-from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState, iva_compensation_period_sort_key
 from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ...domain.modelos.calculation_revision import (

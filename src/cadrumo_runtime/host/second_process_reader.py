@@ -30,7 +30,6 @@ from cadrumo.adapters.persistence.storage.master_key.lent_key_session import (
     return_key_session_loan,
 )
 from cadrumo.adapters.persistence.storage.master_key.profile_worker_binding import profile_worker_binding
-from cadrumo.application.operations.authorization import AccessAction
 from cadrumo.application.operations.events import OperationEventCode, OperationLogSeverity
 from cadrumo.application.operations.models import (
     OperationDiagnosticReference,
@@ -62,7 +61,8 @@ from cadrumo.core.operator_progress import OperatorDisplayCode
 from cadrumo.core.storage_environment import withheld_child_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from cadrumo_client.contracts.profile_access import AccessDenialCode
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 
 from .second_process_frames import SecondProcessClosedError, read_frame, read_message, text, write_frame, write_message

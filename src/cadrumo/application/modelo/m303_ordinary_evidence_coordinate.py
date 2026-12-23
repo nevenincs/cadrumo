@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.period import Period
-from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.iva.m303_settlement import M303_LIQUIDATION_CADENCES
 
 if TYPE_CHECKING:

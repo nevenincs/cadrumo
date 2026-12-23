@@ -26,6 +26,8 @@ from ...application.operations.frontend_requests import (
     OperationResultProjectionSuccessV1,
 )
 from ...application.operations.next_step import OperationOpenIvaWalletOpeningBalanceStepV1
+from ...application.operator_surface.action_targets import recorded_action_target_reconciliation
+from ...application.operator_surface.precondition_action import resolve_precondition_action
 from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.operator_action_enums import ActionArgumentStatus, ActionConditionality
@@ -33,7 +35,6 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.tests.cross_period_seeding import resolved_revision
 from ..adapter_composition_work_ports import build_work_lifecycle_ports
-from ..cli.common import resolve_cli_precondition_action
 from .modelo_operation_test_support import MODELO_OPERATION_TEST_ACTOR
 from .profile_persistence.iva_wallet_engine_support import M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA, TARGET_YEAR
 from .registered_executor_case_support import OperationRuntimeCloseWitness, conformance_operation_runtime
@@ -55,7 +56,7 @@ def _follow_the_served_door(driver, registry, resolved, *, profile_id: UUID, amo
     assert isinstance(resolved, OperationResultProjectionSuccessV1), resolved
     verdict = resolved.projection.precondition_verdict()
     assert verdict is not None
-    served = resolve_cli_precondition_action(verdict)
+    served = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
     assert served.action is not None
     bound = {item.argument_name: item.value for item in served.argument_bindings if item.value is not None}
     definition = registry.lookup(_SEED)
@@ -152,7 +153,7 @@ def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_c
     verdict = detail.precondition_verdict()
     assert verdict is not None
     assert verdict.failed_condition_id == f"{_CALCULATE}.iva_wallet.ready"
-    served = resolve_cli_precondition_action(verdict)
+    served = resolve_precondition_action(verdict, target_reconciliation=recorded_action_target_reconciliation)
     assert served.action is not None, "the refusal names no action"
     assert served.action.action_id == _OPENING_BALANCE_ACTION_ID
     assert served.action.target_command_key == _OPENING_BALANCE_COMMAND_KEY
