@@ -96,9 +96,12 @@ from ....domain.modelos.calculation_revision_aggregate import (
 )
 from ....domain.modelos.calculation_revision_invariants import revision_is_validated_against_its_aggregate
 from ....domain.modelos.calculation_revision_rendering import (
+    SAVED_REGISTRY_MEMBERS_CONTEXT,
     SAVED_RENDERING_BODIES_CONTEXT,
     SAVED_RENDERING_REFERENCE_SERIALIZATION,
+    VERIFIED_REGISTRY,
     CalculationRenderingSnapshot,
+    SavedRegistryMembers,
     SavedRenderingBody,
     saved_rendering_reference_digest,
 )
@@ -414,11 +417,11 @@ def _stored_catalogue_renderings() -> TypeAdapter[_StoredCatalogueEnvelope]:
 
 
 @dataclass(frozen=True, slots=True)
-class _RevisionSpan:
-    """Where one revision lies in the text of a stored catalogue payload."""
+class _MemberSpan:
+    """Where one member of a JSON object lies in the stored text, a revision in a catalogue payload among them."""
 
     member_start: int
-    """The index of the opening quote of the revision's key."""
+    """The index of the opening quote of the member's key."""
     value_start: int
     value_end: int
 
@@ -436,7 +439,7 @@ class _RevisionLayout:
     """The index just after the brace that opens the revisions object."""
     members_end: int
     """The index of the brace that closes it."""
-    spans: Mapping[str, _RevisionSpan]
+    spans: Mapping[str, _MemberSpan]
     """Each revision by its stored key, in stored order."""
     fingerprints: Mapping[str, str]
     """The SHA-256 of each revision's stored JSON bytes, by stored key."""
@@ -492,12 +495,9 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
     except UnicodeDecodeError:
         return None
     try:
-        located = _located_revisions(text)
+        members_start, members_end, spans = _located_revisions(text)
     except (ValueError, IndexError):
         return None
-    if located is None:
-        return None
-    members_start, members_end, spans = located
     return _SplitCatalogue(
         text=text,
         layout=_RevisionLayout(
@@ -521,43 +521,100 @@ def _member_value_end(text: str, value_start: int) -> int:
     return end
 
 
-def _located_revisions(text: str) -> tuple[int, int, dict[str, _RevisionSpan]] | None:
+class _UnexpectedShapeError(ValueError):
+    """The stored text is well-formed where read but not in the shape a split reads."""
+
+
+def _object_members(
+    text: str, start: int, value_end: Callable[[str, int], int]
+) -> tuple[dict[str, _MemberSpan], int, int]:
+    """Each member of the object at ``start`` by key, with the bounds of its members and where it ends.
+
+    ``value_end`` is given each key and where its value starts, and returns
+    where that value ends. A repeated key is refused, since a JSON reader
+    keeps only one of them.
+
+    Raises:
+        ValueError: ``text`` is not an object at ``start``, repeats a key or is
+            not well-formed JSON where it is read.
+        IndexError: ``text`` ends inside a value.
+    """
+    if text[start] != "{":
+        raise _UnexpectedShapeError("expected an object")
+    members_start = start + 1
+    spans: dict[str, _MemberSpan] = {}
+    index = _skip_whitespace(text, members_start)
+    while text[index] != "}":
+        member_start = index
+        key, value_start = _member_key(text, index)
+        if key in spans:
+            raise _UnexpectedShapeError("repeated key")
+        end = value_end(key, value_start)
+        spans[key] = _MemberSpan(member_start=member_start, value_start=value_start, value_end=end)
+        index = _skip_whitespace(text, end)
+        if text[index] == ",":
+            index = _skip_whitespace(text, index + 1)
+            if text[index] == "}":
+                raise _UnexpectedShapeError("trailing comma")
+        elif text[index] != "}":
+            raise _UnexpectedShapeError("expected a member separator")
+    return spans, members_start, index
+
+
+def _located_envelope_payload(text: str, payload_end: Callable[[int], int]) -> None:
+    """Read the stored envelope in ``text``, handing where its one ``payload`` member starts to ``payload_end``.
+
+    Raises:
+        ValueError: ``text`` is not one envelope object with a ``payload``
+            member, followed by nothing but whitespace.
+        IndexError: ``text`` ends inside a value.
+    """
+    payload_seen = False
+
+    def value_end(key: str, value_start: int) -> int:
+        nonlocal payload_seen
+        if key != "payload":
+            return _member_value_end(text, value_start)
+        payload_seen = True
+        return payload_end(value_start)
+
+    _spans, _members_start, closing = _object_members(text, _skip_whitespace(text, 0), value_end)
+    if not payload_seen or _skip_whitespace(text, closing + 1) != len(text):
+        raise _UnexpectedShapeError("expected one envelope with a payload")
+
+
+def _located_revisions(text: str) -> tuple[int, int, dict[str, _MemberSpan]]:
     """The bounds of a stored envelope's revisions object and each revision's span in it.
 
     The envelope must be one object whose single ``payload`` member is an
     object holding only ``revisions``, an object of objects with distinct keys.
 
     Raises:
-        ValueError: ``text`` is not well-formed JSON where it is read.
+        ValueError: ``text`` is not in that shape or not well-formed JSON where it is read.
         IndexError: ``text`` ends inside a value.
     """
-    start = _skip_whitespace(text, 0)
-    if text[start] != "{":
-        return None
-    located: tuple[int, int, dict[str, _RevisionSpan]] | None = None
-    index = _skip_whitespace(text, start + 1)
-    payload_seen = False
-    while text[index] != "}":
-        key, value_start = _member_key(text, index)
-        if key == "payload":
-            if payload_seen:
-                return None
-            payload_seen = True
-            located, value_end = _located_payload(text, value_start)
-            if located is None:
-                return None
-        else:
-            value_end = _member_value_end(text, value_start)
-        index = _skip_whitespace(text, value_end)
-        if text[index] == ",":
-            index = _skip_whitespace(text, index + 1)
-            if text[index] == "}":
-                return None
-        elif text[index] != "}":
-            return None
-    if _skip_whitespace(text, index + 1) != len(text):
-        return None
-    return located
+    located: list[tuple[int, int, dict[str, _MemberSpan]]] = []
+
+    def revision_end(_key: str, value_start: int) -> int:
+        if text[value_start] != "{":
+            raise _UnexpectedShapeError("expected a revision object")
+        return _member_value_end(text, value_start)
+
+    def revisions_end(key: str, value_start: int) -> int:
+        if key != "revisions":
+            raise _UnexpectedShapeError("expected only revisions")
+        spans, members_start, members_end = _object_members(text, value_start, revision_end)
+        located.append((members_start, members_end, spans))
+        return members_end + 1
+
+    def payload_end(value_start: int) -> int:
+        _spans, _members_start, closing = _object_members(text, value_start, revisions_end)
+        return closing + 1
+
+    _located_envelope_payload(text, payload_end)
+    if len(located) != 1:
+        raise _UnexpectedShapeError("expected one revisions object")
+    return located[0]
 
 
 def _member_key(text: str, index: int) -> tuple[str, int]:
@@ -573,38 +630,53 @@ def _member_key(text: str, index: int) -> tuple[str, int]:
     return key, _skip_whitespace(text, colon + 1)
 
 
-def _located_payload(text: str, start: int) -> tuple[tuple[int, int, dict[str, _RevisionSpan]] | None, int]:
-    """Locate the revisions of the catalogue object at ``start`` and return where that object ends."""
-    if text[start] != "{":
-        return None, start
-    index = _skip_whitespace(text, start + 1)
-    key, value_start = _member_key(text, index)
-    if key != "revisions" or text[value_start] != "{":
-        return None, start
-    members_start = value_start + 1
-    spans: dict[str, _RevisionSpan] = {}
-    index = _skip_whitespace(text, members_start)
-    while text[index] != "}":
-        member_start = index
-        revision_key, revision_start = _member_key(text, index)
-        if revision_key in spans or text[revision_start] != "{":
-            return None, start
-        revision_end = _member_value_end(text, revision_start)
-        spans[revision_key] = _RevisionSpan(
-            member_start=member_start, value_start=revision_start, value_end=revision_end
-        )
-        index = _skip_whitespace(text, revision_end)
-        if text[index] == ",":
-            index = _skip_whitespace(text, index + 1)
-            if text[index] == "}":
-                return None, start
-        elif text[index] != "}":
-            return None, start
-    members_end = index
-    closing = _skip_whitespace(text, members_end + 1)
-    if text[closing] != "}":
-        return None, start
-    return (members_start, members_end, spans), closing + 1
+def _cut_rendering_body(payload: bytes, *, authority: GovernedFactSource) -> tuple[bytes, SavedRegistryMembers] | None:
+    """A stored rendering body with its registry snapshot stored as ``null``, and that snapshot cut into members.
+
+    Every byte but the snapshot's is kept, so the envelope and the rest of the
+    body validate exactly as stored. A member equal to one the memo holds for
+    ``authority`` is found by comparing its characters, so nothing of it is
+    parsed; any other member is read to its end. ``None`` for any shape this
+    reader does not cut, a repeated key at any level it reads included: the
+    caller then validates the stored bytes as they are.
+    """
+    try:
+        text = payload.decode()
+    except UnicodeDecodeError:
+        return None
+    cut: list[tuple[int, int, dict[str, str]]] = []
+    digests: dict[str, str] = {}
+
+    def snapshot_member_end(key: str, value_start: int) -> int:
+        held = VERIFIED_REGISTRY.located_member(authority, key, text, value_start)
+        if held is not None and text[_skip_whitespace(text, held[0])] in ",}":
+            digests[key] = held[1]
+            return held[0]
+        return _member_value_end(text, value_start)
+
+    def body_member_end(key: str, value_start: int) -> int:
+        if key != "registry_snapshot":
+            return _member_value_end(text, value_start)
+        spans, _members_start, closing = _object_members(text, value_start, snapshot_member_end)
+        members = {name: text[span.value_start : span.value_end] for name, span in spans.items()}
+        cut.append((value_start, closing + 1, members))
+        return closing + 1
+
+    def payload_end(value_start: int) -> int:
+        _spans, _members_start, closing = _object_members(text, value_start, body_member_end)
+        return closing + 1
+
+    try:
+        _located_envelope_payload(text, payload_end)
+    except (ValueError, IndexError):
+        return None
+    if len(cut) != 1:
+        return None
+    start, end, members = cut[0]
+    return (
+        (text[:start] + "null" + text[end:]).encode(),
+        SavedRegistryMembers(text=text[start:end], members=members, digests=digests),
+    )
 
 
 def _stored_revision_objects(catalogue: object) -> dict[str, dict[str, object]] | None:
@@ -1177,22 +1249,28 @@ class CalculationRevisionCatalogueRepository:
         authority: GovernedFactSource,
         named: Callable[[], dict[str, str]],
     ) -> SavedRenderingBody:
-        """Decode one stored rendering body and check its envelope's classification and version."""
+        """Decode one stored rendering body and check its envelope's classification and version.
+
+        The body's registry snapshot is handed over cut into its stored members,
+        so a member already validated from the same bytes is not parsed again.
+        """
         from ..storage.errors import ClassificationError, EnvelopeVersionError
 
         definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
         unreadable = False
         invalid = False
         decoded: SavedRenderingBody | None = None
+        cut = _cut_rendering_body(payload, authority=authority)
         try:
             decoded = decode_governed_envelope_payload(
-                payload,
+                payload if cut is None else cut[0],
                 namespace=definition.namespace,
                 object_key=object_key,
                 expected_classification=definition.sensitivity,
                 expected_schema_version=definition.schema_version,
                 model_type=SavedRenderingBody,
                 authority=authority,
+                extra_context=None if cut is None else {SAVED_REGISTRY_MEMBERS_CONTEXT: cut[1]},
             )
         except (ClassificationError, EnvelopeVersionError):
             unreadable = True
@@ -1571,14 +1649,14 @@ class CalculationRevisionCatalogueRepository:
             base = (_SplitCatalogue(text=stored.payload.decode(), layout=stored.validated.layout), stored.validated)
         parts = [envelope[:members_start]]
         offset = members_start
-        spans: dict[str, _RevisionSpan] = {}
+        spans: dict[str, _MemberSpan] = {}
         fingerprints: dict[str, str] = {}
         for index, (key, revision) in enumerate(catalogue.revisions.items()):
             separator = "," if index else ""
             member = f'{separator}"{key}":'
             text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
             value_start = offset + len(member)
-            spans[key] = _RevisionSpan(
+            spans[key] = _MemberSpan(
                 member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
             )
             fingerprints[key] = fingerprint

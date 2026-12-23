@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import threading
+from collections import Counter
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from contextvars import copy_context
@@ -41,6 +42,7 @@ from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from .....domain.calculations.registry.tests.distinct_generation import distinct_generation_operation
 from .....domain.modelos import calculation_revision
+from .....domain.modelos import calculation_revision_rendering as rendering
 from .....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from .....domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -1098,3 +1100,179 @@ def test_a_payload_whose_revisions_cannot_all_be_located_is_not_split(payload: b
     from ..modelos_calculation import _split_catalogue
 
     assert _split_catalogue(payload) is None
+
+
+def test_a_stored_body_is_cut_at_the_stored_bytes_of_each_snapshot_member() -> None:
+    from ..modelos_calculation import _cut_rendering_body
+
+    legal = {"note": 'a "quoted" } brace ü', "values": [1, 2.5, None, True]}
+    legal_json = json.dumps(legal, indent=1)
+    head = '{"schema_version":1,"written_at":"2026-04-02T09:00:00Z","classification":"x","payload":{'
+    payload = (
+        f'{head}"labels":[],"registry_snapshot" : {{"period":"1T", "legal":\n{legal_json} }}}},"encryption":null}}'
+    )
+
+    cut = _cut_rendering_body(payload.encode(), authority=published_authority_operation())
+
+    assert cut is not None
+    substitute, saved = cut
+    assert json.loads(substitute) == {
+        "schema_version": 1,
+        "written_at": "2026-04-02T09:00:00Z",
+        "classification": "x",
+        "payload": {"labels": [], "registry_snapshot": None},
+        "encryption": None,
+    }
+    assert dict(saved.members) == {"period": '"1T"', "legal": legal_json}
+    assert json.loads(saved.text) == {"period": "1T", "legal": legal}
+    assert dict(saved.digests) == {}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    (
+        b'{"payload":{"registry_snapshot":{"a":1,"a":2}}}',
+        b'{"payload":{"registry_snapshot":{"a":1},"registry_snapshot":{"a":1}}}',
+        b'{"payload":{"registry_snapshot":{"a":1}},"payload":{"registry_snapshot":{"a":1}}}',
+        b'{"payload":{"registry_snapshot":null}}',
+        b'{"payload":{"registry_snapshot":["a"]}}',
+        b'{"payload":{"labels":[]}}',
+        b'{"other":{"registry_snapshot":{"a":1}}}',
+        b'{"payload":{"registry_snapshot":{"a":1,}}}',
+        b'{"payload":{"registry_snapshot":{"a":1}}} trailing',
+        b'{"payload":{"registry_snapshot":{"a":1}}',
+        b'["payload"]',
+        b"\xff",
+    ),
+)
+def test_a_body_whose_snapshot_cannot_be_cut_exactly_is_read_as_stored(payload: bytes) -> None:
+    from ..modelos_calculation import _cut_rendering_body
+
+    assert _cut_rendering_body(payload, authority=published_authority_operation()) is None
+
+
+def _counted_snapshot_members(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
+    """Count each snapshot member the memo parses and validates, through the real field validators."""
+    counts: Counter[str] = Counter()
+    fields = rendering._SnapshotFieldValidators()
+
+    class _Counted:
+        def __init__(self, name: str) -> None:
+            self._validator = fields.validator(name)
+            self._name = name
+
+        def validate_json(self, data: str | bytes, **options: Any) -> Any:
+            counts[self._name] += 1
+            assert self._validator is not None
+            return self._validator.validate_json(data, **options)
+
+        def get_default_value(self, **options: Any) -> Any:
+            assert self._validator is not None
+            return self._validator.get_default_value(**options)
+
+    class _CountedFields:
+        def validator(self, name: str) -> _Counted | None:
+            return None if fields.validator(name) is None else _Counted(name)
+
+    monkeypatch.setattr(rendering, "_SNAPSHOT_FIELDS", _CountedFields())
+    return counts
+
+
+def _rewrite_stored_body(profile: TestRuntimeProfile, digest: str, rewrite: Callable[[Any], str]) -> None:
+    """Store the rendering row of ``digest`` again as ``rewrite`` encodes its decoded envelope."""
+    record = profile.repository.load(
+        _SNAPSHOTS.namespace,
+        digest,
+        expected_class=_SNAPSHOTS.sensitivity,
+        max_supported_version=_SNAPSHOTS.schema_version,
+    )
+    assert record is not None
+    profile.repository.save(
+        namespace=_SNAPSHOTS.namespace,
+        object_key=digest,
+        classification=_SNAPSHOTS.sensitivity,
+        schema_version=record.schema_version,
+        written_at=record.written_at,
+        payload=rewrite(json.loads(record.payload)).encode(),
+    )
+
+
+def _stored_body(profile: TestRuntimeProfile, digest: str) -> bytes:
+    record = profile.repository.load(
+        _SNAPSHOTS.namespace,
+        digest,
+        expected_class=_SNAPSHOTS.sensitivity,
+        max_supported_version=_SNAPSHOTS.schema_version,
+    )
+    assert record is not None
+    return record.payload
+
+
+def test_a_body_stored_again_with_the_same_bytes_parses_none_of_its_snapshot_members(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, digests):
+        first = _fresh_load(profile, operation)
+        stored = _stored_body(profile, digests[0])
+        _rewrite_stored_body(profile, digests[0], lambda _envelope: stored.decode())
+        counts = _counted_snapshot_members(monkeypatch)
+
+        again = _fresh_load(profile, operation)
+
+    assert again == first
+    assert sum(counts.values()) == 0
+    snapshots = [
+        (revision.rendering_snapshot.registry_snapshot, other.rendering_snapshot.registry_snapshot)
+        for revision, other in zip(first.values(), again.values(), strict=True)
+        if revision.rendering_snapshot is not None and other.rendering_snapshot is not None
+    ]
+    assert snapshots
+    assert all(held is read for held, read in snapshots)
+
+
+def test_a_body_stored_again_in_other_formatting_validates_again_each_member_written_otherwise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, digests):
+        first = _fresh_load(profile, operation)
+        members = json.loads(_stored_body(profile, digests[0]))["payload"]["registry_snapshot"]
+        _rewrite_stored_body(profile, digests[0], lambda envelope: json.dumps(envelope, indent=2))
+        counts = _counted_snapshot_members(monkeypatch)
+
+        again = _fresh_load(profile, operation)
+
+    # A scalar, an empty container or a plain ASCII string is written alike in either formatting.
+    changed = [
+        name
+        for name, value in members.items()
+        if json.dumps(value, indent=2) != json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    ]
+    assert again == first
+    assert changed
+    assert counts == Counter(dict.fromkeys(changed, 1))
+
+
+def _altered_modelo_id(snapshot: dict[str, Any]) -> None:
+    snapshot["modelo"]["id"] = 303
+
+
+def _altered_source_hash(snapshot: dict[str, Any]) -> None:
+    source = next(iter(snapshot["sources"].values()))
+    source["sha256"] = "0" * 64 if source.get("sha256") != "0" * 64 else "1" * 64
+
+
+@pytest.mark.parametrize(
+    ("alter", "reason"),
+    ((_altered_modelo_id, "invalid_payload"), (_altered_source_hash, "rendering_snapshot_digest_mismatch")),
+)
+def test_a_body_member_altered_among_held_ones_refuses(
+    tmp_path: Path, alter: Callable[[dict[str, Any]], None], reason: str
+) -> None:
+    def altered(envelope: Any) -> str:
+        alter(envelope["payload"]["registry_snapshot"])
+        return json.dumps(envelope, separators=(",", ":"), ensure_ascii=False)
+
+    with _converted_fixture(tmp_path) as (profile, operation, digests):
+        _fresh_load(profile, operation)
+        _rewrite_stored_body(profile, digests[0], altered)
+        assert _refusal(profile, operation) == {"reason": reason, **_naming(profile, digests[0])}

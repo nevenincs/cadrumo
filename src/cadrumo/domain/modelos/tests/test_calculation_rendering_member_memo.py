@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterator
@@ -216,10 +217,10 @@ def test_a_body_tampered_among_verified_ones_is_refused_as_a_cold_read_refuses_i
     assert _read(saved["3T"], operation) == _read(saved["3T"], operation)
 
 
-def test_a_member_in_other_formatting_decodes_to_the_same_member(
+def test_an_already_decoded_member_in_other_formatting_is_the_member_encoded_again(
     operation: PinnedAuthorityOperation, saved: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The key is the member's JSON as decoded and encoded again, as the whole-snapshot key always was."""
+    """A snapshot reached already decoded is keyed by its members encoded again, as the whole-snapshot key was."""
     first = _read(saved["1T"], operation)
     counts = _counted_members(monkeypatch)
     reformatted = json.dumps(json.loads(saved["1T"]), indent=2)
@@ -229,6 +230,109 @@ def test_a_member_in_other_formatting_decodes_to_the_same_member(
     assert again == first
     assert again.registry_snapshot is first.registry_snapshot
     assert sum(counts.values()) == 0
+
+
+def _body(saved: str) -> str:
+    """The stored body of a saved rendering, written compact."""
+    document = json.loads(saved)
+    body = {name: document[name] for name in ("revision_directory_ids", "registry_snapshot", "labels")}
+    return json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+
+
+def _member_json(value: object, *, reformatted: bool) -> str:
+    return json.dumps(value, indent=1) if reformatted else json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def _cut(body: str, reformat: frozenset[str] = frozenset()) -> tuple[str, rendering.SavedRegistryMembers]:
+    """``body`` with its snapshot stored as ``null`` and that snapshot's members, ``reformat`` written indented."""
+    document = json.loads(body)
+    members = {
+        name: _member_json(value, reformatted=name in reformat) for name, value in document["registry_snapshot"].items()
+    }
+    document["registry_snapshot"] = None
+    text = "{" + ",".join(f"{json.dumps(name)}:{member}" for name, member in members.items()) + "}"
+    return json.dumps(document), rendering.SavedRegistryMembers(text=text, members=members, digests={})
+
+
+def _read_cut(
+    body: str, authority: GovernedFactSource, reformat: frozenset[str] = frozenset()
+) -> rendering.SavedRenderingBody:
+    substitute, members = _cut(body, reformat)
+    context = authority_context(authority, extra={rendering.SAVED_REGISTRY_MEMBERS_CONTEXT: members})
+    return rendering.SavedRenderingBody.model_validate_json(substitute, context=context)
+
+
+def _body_outcome(read: Any, digest: str) -> object:
+    """The errors a body read refuses with, else whether the body it validates holds ``digest``."""
+    try:
+        body = read()
+    except ValidationError as refused:
+        return [{key: error[key] for key in ("type", "loc", "msg")} for error in refused.errors()]
+    return body.holds_rendering_digest(digest)
+
+
+def test_a_cut_body_is_the_body_a_whole_read_validates(
+    operation: PinnedAuthorityOperation, saved: dict[str, str]
+) -> None:
+    for period in _PERIODS:
+        body = _body(saved[period])
+        cut = _read_cut(body, operation)
+        whole = rendering.SavedRenderingBody.model_validate_json(body)
+
+        assert cut == whole
+        assert cut.registry_snapshot.model_dump_json() == _whole(saved[period], operation).model_dump_json()
+
+
+def test_a_stored_member_in_other_formatting_is_validated_afresh(
+    operation: PinnedAuthorityOperation, saved: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = _body(saved["1T"])
+    first = _read_cut(body, operation)
+    counts = _counted_members(monkeypatch)
+
+    same = _read_cut(body, operation)
+    reformatted = _read_cut(body, operation, frozenset({"legal"}))
+
+    assert counts == Counter({"legal": 1})
+    assert same.registry_snapshot is first.registry_snapshot
+    assert reformatted == first
+    assert reformatted.registry_snapshot.legal is not first.registry_snapshot.legal
+
+
+def test_a_held_member_is_located_only_by_its_exact_characters_under_its_owner(
+    operation: PinnedAuthorityOperation, saved: dict[str, str]
+) -> None:
+    body = _body(saved["1T"])
+    _read_cut(body, operation)
+    _substitute, members = _cut(body)
+    legal = members.members["legal"]
+    text = '{"legal":' + legal + "}"
+    altered = '{"legal":' + legal[:-2] + " " + legal[-2:] + "}"
+
+    found = rendering.VERIFIED_REGISTRY.located_member(operation, "legal", text, len('{"legal":'))
+
+    assert found == (len(text) - 1, hashlib.sha256(legal.encode()).hexdigest())
+    assert rendering.VERIFIED_REGISTRY.located_member(operation, "legal", altered, len('{"legal":')) is None
+    assert rendering.VERIFIED_REGISTRY.located_member(_DistinctOwner(operation), "legal", text, 9) is None
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    (_concealed_field, _altered_shared_hash, _invalid_member, _mismatched_filing_year, _varying_member),
+)
+def test_a_cut_body_tampered_among_held_members_fails_as_a_cold_read_fails(
+    operation: PinnedAuthorityOperation, saved: dict[str, str], tamper: Any
+) -> None:
+    """Refused with the same errors, or validated to a body that does not hold the digest it is stored under."""
+    tampered = _body(_tampered(saved["3T"], tamper))
+    digest = json.loads(saved["3T"])["rendering_digest"]
+    cold = _body_outcome(lambda: rendering.SavedRenderingBody.model_validate_json(tampered), digest)
+    for period in ("1T", "2T", "4T"):
+        _read_cut(_body(saved[period]), operation)
+
+    assert cold is not True
+    assert _body_outcome(lambda: _read_cut(tampered, operation), digest) == cold
+    assert _read_cut(_body(saved["3T"]), operation).holds_rendering_digest(digest)
 
 
 def test_a_memo_without_room_validates_every_member_and_holds_none(

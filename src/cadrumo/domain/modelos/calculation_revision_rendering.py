@@ -422,9 +422,33 @@ class _VerifiedMember:
 
     owner: ReferenceType[GovernedFactSource]
     value: object
+    #: The member's JSON exactly as it was validated, and the SHA-256 of its UTF-8 bytes.
+    saved: str
+    digest: str
     payload_bytes: int
     #: Canonical JSON of this member as each serializer dumps it, or ``None`` where that dump leaves it out.
     fragments: dict[SchemaSerializer, bytes | None] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class SavedRegistryMembers:
+    """A stored registry snapshot's JSON as stored, cut into each member's exact stored JSON.
+
+    A reader that has cut a stored body this way supplies it under
+    :data:`SAVED_REGISTRY_MEMBERS_CONTEXT` and stores ``null`` in place of the
+    snapshot, so the snapshot's bytes are never parsed whole. ``digests``
+    holds the SHA-256 of each member found equal to a member the memo
+    already holds, as :meth:`VerifiedRegistryMemo.located_member` reported it.
+    """
+
+    text: str
+    members: Mapping[str, str]
+    digests: Mapping[str, str]
+
+
+#: Validation context key carrying the :class:`SavedRegistryMembers` of the one
+#: saved snapshot stored as ``null`` in the document being validated.
+SAVED_REGISTRY_MEMBERS_CONTEXT = "saved_registry_snapshot_members"
 
 
 @dataclass(slots=True, eq=False)
@@ -457,9 +481,12 @@ class VerifiedRegistryMemo:
     soundness rule: identical saved bytes of one public member, validated once
     under this governed-fact owner with the same revision identities, are the
     same validated member and need not be validated again; any difference in
-    those bytes validates that member afresh. The bytes are the member's JSON
-    as decoded and encoded again, the same form the whole-snapshot key has
-    always hashed, so formatting alone neither matches nor misses. A snapshot
+    those bytes validates that member afresh. A reader that cut the stored
+    body supplies each member's bytes exactly as stored, and a member is found
+    held only when those bytes equal the held member's, so nothing of it is
+    parsed and other formatting is validated afresh. A snapshot that reaches
+    the memo already decoded is keyed by each member's JSON encoded again, the
+    form the whole-snapshot key has always hashed. A snapshot
     is then assembled from its members and still passes every validator the
     snapshot model runs after its fields, on every read; a member, an assembly
     or a validator that refuses sends the snapshot to validation whole, so the
@@ -489,6 +516,8 @@ class VerifiedRegistryMemo:
         self._max_payload_bytes = max_payload_bytes
         self._entries: dict[_RegistryKey, _VerifiedRegistry] = {}
         self._members: dict[_MemberKey, _VerifiedMember] = {}
+        #: The held members of each owner by name, whatever revision identities they were validated with.
+        self._named: dict[tuple[int, str], list[_VerifiedMember]] = {}
         self._digests: dict[int, _SnapshotDigests] = {}
         self._lock = RLock()
 
@@ -504,20 +533,60 @@ class VerifiedRegistryMemo:
         def whole() -> RegistrySnapshot:
             return RegistrySnapshot.model_validate_json(_SAVED_JSON_ADAPTER.dump_json(value), context=context)
 
+        if not is_str_keyed_dict(value):
+            return whole()
+        saved = {name: _SAVED_JSON_ADAPTER.dump_json(item).decode() for name, item in value.items()}
+        return self._validated(saved, {}, whole, context=context, authority=authority)
+
+    def validated_saved(
+        self,
+        saved: SavedRegistryMembers,
+        *,
+        context: Mapping[object, object],
+        authority: GovernedFactSource,
+    ) -> RegistrySnapshot:
+        """Return the :class:`RegistrySnapshot` stored as ``saved``, parsing only members not already held."""
+
+        def whole() -> RegistrySnapshot:
+            return RegistrySnapshot.model_validate_json(saved.text, context=context)
+
+        return self._validated(saved.members, saved.digests, whole, context=context, authority=authority)
+
+    def located_member(self, authority: GovernedFactSource, name: str, text: str, start: int) -> tuple[int, str] | None:
+        """Where a held member named ``name`` ends if ``text`` holds its exact JSON at ``start``, with its digest.
+
+        Held JSON is one complete value, so equal characters are that value
+        and it ends where they end; the caller still requires a separator
+        there, as a number could continue. ``None`` when no member held for
+        ``authority`` starts there.
+        """
+        with self._lock:
+            candidates = tuple(self._named.get((id(authority), name), ()))
+        for member in candidates:
+            if member.owner() is authority and text.startswith(member.saved, start):
+                return start + len(member.saved), member.digest
+        return None
+
+    def _validated(
+        self,
+        saved: Mapping[str, str],
+        known_digests: Mapping[str, str],
+        whole: Callable[[], RegistrySnapshot],
+        *,
+        context: Mapping[object, object],
+        authority: GovernedFactSource,
+    ) -> RegistrySnapshot:
         revision_ids = context.get(MODELO_REVISION_IDS_CONTEXT)
         if any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS) or not (
             revision_ids is None or _is_revision_id_set(revision_ids)
         ):
             return whole()
         selected = require_explicit_authority(authority, subject="VerifiedRegistryMemo.validated")
-        if not is_str_keyed_dict(value):
-            return whole()
         try:
             owner = ref(selected)
         except TypeError:
             return whole()
-        saved = {name: _SAVED_JSON_ADAPTER.dump_json(item) for name, item in value.items()}
-        hashes = tuple((name, sha256_hex(member)) for name, member in saved.items())
+        hashes = tuple((name, known_digests.get(name) or sha256_hex(member.encode())) for name, member in saved.items())
         key: _RegistryKey = (id(selected), hashes, revision_ids)
         with self._lock:
             entry = self._entries.get(key)
@@ -534,7 +603,7 @@ class VerifiedRegistryMemo:
 
     def _assembled(
         self,
-        saved: Mapping[str, bytes],
+        saved: Mapping[str, str],
         hashes: Mapping[str, str],
         *,
         context: Mapping[object, object],
@@ -556,7 +625,13 @@ class VerifiedRegistryMemo:
                     validated = validator.validate_json(member, context=context)
                 except (ValueError, TypeError):
                     return None
-                held = _VerifiedMember(owner=owner, value=validated, payload_bytes=len(member))
+                held = _VerifiedMember(
+                    owner=owner,
+                    value=validated,
+                    saved=member,
+                    digest=hashes[name],
+                    payload_bytes=len(member.encode()),
+                )
             members[name] = held
             values[name] = held.value
         for name in RegistrySnapshot.model_fields.keys() - saved.keys():
@@ -593,6 +668,8 @@ class VerifiedRegistryMemo:
                 self._forget(stale)
             for stale_member in [item for item, held in self._members.items() if held.owner() is None]:
                 self._members.pop(stale_member, None)
+            for stale_name in [item for item, named in self._named.items() if named[0].owner() is None]:
+                self._named.pop(stale_name, None)
             retained = sum(held.payload_bytes for held in self._members.values())
             complete = True
             for name, member in members.items():
@@ -602,6 +679,7 @@ class VerifiedRegistryMemo:
                     continue
                 if held is None and retained + member.payload_bytes <= self._max_payload_bytes:
                     self._members[member_key] = member
+                    self._named.setdefault((owner_id, name), []).append(member)
                     retained += member.payload_bytes
                     continue
                 complete = False
@@ -814,11 +892,14 @@ def _saved_registry_snapshot(value: object, info: ValidationInfo) -> object:
     if isinstance(value, RegistrySnapshot):
         return value
     context: dict[object, object] = dict(info.context) if is_object_mapping(info.context) else {}
+    stored = context.pop(SAVED_REGISTRY_MEMBERS_CONTEXT, None)
     if directory_ids is not None:
         identifiers = _REVISION_ID_SEQUENCE_ADAPTER.validate_python(directory_ids)
         context[MODELO_REVISION_IDS_CONTEXT] = frozenset(identifiers)
     if info.mode == "json":
         authority = authority_from_context(info.context)
+        if value is None and authority is not None and isinstance(stored, SavedRegistryMembers):
+            return VERIFIED_REGISTRY.validated_saved(stored, context=context, authority=authority)
         if authority is None:
             return RegistrySnapshot.model_validate_json(_SAVED_JSON_ADAPTER.dump_json(value), context=context)
         return VERIFIED_REGISTRY.validated(value, context=context, authority=authority)
