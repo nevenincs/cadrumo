@@ -1084,9 +1084,14 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
 
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
     grid = _ragged_grid()
+    # The profile may expect a modelo Cadrumo has no register read for.
+    unreadable = ("036", grid[0][1])
     signal = (FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,)
     discovery = FiledHistoryDiscoveryReport(
-        pairs=tuple(FiledHistoryDiscoveryPair(modelo=modelo, ejercicio=year, signals=signal) for modelo, year in grid)
+        pairs=tuple(
+            FiledHistoryDiscoveryPair(modelo=modelo, ejercicio=year, signals=signal)
+            for modelo, year in (unreadable, *grid)
+        )
     )
     register = _AccountingRegister({})
 
@@ -1111,8 +1116,11 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
             )
         )
     assert register.walks == list(grid)
-    assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == list(grid)
-    assert all(pair.walk_completed and not pair.refused for pair in run.pairs)
+    assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [unreadable, *grid]
+    not_walked, *walked = run.pairs
+    assert not (not_walked.walk_attempted or not_walked.walk_completed or not_walked.refused)
+    assert not_walked not in run.genuinely_empty_pairs
+    assert all(pair.walk_completed and not pair.refused for pair in walked)
     assert run.stage_failures == ()
 
 

@@ -1040,7 +1040,15 @@ def test_public_registration_uses_a_strict_profile_bound_request_schema(tmp_path
     request_schema = registration.schema_bindings[0].model_type.model_json_schema(mode="validation")
 
     assert registry.lookup_public_registration(definition.definition_id) is registration
-    assert tuple(request_schema["properties"]) == ("profile_id", "output_root", "today", "limit", "dry_run")
+    assert tuple(request_schema["properties"]) == (
+        "profile_id",
+        "output_root",
+        "today",
+        "year_from",
+        "year_to",
+        "limit",
+        "dry_run",
+    )
     assert "TaxpayerProfile" not in request_schema.get("$defs", {})
 
 

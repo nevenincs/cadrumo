@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -107,13 +107,35 @@ class FiledHistoryDiscoveryPort(Protocol):
 def filed_history_pair_outcomes(
     discovery: FiledHistoryDiscoveryReport,
     capture: BulkFiledDataCaptureReport,
+    *,
+    not_planned: Collection[tuple[str, int]] = (),
 ) -> tuple[FiledHistoryPairOutcome, ...]:
-    """Join the bulk capture's failure and observation facts onto every discovered pair."""
+    """Join the bulk capture's failure and observation facts onto every discovered pair.
+
+    ``not_planned`` names the discovered pairs that were deliberately left out of
+    the capture. They are reported as never walked; any other pair the capture
+    does not account for is a defect.
+    """
     capture.require_consistent()
     failures_by_pair: dict[tuple[str, int], FiledDataCaptureFailureRow] = {}
     for failure in capture.failures:
         failures_by_pair.setdefault((failure.modelo, failure.year), failure)
     capture_by_pair = {(pair.modelo, pair.year): pair for pair in capture.pair_outcomes}
+    capture_by_pair.update(
+        {
+            (modelo, year): FiledCapturePairOutcome(
+                modelo=modelo,
+                year=year,
+                walk_attempted=False,
+                walk_completed=False,
+                row_count=0,
+                reached_count=0,
+                captured_count=0,
+            )
+            for modelo, year in not_planned
+            if (modelo, year) not in capture_by_pair
+        }
+    )
     return tuple(_filed_history_pair_outcome(pair, failures_by_pair, capture_by_pair) for pair in discovery.pairs)
 
 
@@ -406,7 +428,9 @@ async def pull_filed_history(
         events=events,
         operation=operation,
     )
-    pairs = filed_history_pair_outcomes(discovery, capture)
+    pairs = filed_history_pair_outcomes(
+        discovery, capture, not_planned=frozenset(discovery.walk_pairs) - frozenset(walk_pairs)
+    )
     if dry_run:
         iva_wallet = _FiledHistoryIvaWalletStage(status="not_attempted", divergence=None, blocked=False)
         notifications = _FiledHistoryNotificationsStage(status="not_attempted", row_count=0)
