@@ -34,7 +34,7 @@ from cadrumo.adapters.outbound.aeat.sede.declarations import (
     EJERCICIO_OPTION_RE,
     LISTING_URL,
     MODELO_OPTION_RE,
-    read_register_availability,
+    OnScreenRegisterQuestions,
     select_combobox_value,
 )
 from cadrumo.adapters.outbound.aeat.sede.declarations_fetch import (
@@ -486,7 +486,7 @@ class RegisterProbe:
     async def _by_pointer(self, form: _Form) -> object:
         began = monotonic()
         # The product's own way in: it also dismisses the notice that can cover the form.
-        await read_register_availability(form.page, search_timeout_ms=60_000, modelos=())
+        await OnScreenRegisterQuestions.on_page(form.page).offered_modelos()
         loaded = round(monotonic() - began, 2)
         first = self._questions[0]
         answer = await form.by_pointer(first)

@@ -817,6 +817,11 @@ class OnScreenRegisterQuestions(FiledRegisterQuestionPort):
         """Bind the form this worker owns."""
         self._form = form
 
+    @classmethod
+    def on_page(cls, page: Page) -> OnScreenRegisterQuestions:
+        """Return the questions asked through the register form of ``page``."""
+        return cls(_RegisterForm(page))
+
     @override
     async def offered_modelos(self) -> tuple[str, ...]:
         """Load the form and return every modelo it offers."""
@@ -854,7 +859,7 @@ class DeclaracionesRegisterSession:
         self._form = _RegisterForm(page)
         self._question_forms = (
             OnScreenRegisterQuestions(self._form),
-            *(OnScreenRegisterQuestions(_RegisterForm(other)) for other in worker_pages),
+            *(OnScreenRegisterQuestions.on_page(other) for other in worker_pages),
         )
         self._failures_in_a_row = 0
         self._last_failure: SedeNavigationError | None = None
