@@ -22,7 +22,9 @@ the last December publication) and answers every later date of that year up to
 the year's latest observation from it. A statement of a year's foreign rows then
 costs one request per currency rather than one per row date, which a ledger
 import's settlement wait cannot afford over the network. A date after that
-latest observation may postdate the read, so it asks for its own window.
+latest observation may postdate the read, so it asks for its own window. A
+caller holding many dates over several years reads those years ahead, several at
+once.
 
 A transport or protocol failure raises
 :exc:`domain.currency.errors.ExchangeRateProviderError` rather than answering:
@@ -42,7 +44,9 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
@@ -65,6 +69,9 @@ ECB_EXR_ENDPOINT = f"https://{ECB_DATA_API_HOST}/service/data/EXR"
 # ever reaching back into a materially different rate. A year-end request on a
 # closure day therefore resolves to the last publication before it.
 LOOKBACK_DAYS = 14
+
+#: How many years a read-ahead asks the Data Portal for at the same time.
+_YEARS_READ_AT_ONCE = 8
 
 #: Transport contract: given a URL, return the response body as text, or ``None``
 #: when the Data Portal publishes no series for the requested currency.
@@ -128,6 +135,32 @@ class EcbReferenceRateProvider:
             self._resolved[key] = self._resolve(code, rate_date)
         return self._resolved[key]
 
+    def read_ahead(self, lookups: Iterable[tuple[str, date]]) -> None:
+        """Read the years of the given currencies and dates, several at once, before each is looked up.
+
+        The ECB answers one year in seconds and many years in one request too
+        slowly for the lookup timeout, so a batch over many years asks for each
+        year on its own connection. A year that cannot be read is left unread:
+        its lookup asks again and raises if the ECB still does not answer.
+        """
+        wanted = dict.fromkeys((_normalise_ecb_currency(currency), day.year) for currency, day in lookups)
+        unread = [key for key in wanted if key[0] != DEFAULT_CURRENCY and key not in self._years]
+        if len(unread) < 2:
+            return
+        with ThreadPoolExecutor(max_workers=_YEARS_READ_AT_ONCE, thread_name_prefix="ecb-rates") as pool:
+            reads = {key: pool.submit(copy_context().run, self._read_year, *key) for key in unread}
+        for key, read in reads.items():
+            if not isinstance(read.exception(), ExchangeRateProviderError):
+                self._years[key] = read.result()
+
+    def _published_beyond(self, code: str, rate_date: date) -> bool:
+        """Whether an observation already read postdates ``rate_date``, so its window cannot gain one."""
+        return any(
+            published is not None and bool(published) and rate_date <= published[-1][0]
+            for year in (rate_date.year, rate_date.year + 1)
+            for published in (self._years.get((code, year)),)
+        )
+
     def _resolve(self, code: str, rate_date: date) -> EurRateLookup:
         published = self._published_year(code, rate_date.year)
         if published is None:
@@ -136,7 +169,7 @@ class EcbReferenceRateProvider:
                 rate_date=rate_date,
                 source=ECB_RATE_SOURCE_ID,
             )
-        if published and rate_date <= published[-1][0]:
+        if self._published_beyond(code, rate_date):
             window_start = rate_date - self._lookback
             return self._latest_in_window([row for row in published if window_start <= row[0] <= rate_date], rate_date)
         payload = self._fetch(observation_url(code, rate_date - self._lookback, rate_date))
@@ -152,9 +185,13 @@ class EcbReferenceRateProvider:
         """Return the year's observations in date order, read once, or ``None`` for an unpublished series."""
         key = (code, year)
         if key not in self._years:
-            payload = self._fetch(observation_url(code, date(year, 1, 1) - self._lookback, date(year, 12, 31)))
-            self._years[key] = None if payload is None else tuple(sorted(parse_observations(payload)))
+            self._years[key] = self._read_year(code, year)
         return self._years[key]
+
+    def _read_year(self, code: str, year: int) -> tuple[tuple[date, Decimal], ...] | None:
+        """Ask for the year, from early enough that an early-January date finds its publication."""
+        payload = self._fetch(observation_url(code, date(year, 1, 1) - self._lookback, date(year, 12, 31)))
+        return None if payload is None else tuple(sorted(parse_observations(payload)))
 
     @staticmethod
     def _latest_in_window(observations: list[tuple[date, Decimal]], rate_date: date) -> EurRateLookup:

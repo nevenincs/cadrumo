@@ -9,7 +9,8 @@ and line.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Sequence
 
 from ...core.i18n.render import tr
 from .import_ports import (
@@ -20,6 +21,7 @@ from .import_ports import (
     LedgerImportStatementProblem,
     invalid_row_count,
 )
+from .models import LedgerImportRateProblem, LedgerImportRowWithoutRate
 
 _ROW_PROBLEM_KEYS: dict[LedgerImportRowProblem, str] = {
     LedgerImportRowProblem.MISSING: "transactions.import.row_finding.missing",
@@ -112,6 +114,24 @@ def row_limit_remedy(limit: int, *, locale: str | None = None) -> str:
     return _tr("transactions.import.row_limit_remedy", locale, limit=limit)
 
 
+_RATE_PROBLEM_KEYS: dict[LedgerImportRateProblem, str] = {
+    LedgerImportRateProblem.NO_PUBLISHED_RATE: "transactions.import.rate_finding.no_published_rate",
+    LedgerImportRateProblem.UNSUPPORTED_CURRENCY: "transactions.import.rate_finding.unsupported_currency",
+    LedgerImportRateProblem.PROVIDER_UNREACHABLE: "transactions.import.rate_finding.provider_unreachable",
+}
+
+
+def rows_without_rate_words(
+    rows: Iterable[LedgerImportRowWithoutRate], *, locale: str | None = None
+) -> tuple[str, ...]:
+    """One sentence per currency and cause, counting the rows it leaves without a euro value."""
+    counted = Counter((row.currency, row.problem) for row in rows)
+    return tuple(
+        _tr(_RATE_PROBLEM_KEYS[problem], locale, currency=currency, count=count)
+        for (currency, problem), count in counted.items()
+    )
+
+
 def _row_location_words(finding: LedgerImportRowFinding, *, locale: str | None) -> str:
     if finding.page is None:
         return _tr("transactions.import.row_location.row", locale, row=finding.row)
@@ -130,5 +150,6 @@ __all__ = [
     "refusal_finding_words",
     "row_finding_words",
     "row_limit_remedy",
+    "rows_without_rate_words",
     "statement_problem_words",
 ]

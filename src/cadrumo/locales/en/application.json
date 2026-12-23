@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "Modelo 210 official tipo-renta code %{official_tipo_renta_code} requires formula token %{expected_tipo_renta}; received %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "Period %{period} of %{filing_year} is the last of the year, and in it the Modelo 303 asks whether you are exempt from the Modelo 390. Your confirmation that you are not exempt is missing: record it once the period has closed, then calculate again. If you are exempt, this period cannot be calculated here yet.",
 "application.modelo.errors.m303_filing_evidence_invalid": "Modelo 303 filing-instance evidence failed validation.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Your answer to whether this is a joint Modelo 303 return is missing, and it is never assumed. Give it when you calculate the return: --joint-return-elected if it is, --no-joint-return-elected if it is not.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Your answer to whether this is a joint Modelo 303 return is missing, and it is never assumed. Give it when you calculate the return, in `ordinary_m303_filing_evidence.joint_return_elected`: `true` if it is, `false` if it is not.",
 "application.modelo.errors.m349_operator_rows_required": "This period's ledger has intra-community operations without their Modelo 349 operator rows; add them before calculating.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "The document attached to the Modelo 390 applicability attestation is identified by a value that differs from the digest of its content. Attach the document again so that it is identified by its own digest.",
 "application.modelo.errors.m390_attestation_period_year_differs": "The period of the Modelo 390 applicability attestation belongs to the year %{period_year}, but the attestation is for the filing year %{filing_year}. Use a period of the filing year.",
@@ -1804,6 +1804,7 @@
 "application.modelo.errors.profile_readiness_setup_incomplete_missing": "Profile setup is incomplete; finish the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.",
 "application.modelo.errors.profile_readiness_setup_incomplete_missing_followups": "Profile setup is incomplete; finish the setup flow before working on modelos. Outstanding fields: %{profile_requirements}. Depending on your answers, these may also be needed later: %{profile_followups}.",
 "application.modelo.errors.profile_signing_key_generic": "An error occurred with your profile's signing key.",
+"application.modelo.errors.readiness_period_missing": "Modelo %{modelo} has no annual period, so the period to check is missing. Name one of these: %{tokens}.",
 "application.modelo.errors.readiness_registry_revision_mismatch": "The modelo definitions for modelo %{modelo}, filing year %{filing_year}, period %{period} apply revision %{resolved_revision}, not the requested revision %{revision}, so this target is not ready.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved": "The modelo definitions for modelo %{modelo}, filing year %{filing_year}, period %{period} could not be resolved, so this target is not ready.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved_reason": "The modelo definitions for modelo %{modelo}, filing year %{filing_year}, period %{period} could not be resolved, so this target is not ready: %{reason}",
@@ -2896,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9bb713928e70581d4b3ee33d93bc77893c1891393d828c8f0e6086dae8ec41d1"
+"source_sha256": "7fd0a92d96d951dfe8e60048f18a8b89331c5a4d9cdbf48fa0d33edfe82d3997"
 }

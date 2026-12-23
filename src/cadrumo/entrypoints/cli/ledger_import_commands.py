@@ -198,6 +198,22 @@ def _refused_file_report(refusals: Sequence[LedgerImportFileRefusal]) -> _Import
     return _ImportReport(lines=lines, notices=notices)
 
 
+def _unconverted_rows_report(words: Sequence[str], *, count: int) -> _ImportReport:
+    """Say which currencies leave rows without a euro value, and why, in the served words."""
+    return _ImportReport(
+        lines=[f"{tr('cli.ledger.labels.warning')}\t{sentence}" for sentence in words],
+        notices=[
+            Notice(
+                severity=NoticeSeverity.WARNING,
+                code="ledger.import.rows_without_rate",
+                message=sentence,
+                context={"rows_without_rate_count": str(count)},
+            )
+            for sentence in words
+        ],
+    )
+
+
 def _import_report(result: LedgerImportResultProjection, *, verbose: bool, verify: bool) -> _ImportReport:
     """Render counted totals and bounded validation facts for one import."""
     lines = [
@@ -238,6 +254,9 @@ def _import_report(result: LedgerImportResultProjection, *, verbose: bool, verif
                 context={"likely_duplicate_count": str(result.likely_duplicates)},
             ),
         )
+    unconverted = _unconverted_rows_report(result.rows_without_rate_words, count=result.rows_without_rate_count)
+    lines.extend(unconverted.lines)
+    notices.extend(unconverted.notices)
     if verbose or verify:
         for validation, source in zip(result.validations, result.sources, strict=True):
             lines.extend(_validation_lines(validation, source))
@@ -371,6 +390,9 @@ def ledger_import_stream(
         )
         if result.dry_run:
             lines.append(tr("cli.ledger.import.dry_run_preview"))
+        unconverted = _unconverted_rows_report(result.rows_without_rate_words, count=result.rows_without_rate_count)
+        lines.extend(unconverted.lines)
+        notices.extend(unconverted.notices)
     emit_envelope(
         ctx,
         command="ledger.import-stream",

@@ -20,7 +20,10 @@ from __future__ import annotations
 
 import pytest
 
-from ....application.calculations.relation_prefill_diagnostics import absent_bound_carry_diagnostics
+from ....application.calculations.relation_prefill_diagnostics import (
+    absent_bound_carry_diagnostics,
+    relation_target_boxes,
+)
 from ....domain.calculations.registry.relations import (
     relation_prefill_bindings_for_period,
     relation_source_requirements,
@@ -62,6 +65,7 @@ def _m200_bound_carry_diagnostics():
     return absent_bound_carry_diagnostics(
         unresolved_relation_ids=self_carries,
         requirements_by_relation=requirements_by_relation,
+        target_boxes=relation_target_boxes(snapshot, self_carries),
         resolver_id="relation_prefill",
     )
 
@@ -97,6 +101,22 @@ def test_carry_advisory_context_carries_the_routable_subject() -> None:
         assert context["binding_id"] == diagnostic.binding_id
         assert context["reason"] == str(diagnostic.reason)
         assert context["source_kind"] == diagnostic.source_kind
+
+
+def test_every_bound_carry_advisory_names_its_box_and_the_return_it_waits_on() -> None:
+    """The notice names the casilla the carry fills and states the earlier return in words."""
+    boxes = {"00671": "00670", "01498": "01494", "01499": "01495"}
+    named: set[str] = set()
+    for diagnostic in _m200_bound_carry_diagnostics():
+        source = next(casilla for casilla in boxes if f"carried {casilla}" in diagnostic.message)
+        notice = source_diagnostic_notice(diagnostic, code=_CODE)
+        assert (notice.context or {})["casilla_id"] == boxes[source]
+        assert boxes[source] in notice.message
+        assert "200" in notice.message
+        assert diagnostic.fact is not None
+        assert dict(diagnostic.fact.values)["year"] in notice.message
+        named.add(source)
+    assert named == set(boxes)
 
 
 def test_the_remedy_reaches_structured_notice_context() -> None:

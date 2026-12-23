@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El código oficial de tipo de renta %{official_tipo_renta_code} del Modelo 210 requiere el valor de fórmula %{expected_tipo_renta}; se recibió %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El período %{period} de %{filing_year} es el último del año y en él el Modelo 303 pregunta si estás exonerado del Modelo 390. Falta tu confirmación de que no lo estás: regístrala una vez cerrado el período y vuelve a calcular. Si estás exonerado, este período todavía no se puede calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "La evidencia de la instancia de declaración del modelo 303 no superó la validación.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta tu respuesta a si esta es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala al calcular la declaración: --joint-return-elected si lo es, --no-joint-return-elected si no lo es.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta tu respuesta a si esta es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala al calcular la declaración, en `ordinary_m303_filing_evidence.joint_return_elected`: `true` si lo es, `false` si no lo es.",
 "application.modelo.errors.m349_operator_rows_required": "El libro de este periodo tiene operaciones intracomunitarias sin sus filas de operador del Modelo 349; añádelas antes de calcular.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "El documento adjunto a la atestación de aplicabilidad del Modelo 390 se identifica con un valor distinto del resumen de su contenido. Adjunta el documento de nuevo para que se identifique con su propio resumen.",
 "application.modelo.errors.m390_attestation_period_year_differs": "El periodo de la atestación de aplicabilidad del Modelo 390 pertenece al año %{period_year}, pero la atestación es del ejercicio de presentación %{filing_year}. Usa un periodo de ese ejercicio.",
@@ -1804,6 +1804,7 @@
 "application.modelo.errors.profile_readiness_setup_incomplete_missing": "La configuración del perfil está incompleta; termina el asistente de configuración antes de trabajar con modelos. Campos pendientes: %{profile_requirements}.",
 "application.modelo.errors.profile_readiness_setup_incomplete_missing_followups": "La configuración del perfil está incompleta; termina el asistente de configuración antes de trabajar con modelos. Campos pendientes: %{profile_requirements}. Más adelante, según lo que respondas, también pueden hacer falta: %{profile_followups}.",
 "application.modelo.errors.profile_signing_key_generic": "Se produjo un error con la clave de firma de tu perfil.",
+"application.modelo.errors.readiness_period_missing": "El modelo %{modelo} no tiene periodo anual, así que falta el periodo que quieres comprobar. Indica uno de estos: %{tokens}.",
 "application.modelo.errors.readiness_registry_revision_mismatch": "Las definiciones del modelo %{modelo}, ejercicio %{filing_year}, periodo %{period} aplican la revisión %{resolved_revision} y no la revisión pedida %{revision}, así que este trabajo aún no está listo.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved": "No se pudieron resolver las definiciones del modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}, así que este trabajo aún no está listo.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved_reason": "No se pudieron resolver las definiciones del modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}, así que este trabajo aún no está listo: %{reason}",
@@ -2896,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "dacda53fed584f64805cd2d4c9c096e28de9fd64db54de5513ff1afa2a9d65cf"
+"source_sha256": "ee6eb70f3447cd4d8fddbee0c682a8e01c7b463e08aee6ddc29244b53738775b"
 }

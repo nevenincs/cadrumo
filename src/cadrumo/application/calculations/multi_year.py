@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, ClassVar
 from ...core.aggregation import BindingSourceKind, CalculationSourceLineageRole
 from ...core.casilla_id import CasillaId
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.runtime_graph import expression_binding_refs
@@ -24,7 +23,7 @@ from ..aggregation.source_mesh import (
     CalculationSourceResolution,
 )
 from ..aggregation.source_resolution_operations import storage_degradation_resolution
-from ..modelo.printed_boxes import first_printed_dependent, printed_boxes
+from ..modelo.printed_boxes import binding_target_box
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.profile_read_ports import ProfileReadPorts
 from .cross_period_clean_state import declared_attestable_carry_requirements
@@ -96,9 +95,7 @@ def _unsatisfied_diagnostics(
     figure is unknown, the box is worked out without it, and the note discloses the amount not
     applied instead of leaving the box open: leaving a reduction out cannot lower the instalment.
     """
-    sole = sole_bound_casilla(snapshot.revision, item.binding_id)
-    casilla_id = sole if sole is not None else first_printed_dependent(snapshot, item.binding_id)
-    box = printed_boxes(snapshot.revision, None).number(casilla_id)
+    casilla_id, box = binding_target_box(snapshot, item.binding_id)
     not_applied = attestable and _not_applied_while_unknown(snapshot, casilla_id, item.binding_id)
     if box is None:
         fact = None

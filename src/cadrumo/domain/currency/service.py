@@ -10,9 +10,10 @@ and no euro amount, so a caller can never read a zero into a filing.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.money.rounding import round_to_cents
@@ -84,12 +85,26 @@ class ExchangeRateProvider(Protocol):
         ...
 
 
+@runtime_checkable
+class ReadAheadRateProvider(Protocol):
+    """A rate provider that can read many rates at once, before they are looked up one by one."""
+
+    def read_ahead(self, lookups: Iterable[tuple[str, date]]) -> None:
+        """Read the rates of these currencies and dates; what cannot be read is left for its lookup to report."""
+        ...
+
+
 class CurrencyNormalizationService:
     """Service to normalize foreign currencies to EUR."""
 
     def __init__(self, rate_provider: ExchangeRateProvider | None = None) -> None:
         """Bind the rate source; without one the service can only report a missing rate."""
         self._rate_provider = rate_provider
+
+    def read_ahead(self, lookups: Iterable[tuple[str, date]]) -> None:
+        """Let a provider that can read many rates at once do so before ``lookups`` are normalized one by one."""
+        if isinstance(self._rate_provider, ReadAheadRateProvider):
+            self._rate_provider.read_ahead(lookups)
 
     def normalize(self, amount: MonetaryAmount, rate_date: date) -> NormalizedAmount:
         """Normalize an amount to EUR using the rate for the given date.

@@ -207,6 +207,12 @@ export type LedgerImportPreviewRow = {
 };
 
 /**
+ * Why an import holds a foreign-currency row without a euro value.
+ */
+export type LedgerImportRateProblem =
+  "no_published_rate" | "unsupported_currency" | "provider_unreachable";
+
+/**
  * Sensitive local file references and import options for one profile.
  *
  * Each entry of `files` is a statement file or a directory. The operation
@@ -257,6 +263,9 @@ export type LedgerImportResultProjection = {
   preview_files: LedgerImportPreviewFile[];
   zero_amount_rows: LedgerImportSkippedRow[];
   zero_amount_row_count: number;
+  rows_without_rate: LedgerImportUnconvertedRow[];
+  rows_without_rate_count: number;
+  rows_without_rate_words: string[];
   own_account_choices: LedgerImportOwnAccountChoice[];
 };
 
@@ -359,6 +368,21 @@ export type LedgerImportStatementProblem =
   | "columns_unrecognised"
   | "no_data_rows"
   | "table_unreadable";
+
+/**
+ * One imported foreign-currency row with no euro value, by its file's position
+ * in the plan, and why.
+ *
+ * `row` is its one-based position in the file, header rows included. The row
+ * is imported in its own currency and stays out of every return until it has a
+ * euro value.
+ */
+export type LedgerImportUnconvertedRow = {
+  file_index: number;
+  row: number;
+  currency: string;
+  problem: LedgerImportRateProblem;
+};
 
 /**
  * Bounded validation facts, with provider warning prose withheld.

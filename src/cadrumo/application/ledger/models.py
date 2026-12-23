@@ -765,6 +765,27 @@ class LedgerImportLikelyDuplicate(BaseModel):
     rule: LedgerImportDuplicateRule = LedgerImportDuplicateRule.SAME_DATE_AND_AMOUNT
 
 
+class LedgerImportRateProblem(StrEnum):
+    """Why an import holds a foreign-currency row without a euro value."""
+
+    NO_PUBLISHED_RATE = "no_published_rate"
+    """The rate authority publishes the currency, but no rate for the row's date."""
+    UNSUPPORTED_CURRENCY = "unsupported_currency"
+    """The rate authority publishes no rate for the currency."""
+    PROVIDER_UNREACHABLE = "provider_unreachable"
+    """The rate authority did not answer; only a dry run holds such a row, since an import refuses."""
+
+
+class LedgerImportRowWithoutRate(BaseModel):
+    """One row an import takes in its own currency without a euro value, by its position in the file."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    row: PositiveInt
+    currency: IsoCurrencyCodeText
+    problem: LedgerImportRateProblem
+
+
 class LedgerImportOperationResult(BaseModel):
     """Backend result for an imported ledger transaction batch.
 
@@ -775,6 +796,7 @@ class LedgerImportOperationResult(BaseModel):
 
     summary: ImportSummary
     likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...] = ()
+    rows_without_rate: tuple[LedgerImportRowWithoutRate, ...] = ()
     import_batch_id: Hex64Str | None = None
     bucket_event_ids: tuple[str, ...] = ()
 
@@ -894,6 +916,8 @@ class LedgerSourceImportResult(BaseModel):
     likely_duplicate_transaction_refs: tuple[BucketTransactionRef, ...] = ()
     likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...] = ()
     """What each likely duplicate matched, in the order of ``likely_duplicate_transaction_refs``."""
+    rows_without_rate: tuple[LedgerImportRowWithoutRate, ...] = ()
+    """The imported foreign-currency rows that have no euro value, in source order."""
     # Tuples because a DIRECTORY import produces one of each per file. They were
     # single, so the fold that combines per-file results could keep only the
     # first and the other files' findings were unreachable -- a directory import

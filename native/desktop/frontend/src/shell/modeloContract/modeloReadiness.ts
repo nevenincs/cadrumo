@@ -97,7 +97,8 @@ export type ModeloReadinessMissingRequirementV1 = {
 };
 
 /**
- * One readiness target; absent period means the annual 0A preflight.
+ * One readiness target; an absent period means the annual period, where the
+ * modelo has one.
  */
 export type ModeloReadinessOperationRequest = {
   profile_id: string;
