@@ -112,13 +112,9 @@ _ALLOWED_FUNCTIONS: Mapping[tuple[str, str], str] = {
         "resolve_sede_view_access",
     ): "the Sede view streams a person-driven browser that only the desktop window can display and drive",
     (
-        "src/cadrumo/application/user_profile/api_key_administration.py",
-        "_resolver.resolve",
-    ): "an outside agent's key is added, listed, displayed and removed only by the person in the desktop window",
-    (
-        "src/cadrumo/application/user_profile/door_switch_administration.py",
-        "_resolver.resolve",
-    ): "the network door's switch is read and set only by the person in the desktop window",
+        "src/cadrumo/application/user_profile/desktop_act_access.py",
+        "desktop_person_profile_resolver.resolve",
+    ): "an outside agent's key and the network door's switch are read and set only by the person in the desktop window",
     (
         "src/cadrumo_runtime/host/operation_authority.py",
         "ProfileWorkerOperationAuthority.desktop_person_session",
