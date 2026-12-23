@@ -98,6 +98,7 @@ def test_a_full_bundle_carries_saved_renderings_whole_and_imports_them_by_refere
         )
         restored = CalculationRevisionCatalogueRepository(objects=target.repository).load(operation=operation)
         restored_snapshot_keys = target.repository.list_keys(_SNAPSHOTS.namespace)
+        assert restored == stored
 
     assert tuple(imported.work_units) == tuple(work_units.values())
     assert imported.calculation_revisions == tuple(stored.values())
@@ -110,7 +111,6 @@ def test_a_full_bundle_carries_saved_renderings_whole_and_imports_them_by_refere
     )
     assert _SNAPSHOTS.namespace not in {carried.namespace for carried in bundle.carried_objects}
     assert _SNAPSHOTS.namespace in bundle.coverage_manifest.excluded_namespaces
-    assert restored == stored
     assert len(restored_snapshot_keys) == 2
 
 

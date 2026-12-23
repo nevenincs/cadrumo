@@ -417,9 +417,9 @@ def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(
         repo.save(original, operation=operation)
         reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         loaded = reader.load_revisioned(operation=operation)[0] if revisioned else reader.load(operation=operation)
+        assert loaded == original
+        (revision,) = loaded.values()
 
-    assert loaded == original
-    (revision,) = loaded.values()
     assert revision.rendering_snapshot == rendering
     assert revision.rendering_snapshot is not None
     assert revision.rendering_snapshot.registry_snapshot.revision.predecessor == snapshot.revision.predecessor
@@ -557,8 +557,7 @@ def test_a_read_warmed_under_one_operation_is_validated_again_only_under_another
 
         repo.load_revisioned(operation=distinct)
         assert len(validated) == 2, "the operation that revalidated is reused in turn"
-
-    assert warmed == reused == other == original
+        assert warmed == reused == other == original
 
 
 def test_guarded_reads_join_each_fresh_parent_catalogue_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -666,9 +665,9 @@ def test_an_unchanged_row_is_decoded_once_per_session_for_every_action_that_read
             fresh, fresh_revision_id = CalculationRevisionCatalogueRepository(
                 objects=profile.repository
             ).load_revisioned(operation=operation)
+            assert len(validated) == 1
+            assert first == second == fresh == original
 
-    assert len(validated) == 1
-    assert first == second == fresh == original
     assert first_revision_id == second_revision_id == fresh_revision_id
 
 

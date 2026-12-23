@@ -222,15 +222,10 @@ class _ValidationInputs:
 
 @dataclass(frozen=True, slots=True)
 class _FetchedRenderingRows:
-    """The stored rows of a catalogue's rendering bodies as read in its session, decoded later.
+    """The stored rows of rendering bodies as one storage access read them, not yet decoded."""
 
-    They are held by the one catalogue that read them, for as long as it is
-    held, so that a revision read after its session has ended is validated
-    without storage.
-    """
-
-    rows: tuple[tuple[str, bytes], ...]
-    """Each row read, by rendering digest, as the store returned them."""
+    rows: tuple[tuple[str, bytes, str], ...]
+    """Each row read, by rendering digest, with the revision the store returned it at."""
     unreadable: tuple[str, ...]
     """The digests whose row the store refused to return when read alone."""
     unexplained: bool
@@ -283,24 +278,6 @@ class _ValidatedCatalogue:
     """Where each revision lies in the stored payload, with its fingerprint; ``None`` when not split."""
     serialized_as_stored: Set[str]
     """The keys whose stored JSON is exactly what the held revision serializes to under ``inputs.operation``."""
-    fetched: _FetchedRenderingRows | None = None
-    """The rendering rows read with the catalogue for its revisions to be validated from; ``None`` when whole."""
-
-    def reusable_fetched_rows(self, current: Mapping[str, str | None]) -> dict[str, bytes]:
-        """The rows read with this catalogue whose stored row still has the revision it was read at.
-
-        A rendering row is content addressed and create-only, so a row whose
-        revision is unchanged holds the bytes read then.
-        """
-        fetched = self.fetched
-        if fetched is None:
-            return {}
-        read_at = dict(self.inputs.rendering_rows)
-        return {
-            digest: payload
-            for digest, payload in fetched.rows
-            if read_at.get(digest) is not None and current.get(digest) == read_at.get(digest)
-        }
 
     def reusable_rendering_bodies(self, inputs: _ValidationInputs) -> dict[str, SavedRenderingBody]:
         """The verified bodies ``inputs`` may reuse without reading their rows again.
@@ -1334,15 +1311,13 @@ class CalculationRevisionCatalogueRepository:
         carried = reused.get(calculation_revision_id)
         if carried is not None:
             return carried
-        unverified = tuple(digest for digest in referenced if renderings.body(digest) is None)
         return self._validated_stored_revision(
             calculation_revision_id,
             payload=record.payload,
             split=split,
             inputs=inputs,
             renderings=renderings,
-            fetched=self._fetched_rendering_rows(unverified),
-            fetched_digests=frozenset(unverified),
+            referenced=frozenset(referenced),
             rows=current,
         )
 
@@ -1529,10 +1504,8 @@ class CalculationRevisionCatalogueRepository:
         ``held`` validated and the row and every rendering row are the ones it
         was read from, ``held`` itself is returned.
 
-        Every rendering row a revision refers to and no carried-over body
-        stands for is read now, in this session, and kept with the catalogue
-        undecoded, so that a revision is validated, whenever it is read, from
-        bytes read now and without storage.
+        No rendering row is read now: only the revision each row has is
+        recorded, and a revision's own rows are read when it is first read.
         """
         engine = self._objects.engine
         referenced = tuple(sorted(set(split.layout.renderings.values())))
@@ -1560,8 +1533,6 @@ class CalculationRevisionCatalogueRepository:
                 )
             except CalculationRevisionPersistenceError:
                 return None
-            unverified = tuple(digest for digest in referenced if renderings.body(digest) is None)
-            fetched = self._fetched_rendering_rows_reusing(newest, unverified, current=current)
             reads = _RevisionsReadOnDemand(
                 partial(
                     self._validated_stored_revision,
@@ -1569,8 +1540,7 @@ class CalculationRevisionCatalogueRepository:
                     split=split,
                     inputs=inputs,
                     renderings=renderings,
-                    fetched=fetched,
-                    fetched_digests=frozenset(unverified),
+                    referenced=frozenset(referenced),
                     rows=current,
                 ),
                 payload=payload,
@@ -1585,7 +1555,6 @@ class CalculationRevisionCatalogueRepository:
                 referenced_digests=None,
                 renderings=renderings,
                 layout=split.layout,
-                fetched=fetched,
                 serialized_as_stored=(
                     frozenset()
                     if newest is None
@@ -1694,21 +1663,6 @@ class CalculationRevisionCatalogueRepository:
             catalogue_payload=catalogue_payload,
         )
 
-    def _fetched_rendering_rows_reusing(
-        self,
-        held: _ValidatedCatalogue | None,
-        digests: tuple[str, ...],
-        *,
-        current: Mapping[str, str | None],
-    ) -> _FetchedRenderingRows:
-        """The rows of ``digests``, reading only those ``held`` did not read at the revision each row has now."""
-        reusable = {} if held is None else held.reusable_fetched_rows(current)
-        fetched = self._fetched_rendering_rows(tuple(digest for digest in digests if digest not in reusable))
-        if fetched.unexplained or not reusable:
-            return fetched
-        kept = tuple((digest, reusable[digest]) for digest in digests if digest in reusable)
-        return _FetchedRenderingRows(rows=(*kept, *fetched.rows), unreadable=fetched.unreadable, unexplained=False)
-
     def _fetched_rendering_rows(self, digests: tuple[str, ...]) -> _FetchedRenderingRows:
         """Read the stored row of every rendering digest in one storage access, decoding none.
 
@@ -1756,12 +1710,12 @@ class CalculationRevisionCatalogueRepository:
                 return _FetchedRenderingRows(rows=(), unreadable=(), unexplained=True)
             records = tuple(alone)
         digest_by_key = {secure_object_key_digest(digest): digest for digest in digests}
-        rows: list[tuple[str, bytes]] = []
+        rows: list[tuple[str, bytes, str]] = []
         for stored in records:
             digest = digest_by_key.get(bytes(stored.object_key))
             if digest is None:
                 return _FetchedRenderingRows(rows=(), unreadable=(), unexplained=True)
-            rows.append((digest, stored.payload))
+            rows.append((digest, stored.payload, stored.revision_id))
         return _FetchedRenderingRows(rows=tuple(rows), unreadable=tuple(unreadable), unexplained=False)
 
     def _verified_fetched_bodies(
@@ -1798,7 +1752,7 @@ class CalculationRevisionCatalogueRepository:
                 named=None if unreadable is None else _named_revisions(catalogue_payload, rendering_digest=unreadable),
             )
         bodies: dict[str, SavedRenderingBody] = {}
-        for digest, payload in fetched.rows:
+        for digest, payload, _row_revision in fetched.rows:
             if digest not in wanted:
                 continue
             named = partial(_named_revisions, catalogue_payload, rendering_digest=digest)
@@ -1974,8 +1928,7 @@ class CalculationRevisionCatalogueRepository:
         split: _SplitCatalogue,
         inputs: _ValidationInputs,
         renderings: _VerifiedRenderings,
-        fetched: _FetchedRenderingRows,
-        fetched_digests: frozenset[str],
+        referenced: frozenset[str],
         rows: Mapping[str, str | None],
     ) -> CalculationRevision:
         """Decode and validate the revision stored under ``key`` with every check a whole read gives it.
@@ -1985,9 +1938,12 @@ class CalculationRevisionCatalogueRepository:
         every revision validator, the catalogue key, the governed facts, its
         evidence coverage and its parent coordinates are checked against the
         authorities the row was read with, and refused as a whole read refuses.
-        A body no earlier read verified is verified from the row ``fetched``
-        read with the catalogue, so no storage is read. The revision must name
-        the work unit it was found stored under.
+        A body no earlier read verified is read now, from its own row only, and
+        verified. A rendering row is content addressed and never rewritten, so
+        the row read now is the one the catalogue was read with exactly when it
+        has the revision ``rows`` recorded for it then; a row with another
+        revision, or one that appeared since, refuses this revision. The
+        revision must name the work unit it was found stored under.
         """
         alone = split.only(key)
         bodies: dict[str, SavedRenderingBody] = {}
@@ -1999,11 +1955,19 @@ class CalculationRevisionCatalogueRepository:
             else:
                 bodies[digest] = body
         if unverified:
-            if not fetched_digests.issuperset(unverified):
+            if not referenced.issuperset(unverified):
                 # The revision refers to a rendering its stored JSON did not show when the catalogue was read.
                 raise _persistence_refusal(
                     "calculation-revision catalogue payload is invalid",
                     "invalid_payload",
+                    named=_named_revisions(alone, revision_key=key),
+                )
+            fetched = self._fetched_rendering_rows(tuple(unverified))
+            changed = next((digest for digest, _body, revision in fetched.rows if rows.get(digest) != revision), None)
+            if changed is not None:
+                raise _persistence_refusal(
+                    "saved rendering snapshot row changed since the catalogue was read",
+                    "rendering_snapshot_changed",
                     named=_named_revisions(alone, revision_key=key),
                 )
             verified = self._verified_fetched_bodies(

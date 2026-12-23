@@ -152,8 +152,8 @@ def test_a_catalogue_saved_before_a_registry_field_existed_is_written_again_unch
             expected_class=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.sensitivity,
             max_supported_version=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.schema_version,
         )
+        assert reread == legacy
 
-    assert reread == legacy
     assert record is not None
     assert _saved_renderings(record.payload) == saved
     assert b"absence_attestation" not in record.payload
@@ -184,16 +184,16 @@ def test_a_catalogue_saved_while_absent_fields_were_written_as_null_loads_and_is
             expected_class=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.sensitivity,
             max_supported_version=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.schema_version,
         )
+        for revision_id, (generation, registry_digest, rendering_digest) in saved.items():
+            rendering = loaded.revisions[revision_id].rendering_snapshot
+            assert rendering is not None
+            assert (rendering.authority_generation, rendering.registry_digest, rendering.rendering_digest) == (
+                generation,
+                registry_digest,
+                rendering_digest,
+            )
+        assert reread == loaded
 
-    for revision_id, (generation, registry_digest, rendering_digest) in saved.items():
-        rendering = loaded.revisions[revision_id].rendering_snapshot
-        assert rendering is not None
-        assert (rendering.authority_generation, rendering.registry_digest, rendering.rendering_digest) == (
-            generation,
-            registry_digest,
-            rendering_digest,
-        )
-    assert reread == loaded
     assert record is not None
     # Written again without the nulls, each snapshot keeps the digests it was saved under.
     assert _saved_renderings(record.payload) == saved
