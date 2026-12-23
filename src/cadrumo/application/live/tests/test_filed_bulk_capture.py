@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Never, cast
 
 import pytest
@@ -65,7 +66,7 @@ from ..filed_history_pull import filed_history_pair_outcomes, pull_filed_history
 from ..filed_observation_ports import FiledObservationArtefactProtocol, FiledObservedCasillaProtocol
 from ..filed_register_ledger import FiledRegisterLedger
 from ..iva_remote_state_ports import IvaRemoteStatePort
-from ..notification_ports import NotificationsPorts
+from ..notification_ports import NotificationSnapshotQueryProtocol, NotificationsPorts
 from ..remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -729,6 +730,8 @@ class _AccountingRegister:
         self.walks: list[tuple[str, int]] = []
         self.captures: list[str] = []
         self.opened = 0
+        #: The verified session and browser this register lends to a later stage, when it lends any.
+        self.signed_in: object | None = None
 
     sign_in_method = TEST_SIGN_IN_METHOD
 
@@ -1266,6 +1269,60 @@ def test_a_pull_opens_one_register_and_asks_each_pair_once(
     # A pair the registry does not plan a capture for is refused before the register; every other was answered.
     planned = [pair for pair in run.pairs if pair.failure_type != "LiveApplicationInputError"]
     assert planned and all(pair.walk_completed and not pair.refused for pair in planned)
+
+
+def test_a_pull_lends_the_open_register_session_and_browser_to_the_notifications_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The notifications stage reads with what the register opened, and nothing proves the session twice."""
+    from .. import filed_data_capture as capture_module
+    from .. import filed_history_pull as pull_module
+    from .. import notifications as notifications_module
+
+    async def proven_again(**_kwargs: object) -> Never:
+        raise AssertionError("the session the register was opened with was proven again")
+
+    profile_id = "11111111-1111-4111-8111-111111111111"
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: profile_id)
+    monkeypatch.setattr(pull_module, "require_active_bucket_id", lambda: profile_id)
+    monkeypatch.setattr(notifications_module, "active_verified_session", proven_again)
+    lent = SimpleNamespace(session=SimpleNamespace(identity_nif=None), settings=object())
+    register = _AccountingRegister({})
+    register.signed_in = lent
+    read_in: list[object] = []
+
+    class Query:
+        async def fetch(self, session: object, *, settings: object, browser: object = None) -> Never:
+            assert (session, settings) == (lent.session, lent.settings)
+            read_in.append(browser)
+            raise OSError("synthetic notifications failure")
+
+    def repository(_bucket_id: str) -> Never:
+        raise AssertionError("nothing is stored when the read failed")
+
+    with bundled_indexed_authority().operation() as operation:
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, _UNREACHED_PORT),
+                browser_session_factory=cast(BrowserSessionFactoryPort, _UNREACHED_PORT),
+                operator_scope_ports=cast(OperatorScopePorts, _UNREACHED_PORT),
+                filed_data_port=cast(FiledDataCapturePort, register),
+                iva_remote_state_port=cast(IvaRemoteStatePort, _UNREACHED_PORT),
+                notifications_ports=NotificationsPorts(
+                    snapshot_query=cast(NotificationSnapshotQueryProtocol, Query()),
+                    snapshot_repository_factory=repository,
+                ),
+                ports=replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger()),
+                output_root=tmp_path,
+                iva_wallet_target=_unreached_wallet_target,
+                sync_run_repository=_AccountingRunRepository(),
+                operation=operation,
+            )
+        )
+
+    assert register.opened == 1
+    assert read_in == [lent]
+    assert run.notificaciones_status == "failed"
 
 
 @pytest.mark.parametrize(

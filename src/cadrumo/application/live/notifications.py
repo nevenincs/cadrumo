@@ -51,6 +51,7 @@ from .errors import LiveApplicationInputError
 from .filed_data_ports import FiledEffectGuard
 from .notification_documents import NotificationDocumentService
 from .notification_ports import (
+    LiveSignedInBrowser,
     NotificationsPorts,
     NotificationsSnapshot,
     RemoteNotification,
@@ -259,9 +260,15 @@ async def capture_notifications(
     on_session_write: SessionWriteReporter | None = None,
     authority_operation: PinnedAuthorityOperation,
     operation: str = "live-filed-read",
+    signed_in: LiveSignedInBrowser | None = None,
 ) -> PersistedNotificationsSnapshot:
-    """Capture the authenticated taxpayer's notifications as encrypted local evidence."""
+    """Capture the authenticated taxpayer's notifications as encrypted local evidence.
+
+    With ``signed_in``, the read uses that verified session and its open browser
+    and neither proves the session again nor starts a browser.
+    """
     outcome = await capture_notifications_with_outcome(
+        signed_in=signed_in,
         bucket_id=bucket_id,
         ports=ports,
         certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -286,18 +293,24 @@ async def capture_notifications_with_outcome(
     on_session_write: SessionWriteReporter | None = None,
     authority_operation: PinnedAuthorityOperation,
     operation: str = "live-filed-read",
+    signed_in: LiveSignedInBrowser | None = None,
 ) -> NotificationsCaptureOutcome:
     """Fetch remotely, then persist under an optional fresh local-effect guard."""
-    session, settings = await active_verified_session(
-        certificate_secret_backend_factory=certificate_secret_backend_factory,
-        browser_session_factory=browser_session_factory,
-        operation=operation,
-        operator_scope_ports=operator_scope_ports,
-        authority_operation=authority_operation,
-        effect_guard=effect_guard,
-        on_session_write=on_session_write,
-    )
-    snapshot = await ports.snapshot_query.fetch(session, settings=settings)
+    if signed_in is None:
+        session, settings = await active_verified_session(
+            certificate_secret_backend_factory=certificate_secret_backend_factory,
+            browser_session_factory=browser_session_factory,
+            operation=operation,
+            operator_scope_ports=operator_scope_ports,
+            authority_operation=authority_operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        )
+        snapshot = await ports.snapshot_query.fetch(session, settings=settings)
+    else:
+        # The stage that opened the browser passed the sign-in gate and proved this session.
+        session = signed_in.session
+        snapshot = await ports.snapshot_query.fetch(session, settings=signed_in.settings, browser=signed_in)
     if effect_guard is not None:
         async with effect_guard():
             return NotificationsService(ports=ports).capture_with_status(

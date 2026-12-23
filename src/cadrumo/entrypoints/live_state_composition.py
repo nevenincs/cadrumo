@@ -30,6 +30,7 @@ from ..adapters.outbound.aeat.sede.declarations import (
 from ..adapters.outbound.aeat.sede.errors import SedeError, SedeNavigationError, SedeParseError
 from ..adapters.outbound.aeat.sede.filed_data_capture_port import (
     SedeFiledDataCapturePort,
+    SedeSignedInBrowser,
     capture_deferred_sede_observation,
 )
 from ..adapters.outbound.aeat.sede.filed_observation_persistence import (
@@ -105,6 +106,7 @@ from ..application.live.filed_observation_ports import (
 from ..application.live.iva_remote_state_ports import IvaRemoteStatePort
 from ..application.live.notification_documents import NotificationDocumentRecord, NotificationDocumentService
 from ..application.live.notification_ports import (
+    LiveSignedInBrowser,
     NotificationSnapshotQueryProtocol,
     NotificationsPorts,
     NotificationsSnapshot,
@@ -179,10 +181,14 @@ class _SedeNotificationSnapshotQuery(NotificationSnapshotQueryProtocol):
     """Translate Sede notification records into the application snapshot DTO."""
 
     @override
-    async def fetch(self, session: AeatSession, *, settings: Settings) -> NotificationsSnapshot:
+    async def fetch(
+        self, session: AeatSession, *, settings: Settings, browser: LiveSignedInBrowser | None = None
+    ) -> NotificationsSnapshot:
         """Read the Sede query and translate adapter DTOs/errors at this boundary."""
+        # Only a browser the Sede register opened carries a context this read can use.
+        context = browser.context if isinstance(browser, SedeSignedInBrowser) else None
         try:
-            captured = await fetch_notifications_query(session, settings=settings)
+            captured = await fetch_notifications_query(session, settings=settings, context=context)
         except SedeError as exc:
             raise_if_aeat_session_ended(exc)
             if isinstance(exc, SedeParseError):

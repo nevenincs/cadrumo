@@ -7,7 +7,7 @@ actual column shape AEAT serves.
 
 from __future__ import annotations
 
-from typing import Literal, cast
+from typing import Literal, Never, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -23,6 +23,7 @@ from ......tests.aeat_literal_fixtures import (
 )
 from ......tests.inventory import FIXTURES_DIR
 from ...browser.tests.real_http_boundary import opened_http_boundary, real_browser_factory
+from ...playwright import BrowserContext
 from ..errors import SedeNavigationError
 from ..notifications import (
     READ_GUARD_POLICY,
@@ -91,6 +92,36 @@ class TestNavigateAndParseLandingGuard:
             assert [url for url in boundary.requested_urls if url == _SUMMARY_URL] == [_SUMMARY_URL]
             assert [url for url in boundary.requested_urls if url == _QUERY_URL] == [_QUERY_URL]
         assert snap.rows
+
+    @pytest.mark.asyncio
+    async def test_reads_on_a_page_of_a_lent_context_and_leaves_the_context_open(self) -> None:
+        """A context already open on the session is read in; no browser is started and only the page is closed."""
+        html = (_FIXTURE_ROOT / "notifications-query-results.html").read_text(encoding="utf-8")
+
+        async def no_second_browser(settings: Settings) -> Never:
+            raise AssertionError("a read in a lent context started a browser of its own")
+
+        async with opened_http_boundary() as boundary:
+            boundary.configure_html(html)
+            owner = await real_browser_factory(boundary=boundary, profile_name="notifications-lent")(Settings())
+            try:
+                context = cast(BrowserContext, await owner.create_context(storage_state={}))
+                snap = await navigate_and_parse(
+                    {},
+                    url=_QUERY_URL,
+                    parser=parse_notifications_query,
+                    settings=Settings(),
+                    browser_session_factory=no_second_browser,
+                    open_context=context,
+                )
+                assert snap.rows
+                assert context.pages == []
+                # The owner can go on using its context.
+                page = await context.new_page()
+                await page.close()
+            finally:
+                await owner.close()
+            assert [url for url in boundary.requested_urls if url == _QUERY_URL] == [_QUERY_URL]
 
     @pytest.mark.asyncio
     async def test_returns_empty_snapshot_on_genuine_empty_but_valid_page(self) -> None:

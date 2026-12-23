@@ -76,11 +76,31 @@ class NotificationsSnapshot(BaseModel):
     mode: Literal["read"] = "read"
 
 
+class LiveSignedInBrowser(Protocol):
+    """One verified AEAT session and the browser already open on it.
+
+    A stage that receives one reads in that browser with that session instead
+    of proving the session and starting a browser of its own.
+    """
+
+    @property
+    def session(self) -> AeatSession:
+        """Return the session the sign-in gate and the provider probe have verified."""
+        ...
+
+    @property
+    def settings(self) -> Settings:
+        """Return the settings the session was verified under."""
+        ...
+
+
 class NotificationSnapshotQueryProtocol(Protocol):
     """Read the authenticated notification surface and translate its result."""
 
-    async def fetch(self, session: AeatSession, *, settings: Settings) -> NotificationsSnapshot:
-        """Return one application-owned notifications snapshot."""
+    async def fetch(
+        self, session: AeatSession, *, settings: Settings, browser: LiveSignedInBrowser | None = None
+    ) -> NotificationsSnapshot:
+        """Return one application-owned notifications snapshot, read in ``browser`` when one is open."""
         ...
 
 
@@ -185,6 +205,7 @@ NotificationDocumentFetcher = Callable[..., Awaitable[NotificationDocumentProtoc
 
 
 __all__ = [
+    "LiveSignedInBrowser",
     "NotificationContentGuard",
     "NotificationDocumentFetcher",
     "NotificationDocumentProtocol",

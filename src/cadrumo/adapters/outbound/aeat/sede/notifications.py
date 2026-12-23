@@ -52,7 +52,7 @@ from .....domain.calculations.registry.schema_base import EvidenceTier
 from ..browser.api_request_guard import GuardedApiRequests
 from ..browser.factory import default_browser_session_factory
 from ..html import parse_html
-from ..playwright import PlaywrightError
+from ..playwright import BrowserContext, PlaywrightError
 from .adapter_utils import (
     assert_landed_url_readable,
     assert_pdf_response,
@@ -677,6 +677,7 @@ async def fetch_notifications_query(
     *,
     settings: Settings | None = None,
     today: date | None = None,
+    context: BrowserContext | None = None,
 ) -> NotificationsSnapshot:
     """Live-fetch ``SvInteresadosQuery`` over a widened date window using Cl@ve.
 
@@ -684,6 +685,9 @@ async def fetch_notifications_query(
         session: An authenticated :class:`AeatSession`.
         settings: Optional :class:`core.config.Settings` override.
         today: Upper bound of the search window; defaults to the current date.
+        context: A browser context already open on ``session``. The read opens
+            one page in it and closes only that page; without it the read
+            starts and closes a browser of its own.
 
     Returns:
         A :class:`NotificationsSnapshot` parsed from the live HTML.
@@ -693,6 +697,7 @@ async def fetch_notifications_query(
         url=notifications_query_url(today=today or today_madrid()),
         parser=parse_notifications_query,
         settings=settings,
+        context=context,
     )
 
 
@@ -702,6 +707,7 @@ async def _fetch_and_parse(
     url: str,
     parser: Callable[..., NotificationsSnapshot],
     settings: Settings | None,
+    context: BrowserContext | None = None,
 ) -> NotificationsSnapshot:
     """Resolve the session's storage state, then drive Playwright to ``url`` and parse."""
     settings = settings or Settings()
@@ -717,6 +723,7 @@ async def _fetch_and_parse(
         parser=parser,
         settings=settings,
         browser_session_factory=default_browser_session_factory,
+        open_context=context,
     )
 
 
@@ -742,22 +749,30 @@ async def navigate_and_parse(
     parser: Callable[..., NotificationsSnapshot],
     settings: Settings,
     browser_session_factory: BrowserSessionFactory,
+    open_context: BrowserContext | None = None,
 ) -> NotificationsSnapshot:
     """Storage-state-driven core of :func:`_fetch_and_parse`.
 
     Split out so storage-state navigation and the landing/marker guard remain
     one explicit adapter boundary shared by the authenticated fetch paths.
+    With ``open_context`` the read happens on a new page of that context, which
+    already carries the session, and no browser is started.
     """
     # Both requests are known before a browser context exists. Refusing either
     # here proves an unrecognised path cannot produce even a warm-up navigation.
     _assert_read_http("GET", _NOTIF_SUMMARY_URL)
     _assert_read_http("GET", url)
 
-    browser_session = await browser_session_factory(settings)
+    browser_session = None
     context = None
+    page = None
     try:
-        context = await browser_session.create_context(storage_state=storage_state)
-        page = await context.new_page()
+        if open_context is not None:
+            page = await open_context.new_page()
+        else:
+            browser_session = await browser_session_factory(settings)
+            context = await browser_session.create_context(storage_state=storage_state)
+            page = await context.new_page()
         # Warm the cookie jar on the authenticated landing.
         # Non-Playwright failures (e.g. domain errors, keyboard interrupts)
         # propagate unmodified; only browser-level transport and OS-level
@@ -816,8 +831,9 @@ async def navigate_and_parse(
         )
         return snapshot
     finally:
+        # A lent context stays open for its owner: only the page opened here is closed.
         await close_async_resources(
-            context,
+            page if open_context is not None else context,
             browser_session,
             task_name="cadrumo-notifications-close",
         )

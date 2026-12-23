@@ -860,6 +860,11 @@ class DeclaracionesRegisterSession:
         self._last_failure: SedeNavigationError | None = None
 
     @property
+    def context(self) -> BrowserContext:
+        """Return the browser context this register is open in, signed in with its session."""
+        return self._context
+
+    @property
     def sign_in_method(self) -> str:
         """Return how the taxpayer is signed in."""
         return self.session.provider_kind.value

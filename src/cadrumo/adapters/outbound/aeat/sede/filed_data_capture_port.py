@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import cast, override
+from typing import TYPE_CHECKING, cast, override
 
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
@@ -45,6 +45,11 @@ from .declarations_capture import (
     capture_relation_source_observations,
 )
 from .schema import FiledDeclaracionArtefact, FiledDeclaracionObservation
+
+if TYPE_CHECKING:
+    from .....application.auth.session_types import AeatSession
+    from .....core.config import Settings
+    from ..playwright import BrowserContext
 
 _DEFAULT_FAILURE_KEY = "application.live.filed_observations.errors.registry_enrollment_failed"
 
@@ -179,14 +184,30 @@ class SedeRegisterQuestions(FiledRegisterQuestionPort):
         return await call_adapter("filed_register_walk", lambda: self._form.answer(modelo=modelo, ejercicio=ejercicio))
 
 
+@dataclass(frozen=True, slots=True)
+class SedeSignedInBrowser:
+    """A verified AEAT session with the browser context a register opened on it."""
+
+    session: AeatSession
+    settings: Settings
+    context: BrowserContext
+
+
 class _SedeFiledDataRegisterPort(FiledDataRegisterPort):
     """Adapt one concrete register session to the application register port."""
 
-    def __init__(self, register: DeclaracionesRegisterSession, *, walk_timeout_ms: int) -> None:
-        """Bind one already-open Sede register and its configured timeout."""
+    def __init__(self, register: DeclaracionesRegisterSession, *, settings: Settings) -> None:
+        """Bind one already-open Sede register and the settings its session was verified under."""
         self._register = register
-        self._walk_timeout_ms = walk_timeout_ms
+        self._walk_timeout_ms = settings.cadrumo_live_filed_register_walk_timeout_ms
+        self._settings = settings
         self._question_forms = tuple(SedeRegisterQuestions(form) for form in register.question_forms)
+
+    @property
+    def signed_in(self) -> SedeSignedInBrowser:
+        """Return this register's verified session and open browser context for a later read."""
+        register = self._register
+        return SedeSignedInBrowser(session=register.session, settings=self._settings, context=register.context)
 
     @property
     @override
@@ -291,10 +312,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                     workers=settings.cadrumo_live_filed_register_sweep_workers,
                 ) as register,
             ):
-                yield _SedeFiledDataRegisterPort(
-                    register,
-                    walk_timeout_ms=settings.cadrumo_live_filed_register_walk_timeout_ms,
-                )
+                yield _SedeFiledDataRegisterPort(register, settings=settings)
         except (
             LiveApplicationError,
             ProfileAccessRefusedError,
@@ -402,7 +420,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         )
 
 
-__all__ = ["SedeFiledDataCapturePort", "capture_deferred_sede_observation"]
+__all__ = ["SedeFiledDataCapturePort", "SedeSignedInBrowser", "capture_deferred_sede_observation"]
 
 
 def _deferred_source_artefacts(

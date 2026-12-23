@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.period import Period
 from .filed_observation_ports import (
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import ModeloRevision
     from .filed_register_sweep import FiledRegisterQuestionPort
+    from .notification_ports import LiveSignedInBrowser
 
 
 class FiledRegisterDeclarationProtocol(FiledDeclarationProtocol, Protocol):
@@ -153,6 +154,16 @@ class DeferredFiledObservations(Protocol):
         ...
 
 
+@runtime_checkable
+class SignedInRegister(Protocol):
+    """An open register that lends its verified session and browser to a later stage."""
+
+    @property
+    def signed_in(self) -> LiveSignedInBrowser:
+        """Return the session this register was opened with and the browser it is open in."""
+        ...
+
+
 class FiledDataRegisterPort(Protocol):
     """Authenticated register session used by one filed-data operation."""
 
@@ -252,4 +263,5 @@ __all__ = [
     "FiledDeclarationAvailabilityReportProtocol",
     "FiledEffectGuard",
     "FiledRegisterDeclarationProtocol",
+    "SignedInRegister",
 ]
