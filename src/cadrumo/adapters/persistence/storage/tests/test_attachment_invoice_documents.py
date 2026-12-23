@@ -16,6 +16,7 @@ import pytest
 from .....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 from .....domain.attachments.enums import AttachmentKind, AttachmentSource
 from .....domain.attachments.models import Attachment
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from ..attachment import AttachmentStore
 from ..sql import secure_object_row_codec
@@ -24,7 +25,7 @@ from .secure_sql import isolated_runtime_profile
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
-_CAPTURED_AT = datetime(2026, 5, 25, 13, 45, 0, tzinfo=UTC)
+_CAPTURED_AT = datetime(filing_year_envelope().horizon, 5, 25, 13, 45, 0, tzinfo=UTC)
 _FIRST = "invoice-documents-first"
 _SECOND = "invoice-documents-second"
 _UNRELATED = "invoice-documents-unrelated"

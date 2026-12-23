@@ -42,6 +42,7 @@ from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ....domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
@@ -58,7 +59,7 @@ from .ready_profile_taxpayer import ready_profile_tax_id
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _BUCKET_ID = "27272727-2727-4272-8272-272727272727"
-_YEAR = 2026
+_YEAR = filing_year_envelope().horizon
 _T0 = datetime(_YEAR, 1, 10, 10, 0, tzinfo=UTC)
 _T1 = datetime(_YEAR, 1, 10, 11, 0, tzinfo=UTC)
 _NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace

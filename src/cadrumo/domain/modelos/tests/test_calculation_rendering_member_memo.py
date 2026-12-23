@@ -19,6 +19,7 @@ from ...calculations.registry.governed_fact_boundary import authority_context
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.schema import MODELO_REVISION_IDS_CONTEXT, RegistrySnapshot
 from ...calculations.registry.schema_references import TemporalSupportEnvelope
+from ...calculations.registry.tests.authored_editions import newest_authored_edition
 from .. import calculation_revision_rendering as rendering
 from ..calculation_revision_rendering import CalculationRenderingSnapshot
 
@@ -46,7 +47,7 @@ def saved(operation: PinnedAuthorityOperation) -> dict[str, str]:
     """The saved rendering of each quarter of one modelo revision, as a revision embeds it."""
     return {
         period: CalculationRenderingSnapshot.capture(
-            operation.snapshot("303", filing_year=2026, period=period),
+            operation.snapshot("303", filing_year=newest_authored_edition("303"), period=period),
             authority_generation=operation.pin().logical_generation,
         ).model_dump_json()
         for period in _PERIODS
@@ -162,7 +163,10 @@ def test_composed_digests_hash_the_bytes_the_whole_dumps_encode_to(
         if alteration == "shared-member":
             _altered_shared_hash(value)
         elif alteration == "varying-member":
-            value["authored_filing_year"] = 2025 if value.get("authored_filing_year") != 2025 else 2024
+            authored = value.get("authored_filing_year")
+            value["authored_filing_year"] = (
+                authored if isinstance(authored, int) else newest_authored_edition("303")
+            ) - 1
         context: dict[object, object] = {
             **authority_context(operation),
             MODELO_REVISION_IDS_CONTEXT: frozenset(document["revision_directory_ids"]),
