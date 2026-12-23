@@ -4019,8 +4019,8 @@ application:
         modelo 303 no superó la validación.
       m303_filing_evidence_joint_return_unanswered: 'Falta tu respuesta a si esta
         es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala
-        al calcular la declaración: --joint-return-elected si lo es, --no-joint-return-elected
-        si no lo es.'
+        al calcular la declaración, en ordinary_m303_filing_evidence.joint_return_elected:
+        true si lo es, false si no lo es.'
       m349_operator_rows_required: El libro de este periodo tiene operaciones intracomunitarias
         sin sus filas de operador del Modelo 349; añádelas antes de calcular.
       m390_attestation_attachment_digest_differs: El documento adjunto a la atestación
@@ -4163,6 +4163,8 @@ application:
         lo que respondas, también pueden hacer falta: %{profile_followups}.'
       profile_signing_key_generic: Se produjo un error con la clave de firma de tu
         perfil.
+      readiness_period_missing: 'El modelo %{modelo} no tiene periodo anual, así que
+        falta el periodo que quieres comprobar. Indica uno de estos: %{tokens}.'
       readiness_registry_revision_mismatch: Las definiciones del modelo %{modelo},
         ejercicio %{filing_year}, periodo %{period} aplican la revisión %{resolved_revision}
         y no la revisión pedida %{revision}, así que este trabajo aún no está listo.

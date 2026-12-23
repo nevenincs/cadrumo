@@ -3849,8 +3849,8 @@ application:
       m303_filing_evidence_invalid: Modelo 303 filing-instance evidence failed validation.
       m303_filing_evidence_joint_return_unanswered: 'Your answer to whether this is
         a joint Modelo 303 return is missing, and it is never assumed. Give it when
-        you calculate the return: --joint-return-elected if it is, --no-joint-return-elected
-        if it is not.'
+        you calculate the return, in ordinary_m303_filing_evidence.joint_return_elected:
+        true if it is, false if it is not.'
       m349_operator_rows_required: This period's ledger has intra-community operations
         without their Modelo 349 operator rows; add them before calculating.
       m390_attestation_attachment_digest_differs: The document attached to the Modelo
@@ -3977,6 +3977,8 @@ application:
         finish the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.
         Depending on your answers, these may also be needed later: %{profile_followups}.'
       profile_signing_key_generic: An error occurred with your profile's signing key.
+      readiness_period_missing: 'Modelo %{modelo} has no annual period, so the period
+        to check is missing. Name one of these: %{tokens}.'
       readiness_registry_revision_mismatch: The modelo definitions for modelo %{modelo},
         filing year %{filing_year}, period %{period} apply revision %{resolved_revision},
         not the requested revision %{revision}, so this target is not ready.

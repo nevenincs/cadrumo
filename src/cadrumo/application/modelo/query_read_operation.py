@@ -72,6 +72,7 @@ from .binding_calculated_values import StoredBindingValues, stored_binding_value
 from .binding_readiness import profile_resolvable_binding_ids
 from .data_inventory import data_inventory_checklist
 from .query_read_contracts import (
+    ANNUAL_PERIOD_CODE,
     ModeloBindingResolvedRowV1,
     ModeloBindingRowV1,
     ModeloBindingsListProjection,
@@ -353,7 +354,7 @@ def read_modelo_readiness(
         revision_id = law_selected_revision_for_work_target(
             modelo=payload.modelo,
             filing_year=payload.filing_year,
-            period=period or Period.from_year_and_code(payload.filing_year, "0A"),
+            period=period or Period.from_year_and_code(payload.filing_year, ANNUAL_PERIOD_CODE),
             requested_revision_id=payload.revision_id,
             operation=operation,
         )

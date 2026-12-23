@@ -44,7 +44,10 @@ from cadrumo.application.operations.owner import OperationExecutorContext
 from cadrumo.application.operator_actions.catalogue import lookup_action
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
+from cadrumo.core.config import override_settings
+from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_error_message
 from cadrumo.core.errors.hierarchy import CadrumoError
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.operations import OperationEffect
 from cadrumo.core.operator_action_enums import ActionArgumentStatus, ActionConditionality
 from cadrumo.core.period import Period
@@ -372,6 +375,12 @@ def test_calculate_executor_refuses_missing_m303_evidence_without_entering_calcu
         if binding.status is ActionArgumentStatus.RESOLVED
     }
     assert resolved == {"work_unit_id": work_unit.work_unit_id}
+    # The sentence names the request member that takes the answer, never an option of one frontend.
+    for language in OutputLanguage:
+        with override_settings(cadrumo_output_language=language):
+            sentence = resolve_error_message(raised.value, get_registered_error_code(raised.value))
+        assert "ordinary_m303_filing_evidence.joint_return_elected" in sentence
+        assert "--" not in sentence
 
 
 def test_calculate_executor_refuses_mismatched_m303_attachment_pair_before_calculation(

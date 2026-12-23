@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El codi oficial de tipus de renda %{official_tipo_renta_code} del Model 210 requereix el valor de fórmula %{expected_tipo_renta}; s'ha rebut %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El període %{period} de %{filing_year} és l'últim de l'any i en ell el Model 303 pregunta si estàs exonerat del Model 390. Falta la teva confirmació que no ho estàs: registra-la un cop tancat el període i torna a calcular. Si estàs exonerat, aquest període encara no es pot calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "L'evidència de la instància de declaració del model 303 no ha superat la validació.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta la teva resposta sobre si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa. Dona-la en calcular la declaració: --joint-return-elected si ho és, --no-joint-return-elected si no ho és.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta la teva resposta sobre si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa. Dona-la en calcular la declaració, a ordinary_m303_filing_evidence.joint_return_elected: true si ho és, false si no ho és.",
 "application.modelo.errors.m349_operator_rows_required": "El llibre d'aquest període té operacions intracomunitàries sense les seves files d'operador del Model 349; afegeix-les abans de calcular.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "El document adjunt a l'atestació d'aplicabilitat del Modelo 390 s'identifica amb un valor diferent del resum del seu contingut. Adjunta el document de nou perquè s'identifiqui amb el seu propi resum.",
 "application.modelo.errors.m390_attestation_period_year_differs": "El període de l'atestació d'aplicabilitat del Modelo 390 pertany a l'any %{period_year}, però l'atestació és de l'exercici de presentació %{filing_year}. Usa un període d'aquest exercici.",
@@ -1804,6 +1804,7 @@
 "application.modelo.errors.profile_readiness_setup_incomplete_missing": "La configuració del perfil està incompleta; acaba l'assistent de configuració abans de treballar amb models. Camps pendents: %{profile_requirements}.",
 "application.modelo.errors.profile_readiness_setup_incomplete_missing_followups": "La configuració del perfil està incompleta; acaba l'assistent de configuració abans de treballar amb models. Camps pendents: %{profile_requirements}. Més endavant, segons el que responguis, també poden caldre: %{profile_followups}.",
 "application.modelo.errors.profile_signing_key_generic": "S'ha produït un error amb la clau de signatura del teu perfil.",
+"application.modelo.errors.readiness_period_missing": "El model %{modelo} no té període anual, així que falta el període que vols comprovar. Indica'n un d'aquests: %{tokens}.",
 "application.modelo.errors.readiness_registry_revision_mismatch": "Les definicions del model %{modelo}, exercici %{filing_year}, període %{period} apliquen la revisió %{resolved_revision} i no la revisió demanada %{revision}, així que aquesta feina encara no és a punt.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved": "No s'han pogut resoldre les definicions del model %{modelo}, exercici %{filing_year}, període %{period}, així que aquesta feina encara no és a punt.",
 "application.modelo.errors.readiness_registry_snapshot_unresolved_reason": "No s'han pogut resoldre les definicions del model %{modelo}, exercici %{filing_year}, període %{period}, així que aquesta feina encara no és a punt: %{reason}",
@@ -2896,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "43cbb07a086e85e29f76e1771d7b2c463313e1eb6f63fa33c3b7d55dc6a80c51"
+"source_sha256": "967a359427c38e3518b777c6740d0c183d3182e5e79498f35bd9073635f535ea"
 }

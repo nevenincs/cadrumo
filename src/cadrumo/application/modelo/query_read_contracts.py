@@ -4,22 +4,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, Literal, Protocol, Self
+from typing import Annotated, Final, Literal, Protocol, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.authority_grade import BindingGradeCapReason, RegistryAuthorityGrade
 from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
+from ...core.i18n.render import tr
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_value_contract import BindingDataType, BindingValueChannel
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.query_reports import ModeloBindingQueryRow, ModeloBindingsReport
 from ...domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ...domain.modelos.calculation_revision import CalculationRevisionState
@@ -33,6 +36,11 @@ from ..state_projection_models import (
 from ..state_projection_ports import StateProjectionReadPorts
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .data_inventory import DataInventoryCasilla, DataInventoryChecklist
+from .period_admission import ModeloPeriodAdmissionOutcome, admit_modelo_period
+
+ANNUAL_PERIOD_CODE: Final = "0A"
+"""The registry token of the annual period a readiness request without a period asks about."""
+_READINESS_PERIOD_MISSING_LOCALE_KEY: Final = "application.modelo.errors.readiness_period_missing"
 
 _Modelo = Annotated[str, Field(min_length=1, max_length=16)]
 
@@ -137,7 +145,7 @@ class ModeloRequiresRequest(CredentialFreeOperationRequest):
 
 
 class ModeloReadinessOperationRequest(CredentialFreeOperationRequest):
-    """One readiness target; absent period means the annual 0A preflight."""
+    """One readiness target; an absent period means the annual period, where the modelo has one."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -152,6 +160,29 @@ class ModeloReadinessOperationRequest(CredentialFreeOperationRequest):
         if self.period is not None and self.period.filing_year != self.filing_year:
             raise ValueError("readiness period must match filing year")
         return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Refuse an absent period for a modelo that files no annual one, naming the periods it declares.
+
+        The fault is located at ``period`` and worded in the request's language.
+        """
+        if self.period is not None or not isinstance(authority, PinnedAuthorityOperation):
+            return self
+        admission = admit_modelo_period(self.modelo, self.filing_year, ANNUAL_PERIOD_CODE, operation=authority)
+        if admission.outcome is not ModeloPeriodAdmissionOutcome.NOT_DECLARED:
+            return self
+        words = tr(
+            _READINESS_PERIOD_MISSING_LOCALE_KEY,
+            locale=self.language.value,
+            modelo=self.modelo,
+            tokens=", ".join(admission.declared_tokens),
+        )
+        missing: InitErrorDetails = {
+            "type": PydanticCustomError("period_missing", "{fault}", {"fault": words}),
+            "loc": ("period",),
+            "input": None,
+        }
+        raise ValidationError.from_exception_data(type(self).__name__, [missing])
 
 
 class ModeloBindingRowV1(BaseModel):

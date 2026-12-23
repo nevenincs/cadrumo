@@ -4022,8 +4022,8 @@ application:
         model 303 no ha superat la validació.
       m303_filing_evidence_joint_return_unanswered: 'Falta la teva resposta sobre
         si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa.
-        Dona-la en calcular la declaració: --joint-return-elected si ho és, --no-joint-return-elected
-        si no ho és.'
+        Dona-la en calcular la declaració, a ordinary_m303_filing_evidence.joint_return_elected:
+        true si ho és, false si no ho és.'
       m349_operator_rows_required: El llibre d'aquest període té operacions intracomunitàries
         sense les seves files d'operador del Model 349; afegeix-les abans de calcular.
       m390_attestation_attachment_digest_differs: El document adjunt a l'atestació
@@ -4162,6 +4162,8 @@ application:
         responguis, també poden caldre: %{profile_followups}.'
       profile_signing_key_generic: S'ha produït un error amb la clau de signatura
         del teu perfil.
+      readiness_period_missing: 'El model %{modelo} no té període anual, així que
+        falta el període que vols comprovar. Indica''n un d''aquests: %{tokens}.'
       readiness_registry_revision_mismatch: Les definicions del model %{modelo}, exercici
         %{filing_year}, període %{period} apliquen la revisió %{resolved_revision}
         i no la revisió demanada %{revision}, així que aquesta feina encara no és

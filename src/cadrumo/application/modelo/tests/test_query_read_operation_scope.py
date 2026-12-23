@@ -8,7 +8,7 @@ from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
@@ -18,9 +18,12 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessRequest,
 )
 
+from ....core.external_constants import OutputLanguage
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....core.request_faults import request_faults
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ...operations.access_resolution import (
     ADMISSION_ENTRY_ACTIONS,
     ADMISSION_REPLAY_ACTIONS,
@@ -73,6 +76,36 @@ def test_scope_requires_all_periods_when_a_read_is_not_exact() -> None:
             period=PublicPeriod.from_period(annual),
         )
     ) == (frozenset({annual}), False, False)
+
+
+@pytest.mark.parametrize("language", list(OutputLanguage))
+def test_a_quarterly_readiness_request_without_a_period_is_refused_naming_the_periods(
+    language: OutputLanguage,
+) -> None:
+    """Admission refuses the request at its period, in the request's language, before anything runs."""
+    request = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="303", filing_year=2025, language=language)
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ValidationError) as refused:
+        validate_governed_model(request, authority=operation)
+
+    (fault,) = request_faults(refused.value)
+    assert fault.location == ("period",)
+    assert fault.type == "period_missing"
+    assert "303" in fault.message
+    assert "1T, 2T, 3T, 4T" in fault.message
+
+
+def test_a_readiness_request_keeps_the_annual_period_and_a_named_one() -> None:
+    """An annual modelo needs no period, and a named period is left to the registry selection."""
+    annual = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="390", filing_year=2025)
+    named = ModeloReadinessOperationRequest(
+        profile_id=uuid4(),
+        modelo="303",
+        filing_year=2025,
+        period=PublicPeriod.from_period(Period.from_year_and_code(2025, "3T")),
+    )
+    with bundled_indexed_authority().operation() as operation:
+        assert validate_governed_model(annual, authority=operation) == annual
+        assert validate_governed_model(named, authority=operation) == named
 
 
 def test_query_executor_requires_context_definition_identity(monkeypatch: pytest.MonkeyPatch) -> None:
