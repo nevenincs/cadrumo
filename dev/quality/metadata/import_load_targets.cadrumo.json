@@ -314,6 +314,7 @@
         "cadrumo.adapters.persistence.profile.snapshots",
         "cadrumo.adapters.persistence.profile.state_projection",
         "cadrumo.adapters.persistence.profile.store_upgrade",
+        "cadrumo.adapters.persistence.profile.stored_row_text",
         "cadrumo.adapters.persistence.profile.submission",
         "cadrumo.adapters.persistence.profile.sync_runs",
         "cadrumo.adapters.persistence.profile.taxation_comparison",

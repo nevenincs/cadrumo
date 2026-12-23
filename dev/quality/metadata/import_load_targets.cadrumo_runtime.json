@@ -123,6 +123,7 @@
         "cadrumo_runtime.contracts",
         "cadrumo_runtime.contracts.profile_host",
         "cadrumo_runtime.contracts.profile_worker",
+        "cadrumo_runtime.contracts.profile_worker_channels",
         "cadrumo_runtime.contracts.worker_authorization",
         "cadrumo_runtime.contracts.worker_enrollment",
         "cadrumo_runtime.host",
