@@ -119,6 +119,7 @@ from .modelo_202_instalment_relation import instalment_relation_value, modelo_20
 from .observations_repository import CalculationObservationRepositoryProtocol
 from .relation_prefill_diagnostics import (
     absent_bound_carry_diagnostics,
+    relation_target_boxes,
     unresolved_relation_diagnostics,
     unresolved_relation_ids,
 )
@@ -1099,6 +1100,7 @@ def _relation_prefill_resolution(
         modelo_id=context.modelo,
         authority=operation,
     )
+    target_boxes = relation_target_boxes(snapshot, unresolved.formula_fed | unresolved.orphaned | unresolved.bound)
     # The fold slot IS the binding now, so the resolved map is already the
     # binding-value map: no second materialisation step can disagree with it.
     resolved_relation_values = {item.relation: item.value for item in resolved if item.value is not None}
@@ -1121,16 +1123,19 @@ def _relation_prefill_resolution(
         diagnostics=unresolved_relation_diagnostics(
             unresolved_relation_ids=unresolved.formula_fed,
             requirements_by_relation=requirements_by_relation,
+            target_boxes=target_boxes,
             resolver_id=resolver_id,
         )
         + unresolved_relation_diagnostics(
             unresolved_relation_ids=unresolved.orphaned,
             requirements_by_relation=requirements_by_relation,
+            target_boxes=target_boxes,
             resolver_id=resolver_id,
         )
         + absent_bound_carry_diagnostics(
             unresolved_relation_ids=unresolved.bound,
             requirements_by_relation=requirements_by_relation,
+            target_boxes=target_boxes,
             resolver_id=resolver_id,
         ),
         provenance=tuple(

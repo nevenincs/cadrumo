@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
+from ...core.casilla_id import CasillaId
 from ...core.period import Period
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.handoffs import relation_consumption_channels, relation_consumption_index
@@ -12,7 +13,9 @@ from ...domain.calculations.registry.ids import ModeloId, RelationId, RevisionId
 from ...domain.calculations.registry.iva_wallet_carry_targets import is_iva_wallet_owned_carry_target
 from ...domain.calculations.registry.relations import RegistryFoldRequirement, relation_prefill_bindings_for_period
 from ...domain.calculations.registry.schema import RegistrySnapshot
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
+from ..modelo.printed_boxes import binding_target_box
 from ..storage.calc_sheets.records import RelationValues
 
 
@@ -42,10 +45,43 @@ def _requirement_periods_are_datable(requirement: RegistryFoldRequirement) -> bo
     return True
 
 
+class RelationTargetBox(NamedTuple):
+    """The box an unresolved relation leaves without its figure, and the number the form prints for it."""
+
+    casilla_id: CasillaId | None
+    number: str | None
+
+
+_NO_TARGET_BOX: Final = RelationTargetBox(None, None)
+
+
+def relation_target_boxes(
+    snapshot: RegistrySnapshot, relation_ids: frozenset[RelationId]
+) -> dict[RelationId, RelationTargetBox]:
+    """The box each relation's figure reaches in ``snapshot``, a :class:`RegistrySnapshot`.
+
+    A relation that populates no box is about the first printed box worked out from it.
+    """
+    return {relation_id: RelationTargetBox(*binding_target_box(snapshot, relation_id)) for relation_id in relation_ids}
+
+
+def _missing_return_fact(box: str | None, requirement: RegistryFoldRequirement) -> CalculationNoteFact | None:
+    """Name the printed box and the earlier return it waits on, or nothing where no single printed box does."""
+    if box is None:
+        return None
+    return CalculationNoteFact.of(
+        CalculationNoteSentence.PRIOR_FILING_UNRECORDED,
+        box=box,
+        modelo=requirement.source_modelo,
+        year=requirement.filing_year,
+    )
+
+
 def absent_bound_carry_diagnostics(
     *,
     unresolved_relation_ids: frozenset[RelationId],
     requirements_by_relation: Mapping[RelationId, RegistryFoldRequirement],
+    target_boxes: Mapping[RelationId, RelationTargetBox],
     resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Advise on a bound carry whose source filing is absent, so the slot threads a zero.
@@ -73,6 +109,7 @@ def absent_bound_carry_diagnostics(
     diagnostics: list[CalculationSourceDiagnostic] = []
     for relation_id in sorted(unresolved_relation_ids):
         requirement = requirements_by_relation.get(relation_id)
+        target = target_boxes.get(relation_id, _NO_TARGET_BOX)
         binding_id = relation_id
         if requirement is None:
             diagnostics.append(
@@ -82,6 +119,7 @@ def absent_bound_carry_diagnostics(
                     resolver_id=resolver_id,
                     binding_id=binding_id,
                     relation_id=relation_id,
+                    casilla_id=target.casilla_id,
                     message=(
                         f"carry {relation_id!r} has no resolved source filing, so its bound casilla "
                         "declares zero; a carry that reduces the amount owed is missing, which "
@@ -101,6 +139,8 @@ def absent_bound_carry_diagnostics(
                 resolver_id=resolver_id,
                 binding_id=binding_id,
                 relation_id=relation_id,
+                casilla_id=target.casilla_id,
+                fact=_missing_return_fact(target.number, requirement),
                 message=(
                     f"carry {relation_id!r} found no modelo {requirement.source_modelo} "
                     f"{requirement.filing_year} {','.join(requirement.periods)} filing in the local "
@@ -305,14 +345,23 @@ def _grouped_source_diagnostic(
     filing_year: int,
     periods: tuple[str, ...],
     members: list[tuple[RelationId, RegistryFoldRequirement]],
+    target_boxes: Mapping[RelationId, RelationTargetBox],
     resolver_id: str,
 ) -> CalculationSourceDiagnostic:
-    """Fold the relations reading one absent source filing into one advisory."""
+    """Fold the relations reading one absent source filing into one advisory.
+
+    The advisory is about the box when its relations reach one box; when they
+    reach several, its message names them all.
+    """
     member_relation_ids = tuple(sorted(relation_id for relation_id, _ in members))
     binding_ids = {
         requirement.target_bindings[0] for _, requirement in members if len(requirement.target_bindings) == 1
     }
     binding_id = next(iter(binding_ids)) if len(binding_ids) == 1 else None
+    reached = {target_boxes.get(relation_id, _NO_TARGET_BOX) for relation_id in member_relation_ids}
+    target = next(iter(reached)) if len(reached) == 1 else _NO_TARGET_BOX
+    named_boxes = ", ".join(sorted({box.number or box.casilla_id for box in reached if box.casilla_id is not None}))
+    boxes_text = f" for casilla(s) {named_boxes}" if named_boxes else ""
     period_text = ",".join(periods)
     # Facts (the casilla ids the group reads) come first, so a long group's
     # elision cuts into the trailing relation-id listing rather than the
@@ -329,9 +378,11 @@ def _grouped_source_diagnostic(
         binding_id=binding_id,
         relation_id=member_relation_ids[0],
         relation_ids=member_relation_ids,
+        casilla_id=target.casilla_id,
+        fact=_missing_return_fact(target.number, members[0][1]),
         message=(
             f"modelo {source_modelo} {filing_year} periods {period_text} is missing or "
-            f"incomplete in the local store; {len(members)} relation(s) read it, needing: "
+            f"incomplete in the local store; {len(members)} relation(s) read it{boxes_text}, needing: "
             f"{facts_text}. Affected relations: {relation_ids_text}"
         ),
     )
@@ -341,6 +392,7 @@ def unresolved_relation_diagnostics(
     *,
     unresolved_relation_ids: frozenset[RelationId],
     requirements_by_relation: Mapping[RelationId, RegistryFoldRequirement],
+    target_boxes: Mapping[RelationId, RelationTargetBox],
     resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Advise once per ABSENT SOURCE FILING, not once per relation reading it.
@@ -375,6 +427,7 @@ def unresolved_relation_diagnostics(
                 source_kind="relation_prefill",
                 resolver_id=resolver_id,
                 relation_id=relation_id,
+                casilla_id=target_boxes.get(relation_id, _NO_TARGET_BOX).casilla_id,
                 message=f"relation {relation_id!r} has no resolved source filing",
             ),
         )
@@ -386,6 +439,7 @@ def unresolved_relation_diagnostics(
                 filing_year=filing_year,
                 periods=periods,
                 members=members,
+                target_boxes=target_boxes,
                 resolver_id=resolver_id,
             ),
         )

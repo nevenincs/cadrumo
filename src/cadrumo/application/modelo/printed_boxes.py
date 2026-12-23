@@ -23,6 +23,7 @@ from types import MappingProxyType
 
 from ...core.casilla_id import CasillaId
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.runtime_graph import expression_binding_refs, expression_casilla_refs
 from ...domain.calculations.registry.schema import FormulaDefinition, ModeloRevision, RegistrySnapshot
@@ -96,6 +97,19 @@ def first_printed_dependent(snapshot: RegistrySnapshot, binding_id: BindingId) -
     ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
     """
     return _first_printed_reader(snapshot.revision.formulas, printed_boxes(snapshot.revision, None), binding_id)
+
+
+def binding_target_box(snapshot: RegistrySnapshot, binding_id: BindingId) -> tuple[CasillaId | None, str | None]:
+    """The box a note about ``binding_id`` is about, and the number the form prints for it.
+
+    It is the one box the binding populates, else the first box the form prints that waits on
+    it. The number is ``None`` where the form prints none for that box.
+
+    ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
+    """
+    sole = sole_bound_casilla(snapshot.revision, binding_id)
+    casilla_id = sole if sole is not None else first_printed_dependent(snapshot, binding_id)
+    return casilla_id, printed_boxes(snapshot.revision, None).number(casilla_id)
 
 
 def revision_box_words(operation: PinnedAuthorityOperation, modelo: str, revision_id: str) -> dict[str, str]:

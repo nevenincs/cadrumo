@@ -23,6 +23,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.bindings import (
     IvaCompensationAnnualPartitionRequirement,
@@ -55,6 +56,7 @@ from ...domain.iva_compensation.carry_forward import (
     derive_iva_compensation_year_end_carry_partition,
     iva_compensation_year_opening_balance,
 )
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..aggregation.source_mesh import (
     CalculationSourceContext,
     CalculationSourceDiagnostic,
@@ -62,6 +64,7 @@ from ..aggregation.source_mesh import (
     CalculationSourceResolution,
 )
 from ..aggregation.source_resolution_operations import storage_degradation_resolution
+from ..modelo.printed_boxes import printed_boxes
 from ..persistence_errors import PersistenceDegradationError
 from .m303_carry_ingress import M303CarryIngressError, validate_normalized_m303_carry_observation_envelope
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
@@ -261,27 +264,44 @@ def _load_303_observations_for_partition(
     return tuple(envelopes)
 
 
+def _missing_return_fact(
+    revision: ModeloRevision, casilla_id: CasillaId | None, *, filing_year: int
+) -> CalculationNoteFact | None:
+    """Name the printed box and the year's return it waits on, or nothing where the form prints no such box."""
+    box = printed_boxes(revision, None).number(casilla_id)
+    if box is None:
+        return None
+    return CalculationNoteFact.of(
+        CalculationNoteSentence.PRIOR_FILING_UNRECORDED, box=box, modelo=Modelo("303").value, year=filing_year
+    )
+
+
 def _unresolved_diagnostics(
     *,
+    revision: ModeloRevision,
+    filing_year: int,
     binding_ids: tuple[BindingId, ...],
-    source_periods: tuple[str, ...],
+    missing_periods: tuple[str, ...],
     resolver_id: str,
     opening_unknown_binding_ids: tuple[BindingId, ...] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    periods = ",".join(source_periods) if source_periods else "(none)"
+    """Name the box each unresolved binding fills and the filed returns of the year it waits on."""
+    periods = ",".join(missing_periods)
     return tuple(
         CalculationSourceDiagnostic(
             reason="source_issue",
             source_kind=_SOURCE_KIND.value,
             resolver_id=resolver_id,
             binding_id=binding_id,
+            casilla_id=(casilla_id := sole_bound_casilla(revision, binding_id)),
+            fact=_missing_return_fact(revision, casilla_id, filing_year=filing_year) if missing_periods else None,
             message=(
                 f"binding {binding_id!r} needs the credit pending from earlier ejercicios when the "
                 "year opened, read from the first period's Modelo 303 box 110 or from its boxes 87 "
                 "and 78; the filed first period states neither, so the amount is unknown, not zero"
                 if binding_id in opening_unknown_binding_ids
-                else f"binding {binding_id!r} requires filed Modelo 303 compensation states "
-                f"for periods {periods}; the source filing history is missing or incomplete"
+                else f"binding {binding_id!r} requires the filed Modelo 303 compensation states of "
+                f"{filing_year}; the returns for {periods} are missing"
             ),
         )
         for binding_id in binding_ids
@@ -290,17 +310,30 @@ def _unresolved_diagnostics(
 
 def annual_source_evidence_diagnostics(
     *,
+    revision: ModeloRevision,
+    filing_year: int,
     binding_ids: tuple[BindingId, ...],
+    missing_periods: tuple[str, ...],
     resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Project incomplete required 303 annual evidence as a typed durable condition."""
+    """Project incomplete required 303 annual evidence as a typed durable condition, naming the box it leaves open.
+
+    ``revision`` is the annual :class:`~domain.calculations.registry.schema.ModeloRevision`.
+    """
+    returns = (
+        f"the Modelo 303 returns of {filing_year} for {','.join(missing_periods)} are missing"
+        if missing_periods
+        else f"the Modelo 303 returns of {filing_year} do not state it"
+    )
     return tuple(
         CalculationSourceDiagnostic(
             reason="iva_compensation_annual_source_evidence_failure",
             source_kind=_SOURCE_KIND.value,
             resolver_id=resolver_id,
             binding_id=binding_id,
-            message="required Modelo 303 annual partition evidence is unresolved",
+            casilla_id=(casilla_id := sole_bound_casilla(revision, binding_id)),
+            fact=_missing_return_fact(revision, casilla_id, filing_year=filing_year) if missing_periods else None,
+            message=f"required Modelo 303 annual partition evidence is unresolved: {returns}",
         )
         for binding_id in binding_ids
     )
@@ -438,6 +471,7 @@ class IvaCompensationAnnualPartitionSourceResolver:
             return loaded
         envelopes = loaded
         observed_periods = {envelope.observation.period for envelope in envelopes}
+        missing_periods = tuple(period for period in requirement.source_periods if period not in observed_periods)
         periods_complete = observed_periods == set(requirement.source_periods)
         binding_values = (
             resolve_iva_compensation_annual_partition_binding_values(
@@ -456,13 +490,18 @@ class IvaCompensationAnnualPartitionSourceResolver:
             binding_values=binding_values,
             unresolved_binding_ids=unresolved,
             diagnostics=_unresolved_diagnostics(
+                revision=revision,
+                filing_year=context.filing_year,
                 binding_ids=unresolved,
-                source_periods=requirement.source_periods,
+                missing_periods=missing_periods,
                 resolver_id=self.resolver_id,
                 opening_unknown_binding_ids=unresolved if periods_complete else (),
             )
             + annual_source_evidence_diagnostics(
+                revision=revision,
+                filing_year=context.filing_year,
                 binding_ids=unresolved,
+                missing_periods=missing_periods,
                 resolver_id=self.resolver_id,
             ),
             provenance=_partition_provenance(envelopes, requirement, resolver_id=self.resolver_id),

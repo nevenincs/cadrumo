@@ -15,7 +15,7 @@ import pytest
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.relations import RegistryFoldRequirement
-from ..relation_prefill_diagnostics import unresolved_relation_diagnostics
+from ..relation_prefill_diagnostics import RelationTargetBox, unresolved_relation_diagnostics
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -56,6 +56,7 @@ def test_ten_relations_over_one_absent_source_collapse_to_one_diagnostic() -> No
     diagnostics = unresolved_relation_diagnostics(
         unresolved_relation_ids=frozenset(requirements),
         requirements_by_relation=requirements,
+        target_boxes={},
         resolver_id="relation_prefill",
     )
 
@@ -95,6 +96,7 @@ def test_two_different_source_requirements_stay_two_diagnostics() -> None:
     diagnostics = unresolved_relation_diagnostics(
         unresolved_relation_ids=frozenset(requirements),
         requirements_by_relation=requirements,
+        target_boxes={},
         resolver_id="relation_prefill",
     )
 
@@ -108,6 +110,7 @@ def test_a_relation_with_no_requirement_stays_its_own_diagnostic() -> None:
     diagnostics = unresolved_relation_diagnostics(
         unresolved_relation_ids=frozenset({"orphan-rel"}),
         requirements_by_relation={},
+        target_boxes={},
         resolver_id="relation_prefill",
     )
 
@@ -123,9 +126,36 @@ def test_a_single_unresolved_relation_still_carries_its_id_in_both_fields() -> N
     diagnostics = unresolved_relation_diagnostics(
         unresolved_relation_ids=frozenset({"solo-rel"}),
         requirements_by_relation={"solo-rel": requirement},
+        target_boxes={"solo-rel": RelationTargetBox(_casilla("box-solo"), "07")},
         resolver_id="relation_prefill",
     )
 
     assert len(diagnostics) == 1
     assert diagnostics[0].relation_id == "solo-rel"
     assert diagnostics[0].relation_ids == ("solo-rel",)
+    assert diagnostics[0].casilla_id == _casilla("box-solo")
+    fact = diagnostics[0].fact
+    assert fact is not None
+    assert dict(fact.values) == {"box": "07", "modelo": _SOURCE_MODELO, "year": str(_FILING_YEAR)}
+
+
+def test_relations_reaching_several_boxes_name_every_box_in_the_message() -> None:
+    """One absent return that leaves two boxes open is one advisory about neither box alone."""
+    requirements = {
+        "rel-a": _requirement(relation_id="rel-a", casilla="fact-a", binding="binding-a"),
+        "rel-b": _requirement(relation_id="rel-b", casilla="fact-b", binding="binding-b"),
+    }
+
+    (diagnostic,) = unresolved_relation_diagnostics(
+        unresolved_relation_ids=frozenset(requirements),
+        requirements_by_relation=requirements,
+        target_boxes={
+            "rel-a": RelationTargetBox(_casilla("box-a"), "02"),
+            "rel-b": RelationTargetBox(_casilla("box-b"), "03"),
+        },
+        resolver_id="relation_prefill",
+    )
+
+    assert diagnostic.casilla_id is None
+    assert diagnostic.fact is None
+    assert "for casilla(s) 02, 03" in diagnostic.message
