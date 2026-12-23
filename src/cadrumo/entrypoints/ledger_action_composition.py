@@ -18,6 +18,9 @@ from ..domain.modelos.work_unit import WorkUnit
 from ..domain.usage_ratios.model import UsageRatioProfile
 
 if TYPE_CHECKING:
+    from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
+    from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..application.ledger.evidence import PurchaseInvoiceEvidence
     from ..application.ledger.rental_link_admission import LedgerLinkReader
@@ -73,7 +76,6 @@ def compose_ledger_action_ports(
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
-    from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.usage_ratios import load_usage_ratios
     from ..adapters.persistence.storage.attachment import AttachmentStore
@@ -110,17 +112,34 @@ def compose_ledger_action_ports(
         purchase_invoice_evidence_records=_ActionEvidenceRecords(bucket_id),
         state_tally_reader=transaction_repository,
         month_totals_reader=transaction_repository,
-        readiness_store=LedgerReadinessStore(
-            objects,
-            bucket_id,
-            layouts_ready=(
-                partial(transaction_repository.require_row_layout, operation=operation),
-                invoice_repository.require_row_layout,
-            ),
+        readiness_store=ledger_readiness_store(
+            objects, bucket_id, transactions=transaction_repository, invoices=invoice_repository, operation=operation
         ),
         month_result_store=LedgerMonthResultStore(objects, bucket_id),
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
+    )
+
+
+def ledger_readiness_store(
+    objects: SecureObjectRepository,
+    bucket_id: str,
+    *,
+    transactions: TransactionCatalogueRepository,
+    invoices: InvoiceCatalogueRepository,
+    operation: PinnedAuthorityOperation,
+) -> LedgerReadinessStore:
+    """Bind ``bucket_id``'s kept readiness outcomes, served only while its ledger and invoice stores need no upgrade.
+
+    Parameter types: ``objects``
+    (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
+    """
+    from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
+
+    return LedgerReadinessStore(
+        objects,
+        bucket_id,
+        layouts_ready=(partial(transactions.require_row_layout, operation=operation), invoices.require_row_layout),
     )
 
 
@@ -156,6 +175,7 @@ def compose_ledger_import_ports() -> LedgerImportPorts:
 __all__ = [
     "compose_ledger_action_ports",
     "compose_ledger_import_ports",
+    "ledger_readiness_store",
     "load_entry_option_profile_facts",
     "load_work_units_for_record_groups",
     "open_ledger_link_reader",

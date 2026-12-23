@@ -127,6 +127,7 @@ if TYPE_CHECKING:
     from ..calculations.observations_repository import CalculationObservationRepositoryProtocol
     from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
     from ..ledger.preflight_memo import HeldLedgerPreflight
+    from ..ledger.readiness_outcomes import ReadinessOutcomeStore
     from ..ledger.usage_ratio_repository import UsageRatioProfileLoader
     from ..live.borrador_100 import Borrador100SnapshotRepository
     from ..operations.registry import OperationPublicContractSetV1
@@ -144,6 +145,8 @@ class ModeloWorkbenchLedgerPorts:
     usage_ratios: UsageRatioProfileLoader
     #: The session's kept preflight reports, when the form is read for one.
     preflight: HeldLedgerPreflight | None = None
+    #: The profile's kept readiness outcomes, read as ``ledger.preflight`` reads them.
+    readiness: ReadinessOutcomeStore | None = None
 
 
 class ModeloFormProfileRequirement(BaseModel):
@@ -798,6 +801,7 @@ def _ledger_hold(
         profile_values={} if profile is None else record_to_path_values(profile.record),
         language=language,
         held=ledger.preflight,
+        readiness=ledger.readiness,
     )
     if hold is None:
         return None

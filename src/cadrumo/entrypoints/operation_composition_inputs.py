@@ -127,7 +127,9 @@ def build_modelo_invoice_withholding_capture_ports(*, profile_id: str) -> Modelo
 
 def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthorityOperation) -> ModeloWorkbenchReadPorts:
     """Bind the repositories one declaration's workbench reads from to the worker's profile."""
+    from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.own_accounts import OwnAccountRepository
+    from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
     from ..application.modelo.calculation_actions import calculation_reconciliation_source_needs
@@ -139,6 +141,7 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
     from .adapter_composition_ports import build_borrador_100_snapshot_repository
     from .adapter_composition_work_ports import build_calculation_action_ports
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
+    from .ledger_action_composition import ledger_readiness_store
 
     objects = secure_object_repository_for_bucket(bucket_id)
     # Every operation, this read included, keeps its request and result there; no form input is.
@@ -173,6 +176,13 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
             transactions=ports.transaction_repository,
             invoices=ports.invoice_catalogue_read_ports.invoice_reader,
             usage_ratios=ports.usage_ratio_profile_loader,
+            readiness=ledger_readiness_store(
+                objects,
+                bucket_id,
+                transactions=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
+                invoices=InvoiceCatalogueRepository(bucket_id=bucket_id),
+                operation=operation,
+            ),
         ),
         reconciliation_sources=lambda unit, snapshot: calculation_reconciliation_source_needs(
             unit, snapshot, ports=ports

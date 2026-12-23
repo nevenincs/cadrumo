@@ -101,6 +101,7 @@ if TYPE_CHECKING:
     from ...domain.invoices.models import Invoice
     from ..ledger.preflight import LedgerPreflightIssue
     from ..ledger.preflight_memo import HeldLedgerPreflight
+    from ..ledger.readiness_outcomes import ReadinessOutcomeStore
     from ..live.borrador_100 import Borrador100SnapshotRepository
 
 
@@ -635,8 +636,13 @@ def _ledger_blocking_issues(
     operation: PinnedAuthorityOperation,
     profile_values: Mapping[str, str],
     held: HeldLedgerPreflight | None = None,
+    readiness: ReadinessOutcomeStore | None = None,
 ) -> tuple[LedgerPreflightIssue, ...]:
-    """Every ledger-readiness issue that holds this revision's calculation, in the order readiness reports them."""
+    """Every ledger-readiness issue that holds this revision's calculation, in the order readiness reports them.
+
+    With ``readiness`` the period's report is the one ``ledger.preflight`` serves: the kept outcome while it is
+    current, else the canonical check, kept for the next read.
+    """
     ledger_preflight_sources = frozenset(
         str(binding.source) for binding in revision.bindings if binding.source in _LEDGER_PREFLIGHT_BINDING_SOURCES
     )
@@ -646,15 +652,22 @@ def _ledger_blocking_issues(
     if iva_regime is not None and iva_regime == iva_regime_simplificado_token(authority=operation):
         return ()
     from ..ledger.preflight import preflight_ledger_tax_readiness
+    from ..ledger.readiness_outcomes import readiness_report
 
-    report = preflight_ledger_tax_readiness(
+    report, _kept = readiness_report(
+        readiness,
+        work_unit.period,
         bucket_id=work_unit.bucket_id,
-        period=work_unit.period,
-        transaction_repository=transaction_repository,
-        usage_ratio_profile_loader=usage_ratio_profile_loader,
-        invoice_reader=invoice_reader,
         operation=operation,
-        held=held,
+        check=lambda: preflight_ledger_tax_readiness(
+            bucket_id=work_unit.bucket_id,
+            period=work_unit.period,
+            transaction_repository=transaction_repository,
+            usage_ratio_profile_loader=usage_ratio_profile_loader,
+            invoice_reader=invoice_reader,
+            operation=operation,
+            held=held,
+        ),
     )
     return issues_owed_to_return(
         _blocking_issues(report.issues, ledger_preflight_sources),
@@ -675,11 +688,13 @@ def ledger_preflight_hold(
     profile_values: Mapping[str, str],
     language: OutputLanguage,
     held: HeldLedgerPreflight | None = None,
+    readiness: ReadinessOutcomeStore | None = None,
 ) -> LedgerPreflightHold | None:
     """The ledger issue that holds this revision's calculation, or ``None`` when its ledger is ready.
 
     Calculation refuses on it and the workbench's to-do list names it, so the
     person is told before calculating exactly what calculating would refuse.
+    ``readiness`` serves the period's report as ``ledger.preflight`` serves it.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
@@ -693,6 +708,7 @@ def ledger_preflight_hold(
         operation=operation,
         profile_values=profile_values,
         held=held,
+        readiness=readiness,
     )
     if not issues:
         return None
