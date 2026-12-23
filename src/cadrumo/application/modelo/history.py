@@ -234,7 +234,9 @@ def assemble_work_unit_history(
     collected = _work_unit_history_events(catalogue, work_unit_id)
 
     revisions = cr_repo.load(operation=operation)
-    calculation_events, revision_ids = _calculation_history_events(catalogue, revisions.values(), work_unit_id)
+    calculation_events, revision_ids = _calculation_history_events(
+        catalogue, revisions.for_work_unit(work_unit_id), work_unit_id
+    )
     collected.extend(calculation_events)
 
     verifications = require_verification_report_coordinates_current(

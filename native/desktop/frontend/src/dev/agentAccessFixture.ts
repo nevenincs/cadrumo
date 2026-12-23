@@ -1,4 +1,4 @@
-import type { AgentAccessHost } from "../shell/agentAccess";
+import type { Host } from "../shell/host";
 import type {
   AgentClientConfigurations,
   AgentKey,
@@ -78,7 +78,7 @@ export function agentAccessFixture({
   profile: () => string;
   seed?: AgentAccessFixtureSeed;
   now?: () => Date;
-}): AgentAccessHost {
+}): NonNullable<Host["agentAccess"]> {
   const iso = (days: number) =>
     new Date(now().getTime() + days * DAY).toISOString();
   let door: DoorSwitch = {

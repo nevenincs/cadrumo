@@ -39,11 +39,12 @@ with the same data is naturally idempotent.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Final, Self, TypedDict
+from threading import RLock
+from typing import Final, Self, TypedDict, override
 
 from pydantic import (
     BaseModel,
@@ -52,6 +53,7 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     TypeAdapter,
     ValidationInfo,
+    field_serializer,
     field_validator,
     model_serializer,
     model_validator,
@@ -1036,12 +1038,113 @@ def derive_calculation_revision_id_from_revision(revision: CalculationRevision) 
     )
 
 
+class RevisionsValidatedOnFirstRead(Mapping[str, CalculationRevision]):
+    """A stored catalogue's revisions, each decoded and fully validated the first time it is read.
+
+    Every stored key, and the work unit each stored revision names, is known
+    without decoding, so membership, length and one work unit's revisions read
+    no other revision. ``decode`` runs every check a whole read of that
+    revision runs and raises what that read raises; a revision it returns is
+    kept, so each is validated once, and one that it refuses is refused to
+    every reader that reaches it while the others still read. A returned
+    revision must carry its key as its id and the work unit it was stored
+    under, so the work unit known without decoding is the validated one.
+    Iterating every value validates every revision, in stored order.
+    """
+
+    __slots__ = ("_decode", "_lock", "_validated", "_work_units")
+
+    def __init__(
+        self,
+        work_units: Mapping[str, str],
+        decode: Callable[[str], CalculationRevision],
+        *,
+        validated: Mapping[str, CalculationRevision] | None = None,
+    ) -> None:
+        """Know each stored key with its work unit; ``validated`` holds revisions already validated from them."""
+        self._work_units = dict(work_units)
+        self._decode = decode
+        self._lock = RLock()
+        self._validated: dict[str, CalculationRevision] = {}
+        for key, revision in (validated or {}).items():
+            self._validated[key] = self._belonging(key, revision)
+
+    def _belonging(self, key: str, revision: CalculationRevision) -> CalculationRevision:
+        if key not in self._work_units or revision.calculation_revision_id != key:
+            raise ModeloValidationError(
+                f"catalogue key {key!r} does not match calculation_revision_id {revision.calculation_revision_id!r}",
+                no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+                record=ModeloValidatedRecord.CALCULATION_REVISION,
+            )
+        if revision.work_unit_id != self._work_units[key]:
+            raise ModeloValidationError(
+                f"calculation revision {key!r} names another work unit than it was stored under",
+                no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+                record=ModeloValidatedRecord.CALCULATION_REVISION,
+            )
+        return revision
+
+    @override
+    def __getitem__(self, key: str) -> CalculationRevision:
+        """The revision under ``key``, decoded and validated on its first read."""
+        if key not in self._work_units:
+            raise KeyError(key)
+        held = self._validated.get(key)
+        if held is not None:
+            return held
+        # Readers of one revision decode it once; the others wait for it.
+        with self._lock:
+            held = self._validated.get(key)
+            if held is None:
+                held = self._validated[key] = self._belonging(key, self._decode(key))
+            return held
+
+    @override
+    def __iter__(self) -> Iterator[str]:
+        """Every stored key in stored order, decoding nothing."""
+        return iter(self._work_units)
+
+    @override
+    def __len__(self) -> int:
+        """How many revisions are stored, decoding nothing."""
+        return len(self._work_units)
+
+    @override
+    def __contains__(self, key: object) -> bool:
+        """Whether a revision is stored under ``key``, decoding nothing."""
+        return key in self._work_units
+
+    def already_validated(self, key: str) -> CalculationRevision | None:
+        """The revision under ``key`` when it has been validated, decoding nothing."""
+        return self._validated.get(key)
+
+    def for_work_unit(self, work_unit_id: str) -> tuple[CalculationRevision, ...]:
+        """Every revision stored under ``work_unit_id``, in stored order, validating no other."""
+        return tuple(self[key] for key, unit in self._work_units.items() if unit == work_unit_id)
+
+
 class CalculationRevisionCatalogue(BaseModel):
     """Immutable catalogue of every calculation revision in storage."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     revisions: Mapping[str, CalculationRevision] = Field(default_factory=dict)
+
+    @classmethod
+    def validated_on_first_read(cls, revisions: RevisionsValidatedOnFirstRead) -> CalculationRevisionCatalogue:
+        """A catalogue over stored revisions that are validated as they are read.
+
+        The key invariant is the mapping's own, checked as each revision is
+        validated, so nothing is decoded here.
+        """
+        return cls.model_construct(revisions=revisions)
+
+    @field_serializer("revisions", mode="wrap")
+    def _serialize_revisions(
+        self, revisions: Mapping[str, CalculationRevision], handler: SerializerFunctionWrapHandler
+    ) -> object:
+        # The serializer reads a plain dict; revisions validated on first read are all validated here.
+        return handler(revisions if isinstance(revisions, dict) else dict(revisions))
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -1079,7 +1182,21 @@ class CalculationRevisionCatalogue(BaseModel):
         Returns:
             Tuple of :class:`CalculationRevision` records for the given work unit.
         """
-        return tuple(rev for rev in self.revisions.values() if rev.work_unit_id == work_unit_id)
+        revisions = self.revisions
+        if isinstance(revisions, RevisionsValidatedOnFirstRead):
+            return revisions.for_work_unit(work_unit_id)
+        return tuple(rev for rev in revisions.values() if rev.work_unit_id == work_unit_id)
+
+    def already_validated(self, calculation_revision_id: str) -> CalculationRevision | None:
+        """The revision under this id when the catalogue holds it validated, decoding none.
+
+        A catalogue whose revisions are validated on first read answers
+        ``None`` for one not read yet; any other holds every revision validated.
+        """
+        revisions = self.revisions
+        if isinstance(revisions, RevisionsValidatedOnFirstRead):
+            return revisions.already_validated(calculation_revision_id)
+        return revisions.get(calculation_revision_id)
 
     def __len__(self) -> int:
         """Return how many revisions the catalogue holds."""
@@ -1184,6 +1301,7 @@ __all__ = [
     "CalculationRevisionState",
     "FilingInstanceEvidence",
     "M303RegimenSimplificadoAnnualSummaryHandoff",
+    "RevisionsValidatedOnFirstRead",
     "assert_revision_snapshot_evidence_coverage",
     "calculation_revision_identity_inputs",
     "calculation_revision_identity_inputs_from_revision",

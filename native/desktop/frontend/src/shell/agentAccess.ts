@@ -11,6 +11,7 @@ import type {
   DoorSwitch,
   DoorSwitchChange,
 } from "./agentAccessContract";
+import type { Host } from "./host";
 import type { UserProfilePort } from "./userProfile";
 
 // The external-applications section's state around the host's generated
@@ -22,9 +23,7 @@ import type { UserProfilePort } from "./userProfile";
 // section does, and it is never put in a store, a URL or a log.
 
 /** The section's commands, and word that the door's listener changed. */
-export type AgentAccessHost = AgentAccessPort & {
-  observeDoorListening?(changed: () => void): Promise<() => void>;
-};
+type AgentAccessHost = NonNullable<Host["agentAccess"]>;
 
 /** A read the host answers: not answered yet, refused with a code, or its
  * served value. */

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -24,8 +25,12 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from ...adapters.persistence.profile import modelos_calculation
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
-from ...adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from ...adapters.persistence.profile.modelos_calculation import (
+    CalculationRevisionCatalogueRepository,
+    SessionValidatedCatalogues,
+)
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...application.ledger import preflight
@@ -335,3 +340,32 @@ def test_the_served_form_is_the_one_a_live_checked_read_gives(
         assert served.iva_wallet_hold is None
         assert served.admission_refusal is None
         assert served.calculation_revision_id is not None
+
+
+def test_a_form_read_decodes_only_the_revisions_of_its_own_declaration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A profile holding other declarations' calculations reads none of them to serve one declaration's form."""
+    with seeded_operator_work(tmp_path, modelo="130", period_code="4T") as work:
+        for code in ("1T", "2T", "3T"):
+            other = work.sibling(code)
+            other.recalculate()
+            other.recalculate()
+        work.recalculate()
+        stored = work.ports.calculation_repository.load(operation=work.operation)
+        own = {revision.calculation_revision_id for revision in stored.for_work_unit(work.work_unit_id)}
+        decoded: set[str] = set()
+        validate = CalculationRevisionCatalogueRepository._validated_catalogue
+
+        def validating(repository: CalculationRevisionCatalogueRepository, payload: bytes, **arguments: Any) -> Any:
+            decoded.update(json.loads(payload)["payload"]["revisions"])
+            return validate(repository, payload, **arguments)
+
+        # Nothing is held validated, as after a start.
+        monkeypatch.setattr(modelos_calculation, "_SESSION_VALIDATED_CATALOGUES", SessionValidatedCatalogues())
+        monkeypatch.setattr(CalculationRevisionCatalogueRepository, "_validated_catalogue", validating)
+        served = _served(work)
+
+    assert len(stored) > len(own) > 0
+    assert served.calculation_revision_id in own
+    assert decoded == own

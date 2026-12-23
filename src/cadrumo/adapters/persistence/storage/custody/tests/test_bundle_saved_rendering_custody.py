@@ -136,8 +136,10 @@ def test_a_catalogue_restored_without_its_rendering_rows_refuses(tmp_path: Path)
             written_at=record.written_at,
             payload=record.payload,
         )
+        loaded = CalculationRevisionCatalogueRepository(objects=target.repository).load(operation=operation)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            CalculationRevisionCatalogueRepository(objects=target.repository).load(operation=operation)
+            # Every revision that refers to a rendering refuses when read, its row not restored.
+            tuple(loaded.values())
 
     context = refused.value.context
     assert context is not None
