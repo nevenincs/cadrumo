@@ -12,10 +12,14 @@ another language.
 What is kept for a row is what the check finds on it when no invoice is
 involved, which depends on nothing but the row, its year, the authority and
 the profile. The rows an invoice names, the rows that cite one and, when the
-profile has invoices, the rows carrying their own IVA figures are read and
-checked at every check with the invoices as they are now, and the invoice side
-of each year is computed from them. Those are the only rows the invoice side
-reads, so the verdict is the one :func:`read_ledger_check` gives.
+profile has invoices, the rows carrying their own IVA figures are read at
+every check, and the invoice side of each year is computed from them with the
+invoices as they are now. Those are the only rows the invoice side reads. Of
+them, the rows that cite an invoice, are named by one or are paid by one are
+checked again with the invoices; any other row finds nothing an invoice
+changes, so its kept month answers for it, and the verdict is the one
+:func:`read_ledger_check` gives. A month checked again in the same call hands
+the year step the rows it decoded, so no row is decoded twice.
 
 A ledger whose month records do not hold every stored row is checked by
 :func:`read_ledger_check` itself.
@@ -35,7 +39,8 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.dates import transaction_filing_date
-from ...domain.transactions.models import TransactionCatalogue
+from ...domain.transactions.loaded_catalogue import catalogue_from_loaded_transactions
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.invoice_iva_source import cash_accounting_enrolled, period_invoice_iva_side
 from ..aggregation.iva_one_stop_shop_gate import one_stop_shop_unregistered_on
 from ..invoices.catalogue_reads import verify_invoice_repository_links
@@ -96,6 +101,47 @@ def _kept_month(payload: bytes) -> _KeptMonth | None:
         return None
 
 
+class _ReadAgain:
+    """The rows this check reads with the invoices, held from the month checks that decoded them.
+
+    A month checked again decodes every row it files; the year step then reads
+    the rows an invoice involves or could duplicate, and takes these instead of
+    decoding them a second time. They live only for this one check.
+    """
+
+    def __init__(self, linked: TransactionCatalogue, *, with_invoices: bool) -> None:
+        self._linked = linked
+        self._with_invoices = with_invoices
+        self.rows: dict[str, Transaction] = {}
+
+    def hold(self, rows: TransactionCatalogue) -> None:
+        """Keep the rows of ``rows`` the year step reads."""
+        self.rows.update(
+            (transaction_id, transaction)
+            for transaction_id, transaction in rows.transactions.items()
+            if transaction_id in self._linked.transactions
+            or transaction.invoice_id is not None
+            or (self._with_invoices and (transaction.taxable_base is not None or transaction.iva_amount is not None))
+        )
+
+    def window(
+        self, transaction_ids: set[str], *, reader: InvoiceCatalogueReadPorts, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        """Return the rows ``transaction_ids`` name, decoding only those no month check decoded."""
+        loaded = reader.transaction_reader.load_fully_validated_by_ids(
+            (transaction_id for transaction_id in transaction_ids if transaction_id not in self.rows),
+            operation=operation,
+        ).transactions
+        return catalogue_from_loaded_transactions(
+            row
+            for row in (
+                self.rows.get(transaction_id) or loaded.get(transaction_id)
+                for transaction_id in sorted(transaction_ids)
+            )
+            if row is not None
+        )
+
+
 def _check_month(
     month: str,
     *,
@@ -103,12 +149,14 @@ def _check_month(
     ports: InvoiceCatalogueReadPorts,
     unregistered_on: OneStopShopUnregisteredOn,
     operation: PinnedAuthorityOperation,
+    read_again: _ReadAgain,
 ) -> _KeptMonth:
     """Re-validate the rows filed in ``month`` and find what each holds when no invoice is involved."""
     start, end = month_span(month)
     rows = ports.transaction_reader.load_fully_validated_by_ids(
         store.transaction_ids_filed_in(start, end), operation=operation
     )
+    read_again.hold(rows)
     found = period_row_issues(
         rows,
         period=Period.from_year_and_code(start.year, _ANNUAL_PERIOD_CODE),
@@ -147,13 +195,14 @@ def _current_months(
     ports: InvoiceCatalogueReadPorts,
     unregistered_on: OneStopShopUnregisteredOn,
     operation: PinnedAuthorityOperation,
+    read_again: _ReadAgain,
 ) -> dict[str, _KeptMonth]:
     """Return every month's check, running it again for each month whose kept one is not current."""
     checked: dict[str, _KeptMonth] = {}
 
     def check(month: str) -> bytes:
         checked[month] = _check_month(
-            month, store=store, ports=ports, unregistered_on=unregistered_on, operation=operation
+            month, store=store, ports=ports, unregistered_on=unregistered_on, operation=operation, read_again=read_again
         )
         return checked[month].model_dump_json().encode("utf-8")
 
@@ -162,7 +211,14 @@ def _current_months(
         kept = checked.get(month) or _kept_month(payload)
         if kept is None:
             # What is kept is derived; a record this code cannot read is checked again and replaced.
-            kept = _check_month(month, store=store, ports=ports, unregistered_on=unregistered_on, operation=operation)
+            kept = _check_month(
+                month,
+                store=store,
+                ports=ports,
+                unregistered_on=unregistered_on,
+                operation=operation,
+                read_again=read_again,
+            )
         months[month] = kept
     return months
 
@@ -208,6 +264,7 @@ def read_whole_ledger_check(
     invoices = tuple(invoice_catalogue.values())
     linked = read_movements_linked_to(repository, invoices, operation=operation)
     unregistered_on = one_stop_shop_unregistered_on(profile_record)
+    read_again = _ReadAgain(linked, with_invoices=bool(invoices))
     months = _current_months(
         stamps,
         inputs=readiness_inputs(
@@ -220,6 +277,7 @@ def read_whole_ledger_check(
         ports=ports,
         unregistered_on=unregistered_on,
         operation=operation,
+        read_again=read_again,
     )
     # The rows read at every check: an invoice's own, and the ones an invoice could duplicate.
     with_invoices = {*linked.transactions}
@@ -238,19 +296,27 @@ def read_whole_ledger_check(
     linked_invoices = {invoice.invoice_id: invoice for invoice in invoices}
     for year in years:
         period = Period.from_year_and_code(year, _ANNUAL_PERIOD_CODE)
-        window = repository.load_fully_validated_by_ids(
+        window = read_again.window(
             with_invoices.intersection(
                 repository.transaction_ids_in_window(period.start_date, period.end_date, operation=operation)
             ),
+            reader=ports,
             operation=operation,
         )
         invoice_side = period_invoice_iva_side(
             invoices, bucket_id=bucket_id, period=period, window=window, repository=repository, operation=operation
         )
+        # ``linked`` holds every row an invoice names, and so every row one pays, and every row that
+        # cites one; any other row finds what its kept month holds.
+        involved = catalogue_from_loaded_transactions(
+            transaction
+            for transaction_id, transaction in window.transactions.items()
+            if transaction_id in linked.transactions
+        )
         found = [
             (transaction_filing_date(transaction), transaction.transaction_id, row_issues)
             for transaction, row_issues in period_row_issues(
-                window,
+                involved,
                 period=period,
                 operation=operation,
                 linked_invoices=linked_invoices,
@@ -265,7 +331,7 @@ def read_whole_ledger_check(
             found.extend(
                 (row.filed, row.transaction_id, row.issues)
                 for row in kept.rows
-                if row.transaction_id not in window.transactions
+                if row.transaction_id not in involved.transactions
             )
         found.sort(key=lambda row: (row[0], row[1]))
         issues.extend(issue for _filed, _transaction_id, row_issues in found for issue in row_issues)

@@ -9,16 +9,16 @@ again are recorded, so a check that should read none, or one, is seen to.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import override
+from typing import Any, override
 
 import pytest
 
 from .....application.export.tabular import ExportSerializationFormat
 from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
-from .....application.ledger import actions_manual
+from .....application.ledger import actions_manual, check_months
 from .....application.ledger.actions_export import export_ledger_transactions
 from .....application.ledger.actions_lifecycle import archive_manual_transaction
 from .....application.ledger.check_months import read_whole_ledger_check
@@ -41,8 +41,10 @@ from .....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.invoices.catalogue import InvoiceCatalogue
+from .....domain.invoices.models import Invoice
+from .....domain.iva.schema import IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
-from .....domain.transactions.models import Transaction
+from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.crypto.encrypted_columns import secure_object_key_digest
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
 from ...storage.sql.secure_object_records import SecureObjectDeletion
@@ -462,3 +464,109 @@ def test_a_walk_from_kept_months_lists_what_the_rows_list(
                 )
                 is None
             )
+
+
+def _figured(index: int, *, direction: TransactionDirection, booked: date) -> ManualLedgerTransactionCommand:
+    return _command(index, BusinessClassification.BUSINESS, booked=booked).model_copy(
+        update={
+            "direction": direction,
+            "amount": Decimal("121.00"),
+            "taxable_base": Decimal("100.00"),
+            "iva_rate": Decimal("0.21"),
+            "iva_amount": Decimal("21.00"),
+            "iva_category": IvaCategory("domestic_general"),
+        }
+    )
+
+
+def test_only_the_rows_an_invoice_involves_are_checked_again_with_the_invoices(
+    secure_objects: SecureObjectRepository,
+    authority_operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transactions, events = repositories(secure_objects)
+    _seed(transactions, operation=authority_operation)
+    # Rows carrying their own IVA figures in both years: the double-count screen reads every one of them.
+    figured = tuple(
+        actions_manual.transaction_from_command(
+            _figured(
+                _SEEDED + index,
+                direction=TransactionDirection.OUTGOING if index % 2 else TransactionDirection.INCOMING,
+                booked=date(_year() - index % 2, 3 + index, 10),
+            ),
+            occurred_at=_occurred(),
+            operation=authority_operation,
+        )
+        for index in range(6)
+    )
+    transactions.insert_with_secure_object_writes(figured, (), operation=authority_operation)
+    # A movement an invoice pays skips the IVA screens its kept month ran on it.
+    linked = figured[3]
+    cited = figured[1]
+    linked_invoice = purchase_invoice()
+    cited_invoice = Invoice.model_validate(
+        linked_invoice.model_dump(exclude={"invoice_id"})
+        | {"invoice_number": "P-cited-001", "issued_at": cited.raw.booked_date}
+    )
+    InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).save(
+        InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in (linked_invoice, cited_invoice)}),
+        operation=authority_operation,
+    )
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
+    ) as ports:
+        for movement, invoice in ((linked, linked_invoice), (cited, cited_invoice)):
+            actions_manual.link_manual_transaction_invoice(
+                bucket_id=BUCKET_ID,
+                transaction_id=movement.transaction_id,
+                invoice_id=invoice.invoice_id,
+                ports=ports,
+                occurred_at=_occurred(),
+                operation=authority_operation,
+            )
+    stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects).load(operation=authority_operation)
+    # The cited invoice is read without naming its movement back: a one-sided link.
+    invoices = InvoiceCatalogue(
+        invoices={
+            **stored.invoices,
+            cited_invoice.invoice_id: stored.invoices[cited_invoice.invoice_id].model_copy(
+                update={"linked_transaction_ids": ()}
+            ),
+        }
+    )
+    store = _RecordingStore(secure_objects)
+    decoded: list[str] = []
+    real_load = transactions.load_fully_validated_by_ids
+
+    def recorded_load(transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation) -> TransactionCatalogue:
+        loaded = real_load(transaction_ids, operation=operation)
+        decoded.extend(loaded.transactions)
+        return loaded
+
+    monkeypatch.setattr(transactions, "load_fully_validated_by_ids", recorded_load)
+    cold = _from_months(transactions, store, invoices, authority_operation)
+    monkeypatch.undo()
+    assert sorted(decoded) == sorted(set(decoded)), "a cold check decodes each row once"
+
+    expected = _every_row(transactions, invoices, authority_operation)
+    assert cold == expected
+    assert expected.link_inconsistencies, "the one-sided citation must be found"
+    assert any(issue.transaction_id in {row.transaction_id for row in figured} for issue in expected.issues)
+    assert len(expected.periods) == 2
+    without_invoices = _every_row(transactions, InvoiceCatalogue(), authority_operation)
+    assert [issue for issue in expected.issues if issue.transaction_id == linked.transaction_id] != [
+        issue for issue in without_invoices.issues if issue.transaction_id == linked.transaction_id
+    ], "the paid movement's kept issues must be wrong for it, or this test could not see it read again"
+
+    gated: list[str] = []
+    real_row_issues = check_months.period_row_issues
+
+    def recorded_row_issues(transactions: TransactionCatalogue, **kwargs: Any) -> Any:
+        gated.extend(transactions.transactions)
+        return real_row_issues(transactions, **kwargs)
+
+    monkeypatch.setattr(check_months, "period_row_issues", recorded_row_issues)
+    store.read_again.clear()
+    assert _from_months(transactions, store, invoices, authority_operation) == expected
+    assert store.read_again == []
+    assert sorted(set(gated)) == sorted({linked.transaction_id, cited.transaction_id})
