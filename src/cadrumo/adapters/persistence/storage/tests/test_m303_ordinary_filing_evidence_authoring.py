@@ -33,11 +33,11 @@ from cadrumo.application.modelo.m303_ordinary_filing_evidence_authoring import (
     author_ordinary_m303_filing_instance_evidence,
 )
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.period import Period, PeriodKind
 from cadrumo.domain.attachments.m303_filing_evidence import M303Exonerado390ApplicabilityAssertion
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
-from cadrumo.domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id

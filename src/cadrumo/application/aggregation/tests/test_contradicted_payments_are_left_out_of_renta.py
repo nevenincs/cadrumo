@@ -39,10 +39,10 @@ from .ledger_source_mesh_support import (
     empty_prorrata_repository,
     left_out_movements,
     m130_box,
-    no_stored_usage_ratios,
 )
 from .ledger_transaction_support import ledger_raw_transaction
 from .renta_income_aggregation_support import catalogue_read_ports
+from .usage_ratio_support import no_stored_usage_ratios
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 

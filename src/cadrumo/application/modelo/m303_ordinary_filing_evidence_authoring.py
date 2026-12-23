@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, model_validator
 
+from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.filing_year import FilingYear
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
@@ -21,7 +22,6 @@ from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ...domain.calculations.registry.schedules import applicable_filing_schedules
-from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.filing_evidence import FilingEvidenceReference
 from ...domain.iva.regimen_simplificado_rows import RegimenSimplificadoFilingRows
 from ...domain.modelos.calculation_revision_m303_evidence import M303Exonerado390FilingEvidence
