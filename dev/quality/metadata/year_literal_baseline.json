@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11242,
+  "count": 11240,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -7747,8 +7747,6 @@
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_projection.py: year argument: Period.from_year_and_code(2024, '1T')",
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_projection.py: year bound: filing_year=2024",
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year argument: Period.from_year_and_code(2025, '1T')",
-    "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year bound: ejercicio=2025",
-    "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year bound: ejercicio=2025",
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year bound: year=2023",
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year bound: year=2024",
     "src/cadrumo/entrypoints/cli/tests/test_operation_filed_read.py: year bound: year=2025",

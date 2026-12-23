@@ -49,6 +49,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _OPERATION_ID = "a" * 64
 _PRESENTED_AT = datetime(2025, 3, 6, 7, 8, tzinfo=UTC)
+_YEAR = _PRESENTED_AT.year
 
 
 def _list_projection() -> FiledListPublicResultV1:
@@ -86,14 +87,14 @@ def _list_projection() -> FiledListPublicResultV1:
 
 def _discover_projection() -> FiledDiscoverPublicResultV1:
     return FiledDiscoverPublicResultV1(
-        filed=(FiledDiscoverFilingPublicV1(modelo="303", ejercicio=2025, declaration_count=4),),
+        filed=(FiledDiscoverFilingPublicV1(modelo="303", ejercicio=_YEAR, declaration_count=4),),
         searched_count=2,
-        unanswered=(FiledDiscoverUnansweredPublicV1(modelo="100", ejercicio=2025),),
+        unanswered=(FiledDiscoverUnansweredPublicV1(modelo="100", ejercicio=_YEAR),),
         offered_modelos_not_read=("005",),
         pairs=(
             FiledDiscoverPairPublicV1(
                 modelo="303",
-                ejercicio=2025,
+                ejercicio=_YEAR,
                 signals=(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,),
             ),
         ),
@@ -226,15 +227,15 @@ def test_discover_submits_exact_profile_and_restores_report(monkeypatch: pytest.
 
     expected_pair = FiledHistoryDiscoveryPair(
         modelo="303",
-        ejercicio=2025,
+        ejercicio=_YEAR,
         signals=(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,),
     )
     assert bound_profiles == [_PROFILE]
     assert read.completion.operation_id == _OPERATION_ID
     assert read.report == FiledHistoryDiscoveryReport(
-        filed=(FiledHistoryRegisterFiling(modelo="303", ejercicio=2025, declaration_count=4),),
+        filed=(FiledHistoryRegisterFiling(modelo="303", ejercicio=_YEAR, declaration_count=4),),
         searched_count=2,
-        unanswered=(FiledHistoryUnansweredPair(modelo="100", ejercicio=2025),),
+        unanswered=(FiledHistoryUnansweredPair(modelo="100", ejercicio=_YEAR),),
         offered_modelos_not_read=("005",),
         pairs=(expected_pair,),
         profile_year_span_determined=True,
