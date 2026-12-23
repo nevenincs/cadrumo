@@ -50,7 +50,6 @@ from ..user_profile.censal_observation import CensalObservation
 from ..user_profile.censal_operation import (
     build_censal_operation_registration,
 )
-from ..user_profile.censal_readback import CensalHistoryRead
 from ..workbench_generation import (
     InstalledWorkbenchGenerationProviderV1,
 )
@@ -105,18 +104,12 @@ class _Census:
         rechecked: CensalObservation | None = None,
         calls: list[str] | None = None,
     ) -> None:
-        self._read = CensalHistoryRead(observation=observation, classified=frozenset(), census_operations=frozenset())
-        self._rechecked = rechecked
+        self._answers = iter((observation, rechecked))
         self.calls = [] if calls is None else calls
 
-    def read(self) -> CensalHistoryRead:
+    def __call__(self) -> CensalObservation | None:
         self.calls.append("census")
-        return self._read
-
-    def recheck(self, prior: CensalHistoryRead) -> CensalObservation | None:
-        assert prior is self._read
-        self.calls.append("census recheck")
-        return self._rechecked
+        return next(self._answers)
 
 
 def _declaration_list_door(operation: PinnedAuthorityOperation) -> SecureProfileWorkbenchGenerationReadDoorV1:
@@ -453,15 +446,15 @@ def test_secure_generation_refuses_a_notification_document_stored_during_read(
 
 @pytest.mark.parametrize(
     ("surface", "expected_calls"),
-    (("generation", ["custody", "census", "custody recheck", "census recheck"]), ("declarations", [])),
+    (("generation", ["custody", "census", "custody recheck", "census"]), ("declarations", [])),
 )
 def test_only_a_generation_reads_the_census_and_custody_count_it_shows_in_aeat_sync(
     authority_operation: PinnedAuthorityOperation, surface: str, expected_calls: list[str]
 ) -> None:
-    """The list shows neither, so it never pays the census scan of every journaled operation.
+    """The list shows neither, so it never pays for the census.
 
     A generation reads each once and rechecks each once at the close of the
-    capture; neither is read whole a second time.
+    capture.
     """
     from dataclasses import replace
 

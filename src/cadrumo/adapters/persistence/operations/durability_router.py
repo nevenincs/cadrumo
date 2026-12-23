@@ -17,7 +17,7 @@ from typing import override
 from pydantic import BaseModel
 
 from ....application.operations.event_replay import OperationEventCursor
-from ....application.operations.models import OperationId, OperationRevision
+from ....application.operations.models import OperationDefinitionId, OperationId, OperationRevision
 from ....application.operations.persistence.idempotency import OperationIdempotencyClaim
 from ....application.operations.persistence.journal import (
     OperationEphemeralRouting,
@@ -28,7 +28,6 @@ from ....application.operations.persistence.journal import (
     OperationObservationMaterialization,
     OperationObservationReader,
     OperationPersistedSnapshot,
-    OperationRecoveryInventoryDelta,
     OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
     OperationSecureReferenceStore,
@@ -128,8 +127,10 @@ class DurabilityRoutedOperationPersistence(
         return await self._journal.inventory_page(after=after, limit=limit)
 
     @override
-    async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
-        return await self._journal.inventory_delta(known=known)
+    async def definition_inventory(
+        self, *, definition_ids: frozenset[OperationDefinitionId]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        return await self._journal.definition_inventory(definition_ids=definition_ids)
 
     @override
     async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:

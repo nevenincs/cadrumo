@@ -269,6 +269,7 @@ class _DefinitionBoundEvents:
         notice_code: OperationEventCode,
         *,
         display_code: OperatorDisplayCode | None = None,
+        expires_at: datetime | None = None,
     ) -> None:
         event = OperationNoticeEvent(
             identity=self._context.identity,
@@ -278,6 +279,7 @@ class _DefinitionBoundEvents:
             code=notice_code,
             notice_code=notice_code,
             display_code=display_code,
+            expires_at=expires_at,
         )
         await self._context.advance(lifecycle=self._event_lifecycle(), events=(event,))
 

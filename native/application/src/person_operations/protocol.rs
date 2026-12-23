@@ -188,7 +188,7 @@ pub(super) const CONTRACT_POLICIES: [&str; 10] = [
     "close_policy",
     "reconciliation_policy",
 ];
-pub(super) const PROJECTION_KEYS: [&str; 29] = [
+pub(super) const PROJECTION_KEYS: [&str; 30] = [
     "observation_version",
     "operation_id",
     "definition_id",
@@ -214,16 +214,19 @@ pub(super) const PROJECTION_KEYS: [&str; 29] = [
     "execution_deadline_at",
     "cleanup_deadline_at",
     "pending_interaction",
+    "outside_approval",
     "result_ref",
     "refusal_ref",
     "failure_error_code",
     "diagnostic_ref",
 ];
-pub(super) const PROJECTION_DEFAULTED: [&str; 3] = [
+pub(super) const PROJECTION_DEFAULTED: [&str; 4] = [
     "observation_version",
     "financial_operand_pending",
     "financial_operand_cancelled_before_delivery",
+    "outside_approval",
 ];
+pub(super) const OUTSIDE_APPROVAL_KEYS: [&str; 3] = ["notice_code", "display_code", "expires_at"];
 pub(super) const REVIEW_PENDING_KEYS: [&str; 8] = [
     "disposition",
     "operation_id",
@@ -780,6 +783,22 @@ pub(super) fn pending(value: Option<&Value>) -> Outcome<Pending> {
     }
 }
 
+/// Whether the approval an operation waits for the person to give outside
+/// Cadrumo is absent or complete; one that lacks its deadline is refused.
+fn outside_approval(value: Option<&Value>) -> Outcome<bool> {
+    let approval = match value {
+        None | Some(Value::Null) => return Ok(false),
+        Some(value) => value
+            .as_object()
+            .filter(|approval| closed(approval, &OUTSIDE_APPROVAL_KEYS, &OUTSIDE_APPROVAL_KEYS))
+            .ok_or_else(Failure::frame)?,
+    };
+    text(approval, "notice_code").ok_or_else(Failure::frame)?;
+    nullable_text(approval, "display_code")?;
+    nullable_utc(approval, "expires_at")?.ok_or_else(Failure::frame)?;
+    Ok(true)
+}
+
 pub(super) fn projection(value: Option<&Value>) -> Outcome<Projection> {
     let document = value
         .and_then(Value::as_object)
@@ -822,11 +841,14 @@ pub(super) fn projection(value: Option<&Value>) -> Outcome<Projection> {
     count(document, "anchor_cursor")?;
     nullable_utc(document, "updated_at")?.ok_or_else(Failure::frame)?;
     let cancellable_now = flag(document, "cancellable_now")?;
+    let approval_waits = outside_approval(document.get("outside_approval"))?;
     let contract = &projection.contract;
     let condition = projection.terminal_condition.as_deref();
     let consistent = projection.terminal == condition.is_some()
         && (!projection.terminal
-            || (matches!(projection.pending, Pending::None) && !cancellable_now))
+            || (matches!(projection.pending, Pending::None)
+                && !cancellable_now
+                && !approval_waits))
         && contract.definition_id == projection.definition_id
         && document.get("close_policy") == contract.normalized.get("close_policy")
         && document.get("cancellation") == contract.normalized.get("cancellation")

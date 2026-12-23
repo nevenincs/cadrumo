@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -20,6 +21,7 @@ from cadrumo.application.operations.capabilities import (
     OperationOwnedResource,
 )
 from cadrumo.application.operations.errors import OperationDeclarationError
+from cadrumo.application.operations.frontend_projection import OperationOutsideApprovalV1
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
@@ -316,7 +318,7 @@ def test_supervisor_context_refuses_undeclared_resource_ownership_without_journa
 
 
 def test_supervisor_journals_executor_operator_progress_as_public_notice_events(tmp_path: Path) -> None:
-    """Progress emitted inside the worker reaches the public event page as notice code and display code only."""
+    """Progress emitted inside the worker reaches the public event page as notice code, display code and deadline only."""
     executor = OperatorProgressExecutor()
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         storage_root = tmp_path / "durable-state"
@@ -337,14 +339,14 @@ def test_supervisor_journals_executor_operator_progress_as_public_notice_events(
         )
         assert isinstance(observed, OperationObservationSuccessV1)
         public_notices = [
-            (event.notice_code, event.display_code)
+            (event.notice_code, event.display_code, event.expires_at)
             for event in observed.event_page.events
             if isinstance(event, OperationPublicNoticeEventV1)
         ]
         assert public_notices == [
-            ("operation.started", None),
-            ("auth.clave-movil.approval-pending", "YLL"),
-            ("auth.clave-movil.qr-scan-pending", None),
+            ("operation.started", None, None),
+            ("auth.clave-movil.approval-pending", "YLL", _NOW + timedelta(seconds=120)),
+            ("auth.clave-movil.qr-scan-pending", None, None),
         ]
         journal_files = list(storage_root.rglob(f"{operation_id}*"))
         assert journal_files
@@ -444,6 +446,158 @@ def test_an_operation_without_the_sign_in_phase_keeps_its_phase_through_a_sign_i
             event.phase_code for event in observed.event_page.events if isinstance(event, OperationPublicPhaseEventV1)
         ]
         assert AEAT_SIGN_IN_PHASE_CODE not in phases
+
+
+class WaitingAeatSignInExecutor:
+    """An executor whose sign-in waits for the person until the test gives the approval."""
+
+    def __init__(self) -> None:
+        self.asked = asyncio.Event()
+        self.approved = asyncio.Event()
+        self.signed_in = asyncio.Event()
+        self.finish = asyncio.Event()
+
+    async def execute(
+        self,
+        request: OperationRequest[BaseModel],
+        context: OperationExecutorContext,
+    ) -> None:
+        del request
+        await context.events.phase("operation.phase.declared")
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.sign-in-started", message=_PROGRESS_MESSAGE, aeat_sign_in="started"
+            )
+        )
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.approval-pending",
+                display_code="YLL",
+                message=_PROGRESS_MESSAGE,
+                timeout_seconds=300,
+            )
+        )
+        self.asked.set()
+        await self.approved.wait()
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.sign-in-finished", message=_PROGRESS_MESSAGE, aeat_sign_in="finished"
+            )
+        )
+        self.signed_in.set()
+        await self.finish.wait()
+
+
+async def _outside_approvals(
+    journal: OperationJournalRepository, registry: OperationRegistry, operation_id: str
+) -> tuple[OperationLifecycle, list[OperationOutsideApprovalV1 | None]]:
+    """The lifecycle, and the approval an observation reports from every cursor a caller could resume at."""
+    service = OperationObservationService(reader=journal, registry=registry)
+    anchor = (await journal.read_observation(operation_id, 0, limit=1)).anchor_cursor
+    lifecycles: set[OperationLifecycle] = set()
+    approvals: list[OperationOutsideApprovalV1 | None] = []
+    for cursor in range(anchor + 1):
+        observed = await service.observe(
+            OperationObservationRequestV1(operation_id=operation_id, after_cursor=cursor, page_limit=1)
+        )
+        assert isinstance(observed, OperationObservationSuccessV1)
+        lifecycles.add(observed.projection.lifecycle)
+        approvals.append(observed.projection.outside_approval)
+    (lifecycle,) = lifecycles
+    return lifecycle, approvals
+
+
+@pytest.mark.parametrize("declares_sign_in", (True, False), ids=("sign-in-phase", "no-sign-in-phase"))
+def test_an_approval_the_person_must_give_is_observed_until_the_sign_in_finishes(
+    tmp_path: Path, declares_sign_in: bool
+) -> None:
+    """The code and deadline stand in the projection for the whole wait, whatever cursor is asked for."""
+    phases = ("operation.phase.declared", *((AEAT_SIGN_IN_PHASE_CODE,) if declares_sign_in else ()))
+    waiting = OperationOutsideApprovalV1(
+        notice_code="auth.clave-movil.approval-pending",
+        display_code="YLL",
+        expires_at=_NOW + timedelta(seconds=300),
+    )
+
+    async def run(profile: TestRuntimeProfile) -> None:
+        executor = WaitingAeatSignInExecutor()
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        registry = _registry(executor_type=type(executor), build=lambda: executor, phase_codes=phases)
+        supervisor = _supervisor(registry=registry, journal=journal, leases=leases, operands=operands)
+        operation_id = await supervisor.submit(_request(), operation_id="6" * 64)
+        await supervisor.start(operation_id)
+
+        await executor.asked.wait()
+        lifecycle, approvals = await _outside_approvals(journal, registry, operation_id)
+        assert lifecycle is OperationLifecycle.RUNNING
+        assert approvals == [waiting] * len(approvals)
+
+        executor.approved.set()
+        await executor.signed_in.wait()
+        lifecycle, approvals = await _outside_approvals(journal, registry, operation_id)
+        assert lifecycle is OperationLifecycle.RUNNING
+        assert approvals == [None] * len(approvals)
+
+        executor.finish.set()
+        await supervisor.settled(operation_id)
+
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        asyncio.run(run(profile))
+
+
+class UnfinishedApprovalExecutor:
+    """An executor that stops while its approval still stands, with no later notice."""
+
+    async def execute(
+        self,
+        request: OperationRequest[BaseModel],
+        context: OperationExecutorContext,
+    ) -> None:
+        del request, context
+        await emit_operator_progress(
+            OperatorProgress(
+                notice_code="auth.clave-movil.approval-pending", message=_PROGRESS_MESSAGE, timeout_seconds=300
+            )
+        )
+
+
+def test_a_settled_operation_waits_for_no_approval_and_a_record_without_deadlines_still_loads(tmp_path: Path) -> None:
+    executor = UnfinishedApprovalExecutor()
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        storage_root = tmp_path / "durable-state"
+        journal, leases, operands = operation_repositories(
+            storage_root=storage_root, profile_objects=profile.repository
+        )
+        registry = _registry(executor_type=type(executor), build=lambda: executor)
+        supervisor = _supervisor(registry=registry, journal=journal, leases=leases, operands=operands)
+        operation_id = asyncio.run(supervisor.submit(_request(), operation_id="7" * 64))
+        asyncio.run(run_to_settlement(supervisor, operation_id))
+
+        lifecycle, approvals = asyncio.run(_outside_approvals(journal, registry, operation_id))
+        assert lifecycle is OperationLifecycle.TERMINAL
+        assert approvals == [None] * len(approvals)
+
+        # A record written before notices carried a deadline has no such member at all.
+        (record,) = [
+            path for path in storage_root.rglob(f"{operation_id}*.json") if b"approval-pending" in path.read_bytes()
+        ]
+        document = json.loads(record.read_bytes())
+        removed = [
+            event.pop("expires_at")
+            for event in document["history"]
+            if event["kind"] == "notice" and "expires_at" in event
+        ]
+        assert any(removed)
+        record.write_text(json.dumps(document), encoding="utf-8")
+        reopened, _leases, _operands = operation_repositories(
+            storage_root=storage_root, profile_objects=profile.repository
+        )
+        history = asyncio.run(reopened.read_observation(operation_id, 0, limit=1)).progress_fold.events
+        notices = [event for event in history if isinstance(event, OperationNoticeEvent)]
+        assert "auth.clave-movil.approval-pending" in [event.notice_code for event in notices]
+        assert [event.expires_at for event in notices] == [None] * len(notices)
 
 
 @pytest.mark.parametrize("display_code", ("yll", "AB", "ABCDEFGHI", "Y L L", "code YLL"))

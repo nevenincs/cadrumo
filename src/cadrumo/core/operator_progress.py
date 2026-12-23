@@ -30,10 +30,11 @@ type OperatorProgressSink = Callable[[OperatorProgress], Awaitable[None]]
 class OperatorProgress(BaseModel):
     """Actionable progress text plus a stable notice code and optional live countdown.
 
-    ``notice_code`` and the optional ``display_code`` are the only parts that
-    cross a frontend contract, where a frontend renders its own localized text
-    for them; ``message`` is free text for the runtime log and in-process
-    operator output.
+    ``notice_code``, the optional ``display_code`` and the end of the wait
+    ``timeout_seconds`` bounds are the only parts that cross a frontend
+    contract, where a frontend renders its own localized text for them;
+    ``message`` is free text for the runtime log and in-process operator
+    output. Set ``timeout_seconds`` only while the person is being waited for.
     """
 
     model_config = STRICT_FROZEN_CONFIG

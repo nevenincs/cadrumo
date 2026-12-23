@@ -27,7 +27,7 @@ from typing import override
 from pydantic import BaseModel, ValidationError
 
 from ....application.operations.event_replay import OperationEventCursor
-from ....application.operations.models import OperationId, OperationRevision
+from ....application.operations.models import OperationDefinitionId, OperationId, OperationRevision
 from ....application.operations.persistence.idempotency import OperationIdempotencyClaim
 from ....application.operations.persistence.journal import (
     OperationEventStream,
@@ -38,7 +38,6 @@ from ....application.operations.persistence.journal import (
     OperationObservationReader,
     OperationObservationUnknownOperationError,
     OperationPersistedSnapshot,
-    OperationRecoveryInventoryDelta,
     OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
     OperationSecureReferenceStore,
@@ -138,10 +137,12 @@ class EphemeralOperationStore(
         return OperationRecoveryInventoryPage(entries=(), next_cursor=after, has_more=False)
 
     @override
-    async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
-        # Nothing ephemeral is ever recovered, so no record is present to classify.
-        del known
-        return OperationRecoveryInventoryDelta(present=frozenset(), entries=())
+    async def definition_inventory(
+        self, *, definition_ids: frozenset[OperationDefinitionId]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        # An inventory is of the durable history, which holds nothing ephemeral.
+        del definition_ids
+        return ()
 
     @override
     async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:

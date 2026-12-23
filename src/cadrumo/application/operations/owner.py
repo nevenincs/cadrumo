@@ -107,8 +107,13 @@ class OperationEventEmitter(Protocol):
         notice_code: OperationEventCode,
         *,
         display_code: OperatorDisplayCode | None = None,
+        expires_at: datetime | None = None,
     ) -> None:
-        """Publish a stable notice identity, with an optional operator comparison code, for frontend projection."""
+        """Publish a stable notice identity for frontend projection.
+
+        ``display_code`` is an optional operator comparison code. ``expires_at``
+        marks a notice that asks the person to act outside Cadrumo until then.
+        """
         ...
 
     async def diagnostic(self, diagnostic_ref: OperationDiagnosticReference) -> None:

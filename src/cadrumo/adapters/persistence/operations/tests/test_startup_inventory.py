@@ -267,59 +267,14 @@ def test_the_census_readback_still_refuses_a_history_holding_an_unreadable_recor
 
     async def exercise() -> None:
         await _create(tmp_path, "a" * 64, terminal=True)
-        corrupt = _journal_path(tmp_path, "a" * 64)
-        document = json.loads(corrupt.read_text(encoding="utf-8"))
-        document["history"] = []
-        corrupt.write_text(json.dumps(document), encoding="utf-8")
+        unreadable = _journal_path(tmp_path, "a" * 64)
+        unreadable.write_text(unreadable.read_text(encoding="utf-8")[:-40], encoding="utf-8")
         with pytest.raises(InternalInvariantError, match="cannot be verified"):
             await read_latest_censal_observation(
                 UUID(int=1),
                 journal=OperationJournalRepository(storage_root=tmp_path),
                 operands=operation_secure_reference_repository(),
             )
-
-    asyncio.run(exercise())
-
-
-def test_an_inventory_delta_names_every_record_and_classifies_only_the_unknown_ones(tmp_path: Path) -> None:
-    """Known records are named without being read; unknown ones are classified as a page would."""
-    ids = tuple(character * 64 for character in "abcd")
-
-    async def exercise() -> None:
-        for operation_id in ids:
-            await _create(tmp_path, operation_id, terminal=operation_id == ids[1])
-        corrupt = _journal_path(tmp_path, ids[3])
-        document = json.loads(corrupt.read_text(encoding="utf-8"))
-        document["history"] = []
-        corrupt.write_text(json.dumps(document), encoding="utf-8")
-        journal = _CountedLoads(storage_root=tmp_path)
-        everything = await journal.inventory_page(after=None, limit=4)
-
-        delta = await journal.inventory_delta(known=frozenset({ids[0], ids[2]}))
-
-        assert delta.present == frozenset(ids)
-        assert delta.entries == tuple(entry for entry in everything.entries if entry.operation_id in {ids[1], ids[3]})
-        assert [entry.disposition for entry in delta.entries] == [
-            OperationRecoveryInventoryDisposition.TERMINAL,
-            OperationRecoveryInventoryDisposition.REFUSED,
-        ]
-        assert (await journal.inventory_delta(known=frozenset(ids))).entries == ()
-        assert journal.loads == 0
-
-    asyncio.run(exercise())
-
-
-def test_an_inventory_delta_of_an_absent_journal_is_empty_and_a_malformed_name_is_refused(tmp_path: Path) -> None:
-    absent = OperationJournalRepository(storage_root=tmp_path / "absent")
-    empty = asyncio.run(absent.inventory_delta(known=frozenset()))
-    assert empty.present == frozenset() and empty.entries == ()
-    assert not (tmp_path / "absent").exists()
-
-    async def exercise() -> None:
-        await _create(tmp_path, "a" * 64)
-        (tmp_path / "operation-journals" / "malformed.json").write_text("{}", encoding="utf-8")
-        with pytest.raises(RepositoryError, match="invalid operation journal inventory filename"):
-            await OperationJournalRepository(storage_root=tmp_path).inventory_delta(known=frozenset({"a" * 64}))
 
     asyncio.run(exercise())
 
@@ -362,12 +317,10 @@ def test_a_full_inventory_classifies_every_record_as_the_pages_do_across_capture
     ids = (terminal_id, running_id, *clones)
     original_bytes = {operation_id: _journal_path(tmp_path, operation_id).read_bytes() for operation_id in ids}
 
-    full = asyncio.run(journal.inventory_delta(known=frozenset()))
+    full = _paged_entries(journal)
 
-    assert full.present == frozenset(ids)
-    assert full.entries == _paged_entries(journal)
-    assert tuple(entry.operation_id for entry in full.entries) == tuple(sorted(ids))
-    dispositions = {entry.operation_id: entry.disposition for entry in full.entries}
+    assert tuple(entry.operation_id for entry in full) == tuple(sorted(ids))
+    dispositions = {entry.operation_id: entry.disposition for entry in full}
     assert dispositions[running_id] is OperationRecoveryInventoryDisposition.NONTERMINAL
     assert {
         operation_id
@@ -401,15 +354,13 @@ def test_a_record_whose_read_is_refused_inside_a_concurrent_batch_is_refused_alo
 
     monkeypatch.setattr(repository, "_read_payload", refusing_read)
 
-    full = asyncio.run(journal.inventory_delta(known=frozenset()))
+    full = _paged_entries(journal)
 
-    assert [entry.operation_id for entry in full.entries] == [terminal_id, *clones]
+    assert [entry.operation_id for entry in full] == [terminal_id, *clones]
     assert {
-        entry.operation_id
-        for entry in full.entries
-        if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED
+        entry.operation_id for entry in full if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED
     } == {unreadable}
-    assert all(entry.definition_id == "test.operation" for entry in full.entries if entry.operation_id != unreadable)
+    assert all(entry.definition_id == "test.operation" for entry in full if entry.operation_id != unreadable)
 
 
 _RETIRED_CODE_RECORD = Path(__file__).parent / "fixtures" / "retired_failure_code_journal.json"
@@ -493,9 +444,9 @@ def test_the_unsettled_inventory_reads_no_settled_record_once_its_index_is_built
 
     assert again == first
     assert read == [running_id]
-    full = asyncio.run(journal.inventory_delta(known=frozenset()))
+    full = _paged_entries(journal)
     assert again == tuple(
-        entry for entry in full.entries if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
+        entry for entry in full if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
     ), "the indexed inventory names exactly what a read of every record finds unsettled"
 
 

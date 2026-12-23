@@ -14,6 +14,7 @@ from ...core.operations import (
 )
 from .frontend_projection import (
     OperationNoPendingInteractionV1,
+    OperationOutsideApprovalV1,
     OperationPublicPendingInteractionV1,
     OperationPublicProgressV1,
     OperationPublicProjectionV1,
@@ -131,6 +132,7 @@ class OperationObservationService:
             contract=contract,
             contract_set=contract_set,
             progress=progress,
+            outside_approval=_fold_outside_approval(materialization),
         )
         return OperationObservationSuccessV1(
             projection=projection,
@@ -175,6 +177,7 @@ def _project_operation_projection(
     contract: OperationPublicDefinitionContractV1,
     contract_set: OperationPublicContractSetV1,
     progress: OperationPublicProgressV1 | None,
+    outside_approval: OperationOutsideApprovalV1 | None,
 ) -> OperationPublicProjectionV1:
     """Project the anchored snapshot into its renderer-neutral public state."""
     receipt = snapshot.terminal_receipt
@@ -212,6 +215,7 @@ def _project_operation_projection(
         execution_deadline_at=snapshot.execution_deadline,
         cleanup_deadline_at=snapshot.cleanup_deadline,
         pending_interaction=_project_pending_interaction(snapshot.pending_interaction, contract),
+        outside_approval=outside_approval,
         result_ref=None if receipt is None else receipt.result_ref,
         refusal_ref=None if receipt is None else receipt.refusal_ref,
         failure_error_code=None if receipt is None else receipt.failure_error_code,
@@ -281,6 +285,26 @@ def _fold_progress(
         )
     )
     return progress, phase_code
+
+
+def _fold_outside_approval(materialization: OperationObservationMaterialization) -> OperationOutsideApprovalV1 | None:
+    """Return the approval the person is being waited for; any later notice or phase change ends that wait."""
+    if materialization.snapshot.lifecycle is OperationLifecycle.TERMINAL:
+        return None
+    fold = materialization.progress_fold
+    notice = None if fold.checkpoint is None else fold.checkpoint.approval_notice
+    for event in fold.events:
+        if isinstance(event, OperationNoticeEvent):
+            notice = event
+        elif isinstance(event, OperationPhaseEvent):
+            notice = None
+    if notice is None or notice.expires_at is None:
+        return None
+    return OperationOutsideApprovalV1(
+        notice_code=notice.notice_code,
+        display_code=notice.display_code,
+        expires_at=notice.expires_at,
+    )
 
 
 def _project_pending_interaction(
@@ -374,6 +398,7 @@ def _project_event(event: OperationEvent) -> OperationPublicEventV1:
             code=event.code,
             notice_code=event.notice_code,
             display_code=event.display_code,
+            expires_at=event.expires_at,
         )
     if isinstance(event, OperationReconciliationEvent):
         return OperationPublicReconciliationEventV1(

@@ -90,12 +90,21 @@ class OperationNoticeEvent(_OperationEventBase):
 
     ``display_code`` is the one non-identity value a notice may carry: a short
     code the operator compares against another screen, typed so it cannot hold
-    free text.
+    free text. ``expires_at`` is set only by a notice that asks the person to
+    act outside Cadrumo, and is when that wait ends.
     """
 
     kind: Literal[OperationEventKind.NOTICE] = OperationEventKind.NOTICE
     notice_code: OperationEventCode
     display_code: OperatorDisplayCode | None = None
+    expires_at: datetime | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_expiry(self) -> OperationNoticeEvent:
+        if self.expires_at is not None:
+            validate_utc_aware(self.expires_at)
+        return self
 
 
 class OperationReconciliationEvent(_OperationEventBase):

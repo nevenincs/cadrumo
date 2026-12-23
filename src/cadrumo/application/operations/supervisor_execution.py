@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import override
 
 from pydantic import BaseModel
@@ -95,8 +95,9 @@ async def _forwarding_operator_progress(
 
     The executor's adapters run inside the profile worker, where no frontend
     sink exists; forwarding through the journal is what lets an observing
-    frontend prompt the operator. Only the stable notice code and the typed
-    comparison code cross, so the progress text stays with the emitter's log.
+    frontend prompt the operator. Only the stable notice code, the typed
+    comparison code and the instant a wait for the person ends cross, so the
+    progress text stays with the emitter's log.
     An operation that declares the AEAT sign-in phase stands in it from the
     start of a sign-in until its end, then returns to the phase it was in.
     """
@@ -107,7 +108,13 @@ async def _forwarding_operator_progress(
         if signs_in and progress.aeat_sign_in == "started" and not resumed_phase:
             resumed_phase.append(context.snapshot.phase_code)
             await context.events.phase(AEAT_SIGN_IN_PHASE_CODE)
-        await context.events.notice(progress.notice_code, display_code=progress.display_code)
+        await context.events.notice(
+            progress.notice_code,
+            display_code=progress.display_code,
+            expires_at=None
+            if progress.timeout_seconds is None
+            else context.clock() + timedelta(seconds=progress.timeout_seconds),
+        )
         if (
             signs_in
             and progress.aeat_sign_in == "finished"

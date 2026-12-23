@@ -6,7 +6,7 @@ use super::profile_language::{
 };
 use super::protocol::{
     PROJECTION_DOCUMENT_MAX_BYTES, PROJECTION_PAGE_BYTES, SUBJECT_REF_MAX_CHARS, content_hash,
-    contract, members, text, uuid_key,
+    contract, members, projection, text, uuid_key,
 };
 use super::relay::{MAX_WATCHED, OperationRelay};
 use super::sensitive::{sent_then_wiped, wipe};
@@ -263,6 +263,7 @@ fn observation(
             "execution_deadline_at": null,
             "cleanup_deadline_at": null,
             "pending_interaction": pending,
+            "outside_approval": null,
             "result_ref": references.0,
             "refusal_ref": references.1,
             "failure_error_code": null,
@@ -538,6 +539,41 @@ fn a_contract_that_may_sign_in_to_aeat_reproduces_the_digest_python_gives_it() {
         let mut refused = signing.clone();
         refused["aeat_sign_in"] = malformed;
         assert!(contract(&refused).is_err());
+    }
+}
+
+#[test]
+fn an_approval_waited_for_outside_cadrumo_is_read_only_whole_and_never_once_settled() {
+    let view: Value = serde_json::from_str(VIEW_CONTRACT).unwrap();
+    let id = "a".repeat(64);
+    let approval = json!({
+        "notice_code": "auth.clave-movil.approval-pending",
+        "display_code": "YLL",
+        "expires_at": "2026-10-24T10:05:00Z",
+    });
+    let with = |mut observed: Value, approval: Value| {
+        observed["projection"]["outside_approval"] = approval;
+        projection(observed.get("projection"))
+    };
+    assert!(with(running(&id, &view), approval.clone()).is_ok());
+    let mut uncoded = approval.clone();
+    uncoded["display_code"] = Value::Null;
+    assert!(with(running(&id, &view), uncoded).is_ok());
+    assert!(with(succeeded(&id, &view), Value::Null).is_ok());
+    assert!(with(succeeded(&id, &view), approval.clone()).is_err());
+    // A runtime that has no such member still observes.
+    let mut omitted = running(&id, &view);
+    omitted["projection"]
+        .as_object_mut()
+        .unwrap()
+        .remove("outside_approval");
+    assert!(projection(omitted.get("projection")).is_ok());
+    let mut endless = approval.clone();
+    endless["expires_at"] = Value::Null;
+    let mut extended = approval;
+    extended["message"] = json!("free text");
+    for malformed in [endless, extended, json!("YLL")] {
+        assert!(with(running(&id, &view), malformed).is_err());
     }
 }
 

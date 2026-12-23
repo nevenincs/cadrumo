@@ -47,7 +47,6 @@ from ...application.user_profile.censal_preview_operation import (
     CENSAL_PREVIEW_OPERATION_DEFINITION_ID,
     CensalPreviewOperationResult,
 )
-from ...application.user_profile.censal_readback import CensalHistoryRead
 from ...application.workbench_generation_reader import SecureProfileWorkbenchGenerationReadDoorV1
 from ...core.config import load_settings
 from ...core.errors.hierarchy import InternalInvariantError
@@ -60,7 +59,7 @@ from ...core.operations import (
 from ...core.paths import effective_storage_root
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...tests.aeat_literal_fixtures import NOTIFICATION_DETALLE_SEDE_URL_FIXTURE
-from ..censal_readback_composition import StoredCensalHistoryReader, read_stored_censal_observation
+from ..censal_readback_composition import read_stored_censal_observation
 from ..workbench_generation_composition import StoredNotificationCustodyCounter
 from .test_censal_operation_operand import censal_operation_operand
 
@@ -201,84 +200,66 @@ def journal_decodes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return decoded
 
 
-def _full_read() -> CensalObservation | None:
-    return asyncio.run(read_stored_censal_observation(_PROFILE_ID))
+@dataclass
+class _CountedCensus:
+    """The composed census reader, counting its reads."""
+
+    reads: int = 0
+
+    def __call__(self) -> CensalObservation | None:
+        self.reads += 1
+        return asyncio.run(read_stored_censal_observation(_PROFILE_ID))
 
 
-def test_a_recheck_reads_only_census_records_and_records_created_since_the_read(
-    tmp_path: Path, decodes: list[str]
-) -> None:
-    """Records known to belong to another definition are named, never read again."""
-    first = _observation(0)
+def test_a_second_census_read_decodes_only_census_records(tmp_path: Path, decodes: list[str]) -> None:
+    """The first read of a history names its census captures; no later read touches another record."""
+    first, second = _observation(0), _observation(5)
     with _profile(tmp_path) as operands:
         _other_operations("a", "b", "c", operands=operands)
         _capture_census("d" * 64, operands, first)
-        reader = StoredCensalHistoryReader(_PROFILE_ID)
-        prior = reader.read()
-        assert prior.observation == first
+        census = _CountedCensus()
+        assert census() == first
         _other_operations("e", "f", operands=operands)
+        _capture_census("0" * 64, operands, second)
         decodes.clear()
 
-        assert reader.recheck(prior) == first
-        assert sorted(set(decodes)) == ["d" * 64, "e" * 64, "f" * 64]
-        assert _full_read() == first
+        assert census() == second
+        assert set(decodes) == {"d" * 64, "0" * 64}
 
 
-def test_a_census_capture_landing_after_the_read_changes_the_recheck(tmp_path: Path) -> None:
-    first, second = _observation(0), _observation(5)
-    with _profile(tmp_path) as operands:
-        _other_operations("a", operands=operands)
-        _capture_census("b" * 64, operands, first)
-        reader = StoredCensalHistoryReader(_PROFILE_ID)
-        prior = reader.read()
-        _capture_census("0" * 64, operands, second)
-
-        assert reader.recheck(prior) == second == _full_read()
-
-
-def test_a_census_capture_in_flight_at_the_read_changes_the_recheck_when_it_settles(tmp_path: Path) -> None:
+def test_a_census_capture_in_flight_at_one_read_answers_the_next_once_settled(tmp_path: Path) -> None:
     observation = _observation(0)
     with _profile(tmp_path) as operands:
-        _other_operations("a", operands=operands)
         in_flight = _census("b" * 64)
-        reader = StoredCensalHistoryReader(_PROFILE_ID)
-        prior = reader.read()
-        assert prior.observation is None
-        assert prior.census_operations == frozenset({"b" * 64})
+        census = _CountedCensus()
+        assert census() is None
         asyncio.run(_settle(in_flight, operands=operands, observation=observation))
 
-        assert reader.recheck(prior) == observation == _full_read()
+        assert census() == observation
 
 
-def test_a_recheck_refuses_an_unreadable_record_created_since_the_read(tmp_path: Path) -> None:
-    """A record the read never classified might be a census capture, exactly as in a full read."""
+def test_a_census_record_removed_between_reads_no_longer_answers(tmp_path: Path) -> None:
+    older, newer = _observation(0), _observation(5)
     with _profile(tmp_path) as operands:
-        _other_operations("a", operands=operands)
-        reader = StoredCensalHistoryReader(_PROFILE_ID)
-        prior = reader.read()
-        _other_operations("b", operands=operands)
-        unreadable = OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for("b" * 64)
-        unreadable.write_text("{}", encoding="utf-8")
+        _capture_census("b" * 64, operands, older)
+        _capture_census("c" * 64, operands, newer)
+        census = _CountedCensus()
+        assert census() == newer
+        OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for("c" * 64).unlink()
+
+        assert census() == older
+
+
+def test_a_damaged_census_record_refuses_an_indexed_read(tmp_path: Path) -> None:
+    with _profile(tmp_path) as operands:
+        _capture_census("b" * 64, operands, _observation(0))
+        census = _CountedCensus()
+        census()
+        path = OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for("b" * 64)
+        path.write_text("{}", encoding="utf-8")
 
         with pytest.raises(InternalInvariantError, match="cannot be verified"):
-            reader.recheck(prior)
-
-
-@dataclass
-class _CountedCensus:
-    """The composed census reader, counting reads and rechecks and running a hook between them."""
-
-    reader: StoredCensalHistoryReader
-    reads: int = 0
-    rechecks: int = 0
-
-    def read(self) -> CensalHistoryRead:
-        self.reads += 1
-        return self.reader.read()
-
-    def recheck(self, prior: CensalHistoryRead) -> CensalObservation | None:
-        self.rechecks += 1
-        return self.reader.recheck(prior)
+            census()
 
 
 def _generation_door(
@@ -304,17 +285,17 @@ def _generation_door(
     )
 
 
-def test_a_generation_reads_the_census_once_and_rechecks_it_once(
+def test_a_generation_reads_the_census_and_rechecks_it_once(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with _profile(tmp_path) as operands:
         _other_operations("a", "b", operands=operands)
         _capture_census("c" * 64, operands, _observation(0))
-        census = _CountedCensus(StoredCensalHistoryReader(_PROFILE_ID))
+        census = _CountedCensus()
 
         _generation_door(authority_operation, census, mid_generation=lambda: None).read_workbench_generation_inputs()
 
-        assert (census.reads, census.rechecks) == (1, 1)
+        assert census.reads == 2
 
 
 def test_a_census_capture_landing_mid_generation_refuses_the_generation(
@@ -323,7 +304,7 @@ def test_a_census_capture_landing_mid_generation_refuses_the_generation(
     with _profile(tmp_path) as operands:
         _other_operations("a", "b", operands=operands)
         _capture_census("c" * 64, operands, _observation(0))
-        census = _CountedCensus(StoredCensalHistoryReader(_PROFILE_ID))
+        census = _CountedCensus()
         door = _generation_door(
             authority_operation,
             census,
@@ -332,7 +313,7 @@ def test_a_census_capture_landing_mid_generation_refuses_the_generation(
 
         with pytest.raises(InternalInvariantError, match="changed during capture"):
             door.read_workbench_generation_inputs()
-        assert (census.reads, census.rechecks) == (1, 1)
+        assert census.reads == 2
 
 
 def _notification_document(certificado_id: str) -> NotificationDocumentRecord:

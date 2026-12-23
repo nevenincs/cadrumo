@@ -17,9 +17,11 @@ from .operation_guidance import operation_guidance
 from .progress_relay import ProgressSink, RelayedProgress, relayed_progress
 from .protocol_contract import (
     MCP_TOOL_HINTS,
+    TELL_PERSON_MEMBER,
     UNKNOWN_OUTCOME_MEMBER,
     has_refusal,
     mcp_tool_catalogue,
+    outside_approval_words,
     tool_title,
     unknown_outcome_notice,
 )
@@ -81,6 +83,9 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         if unknown is not None:
             which, values = unknown
             result = {**result, UNKNOWN_OUTCOME_MEMBER: notice(which, await adapter.language(), **values)}
+        told = outside_approval_words(result, await adapter.language())
+        if told is not None:
+            result = {**result, TELL_PERSON_MEMBER: told}
         result = operation_guidance(params.name, result, compact=(params.arguments or {}).get("compact") is True)
         # The text block repeats the document for a client that reads no structured content.
         return CallToolResult(

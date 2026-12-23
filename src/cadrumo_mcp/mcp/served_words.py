@@ -34,6 +34,7 @@ class McpNotice(StrEnum):
     UNRESOLVED_UNIDENTIFIED = "unresolved_unidentified"
     UNSETTLED_STEPS = "unsettled_steps"
     SETTLING = "settling"
+    OUTSIDE_APPROVAL_WAITING = "outside_approval_waiting"
     EFFECT_UNKNOWN = "effect_unknown"
     KEY_PROFILE_NOTE = "key_profile_note"
     FAULTS_COVER = "faults_cover"

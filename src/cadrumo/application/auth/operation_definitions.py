@@ -30,6 +30,7 @@ from ...core.operations import (
     profile_id_of_operation_subject,
     profile_operation_subject,
 )
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from ...core.time.clock import now
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -493,6 +494,7 @@ def _definition(
     secret_kind: str | None = None,
     request_storage: OperationRequestStoragePolicy = OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
     public_error_detail: bool = False,
+    signs_in_to_aeat: bool = False,
 ) -> OperationDefinition:
     return OperationDefinition(
         person_act=person_act,
@@ -505,7 +507,8 @@ def _definition(
             executor_type=executor_type,
             build=build,
         ),
-        phase_codes=phases,
+        phase_codes=(*phases, AEAT_SIGN_IN_PHASE_CODE) if signs_in_to_aeat else phases,
+        aeat_sign_in=frozenset(AuthProviderKind) if signs_in_to_aeat else frozenset(),
         interaction_kinds=frozenset[OperationInteractionKind](),
         capabilities=OperationCapabilities(
             durability=OperationDurability.RECORDED,
@@ -587,6 +590,7 @@ def build_auth_operation_definitions(
             phases=("auth.acquire.preflight", "auth.acquire.execute", "auth.acquire.settlement"),
             request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
             public_error_detail=True,
+            signs_in_to_aeat=True,
         ),
         _definition(
             definition_id=AUTH_LOGOUT_OPERATION_DEFINITION_ID,

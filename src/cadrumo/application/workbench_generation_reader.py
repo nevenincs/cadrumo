@@ -124,7 +124,6 @@ from .overview.payer_fact_answers import (
     refresh_payer_fact_answers,
 )
 from .user_profile.censal_observation import CensalObservation
-from .user_profile.censal_readback import CensalHistoryRead, CensalHistoryReader
 from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
 from .user_profile.profile_read_recorder import active_profile_read_recorder
 from .user_profile.projections import declared_redeme_enrolment, record_to_path_values
@@ -449,15 +448,11 @@ class _AeatSyncSourceReads(NamedTuple):
     """What a generation read for AEAT Sync alone, rechecked unchanged with the declaration sources."""
 
     custody: NotificationCustodyCount | None
-    census: CensalHistoryRead | None
+    census_observation: CensalObservation | None
 
     @property
     def custody_count(self) -> int | None:
         return None if self.custody is None else self.custody.count
-
-    @property
-    def census_observation(self) -> CensalObservation | None:
-        return None if self.census is None else self.census.observation
 
 
 class _DeclarationSources(NamedTuple):
@@ -517,7 +512,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
     zero the operator can act on.
     """
     result_casilla_reader: DeclarationResultCasillaReaderV1 | None = None
-    census_observation_reader: CensalHistoryReader | None = None
+    census_observation_reader: Callable[[], CensalObservation | None] | None = None
     """Names the casilla that settles one modelo revision, or nothing.
 
     Injected rather than resolved in the door, which holds repositories and no
@@ -559,7 +554,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         capture = self._capture_declaration_sources()
         aeat_sync_reads = _AeatSyncSourceReads(
             custody=_timed("custody_count", self._load_custody_count),
-            census=_timed("census_observation", self._load_census_observation),
+            census_observation=_timed("census_observation", self._load_census_observation),
         )
         ledger_ports = self.ledger_action_ports
         ledger_sources = None if capture.ledger_sources is None else capture.ledger_sources.invoices()
@@ -1228,7 +1223,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         return aeat_sync_reads is None or (
             _timed("recheck_custody_count", lambda: self._recount_custody(aeat_sync_reads.custody))
             == aeat_sync_reads.custody_count
-            and _timed("recheck_census_observation", lambda: self._recheck_census(aeat_sync_reads.census))
+            and _timed("recheck_census_observation", self._load_census_observation)
             == aeat_sync_reads.census_observation
         )
 
@@ -1285,15 +1280,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         """Read the bucket event log, or nothing when no host bound one."""
         return None if self.bucket_event_repository is None else self.bucket_event_repository.load()
 
-    def _load_census_observation(self) -> CensalHistoryRead | None:
+    def _load_census_observation(self) -> CensalObservation | None:
         """Read the stored census observation, or nothing when no host bound a reader."""
-        return None if self.census_observation_reader is None else self.census_observation_reader.read()
-
-    def _recheck_census(self, prior: CensalHistoryRead | None) -> CensalObservation | None:
-        """Answer the census again from ``prior``'s journal records and any created since."""
-        if self.census_observation_reader is None or prior is None:
-            return None
-        return self.census_observation_reader.recheck(prior)
+        return None if self.census_observation_reader is None else self.census_observation_reader()
 
     def _ledger_revision(self) -> tuple[str, str] | None:
         """State both ledger stores' revisions without decrypting them, when both can.

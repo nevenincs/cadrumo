@@ -12,6 +12,7 @@ from typing import Any, Final, NotRequired, TypedDict, cast
 from pydantic import BaseModel, ValidationError
 
 from cadrumo.application.corpus_search.errors import CorpusSearchError
+from cadrumo.application.operations.frontend_projection import OperationOutsideApprovalV1
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationResultProjectionRefusalV1,
@@ -19,6 +20,7 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
+from cadrumo.core.operator_notice_messages import operation_notice_message
 from cadrumo.domain.calculations.registry.authority_store import AuthorityStoreError
 from cadrumo.domain.calculations.registry.errors import (
     AuthorityDescriptorUnavailableError,
@@ -569,6 +571,9 @@ _EXECUTE_STEPS: Final = ("start", "completion")
 UNKNOWN_OUTCOME_MEMBER: Final = "unknown_outcome"
 """The member that tells the caller an effect is not known, not to repeat the call, and how to read it."""
 
+TELL_PERSON_MEMBER: Final = "tell_person"
+"""The member that says what to tell the person now, while the operation waits for them outside Cadrumo."""
+
 type UnknownOutcomeNotice = tuple[McpNotice, dict[str, object]]
 """The notice that says what to do about an effect that is not known, and the values it names."""
 
@@ -613,6 +618,25 @@ def unknown_outcome_notice(value: dict[str, Any]) -> UnknownOutcomeNotice | None
     if projection.get("effect") == OperationEffect.UNKNOWN.value:
         return McpNotice.EFFECT_UNKNOWN, {}
     return None
+
+
+def outside_approval_words(value: dict[str, Any], language: str) -> str | None:
+    """Word what to tell the person while an observed operation waits for their approval outside Cadrumo.
+
+    The deadline is told in this computer's local time, which is the person's
+    own; the projection keeps the exact instant. A notice no frontend prompts
+    for has no words.
+    """
+    projection = _observed_projection(value)
+    approval = None if projection is None else _result_object(projection.get("outside_approval"))
+    if approval is None:
+        return None
+    waiting = OperationOutsideApprovalV1.model_validate_json(canonical_json_bytes(approval))
+    prompt = operation_notice_message(waiting.notice_code, waiting.display_code, language=language)
+    if prompt is None:
+        return None
+    until = waiting.expires_at.astimezone().strftime("%H:%M:%S")
+    return notice(McpNotice.OUTSIDE_APPROVAL_WAITING, language, prompt=prompt, until=until)
 
 
 def has_refusal(value: dict[str, Any]) -> bool:

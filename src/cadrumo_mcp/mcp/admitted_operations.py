@@ -371,11 +371,14 @@ def _run_of(
 
     A call that does not start, a typed input, an operation that may ask for
     review and a submission too large for one frame keep their separate frames.
+    The runtime's wait ends only at settlement, so an operation that may ask the
+    person to approve an AEAT sign-in is waited for here, where that ends it too.
     """
     if not isinstance(submission, OperationSubmit) or not args.get("start", True) or contract.interaction_kinds:
         return None
     budget = deadline - time.monotonic() - _RUN_EXCHANGE_MARGIN_SECONDS
-    settle_wait_ms = int(max(0.0, min(float(args.get("wait_seconds", 0)), budget)) * 1000)
+    wait_seconds = 0.0 if contract.aeat_sign_in else float(args.get("wait_seconds", 0))
+    settle_wait_ms = int(max(0.0, min(wait_seconds, budget)) * 1000)
     return operation_run(submission, settle_wait_ms=min(settle_wait_ms, OPERATION_RUN_SETTLE_WAIT_MAX_MS))
 
 
@@ -504,8 +507,9 @@ def _complete_short_operation(
     """Wait on runtime cues and disclose a settled result without another model turn.
 
     The wait budget never shortens an in-flight wire exchange, which would close
-    the admitted connection. An interaction or elapsed wait returns the original
-    receipt and latest observation. Any read failure retains that receipt too:
+    the admitted connection. An interaction, an approval the person must give
+    outside Cadrumo or an elapsed wait returns the original receipt and latest
+    observation. Any read failure retains that receipt too:
     submission already happened and must never be mistaken for a failed write.
     """
     operation_id = response["receipt"]["operation_id"]
@@ -538,6 +542,8 @@ def _complete_short_operation(
                     )
                     return
                 if projection.get("pending_interaction", {}).get("disposition") != "none":
+                    return
+                if projection.get("outside_approval") is not None:
                     return
                 if not changes.armed:
                     changes.arm()

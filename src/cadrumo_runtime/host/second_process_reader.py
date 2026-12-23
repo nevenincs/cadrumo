@@ -118,7 +118,13 @@ class _Events:
     ) -> None:
         raise _DeclinedError
 
-    async def notice(self, notice_code: OperationEventCode, *, display_code: OperatorDisplayCode | None = None) -> None:
+    async def notice(
+        self,
+        notice_code: OperationEventCode,
+        *,
+        display_code: OperatorDisplayCode | None = None,
+        expires_at: datetime | None = None,
+    ) -> None:
         raise _DeclinedError
 
     async def diagnostic(self, diagnostic_ref: OperationDiagnosticReference) -> None:

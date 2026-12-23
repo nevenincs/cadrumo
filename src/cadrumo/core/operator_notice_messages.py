@@ -24,14 +24,20 @@ _OPERATION_NOTICE_DISPLAY_CODE_LOCALE_KEYS: dict[str, str] = {
 }
 
 
-def operation_notice_message(notice_code: str, display_code: OperatorDisplayCode | None) -> str | None:
-    """Return the localized prompt for one notice, or ``None`` when no prompt is defined for its code."""
+def operation_notice_message(
+    notice_code: str, display_code: OperatorDisplayCode | None, *, language: str | None = None
+) -> str | None:
+    """Return the localized prompt for one notice, or ``None`` when no prompt is defined for its code.
+
+    ``language`` names the language to render in; the configured output
+    language is used without it.
+    """
     if display_code is not None:
         code_message_key = _OPERATION_NOTICE_DISPLAY_CODE_LOCALE_KEYS.get(notice_code)
         if code_message_key is not None:
-            return tr(code_message_key, code=display_code)
+            return tr(code_message_key, locale=language, code=display_code)
     message_key = _OPERATION_NOTICE_LOCALE_KEYS.get(notice_code)
-    return None if message_key is None else tr(message_key)
+    return None if message_key is None else tr(message_key, locale=language)
 
 
 __all__ = ["operation_notice_message"]

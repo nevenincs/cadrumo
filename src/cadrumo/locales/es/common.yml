@@ -7647,6 +7647,9 @@ mcp:
       de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña,
       una clave ni ningún otro secreto
     modelo_not_in_support: el modelo %{modelo} no está en la matriz de capacidades
+    outside_approval_waiting: 'Díselo ahora mismo a la persona, antes de hacer nada
+      más: «%{prompt}» El plazo termina a las %{until}, hora local de este equipo.
+      Después, vuelve a observar la operación'
     person_act_remedy: 'Solo la persona que ha iniciado sesión puede hacerlo, en la
       aplicación de escritorio de Cadrumo: introducir o cambiar credenciales y secretos,
       gestionar quién puede acceder a este perfil, actuar en la Sede de la AEAT en
@@ -7817,8 +7820,10 @@ mcp:
         comprobar y, si no, inicia sesión con el proveedor configurado en el perfil,
         uno de los indicados. Un inicio de sesión clave_movil pide a la persona que
         lo apruebe en el teléfono, así que avísala antes de iniciarlo; mientras espera
-        el inicio de sesión, el phase_code de la operación es aeat.sign-in. Una operación
-        sin aeat_sign_in nunca inicia sesión en la AEAT'
+        el inicio de sesión, el phase_code de la operación es aeat.sign-in. Si una
+        respuesta trae tell_person, dile a la persona de inmediato lo que indica:
+        outside_approval, en su proyección, lleva el código que debe coincidir y el
+        plazo. Una operación sin aeat_sign_in nunca inicia sesión en la AEAT'
       title: Ejecutar una operación
     observe:
       argument:
@@ -13061,17 +13066,17 @@ operation:
       timed_out: Tiempo agotado
   notice:
     clave_movil_approval_pending: 'Cl@ve Móvil: abre ahora la aplicación Cl@ve y aprueba
-      la solicitud pendiente de la AEAT antes de que caduque, en unos dos minutos.'
+      la solicitud pendiente de la AEAT antes de que caduque.'
     clave_movil_approval_pending_with_code: 'Cl@ve Móvil: abre ahora la aplicación
-      Cl@ve y aprueba la solicitud pendiente de la AEAT antes de que caduque, en unos
-      dos minutos. Comprueba que el código %{code} coincide en la aplicación.'
+      Cl@ve y aprueba la solicitud pendiente de la AEAT antes de que caduque. Comprueba
+      que el código %{code} coincide en la aplicación.'
     clave_movil_qr_scan_pending: 'Cl@ve Móvil: abre ahora la aplicación Cl@ve, escanea
       el código QR que aparece en la ventana del navegador y aprueba la solicitud
-      de la AEAT antes de que caduque, en unos dos minutos.'
+      de la AEAT antes de que caduque.'
     clave_movil_qr_scan_pending_with_code: 'Cl@ve Móvil: abre ahora la aplicación
       Cl@ve, escanea el código QR que aparece en la ventana del navegador y aprueba
-      la solicitud de la AEAT antes de que caduque, en unos dos minutos. Comprueba
-      que el código %{code} coincide en la aplicación.'
+      la solicitud de la AEAT antes de que caduque. Comprueba que el código %{code}
+      coincide en la aplicación.'
   operator_input:
     model:
       Modelo156AfiliadoRowWireV1:

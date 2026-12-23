@@ -52,9 +52,7 @@ def _write_legacy(
     return OperationJournalRepository(storage_root=tmp_path), path
 
 
-@pytest.mark.parametrize(
-    "reader", ("load", "replay", "observation", "inventory", "full_inventory", "unsettled_inventory")
-)
+@pytest.mark.parametrize("reader", ("load", "replay", "observation", "inventory", "unsettled_inventory"))
 @pytest.mark.parametrize("policy", ("credential_free_journal", "secure_reference"))
 @pytest.mark.parametrize("definition", ("modelo.edit.apply", "modelo.edit.preflight"))
 def test_every_read_surface_purges_before_returning_any_operation_fact(
@@ -73,8 +71,6 @@ def test_every_read_surface_purges_before_returning_any_operation_fact(
             await repository.read_observation("a" * 64, 0, limit=10)
         elif reader == "inventory":
             await repository.inventory_page(after=None, limit=10)
-        elif reader == "full_inventory":
-            await repository.inventory_delta(known=frozenset())
         else:
             # A history no index vouches for is read whole, once, so no legacy record outlives that reading.
             await repository.unsettled_inventory()

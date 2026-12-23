@@ -7469,6 +7469,9 @@ mcp:
       from that desktop sign-in. You cannot change this, and you never ask for a password,
       a key or any other secret
     modelo_not_in_support: modelo %{modelo} is not in the support matrix
+    outside_approval_waiting: 'Tell the person right now, before doing anything else:
+      "%{prompt}" The time runs out at %{until}, local time on this computer. Then
+      observe the operation again'
     person_act_remedy: 'Only the signed-in person can do this, in the Cadrumo desktop
       app: entering or changing credentials and secrets, managing who can reach this
       profile, acting in the live AEAT Sede, picking files in the desktop, writing
@@ -7626,7 +7629,9 @@ mcp:
         signs in with the profile''s configured provider, one of those listed. A clave_movil
         sign-in asks the person to approve it on the phone, so tell them before you
         start it; while the sign-in waits the operation''s phase_code is aeat.sign-in.
-        An operation without aeat_sign_in never signs in to AEAT'
+        When a reply carries tell_person, tell them what it says at once: outside_approval
+        in its projection holds the code to match and the deadline. An operation without
+        aeat_sign_in never signs in to AEAT'
       title: Run an operation
     observe:
       argument:
@@ -12521,17 +12526,15 @@ operation:
       timed_out: Timed out
   notice:
     clave_movil_approval_pending: 'Cl@ve Móvil: open the Cl@ve app now and approve
-      the pending AEAT request before it expires in about two minutes.'
+      the pending AEAT request before it expires.'
     clave_movil_approval_pending_with_code: 'Cl@ve Móvil: open the Cl@ve app now and
-      approve the pending AEAT request before it expires in about two minutes. Check
-      that the code %{code} matches in the app.'
+      approve the pending AEAT request before it expires. Check that the code %{code}
+      matches in the app.'
     clave_movil_qr_scan_pending: 'Cl@ve Móvil: open the Cl@ve app now, scan the QR
-      code shown in the browser window and approve the AEAT request before it expires
-      in about two minutes.'
+      code shown in the browser window and approve the AEAT request before it expires.'
     clave_movil_qr_scan_pending_with_code: 'Cl@ve Móvil: open the Cl@ve app now, scan
       the QR code shown in the browser window and approve the AEAT request before
-      it expires in about two minutes. Check that the code %{code} matches in the
-      app.'
+      it expires. Check that the code %{code} matches in the app.'
   operator_input:
     model:
       Modelo156AfiliadoRowWireV1:

@@ -7638,6 +7638,9 @@ mcp:
       de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya,
       una clau ni cap altre secret
     modelo_not_in_support: el model %{modelo} no és a la matriu de capacitats
+    outside_approval_waiting: 'Digues-ho ara mateix a la persona, abans de fer res
+      més: «%{prompt}» El termini s''acaba a les %{until}, hora local d''aquest ordinador.
+      Després, torna a observar l''operació'
     person_act_remedy: 'Només la persona que ha iniciat la sessió ho pot fer, a l''aplicació
       d''escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar
       qui pot accedir a aquest perfil, actuar a la Sede de l''AEAT en directe, triar
@@ -7811,8 +7814,10 @@ mcp:
         comprovar i, si no, inicia sessió amb el proveïdor configurat al perfil, un
         dels indicats. Un inici de sessió clave_movil demana a la persona que l''aprovi
         al telèfon, així que avisa-la abans d''iniciar-lo; mentre l''inici de sessió
-        espera, el phase_code de l''operació és aeat.sign-in. Una operació sense aeat_sign_in
-        mai no inicia sessió a l''AEAT'
+        espera, el phase_code de l''operació és aeat.sign-in. Si una resposta porta
+        tell_person, digues a la persona de seguida el que indica: outside_approval,
+        a la seva projecció, porta el codi que ha de coincidir i el termini. Una operació
+        sense aeat_sign_in mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:
@@ -12957,17 +12962,16 @@ operation:
       timed_out: Temps esgotat
   notice:
     clave_movil_approval_pending: 'Cl@ve Móvil: obre ara l''app Cl@ve i aprova la
-      sol·licitud pendent de l''AEAT abans que caduqui, d''aquí a uns dos minuts.'
+      sol·licitud pendent de l''AEAT abans que caduqui.'
     clave_movil_approval_pending_with_code: 'Cl@ve Móvil: obre ara l''app Cl@ve i
-      aprova la sol·licitud pendent de l''AEAT abans que caduqui, d''aquí a uns dos
-      minuts. Comprova que el codi %{code} coincideix a l''app.'
+      aprova la sol·licitud pendent de l''AEAT abans que caduqui. Comprova que el
+      codi %{code} coincideix a l''app.'
     clave_movil_qr_scan_pending: 'Cl@ve Móvil: obre ara l''app Cl@ve, escaneja el
       codi QR que apareix a la finestra del navegador i aprova la sol·licitud de l''AEAT
-      abans que caduqui, d''aquí a uns dos minuts.'
+      abans que caduqui.'
     clave_movil_qr_scan_pending_with_code: 'Cl@ve Móvil: obre ara l''app Cl@ve, escaneja
       el codi QR que apareix a la finestra del navegador i aprova la sol·licitud de
-      l''AEAT abans que caduqui, d''aquí a uns dos minuts. Comprova que el codi %{code}
-      coincideix a l''app.'
+      l''AEAT abans que caduqui. Comprova que el codi %{code} coincideix a l''app.'
   operator_input:
     model:
       Modelo156AfiliadoRowWireV1:

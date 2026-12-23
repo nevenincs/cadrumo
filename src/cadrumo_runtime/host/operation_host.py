@@ -678,8 +678,6 @@ class ProfileWorkerOperationHost:
                 posture=HomeSessionPosture.ACTIVE, profile_label=profile.label, expires_at=lease.expires_at
             )
 
-        capture_memory = self._capture_memory
-
         def capture() -> WorkbenchGenerationV1:
             with override_settings(cadrumo_output_language=payload.output_language.value), self.governed():
                 provider = compose_secure_workbench_generation_provider(
@@ -687,9 +685,6 @@ class ProfileWorkerOperationHost:
                     operation=self.pinned(),
                     operation_contracts=services.public_contracts,
                     account_session_reader=account_session,
-                    census_memory=None
-                    if capture_memory is None
-                    else capture_memory.for_profile(str(payload.profile_id)).census,
                 )
                 result = provider()
                 account_session()

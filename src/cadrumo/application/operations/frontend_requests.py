@@ -512,11 +512,19 @@ class OperationPublicEffectEventV1(_OperationPublicEventBase):
 
 
 class OperationPublicNoticeEventV1(_OperationPublicEventBase):
-    """Public projection of one localized-notice identity event and its optional comparison code."""
+    """Public projection of one localized-notice identity event, its optional comparison code and its deadline."""
 
     kind: Literal[OperationEventKind.NOTICE] = OperationEventKind.NOTICE
     notice_code: OperationEventCode
     display_code: OperatorDisplayCode | None = None
+    expires_at: datetime | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_expiry(self) -> OperationPublicNoticeEventV1:
+        if self.expires_at is not None:
+            validate_utc_aware(self.expires_at)
+        return self
 
 
 class OperationPublicReconciliationEventV1(_OperationPublicEventBase):

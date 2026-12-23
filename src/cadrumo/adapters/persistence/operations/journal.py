@@ -5,16 +5,16 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Final, override
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from ....application.journal_repository import JournalBusyError, JournalRepositoryBase
 from ....application.operations.event_replay import OperationEventCursor
-from ....application.operations.models import OperationId, OperationRevision
+from ....application.operations.models import OperationDefinitionId, OperationId, OperationRevision
 from ....application.operations.persistence.idempotency import OperationIdempotencyClaim
 from ....application.operations.persistence.journal import (
     OperationEventStream,
@@ -26,8 +26,6 @@ from ....application.operations.persistence.journal import (
     OperationObservationUnknownOperationError,
     OperationPersistedSnapshot,
     OperationProgressFoldInput,
-    OperationRecoveryInventoryDelta,
-    OperationRecoveryInventoryDeltaReader,
     OperationRecoveryInventoryDisposition,
     OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
@@ -54,12 +52,14 @@ from ..storage.master_key.login_handover_journal import handover_journal_path
 from .financial_journal_purge import FinancialEditJournalPurgeRefusedError, purge_legacy_financial_edit_journal
 from .journal_advance_log import FoldedJournalRecord, advance_line, advance_log_path, fold_advances
 from .journal_claim_index import OperationClaimIndex
-from .journal_unsettled_index import OperationUnsettledIndex
+from .journal_name_index import OperationNameIndex
 from .journal_validation import OperationJournalRecord, validate_advance, validate_lease
 from .lease import OperationLeaseStorage
 
 _log = get_logger(__name__)
 
+
+_PARTIAL_RECORD_CONFIG: Final = ConfigDict(strict=True, frozen=True, extra="ignore")
 
 _PROGRESS_MEMBERS: Final = ("revision", "updated_at", "phase_code", "event_cursor", "events")
 """The snapshot members an advance may change while leaving recovery's reading unchanged."""
@@ -129,6 +129,31 @@ class OperationReplayRequest(BaseModel):
     limit: OperationReplayLimit
 
 
+class _RecordIdentity(BaseModel):
+    """Which operation a record holds and what it was opened for."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    operation_id: OperationId
+    definition_id: OperationDefinitionId
+
+
+class _RecordSnapshotIdentity(BaseModel):
+    """The one snapshot member a record keeps unchanged from its creation."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    identity: _RecordIdentity
+
+
+class _RecordDefinition(BaseModel):
+    """What a definition index reads of a record: its text is parsed whole, but only its identity is validated."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    snapshot: _RecordSnapshotIdentity
+
+
 class _OperationInventoryRequest(BaseModel):
     """Validate bounded inventory coordinates before touching the filesystem."""
 
@@ -136,6 +161,14 @@ class _OperationInventoryRequest(BaseModel):
 
     after: OperationId | None
     limit: OperationInventoryLimit
+
+
+_UNSETTLED_INDEX_DIRNAME: Final = "unsettled-operations"
+
+
+def _definition_index_dirname(definition_id: OperationDefinitionId) -> str:
+    # The suffix keeps an identifier ending in ".json" from reading as a journal record.
+    return f"definition-{definition_id}.index"
 
 
 # Records are captured a bounded batch at a time, so an inventory never holds
@@ -203,9 +236,15 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         self._claim_index = OperationClaimIndex(
             journal_root=self.root, write_payload=lambda path, payload: self._write_payload(path, payload)
         )
-        self._unsettled_index = OperationUnsettledIndex(
-            journal_root=self.root, write_payload=lambda path, payload: self._write_payload(path, payload)
+        self._unsettled_index = self._name_index(_UNSETTLED_INDEX_DIRNAME)
+
+    def _name_index(self, dirname: str) -> OperationNameIndex:
+        return OperationNameIndex(
+            root=self.root / dirname, write_payload=lambda path, payload: self._write_payload(path, payload)
         )
+
+    def _definition_index(self, definition_id: OperationDefinitionId) -> OperationNameIndex:
+        return self._name_index(_definition_index_dirname(definition_id))
 
     @override
     def load(self, operation_id: str) -> OperationJournalRecord:
@@ -315,11 +354,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         if not self._validate_existing_root():
             return OperationRecoveryInventoryPage(entries=(), next_cursor=request.after, has_more=False)
         with exclusive_file_lock(self.lock_target):
-            try:
-                paths = scan_directory(self.root, pattern="*.json", require_root=True)
-            except OSError as exc:
-                raise RepositoryError("cannot scan operation journal inventory") from exc
-            operation_ids = self._inventory_operation_ids(paths)
+            operation_ids = self._listed_operation_ids_unlocked()
             selected = tuple(
                 operation_id for operation_id in operation_ids if request.after is None or operation_id > request.after
             )
@@ -328,28 +363,6 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 entries=self._recovery_inventory_entries(page_ids),
                 next_cursor=page_ids[-1] if page_ids else request.after,
                 has_more=len(selected) > request.limit,
-            )
-
-    def inventory_delta(self, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
-        """Name every present record and classify the ones outside ``known``, in one exclusion.
-
-        One directory scan replaces a page-by-page inventory for a caller that
-        already classified most records: a record's definition is fixed when it
-        is created, so only records it has not seen need to be read.
-        """
-        if not self._validate_existing_root():
-            return OperationRecoveryInventoryDelta(present=frozenset(), entries=())
-        with exclusive_file_lock(self.lock_target):
-            try:
-                paths = scan_directory(self.root, pattern="*.json", require_root=True)
-            except OSError as exc:
-                raise RepositoryError("cannot scan operation journal inventory") from exc
-            present = self._inventory_operation_ids(paths)
-            return OperationRecoveryInventoryDelta(
-                present=frozenset(present),
-                entries=self._recovery_inventory_entries(
-                    tuple(operation_id for operation_id in sorted(present) if operation_id not in known)
-                ),
             )
 
     def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
@@ -369,18 +382,128 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             named = self._unsettled_candidates_unlocked()
             if named is None:
                 return self._rebuild_unsettled_index_unlocked()
-            present = tuple(operation_id for operation_id in named if os.path.lexists(self.path_for(operation_id)))
-            entries = self._recovery_inventory_entries(present)
-            settled = {
-                entry.operation_id
-                for entry in entries
-                if entry.disposition is OperationRecoveryInventoryDisposition.TERMINAL
+            return self._named_entries_unlocked(
+                self._unsettled_index,
+                named,
+                belongs=lambda entry: entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL,
+            )
+
+    def _named_entries_unlocked(
+        self,
+        index: OperationNameIndex,
+        named: Sequence[OperationId],
+        *,
+        belongs: Callable[[OperationRecoveryInventoryEntry], bool],
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify the named records that belong in ``index``, dropping every other name from it.
+
+        Such a name is of a record that no longer belongs, or of one a create
+        named and never wrote, or of one removed since.
+        """
+        present = tuple(operation_id for operation_id in named if os.path.lexists(self.path_for(operation_id)))
+        entries = tuple(entry for entry in self._recovery_inventory_entries(present) if belongs(entry))
+        for operation_id in frozenset(named).difference(entry.operation_id for entry in entries):
+            index.discard_unlocked(operation_id)
+        return entries
+
+    def definition_inventory(
+        self, definition_ids: Collection[OperationDefinitionId]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every record opened for one of ``definition_ids``, in identifier order.
+
+        Each definition has its own name index. The first read of a definition
+        builds it from the records; from then on :meth:`create` keeps it, and
+        a read loads only the records it names. A record whose definition
+        cannot be read may be one of them: it is returned refused, and no
+        index is witnessed until every record can be read.
+
+        Building reads the records without the journal lock, which every
+        submission waits on, and misses none. A record's definition never
+        changes. The indexes are begun and the records listed in one lock
+        hold, so a record is either listed then or created later; a later
+        create finds its index begun and publishes the record's name before
+        the record, and the build only adds names.
+        """
+        definitions = frozenset(definition_ids)
+        if not definitions or not self._validate_existing_root():
+            return ()
+        indexes = {definition_id: self._definition_index(definition_id) for definition_id in sorted(definitions)}
+        with exclusive_file_lock(self.lock_target):
+            incomplete = {
+                definition_id: index
+                for definition_id, index in indexes.items()
+                if self._vouched_names_unlocked(index) is None
             }
-            for operation_id in named:
-                if operation_id in settled or operation_id not in present:
-                    # A settlement whose name outlived it, or a create that published its name and not its record.
-                    self._unsettled_index.discard_unlocked(operation_id)
-            return tuple(entry for entry in entries if entry.operation_id not in settled)
+            if not incomplete:
+                return self._defined_entries_unlocked(indexes)
+            listed = self._listed_operation_ids_unlocked()
+            for index in incomplete.values():
+                index.begin_rebuild_unlocked()
+        opened_for = self._read_definitions(listed)
+        with exclusive_file_lock(self.lock_target):
+            refused = self._settle_unread_definitions_unlocked(opened_for)
+            if refused:
+                return refused
+            for definition_id, index in incomplete.items():
+                index.complete_rebuild_unlocked(
+                    tuple(operation_id for operation_id, opened in opened_for.items() if opened == definition_id)
+                )
+            return self._defined_entries_unlocked(indexes)
+
+    def _defined_entries_unlocked(
+        self, indexes: Mapping[OperationDefinitionId, OperationNameIndex]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify the records the complete ``indexes`` name, each validated in full."""
+        entries: list[OperationRecoveryInventoryEntry] = []
+        for definition_id, index in indexes.items():
+
+            def belongs(entry: OperationRecoveryInventoryEntry, opened_for: str = definition_id) -> bool:
+                return entry.definition_id is None or entry.definition_id == opened_for
+
+            entries.extend(self._named_entries_unlocked(index, index.names_unlocked(), belongs=belongs))
+        return tuple(sorted(entries, key=lambda entry: entry.operation_id))
+
+    def _read_definitions(
+        self, operation_ids: Sequence[OperationId]
+    ) -> dict[OperationId, OperationDefinitionId | None]:
+        """Read what each record was opened for; ``None`` for one that could not be read just now."""
+
+        def read(operation_id: OperationId) -> OperationDefinitionId | None:
+            try:
+                return self._read_definition(operation_id)
+            except (RepositoryError, JournalBusyError):
+                return None
+
+        with ThreadPoolExecutor(
+            max_workers=os.process_cpu_count() or 1, thread_name_prefix="operation-journal-definitions"
+        ) as pool:
+            return dict(zip(operation_ids, pool.map(read, operation_ids), strict=True))
+
+    def _read_definition(self, operation_id: OperationId) -> OperationDefinitionId:
+        """Read what one record was opened for from its file alone: no advance beside it can change that."""
+        raw = super()._read_payload(operation_id)
+        try:
+            identity = _RecordDefinition.model_validate_json(raw).snapshot.identity
+        except ValidationError as exc:
+            raise RepositoryError(f"invalid operation journal {operation_id}") from exc
+        if identity.operation_id != operation_id:
+            raise RepositoryError(f"operation journal filename identity does not match payload: {operation_id}")
+        return identity.definition_id
+
+    def _settle_unread_definitions_unlocked(
+        self, opened_for: dict[OperationId, OperationDefinitionId | None]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Read again, now that no writer can interfere, each record the unlocked pass could not; return the refused."""
+        refused: list[OperationRecoveryInventoryEntry] = []
+        for operation_id in [operation_id for operation_id, opened in opened_for.items() if opened is None]:
+            if self.is_absent(operation_id):
+                del opened_for[operation_id]
+                continue
+            try:
+                opened_for[operation_id] = self._read_definition(operation_id)
+            except RepositoryError as error:
+                refused.append(self._refused_entry(operation_id, error))
+        return tuple(refused)
 
     def _unsettled_candidates_unlocked(self) -> tuple[OperationId, ...] | None:
         """Name every record that may be unsettled, a superset of those that are; ``None`` when no index vouches.
@@ -394,10 +517,15 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         witness, or anything in the index that is not a name, sends the
         inventory back to the records through one rebuild.
         """
-        if not self._unsettled_index.is_complete_unlocked():
+        return self._vouched_names_unlocked(self._unsettled_index)
+
+    @staticmethod
+    def _vouched_names_unlocked(index: OperationNameIndex) -> tuple[OperationId, ...] | None:
+        """Return the index's names when its witness vouches for them and every file in it is one."""
+        if not index.is_complete_unlocked():
             return None
         try:
-            return self._unsettled_index.names_unlocked()
+            return index.names_unlocked()
         except RepositoryError:
             return None
 
@@ -409,11 +537,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         unpublished: until every record is readable, each inventory repeats
         this scan and refuses the same way.
         """
-        try:
-            paths = scan_directory(self.root, pattern="*.json", require_root=True)
-        except OSError as exc:
-            raise RepositoryError("cannot scan operation journal inventory") from exc
-        entries = self._recovery_inventory_entries(tuple(sorted(self._inventory_operation_ids(paths))))
+        entries = self._recovery_inventory_entries(self._listed_operation_ids_unlocked())
         unsettled = tuple(
             entry for entry in entries if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
         )
@@ -426,11 +550,15 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         if not self._validate_existing_root():
             return ()
         with exclusive_file_lock(self.lock_target):
-            try:
-                paths = scan_directory(self.root, pattern="*.json", require_root=True)
-            except OSError as exc:
-                raise RepositoryError("cannot scan operation journal inventory") from exc
-            return tuple(sorted(self._inventory_operation_ids(paths)))
+            return self._listed_operation_ids_unlocked()
+
+    def _listed_operation_ids_unlocked(self) -> tuple[OperationId, ...]:
+        """Name every record present, in identifier order, refusing a file that is not a journal row."""
+        try:
+            paths = scan_directory(self.root, pattern="*.json", require_root=True)
+        except OSError as exc:
+            raise RepositoryError("cannot scan operation journal inventory") from exc
+        return tuple(sorted(self._inventory_operation_ids(paths)))
 
     def read_many(
         self, operation_ids: Sequence[OperationId]
@@ -547,16 +675,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         except RepositoryError as error:
             if not self._validate_existing_root() or self.is_absent(operation_id):
                 raise RepositoryError("operation journal inventory changed during read") from None
-            _log.warning(
-                "operation journal record unreadable operation=%s reason=%s",
-                operation_id,
-                _unreadable_reason(error),
-            )
-            return OperationRecoveryInventoryEntry(
-                operation_id=operation_id,
-                disposition=OperationRecoveryInventoryDisposition.REFUSED,
-                definition_id=None,
-            )
+            return self._refused_entry(operation_id, error)
         return OperationRecoveryInventoryEntry(
             operation_id=operation_id,
             disposition=(
@@ -565,6 +684,18 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 else OperationRecoveryInventoryDisposition.NONTERMINAL
             ),
             definition_id=record.snapshot.identity.definition_id,
+        )
+
+    @staticmethod
+    def _refused_entry(operation_id: OperationId, error: RepositoryError) -> OperationRecoveryInventoryEntry:
+        """Report one record that cannot be read, in the log and as its inventory entry."""
+        _log.warning(
+            "operation journal record unreadable operation=%s reason=%s", operation_id, _unreadable_reason(error)
+        )
+        return OperationRecoveryInventoryEntry(
+            operation_id=operation_id,
+            disposition=OperationRecoveryInventoryDisposition.REFUSED,
+            definition_id=None,
         )
 
     @override
@@ -675,6 +806,9 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             # name for an absent record, which the inventory drops, never an unsettled
             # record the inventory cannot find.
             self._unsettled_index.add_unlocked(snapshot.operation_id)
+            definition_index = self._definition_index(snapshot.identity.definition_id)
+            if definition_index.is_begun_unlocked():
+                definition_index.add_unlocked(snapshot.operation_id)
             self._write(path, record)
         return snapshot.operation_id
 
@@ -779,9 +913,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         validate_advance(current, snapshot, expected_revision)
 
 
-class OperationJournalRepository(
-    OperationJournal, OperationRecoveryInventoryDeltaReader, OperationEventStream, OperationObservationReader
-):
+class OperationJournalRepository(OperationJournal, OperationEventStream, OperationObservationReader):
     """Async operation-journal port over the atomic filesystem substrate.
 
     Every port call runs the synchronous substrate -- its lock wait and its
@@ -821,14 +953,16 @@ class OperationJournalRepository(
         return await asyncio.to_thread(self._repository.inventory_page, request)
 
     @override
-    async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
-        """List every record and classify the unknown ones without blocking the event loop."""
-        return await asyncio.to_thread(self._repository.inventory_delta, known)
-
-    @override
     async def unsettled_inventory(self) -> tuple[OperationRecoveryInventoryEntry, ...]:
         """Classify the records that are not settled without blocking the event loop."""
         return await asyncio.to_thread(self._repository.unsettled_inventory)
+
+    @override
+    async def definition_inventory(
+        self, *, definition_ids: frozenset[OperationDefinitionId]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify the records opened for the named definitions without blocking the event loop."""
+        return await asyncio.to_thread(self._repository.definition_inventory, definition_ids)
 
     @override
     async def resolve_idempotency(self, claim: OperationIdempotencyClaim) -> str | None:

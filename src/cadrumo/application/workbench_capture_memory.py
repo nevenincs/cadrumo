@@ -8,13 +8,8 @@ The capture memory keeps the last result of such work beside the exact
 identity of its inputs, and hands it back only when every one of those
 identities is unchanged. Anything whose identity cannot be stated is rebuilt.
 
-The census is kept differently: its reading classifies every operation
-journal record, and a record's definition never changes, so the memory keeps
-the last classification and the next capture brings it up to date from the
-records created or removed since instead of classifying every record again.
-
 One memory belongs to one authenticated session. In addition to calendar
-projections and journal identifiers, it retains decrypted derived taxpayer
+projections, it retains decrypted derived taxpayer
 form values in a public subtree, its strictly validated canonical inverse and
 an exact copied value key, and the last served form keyed by a digest of
 every stored row it was read from. It does not retain a repository catalogue
@@ -41,7 +36,6 @@ from datetime import date
 from threading import Event, Lock, Thread
 from time import monotonic
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from .ledger.preflight_memo import LedgerPreflightReports
 
@@ -52,7 +46,6 @@ if TYPE_CHECKING:
     from .modelo.workbench_projection import ModeloWorkbenchFormProjectionV1
     from .modelo.workbench_projection_memory import FormProjectionPair, FormSectionPair
     from .overview.calendar_models import OverviewCalendar
-    from .user_profile.censal_readback import CensalHistoryRead
 
 __all__ = [
     "DeclarationTargetsMemoKey",
@@ -60,8 +53,6 @@ __all__ = [
     "WorkbenchCalendarWork",
     "WorkbenchCaptureMemory",
     "WorkbenchCaptureMemoryOwner",
-    "WorkbenchCensusMemo",
-    "WorkbenchCensusMemoKey",
     "WorkbenchMemoSlot",
 ]
 
@@ -227,51 +218,6 @@ class WorkbenchCalendarWork:
     calendar: OverviewCalendar
 
 
-@dataclass(frozen=True, slots=True)
-class WorkbenchCensusMemoKey:
-    """The exact census lookup a kept classification answers: one profile over one journal."""
-
-    profile_id: UUID
-    journal_root: str
-
-
-class WorkbenchCensusMemo:
-    """The census classification the next capture of one session starts from.
-
-    It is never served as an answer. A capture that finds one brings it up to
-    date from the journal before using it, and that brings back exactly what a
-    full read would, because a record's definition never changes and an
-    identifier is never reused; any classification that was once current is
-    therefore a sound start, and two captures storing out of order lose
-    nothing but work. A classification is handed back only for the exact key
-    it was kept under.
-    """
-
-    def __init__(self) -> None:
-        """Start empty."""
-        self._lock = Lock()
-        self._entry: tuple[WorkbenchCensusMemoKey, CensalHistoryRead] | None = None
-        self._closed = False
-
-    def recall(self, key: WorkbenchCensusMemoKey) -> CensalHistoryRead | None:
-        """Return the classification kept for ``key``, or nothing."""
-        with self._lock:
-            entry = self._entry
-        return entry[1] if entry is not None and entry[0] == key else None
-
-    def keep(self, key: WorkbenchCensusMemoKey, history: CensalHistoryRead) -> None:
-        """Keep ``history`` for ``key``, unless the memo is closed."""
-        with self._lock:
-            if not self._closed:
-                self._entry = (key, history)
-
-    def close(self) -> None:
-        """Drop the kept classification and keep nothing further."""
-        with self._lock:
-            self._closed = True
-            self._entry = None
-
-
 _REQUESTS_QUIET_POLL_SECONDS = 0.05
 _REQUESTS_QUIET_WAIT_LIMIT_SECONDS = 30.0
 """How long a background refresh waits for requests to go quiet before it gives up; a busy session reads afresh."""
@@ -296,7 +242,6 @@ class WorkbenchCaptureMemory:
         self.declaration_targets: WorkbenchMemoSlot[DeclarationTargetsMemoKey, tuple[DeclarationTarget, ...]] = (
             WorkbenchMemoSlot()
         )
-        self.census = WorkbenchCensusMemo()
         self.form_projection: WorkbenchMemoSlot[Hashable, FormProjectionPair | None] = WorkbenchMemoSlot()
         self.form_sections: WorkbenchMemoSlot[Hashable, Mapping[Hashable, FormSectionPair]] = WorkbenchMemoSlot()
         self.form_read: WorkbenchMemoSlot[WorkbenchFormReadKey, ModeloWorkbenchFormProjectionV1] = WorkbenchMemoSlot()
@@ -429,7 +374,6 @@ class WorkbenchCaptureMemory:
         self._ended.set()
         self.calendar.close()
         self.declaration_targets.close()
-        self.census.close()
         self.form_projection.close()
         self.form_sections.close()
         self.form_read.close()

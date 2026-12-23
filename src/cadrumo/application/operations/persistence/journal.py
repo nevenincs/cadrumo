@@ -36,6 +36,7 @@ from ..secret_submission import OperationSecretRequirement
 from . import journal_snapshot_validation
 from .events import (
     OperationEvent,
+    OperationNoticeEvent,
     OperationPhaseEvent,
     OperationProgressEvent,
     OperationTerminalEvent,
@@ -151,15 +152,19 @@ class OperationProgressFoldCheckpoint(BaseModel):
     through_cursor: OperationEventCursor
     phase_code: OperationEventCode | None = None
     progress_event: OperationProgressEvent | None = None
+    approval_notice: OperationNoticeEvent | None = None
 
     @model_validator(mode="after")
     def _validate_checkpoint(self) -> OperationProgressFoldCheckpoint:
-        progress = self.progress_event
-        if progress is not None:
-            if progress.identity != self.identity:
+        for event in (self.progress_event, self.approval_notice):
+            if event is None:
+                continue
+            if event.identity != self.identity:
                 raise ValueError("progress checkpoint event does not match operation identity")
-            if progress.sequence > self.through_cursor:
+            if event.sequence > self.through_cursor:
                 raise ValueError("progress checkpoint event cannot exceed its checkpoint cursor")
+        if self.approval_notice is not None and self.approval_notice.expires_at is None:
+            raise ValueError("progress checkpoint approval notice must say when its wait ends")
         return self
 
 
@@ -219,7 +224,10 @@ class OperationObservationMaterialization(BaseModel):
                 raise ValueError("progress checkpoint does not match operation identity")
             if checkpoint.through_cursor > self.anchor_cursor:
                 raise ValueError("progress checkpoint cannot exceed the observation anchor")
-            if checkpoint.progress_event is not None and checkpoint.progress_event.revision > self.snapshot.revision:
+            if any(
+                event is not None and event.revision > self.snapshot.revision
+                for event in (checkpoint.progress_event, checkpoint.approval_notice)
+            ):
                 raise ValueError("progress checkpoint revision cannot exceed its snapshot")
         self._validate_event_set(fold.events, label="progress-fold")
         sequences = tuple(event.sequence for event in fold.events)
@@ -396,35 +404,17 @@ class OperationRecoveryInventoryPage(BaseModel):
         return self
 
 
-class OperationRecoveryInventoryDelta(BaseModel):
-    """Every record a journal holds at one instant, classifying only those outside a caller's known set.
-
-    ``present`` names every record identifier, so a known record that is gone
-    shows as absent; ``entries`` classifies exactly the present records the
-    caller did not already know, in identifier order.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    present: frozenset[OperationId]
-    entries: tuple[OperationRecoveryInventoryEntry, ...]
-
-    @model_validator(mode="after")
-    def _validate_entries(self) -> OperationRecoveryInventoryDelta:
-        ids = tuple(entry.operation_id for entry in self.entries)
-        if ids != tuple(sorted(set(ids))):
-            raise ValueError("operation inventory delta entries must be unique and ordered")
-        if not self.present.issuperset(ids):
-            raise ValueError("operation inventory delta classifies only present records")
-        return self
-
-
 @runtime_checkable
-class OperationRecoveryInventoryDeltaReader(Protocol):
-    """Name every journal record and classify only those a caller has not classified yet."""
+class OperationDefinitionInventoryReader(Protocol):
+    """Classify the journal records opened for given definitions, reading no other record once they are indexed."""
 
-    async def inventory_delta(self, *, known: frozenset[OperationId]) -> OperationRecoveryInventoryDelta:
-        """List every present record and classify each one outside ``known``, under one journal exclusion."""
+    async def definition_inventory(
+        self, *, definition_ids: frozenset[OperationDefinitionId]
+    ) -> tuple[OperationRecoveryInventoryEntry, ...]:
+        """Classify every record opened for one of ``definition_ids``, in identifier order.
+
+        A record that might be one of them and cannot be read is returned refused.
+        """
         ...
 
 
@@ -453,7 +443,7 @@ class OperationRecoveryInventoryReader(Protocol):
 
 @runtime_checkable
 class OperationJournal(
-    OperationRecoveryInventoryReader, OperationRecoveryInventoryDeltaReader, OperationUnsettledInventoryReader, Protocol
+    OperationRecoveryInventoryReader, OperationDefinitionInventoryReader, OperationUnsettledInventoryReader, Protocol
 ):
     """Atomic snapshot-plus-event persistence with optimistic revision checks."""
 

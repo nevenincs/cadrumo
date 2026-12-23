@@ -18,6 +18,7 @@ from ...core.operations import (
     OperationLifecycle,
     OperationTerminalCondition,
 )
+from ...core.operator_progress import OperatorDisplayCode
 from ...core.time.utc import validate_utc_aware
 from .event_replay import OperationEventCursor
 from .events import OperationEventCode, OperationEventSequence
@@ -82,6 +83,26 @@ class OperationReviewProjectionReferenceV1(BaseModel):
     def _validate_expiry(self) -> OperationReviewProjectionReferenceV1:
         if self.expires_at is not None:
             validate_utc_aware(self.expires_at)
+        return self
+
+
+class OperationOutsideApprovalV1(BaseModel):
+    """The approval an operation waits for the person to give outside Cadrumo, as in the Cl@ve app.
+
+    It is no pending interaction: nothing answers it through Cadrumo, so a
+    frontend can only tell the person, who has until ``expires_at``.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    notice_code: OperationEventCode
+    display_code: OperatorDisplayCode | None
+    expires_at: datetime
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_expiry(self) -> OperationOutsideApprovalV1:
+        validate_utc_aware(self.expires_at)
         return self
 
 
@@ -166,6 +187,7 @@ class OperationPublicProjectionV1(BaseModel):
     execution_deadline_at: datetime | None
     cleanup_deadline_at: datetime | None
     pending_interaction: OperationPublicPendingInteractionV1
+    outside_approval: OperationOutsideApprovalV1 | None = None
     result_ref: OperationReference | None
     refusal_ref: OperationReference | None
     failure_error_code: str | None
@@ -223,6 +245,8 @@ def _validate_projection_lifecycle(projection: OperationPublicProjectionV1) -> N
         raise ValueError("public terminal lifecycle requires exactly one terminal condition")
     if terminal and not isinstance(projection.pending_interaction, OperationNoPendingInteractionV1):
         raise ValueError("public terminal projection cannot carry a pending interaction")
+    if terminal and projection.outside_approval is not None:
+        raise ValueError("public terminal projection cannot wait for an outside approval")
     if terminal and projection.cancellable_now:
         raise ValueError("public terminal projection cannot remain cancellable")
 
@@ -308,6 +332,7 @@ def _validate_financial_cancelled_before_delivery(projection: OperationPublicPro
 
 __all__ = [
     "OperationNoPendingInteractionV1",
+    "OperationOutsideApprovalV1",
     "OperationPublicPendingInteractionV1",
     "OperationPublicProgressV1",
     "OperationPublicProjectionV1",
