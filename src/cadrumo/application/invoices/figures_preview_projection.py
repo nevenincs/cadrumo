@@ -41,7 +41,8 @@ def project_figure(figure: StatedFigure) -> InvoiceFiguresPreviewFigure:
     )
 
 
-def _rate_slot_label_key(slot: str) -> str:
+def rate_slot_label_key(slot: str) -> str:
+    """Return the catalogue key of the words a person reads for a rate slot."""
     token = slot.lower().replace(".", "_")
     return f"{INVOICE_FIGURES_PREVIEW_LABEL_PREFIX}rate_slot.{token}"
 
@@ -53,7 +54,7 @@ def project_slot(slot: DatedRateSlot) -> InvoiceFiguresPreviewRateSlot:
         fraction=_public(slot.fraction),
         in_force=slot.in_force,
         coverage_gap=slot.coverage_gap,
-        label_key=_rate_slot_label_key(str(slot.slot)),
+        label_key=rate_slot_label_key(str(slot.slot)),
     )
 
 

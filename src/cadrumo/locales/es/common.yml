@@ -3054,6 +3054,9 @@ desktop:
         supplier: Proveedor
         taxable_base: Base imponible
       record_added: Documento añadido
+      record_added_again: Documento añadido. El mismo archivo ya estaba guardado en
+        otro registro.
+      record_held: Este documento ya estaba guardado; no se ha añadido nada.
       record_refused: Escríbelo como 2026-10-15, 60,50 o 21
       record_removed: Registro eliminado
       record_saved: Registro guardado
@@ -7743,10 +7746,13 @@ mcp:
         lotes), payload_vocabulary también enumera los tokens de categoría de IVA
         con su significado en iva_categories, además de iva_category_paths, que indica
         dónde está el campo; los tokens se paginan con vocabulary_limit y vocabulary_cursor.
-        La descripción por defecto omite el catálogo para mantener pequeño el esquema.
-        Para páginas de vocabulario opcionales define vocabulary_limit (1–20) y luego
-        vocabulary_cursor con next_cursor; las páginas están limitadas en bytes. Mantén
-        logical_generation sin cambios entre páginas'
+        accepted_values enumera todos los valores que admiten la clase de factura,
+        los datos de la rectificación, las opciones del emisor y el tipo de cada línea,
+        con su significado y las rutas que los llevan. La descripción por defecto
+        omite el catálogo para mantener pequeño el esquema. Para páginas de vocabulario
+        opcionales define vocabulary_limit (1–20) y luego vocabulary_cursor con next_cursor;
+        las páginas están limitadas en bytes. Mantén logical_generation sin cambios
+        entre páginas'
       title: Describir una operación
     execute:
       description: 'Envía una operación registrada con la autoridad actual del perfil.
@@ -9053,6 +9059,11 @@ operation:
         add:
           description: Guarda un justificante en este perfil.
           name: Añadir un documento
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta desde la que se lee una ruta de archivo
+                  relativa. Omítela si la ruta es absoluta.
         add-stream:
           description: Guarda el documento recibido por la entrada protegida en el
             almacén cifrado del perfil.
@@ -9067,6 +9078,10 @@ operation:
           description: Guarda varios justificantes de una vez.
           name: Añadir varios documentos
           request:
+            field:
+              source_directory:
+                description: La carpeta absoluta desde la que se lee una ruta de archivo
+                  relativa. Omítela si la ruta es absoluta.
             model:
               InvoiceKind:
                 summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
@@ -9114,6 +9129,11 @@ operation:
         probe:
           description: Comprueba un archivo que has elegido antes de guardarlo.
           name: Comprobar un archivo
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta desde la que se lee una ruta de archivo
+                  relativa. Omítela si la ruta es absoluta.
         query:
           description: Busca documentos guardados, o uno por su referencia.
           name: Buscar documentos
@@ -9436,6 +9456,11 @@ operation:
           add:
             description: Adjunta a un inventario un documento que eliges.
             name: Añadir un documento al inventario
+            request:
+              field:
+                source_directory:
+                  description: La carpeta absoluta desde la que se lee una ruta de
+                    archivo relativa. Omítela si la ruta es absoluta.
         inspect:
           description: Muestra un inventario con sus movimientos y su historia.
           name: Detalle de un inventario
@@ -9641,6 +9666,15 @@ operation:
                 summary: Transporte estricto de alta de factura; el dominio se encarga
                   de la normalización y de las invariantes.
               InvoiceAddLine:
+                field:
+                  iva_rate:
+                    description: 'El tipo de IVA español de la línea, como uno de
+                      los tokens que lista `payload_vocabulary`, nunca un porcentaje.
+                      Un IVA extranjero no tiene token, porque no es IVA español:
+                      indica la línea como NOT_SUBJECT con iva_amount 0, el impuesto
+                      extranjero dentro de unit_price y subtotal, y una iva_category
+                      no sujeta, como operacion_no_sujeta para un servicio o una compra
+                      localizados fuera de España.'
                 summary: Entrada de línea cerrada y segura para JSON que el trabajador
                   resuelve en una línea canónica con fecha.
               InvoiceKind:
@@ -9658,6 +9692,11 @@ operation:
         attach_document:
           description: Adjunta a una factura un archivo o un documento guardado.
           name: Adjuntar un documento a una factura
+          request:
+            field:
+              source_directory:
+                description: La carpeta absoluta desde la que se lee una ruta de archivo
+                  relativa. Omítela si la ruta es absoluta.
         detach_document:
           description: Deja de registrar un documento guardado como origen de una
             factura. El documento sigue guardado y puedes adjuntarlo a otra factura.
@@ -9774,6 +9813,15 @@ operation:
                 summary: Los datos de local de un borrador tal como se escribieron;
                   se pregunta por cualquier duración y un hallazgo servido lo responde.
               InvoiceFiguresPreviewLine:
+                field:
+                  iva_rate:
+                    description: 'El tipo de IVA español de la línea, como uno de
+                      los tokens que lista `payload_vocabulary`, nunca un porcentaje.
+                      Un IVA extranjero no tiene token, porque no es IVA español:
+                      indica la línea como NOT_SUBJECT con iva_amount 0, el impuesto
+                      extranjero dentro de unit_price y subtotal, y una iva_category
+                      no sujeta, como operacion_no_sujeta para un servicio o una compra
+                      localizados fuera de España.'
                 summary: Una línea del borrador. Las cifras declaradas son las que
                   imprime el documento; el resto es tipado.
               InvoiceFiguresPreviewStored:

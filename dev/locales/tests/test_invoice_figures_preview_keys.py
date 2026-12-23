@@ -10,7 +10,7 @@ from cadrumo.domain.invoices.figures import FigureFindingCode
 from cadrumo.domain.invoices.rule_findings import InvoiceRuleFindingCode
 
 from ..fstring_registry import get_registered_keys
-from ..invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS
+from ..invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS, STATED_VOCABULARY_KEYS
 from ..paths import LOCALES_DIR
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -38,7 +38,7 @@ def test_the_rate_slots_are_spelled_lowercase_with_the_dot_an_underscore() -> No
 
 def test_both_families_are_registered_for_scaffolding() -> None:
     registered = get_registered_keys()
-    assert registered >= FINDING_KEYS | RULE_FINDING_KEYS | RATE_SLOT_KEYS
+    assert registered >= FINDING_KEYS | RULE_FINDING_KEYS | RATE_SLOT_KEYS | STATED_VOCABULARY_KEYS
 
 
 @pytest.mark.parametrize("language", sorted(str(language) for language in SUPPORTED_OUTPUT_LANGUAGES))

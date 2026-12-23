@@ -1052,8 +1052,10 @@ application:
         line_rate_coverage_gap: Cadrumo no té tipus registrats per a %{slot} el %{on_date},
           així que no el pot aplicar.
         line_rate_not_in_force: El tipus d'IVA %{slot} no estava vigent el %{on_date}.
-        line_rate_undeclared: El tipus d'IVA %{slot} no és cap dels que declara el
-          registre.
+        line_rate_undeclared: '%{slot} no és un tipus d''IVA espanyol que declari
+          el registre. Si la factura porta un IVA estranger, no és IVA espanyol: anota
+          la línia com a no subjecta (NOT_SUBJECT), amb IVA 0 i l''impost estranger
+          dins del preu, en una categoria no subjecta.'
         line_subtotal_mismatch: El subtotal indicat, %{stated}, difereix en més d'un
           cèntim de quantitat per preu unitari, %{expected}.
         nonnumeric_grand_total_identity: Si totes les línies són exemptes o no subjectes,
@@ -1064,10 +1066,9 @@ application:
           el recàrrec ha de ser zero.
         printed_total_differs: El total imprès, %{printed}, difereix del total calculat,
           %{computed}.
-        rate_date_projected: 'Els tipus d''IVA del %{on_date} es llegeixen de les
-          declaracions més properes, des del %{nearest}: aquesta data és anterior
-          als exercicis que cobreix Cadrumo, així que són una projecció i no serveixen
-          de base per presentar.'
+        rate_date_projected: 'El registre no publica un tipus d''IVA per al %{on_date}.
+          Els que veus són els publicats més propers, des del %{nearest}: són una
+          projecció i no serveixen de base per presentar.'
         rate_date_unresolved: El registre no declara tipus d'IVA per al %{on_date},
           així que no es pot calcular l'IVA.
         recargo_above_iva_total: El recàrrec, %{stated}, no pot superar l'IVA total,
@@ -1162,6 +1163,8 @@ application:
           dada de rectificació.
         rectification_regularisation_period_without_election: Indica la via que vas
           triar abans del període en què regularitzes.
+        rectification_value_undeclared: 'El registre no declara aquest valor per a
+          {field}. Fes servir un d''aquests: {accepted}.'
         rectified_invoice_not_allowed: Només una factura rectificativa indica la factura
           que rectifica.
         rectified_invoice_required: Una factura rectificativa ha d'indicar la factura
@@ -1196,6 +1199,47 @@ application:
           d'aplicar l'enllaç.
         transaction_not_found: No s'ha trobat la transacció %{transaction_id} al catàleg
           de transaccions.
+    stated_vocabulary:
+      invoice_class:
+        ordinaria: Factura completa
+        rectificativa: Factura rectificativa
+        simplificada: Factura simplificada
+      issuer_increase_election:
+        autoliquidacion_rectificativa: Presentes una autoliquidació rectificativa
+          del període original, amb recàrrec i interessos de demora (art. 89.Cinco
+          LIVA)
+        incluir_en_el_periodo: Declares l'augment en l'autoliquidació del període
+          de la rectificació; només per una causa de l'art. 80 o un error fonamentat
+          de dret (art. 89.Cinco LIVA)
+      issuer_minoracion_election:
+        procedimiento_120_3_lgt: Demanes a l'AEAT que rectifiqui l'autoliquidació
+          original (art. 120.3 LGT); cap autoliquidació d'aquí declara la minoració
+        regularizacion_en_autoliquidacion: Declares la minoració en l'autoliquidació
+          del període de la rectificació o en una de posterior dins d'un any, i tornes
+          al client l'excés (art. 89.Cinco LIVA)
+      rectification_cause:
+        art_80_cuatro: El crèdit per l'IVA repercutit és totalment o parcialment incobrable
+          (art. 80.Cuatro LIVA)
+        art_80_dos: L'operació va quedar sense efecte, totalment o parcialment, o
+          se'n va alterar el preu (art. 80.Dos LIVA)
+        art_80_seis: El preu era provisional en la meritació i ara ja es coneix (art.
+          80.Seis LIVA)
+        art_80_tres: El destinatari va ser declarat en concurs després de la meritació
+          (art. 80.Tres LIVA)
+        art_80_uno_1: Devolució d'envasos i embalatges reutilitzables (art. 80.Uno.1
+          LIVA)
+        art_80_uno_2: Descomptes i bonificacions concedits després de l'operació (art.
+          80.Uno.2 LIVA)
+        error_fundado_de_derecho: L'IVA repercutit es va fixar malament per un error
+          fonamentat de dret (art. 89 LIVA)
+        otra_modificacion: Qualsevol altra modificació de la base i la quota
+      rectification_direction:
+        aumento: La rectificació augmenta la base i la quota
+        minoracion: La rectificació redueix la base i la quota
+      rectification_method:
+        diferencia: La factura indica només l'import de la rectificació
+        sustitucion: La factura indica les xifres completes ja rectificades i també
+          l'import de la rectificació
     wizard:
       errors:
         build_failed: 'l''assistent de factures ha rebutjat: %{detail}'

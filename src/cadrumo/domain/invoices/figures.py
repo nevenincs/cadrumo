@@ -116,6 +116,16 @@ class FigureFinding:
     values: Mapping[str, Decimal | str] = field(default_factory=dict[str, Decimal | str])
 
 
+def line_rate_undeclared_finding(token: str) -> FigureFinding:
+    """Name the line rate ``token`` the registry does not declare among its rate slots."""
+    return FigureFinding(
+        FigureFindingCode.LINE_RATE_UNDECLARED,
+        "invoice line IVA rate is not declared by the active registry",
+        ("iva_rate",),
+        values={"slot": token},
+    )
+
+
 def figure_finding_words_key(code: FigureFindingCode) -> str:
     """The catalogue key of the sentence that words the finding ``code``."""
     return f"{INVOICE_FIGURE_FINDING_WORDS_ROOT}.{code.value}"

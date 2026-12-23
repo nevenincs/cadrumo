@@ -69,6 +69,11 @@ STRICT_FROZEN_HIDDEN_INPUT_CONFIG: ConfigDict = ConfigDict(
 
 OPERATION_FILLED_BY_SCHEMA_KEY: Final = "x-cadrumo-filled-by"
 
+SOURCE_DIRECTORY_DESCRIPTION: Final = (
+    "The absolute folder a relative file path is read from. Leave it out when the path is absolute."
+)
+"""What the folder beside a document path is for, on every request that takes one."""
+
 
 def host_filled_schema() -> dict[str, JsonValue]:
     """Mark a request field the desktop host supplies before submission."""
@@ -83,6 +88,7 @@ def require_filled_by_annotation(value: object) -> None:
 
 __all__ = [
     "OPERATION_FILLED_BY_SCHEMA_KEY",
+    "SOURCE_DIRECTORY_DESCRIPTION",
     "STRICT_FROZEN_CONFIG",
     "STRICT_FROZEN_HIDDEN_INPUT_CONFIG",
     "host_filled_schema",

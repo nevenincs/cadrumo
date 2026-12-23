@@ -22,7 +22,7 @@ from ...domain.invoices.figures import (
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.schema import InvoiceKind
 from ..operations.public_scalar import PublicDecimal, PublicNamedScalar
-from .catalogue_add_contracts import DeclaredFxRate
+from .catalogue_add_contracts import LINE_IVA_RATE_DESCRIPTION, DeclaredFxRate
 
 INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID: Final = "ledger.invoice.preview"
 
@@ -58,7 +58,7 @@ class InvoiceFiguresPreviewLine(BaseModel):
     description: str | None = None
     quantity: PublicDecimal | None = None
     unit_price: PublicDecimal | None = None
-    iva_rate: str | None = Field(default=None, max_length=128)
+    iva_rate: str | None = Field(default=None, max_length=128, description=LINE_IVA_RATE_DESCRIPTION)
     subtotal: PublicDecimal | None = None
     iva_amount: PublicDecimal | None = None
     spending_category_id: str | None = Field(default=None, max_length=128)

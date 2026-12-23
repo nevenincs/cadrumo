@@ -49,6 +49,7 @@ class InvoiceRuleFindingCode(StrEnum):
     CURRENCY_INVALID = "currency_invalid"
     INVOICE_CLASS_UNDECLARED = "invoice_class_undeclared"
     IVA_CATEGORY_UNDECLARED = "iva_category_undeclared"
+    RECTIFICATION_VALUE_UNDECLARED = "rectification_value_undeclared"
     INTRA_COMMUNITY_SPANISH_IDENTIFICATION = "intra_community_spanish_identification"
     OPERATION_TYPE_REQUIRED = "operation_type_required"
     M349_CLAVE_CATEGORY_MISMATCH = "m349_clave_category_mismatch"
@@ -96,6 +97,23 @@ def invoice_rule_refusal(finding: InvoiceRuleFinding, *, carried: tuple[str, ...
         },
         translated_message=rule_finding_words_key(finding.code),
     )
+
+
+def undeclared_vocabulary_finding(field_name: str, accepted: Iterable[object], message: str) -> InvoiceRuleFinding:
+    """Name a stated classification value the registry does not declare, its field and the values it accepts."""
+    return InvoiceRuleFinding(
+        InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED
+        if field_name == "invoice_class"
+        else InvoiceRuleFindingCode.RECTIFICATION_VALUE_UNDECLARED,
+        message,
+        (field_name,),
+        values={"field": field_name, "accepted": ", ".join(str(token) for token in accepted)},
+    )
+
+
+def undeclared_vocabulary_refusal(finding: InvoiceRuleFinding) -> InvoiceValidationError:
+    """Return the refusal of an undeclared classification value, carrying its field and the accepted values."""
+    return invoice_rule_refusal(finding, carried=("field", "accepted"))
 
 
 def raise_first_rule_finding(findings: Iterable[InvoiceRuleFinding | None]) -> None:

@@ -19,7 +19,7 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.decimal.grammar import CENT_FRACTION_DIGITS
 from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
-from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
+from ...core.models import SOURCE_DIRECTORY_DESCRIPTION, STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
 from ...core.operations import (
     OperationEffect,
     profile_operation_subject,
@@ -50,6 +50,7 @@ from .evidence import (
     EVIDENCE_NEGATIVE_AMOUNT_REMEDY,
     LEDGER_EVIDENCE_LABEL_MAX,
     LEDGER_EVIDENCE_TEXT_MAX,
+    MAX_SAME_DOCUMENT_EVIDENCE_IDS,
     MediaKind,
     PurchaseInvoiceEvidence,
     PurchaseInvoiceEvidenceResult,
@@ -78,6 +79,9 @@ _NEGATIVE_AMOUNT_REFUSAL = "{field} is negative: " + EVIDENCE_NEGATIVE_AMOUNT_RE
 _IdempotencyKey = Annotated[str, Field(max_length=256)]
 _EvidenceEventId = Annotated[str, Field(min_length=1, max_length=64)]
 _EvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(max_length=1)]
+_SameDocumentEvidenceIds = Annotated[
+    tuple[Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")], ...], Field(max_length=MAX_SAME_DOCUMENT_EVIDENCE_IDS)
+]
 
 
 #: An add reads one file and writes one record: minutes, never longer. Past this the
@@ -139,7 +143,9 @@ class _LedgerEvidenceAddMetadata(BaseModel):
 class LedgerEvidenceAddRequest(_LedgerEvidenceAddMetadata):
     """Bounded private request using stable string wire forms for private values."""
 
-    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(
+        default=None, description=SOURCE_DIRECTORY_DESCRIPTION, json_schema_extra=host_filled_schema()
+    )
 
 
 class LedgerEvidenceAddStreamRequest(_LedgerEvidenceAddMetadata):
@@ -163,6 +169,7 @@ class LedgerEvidenceAddProjection(BaseModel):
     profile_id: UUID
     record: LedgerEvidenceRecordProjection
     bucket_event_ids: _EvidenceEventIds
+    same_document_evidence_ids: _SameDocumentEvidenceIds
 
     @model_validator(mode="after")
     def _correlate_record(self) -> LedgerEvidenceAddProjection:
@@ -248,7 +255,9 @@ class LedgerEvidenceAddExecutor:
             require_readable_evidence_file(ports=ports, admitted=admitted, source_bytes=source_bytes)
             service = PurchaseInvoiceEvidenceService(ports=ports)
             event_ids = ("f" * 64,)
-            execution_result = _execution_result(payload.profile_id, candidate, event_ids)
+            execution_result = _execution_result(
+                payload.profile_id, candidate, event_ids, ("f" * 16,) * MAX_SAME_DOCUMENT_EVIDENCE_IDS
+            )
             _check_result_size(execution_result)
             if payload.idempotency_key is not None:
                 prior_id = derive_keyed_purchase_invoice_evidence_id(
@@ -258,7 +267,7 @@ class LedgerEvidenceAddExecutor:
                 prior = evidence_repository.get(bucket_id=bucket_id, evidence_id=prior_id)
                 if prior is not None:
                     _require_record_identity(prior, bucket_id=bucket_id, evidence_id=prior_id)
-                    _check_result_size(_execution_result(payload.profile_id, prior, ()))
+                    _check_result_size(_execution_result(payload.profile_id, prior, (), ()))
             return _PreparedAdd(service=service, candidate=candidate, execution_result=execution_result)
 
         async def capture(source_bytes: bytearray | None) -> str:
@@ -293,6 +302,7 @@ class LedgerEvidenceAddExecutor:
                     payload.profile_id,
                     result.record,
                     result.bucket_event_ids,
+                    result.same_document_evidence_ids,
                 )
                 _check_result_size(execution_result)
                 return await context.operands.put(execution_result, written_at=now())
@@ -332,11 +342,13 @@ def _execution_result(
     profile_id: UUID,
     record: PurchaseInvoiceEvidence,
     event_ids: tuple[str, ...],
+    same_document_ids: tuple[str, ...],
 ) -> LedgerEvidenceAddExecutionResult:
     projection = LedgerEvidenceAddProjection(
         profile_id=profile_id,
         record=LedgerEvidenceRecordProjection.from_record(record),
         bucket_event_ids=event_ids,
+        same_document_evidence_ids=same_document_ids,
     )
     return LedgerEvidenceAddExecutionResult(profile_id=profile_id, result=projection)
 

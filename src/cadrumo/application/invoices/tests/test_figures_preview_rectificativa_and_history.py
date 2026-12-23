@@ -119,12 +119,11 @@ def test_a_rectification_direction_the_registry_does_not_declare_is_refused_nami
     answer = _preview(_credit_note(rectification_direction="credit_note"), operation=operation)
 
     assert answer.verdict == "would_refuse"
-    other = [item for item in answer.rule_findings if item.code is InvoiceRuleFindingCode.OTHER_INVOICE_RULE]
-    assert len(other) == 1
-    assert other[0].fields == ("rectification_direction",)
-    values = {item.key: item.value for item in other[0].values}
-    assert values["fields"] == "rectification_direction"
-    assert "accepted values: minoracion, aumento" in str(values["cause"])
+    (named,) = answer.rule_findings
+    assert named.code is InvoiceRuleFindingCode.RECTIFICATION_VALUE_UNDECLARED
+    assert named.fields == ("rectification_direction",)
+    values = {item.key: item.value for item in named.values}
+    assert values == {"field": "rectification_direction", "accepted": "minoracion, aumento"}
 
 
 def test_a_refusal_naming_no_rule_carries_its_cause_and_fields() -> None:

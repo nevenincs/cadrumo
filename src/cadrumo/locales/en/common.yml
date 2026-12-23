@@ -2986,6 +2986,9 @@ desktop:
         supplier: Supplier
         taxable_base: Taxable base
       record_added: Document added
+      record_added_again: Document added. The same file was already stored in another
+        record.
+      record_held: This document was already stored; nothing was added.
       record_refused: Write it as 2026-10-15, 60.50 or 21
       record_removed: Record removed
       record_saved: Record saved
@@ -7558,10 +7561,12 @@ mcp:
         (invoice add and preview, classify, update batch), payload_vocabulary also
         lists the IVA category tokens with their meanings as iva_categories, plus
         iva_category_paths naming where the field sits; the tokens come in pages set
-        by vocabulary_limit and vocabulary_cursor. The default description omits the
-        catalogue to keep the schema small. For optional vocabulary pages set vocabulary_limit
-        (1–20), then vocabulary_cursor to next_cursor; pages are byte-bounded. Keep
-        logical_generation unchanged across pages'
+        by vocabulary_limit and vocabulary_cursor. accepted_values lists every value
+        an invoice''s class, rectification facts, issuer elections and line rate accept,
+        each with its meaning, beside the paths that take it. The default description
+        omits the catalogue to keep the schema small. For optional vocabulary pages
+        set vocabulary_limit (1–20), then vocabulary_cursor to next_cursor; pages
+        are byte-bounded. Keep logical_generation unchanged across pages'
       title: Describe an operation
     execute:
       description: 'Submit one registered operation under current profile authority.
@@ -8759,6 +8764,11 @@ operation:
         add:
           description: Store a supporting document in this profile.
           name: Add a document
+          request:
+            field:
+              source_directory:
+                description: The absolute folder a relative file path is read from.
+                  Leave it out when the path is absolute.
         add-stream:
           description: Store the document from protected input in the profile’s encrypted
             store.
@@ -8773,6 +8783,10 @@ operation:
           description: Store several supporting documents at once.
           name: Add several documents
           request:
+            field:
+              source_directory:
+                description: The absolute folder a relative file path is read from.
+                  Leave it out when the path is absolute.
             model:
               InvoiceKind:
                 summary: Whether the autónomo issued the invoice (``ISSUED``, a sale)
@@ -8818,6 +8832,11 @@ operation:
         probe:
           description: Check a file you picked before storing it.
           name: Check a file
+          request:
+            field:
+              source_directory:
+                description: The absolute folder a relative file path is read from.
+                  Leave it out when the path is absolute.
         query:
           description: Find stored documents, or one by its reference.
           name: Find documents
@@ -9118,6 +9137,11 @@ operation:
           add:
             description: Attach a document you chose to an inventory.
             name: Add an inventory document
+            request:
+              field:
+                source_directory:
+                  description: The absolute folder a relative file path is read from.
+                    Leave it out when the path is absolute.
         inspect:
           description: Show an inventory with its movements and history.
           name: Inventory details
@@ -9312,6 +9336,15 @@ operation:
                 summary: Strict invoice-add transport; domain owns normalization and
                   invariants.
               InvoiceAddLine:
+                field:
+                  iva_rate:
+                    description: 'The line''s Spanish IVA rate as one of the slots
+                      `payload_vocabulary` lists, never a percentage. A foreign VAT
+                      has no slot, since it is not Spanish IVA: state the line as
+                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
+                      and subtotal, and an iva_category that is not subject, such
+                      as operacion_no_sujeta for a service or purchase located outside
+                      Spain.'
                 summary: Closed JSON-safe line input resolved into a dated canonical
                   line by the worker.
               InvoiceKind:
@@ -9329,6 +9362,11 @@ operation:
         attach_document:
           description: Attach a file or a stored document to an invoice.
           name: Attach a document to an invoice
+          request:
+            field:
+              source_directory:
+                description: The absolute folder a relative file path is read from.
+                  Leave it out when the path is absolute.
         detach_document:
           description: Stop recording a kept document as an invoice's source. The
             document stays stored and can be attached to another invoice.
@@ -9439,6 +9477,15 @@ operation:
                 summary: A draft's premises facts as typed; any length is asked about,
                   and a served finding answers it.
               InvoiceFiguresPreviewLine:
+                field:
+                  iva_rate:
+                    description: 'The line''s Spanish IVA rate as one of the slots
+                      `payload_vocabulary` lists, never a percentage. A foreign VAT
+                      has no slot, since it is not Spanish IVA: state the line as
+                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
+                      and subtotal, and an iva_category that is not subject, such
+                      as operacion_no_sujeta for a service or purchase located outside
+                      Spain.'
                 summary: One draft line. Stated figures are what the document prints;
                   the rest is typed.
               InvoiceFiguresPreviewStored:

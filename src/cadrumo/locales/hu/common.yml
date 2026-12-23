@@ -3039,6 +3039,9 @@ desktop:
         supplier: Szállító
         taxable_base: Adóalap
       record_added: Dokumentum hozzáadva
+      record_added_again: Dokumentum hozzáadva. Ugyanez a fájl már szerepelt egy másik
+        bejegyzésben.
+      record_held: Ez a dokumentum már el volt mentve; semmi sem lett hozzáadva.
       record_refused: 'Így írd: 2026-10-15, 60,50 vagy 21'
       record_removed: Bejegyzés törölve
       record_saved: Bejegyzés mentve
@@ -7718,10 +7721,13 @@ mcp:
         előnézete, besorolás, kötegelt frissítés), a payload_vocabulary az áfakategória-tokeneket
         is felsorolja jelentésükkel az iva_categories alatt, valamint az iva_category_paths
         a mező helyét nevezi meg; a tokenek a vocabulary_limit és a vocabulary_cursor
-        szerint lapozhatók. Az alapértelmezett leírás kihagyja a katalógust, hogy
-        a séma kicsi maradjon. Az opcionális szókincslapokhoz állítsd be a vocabulary_limit-et
-        (1–20), majd a vocabulary_cursor-t a next_cursor-ra; a lapok mérete bájtban
-        korlátozott. A logical_generation maradjon változatlan a lapok között'
+        szerint lapozhatók. Az accepted_values felsorolja a számlaosztály, a helyesbítési
+        adatok, a kibocsátói választások és a tételkulcs minden elfogadott értékét
+        a jelentésükkel és az útvonalakkal együtt. Az alapértelmezett leírás kihagyja
+        a katalógust, hogy a séma kicsi maradjon. Az opcionális szókincslapokhoz állítsd
+        be a vocabulary_limit-et (1–20), majd a vocabulary_cursor-t a next_cursor-ra;
+        a lapok mérete bájtban korlátozott. A logical_generation maradjon változatlan
+        a lapok között'
       title: Művelet leírása
     execute:
       description: 'Beküld egy regisztrált műveletet az aktuális profiljogosultsággal.
@@ -8986,6 +8992,11 @@ operation:
         add:
           description: Egy igazoló dokumentumot tárol a profilban.
           name: Dokumentum hozzáadása
+          request:
+            field:
+              source_directory:
+                description: Az az abszolút mappa, ahonnan a relatív fájlútvonal olvasható.
+                  Hagyd el, ha az útvonal abszolút.
         add-stream:
           description: Mentsd a védett bemenetről érkező bizonylatot a profil titkosított
             tárolójába.
@@ -9000,6 +9011,10 @@ operation:
           description: Egyszerre több igazoló dokumentumot tárol.
           name: Több dokumentum hozzáadása
           request:
+            field:
+              source_directory:
+                description: Az az abszolút mappa, ahonnan a relatív fájlútvonal olvasható.
+                  Hagyd el, ha az útvonal abszolút.
             model:
               InvoiceKind:
                 summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
@@ -9047,6 +9062,11 @@ operation:
         probe:
           description: Ellenőrzi a kiválasztott fájlt, mielőtt eltárolnád.
           name: Fájl ellenőrzése
+          request:
+            field:
+              source_directory:
+                description: Az az abszolút mappa, ahonnan a relatív fájlútvonal olvasható.
+                  Hagyd el, ha az útvonal abszolút.
         query:
           description: Tárolt dokumentumokat keres, vagy egyet a hivatkozása alapján.
           name: Dokumentumok keresése
@@ -9357,6 +9377,11 @@ operation:
           add:
             description: Egy általad választott dokumentumot csatol egy készlethez.
             name: Dokumentum hozzáadása a készlethez
+            request:
+              field:
+                source_directory:
+                  description: Az az abszolút mappa, ahonnan a relatív fájlútvonal
+                    olvasható. Hagyd el, ha az útvonal abszolút.
         inspect:
           description: Megmutat egy készletet a mozgásaival és előzményeivel.
           name: Készlet részletei
@@ -9559,6 +9584,15 @@ operation:
                 summary: Szigorú számlafelvételi átvitel; a normalizálást és az invariánsokat
                   a tartomány kezeli.
               InvoiceAddLine:
+                field:
+                  iva_rate:
+                    description: 'A tétel spanyol áfakulcsa a `payload_vocabulary`
+                      által felsorolt tokenek egyikeként, soha nem százalékként. A
+                      külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
+                      NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
+                      unit_price és a subtotal része, az iva_category pedig legyen
+                      áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
+                      kívül teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: Zárt, JSON-biztos sorbemenet, amelyet a munkavégző keltezett
                   kanonikus sorrá old fel.
               InvoiceKind:
@@ -9576,6 +9610,11 @@ operation:
         attach_document:
           description: Fájlt vagy tárolt dokumentumot csatol egy számlához.
           name: Dokumentum csatolása egy számlához
+          request:
+            field:
+              source_directory:
+                description: Az az abszolút mappa, ahonnan a relatív fájlútvonal olvasható.
+                  Hagyd el, ha az útvonal abszolút.
         detach_document:
           description: Megszünteti, hogy egy tárolt dokumentum egy számla forrásaként
             legyen nyilvántartva. A dokumentum tárolva marad, és egy másik számlához
@@ -9693,6 +9732,15 @@ operation:
                 summary: Egy tervezet helyiségadatai, ahogy begépelték; bármilyen
                   időtartamra rákérdez, és egy visszaadott megállapítás válaszol rá.
               InvoiceFiguresPreviewLine:
+                field:
+                  iva_rate:
+                    description: 'A tétel spanyol áfakulcsa a `payload_vocabulary`
+                      által felsorolt tokenek egyikeként, soha nem százalékként. A
+                      külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
+                      NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
+                      unit_price és a subtotal része, az iva_category pedig legyen
+                      áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
+                      kívül teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: A tervezet egy sora. A megadott összegek azok, amelyeket
                   a dokumentum kinyomtat; a többi típusos.
               InvoiceFiguresPreviewStored:

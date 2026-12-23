@@ -27,7 +27,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.identity.digest import ContentDigest
-from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
+from ...core.models import SOURCE_DIRECTORY_DESCRIPTION, STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.attachments.errors import AttachmentNotFoundError
@@ -98,7 +98,9 @@ class InvoiceDocumentAttachRequest(BaseModel):
     profile_id: UUID
     invoice_id: str = Field(min_length=1, max_length=64)
     source_path: _EvidencePath | None = None
-    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(
+        default=None, description=SOURCE_DIRECTORY_DESCRIPTION, json_schema_extra=host_filled_schema()
+    )
     evidence_id: str | None = Field(default=None, min_length=1, max_length=64)
 
     @model_validator(mode="after")

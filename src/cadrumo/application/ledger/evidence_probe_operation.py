@@ -24,7 +24,7 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.document_shape import DocumentShape
 from ...core.errors.hierarchy import pydantic_validation_boundary
-from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
+from ...core.models import SOURCE_DIRECTORY_DESCRIPTION, STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -55,7 +55,9 @@ class LedgerEvidenceProbeRequest(BaseModel):
 
     profile_id: UUID
     source_path: _EvidencePath
-    source_directory: _EvidencePath | None = Field(default=None, json_schema_extra=host_filled_schema())
+    source_directory: _EvidencePath | None = Field(
+        default=None, description=SOURCE_DIRECTORY_DESCRIPTION, json_schema_extra=host_filled_schema()
+    )
 
 
 class LedgerEvidenceProbeProjection(BaseModel):

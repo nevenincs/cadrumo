@@ -48,6 +48,7 @@ from ...domain.invoices.figures import (
     compute_invoice_figures,
     compute_line_figures,
     dated_rate_slots,
+    line_rate_undeclared_finding,
     rate_refusal_finding,
 )
 from ...domain.invoices.models import Invoice
@@ -155,15 +156,6 @@ def _slots_on_date(
         return dated_rate_slots(on_date, authority=operation)
 
 
-def _rate_undeclared_finding(token: str) -> FigureFinding:
-    return FigureFinding(
-        FigureFindingCode.LINE_RATE_UNDECLARED,
-        "invoice line IVA rate is not declared by the active registry",
-        ("iva_rate",),
-        values={"slot": token},
-    )
-
-
 def _line_figures(
     line: InvoiceFiguresPreviewLine,
     slots: tuple[DatedRateSlot, ...] | None,
@@ -181,7 +173,7 @@ def _line_figures(
     rate_findings: tuple[FigureFinding, ...] = ()
     if line.iva_rate is not None and slots is not None:
         if slot is None:
-            rate_findings = (_rate_undeclared_finding(line.iva_rate),)
+            rate_findings = (line_rate_undeclared_finding(line.iva_rate),)
         elif not slot.in_force:
             rate_findings = (rate_refusal_finding(slot.slot, on_date, coverage_gap=slot.coverage_gap),)
     if not rate_findings:
