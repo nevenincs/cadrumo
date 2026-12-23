@@ -210,10 +210,22 @@ def test_declarations_page_shape_context_field_set_is_closed() -> None:
         "comboitem_count",
         "table_count",
         "form_count",
+        "button_count",
         "buttons",
         "list_headers",
         "raw_sha256",
     }
+
+
+def test_the_page_shape_never_records_a_caption_that_is_not_the_registers_own() -> None:
+    context = declarations_page_shape_context(
+        "<html><body><button>SYNTHETIC PERSON NAME</button><button>Buscar</button><button>Ver</button></body></html>",
+        landing_url="https://www6.agenciatributaria.gob.es/",
+        stage="post_buscar",
+    )
+
+    assert "SYNTHETIC" not in repr(context)
+    assert (context["button_count"], context["buttons"], context["has_buscar_button"]) == (3, ("Buscar", "Ver"), True)
 
 
 def test_modelo_303_filed_observation_derives_compensation_available() -> None:

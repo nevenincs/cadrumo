@@ -124,6 +124,11 @@ EJERCICIO_OPTION_RE: Final[re.Pattern[str]] = re.compile(r"^(?P<ejercicio>[0-9]{
 # posts at once; an action that posts nothing costs this long and no more.
 _OPEN_EXCHANGE_START_MS: Final = 150
 _SELECT_EXCHANGE_START_MS: Final = 300
+# A search always posts, and giving one up costs a whole reload of the form.
+_SEARCH_EXCHANGE_START_MS: Final = 2000
+# Modelos in a row, from the first, whose years cannot be read before the form
+# itself is taken to be undrivable.
+_UNREAD_MODELOS_LIMIT: Final = 3
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
 _FORM_COMPLAINT_SELECTOR: Final = ".z-messagebox-window, .z-errorbox"
@@ -327,6 +332,11 @@ def filed_register_ejercicio_options(html: str) -> tuple[int, ...]:
     )
 
 
+def _not_reused(modelo: str, ejercicio: int, reason: str) -> None:
+    """Record why a search could not be trusted on the form as it stood."""
+    log.info("declarations register form not reused modelo=%s ejercicio=%d reason=%s", modelo, ejercicio, reason)
+
+
 class _RegisterForm:
     """The register's search form on one page, kept open from one search to the next.
 
@@ -362,7 +372,7 @@ class _RegisterForm:
         exchanges = self._observed()
         self.forget()
         await _open_register_form(self._page)
-        await _open_combobox(self._page, label_text="Modelo (*)", exchanges=exchanges)
+        await _open_combobox(self._page, label_text="Modelo (*)", option_pattern=MODELO_OPTION_RE, exchanges=exchanges)
         return filed_register_modelo_options(await self._page.content())
 
     async def offered_ejercicios(self, modelo: str) -> tuple[int, ...] | None:
@@ -377,7 +387,9 @@ class _RegisterForm:
             exchanges=exchanges,
         ):
             return None
-        await _open_combobox(self._page, label_text="Ejercicio (*)", exchanges=exchanges)
+        await _open_combobox(
+            self._page, label_text="Ejercicio (*)", option_pattern=EJERCICIO_OPTION_RE, exchanges=exchanges
+        )
         ejercicios = filed_register_ejercicio_options(await self._page.content())
         self._modelo = modelo
         return ejercicios
@@ -437,7 +449,7 @@ class _RegisterForm:
                 read_policy=read_policy,
                 exchanges=exchanges,
             ):
-                return None
+                return _not_reused(modelo, ejercicio, "modelo not selected")
             if not await select_combobox_value(
                 page,
                 label_text="Ejercicio (*)",
@@ -446,9 +458,9 @@ class _RegisterForm:
                 read_policy=read_policy,
                 exchanges=exchanges,
             ):
-                return None
+                return _not_reused(modelo, ejercicio, "year not selected")
             if not await self._selected(modelo=modelo, ejercicio=ejercicio):
-                return None
+                return _not_reused(modelo, ejercicio, "form shows another search")
             answered_before = exchanges.answered
             await _press_buscar(page, modelo=modelo, ejercicio=ejercicio, read_policy=read_policy)
             if not await _after_form_action(
@@ -456,23 +468,17 @@ class _RegisterForm:
                 exchanges,
                 answered_before=answered_before,
                 unobserved_ms=0,
-                start_within_ms=_SELECT_EXCHANGE_START_MS,
+                start_within_ms=_SEARCH_EXCHANGE_START_MS,
             ):
-                return None
+                return _not_reused(modelo, ejercicio, "search not seen answered")
             assert_declarations_read_landing(page.url, policy=read_policy)
             if await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).count():
-                return None
+                return _not_reused(modelo, ejercicio, "form complains")
             rows = register_rows_from_snapshot(await page.content(), modelo=modelo, ejercicio=ejercicio)
         except (PlaywrightError, SedeNavigationError, SedeParseError) as exc:
-            log.info(
-                "declarations register form not reusable modelo=%s ejercicio=%d error=%s",
-                modelo,
-                ejercicio,
-                exc.__class__.__name__,
-            )
-            return None
+            return _not_reused(modelo, ejercicio, exc.__class__.__name__)
         if any(row.expediente_id in shown_ids for row in rows):
-            return None
+            return _not_reused(modelo, ejercicio, "rows of the previous search")
         return rows
 
     async def _selected(self, *, modelo: str, ejercicio: int) -> bool:
@@ -519,10 +525,10 @@ async def discover_filed_declaration_availability(
     completeness against them. A pair that was not asked about, or whose search
     failed, is reported as exactly that and never as one with no declaration.
 
-    A modelo whose ejercicio enumeration fails is skipped with a logged
-    diagnostic rather than failing the whole read, because the offered set is
-    additive by construction. A session AEAT has ended does fail the read: every
-    later answer would be missing for the same reason.
+    A modelo whose ejercicio enumeration fails is reported with ``years_read``
+    false rather than failing the whole read. A session AEAT has ended does fail
+    the read, and so does a form that gives no years from the start: every later
+    answer would be missing for the same reason.
 
     Args:
         session: Authenticated AEAT session whose ``storage_state_path`` carries
@@ -541,8 +547,8 @@ async def discover_filed_declaration_availability(
         answers to those asked about.
 
     Raises:
-        SedeNavigationError: When the register form does not load, or AEAT ends
-            the session.
+        SedeNavigationError: When the register form does not load or cannot be
+            driven, or AEAT ends the session.
         SedeParseError: When the modelo combobox renders no modelo-shaped option.
     """
     resolved_settings = settings or Settings()
@@ -578,6 +584,7 @@ async def read_register_availability(
         len(read),
     )
     items.extend(FiledDeclarationAvailability(modelo=modelo) for modelo in offered if modelo not in read)
+    years_read = 0
     for position, modelo in enumerate(read, start=1):
         item = await _read_modelo_availability(
             form,
@@ -585,8 +592,14 @@ async def read_register_availability(
             ask=ask,
             search_timeout_seconds=search_timeout_ms / 1000,
         )
-        if item is not None:
-            items.append(item)
+        items.append(item)
+        years_read += item.years_read
+        if not years_read and position >= min(_UNREAD_MODELOS_LIMIT, len(read)):
+            raise SedeNavigationError(
+                f"declaraciones register gave the years of none of the first {position} modelo(s) read",
+                translated_message=tr("adapters.sede.errors.parse_failed"),
+                failure_mode=SedeFailureMode.EXTERNAL_SHAPE_CHANGED,
+            )
         if on_modelo_read is not None:
             await on_modelo_read(position, len(read))
     return FiledDeclarationAvailabilityReport(items=tuple(items), discovered_at=now())
@@ -598,7 +611,7 @@ async def _read_modelo_availability(
     *,
     ask: Callable[[str, int], bool] | None,
     search_timeout_seconds: float,
-) -> FiledDeclarationAvailability | None:
+) -> FiledDeclarationAvailability:
     """Read one modelo's offered years and answer the pairs ``ask`` accepts."""
     try:
         ejercicios = await form.offered_ejercicios(modelo)
@@ -611,10 +624,10 @@ async def _read_modelo_availability(
         )
         # The form may have been left half driven; the next modelo needs a whole one.
         await form.offered_modelos()
-        return None
+        return FiledDeclarationAvailability(modelo=modelo, years_read=False)
     if ejercicios is None:
         log.info("discover_filed_declaration_availability: modelo option vanished between reads modelo=%s", modelo)
-        return None
+        return FiledDeclarationAvailability(modelo=modelo, years_read=False)
     answers: list[FiledRegisterAnswer] = []
     for ejercicio in ejercicios:
         if ask is None or not ask(modelo, ejercicio):
@@ -1102,10 +1115,15 @@ async def _open_combobox(
     page: Page,
     *,
     label_text: str,
+    option_pattern: re.Pattern[str],
     read_policy: RemoteStateGuardPolicy = READ_GUARD_POLICY,
     exchanges: ZkExchanges | None = None,
 ) -> None:
-    """Click open the combobox rendered after ``label_text``.
+    """Leave the combobox rendered after ``label_text`` open, whether or not it already was.
+
+    The button toggles the list, so clicking it while the list shows would close
+    it and leave no option to pick. ``option_pattern`` tells this combobox's
+    options from the other one's.
 
     Extracted from :func:`select_combobox_value` so the availability reader
     opens a combobox through the same locator and the same read-action assertion
@@ -1114,6 +1132,8 @@ async def _open_combobox(
     Raises:
         SedeNavigationError: When the combobox button cannot be clicked.
     """
+    if await _shows_options(page, option_pattern):
+        return
     label = page.get_by_text(label_text, exact=True).first
     button = label.locator('xpath=following::a[contains(@class,"z-combobox-button")][1]')
     answered_before = exchanges.answered if exchanges is not None else 0
@@ -1128,6 +1148,12 @@ async def _open_combobox(
     await _after_form_action(
         page, exchanges, answered_before=answered_before, unobserved_ms=400, start_within_ms=_OPEN_EXCHANGE_START_MS
     )
+
+
+async def _shows_options(page: Page, option_pattern: re.Pattern[str]) -> bool:
+    """Return whether a list with an option of this shape is open on the page."""
+    shown = await page.locator(".z-comboitem-text").filter(visible=True).all_text_contents()
+    return any(option_pattern.match(" ".join(text.split())) for text in shown)
 
 
 async def _after_form_action(
@@ -1167,7 +1193,9 @@ async def select_combobox_value(
     Raises:
         SedeParseError: When distinct option labels parse to ``option_match``.
     """
-    await _open_combobox(page, label_text=label_text, read_policy=read_policy, exchanges=exchanges)
+    await _open_combobox(
+        page, label_text=label_text, option_pattern=option_pattern, read_policy=read_policy, exchanges=exchanges
+    )
 
     options = page.locator(".z-comboitem-text")
     # Each option pattern captures the option's identifier as its one group. An

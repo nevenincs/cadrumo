@@ -69,6 +69,7 @@ class _Availability:
 
     modelo: str
     ejercicios: tuple[int, ...]
+    years_read: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -502,6 +503,7 @@ def test_discovery_reports_what_the_register_holds_and_asks_only_what_can_be_rea
             return _AvailabilityReport(
                 items=(
                     _Availability(modelo="005", ejercicios=()),
+                    _Availability(modelo="130", ejercicios=(), years_read=False),
                     _Availability(modelo="303", ejercicios=tuple(range(this_year + 1, this_year - 4, -1))),
                 ),
                 discovered_at=datetime(2026, 8, 7, 10, 0, tzinfo=UTC),
@@ -524,7 +526,12 @@ def test_discovery_reports_what_the_register_holds_and_asks_only_what_can_be_rea
         ("303", this_year - 1, 4)
     ]
     assert report.searched_count == 3
-    assert [(pair.modelo, pair.ejercicio) for pair in report.unanswered] == [("303", this_year)]
+    assert [(pair.modelo, pair.ejercicio) for pair in report.unanswered] == [
+        ("303", this_year),
+        ("130", this_year),
+        ("130", this_year - 1),
+        ("130", this_year - 2),
+    ]
     assert report.offered_modelos_not_read == ("005",)
     assert report.walk_pairs == (("303", this_year), ("303", this_year - 1), ("303", this_year - 2))
 

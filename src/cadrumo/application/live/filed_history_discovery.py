@@ -164,8 +164,17 @@ async def discover_filed_history(
         availability=availability,
         scoping_signal=scoping_signal,
     )
+    # A form whose years could not be read was not searched at all. Its years in
+    # range are named as unanswered, because silence would read as nothing filed.
+    first_year = operation.supported_filing_years().floor if year_from is None else year_from
+    unread = tuple(
+        FiledHistoryUnansweredPair(modelo=modelo, ejercicio=ejercicio)
+        for modelo in sorted({item.modelo for item in availability.items if not item.years_read})
+        for ejercicio in range(last_year, first_year - 1, -1)
+    )
     return report.model_copy(
         update={
+            "unanswered": (*report.unanswered, *unread) if search_register else report.unanswered,
             "pairs": tuple(pair for pair in report.pairs if in_range(pair.ejercicio)),
             "offered_modelos_not_read": tuple(
                 sorted({item.modelo for item in availability.items if item.modelo not in readable})
@@ -287,7 +296,7 @@ class FiledHistoryRegisterFiling(BaseModel):
 
 
 class FiledHistoryUnansweredPair(BaseModel):
-    """One ``(modelo, ejercicio)`` whose register search gave no answer."""
+    """One ``(modelo, ejercicio)`` the register was to be searched for and gave no answer on."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -317,7 +326,9 @@ class FiledHistoryDiscoveryReport(BaseModel):
             searches made. A pair missing here has no declaration only if it was
             searched and is not in ``unanswered``.
         searched_count: How many pairs the register was searched for.
-        unanswered: Searched pairs that gave no answer, which is not an empty one.
+        unanswered: Pairs the register was to be searched for and gave no answer
+            on, which is not an empty one. Those of a modelo whose years could
+            not be read are here too, and are not in ``searched_count``.
         offered_modelos_not_read: Modelos the register offers and Cadrumo has no
             register read for. Whether anything was filed under them is unknown.
     """

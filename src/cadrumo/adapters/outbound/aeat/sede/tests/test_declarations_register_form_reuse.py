@@ -22,6 +22,7 @@ from ......core.config import override_settings
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..declarations import DeclaracionesRegisterSession, read_register_availability
+from ..errors import SedeNavigationError
 from .declarations_register_test_support import offline_aeat_session
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
@@ -32,9 +33,9 @@ _EMPTY = "No se han encontrado resultados para la consulta realizada."
 _FORM = """<!doctype html><html><body>
 <div id="complaint" class="z-messagebox-window" style="display:none">Error</div>
 <div><span>Modelo (*)</span><input class="z-combobox-input" id="modelo"><a class="z-combobox-button" href="#">v</a></div>
-<div>%(modelos)s</div>
+<div id="modelos" class="z-combobox-popup" style="display:none">%(modelos)s</div>
 <div><span>Ejercicio (*)</span><input class="z-combobox-input" id="ejercicio"><a class="z-combobox-button" href="#">v</a></div>
-<div id="years"></div>
+<div id="years" class="z-combobox-popup" style="display:none"></div>
 <button class="z-button">Buscar</button>
 <div class="z-listbox" id="grid"></div>
 <script>
@@ -43,14 +44,24 @@ _FORM = """<!doctype html><html><body>
     const reply = await fetch("zkau", {method: "POST", body: JSON.stringify(event)});
     if (!reply.ok) return;
     const answer = await reply.json();
+    if (answer.close) document.querySelectorAll(".z-combobox-button").forEach((b) => b.remove());
     if (answer.years) el("years").innerHTML = answer.years
       .map((y) => `<div class="z-comboitem-text">${y}</div>`).join("");
     if (answer.rows !== undefined) el("grid").innerHTML = answer.rows;
     if (answer.complaint) el("complaint").style.display = "block";
   }
+  // The button opens a closed list and closes an open one; only one list is open at a time.
+  function toggle(list) {
+    for (const popup of document.querySelectorAll(".z-combobox-popup")) {
+      popup.style.display = popup === list && popup.style.display === "none" ? "block" : "none";
+    }
+  }
   document.addEventListener("click", (click) => {
+    const button = click.target.closest(".z-combobox-button");
+    if (button) toggle(button.parentElement.nextElementSibling);
     const option = click.target.closest(".z-comboitem-text");
     if (option) {
+      toggle(null);
       const isYear = option.parentElement.id === "years";
       el(isYear ? "ejercicio" : "modelo").value = option.textContent;
       if (!isYear) post({modelo: option.textContent.split(" ")[0]});
@@ -84,6 +95,7 @@ class _Register:
     modelos: tuple[str, ...] = ("100", "303")
     years: tuple[int, ...] = (_YEAR, _YEAR - 1, _YEAR - 2)
     trouble: dict[tuple[str, int], str] = field(default_factory=dict)
+    yearless: tuple[str, ...] = ()
     form_loads: int = 0
     searches: list[tuple[str, int]] = field(default_factory=list)
 
@@ -99,6 +111,9 @@ class _Register:
             await route.fulfill(status=204, body="")
             return
         event = json.loads(request.post_data or "{}")
+        if event.get("modelo") in self.yearless:
+            await route.fulfill(json={"close": True})
+            return
         if "modelo" in event:
             await route.fulfill(json={"years": self.years})
             return
@@ -200,3 +215,29 @@ def test_the_availability_read_counts_what_the_register_holds() -> None:
     }
     assert register.form_loads == 1
     assert progress == [(1, 2), (2, 2)]
+
+
+def _read_all(register: _Register):
+    async def read():
+        async with _browser_page(register) as page:
+            return await read_register_availability(
+                page, search_timeout_ms=10_000, ask=lambda _modelo, _ejercicio: True
+            )
+
+    return asyncio.run(read())
+
+
+def test_a_modelo_whose_years_cannot_be_read_is_named_and_does_not_spoil_the_next() -> None:
+    report = _read_all(_Register(_FILED, modelos=("036", "303"), years=(_YEAR,), yearless=("036",)))
+
+    assert [(item.modelo, item.years_read) for item in report.items] == [("036", False), ("303", True)]
+    assert report.answered_pairs == (("303", _YEAR, 2),)
+
+
+def test_a_form_that_gives_no_years_at_all_fails_the_read() -> None:
+    register = _Register(_FILED, modelos=("036", "100", "111", "303"), yearless=("036", "100", "111", "303"))
+
+    with pytest.raises(SedeNavigationError):
+        _read_all(register)
+
+    assert register.form_loads < len(register.modelos) + 1

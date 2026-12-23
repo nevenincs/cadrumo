@@ -297,6 +297,8 @@ class FiledDeclarationAvailability(BaseModel):
             before historical ones. Empty for a modelo whose years were not read.
         answers: What the register answered for each of those years it was
             searched for. A year without an entry was not searched.
+        years_read: ``False`` when the years were asked for and could not be read,
+            so nothing is known about this modelo.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -304,6 +306,7 @@ class FiledDeclarationAvailability(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     ejercicios: tuple[int, ...] = ()
     answers: tuple[FiledRegisterAnswer, ...] = ()
+    years_read: bool = True
     mode: Literal["read"] = "read"
 
     @field_validator("ejercicios")

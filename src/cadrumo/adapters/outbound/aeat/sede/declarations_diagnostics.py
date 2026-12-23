@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 from .....core.hashing import sha256_hex
 from ..html import parse_html
 from ..playwright import Page, PlaywrightError
 from .adapter_utils import bounded_text, normalize_response_text, redacted_url
 from .declarations_listbox import NO_RESULTS_TEXT, has_class
+
+# The page header has buttons of its own, and one is captioned with the signed-in
+# person's name. Only the register's captions are recorded; the rest are counted.
+_REGISTER_BUTTON_CAPTIONS: Final = frozenset({"Buscar", "Limpiar", "Dar de baja", "Ver"})
 
 
 async def declarations_page_shape_context_from_page(
@@ -49,7 +55,8 @@ def declarations_page_shape_context(
 
     soup = parse_html(html)
     normalized_text = normalize_response_text(soup.get_text(" ", strip=True))
-    buttons = tuple(bounded_text(button.get_text(" ", strip=True)) for button in soup.find_all("button")[:12])
+    captions = tuple(" ".join(button.get_text(" ", strip=True).split()) for button in soup.find_all("button"))
+    buttons = tuple(dict.fromkeys(caption for caption in captions if caption in _REGISTER_BUTTON_CAPTIONS))
     headers = tuple(
         bounded_text(header.get_text(" ", strip=True))
         for header in soup.find_all(class_=has_class("z-listheader"))[:12]
@@ -64,13 +71,14 @@ def declarations_page_shape_context(
         "title": _title_text,
         "has_modelo_label": "modelo (*)" in normalized_text,
         "has_ejercicio_label": "ejercicio (*)" in normalized_text,
-        "has_buscar_button": any(button.casefold() == "buscar" for button in buttons),
+        "has_buscar_button": "Buscar" in buttons,
         "has_no_results_text": normalize_response_text(NO_RESULTS_TEXT) in normalized_text,
         "listbox_count": len(soup.find_all(class_=has_class("z-listbox"))),
         "listitem_count": len(soup.find_all(class_=has_class("z-listitem"))),
         "comboitem_count": len(soup.find_all(class_=has_class("z-comboitem"))),
         "table_count": len(soup.find_all("table")),
         "form_count": len(soup.find_all("form")),
+        "button_count": len(captions),
         "buttons": buttons,
         "list_headers": headers,
         "raw_sha256": sha256_hex(html.encode("utf-8")),

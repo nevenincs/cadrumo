@@ -102,6 +102,7 @@ class _SyntheticDeclaration:
 class _AvailabilityItem:
     modelo: str
     ejercicios: tuple[int, ...]
+    years_read: bool = True
 
 
 @dataclass(frozen=True, slots=True)

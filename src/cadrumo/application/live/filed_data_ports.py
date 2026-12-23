@@ -87,6 +87,11 @@ class FiledDeclarationAvailabilityProtocol(Protocol):
         """Return offered filing years in register order."""
         ...
 
+    @property
+    def years_read(self) -> bool:
+        """Return ``False`` when the years were asked for and could not be read."""
+        ...
+
 
 class FiledDeclarationAvailabilityReportProtocol(Protocol):
     """Read-only offered-option report returned by the acquisition port."""
