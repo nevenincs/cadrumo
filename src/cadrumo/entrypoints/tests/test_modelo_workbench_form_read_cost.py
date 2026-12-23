@@ -29,7 +29,7 @@ from ...adapters.persistence.profile import modelos_calculation
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.modelos_calculation import (
     CalculationRevisionCatalogueRepository,
-    _SessionValidatedCatalogues,
+    SessionValidatedCatalogues,
 )
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
@@ -362,7 +362,7 @@ def test_a_form_read_decodes_only_the_revisions_of_its_own_declaration(
             return validate(repository, payload, **arguments)
 
         # Nothing is held validated, as after a start.
-        monkeypatch.setattr(modelos_calculation, "_SESSION_VALIDATED_CATALOGUES", _SessionValidatedCatalogues())
+        monkeypatch.setattr(modelos_calculation, "_SESSION_VALIDATED_CATALOGUES", SessionValidatedCatalogues())
         monkeypatch.setattr(CalculationRevisionCatalogueRepository, "_validated_catalogue", validating)
         served = _served(work)
 

@@ -195,7 +195,7 @@ class _ValidationInputs:
     reused under another operation, whatever scope encloses the read; the
     parent authorities by value, as read for this call. The result is held by
     one repository, which composition builds for each operation's ports, and by
-    :class:`_SessionValidatedCatalogues` for the later operations of the same
+    :class:`SessionValidatedCatalogues` for the later operations of the same
     bucket session.
     """
 
@@ -330,7 +330,7 @@ class _LoadedRow:
     validated: _ValidatedCatalogue
 
 
-class _SessionValidatedCatalogues:
+class SessionValidatedCatalogues:
     """The catalogue last validated under each open bucket session, for every operation it serves.
 
     Composition builds a repository for each operation's ports, so a
@@ -413,7 +413,7 @@ class _SessionValidatedCatalogues:
             self._written[session] = (ref(engine), written)
 
 
-_SESSION_VALIDATED_CATALOGUES = _SessionValidatedCatalogues()
+_SESSION_VALIDATED_CATALOGUES = SessionValidatedCatalogues()
 
 
 class _StoredRendering(TypedDict, total=False):
