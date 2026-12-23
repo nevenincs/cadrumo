@@ -185,6 +185,7 @@ def _ports(
     filings: Callable[[], tuple[ModeloRecord, ...]] = lambda: (),
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None] = lambda: None,
     held_notification_documents: Callable[[], frozenset[str]] = frozenset,
+    filed_register_years: Callable[[], frozenset[int]] = frozenset,
     auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
     taxpayer_profile: Callable[[date], TaxpayerProfile] | None = None,
 ) -> AeatSyncStatusPorts:
@@ -202,6 +203,7 @@ def _ports(
         verify_observations=verify_observations,
         latest_expedientes=latest_expedientes,
         held_notification_documents=held_notification_documents,
+        filed_register_years=filed_register_years,
         auth_provider=auth_provider,
         taxpayer_profile=(
             (lambda _today: _taxpayer(operation=operation)) if taxpayer_profile is None else taxpayer_profile
@@ -448,6 +450,26 @@ def test_year_choices_span_the_registry_declared_support_floor_to_horizon(
     assert status.filed_declaration_years[-1] >= declared["horizon"]
     assert list(status.filed_declaration_years) == list(
         range(status.filed_declaration_years[0], status.filed_declaration_years[-1] + 1)
+    )
+
+
+def test_a_year_the_stored_register_reading_knows_is_offered_although_no_edition_is_authored_for_it(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The years a run may take come from what is held and known, so a year below the first authored one is shown."""
+    oldest_known = authority_operation.supported_filing_years().floor - 2
+    ports = _ports(operation=authority_operation, filed_register_years=lambda: frozenset({oldest_known}))
+
+    status = _load(ports, authority_operation).status
+
+    assert list(status.filed_declaration_years) == list(range(oldest_known, _NOW.year + 1))
+    # A year read from another year's edition offers the modelos that edition's capture queries.
+    assert status.selection_scope.filed_declaration_modelos
+    assert (
+        status.selection_scope.filed_declaration_modelos
+        == (
+            _load(_ports(operation=authority_operation), authority_operation).status.selection_scope
+        ).filed_declaration_modelos
     )
 
 

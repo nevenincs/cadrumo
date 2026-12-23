@@ -24,7 +24,7 @@ Filed declarations are read as
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Final
@@ -49,6 +49,7 @@ from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..live.borrador_100_import import borrador_import_years
 from ..live.filed_capture_queries import filed_capture_modelos
+from ..live.filed_history_discovery import filed_history_default_first_year
 from ..live.iva_wallet_target import next_iva_wallet_target
 from ..live.live_operation_execution import (
     publish_live_read_report,
@@ -156,6 +157,8 @@ class AeatSyncStatusPorts:
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None]
     held_notification_documents: Callable[[], frozenset[str]]
     """The certificados whose documents the profile already holds."""
+    filed_register_years: Callable[[], frozenset[int]]
+    """The years the stored register reading holds an answer for."""
     auth_provider: Callable[[], AuthProviderKind | None]
     """The AEAT sign-in method the profile declares, or ``None`` when it declares none."""
     taxpayer_profile: Callable[[date], TaxpayerProfile]
@@ -164,6 +167,20 @@ class AeatSyncStatusPorts:
 
 AeatSyncStatusPortsFactory = Callable[[str, "PinnedAuthorityOperation"], AeatSyncStatusPorts]
 """Bind the readers to one exact profile bucket and the operation's pinned authority."""
+
+
+def _offered_filed_years(
+    known: Iterable[int], *, first_asked_by_default: int, this_year: int
+) -> tuple[FilingYear, ...]:
+    """Return every year a filed-declarations run may take, oldest first.
+
+    The years come from what the profile holds and the stored register reading
+    knows, and reach the present. No year is left out for where it lies: a year
+    older than the first one a run asks by default is offered as soon as
+    anything is known of it, with every year since.
+    """
+    held = tuple(known)
+    return tuple(range(min((*held, first_asked_by_default)), max((*held, this_year)) + 1))
 
 
 def _require_bucket(bucket_id: str, *stored: str) -> None:
@@ -420,9 +437,18 @@ def _load_aeat_sync_status(
         unreadable=unreadable,
         declares_source_reads=_source_read_declarations(operation),
     )
-    years: tuple[FilingYear, ...] = tuple(sorted(operation.supported_filing_years().years))
+    support = operation.supported_filing_years()
+    years: tuple[FilingYear, ...] = tuple(sorted(support.years))
     provider = guarded((AeatSyncStatusArea.IDENTITY_CHECKS,), ports.auth_provider, None)
     today = observed_at.astimezone(MADRID_TZ).date()
+    filed_years = _offered_filed_years(
+        (
+            *guarded(filed_areas, ports.filed_register_years, frozenset()),
+            *(record.filing_year for record in filings),
+        ),
+        first_asked_by_default=filed_history_default_first_year(operation),
+        this_year=today.year,
+    )
 
     def wallet_target() -> AeatSyncIvaWalletTargetV1 | None:
         try:
@@ -438,7 +464,7 @@ def _load_aeat_sync_status(
         status=read_aeat_sync_status(
             observed_at=observed_at,
             sources=sources,
-            filed_declaration_years=years,
+            filed_declaration_years=filed_years,
             iva_wallet_years=years,
             borrador_import_years=borrador_import_years(operation),
             iva_wallet_target=guarded((AeatSyncStatusArea.IVA_WALLET,), wallet_target, None),
@@ -448,7 +474,9 @@ def _load_aeat_sync_status(
             notification_documents=() if held_documents is None else _documents_to_bring(notifications, held_documents),
             selection_scope=AeatSyncSelectionScopeV1(
                 areas=_SELECTABLE_AREAS,
-                filed_declaration_modelos=filed_capture_modelos(years, operation=operation),
+                filed_declaration_modelos=filed_capture_modelos(
+                    sorted({support.projection_coordinate(year) for year in filed_years}), operation=operation
+                ),
             ),
         ),
     )

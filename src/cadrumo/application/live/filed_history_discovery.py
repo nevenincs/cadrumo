@@ -133,6 +133,11 @@ def register_reading_availability(
     )
 
 
+def filed_history_default_first_year(operation: PinnedAuthorityOperation) -> int:
+    """Return the first year a discovery asks the register for when it is given none."""
+    return operation.supported_filing_years().floor
+
+
 async def discover_filed_history(
     *,
     filed_data_port: FiledDataCapturePort,
@@ -201,7 +206,7 @@ async def discover_filed_history(
 
     resolved_today = today or today_madrid()
     last_year = resolved_today.year if year_to is None else min(year_to, resolved_today.year)
-    first_year = operation.supported_filing_years().floor if year_from is None else year_from
+    first_year = filed_history_default_first_year(operation) if year_from is None else year_from
     readable = readable_register_modelos(operation)
     grid = tuple(
         (modelo, ejercicio) for modelo in sorted(readable) for ejercicio in range(last_year, first_year - 1, -1)
