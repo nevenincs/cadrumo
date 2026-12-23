@@ -245,6 +245,12 @@ _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     12: FINGERPRINT_FIELDS_V12,
 }
 
+#: Each field set's paths as the attribute names they walk, split once rather than for every row hashed.
+_FINGERPRINT_ATTRIBUTE_PATHS: Final[Mapping[int, tuple[tuple[str, tuple[str, ...]], ...]]] = {
+    version: tuple((label, tuple(path.split("."))) for label, path in fields)
+    for version, fields in _FINGERPRINT_FIELD_SETS.items()
+}
+
 #: The version every NEW snapshot is sealed under.
 CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 12
 
@@ -283,9 +289,9 @@ def _normalise(value: object) -> str:
     return str(value)
 
 
-def _resolve(transaction: Transaction, path: str) -> object:
+def _resolve(transaction: Transaction, attributes: tuple[str, ...]) -> object:
     target: object = transaction
-    for attr in path.split("."):
+    for attr in attributes:
         if target is None:
             return None
         target = getattr(target, attr)
@@ -307,8 +313,11 @@ def row_fingerprint(
             instead, or it compares two different questions and calls the
             difference drift.
     """
-    fields = fingerprint_fields(field_set_version)
-    canonical = "|".join(f"{label}={_normalise(_resolve(transaction, path))}" for label, path in fields)
+    fingerprint_fields(field_set_version)
+    canonical = "|".join(
+        f"{label}={_normalise(_resolve(transaction, attributes))}"
+        for label, attributes in _FINGERPRINT_ATTRIBUTE_PATHS[field_set_version]
+    )
     return sha256_hex(canonical.encode("utf-8"))
 
 

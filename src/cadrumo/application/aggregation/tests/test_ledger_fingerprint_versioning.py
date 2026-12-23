@@ -20,6 +20,7 @@ own answer.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -142,6 +143,34 @@ def _sealed_under_v1(transaction: Transaction, *, authority: GovernedFactSource)
             ),
         },
     )
+
+
+def test_a_row_is_fingerprinted_without_splitting_a_field_path_again() -> None:
+    """Each field set's dotted paths are split once, not once for every row the month totals hash."""
+    purchase = _purchase()
+    splits = 0
+
+    def count_splits(_frame: object, event: str, called: object) -> None:
+        nonlocal splits
+        if (
+            event == "c_call"
+            and getattr(called, "__name__", None) == "split"
+            and type(getattr(called, "__self__", None)) is str
+        ):
+            splits += 1
+
+    sys.setprofile(count_splits)
+    try:
+        fingerprints = [
+            row_fingerprint(purchase, field_set_version=version)
+            for version in (1, CURRENT_FINGERPRINT_FIELD_SET_VERSION)
+        ]
+    finally:
+        sys.setprofile(None)
+
+    assert splits == 0
+    assert fingerprints[1] == row_fingerprint(purchase)
+    assert fingerprints[0] != fingerprints[1], "the field sets still hash different facts"
 
 
 def test_v2_appends_to_v1_and_never_reorders_it() -> None:
