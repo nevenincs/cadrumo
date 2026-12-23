@@ -1049,7 +1049,6 @@ def test_a_date_inside_the_registry_support_carries_no_projection_finding(
         # RDL 20/2012 art. 23.Dos: 21 % from the next day.
         (date(2012, 9, 1), "0.21", "21.00"),
         (date(2020, 12, 31), "0.21", "21.00"),
-        (date(2021, 9, 15), "0.21", "21.00"),
     ),
 )
 def test_a_date_before_the_filing_years_reads_its_published_rate_without_a_warning(
@@ -1063,6 +1062,18 @@ def test_a_date_before_the_filing_years_reads_its_published_rate_without_a_warni
     assert {slot.slot: slot for slot in answer.rate_slots}["RATE_21"].fraction == PublicDecimal(decimal=fraction)
     assert answer.lines[0].iva_amount.computed == PublicDecimal(decimal=cuota)
     assert on_date < operation.supported_filing_years().date_envelope().floor
+    assert FigureFindingCode.RATE_DATE_PROJECTED not in [item.code for item in answer.findings]
+
+
+def test_the_day_before_the_registry_floor_reads_its_published_rate_without_a_warning(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    # RDL 20/2012 art. 23.Dos: 21 % from 1 September 2012, published for every day up to the floor.
+    on_date = operation.supported_filing_years().date_envelope().floor - timedelta(days=1)
+    answer = _preview(preview_draft(preview_line(iva_amount="21.00"), issued_at=on_date), operation=operation)
+
+    assert {slot.slot: slot for slot in answer.rate_slots}["RATE_21"].fraction == PublicDecimal(decimal="0.21")
+    assert answer.lines[0].iva_amount.computed == PublicDecimal(decimal="21.00")
     assert FigureFindingCode.RATE_DATE_PROJECTED not in [item.code for item in answer.findings]
 
 
