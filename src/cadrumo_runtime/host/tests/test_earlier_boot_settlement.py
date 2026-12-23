@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import threading
 import time
@@ -42,6 +43,7 @@ from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.operations.supervisor import OperationSupervisor
 from cadrumo.application.operations.terminated_owner import settle_earlier_boot_lease
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
+from cadrumo.core.logging import flush_logging
 from cadrumo.core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
@@ -286,3 +288,38 @@ def test_a_lease_a_live_owner_renewed_after_the_listing_is_never_released(
 
         assert released == _ABANDONED_READS - 1
         assert _held_leases(root) == tuple(renewed)
+
+
+@pytest.mark.parametrize("damage", ["foreign", "wrong_type"])
+def test_the_pass_skips_a_record_it_cannot_vouch_for_keeps_its_lease_and_counts_it(
+    tmp_path: Path, damage: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A record a newer build wrote, or one damaged, is never settled from here: its subject stays held."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        root = tmp_path / "runtime"
+        root.mkdir()
+        registry = supervisor_registry(executor_type=IdleExecutor, build=IdleExecutor)
+        asyncio.run(_leave_earlier_boot_work(root, profile.repository, registry, _owner(uuid4(), _binding())))
+        record = root / "operation-journals" / f"{_CREATED}.json"
+        document = json.loads(record.read_text(encoding="utf-8"))
+        if damage == "foreign":
+            # An unstarted admission has no history yet; a newer build's member then sits in its snapshot.
+            document["snapshot"]["acknowledged_by"] = "later-build"
+        else:
+            document["snapshot"]["revision"] = "0"
+        record.write_text(json.dumps(document), encoding="utf-8")
+        stored = record.read_bytes()
+        (unvouched,) = [lease for lease in _held_leases(root) if lease.operation_id == _CREATED]
+
+        with caplog.at_level(logging.INFO, logger=earlier_boot_settlement.__name__):
+            released = settle_earlier_boot_operations(root)
+            assert flush_logging()
+
+        assert released == 1
+        (settled,) = [entry for entry in caplog.records if entry.getMessage() == "earlier_boot_operations_settled"]
+        assert settled.__dict__["skipped_count"] == 1
+        assert settled.__dict__["item_count"] == 1
+        assert record.read_bytes() == stored
+        assert _held_leases(root) == (unvouched,)
+        journal = OperationJournalRepository(storage_root=root)
+        assert asyncio.run(journal.load(_RUNNING)).terminal_condition is OperationTerminalCondition.INTERRUPTED

@@ -1,4 +1,4 @@
-"""Native workers refuse unreadable existing journals before admitting private work."""
+"""Native workers refuse private work over a journal they cannot list, never over one record they cannot read."""
 
 from __future__ import annotations
 
@@ -105,7 +105,10 @@ def _secure_operand_keys(root: Path, profile_id: UUID, dek: bytes) -> tuple[byte
 
 
 @pytest.mark.parametrize("damage", ["superseded", "malformed_name"])
-def test_native_worker_refuses_private_submit_when_startup_journal_is_unreadable(tmp_path: Path, damage: str) -> None:
+def test_native_worker_refuses_private_submit_only_when_the_startup_journal_cannot_be_listed(
+    tmp_path: Path, damage: str
+) -> None:
+    """A stray file stops the inventory itself; an unreadable record of another definition refuses nothing here."""
     with worker_profiles(tmp_path) as profiles:
         root, ((identity, key), _) = profiles
         journal_id = "a" * 64
@@ -158,6 +161,14 @@ def test_native_worker_refuses_private_submit_when_startup_journal_is_unreadable
                 assert contract.definition_id == request.definition_id
                 operand_keys_before = _secure_operand_keys(root, identity.binding.profile_id, key)
 
+                if damage == "superseded":
+                    submitted = worker.submit(
+                        admitted.session_id, request, frontend=OperationFrontendProjection.EXTERNAL_CLIENT
+                    )
+                    assert submitted.receipt.operation_id != journal_id
+                    assert refused_path.read_bytes() == refused_bytes, "the unreadable record is never rewritten"
+                    worker.require_alive()
+                    return
                 for _ in range(2):
                     with pytest.raises(ProfileAccessRefusedError) as refusal:
                         worker.submit(

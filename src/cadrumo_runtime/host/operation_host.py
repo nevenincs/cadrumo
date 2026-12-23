@@ -81,7 +81,14 @@ from .operation_input_admission import submit_financial_input, submit_payload
 from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
 from .operation_review_management import manage_operation
-from .operation_settlement import settle_lapsed_operations, settlement, verify_inventory
+from .operation_settlement import (
+    UnknownStateOperation,
+    refuse_unknown_state_conflict,
+    refuse_unknown_state_operation,
+    settle_lapsed_operations,
+    settlement,
+    verify_inventory,
+)
 from .worker_request_activity import background_deferred, operation_running
 
 if TYPE_CHECKING:
@@ -240,6 +247,8 @@ class ProfileWorkerOperationHost:
         # Every operation that may still be unsettled: the journal's unsettled
         # records at first use, and each admission since.
         self.unsettled: set[OperationId] = set()
+        # The unsettled operations whose records this build cannot vouch for; none is ever written from here.
+        self.unknown_state: dict[OperationId, UnknownStateOperation] = {}
         self.lapse_lock = asyncio.Lock()
         self.lapse_checked_at: float | None = None
         # One composition and one authority lease, whichever thread asks first:
@@ -866,6 +875,7 @@ class ProfileWorkerOperationHost:
         """Admit a fresh invocation through the canonical supervisor and live authority."""
         await self.custody.require_off_loop(session_id)
         await self.require_current_inventory()
+        refuse_unknown_state_conflict(self, request.definition_id, request.subject_ref)
         services = self.composed()
         await self._adopt_profile_store(services)
         execution = self.execution
@@ -930,6 +940,7 @@ class ProfileWorkerOperationHost:
         """Start only an invocation already bound by this worker's admission door."""
         await self._require_owner(operation_id, session_id)
         await self.require_current_inventory()
+        refuse_unknown_state_operation(self, operation_id)
         try:
             with self.governed():
                 return await self.composed().submission.start(operation_id)
@@ -988,6 +999,7 @@ class ProfileWorkerOperationHost:
         """Reauthorize stored intent and let its existing owner reconcile before entry."""
         await self.custody.require_off_loop(session_id)
         await self.require_current_inventory()
+        refuse_unknown_state_operation(self, operation_id)
         services = self.composed()
         invocation = await self.stored_invocation(operation_id, require_idle=True)
         execution = self.execution
@@ -1054,6 +1066,7 @@ class ProfileWorkerOperationHost:
         """Hold the release guard over ``retained``, or over the invocation read afresh."""
         await self.custody.require_off_loop(session_id)
         await self.require_current_inventory()
+        refuse_unknown_state_operation(self, operation_id)
         self.composed()
         execution = self.execution
         if execution is None:

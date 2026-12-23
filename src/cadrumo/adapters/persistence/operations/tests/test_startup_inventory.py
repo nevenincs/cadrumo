@@ -553,3 +553,97 @@ def test_the_unsettled_inventory_of_an_absent_journal_is_empty_and_creates_nothi
     absent = OperationJournalRepository(storage_root=tmp_path / "absent")
     assert asyncio.run(absent.unsettled_inventory()) == ()
     assert not (tmp_path / "absent").exists()
+
+
+def _add_unknown_member(root: Path, operation_id: str) -> None:
+    """Write what a newer build writes: a member of the history's event this build's model does not know."""
+    path = _journal_path(root, operation_id)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for event in (document["history"][0], document["snapshot"]["events"][0]):
+        event["acknowledged_by"] = "later-build"
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_a_record_failing_only_for_unknown_members_is_read_as_foreign_by_recovery_and_never_written(
+    tmp_path: Path,
+) -> None:
+    """Recovery learns its lifecycle and what it holds; every reader that could write it back still refuses it."""
+    foreign_id = "a" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, foreign_id)
+        _add_unknown_member(tmp_path, foreign_id)
+        stored = _journal_path(tmp_path, foreign_id).read_bytes()
+        journal = OperationJournalRepository(storage_root=tmp_path)
+
+        for _ in range(2):
+            (entry,) = await journal.unsettled_inventory()
+            assert entry.operation_id == foreign_id
+            assert entry.disposition is OperationRecoveryInventoryDisposition.NONTERMINAL
+            assert entry.foreign
+            assert (entry.definition_id, entry.subject_ref) == ("test.operation", "subject:a")
+
+        (paged,) = (await journal.inventory_page(after=None, limit=1)).entries
+        assert paged.disposition is OperationRecoveryInventoryDisposition.REFUSED
+        assert paged.unread_coordinates is not None
+        assert (paged.unread_coordinates.definition_id, paged.unread_coordinates.subject_ref) == (
+            "test.operation",
+            "subject:a",
+        )
+        with pytest.raises(RepositoryError):
+            await journal.load(foreign_id)
+        assert _journal_path(tmp_path, foreign_id).read_bytes() == stored
+
+    asyncio.run(exercise())
+
+
+def test_a_record_with_an_unknown_member_and_a_damaged_one_stays_refused_with_what_it_names(tmp_path: Path) -> None:
+    damaged_id = "b" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, damaged_id)
+        _add_unknown_member(tmp_path, damaged_id)
+        path = _journal_path(tmp_path, damaged_id)
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["snapshot"]["revision"] = "0"
+        path.write_text(json.dumps(document), encoding="utf-8")
+
+        (entry,) = await OperationJournalRepository(storage_root=tmp_path).unsettled_inventory()
+
+        assert entry.disposition is OperationRecoveryInventoryDisposition.REFUSED
+        assert not entry.foreign
+        assert entry.definition_id is None
+        assert entry.unread_coordinates is not None
+        assert (entry.unread_coordinates.definition_id, entry.unread_coordinates.subject_ref) == (
+            "test.operation",
+            "subject:b",
+        )
+
+    asyncio.run(exercise())
+
+
+def test_a_record_whose_text_names_nothing_is_named_by_its_definition_index_alone(tmp_path: Path) -> None:
+    """The index's directory names tell the definition; no subject can then be shown to differ."""
+    truncated_id, unindexed_id = "c" * 64, "d" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, truncated_id)
+        journal = OperationJournalRepository(storage_root=tmp_path)
+        assert [
+            entry.operation_id
+            for entry in await journal.definition_inventory(definition_ids=frozenset({"test.operation"}))
+        ] == [truncated_id]
+        await _create(tmp_path, unindexed_id, definition_id="test.unindexed")
+        for operation_id in (truncated_id, unindexed_id):
+            path = _journal_path(tmp_path, operation_id)
+            path.write_text(path.read_text(encoding="utf-8")[:40], encoding="utf-8")
+
+        entries = {entry.operation_id: entry for entry in await journal.unsettled_inventory()}
+
+        assert {entry.disposition for entry in entries.values()} == {OperationRecoveryInventoryDisposition.REFUSED}
+        named = entries[truncated_id].unread_coordinates
+        assert named is not None
+        assert (named.definition_id, named.subject_ref) == ("test.operation", None)
+        assert entries[unindexed_id].unread_coordinates is None, "no index names it, so nothing of it is known"
+
+    asyncio.run(exercise())
