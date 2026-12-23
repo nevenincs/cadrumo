@@ -138,4 +138,4 @@ def test_a_return_of_a_year_with_no_edition_of_its_own_is_stored(
         store.persist_observation(observation, operation=operation)
 
         assert enrolled.casilla_values[_M303_RESULTADO] is not None
-        assert store.holds_observation(key)
+        assert store.held_observation(key) is not None

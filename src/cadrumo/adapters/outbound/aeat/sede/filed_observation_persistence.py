@@ -198,11 +198,6 @@ class FiledObservationStoreAdapter(FiledObservationPersistencePort):
         )
 
     @override
-    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
-        """Return whether the observation of this key is already in the encrypted store."""
-        return _call_adapter("holds_observation", lambda: self._store.holds_observation(observation_key))
-
-    @override
     def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
         """Return the observation of this key from the encrypted store, or ``None``."""
         return _call_adapter("held_observation", lambda: self._store.held_observation(observation_key))

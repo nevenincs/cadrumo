@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, TypedDict
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ..modelo.filing_chain_reconciliation import FilingReconciliationResult
+from .filed_held_state import filed_document_not_held_reason, filed_figures_unread_reason
 from .filed_history_discovery import recapture_divergence_notices
 from .filed_observation_persistence import (
     enroll_filed_justificante_evidence,
@@ -32,16 +33,22 @@ _SUBMITTED_FILE_EXTRACTION_ERROR_METADATA_KEY = "submitted_file_extraction_error
 FILED_FIGURES_UNREAD_ERROR_TYPE = "FiledFiguresUnread"
 
 
-def filed_figures_unread_reason(observation: FiledObservationProtocol) -> str | None:
-    """Return why an observation's figures were not read, or ``None`` when they were.
+#: The failure type of a return stored without the submitted file the AEAT did not give.
+FILED_DOCUMENT_NOT_HELD_ERROR_TYPE = "FiledDocumentNotHeld"
 
-    Bytes in custody and figures read are two facts: an observation can hold
-    its documents and still carry no figure, with the reader's refusal
-    recorded beside them.
-    """
-    if observation.casillas:
-        return None
-    return observation.metadata.get(_SUBMITTED_FILE_EXTRACTION_ERROR_METADATA_KEY, "").strip() or None
+
+def filed_document_not_held_failure(
+    observation: FiledObservationProtocol, *, reason: str
+) -> FiledDataCaptureFailureRow:
+    """Report one return whose submitted file is not in custody as exactly that."""
+    return FiledDataCaptureFailureRow(
+        modelo=observation.modelo,
+        year=observation.ejercicio,
+        period=observation.period,
+        expediente_id=observation.expediente_id,
+        error_type=FILED_DOCUMENT_NOT_HELD_ERROR_TYPE,
+        message=bounded_context_text(reason),
+    )
 
 
 def filed_figures_unread_failure(observation: FiledObservationProtocol, *, reason: str) -> FiledDataCaptureFailureRow:
@@ -134,7 +141,7 @@ class FiledCaptureAccumulator:
     reconciliation_results: list[FilingReconciliationResult] = field(default_factory=list)
     observations_for_calculation: list[FiledObservationProtocol] = field(default_factory=list)
     evidence_notices: list[Notice] = field(default_factory=list)
-    #: Returns whose documents are held and whose figures were not read, one row each.
+    #: Returns stored without their submitted file or without their figures, one row each.
     unread_failures: list[FiledDataCaptureFailureRow] = field(default_factory=list)
     #: Recapture-divergence advisories, one per re-captured filing whose casilla
     #: values this sweep changed. Read before each upsert, never after.
@@ -182,6 +189,8 @@ class FiledCaptureAccumulator:
         figures were not read is kept, reported in :attr:`unread_failures` and
         neither counted as captured nor queued for calculation; without it the
         finalizer refuses that return as it refuses any other without figures.
+        A return stored without the submitted file the AEAT did not give is
+        reported there as well, whatever was read of it.
 
         With ``dry_run`` the divergence read still happens and every write is
         skipped: no observation is persisted, no justificante evidence is
@@ -215,6 +224,9 @@ class FiledCaptureAccumulator:
             return
         unread_reason = filed_figures_unread_reason(observation) if reports_unread else None
         manifest_path = ports.observation_persistence.persist_observation(observation, operation=self.operation)
+        not_held_reason = filed_document_not_held_reason(observation) if reports_unread else None
+        if not_held_reason is not None:
+            self.unread_failures.append(filed_document_not_held_failure(observation, reason=not_held_reason))
         if unread_reason is None:
             # Only a return whose figures were read counts as captured.
             self.observation_paths.append(capture_report_path(manifest_path, output_root=output_root))

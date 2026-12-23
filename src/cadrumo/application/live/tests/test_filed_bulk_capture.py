@@ -65,7 +65,11 @@ from ..filed_history_discovery import (
     FiledHistoryOnboardingRun,
 )
 from ..filed_history_pull import filed_history_pair_outcomes, pull_filed_history
-from ..filed_observation_ports import FiledObservationArtefactProtocol, FiledObservedCasillaProtocol
+from ..filed_observation_ports import (
+    FiledObservationArtefactProtocol,
+    FiledObservationPersistencePorts,
+    FiledObservedCasillaProtocol,
+)
 from ..filed_register_ledger import FiledRegisterLedger
 from ..iva_remote_state_ports import IvaRemoteStatePort
 from ..notification_ports import NotificationSnapshotQueryProtocol, NotificationsPorts
@@ -715,6 +719,7 @@ class _AccountingObservation:
 
 
 _UNREAD_REASON = "synthetic layout refusal"
+_NOT_GIVEN_REASON = "synthetic download failure"
 
 
 class _AccountingRegister:
@@ -729,12 +734,15 @@ class _AccountingRegister:
         fail_walk: bool = False,
         fail_capture: str | None = None,
         unread: frozenset[str] = frozenset(),
+        file_not_given: frozenset[str] = frozenset(),
     ) -> None:
         self.rows = rows
         self.fail_walk = fail_walk
         self.fail_capture = fail_capture
         #: Expedientes whose document arrives and whose figures the reader refuses.
         self.unread = unread
+        #: Expedientes whose submitted file the AEAT does not give.
+        self.file_not_given = file_not_given
         self.walks: list[tuple[str, int]] = []
         self.captures: list[str] = []
         self.opened = 0
@@ -769,6 +777,11 @@ class _AccountingRegister:
             presented_at=declaration.presented_at,
             metadata=(
                 {"submitted_file_extraction_error": _UNREAD_REASON} if declaration.expediente_id in self.unread else {}
+            )
+            | (
+                {"submitted_file_capture_error": _NOT_GIVEN_REASON}
+                if declaration.expediente_id in self.file_not_given
+                else {}
             ),
         )
 
@@ -984,6 +997,91 @@ def test_a_return_held_without_its_figures_is_reported_by_every_sync_until_its_d
     assert register.captures == fetched
     assert (healed.captured_count, healed.failures, healed.evidence_notices) == (1, (), ())
     assert (capture().captured_count, capture().failures) == (0, ())
+
+
+def _capture_one_pair(
+    register: _AccountingRegister, ports: FiledObservationPersistencePorts, pair: tuple[str, int], tmp_path: Path
+) -> BulkFiledDataCaptureReport:
+    with bundled_indexed_authority().operation() as operation:
+        return asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=ports,
+                pairs=(pair,),
+                output_root=tmp_path,
+                sync_run_repository=_AccountingRunRepository(),
+                operation=operation,
+            )
+        )
+
+
+def _reported(report: BulkFiledDataCaptureReport) -> list[tuple[str | None, str]]:
+    return [(row.expediente_id, row.error_type) for row in report.failures]
+
+
+def test_a_return_stored_without_the_file_aeat_did_not_give_is_fetched_again_and_reported_until_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+    from ..filed_capture_accumulator import FILED_DOCUMENT_NOT_HELD_ERROR_TYPE
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    closed = today_madrid().year - 3
+    row = _annual_declaration(closed, "1")
+    register = _AccountingRegister({("100", closed): (row,)}, file_not_given=frozenset({row.expediente_id}))
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger())
+    not_held = [(row.expediente_id, FILED_DOCUMENT_NOT_HELD_ERROR_TYPE)]
+
+    first = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert register.captures == [row.expediente_id]
+    assert _reported(first) == not_held
+    assert [failure.message for failure in first.failures] == [_NOT_GIVEN_REASON]
+
+    # What is stored of it is not its file: the next sync asks the AEAT for it again and says so until it has it.
+    again = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert register.captures == [row.expediente_id] * 2
+    (pair,) = again.pair_outcomes
+    assert (pair.row_count, pair.held_count) == (1, 0)
+    assert _reported(again) == not_held
+
+    register.file_not_given = frozenset()
+    held = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert register.captures == [row.expediente_id] * 3
+    assert held.failures == ()
+    after = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert (register.captures, after.failures) == ([row.expediente_id] * 3, ())
+    assert [pair.held_count for pair in after.pair_outcomes] == [1]
+
+
+def test_a_return_calculation_history_refused_is_stored_again_from_what_is_held_and_reported_until_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    closed = today_madrid().year - 3
+    row = _annual_declaration(closed, "1")
+    register = _AccountingRegister({("100", closed): (row,)})
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger())
+    transformation = cast(Any, ports.transformation)
+    transformation.enrolment_refused = frozenset({row.expediente_id})
+
+    first = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert (register.captures, first.calculation_observation_count) == ([row.expediente_id], 0)
+    refused = _reported(first)
+    assert [expediente for expediente, _error in refused] == [row.expediente_id]
+
+    # Its documents are held, so nothing is asked of the AEAT; its figures are still not taken, and that is said.
+    again = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert (register.captures, register.opened) == ([row.expediente_id], 1)
+    assert (_reported(again), again.calculation_observation_count) == (refused, 0)
+
+    transformation.enrolment_refused = frozenset()
+    taken = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert (register.captures, register.opened) == ([row.expediente_id], 1)
+    assert (taken.failures, taken.calculation_observation_count) == ((), 1)
+    after = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    assert (after.failures, after.calculation_observation_count, after.captured_count) == ((), 0, 0)
 
 
 def test_a_pair_the_sweep_was_stopped_before_is_reported_as_not_asked_never_as_empty(

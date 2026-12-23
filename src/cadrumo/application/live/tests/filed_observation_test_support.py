@@ -85,13 +85,6 @@ class _InMemoryObservationPersistence:
         self.observations.append(observation)
         return Path(f"memory-observations/{len(self.observations)}/manifest.json")
 
-    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
-        """Return whether a manifest with this key was recorded."""
-        return any(
-            (held.modelo, held.ejercicio, held.period, held.expediente_id) == observation_key
-            for held in self.observations
-        )
-
     def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
         """Return the manifest last recorded under this key."""
         return next(
@@ -145,8 +138,16 @@ class _InMemoryParser:
 class _InMemoryTransformation:
     """Translate only the coordinates needed by the finalizer's calculation path."""
 
+    #: Expedientes whose figures calculation history refuses while a test says so.
+    enrolment_refused: frozenset[str] = frozenset()
+
     def registry_observation(self, observation: FiledObservationProtocol) -> RegistryModeloObservation:
         """Project the filed observation's identity and fiscal coordinates."""
+        if observation.expediente_id in self.enrolment_refused:
+            raise LiveApplicationError(
+                translated_message="application.live.filed_observations.errors.registry_enrollment_failed",
+                context={"operation": "test_registry_observation"},
+            )
         return RegistryModeloObservation(
             modelo=observation.modelo,
             filing_year=observation.ejercicio,

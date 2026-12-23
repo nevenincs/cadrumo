@@ -1240,6 +1240,7 @@
         "cadrumo.application.live.filed_data",
         "cadrumo.application.live.filed_data_capture",
         "cadrumo.application.live.filed_data_ports",
+        "cadrumo.application.live.filed_held_state",
         "cadrumo.application.live.filed_history_discovery",
         "cadrumo.application.live.filed_history_events",
         "cadrumo.application.live.filed_history_operation",

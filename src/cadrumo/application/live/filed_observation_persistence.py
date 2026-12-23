@@ -141,7 +141,7 @@ def persist_filed_calculation_observation(
     :class:`cadrumo.domain.calculations.registry.bindings.RegistryModeloObservation`
     stamped with the law-selected registry revision when it can be resolved.
     """
-    if not _is_active_filed_observation(observation):
+    if not is_active_filed_observation(observation):
         raise LiveApplicationInputError(
             translated_message="application.live.filed_observations.errors.observation_not_active",
             context={
@@ -259,7 +259,7 @@ def enroll_filed_justificante_evidence(
         entries the reconciliations settled on, contradicted pending entries,
         and every reconciliation result.
     """
-    if not _is_active_filed_observation(observation):
+    if not is_active_filed_observation(observation):
         return FiledJustificanteEnrollmentResult()
 
     saved_csvs, notices, receipts = _persist_matching_justificante_receipts(
@@ -489,7 +489,7 @@ def persistiva_compensation_history_observations_strict(
     keys: list[str] = []
     history_repo = ports.iva_history_repository
     for observation in select_latest_filed_observations_in_history_order(observations, authority=operation):
-        if not _is_active_filed_observation(observation):
+        if not is_active_filed_observation(observation):
             continue
         try:
             key = persist_filed_calculation_observation(observation, ports=ports, operation=operation)
@@ -663,12 +663,13 @@ def _justificante_matches_filed_observation(
     )
 
 
-def _is_active_filed_observation(observation: FiledObservationProtocol) -> bool:
+def is_active_filed_observation(observation: FiledObservationProtocol) -> bool:
+    """Return whether the register lists the return as standing, the only kind calculation history takes."""
     return observation.status.strip().upper() == "ALTA"
 
 
 def _filed_observation_rank(observation: FiledObservationProtocol) -> tuple[bool, datetime, str]:
-    return (_is_active_filed_observation(observation), observation.presented_at, observation.expediente_id)
+    return (is_active_filed_observation(observation), observation.presented_at, observation.expediente_id)
 
 
 def filed_observation_filing_kind(observation: FiledObservationProtocol) -> ObservedFilingKind:
@@ -759,6 +760,7 @@ __all__ = [
     "FiledJustificanteUnreachedReason",
     "enroll_filed_justificante_evidence",
     "filed_observation_source_metadata",
+    "is_active_filed_observation",
     "latest_declarations_by_period",
     "persist_filed_calculation_observation",
     "persistiva_compensation_history_observations_strict",

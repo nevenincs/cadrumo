@@ -264,10 +264,6 @@ class FiledObservationPersistencePort(Protocol):
         """
         ...
 
-    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
-        """Return whether the observation of this modelo, year, period and expediente is already held."""
-        ...
-
     def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
         """Return the held observation of this modelo, year, period and expediente, or ``None``."""
         ...
