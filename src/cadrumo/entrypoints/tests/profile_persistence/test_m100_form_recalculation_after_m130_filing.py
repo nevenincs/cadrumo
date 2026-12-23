@@ -22,6 +22,7 @@ from test_support.authority_operation import pinned_operation_for_tests
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from cadrumo.adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.modelo.work_form_next_step import ModeloFormNextAction
@@ -68,6 +69,13 @@ __all__ = ["secure_objects"]
 @pytest.fixture
 def bucket_id() -> str:
     return BUCKET_ID
+
+
+@pytest.fixture(autouse=True)
+def _opened_store(secure_objects: SecureObjectRepository) -> None:
+    """Give the store the layout a worker gives it when the profile is opened."""
+    del secure_objects
+    adopt_event_history(BUCKET_ID)
 
 
 _M100_PAGOS_CASILLA: CasillaId = validated_casilla_id("0604")

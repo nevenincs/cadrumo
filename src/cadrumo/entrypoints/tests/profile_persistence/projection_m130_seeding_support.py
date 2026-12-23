@@ -22,6 +22,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
@@ -282,6 +283,7 @@ def run_projection(
     the ``PROJECTION_YEAR`` one. ``ledger_rows`` are stored in the profile's ledger before projecting.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        adopt_event_history(profile.bucket_id)
         _seed_profile(
             profile.bucket_id,
             income_categories=income_categories,
@@ -361,6 +363,7 @@ def run_registered_projection(
     result is the public projection it hands the supervisor.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        adopt_event_history(profile.bucket_id)
         _seed_profile(
             profile.bucket_id, income_categories=income_categories, profile_facts=profile_facts, states_region=True
         )
@@ -405,6 +408,7 @@ def follow_projection_steps(tmp_path: Path, operation: PinnedAuthorityOperation)
     step that calculates the declaration just created.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        adopt_event_history(profile.bucket_id)
         _seed_profile(profile.bucket_id, income_categories=ACTIVITY_ONLY, profile_facts=(), states_region=True)
         with bundled_indexed_authority().operation() as projection_operation:
 

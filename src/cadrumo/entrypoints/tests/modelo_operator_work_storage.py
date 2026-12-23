@@ -27,6 +27,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     load_test_profile_record,
     profile_authority_contexts,
@@ -428,6 +429,7 @@ def seeded_operator_work(
         isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
         bundled_indexed_authority().operation() as operation,
     ):
+        adopt_event_history(profile.bucket_id)
         create_context, _ = profile_authority_contexts()
         seed_test_profile_record(
             create_user_profile_record(

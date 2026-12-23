@@ -35,7 +35,7 @@ import contextlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel
 
@@ -48,8 +48,12 @@ from ...core.identity.bucket import BucketId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import today_madrid
-from ...domain.buckets.event import BucketEventType
-from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.buckets.event import BucketEvent, BucketEventType, bucket_event_order_key
+from ...domain.buckets.protocols import (
+    BucketEventHistoryRepositoryProtocol,
+    BucketEventKeyedReaderProtocol,
+    BucketEventSelection,
+)
 from ...domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_context import resolve_form_context_field
@@ -80,6 +84,7 @@ from ...domain.user_profile.errors import ProfileSchemaValidationError
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..aggregation.renta_imputation import revision_reads_imputation_criterion
 from ..aggregation.source_mesh import CalculationSourceContext, CalculationSourceDiagnostic
+from ..bucket_event_pages import keyed_bucket_event_reader
 from ..filing.export_producer_m303 import (
     M303_LEXICAL_PRODUCER_KEYS,
     M303FilingLexicals,
@@ -630,7 +635,7 @@ def _read_form(
         sealed_findings=_sealed_findings(
             head, review.work_unit_id, work_unit_repository, sealed_sources, operation=operation
         ),
-        last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, head, export_cited_values),
+        last_export=_last_export(bucket_events, bucket_id, str(modelo), review.work_unit_id, head, export_cited_values),
         verification_out_of_date=_verification_out_of_date(review, head, transactions, operation=operation),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
@@ -958,9 +963,45 @@ def _calculation_sources_arrived(
     return not lacked.isdisjoint(resolution.relation_values)
 
 
+_EXPORT_EVENT_PAGE: Final = 64
+
+
+def _latest_export_event(
+    history: BucketEventKeyedReaderProtocol, bucket_id: BucketId, modelo: str, work_unit_id: str
+) -> BucketEvent | None:
+    """The latest recorded export of one declaration, read from the events that name its modelo.
+
+    An export event is anchored on the calculation it exported and names its
+    modelo and declaration, so only that modelo's events are read. Latest is
+    by occurrence, which the store's record order need not follow, so every
+    export of the declaration is compared rather than the first served.
+    """
+
+    def keep(event: BucketEvent) -> bool:
+        return (
+            event.bucket_id == bucket_id
+            and event.event_type is BucketEventType.MODELO_EXPORTED
+            and event.payload.get("work_unit_id") == work_unit_id
+            and bool(event.payload.get("calculation_revision_id"))
+        )
+
+    latest: BucketEvent | None = None
+    selection = BucketEventSelection(modelos=frozenset({modelo}))
+    before: int | None = None
+    while True:
+        page = history.page_events(selection=selection, keep=keep, before=before, limit=_EXPORT_EVENT_PAGE)
+        for event in page.events:
+            if latest is None or bucket_event_order_key(event) > bucket_event_order_key(latest):
+                latest = event
+        if page.next_before is None:
+            return latest
+        before = page.next_before
+
+
 def _last_export(
     bucket_events: BucketEventHistoryRepositoryProtocol | None,
     bucket_id: BucketId,
+    modelo: str,
     work_unit_id: str,
     head: CalculationRevision | None,
     export_cited_values: ExportCitedValuesReader | None,
@@ -979,14 +1020,9 @@ def _last_export(
     """
     if bucket_events is None:
         return None
-    exported = [
-        event
-        for event in bucket_events.load().for_bucket(bucket_id, event_types=(BucketEventType.MODELO_EXPORTED,))
-        if event.payload.get("work_unit_id") == work_unit_id and bool(event.payload.get("calculation_revision_id"))
-    ]
-    if not exported:
+    latest = _latest_export_event(keyed_bucket_event_reader(bucket_events), bucket_id, modelo, work_unit_id)
+    if latest is None:
         return None
-    latest = exported[-1]
     match = _export_match(latest.payload, latest.occurred_at, latest.actor, head, export_cited_values)
     return ModeloFormExport(
         exported_at=latest.occurred_at,

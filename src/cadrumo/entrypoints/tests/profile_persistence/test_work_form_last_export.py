@@ -18,14 +18,17 @@ file whose event could not be recorded is withdrawn rather than left unstated.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
+from cadrumo.adapters.persistence.profile.bucket_event_segments import BucketEventHistorySegment
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from cadrumo.adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
 from cadrumo.adapters.persistence.profile.tests.modelo_export_support import (
     export_taxpayer_profile,
@@ -33,20 +36,27 @@ from cadrumo.adapters.persistence.profile.tests.modelo_export_support import (
     seed_profile,
     seed_revision,
 )
+from cadrumo.adapters.persistence.storage.sql.secure_object_records import SecureObjectRecord
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import set_active_test_profile_facts
 from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_cited_values import ExportCitedValuesReader, current_export_cited_values_digest
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
-from cadrumo.application.modelo.modelo_bucket_events import emit_modelo_bucket_event
+from cadrumo.application.modelo.modelo_bucket_events import build_modelo_bucket_event, emit_modelo_bucket_event
 from cadrumo.application.modelo.work_form_declaration_facts import ModeloFormExportMatch
 from cadrumo.application.modelo.work_form_models import ModeloWorkForm
 from cadrumo.application.modelo.work_form_service import load_modelo_work_form
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
-from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
+from cadrumo.domain.buckets.event import (
+    BucketEvent,
+    BucketEventHistoryCatalogue,
+    BucketEventObjectType,
+    BucketEventType,
+)
+from cadrumo.domain.buckets.event_repository import append_bucket_event, build_bucket_event
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
@@ -184,9 +194,16 @@ def _form(
     ).form
 
 
+def _opened_profile() -> str:
+    """Seed the profile and give its store the layout a worker gives it when the profile is opened."""
+    bucket_id = seed_profile()
+    adopt_event_history(bucket_id)
+    return bucket_id
+
+
 def test_a_declaration_never_exported_states_no_export(isolated_backend: None) -> None:
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
@@ -198,7 +215,7 @@ def test_a_declaration_never_exported_states_no_export(isolated_backend: None) -
 
 def test_an_export_of_the_current_calculation_reads_back_as_current(isolated_backend: None, tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
@@ -219,7 +236,7 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
     isolated_backend: None, tmp_path: Path
 ) -> None:
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
@@ -244,7 +261,7 @@ def test_a_recalculation_that_states_every_cited_value_again_keeps_the_file_curr
     # The same figures under another revision identity: the export's own resolution cites the same values,
     # the taxpayer's account and identity included, so the file the operator holds is still the one to file.
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
@@ -275,7 +292,7 @@ def test_an_identity_edit_after_the_export_makes_the_file_stale_under_the_same_c
     isolated_backend: None, tmp_path: Path
 ) -> None:
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
@@ -303,7 +320,27 @@ def _record_export_event(
         actor="operator",
         object_type=BucketEventObjectType.CALCULATION_REVISION,
         object_id=revision_id,
-        payload={"calculation_revision_id": revision_id, "work_unit_id": work_unit_id, **extra},
+        payload=_export_payload(work_unit_id, revision_id, extra),
+    )
+
+
+def _export_payload(work_unit_id: str, revision_id: str, extra: Mapping[str, str]) -> dict[str, str]:
+    """The facts every export event records: the calculation, the declaration and its modelo."""
+    return {"calculation_revision_id": revision_id, "work_unit_id": work_unit_id, "modelo": str(_MODELO), **extra}
+
+
+def _export_event(
+    bucket_id: str, work_unit_id: str, revision_id: str, extra: Mapping[str, str], occurred_at: datetime
+) -> BucketEvent:
+    """An export event of the shape the export writes: anchored on the calculation, naming the declaration."""
+    return build_modelo_bucket_event(
+        bucket_id=bucket_id,
+        event_type=BucketEventType.MODELO_EXPORTED,
+        occurred_at=occurred_at,
+        actor="operator",
+        object_type=BucketEventObjectType.CALCULATION_REVISION,
+        object_id=revision_id,
+        payload=_export_payload(work_unit_id, revision_id, extra),
     )
 
 
@@ -311,7 +348,7 @@ def test_an_export_recorded_without_a_digest_cannot_be_compared_and_is_neither_c
     isolated_backend: None,
 ) -> None:
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, exported_revision_id)
@@ -322,6 +359,93 @@ def test_an_export_recorded_without_a_digest_cannot_be_compared_and_is_neither_c
     assert same_revision.last_export.calculation_revision_id == exported_revision_id
     assert same_revision.last_export.current is False
     assert same_revision.last_export.match is ModeloFormExportMatch.UNKNOWN
+
+
+_OTHER_WORK_UNIT_ID = "e" * 64
+
+
+def _history(ports: ModeloExportPorts) -> BucketEventHistoryRepository:
+    history = ports.bucket_event
+    assert isinstance(history, BucketEventHistoryRepository)
+    return history
+
+
+def _exported_after(bucket_id: str, work_unit_id: str, revision_id: str, minutes: int) -> BucketEvent:
+    return _export_event(bucket_id, work_unit_id, revision_id, {}, _EXPORTED_AT + timedelta(minutes=minutes))
+
+
+@pytest.mark.parametrize("unrouted_minutes", [20, 40])
+def test_the_latest_export_is_the_latest_to_occur_whatever_order_the_history_recorded_it_in(
+    isolated_backend: None, unrouted_minutes: int
+) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = _opened_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
+        _make_current(ports, work_unit_id, revision_id)
+        history = _history(ports)
+        # The export recorded last occurred first, and another declaration's export occurred after both.
+        history.append_events((_exported_after(bucket_id, work_unit_id, revision_id, 30),))
+        history.append_events((_exported_after(bucket_id, work_unit_id, revision_id, 10),))
+        history.append_events((_exported_after(bucket_id, _OTHER_WORK_UNIT_ID, revision_id, 50),))
+        # A writer of the whole history stores every event it loaded with one more, which has no route.
+        history.save(
+            append_bucket_event(history.load(), _exported_after(bucket_id, work_unit_id, revision_id, unrouted_minutes))
+        )
+        form = _form(bucket_id, ports, operation)
+        recorded = [
+            event
+            for event in history.load().for_bucket(bucket_id, event_types=(BucketEventType.MODELO_EXPORTED,))
+            if event.payload.get("work_unit_id") == work_unit_id
+        ]
+
+    assert form.last_export is not None
+    assert form.last_export.exported_at == _EXPORTED_AT + timedelta(minutes=max(30, unrouted_minutes))
+    assert form.last_export.exported_at == recorded[-1].occurred_at
+
+
+def test_a_form_reads_none_of_the_history_beyond_its_modelo_to_find_its_latest_export(
+    isolated_backend: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = _opened_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
+        _make_current(ports, work_unit_id, revision_id)
+        history = _history(ports)
+        unrelated = tuple(
+            build_bucket_event(
+                bucket_id=bucket_id,
+                event_type=BucketEventType.LEDGER_TRANSACTION_ARCHIVED,
+                occurred_at=_EXPORTED_AT + timedelta(minutes=index),
+                actor="operator",
+                object_type=BucketEventObjectType.LEDGER_TRANSACTION,
+                object_id=f"{index:064x}",
+                payload={"step": str(index)},
+                payload_version=1,
+            )
+            for index in range(400)
+        )
+        for start in range(0, len(unrelated), 8):
+            history.append_events(unrelated[start : start + 8])
+        history.append_events((_exported_after(bucket_id, work_unit_id, revision_id, 10),))
+        history.append_events((_exported_after(bucket_id, _OTHER_WORK_UNIT_ID, revision_id, 20),))
+        decoded: list[str] = []
+        decode = BucketEventHistoryRepository._decode
+
+        def counted[PayloadT: BaseModel](record: SecureObjectRecord, payload_type: type[PayloadT]) -> PayloadT:
+            payload = decode(record, payload_type)
+            assert isinstance(payload, BucketEventHistoryCatalogue | BucketEventHistorySegment)
+            decoded.extend(payload.events)
+            return payload
+
+        monkeypatch.setattr(BucketEventHistoryRepository, "_decode", staticmethod(counted))
+        form = _form(bucket_id, ports, operation)
+
+    assert form.last_export is not None
+    assert form.last_export.exported_at == _EXPORTED_AT + timedelta(minutes=10)
+    assert decoded
+    assert {event.event_id for event in unrelated}.isdisjoint(decoded)
 
 
 def _export_to(
@@ -361,7 +485,7 @@ def test_a_file_another_writer_put_on_the_path_during_export_states_no_export(
         write()
 
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
@@ -388,7 +512,7 @@ def test_a_published_file_whose_export_could_not_be_recorded_is_withdrawn(
         raise EventStoreUnavailableError("event history could not be written")
 
     with bundled_indexed_authority().operation() as operation:
-        bucket_id = seed_profile()
+        bucket_id = _opened_profile()
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = _seed(bucket_id, _FIRST_INPUTS, operation=operation)
         _make_current(ports, work_unit_id, revision_id)
