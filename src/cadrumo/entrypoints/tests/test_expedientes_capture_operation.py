@@ -34,6 +34,7 @@ from ...application.live.expedientes_capture_operation import (
     resolve_expedientes_bulk_capture_access,
 )
 from ...application.live.expedientes_ports import ExpedientesDeclaration, ExpedientesPorts
+from ...application.live.filed_capture_queries import filed_capture_modelos
 from ...application.live.snapshot_base import PagedSnapshotRepository
 from ...application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...application.operations.frontend_requests import (
@@ -438,3 +439,53 @@ def test_bulk_capture_projects_isolated_query_failures_after_all_remote_reads(
         )
     assert denial.value.reason is AccessDenialCode.GRANT_INACTIVE
     assert events.count("guard-enter") == guard_count
+
+
+def test_bulk_capture_without_named_modelos_asks_only_for_those_with_a_register_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    walked: list[tuple[str, int]] = []
+
+    class Register:
+        async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
+            walked.append((modelo, ejercicio))
+            return ()
+
+    class Reader:
+        @asynccontextmanager
+        async def open_register(self, session: object, **_kwargs: object):
+            yield Register()
+
+    async def active_session(**_kwargs: object) -> tuple[object, object]:
+        return SimpleNamespace(identity_nif="X0001500M"), object()
+
+    @asynccontextmanager
+    async def guard() -> AsyncGenerator[None]:
+        yield
+
+    monkeypatch.setattr(expedientes_module, "active_verified_session", active_session)
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            expedientes_module.capture_expedientes_bulk(
+                bucket_id=str(_PROFILE_ID),
+                year_from=_FILING_YEAR,
+                year_to=_FILING_YEAR,
+                ports=ExpedientesPorts(
+                    declaration_reader=cast(Any, Reader()),
+                    snapshot_repository_factory=lambda _bucket_id: cast(
+                        PagedSnapshotRepository[Any], _SnapshotRepository([], bucket_id=str(_PROFILE_ID))
+                    ),
+                ),
+                certificate_secret_backend_factory=cast(Any, object()),
+                browser_session_factory=cast(Any, object()),
+                operator_scope_ports=cast(Any, object()),
+                authority_operation=operation,
+                effect_guard=guard,
+            )
+        )
+        readable = filed_capture_modelos((_FILING_YEAR,), operation=operation)
+        unreadable = set(operation.modelo_ids()) - set(readable)
+
+    assert "303" in readable and unreadable
+    assert walked == [(modelo, _FILING_YEAR) for modelo in readable]
+    assert report.failures == ()

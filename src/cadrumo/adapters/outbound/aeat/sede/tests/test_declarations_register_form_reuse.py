@@ -270,3 +270,40 @@ def test_a_blocked_click_is_explained_by_what_covers_it_and_never_by_its_text() 
             return click_obstacle(refused.value)
 
     assert asyncio.run(blocked()) == "covered by div id='notice' class='modal show'"
+
+
+def test_a_sweep_stops_driving_a_form_that_no_longer_works() -> None:
+    register = _Register(_FILED, modelos=("036", "303"), years=(_YEAR,), yearless=("036",))
+
+    async def sweep() -> tuple[list[int], int]:
+        async with _browser_page(register) as page:
+            with bundled_indexed_authority().operation() as operation:
+                session = DeclaracionesRegisterSession(offline_aeat_session(), page, page.context, operation=operation)
+                loads: list[int] = []
+                for _ in range(6):
+                    with pytest.raises(SedeNavigationError):
+                        await session.walk(modelo="036", ejercicio=_YEAR)
+                    loads.append(register.form_loads)
+                with pytest.raises(SedeNavigationError):
+                    await session.walk(modelo="303", ejercicio=_YEAR)
+                return loads, register.form_loads
+
+    loads, after = asyncio.run(sweep())
+
+    assert loads == [1, 2, 3, 4, 4, 4]
+    assert after == 4
+
+
+def test_modelos_the_form_does_not_offer_never_stop_a_sweep() -> None:
+    register = _Register(_FILED, modelos=("303",), years=(_YEAR,))
+
+    async def sweep() -> int:
+        async with _browser_page(register) as page:
+            with bundled_indexed_authority().operation() as operation:
+                session = DeclaracionesRegisterSession(offline_aeat_session(), page, page.context, operation=operation)
+                for _ in range(5):
+                    with pytest.raises(SedeNavigationError):
+                        await session.walk(modelo="036", ejercicio=_YEAR)
+                return len(await session.walk(modelo="303", ejercicio=_YEAR))
+
+    assert asyncio.run(sweep()) == 2

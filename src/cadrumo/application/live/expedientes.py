@@ -39,6 +39,7 @@ from ..auth.protocols import BrowserSessionFactoryPort
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import LiveApplicationInputError
 from .expedientes_ports import ExpedientesDeclaration, ExpedientesPorts
+from .filed_capture_queries import filed_capture_modelos
 from .remote_state_models import ExpedientesBulkCaptureFailureRow, ExpedientesBulkCaptureReport
 from .remote_state_outcomes import bounded_context_text
 from .session import SessionWriteReporter, active_verified_session
@@ -243,7 +244,12 @@ async def capture_expedientes_bulk(
             translated_message="live.errors.year_range_invalid",
         )
 
-    resolved_modelos = modelos if modelos is not None else authority_operation.modelo_ids()
+    # A modelo with no register read would only fail, once for every year.
+    resolved_modelos = (
+        modelos
+        if modelos is not None
+        else filed_capture_modelos(range(year_from, year_to + 1), operation=authority_operation)
+    )
     session, settings = await active_verified_session(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         browser_session_factory=browser_session_factory,

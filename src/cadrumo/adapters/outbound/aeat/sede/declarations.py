@@ -130,6 +130,8 @@ _SEARCH_EXCHANGE_START_MS: Final = 2000
 # Modelos in a row whose years cannot be read before the form itself is taken
 # to be undrivable.
 _UNREAD_MODELOS_LIMIT: Final = 3
+# Searches failed in a row before a sweep stops driving the form.
+_FAILED_SEARCHES_LIMIT: Final = 4
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
 _FORM_COMPLAINT_SELECTOR: Final = ".z-messagebox-window, .z-errorbox"
@@ -336,6 +338,10 @@ def filed_register_ejercicio_options(html: str) -> tuple[int, ...]:
 def _not_reused(modelo: str, ejercicio: int, reason: str) -> None:
     """Record why a search could not be trusted on the form as it stood."""
     log.info("declarations register form not reused modelo=%s ejercicio=%d reason=%s", modelo, ejercicio, reason)
+
+
+class _ModeloNotOfferedError(SedeNavigationError):
+    """The form works and does not offer the modelo asked for."""
 
 
 class _RegisterForm:
@@ -688,15 +694,39 @@ class DeclaracionesRegisterSession:
         self._context = context
         self._operation = operation
         self._form = _RegisterForm(page)
+        self._failures_in_a_row = 0
+        self._last_failure: SedeNavigationError | None = None
 
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[ExpedientesDeclaration, ...]:
         """Return :class:`ExpedientesDeclaration` rows for one ``(modelo, ejercicio)`` query.
 
+        A form that failed several queries in a row has stopped working, and
+        each further query would spend a full timeout to learn the same. From
+        then on every query is refused at once, for the same reason.
+
         Raises:
+            SedeNavigationError: When the form cannot be loaded or driven.
             SedeParseError: When the grid declares more records than it rendered,
                 per :func:`register_rows_from_snapshot`.
         """
-        results = await self._form.search(modelo=modelo, ejercicio=ejercicio)
+        if self._last_failure is not None and self._failures_in_a_row >= _FAILED_SEARCHES_LIMIT:
+            raise self._last_failure.with_traceback(None)
+        try:
+            results = await self._form.search(modelo=modelo, ejercicio=ejercicio)
+        except _ModeloNotOfferedError:
+            self._failures_in_a_row = 0
+            raise
+        except SedeNavigationError as exc:
+            self._failures_in_a_row += 1
+            self._last_failure = exc
+            log.info(
+                "DeclaracionesRegisterSession.walk: failed modelo=%s ejercicio=%d in_a_row=%d",
+                modelo,
+                ejercicio,
+                self._failures_in_a_row,
+            )
+            raise
+        self._failures_in_a_row = 0
         if results is None:
             log.info(
                 "DeclaracionesRegisterSession.walk: ejercicio unavailable modelo=%s ejercicio=%d",
@@ -965,7 +995,7 @@ async def drive_search(
         option_match=modelo,
         read_policy=read_policy,
     ):
-        raise SedeNavigationError(
+        raise _ModeloNotOfferedError(
             f"AEAT declarations register does not offer modelo {modelo!r}",
             translated_message=tr("adapters.sede.errors.modelo_unavailable"),
             failure_mode=SedeFailureMode.EXTERNAL_SHAPE_CHANGED,
