@@ -256,7 +256,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "89d7f7355d21bd921f5200cf3ee3fb02371f7902b9cd2b0d19edcb09a47a9623"
+          "value": "e8e73f5fb3143822745a4d1fd41325b05281f80fedc0999c9f8e6a4ef932e025"
         }
       ],
       "envelope": {
@@ -468,7 +468,6 @@
             "renta-inmueble-total-renta-imputada-0089": "0",
             "renta-inmueble-total-retenciones-0153": "0",
             "renta-ledger-actividad-retenciones-0599": "0",
-            "renta-ledger-expense-0178-reta-regularization-excess": "0",
             "renta-ledger-expense-0183-deductible": "0",
             "renta-ledger-expense-0186-deductible": "0",
             "renta-ledger-expense-0191-deductible": "0",
@@ -487,6 +486,7 @@
             "renta-ledger-expense-0217-deductible": "0",
             "renta-ledger-expense-0227-deductible": "0",
             "renta-ledger-income-0171": "0",
+            "renta-ledger-otros-ingresos-0178": "0",
             "renta-maritime-annual-salary": "0",
             "renta-maritime-gross-navigation-income": "0",
             "renta-maritime-path-rebeca": "false",
@@ -537,7 +537,7 @@
             "renta-saldo-negativo-rcm-ahorro-em3-pendiente-inicio": "0",
             "renta-saldo-negativo-rcm-ahorro-em4-pendiente-inicio": "0"
           },
-          "calculation_revision_id": "89d7f7355d21bd921f5200cf3ee3fb02371f7902b9cd2b0d19edcb09a47a9623",
+          "calculation_revision_id": "e8e73f5fb3143822745a4d1fd41325b05281f80fedc0999c9f8e6a4ef932e025",
           "casilla_values": {
             "0002": "0",
             "0003": "24000",
@@ -5770,7 +5770,7 @@
             {"casilla_id":"0586","label":"Increased net regional tax liability","role":"key_figure","value":"1256.27"}
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 89d7f7355d21bd921f5200cf3ee3fb02371f7902b9cd2b0d19edcb09a47a9623 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision e8e73f5fb3143822745a4d1fd41325b05281f80fedc0999c9f8e6a4ef932e025 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"retencion-soportada:2025:trabajo:03db3aff10f31f9bc6be483d4dae776ac1f39a4bc8b5139b29a5592c96bf7e47"},
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"profile:<profile-id>:taxpayer_type.irpf_income_categories:2025:capital_mobiliario"},
@@ -5860,7 +5860,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "stated_revision_id",
-          "value": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08"
+          "value": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb"
         }
       ],
       "envelope": {
@@ -5878,11 +5878,11 @@
         "result": {
           "applied": true,
           "bucket_id": "<bucket-id>",
-          "calculation_revision_id": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
+          "calculation_revision_id": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
           "filing_year": 2025,
           "findings": [],
           "modelo": "100",
-          "receipt_id": "99e0ca5f55037eae63fd89caedd01de887f392ecd0be855d713b03fc1a2798e7",
+          "receipt_id": "99a0261eb3833e59884fb6f0fe46e2e35079171c0722064293e3995864a662bd",
           "statements": [
             {
               "action_words": "I have no employer contributions or protected-estate contributions to state",
@@ -5917,7 +5917,7 @@
         "modelo",
         "work",
         "verify",
-        "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08"
+        "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb"
       ],
       "captures": [],
       "envelope": {
@@ -6075,7 +6075,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "ed0e20ea9d044a249b448dfa1bddf38a5e5e4d5af5e11be2ab57d454c0748e08",
+          "calculation_revision_id": "6df3e48c63abe7c929b56d9ecef5de1cd8b8ae1f7ecf4ab678f58274d23ba4eb",
           "completeness_status": "complete",
           "findings": [
             {
@@ -6169,7 +6169,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "b60c9662636119c9666922612fe162608d6c78934aaf7a95860599e2895aad1e",
+          "verification_report_id": "09f49705138f1f35536532aa37f7e59e661be1dc480c8d27f8490ae511d71644",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

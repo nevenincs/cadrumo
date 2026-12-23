@@ -339,7 +339,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "39a5b9a24192d940de06862fe895d228390e0f0e509a8db37933150472e1a6ad"
+          "value": "862b2cb649fdd6b2de9f639e00cec7a355c9da789f44e19918cd710c1bc2866d"
         }
       ],
       "envelope": {
@@ -367,7 +367,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "39a5b9a24192d940de06862fe895d228390e0f0e509a8db37933150472e1a6ad",
+          "calculation_revision_id": "862b2cb649fdd6b2de9f639e00cec7a355c9da789f44e19918cd710c1bc2866d",
           "casilla_values": {
             "01": "1000",
             "02": "1500.00",
@@ -388,7 +388,7 @@
             "17": "-100.00",
             "18": "0",
             "19": "-100.00",
-            "gastos-deducibles-previos": "1500",
+            "gastos-deducibles-previos": "1500.00",
             "provisiones-gastos-dificil-justificacion": "0.00",
             "rendimiento-neto-reducible-art-32-1": "0",
             "saldo-negativo-fin-periodo": "100.00"
@@ -417,7 +417,7 @@
           "modality_reason": null,
           "observations": [
             {"absent_by_design":false,"casilla_id":"01","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95","ley-35-2006:art-27","ley-35-2006:art-28"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"1000"},
-            {"absent_by_design":false,"casilla_id":"02","formula_id":"modelo-130-gastos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-28","ley-35-2006:art-30","rd-439-2007:art-30"],"op":"add","operand_casilla_refs":["gastos-deducibles-previos","provisiones-gastos-dificil-justificacion"],"operand_refs":["gastos-deducibles-previos","provisiones-gastos-dificil-justificacion"],"operand_values":["1500","0.00"],"source_refs":["aeat-modelo-130-instructions"],"value":"1500.00"},
+            {"absent_by_design":false,"casilla_id":"02","formula_id":"modelo-130-gastos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-28","ley-35-2006:art-30","rd-439-2007:art-30"],"op":"add","operand_casilla_refs":["gastos-deducibles-previos","provisiones-gastos-dificil-justificacion"],"operand_refs":["gastos-deducibles-previos","provisiones-gastos-dificil-justificacion"],"operand_values":["1500.00","0.00"],"source_refs":["aeat-modelo-130-instructions"],"value":"1500.00"},
             {"absent_by_design":false,"casilla_id":"03","formula_id":"modelo-130-rendimiento-neto","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95","ley-35-2006:art-32-2015"],"op":"subtract","operand_casilla_refs":["01","02","rendimiento-neto-reducible-art-32-1"],"operand_refs":["01","02","rendimiento-neto-reducible-art-32-1","irpf.art-32-1-reduction-ceiling","irpf.art-32-1-reduction-rate"],"operand_values":["1000","1500.00","0","300000","30"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-500.00"},
             {"absent_by_design":false,"casilla_id":"04","formula_id":"modelo-130-pago-fraccionado-directa","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["03"],"operand_refs":["03","irpf.direct_estimation_fractional_payment_rate"],"operand_values":["-500.00","20"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"05","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -435,8 +435,8 @@
             {"absent_by_design":false,"casilla_id":"17","formula_id":"modelo-130-diferencia","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["14","15","16"],"operand_refs":["14","15","16"],"operand_values":["-100.00","0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-100.00"},
             {"absent_by_design":false,"casilla_id":"18","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"19","formula_id":"modelo-130-resultado-final","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["17","18"],"operand_refs":["17","18"],"operand_values":["-100.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-100.00"},
-            {"absent_by_design":false,"casilla_id":"gastos-deducibles-previos","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95","ley-35-2006:art-28","ley-35-2006:art-30"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"1500"},
-            {"absent_by_design":false,"casilla_id":"provisiones-gastos-dificil-justificacion","formula_id":"modelo-130-provisiones-gastos-dificil-justificacion","legal_refs":["rd-439-2007:art-30","ley-35-2006:art-30","ley-35-2006:da-56","rd-439-2007:art-110"],"op":"if_then_else","operand_casilla_refs":["01","gastos-deducibles-previos"],"operand_refs":["modelo-130-estimacion-directa-modalidad","01","gastos-deducibles-previos","irpf.art-30-2-provision-rate","irpf.art-30-2-provision-annual-cap"],"operand_values":["1","1000","1500","5","2000"],"source_refs":["aeat-modelo-130-instructions"],"value":"0.00"},
+            {"absent_by_design":false,"casilla_id":"gastos-deducibles-previos","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95","ley-35-2006:art-28","ley-35-2006:art-30"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"1500.00"},
+            {"absent_by_design":false,"casilla_id":"provisiones-gastos-dificil-justificacion","formula_id":"modelo-130-provisiones-gastos-dificil-justificacion","legal_refs":["rd-439-2007:art-30","ley-35-2006:art-30","ley-35-2006:da-56","rd-439-2007:art-110"],"op":"if_then_else","operand_casilla_refs":["01","gastos-deducibles-previos"],"operand_refs":["modelo-130-estimacion-directa-modalidad","01","gastos-deducibles-previos","irpf.art-30-2-provision-rate","irpf.art-30-2-provision-annual-cap"],"operand_values":["1","1000","1500.00","5","2000"],"source_refs":["aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"rendimiento-neto-reducible-art-32-1","formula_id":null,"legal_refs":["ley-35-2006:art-32-2015"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"saldo-negativo-fin-periodo","formula_id":"modelo-130-saldo-negativo-fin-periodo","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"add","operand_casilla_refs":["15","19"],"operand_refs":["modelo-130-resultados-negativos-anteriores","15","19"],"operand_values":["0","0.00","-100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"}
           ],
@@ -517,7 +517,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 39a5b9a24192d940de06862fe895d228390e0f0e509a8db37933150472e1a6ad (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 862b2cb649fdd6b2de9f639e00cec7a355c9da789f44e19918cd710c1bc2866d (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -614,7 +614,7 @@
         "modelo",
         "work",
         "verify",
-        "39a5b9a24192d940de06862fe895d228390e0f0e509a8db37933150472e1a6ad"
+        "862b2cb649fdd6b2de9f639e00cec7a355c9da789f44e19918cd710c1bc2866d"
       ],
       "captures": [],
       "envelope": {
@@ -662,7 +662,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "39a5b9a24192d940de06862fe895d228390e0f0e509a8db37933150472e1a6ad",
+          "calculation_revision_id": "862b2cb649fdd6b2de9f639e00cec7a355c9da789f44e19918cd710c1bc2866d",
           "completeness_status": "complete",
           "findings": [
             {
@@ -708,7 +708,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "3655a53c36acfec704df780ec99fcffbe55cbf6356cf954f263db159848384d7",
+          "verification_report_id": "abacf314ae48e5cadd854250c4cfeed611c0ad79f448b846593c3155cd5aea1c",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

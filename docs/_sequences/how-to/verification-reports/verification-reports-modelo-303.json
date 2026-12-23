@@ -377,7 +377,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
+          "value": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47"
         }
       ],
       "envelope": {
@@ -468,7 +468,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1056,7 +1056,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1153,13 +1153,13 @@
         "modelo",
         "work",
         "verify",
-        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
+        "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47"
       ],
       "captures": [
         {
           "json_path": "result.verification_report_id",
           "name": "verification_report_id",
-          "value": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec"
+          "value": "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd"
         }
       ],
       "envelope": {
@@ -1211,7 +1211,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1255,7 +1255,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
+          "verification_report_id": "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -1277,7 +1277,7 @@
         "verification-report",
         "list",
         "--calculation-revision-id",
-        "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b"
+        "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47"
       ],
       "captures": [],
       "envelope": {
@@ -1293,12 +1293,12 @@
           }
         ],
         "result": {
-          "calculation_revision_id_filter": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id_filter": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "operation": "modelo.verification_report.list",
           "report_count": 1,
           "reports": [
             {
-              "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+              "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
               "completeness_status": "complete",
               "findings": [
                 {
@@ -1341,7 +1341,7 @@
               },
               "resolved_casilla_ids": [],
               "run_at": "2026-04-01T09:00:00+00:00",
-              "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
+              "verification_report_id": "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd",
               "verified_by": "docs-sequence-sandbox"
             }
           ]
@@ -1364,7 +1364,7 @@
         "modelo",
         "verification-report",
         "view",
-        "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec"
+        "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd"
       ],
       "captures": [],
       "envelope": {
@@ -1380,7 +1380,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "366a51e3afb77b2b95910bd072b380ef0819f5b541240b017ceaf4f9d6cc911b",
+          "calculation_revision_id": "409215fe35fae71445a06bd257aaace01ec5154688f27e4031f63012d3f07c47",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1424,7 +1424,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "70fa5f71fa2ddc9646e1789e6ba171a846426c060a5cfc3f08bb6284b708b6ec",
+          "verification_report_id": "c14564ba5df3196e67098317fd46ada2e1b3e5e99bb3752941632c9701218dcd",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
