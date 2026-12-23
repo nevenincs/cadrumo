@@ -1,19 +1,30 @@
-"""The one door to Playwright API requests for automated AEAT flows.
+"""The one door to requests an automated AEAT flow sends beside its pages.
 
-``BrowserContext.request`` and ``Page.request`` neither fire the context's
-``request`` event nor pass through ``context.route``, so nothing at the browser
-boundary can see or stop them. Each request therefore answers here, before it
-is sent, to the remote-state guard: it goes out only when a member of the
-caller's declared policy set allows it, and an empty set refuses everything.
+Each request answers here, before it is sent, to the remote-state guard: it
+goes out only when a member of the caller's declared policy set allows it, and
+an empty set refuses everything.
 
-Redirects are followed by the Playwright driver after this decision, and only
-the first URL of a chain is evaluated.
+A GET is sent by the browser itself, from an empty page of the address's own
+origin that is filled in locally and never asked of the host. Playwright's API
+requests resolve every name twice, for IPv4 and for IPv6, and wait for both
+answers; where one lookup only fails after a timeout, the first request of each
+browser session waits that long. The browser connects as soon as one answer is
+usable. The request also carries the context's cookies without this module
+handling them, and stays visible to ``context.route``. A redirect that leaves
+the origin fails instead of being followed.
+
+A POST still goes through ``BrowserContext.request``, which neither fires the
+context's ``request`` event nor passes through ``context.route``. Its redirects
+are followed by the Playwright driver after the decision, and only the first
+URL of a chain is evaluated.
 """
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
 
 from pydantic import AnyUrl
@@ -27,23 +38,71 @@ from .....domain.calculations.registry.remote_state_guard import (
 )
 
 if TYPE_CHECKING:
-    from playwright.async_api import APIResponse, BrowserContext
+    from playwright.async_api import APIResponse, BrowserContext, Route
 
 logger = get_logger(__name__)
 
+_REQUEST_TIMEOUT_MS: Final = 30_000
+_EMPTY_PAGE: Final = "<!doctype html><title></title>"
+_FETCH: Final = """async ({url, timeout}) => {
+  const answer = await fetch(url, {
+    method: "GET", credentials: "same-origin", cache: "no-store",
+    referrerPolicy: "no-referrer", signal: AbortSignal.timeout(timeout),
+  });
+  const content = await answer.blob();
+  const encoded = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(content);
+  });
+  return {
+    status: answer.status,
+    headers: Object.fromEntries(answer.headers),
+    content: encoded.slice(encoded.indexOf(",") + 1),
+  };
+}"""
+
+
+@dataclass(frozen=True, slots=True)
+class FetchedAnswer:
+    """The answer to one GET, held in memory."""
+
+    status: int
+    headers: Mapping[str, str]
+    content: bytes
+
+    async def body(self) -> bytes:
+        """Return the answer's bytes, as a Playwright response would."""
+        return self.content
+
 
 class GuardedApiRequests:
-    """Send API requests from one browser context under a declared policy set."""
+    """Send requests from one browser context under a declared policy set."""
 
     def __init__(self, context: BrowserContext, policies: Iterable[RemoteStateGuardPolicy]) -> None:
-        """Bind the context whose API requests are sent and the policies that may allow them."""
+        """Bind the context whose requests are sent and the policies that may allow them."""
         self._context = context
         self._policies = tuple(policies)
 
-    async def get(self, url: str) -> APIResponse:
-        """Send a GET the policy set allows, else raise ``RegistryValidationError`` without sending."""
+    async def get(self, url: str) -> FetchedAnswer:
+        """Send a GET the policy set allows, else raise ``RegistryValidationError`` without sending.
+
+        A request that gets no answer raises Playwright's own error.
+        """
         self._require_allowed("GET", url)
-        return await self._context.request.get(url)
+        parts = urlsplit(url)
+        origin = f"{parts.scheme}://{parts.netloc}/"
+        page = await self._context.new_page()
+        try:
+            await page.route(lambda asked: asked == origin, _serve_empty_page, times=1)
+            await page.goto(origin, wait_until="commit", timeout=_REQUEST_TIMEOUT_MS)
+            answer = await page.evaluate(_FETCH, {"url": url, "timeout": _REQUEST_TIMEOUT_MS})
+        finally:
+            await page.close()
+        return FetchedAnswer(
+            status=answer["status"], headers=answer["headers"], content=base64.b64decode(answer["content"])
+        )
 
     async def post(self, url: str, *, form: Mapping[str, str]) -> APIResponse:
         """Send a form POST the policy set allows, else raise ``RegistryValidationError`` without sending."""
@@ -65,6 +124,10 @@ class GuardedApiRequests:
         except (ValueError, RegistryValidationError):
             return False
         return any(evaluate_remote_operation(policy, operation).decision == "allowed" for policy in self._policies)
+
+
+async def _serve_empty_page(route: Route) -> None:
+    await route.fulfill(status=200, content_type="text/html", body=_EMPTY_PAGE)
 
 
 def _redacted_target(url: str) -> tuple[str, str]:

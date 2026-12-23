@@ -1,8 +1,8 @@
 """A reader that forgets its own guard still cannot send a refused API request.
 
-Playwright API requests pass through no route, so every case runs on the real
-browser boundary whose proxy stands in for AEAT, and each opens by proving that
-proxy carries this context's API traffic. Nothing here contacts AEAT.
+Every case runs on the real browser boundary whose proxy stands in for AEAT,
+and each opens by proving that proxy carries this context's API traffic, which
+passes through no route. Nothing here contacts AEAT.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from ..api_request_guard import GuardedApiRequests
 from .real_http_boundary import EXTERNAL, LocalHttpBoundary, open_real_browser_session, opened_http_boundary
 
 if TYPE_CHECKING:
-    from playwright.async_api import BrowserContext
+    from playwright.async_api import BrowserContext, Route
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_outbound_adapter]
 
@@ -127,6 +127,70 @@ async def test_a_read_any_member_allows_is_sent_and_every_other_policy_set_refus
         response = await GuardedApiRequests(context, (_NARROW_POLICY, _POLICY)).get(_READ_URL)
         assert response.status == 200
         assert boundary.requested_urls == [_READ_URL]
+
+
+@pytest.mark.asyncio
+async def test_a_get_is_sent_by_the_browser_and_asks_the_host_for_nothing_else() -> None:
+    """Playwright's own API requests wait for a second name lookup, so none may carry a GET."""
+    async with _context_on_the_boundary("api-guard-browser") as (context, boundary):
+        seen: list[str] = []
+        context.on("request", lambda request: seen.append(request.url))
+
+        answer = await GuardedApiRequests(context, (_POLICY,)).get(_READ_URL)
+
+        assert boundary.requested_urls == [_READ_URL]
+        assert _READ_URL in seen, "an API request would not show here"
+        assert context.pages == []
+        assert answer.status == 200
+        assert answer.headers["content-type"] == "text/html; charset=utf-8"
+        assert b"real-auth-boundary" in await answer.body()
+
+
+@pytest.mark.asyncio
+async def test_a_get_carries_the_session_and_returns_the_exact_bytes() -> None:
+    content = bytes(range(256)) * 2048
+    async with _context_on_the_boundary("api-guard-bytes") as (context, _boundary):
+        await context.add_cookies([{"name": "SYNTHETIC", "value": "held", "url": _HOST, "sameSite": "Strict"}])
+        sent: list[dict[str, str]] = []
+
+        async def answer_with_a_file(route: Route) -> None:
+            sent.append(await route.request.all_headers())
+            await route.fulfill(
+                status=200,
+                headers={"Content-Type": "application/pdf", "Content-Disposition": "attachment"},
+                body=content,
+            )
+
+        await context.route(_READ_URL, answer_with_a_file)
+        answer = await GuardedApiRequests(context, (_POLICY,)).get(_READ_URL)
+
+    assert await answer.body() == content
+    assert answer.headers["content-type"] == "application/pdf"
+    [headers] = sent
+    assert headers["cookie"] == "SYNTHETIC=held"
+    assert "referer" not in headers
+
+
+@pytest.mark.asyncio
+async def test_an_error_answer_is_returned_and_a_lost_or_departing_one_raises() -> None:
+    async with _context_on_the_boundary("api-guard-failures") as (context, boundary):
+        requests = GuardedApiRequests(context, (_POLICY,))
+        boundary.configure("failure")
+        assert (await requests.get(_READ_URL)).status == 503
+        assert boundary.requested_urls == [_READ_URL]
+
+        async def leave_the_origin(route: Route) -> None:
+            await route.fulfill(status=302, headers={"Location": "https://www.example.com/"})
+
+        async def lose_the_connection(route: Route) -> None:
+            await route.abort()
+
+        for handler in (leave_the_origin, lose_the_connection):
+            await context.route(_READ_URL, handler)
+            with pytest.raises(PlaywrightError):
+                await requests.get(_READ_URL)
+            await context.unroute(_READ_URL)
+        assert context.pages == []
 
 
 @pytest.mark.asyncio
