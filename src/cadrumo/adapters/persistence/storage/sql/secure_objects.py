@@ -9,7 +9,7 @@ from typing import NamedTuple, cast, override
 from weakref import WeakSet
 
 from sqlalchemy import Connection, Engine, String, bindparam, delete, select, text, type_coerce
-from sqlalchemy.engine import Result
+from sqlalchemy.engine import Result, Row
 
 from .....core.classification.policies import SensitivityClass
 from .....core.errors.hierarchy import InternalInvariantError
@@ -769,32 +769,42 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         call_keys = SecureObjectCallKeys()
         lookup_key = call_keys.lookup_key
         key_by_digest = {secure_object_key_digest(key, lookup_key=lookup_key): key for key in keys}
+        digests = tuple(key_by_digest)
         with session_scope(self._engine) as session:
-            rows = (
-                cast(
-                    "Result[*_ListColumns]",
-                    session.execute(
-                        text(
-                            "SELECT id, object_key, classification, schema_version, "
-                            "written_at, payload, revision_id, previous_revision_id, "
-                            "payload_hash, ciphertext_hash, previous_payload_hash "
-                            "FROM secure_objects WHERE namespace = :namespace "
-                            "AND object_key IN :object_keys ORDER BY object_key",
-                        )
-                        .bindparams(
-                            bindparam("namespace", value=namespace),
-                            bindparam("object_keys", value=tuple(key_by_digest), expanding=True),
-                        )
-                        .columns(
-                            id=secure_objects_table.c.id.type,
-                            object_key=secure_objects_table.c.object_key.type,
-                            classification=secure_objects_table.c.classification.type,
-                            schema_version=secure_objects_table.c.schema_version.type,
-                            written_at=secure_objects_table.c.written_at.type,
+            rows: list[Row[*_ListColumns]] = []
+            # One read transaction; the keys are bound in slices below SQLite's variable limit.
+            for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+                rows.extend(
+                    cast(
+                        "Result[*_ListColumns]",
+                        session.execute(
+                            text(
+                                "SELECT id, object_key, classification, schema_version, "
+                                "written_at, payload, revision_id, previous_revision_id, "
+                                "payload_hash, ciphertext_hash, previous_payload_hash "
+                                "FROM secure_objects WHERE namespace = :namespace "
+                                "AND object_key IN :object_keys ORDER BY object_key",
+                            )
+                            .bindparams(
+                                bindparam("namespace", value=namespace),
+                                bindparam(
+                                    "object_keys",
+                                    value=digests[start : start + OBJECT_KEY_SELECT_CHUNK],
+                                    expanding=True,
+                                ),
+                            )
+                            .columns(
+                                id=secure_objects_table.c.id.type,
+                                object_key=secure_objects_table.c.object_key.type,
+                                classification=secure_objects_table.c.classification.type,
+                                schema_version=secure_objects_table.c.schema_version.type,
+                                written_at=secure_objects_table.c.written_at.type,
+                            ),
                         ),
-                    ),
+                    ).all()
                 )
-            ).all()
+            if len(digests) > OBJECT_KEY_SELECT_CHUNK:
+                rows.sort(key=lambda row: bytes(row[1]))
             legacy_keys: list[str] = []
             for row in rows:
                 try:
@@ -1187,14 +1197,23 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         if not object_key_digests:
             return
         with session_scope(self._engine) as session:
-            rows = session.execute(
-                select(secure_objects_table)
-                .where(
-                    secure_objects_table.c.namespace == namespace,
-                    secure_objects_table.c.object_key.in_(object_key_digests),
+            rows = [
+                row
+                # One read transaction; the keys are bound in slices below SQLite's variable limit.
+                for start in range(0, len(object_key_digests), OBJECT_KEY_SELECT_CHUNK)
+                for row in session.execute(
+                    select(secure_objects_table)
+                    .where(
+                        secure_objects_table.c.namespace == namespace,
+                        secure_objects_table.c.object_key.in_(
+                            object_key_digests[start : start + OBJECT_KEY_SELECT_CHUNK]
+                        ),
+                    )
+                    .order_by(secure_objects_table.c.object_key),
                 )
-                .order_by(secure_objects_table.c.object_key),
-            )
+            ]
+            if len(object_key_digests) > OBJECT_KEY_SELECT_CHUNK:
+                rows.sort(key=lambda row: bytes(row.object_key))
             for row in rows:
                 yield self._record_from_row(
                     row,
@@ -1453,23 +1472,46 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         if not keys:
             return dict[str, int]()
         key_by_digest = {secure_object_key_digest(key): key for key in keys}
+        digests = tuple(key_by_digest)
+        rows: list[tuple[Buffer, int]] = []
+        # One read transaction; the keys are bound in slices below SQLite's variable limit.
         with session_scope(self._engine) as session:
-            stmt = (
-                text(
-                    "SELECT object_key, schema_version "
-                    "FROM secure_objects WHERE namespace = :namespace AND object_key IN :object_keys",
+            for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+                stmt = (
+                    text(
+                        "SELECT object_key, schema_version "
+                        "FROM secure_objects WHERE namespace = :namespace AND object_key IN :object_keys",
+                    )
+                    .bindparams(
+                        bindparam("namespace", value=namespace),
+                        bindparam(
+                            "object_keys", value=digests[start : start + OBJECT_KEY_SELECT_CHUNK], expanding=True
+                        ),
+                    )
+                    .columns(
+                        object_key=secure_objects_table.c.object_key.type,
+                        schema_version=secure_objects_table.c.schema_version.type,
+                    )
                 )
-                .bindparams(
-                    bindparam("namespace", value=namespace),
-                    bindparam("object_keys", value=tuple(key_by_digest), expanding=True),
-                )
-                .columns(
-                    object_key=secure_objects_table.c.object_key.type,
-                    schema_version=secure_objects_table.c.schema_version.type,
-                )
-            )
-            rows = cast("Result[Buffer, int]", session.execute(stmt)).all()
+                rows.extend(cast("Result[Buffer, int]", session.execute(stmt)).all())
         return {key_by_digest[bytes(object_key)]: int(schema_version) for object_key, schema_version in rows}
+
+    def holds_rows_below_schema_version(self, namespace: str, schema_version: int) -> bool:
+        """Return whether any row of ``namespace`` is stored under a schema version below ``schema_version``.
+
+        One statement over the stored version column; no key is digested and no payload is read.
+        """
+        self._check_session_freshness(namespace)
+        with session_scope(self._engine) as session:
+            found = session.execute(
+                select(secure_objects_table.c.id)
+                .where(
+                    secure_objects_table.c.namespace == namespace,
+                    secure_objects_table.c.schema_version < schema_version,
+                )
+                .limit(1),
+            ).first()
+        return found is not None
 
     def peek_many_revision_ids(self, namespace: str, object_keys: Iterable[str]) -> Mapping[str, str | None]:
         """Return the stored revision id of each present natural key without loading ciphertext.

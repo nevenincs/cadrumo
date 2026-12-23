@@ -38,6 +38,7 @@ from ......core.secure_object_write import (
     SecureObjectWrite,
 )
 from ...errors import DecryptionError, SecureObjectRevisionConflictError
+from ..secure_objects import SecureObjectMigrationTarget
 from .secure_objects_support import ephemeral_secure_repo
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -208,6 +209,75 @@ def test_peek_many_revision_ids_reads_more_keys_than_sqlite_binds_in_one_stateme
         revisions = repo.peek_many_revision_ids(_NAMESPACE, ("present-a", *absent, "present-b"))
         assert set(revisions) == {"present-a", "present-b"}
         assert all(revision is not None for revision in revisions.values())
+
+
+def _variable_limit(engine: Any) -> int:
+    with engine.connect() as connection:
+        return int(connection.connection.driver_connection.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER))
+
+
+def test_peek_many_schema_versions_reads_more_keys_than_sqlite_binds_in_one_statement(tmp_path: Path) -> None:
+    """A migration's version probe names every target; a catalogue past SQLite's variable limit still reads."""
+    with ephemeral_secure_repo(tmp_path, "peek-versions.db") as (_db_path, engine, repo):
+        repo.save_many((_write("present-a", b"a"), _write("present-b", b"b")))
+        absent = tuple(f"absent-{index}" for index in range(_variable_limit(engine) + 1))
+        versions = repo.peek_many_schema_versions(_NAMESPACE, ("present-a", *absent, "present-b"))
+        assert versions == {"present-a": 1, "present-b": 1}
+
+
+def test_load_many_current_reads_more_keys_than_sqlite_binds_in_one_statement(tmp_path: Path) -> None:
+    """Rows named past SQLite's variable limit load, in the stored key order one statement returns."""
+    with ephemeral_secure_repo(tmp_path, "load-many-current.db") as (_db_path, engine, repo):
+        present = tuple(f"present-{index}" for index in range(3))
+        repo.save_many(tuple(_write(key, key.encode()) for key in present))
+
+        def refuse(keys: tuple[str, ...]) -> None:
+            raise AssertionError(keys)
+
+        def payloads(keys: tuple[str, ...]) -> list[bytes]:
+            return [
+                record.payload
+                for record in repo.load_many_current(
+                    _NAMESPACE,
+                    keys,
+                    expected_class=SensitivityClass.FINANCIAL,
+                    current_version=1,
+                    refuse_legacy=refuse,
+                )
+            ]
+
+        absent = tuple(f"absent-{index}" for index in range(_variable_limit(engine) + 1))
+        assert payloads((*absent[:2], present[2], *absent[2:], present[0], present[1])) == payloads(present)
+        assert sorted(payloads(present)) == sorted(key.encode() for key in present)
+
+
+def test_migration_targets_past_sqlite_variable_limit_are_probed_and_loaded(tmp_path: Path) -> None:
+    """A migration over more targets than SQLite binds in one statement reads every present one."""
+    with ephemeral_secure_repo(tmp_path, "migration-targets.db") as (_db_path, engine, repo):
+        repo.save_many((_write("present-a", b"a"), _write("present-b", b"b")))
+        keys = ("present-a", *(f"absent-{index}" for index in range(_variable_limit(engine) + 1)), "present-b")
+        validated: list[str] = []
+        records = repo.migrate_targets_atomically(
+            tuple(SecureObjectMigrationTarget(_NAMESPACE, key, SensitivityClass.FINANCIAL, 1) for key in keys),
+            validate_upgraded_payloads=lambda payloads: validated.extend(key for _namespace, key in payloads),
+            write_provenance="test:migration-targets",
+        )
+        assert {key: record.payload for (_namespace, key), record in records.items()} == {
+            "present-a": b"a",
+            "present-b": b"b",
+        }
+        # Every present row is already current, so nothing is validated or rewritten.
+        assert validated == []
+
+
+def test_holds_rows_below_schema_version_reads_the_stored_version_column(tmp_path: Path) -> None:
+    """The namespace answers whether any row is below a version, and only for that namespace."""
+    with ephemeral_secure_repo(tmp_path, "below-version.db") as (_db_path, _engine, repo):
+        assert repo.holds_rows_below_schema_version(_NAMESPACE, 2) is False
+        repo.save_many((_write("current", b"a"),))
+        assert repo.holds_rows_below_schema_version(_NAMESPACE, 1) is False
+        assert repo.holds_rows_below_schema_version(_NAMESPACE, 2) is True
+        assert repo.holds_rows_below_schema_version("cadrumo-test.write.other", 2) is False
 
 
 def test_batch_written_row_refuses_tampered_ciphertext(tmp_path: Path) -> None:
