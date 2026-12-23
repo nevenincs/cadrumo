@@ -72,7 +72,7 @@ READ_FLOWS: Final[tuple[ReadFlow, ...]] = (
     ReadFlow(
         flow_id="filed-declarations",
         cli_command="aeat app live filed pull",
-        reader="adapters.outbound.aeat.sede.declarations: walk_declarations_register, capture_observation",
+        reader="adapters.outbound.aeat.sede.declarations: open_declarations_register (walk, capture_observation)",
         policy_ids=(DECLARATIONS_POLICY,),
         needs_session=True,
         lane_tests=(

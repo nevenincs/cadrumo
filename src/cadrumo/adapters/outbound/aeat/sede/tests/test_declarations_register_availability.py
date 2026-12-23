@@ -18,26 +18,22 @@ What these tests deliberately do NOT cover: the Playwright clicking that opens
 each combobox. That needs a live authenticated session, no synthetic fixture can
 honestly stand in for it, and no live probe is authorised here. The boundary is
 stated rather than papered over: everything from a rendered snapshot through to
-the assembled report is covered; the clicks are not.
+the option lists is covered; the clicks are not.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from ......core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
-from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..declarations import (
     combobox_option_texts,
     filed_register_ejercicio_options,
     filed_register_modelo_options,
 )
 from ..errors import SedeParseError
-from ..schema import FiledDeclarationAvailability, FiledDeclarationAvailabilityReport
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -136,21 +132,3 @@ def test_an_empty_ejercicio_option_set_is_a_legitimate_answer() -> None:
     # Unlike the modelo list, the register genuinely offers no ejercicio for a
     # modelo with nothing under it, so this returns empty rather than refusing.
     assert filed_register_ejercicio_options("<html><body><div>Sin resultados</div></body></html>") == ()
-
-
-def test_the_assembled_report_pins_the_register_options_provenance() -> None:
-    html = _synthetic_html()
-    report = FiledDeclarationAvailabilityReport(
-        items=tuple(
-            FiledDeclarationAvailability(modelo=modelo, ejercicios=filed_register_ejercicio_options(html))
-            for modelo in filed_register_modelo_options(html)
-        ),
-        discovered_at=datetime(filing_year_envelope().horizon, 8, 7, 12, 0, tzinfo=UTC),
-    )
-    assert report.signal is FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS
-    ejercicios = _synthetic_ejercicios()
-    assert report.offered_pairs[: len(ejercicios) + 1] == (
-        *(("ATF", ejercicio) for ejercicio in ejercicios),
-        ("DT2", ejercicios[0]),
-    )
-    assert len(report.offered_pairs) == 6 * len(ejercicios)

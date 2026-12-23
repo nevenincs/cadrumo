@@ -25,7 +25,6 @@ from cadrumo.adapters.outbound.aeat.sede.censal_datos import fetch_censal_datos
 from cadrumo.adapters.outbound.aeat.sede.declarations import (
     assert_declarations_read_landing,
     open_declarations_register,
-    walk_declarations_register,
 )
 from cadrumo.adapters.outbound.aeat.sede.groi_check import READ_GUARD_POLICY as GROI_READ_POLICY
 from cadrumo.adapters.outbound.aeat.sede.groi_check import collect_groi_observations
@@ -149,12 +148,11 @@ def _discard_body(
 
 async def _filed_declarations(state: LiveCaptureState) -> None:
     session = state.require_session()
-    declarations = await walk_declarations_register(session, modelo=state.modelo, ejercicio=state.ejercicio)
-    if not declarations:
-        return
     with bundled_indexed_authority().operation() as authority_operation:
         async with open_declarations_register(session, operation=authority_operation) as register:
-            await register.capture_observation(declarations[0], artefact_sink=_discard_body)
+            declarations = await register.walk(modelo=state.modelo, ejercicio=state.ejercicio)
+            if declarations:
+                await register.capture_observation(declarations[0], artefact_sink=_discard_body)
 
 
 async def _iva_wallet(state: LiveCaptureState) -> None:
