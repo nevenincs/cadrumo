@@ -520,7 +520,7 @@
 "application.invoices.stated_vocabulary.rectification_cause.art_80_cuatro": "The charged IVA is wholly or partly uncollectible (LIVA art. 80.Cuatro)",
 "application.invoices.stated_vocabulary.rectification_cause.art_80_dos": "The operation was wholly or partly set aside, or its price changed (LIVA art. 80.Dos)",
 "application.invoices.stated_vocabulary.rectification_cause.art_80_seis": "The price was provisional when the tax accrued and is now known (LIVA art. 80.Seis)",
-"application.invoices.stated_vocabulary.rectification_cause.art_80_tres": "The customer was declared insolvent (concurso) after the operation accrued (LIVA art. 80.Tres)",
+"application.invoices.stated_vocabulary.rectification_cause.art_80_tres": "The customer was declared insolvent after the operation accrued (LIVA art. 80.Tres)",
 "application.invoices.stated_vocabulary.rectification_cause.art_80_uno_1": "Returned reusable packaging and containers (LIVA art. 80.Uno.1)",
 "application.invoices.stated_vocabulary.rectification_cause.art_80_uno_2": "Discounts and rebates granted after the operation (LIVA art. 80.Uno.2)",
 "application.invoices.stated_vocabulary.rectification_cause.error_fundado_de_derecho": "The charged IVA was set wrongly through an error founded in law (LIVA art. 89)",
@@ -2887,5 +2887,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bdf8118177b6c600cde44982a3e094b6cd20e1c9c4b537ea6dee54af4e13023d"
+"source_sha256": "31cf45ffeea23fcfc70a00fe43fa3a4a172b87626325da7d2f2446d8c022a81b"
 }
