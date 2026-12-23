@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11239,
+  "count": 11234,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -4794,7 +4794,6 @@
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: ejercicio=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: ejercicio=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: ejercicio=2026",
-    "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: ejercicio=2026",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
@@ -4804,10 +4803,6 @@
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
-    "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
-    "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
-    "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2025",
-    "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2026",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2026",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2026",
     "src/cadrumo/application/live/tests/test_filed_bulk_capture.py: year bound: year=2026",

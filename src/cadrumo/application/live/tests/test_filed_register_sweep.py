@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from typing import override
 
 import pytest
 
@@ -23,8 +24,11 @@ from cadrumo.application.live.filed_register_sweep import (
     filed_register_answer,
     sweep_filed_register,
 )
+from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.period import Period
 from cadrumo.core.time.clock import today_madrid
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -198,6 +202,38 @@ async def test_an_ended_session_stops_every_worker_and_is_reported() -> None:
     assert ended.asked == [("303", _OPEN)]
     assert other.asked == [("130", _OPEN)]
     assert _kinds(result.answers)[("130", _CLOSED)] is FiledRegisterAnswerKind.NOT_ASKED
+
+
+class _RevokedForm(_Form):
+    """A register whose question is cut short by the loss of the authority to ask it."""
+
+    def __init__(self, refusal: Exception) -> None:
+        super().__init__()
+        self.refusal = refusal
+
+    @override
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        self.asked.append((modelo, ejercicio))
+        raise self.refusal
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        ProfileAccessRefusedError(AccessDenialCode.GRANT_INACTIVE),
+        AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_loss_of_authority_stops_the_sweep_as_itself_and_answers_no_pair(refusal: Exception) -> None:
+    revoked = _RevokedForm(refusal)
+    plan = (("303", _OPEN), ("303", _CLOSED))
+
+    with pytest.raises(type(refusal)) as raised:
+        await sweep_filed_register(plan, forms=(revoked,), question_timeout_seconds=5)
+
+    assert raised.value is refusal
+    assert revoked.asked == [("303", _OPEN)]
 
 
 @pytest.mark.asyncio

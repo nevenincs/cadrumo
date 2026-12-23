@@ -10,10 +10,6 @@ import asyncio
 from collections.abc import Awaitable, Sequence
 from typing import TYPE_CHECKING, Final
 
-from cadrumo_client.contracts.automation_codes import AutomationCustodyError
-from cadrumo_client.contracts.contracts import RefusalError
-
-from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.capture_scope import (
@@ -25,12 +21,10 @@ from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.schema import (
     ModeloRevision,
 )
-from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import (
     LiveAeatSessionEndedError,
     LiveApplicationInputError,
     LiveIvaSurfaceTimeoutError,
-    raise_if_aeat_session_ended,
 )
 from .filed_data import (
     BulkFiledDataListingReport,
@@ -246,51 +240,6 @@ async def await_filed_register_walk(
             timeout_ms=timeout_ms,
             progress_context={"modelo": modelo, "year": year},
         ) from exc
-
-
-async def walk_or_failure_row(
-    awaitable: Awaitable[tuple[FiledRegisterDeclarationProtocol, ...]],
-    *,
-    modelo: str,
-    year: int,
-    timeout_ms: int,
-    failures: list[FiledDataCaptureFailureRow],
-) -> tuple[FiledRegisterDeclarationProtocol, ...] | None:
-    """Absorb one modelo/year register query's failure into a row, or return its rows.
-
-    Takes the walk awaitable rather than the register that produces it: the
-    register was only ever used to build this one coroutine, so the narrower
-    parameter drops a dependency the helper never needed and lets the absorption
-    arm be exercised with a real coroutine, the way the sibling
-    :func:`await_filed_register_walk` already is.
-
-    Shared bulk-path arm behind :func:`list_filed_data_bulk` and
-    :func:`capture_filed_data_bulk`: on a remote walk failure the exception is folded
-    into ``failures`` as a :class:`FiledDataCaptureFailureRow` and ``None`` is
-    returned so the caller can skip the pair.
-
-    A register page whose grid declares more records than it rendered is refused
-    by the walker rather than returned short, and that refusal arrives here like
-    any other walk failure — one pair reported as failed while the sweep
-    continues. Truncation deliberately gets no bulk-level mechanism of its own:
-    a second reporting channel would let a partial capture be counted as a
-    success on one path and a failure on the other.
-    """
-    try:
-        return await await_filed_register_walk(
-            awaitable,
-            modelo=modelo,
-            year=year,
-            timeout_ms=timeout_ms,
-        )
-    except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
-        raise
-    except Exception as exc:
-        if has_async_cleanup_failure(exc):
-            raise
-        raise_if_aeat_session_ended(exc)
-        failures.append(filed_data_capture_failure_row(modelo=modelo, year=year, error=exc))
-        return None
 
 
 def register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:

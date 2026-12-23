@@ -15,7 +15,6 @@ from typing import Any, Never, cast
 import pytest
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
-from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 
 from ....core.casilla_value_kind import CasillaValueKind
 from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
@@ -33,9 +32,7 @@ from ...auth.protocols import BrowserSessionFactoryPort
 from ...storage.sync_runs.records import SyncRunRecord
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..errors import (
-    LiveAeatSessionEndedError,
     LiveApplicationError,
-    LiveIvaAcquisitionFailureMode,
     LiveIvaSurfaceTimeoutError,
 )
 from ..filed_bulk_capture_operation import bulk_capture_effect
@@ -44,7 +41,6 @@ from ..filed_capture_queries import (
     await_filed_register_walk,
     filed_data_capture_failure_row,
     list_filed_data_bulk,
-    walk_or_failure_row,
 )
 from ..filed_data import BulkFiledDataListingReport
 from ..filed_data_capture import (
@@ -373,51 +369,6 @@ async def _slow_empty_declarations() -> tuple[FiledRegisterDeclarationProtocol, 
     return ()
 
 
-@pytest.mark.parametrize(
-    "refusal",
-    [
-        ProfileAccessRefusedError(AccessDenialCode.GRANT_INACTIVE),
-        AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE),
-    ],
-)
-def test_register_authority_loss_stops_pair_walk_without_a_failure_row(refusal: Exception) -> None:
-    async def revoked() -> tuple[FiledRegisterDeclarationProtocol, ...]:
-        raise refusal
-
-    failures: list[FiledDataCaptureFailureRow] = []
-    with pytest.raises(type(refusal)):
-        asyncio.run(
-            walk_or_failure_row(
-                revoked(),
-                modelo="303",
-                year=2025,
-                timeout_ms=1000,
-                failures=failures,
-            )
-        )
-    assert failures == []
-
-
-class _AdapterSessionEndedError(Exception):
-    """An adapter failure that reports itself to live captures through the application protocol."""
-
-    @property
-    def live_iva_failure_mode(self) -> LiveIvaAcquisitionFailureMode:
-        return LiveIvaAcquisitionFailureMode.SESSION_ENDED
-
-
-def test_ended_aeat_session_stops_pair_walk_without_a_failure_row() -> None:
-    """An ended session aborts the sweep as its own refusal instead of failing every remaining pair."""
-
-    async def login_wall() -> tuple[FiledRegisterDeclarationProtocol, ...]:
-        raise _AdapterSessionEndedError
-
-    failures: list[FiledDataCaptureFailureRow] = []
-    with pytest.raises(LiveAeatSessionEndedError):
-        asyncio.run(walk_or_failure_row(login_wall(), modelo="303", year=2025, timeout_ms=1000, failures=failures))
-    assert failures == []
-
-
 def test_bulk_failure_row_preserves_declaration_coordinates() -> None:
     row = filed_data_capture_failure_row(
         modelo="303",
@@ -631,63 +582,6 @@ def test_truncated_register_read_reuses_the_per_pair_failure_taxonomy() -> None:
     assert "declares 8 in total" in row.message
     assert "under-reported filing history" in row.message
     assert not row.message.endswith("…"), "the refusal wording overran the row's message bound and lost its tail"
-
-
-async def _refusing_walk() -> tuple[FiledRegisterDeclarationProtocol, ...]:
-    """A real walk coroutine that refuses the way a truncated register read does."""
-    raise LiveApplicationError(
-        "declaraciones register modelo 100 ejercicio 2026 rendered 3 row(s) but its pager "
-        "declares 8 in total; refusing an under-reported filing history",
-        context={"modelo": "100", "ejercicio": 2026, "rendered_count": 3, "declared_total": 8},
-    )
-
-
-async def _one_declaration_walk() -> tuple[FiledRegisterDeclarationProtocol, ...]:
-    """A real walk coroutine that succeeds, standing for a healthy pair."""
-    return (_declaration(),)
-
-
-def test_walk_failure_is_absorbed_into_a_row_and_signals_the_pair_be_skipped() -> None:
-    """A refusing walk yields no rows and one failure row; a healthy walk is untouched.
-
-    This covers the PER-PAIR arm only: the failure becomes a typed row and the
-    helper returns None so its caller skips that pair. Cross-pair continuation --
-    that the sweep goes on to the next pair -- lives in the bulk functions behind
-    the live-session gate and is NOT proven here.
-
-    Both coroutines are real: one raises the genuine refusal a truncated register
-    read produces, the other returns a real inward register-row fake. Nothing is stubbed and
-    no production path is patched.
-    """
-    failures: list[FiledDataCaptureFailureRow] = []
-
-    refused = asyncio.run(
-        walk_or_failure_row(
-            _refusing_walk(),
-            modelo="100",
-            year=2026,
-            timeout_ms=5_000,
-            failures=failures,
-        ),
-    )
-
-    assert refused is None, "an absorbed failure must signal the pair be skipped rather than yield rows"
-    assert len(failures) == 1
-    assert failures[0].error_type == "LiveApplicationError"
-    assert "declares 8 in total" in failures[0].message
-
-    healthy = asyncio.run(
-        walk_or_failure_row(
-            _one_declaration_walk(),
-            modelo="303",
-            year=2025,
-            timeout_ms=5_000,
-            failures=failures,
-        ),
-    )
-
-    assert healthy == (_declaration(),), "a healthy walk must return its rows unchanged"
-    assert len(failures) == 1, "a healthy walk must not add a failure row"
 
 
 @dataclass(frozen=True, slots=True)
