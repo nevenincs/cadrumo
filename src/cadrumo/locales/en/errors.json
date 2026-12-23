@@ -991,6 +991,7 @@
 "errors.refused.refused_modelo_verification_predicate_malformed": "A verification predicate in the registry is malformed, so verification was refused rather than evaluated. This is a registry-authoring error; correct the predicate in the registry.",
 "errors.refused.refused_modeloprior_domiciliation_election": "The prior-direct-debit cancellation or modification was refused because the required Modelo 303 rectificativa and official baseline U evidence are incomplete or unavailable.",
 "errors.refused.refused_no_active_profile": "This operation requires an active profile. Create or select a profile and try again.",
+"errors.refused.refused_operation_idempotency_key_spent": "This idempotency key was already spent on operation %{operation_id}, recorded by another version of Cadrumo, which can no longer be started or read here. Nothing ran now. Check the records that operation writes to see what it did. To run it again, send a new key.",
 "errors.refused.refused_operator_surface_contract": "The requested surface is outside the accepted contract.",
 "errors.refused.refused_outbound_storage_conflict": "The storage operation collides with an object that already exists.",
 "errors.refused.refused_outbound_storage_quota": "The storage backend rejected the operation because the quota is exhausted.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cd963a0ff5a248d9fb717ed3b9546ad40f91aa12e1dff09c38fb07e7ea2b7bb8"
+"source_sha256": "a8011f3f994b112b76651ca25705a9c6caf58b8907ba6e9b4cd72dcbe46af414"
 }

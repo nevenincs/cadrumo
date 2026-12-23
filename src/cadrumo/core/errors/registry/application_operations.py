@@ -278,6 +278,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.operations.errors.OperationIdempotencyKeySpentError",
+        ErrorCode(
+            code="REFUSED_OPERATION_IDEMPOTENCY_KEY_SPENT",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_operation_idempotency_key_spent",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.operations.errors.OperationSubjectBusyError",
         ErrorCode(
             code="REFUSED_OPERATION_SUBJECT_BUSY",

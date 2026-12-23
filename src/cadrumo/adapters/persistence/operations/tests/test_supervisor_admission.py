@@ -24,6 +24,7 @@ from cadrumo.application.operations.capabilities import (
 )
 from cadrumo.application.operations.errors import (
     OperationDeclarationError,
+    OperationIdempotencyKeySpentError,
     OperationSubjectBusyError,
 )
 from cadrumo.application.operations.models import (
@@ -368,6 +369,35 @@ def test_submit_replays_a_durable_idempotency_claim_without_second_lease_acquisi
         assert persisted.idempotency_claim is not None
         assert persisted.idempotency_claim.operation_id == original
         assert persisted.idempotency_claim.key_digest != "submit-once"
+
+
+def test_a_key_spent_under_an_earlier_contract_is_refused_naming_its_operation(tmp_path: Path) -> None:
+    """A build whose contract changed neither resumes the key's operation nor runs a second one."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        storage_root = tmp_path / "durable-state"
+        journal, leases, operands = operation_repositories(
+            storage_root=storage_root, profile_objects=profile.repository
+        )
+        registry = supervisor_registry(executor_type=IdleExecutor, build=IdleExecutor)
+        earlier, current = (
+            operation_supervisor(
+                registry=composed, journal=journal, leases=leases, operands=operands, owner_id=owner, token=token
+            )
+            for composed, owner, token in (
+                (registry, "1" * 64, "2" * 64),
+                (drifted_registry(registry), "5" * 64, "6" * 64),
+            )
+        )
+        original = asyncio.run(earlier.submit(supervisor_request(idempotency_key="submit-once"), operation_id="3" * 64))
+        journals = storage_root / "operation-journals"
+        before = {path.name: path.read_bytes() for path in journals.glob("*.json")}
+
+        with pytest.raises(OperationIdempotencyKeySpentError) as refused:
+            asyncio.run(current.submit(supervisor_request(idempotency_key="submit-once"), operation_id="4" * 64))
+
+        assert refused.value.context == {"operation_id": original}
+        assert get_registered_error_code(refused.value).code == "REFUSED_OPERATION_IDEMPOTENCY_KEY_SPENT"
+        assert {path.name: path.read_bytes() for path in journals.glob("*.json")} == before
 
 
 def test_submit_excludes_only_the_exact_definition_subject_conflict_scope(tmp_path: Path) -> None:

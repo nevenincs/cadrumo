@@ -991,6 +991,7 @@
 "errors.refused.refused_modelo_verification_predicate_malformed": "Un predicado de verificación del registro está mal formado, así que la verificación se ha rechazado en lugar de evaluarse. Se trata de un error de autoría del registro; corrige el predicado en el registro.",
 "errors.refused.refused_modeloprior_domiciliation_election": "Se ha rechazado la baja o modificación de la domiciliación previa porque falta o no es válida la rectificativa del modelo 303 o la prueba oficial de la presentación base U.",
 "errors.refused.refused_no_active_profile": "Esta operación necesita un perfil activo. Crea o selecciona un perfil y vuelve a intentarlo.",
+"errors.refused.refused_operation_idempotency_key_spent": "Esta clave de idempotencia ya se usó en la operación %{operation_id}, que registró otra versión de Cadrumo y que aquí ya no se puede iniciar ni leer. Ahora no se ha ejecutado nada. Revisa los registros que escribe esa operación para ver qué hizo. Para ejecutarla de nuevo, envía una clave nueva.",
 "errors.refused.refused_operator_surface_contract": "La superficie solicitada queda fuera del contrato aceptado.",
 "errors.refused.refused_outbound_storage_conflict": "La operación de almacenamiento colisiona con un objeto que ya existe.",
 "errors.refused.refused_outbound_storage_quota": "El almacenamiento rechazó la operación porque se ha agotado la cuota.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e2594a99000313d3fead73075fbd9c15783ac73b2850b7742fe4ed7ce13e1120"
+"source_sha256": "cd1549ed334da6ba0612b2730e92854da17cbf6ae7a30e564edac06753577344"
 }

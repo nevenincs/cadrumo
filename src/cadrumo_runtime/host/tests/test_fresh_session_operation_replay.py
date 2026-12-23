@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -30,6 +31,7 @@ from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.user_profile.access_contracts import AccessSession
 from cadrumo.core.operations import OperationFrontendProjection, OperationTerminalCondition
 from cadrumo_client.contracts.access_vocabulary import AccessAction
+from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 
 from ...adapters.profile_worker import ProfileWorkerProcess
@@ -171,6 +173,42 @@ def test_a_fresh_session_on_another_frontend_resumes_and_observes_admitted_work(
             assert AccessAction.RESUME in authority.calls
             # An observation is authorized by the runtime as it sends the reply, not by a permit of the worker's.
             assert AccessAction.OBSERVE not in authority.calls
+        finally:
+            worker.close()
+            worker.settle()
+
+
+def test_a_key_spent_by_another_build_is_refused_and_the_worker_serves_on(tmp_path: Path) -> None:
+    """Replaying a key whose operation another contract recorded refuses that call and costs nobody their session."""
+    definition_id = DIAGNOSTICS_READ_OPERATION_DEFINITION_ID
+    with worker_profiles(tmp_path) as profiles:
+        root, ((identity, key), _) = profiles
+        worker = ProfileWorkerProcess(identity, storage_root=root, authorization=BoundaryAuthority(deny_commit=False))
+        try:
+            session = _session(identity, definition_id)
+            worker.install(session, bytearray(key))
+            request = _request(definition_id, identity.binding.profile_id)
+            keyed = request.model_copy(update={"idempotency_key": "submit-once"})
+            frontend = OperationFrontendProjection.EXTERNAL_CLIENT
+            operation_id = worker.submit(session.session_id, keyed, frontend=frontend).receipt.operation_id
+            worker.start(session.session_id, operation_id)
+            _settled(worker, session.session_id, operation_id, frontend=frontend)
+            record = root / "operation-journals" / f"{operation_id}.json"
+            document = json.loads(record.read_text(encoding="utf-8"))
+            document["snapshot"]["definition_contract_digest"] = "f" * 64
+            record.write_text(json.dumps(document), encoding="utf-8")
+
+            with pytest.raises(AutomationCustodyError) as refused:
+                worker.submit(session.session_id, keyed, frontend=frontend)
+
+            assert refused.value.reason is AutomationCustodyCode.INVALID
+            (fault,) = refused.value.request_faults
+            assert fault.type == "REFUSED_OPERATION_IDEMPOTENCY_KEY_SPENT"
+            assert operation_id in fault.message
+            afresh = worker.submit(session.session_id, request, frontend=frontend).receipt.operation_id
+            worker.start(session.session_id, afresh)
+            settled = _settled(worker, session.session_id, afresh, frontend=frontend)
+            assert settled.terminal_condition is OperationTerminalCondition.SUCCEEDED
         finally:
             worker.close()
             worker.settle()

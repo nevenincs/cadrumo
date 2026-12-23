@@ -2066,6 +2066,10 @@ errors:
       official baseline U evidence are incomplete or unavailable.
     refused_no_active_profile: This operation requires an active profile. Create or
       select a profile and try again.
+    refused_operation_idempotency_key_spent: This idempotency key was already spent
+      on operation %{operation_id}, recorded by another version of Cadrumo, which
+      can no longer be started or read here. Nothing ran now. Check the records that
+      operation writes to see what it did. To run it again, send a new key.
     refused_operator_surface_contract: The requested surface is outside the accepted
       contract.
     refused_outbound_storage_conflict: The storage operation collides with an object

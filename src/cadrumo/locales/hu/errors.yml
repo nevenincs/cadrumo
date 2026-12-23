@@ -2118,6 +2118,11 @@ errors:
       bevallás, illetve az U alapbevallás hivatalos igazolása.
     refused_no_active_profile: Ehhez a művelethez aktív profil szükséges. Hozz létre
       vagy válassz ki egy profilt, és próbáld újra.
+    refused_operation_idempotency_key_spent: Ezt az idempotenciakulcsot már felhasználták
+      a(z) %{operation_id} műveletnél, amelyet a Cadrumo egy másik verziója rögzített,
+      és amely itt már nem indítható el és nem olvasható. Most semmi sem futott le.
+      Nézd meg a művelet által írt rekordokat, hogy lásd, mit végzett. Ha újra le
+      akarod futtatni, küldj új kulcsot.
     refused_operator_surface_contract: A kért felület kívül esik az elfogadott szerződésen.
     refused_outbound_storage_conflict: A tárolási művelet ütközik egy már meglévő
       objektummal.

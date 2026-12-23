@@ -991,6 +991,7 @@
 "errors.refused.refused_modelo_verification_predicate_malformed": "Un predicat de verificació del registre està mal format, així que la verificació s'ha rebutjat en lloc d'avaluar-se. Es tracta d'un error d'autoria del registre; corregeix el predicat al registre.",
 "errors.refused.refused_modeloprior_domiciliation_election": "S'ha rebutjat la baixa o modificació de la domiciliació prèvia perquè manca o no és vàlida la rectificativa del model 303 o la prova oficial de la presentació base U.",
 "errors.refused.refused_no_active_profile": "Aquesta operació necessita un perfil actiu. Crea o selecciona un perfil i torna-ho a provar.",
+"errors.refused.refused_operation_idempotency_key_spent": "Aquesta clau d'idempotència ja s'ha utilitzat en l'operació %{operation_id}, que va registrar una altra versió de Cadrumo i que aquí ja no es pot iniciar ni llegir. Ara no s'ha executat res. Revisa els registres que escriu aquesta operació per veure què va fer. Per executar-la de nou, envia una clau nova.",
 "errors.refused.refused_operator_surface_contract": "La superfície sol·licitada queda fora del contracte acceptat.",
 "errors.refused.refused_outbound_storage_conflict": "L'operació d'emmagatzematge col·lisiona amb un objecte que ja existeix.",
 "errors.refused.refused_outbound_storage_quota": "L'emmagatzematge ha rebutjat l'operació perquè s'ha esgotat la quota.",
@@ -1128,5 +1129,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ad0500a4f94e9540173cf84f27d0c768390500d320c5d57604d0158ba98ed1a2"
+"source_sha256": "c82e921d507dece42b3901f61fc780cacf31dbceec42de4806be314cba562301"
 }

@@ -2228,6 +2228,11 @@ errors:
       modelo 303 o la prueba oficial de la presentación base U.
     refused_no_active_profile: Esta operación necesita un perfil activo. Crea o selecciona
       un perfil y vuelve a intentarlo.
+    refused_operation_idempotency_key_spent: Esta clave de idempotencia ya se usó
+      en la operación %{operation_id}, que registró otra versión de Cadrumo y que
+      aquí ya no se puede iniciar ni leer. Ahora no se ha ejecutado nada. Revisa los
+      registros que escribe esa operación para ver qué hizo. Para ejecutarla de nuevo,
+      envía una clave nueva.
     refused_operator_surface_contract: La superficie solicitada queda fuera del contrato
       aceptado.
     refused_outbound_storage_conflict: La operación de almacenamiento colisiona con
