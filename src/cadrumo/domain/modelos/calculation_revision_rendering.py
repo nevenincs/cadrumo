@@ -29,14 +29,20 @@ from pydantic import (
     model_serializer,
     model_validator,
 )
-from pydantic_core import CoreSchema, SchemaSerializer, core_schema
+from pydantic_core import CoreConfig, CoreSchema, SchemaSerializer, SchemaValidator, core_schema
 
-from ...core.hashing import CanonicalJsonValue, content_hash_hex, sha256_hex
+from ...core.hashing import CanonicalJsonValue, canonical_json_bytes, content_hash_hex, sha256_hex
 from ...core.hex import Hex64Str
 from ...core.i18n.render import lookup_translation
 from ...core.identity.documents import TAX_ID_FORMAT_CONTEXT
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.type_guards import is_object_dict, is_object_list_or_tuple, is_object_mapping, is_object_set_or_frozenset
+from ...core.type_guards import (
+    is_object_dict,
+    is_object_list_or_tuple,
+    is_object_mapping,
+    is_object_set_or_frozenset,
+    is_str_keyed_dict,
+)
 from ..calculations.registry.facts.atoms import TAGGED_FACT_ATOM_CONTEXT
 from ..calculations.registry.field_absence import (
     absent_when_none,
@@ -325,20 +331,100 @@ def _reproducible_json(payload: dict[str, object]) -> str | None:
 
 type _LabelIdentity = tuple[tuple[str, str], ...]
 type _RenderingDigestKey = tuple[_LabelIdentity, tuple[RevisionId, ...] | None]
-type _RegistryKey = tuple[int, str, frozenset[str] | None]
+type _MemberHashes = tuple[tuple[str, str], ...]
+type _RegistryKey = tuple[int, _MemberHashes, frozenset[str] | None]
+type _MemberKey = tuple[int, str, str, frozenset[str] | None]
 
 #: Caller context that changes how a registry snapshot validates. A read that
 #: supplies one is validated in full every time rather than matched to a memo.
 _REGISTRY_VALIDATION_CONTEXT_KEYS: tuple[str, ...] = (TAX_ID_FORMAT_CONTEXT, TAGGED_FACT_ATOM_CONTEXT)
 
 
+class _SnapshotFieldValidators:
+    """Validate one :class:`RegistrySnapshot` field as validating the whole snapshot validates it.
+
+    Each validator is built from that field's schema inside the model's own core
+    schema, with the model's configuration and definitions, so a member is
+    checked by the same strictness, validators and nested models. A schema this
+    cannot read member by member -- a validator that sees the whole input before
+    its fields, an alias, a computed field -- yields no validator, and the
+    snapshot is validated whole. A model rebuild replaces the schema and builds
+    again.
+    """
+
+    __slots__ = ("_built_for", "_fields", "_lock", "_validators")
+
+    def __init__(self) -> None:
+        """Start with nothing built; the first saved snapshot read pays for it."""
+        self._built_for: object = None
+        self._fields: _MemberSchemas | None = None
+        self._validators: dict[str, SchemaValidator] = {}
+        self._lock = RLock()
+
+    def validator(self, name: str) -> SchemaValidator | None:
+        """Return the validator of field ``name``, or ``None`` when the snapshot must be validated whole."""
+        schema = RegistrySnapshot.__pydantic_core_schema__
+        with self._lock:
+            if self._built_for is not schema:
+                self._fields = _member_schemas(schema)
+                self._validators = {}
+                self._built_for = schema
+            validator = self._validators.get(name)
+            members = self._fields
+            if validator is None and members is not None and name in members.fields:
+                validator = SchemaValidator(members.fields[name], members.config)
+                self._validators[name] = validator
+            return validator
+
+
+@dataclass(frozen=True, slots=True)
+class _MemberSchemas:
+    """The validation schema of each snapshot field and the model configuration they validate under."""
+
+    fields: Mapping[str, CoreSchema]
+    config: CoreConfig | None
+
+
+_SNAPSHOT_FIELDS = _SnapshotFieldValidators()
+
+
+def _member_schemas(schema: CoreSchema) -> _MemberSchemas | None:
+    """Each field's own validation schema within the snapshot model's schema, or ``None`` if not separable."""
+    definitions = schema["definitions"] if schema["type"] == "definitions" else []
+    node: CoreSchema = schema["schema"] if schema["type"] == "definitions" else schema
+    # Only validators that run after the model are separable: they see the validated fields, never the input.
+    while node["type"] == "function-after":
+        node = node["schema"]
+    if node["type"] != "model":
+        return None
+    fields_schema = node["schema"]
+    if fields_schema["type"] != "model-fields" or len(fields_schema.get("computed_fields") or ()) > 0:
+        return None
+    members: dict[str, CoreSchema] = {}
+    for name, member in fields_schema["fields"].items():
+        if member.get("validation_alias") is not None:
+            return None
+        members[name] = core_schema.definitions_schema(member["schema"], list(definitions))
+    return _MemberSchemas(fields=members, config=node.get("config"))
+
+
 @dataclass(slots=True, eq=False)
 class _VerifiedRegistry:
-    """One validated public registry snapshot and the size of the bytes it stands for."""
+    """One validated public registry snapshot; its bytes are counted by its members."""
 
     owner: ReferenceType[GovernedFactSource]
     snapshot: RegistrySnapshot
+
+
+@dataclass(slots=True, eq=False)
+class _VerifiedMember:
+    """One validated member of a saved registry snapshot and the canonical fragments of its dumps."""
+
+    owner: ReferenceType[GovernedFactSource]
+    value: object
     payload_bytes: int
+    #: Canonical JSON of this member as each serializer dumps it, or ``None`` where that dump leaves it out.
+    fragments: dict[SchemaSerializer, bytes | None] = field(default_factory=dict)
 
 
 @dataclass(slots=True, eq=False)
@@ -350,6 +436,8 @@ class _SnapshotDigests:
     rendering_digests: dict[_RenderingDigestKey, str] = field(default_factory=dict)
     registry_payload: tuple[SchemaSerializer, str] | None = None
     registry_canonical: tuple[SchemaSerializer, CanonicalJsonValue] | None = None
+    #: The members a snapshot was assembled from, when the memo assembled it.
+    members: Mapping[str, _VerifiedMember] | None = None
 
 
 class VerifiedRegistryMemo:
@@ -364,14 +452,31 @@ class VerifiedRegistryMemo:
     the governed facts in scope. An entry is keyed by all three and is used
     only while that same governed-fact owner is alive.
 
+    Saved snapshots of one registry revision differ in a few period fields and
+    share every large member, so the memo also works member by member. The
+    soundness rule: identical saved bytes of one public member, validated once
+    under this governed-fact owner with the same revision identities, are the
+    same validated member and need not be validated again; any difference in
+    those bytes validates that member afresh. The bytes are the member's JSON
+    as decoded and encoded again, the same form the whole-snapshot key has
+    always hashed, so formatting alone neither matches nor misses. A snapshot
+    is then assembled from its members and still passes every validator the
+    snapshot model runs after its fields, on every read; a member, an assembly
+    or a validator that refuses sends the snapshot to validation whole, so the
+    refusal raised is the one a whole read raises.
+
     A hit still compares each stored digest with the value computed from the
     validated snapshot, so altered bytes or a mismatched claim are refused as
-    before. Entries hold public registry content only, never taxpayer values,
-    and are released with the pinned authority that owns them.
+    before. A member keeps the canonical fragment of each dump that digests
+    cover, and an assembled snapshot's digests are composed from those
+    fragments into exactly the bytes the whole dump encodes to. Entries hold
+    public registry content only, never taxpayer values, and are released with
+    the pinned authority that owns them.
 
-    Retention is bounded by the saved bytes it stands for. A full memo admits
-    nothing new rather than evicting: a catalogue read walks its revisions in
-    one order, so eviction would discard each entry just before it is needed.
+    Retention is bounded by the saved bytes it stands for, each distinct member
+    counted once. A full memo admits nothing new rather than evicting: a
+    catalogue read walks its revisions in one order, so eviction would discard
+    each entry just before it is needed.
 
     Digests belong to the snapshot object they were computed over, whichever way
     it was obtained, and end with it. A calculation captures and then revalidates
@@ -383,51 +488,160 @@ class VerifiedRegistryMemo:
         """Start empty with a bound on the saved bytes of retained snapshots."""
         self._max_payload_bytes = max_payload_bytes
         self._entries: dict[_RegistryKey, _VerifiedRegistry] = {}
+        self._members: dict[_MemberKey, _VerifiedMember] = {}
         self._digests: dict[int, _SnapshotDigests] = {}
         self._lock = RLock()
 
     def validated(
         self,
-        payload: bytes,
+        value: object,
         *,
         context: Mapping[object, object],
-        validate: Callable[[], RegistrySnapshot],
         authority: GovernedFactSource,
     ) -> RegistrySnapshot:
-        """Return the :class:`RegistrySnapshot` validated from ``payload`` on a cache miss."""
+        """Return the :class:`RegistrySnapshot` saved as the decoded JSON ``value``."""
+
+        def whole() -> RegistrySnapshot:
+            return RegistrySnapshot.model_validate_json(_SAVED_JSON_ADAPTER.dump_json(value), context=context)
+
         revision_ids = context.get(MODELO_REVISION_IDS_CONTEXT)
         if any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS) or not (
             revision_ids is None or _is_revision_id_set(revision_ids)
         ):
-            return validate()
+            return whole()
         selected = require_explicit_authority(authority, subject="VerifiedRegistryMemo.validated")
-        key: _RegistryKey = (id(selected), sha256_hex(payload), revision_ids)
+        if not is_str_keyed_dict(value):
+            return whole()
+        try:
+            owner = ref(selected)
+        except TypeError:
+            return whole()
+        saved = {name: _SAVED_JSON_ADAPTER.dump_json(item) for name, item in value.items()}
+        hashes = tuple((name, sha256_hex(member)) for name, member in saved.items())
+        key: _RegistryKey = (id(selected), hashes, revision_ids)
         with self._lock:
             entry = self._entries.get(key)
             if entry is not None and entry.owner() is selected:
                 return entry.snapshot
-        snapshot = validate()
-        try:
-            owner_ref = ref(selected)
-        except TypeError:
-            return snapshot
-        self._retain_validated(key, owner_ref, snapshot, len(payload))
+        assembled = self._assembled(
+            saved, dict(hashes), context=context, selected=selected, owner=owner, revision_ids=revision_ids
+        )
+        if assembled is None:
+            return whole()
+        snapshot, members = assembled
+        self._retain_assembled(key, selected, owner, snapshot, members, revision_ids)
         return snapshot
 
-    def _retain_validated(
+    def _assembled(
+        self,
+        saved: Mapping[str, bytes],
+        hashes: Mapping[str, str],
+        *,
+        context: Mapping[object, object],
+        selected: GovernedFactSource,
+        owner: ReferenceType[GovernedFactSource],
+        revision_ids: frozenset[str] | None,
+    ) -> tuple[RegistrySnapshot, dict[str, _VerifiedMember]] | None:
+        """The snapshot built from held and freshly validated members, or ``None`` to validate it whole."""
+        members: dict[str, _VerifiedMember] = {}
+        values: dict[str, object] = {}
+        for name, member in saved.items():
+            with self._lock:
+                held = self._members.get((id(selected), name, hashes[name], revision_ids))
+            if held is None or held.owner() is not selected:
+                validator = _SNAPSHOT_FIELDS.validator(name)
+                if validator is None:
+                    return None
+                try:
+                    validated = validator.validate_json(member, context=context)
+                except (ValueError, TypeError):
+                    return None
+                held = _VerifiedMember(owner=owner, value=validated, payload_bytes=len(member))
+            members[name] = held
+            values[name] = held.value
+        for name in RegistrySnapshot.model_fields.keys() - saved.keys():
+            validator = _SNAPSHOT_FIELDS.validator(name)
+            default = None if validator is None else validator.get_default_value(context=context)
+            if default is None:
+                return None
+            values[name] = default.value
+        try:
+            snapshot = RegistrySnapshot.model_validate(
+                RegistrySnapshot.model_construct(_fields_set=set(saved), **values), context=context
+            )
+        except (ValueError, TypeError):
+            return None
+        digests = self._digests_of(snapshot)
+        if digests is not None:
+            digests.members = members
+        return snapshot, members
+
+    def _retain_assembled(
         self,
         key: _RegistryKey,
+        selected: GovernedFactSource,
         owner: ReferenceType[GovernedFactSource],
         snapshot: RegistrySnapshot,
-        payload_bytes: int,
+        members: Mapping[str, _VerifiedMember],
+        revision_ids: frozenset[str] | None,
     ) -> None:
-        """Evict dead owners and admit one validated snapshot within the shared byte bound."""
+        """Evict dead owners and admit a snapshot's new members, and the snapshot once all its members are held."""
+        owner_id = id(selected)
+        hashes = dict(key[1])
         with self._lock:
             for stale in [item for item, held in self._entries.items() if held.owner() is None]:
                 self._forget(stale)
-            retained = sum(held.payload_bytes for held in self._entries.values())
-            if key not in self._entries and retained + payload_bytes <= self._max_payload_bytes:
-                self._entries[key] = _VerifiedRegistry(owner=owner, snapshot=snapshot, payload_bytes=payload_bytes)
+            for stale_member in [item for item, held in self._members.items() if held.owner() is None]:
+                self._members.pop(stale_member, None)
+            retained = sum(held.payload_bytes for held in self._members.values())
+            complete = True
+            for name, member in members.items():
+                member_key: _MemberKey = (owner_id, name, hashes[name], revision_ids)
+                held = self._members.get(member_key)
+                if held is member:
+                    continue
+                if held is None and retained + member.payload_bytes <= self._max_payload_bytes:
+                    self._members[member_key] = member
+                    retained += member.payload_bytes
+                    continue
+                complete = False
+            if complete and key not in self._entries:
+                self._entries[key] = _VerifiedRegistry(owner=owner, snapshot=snapshot)
+
+    def canonical_fields(
+        self,
+        snapshot: RegistrySnapshot,
+        serializer: SchemaSerializer,
+        dump: Callable[[set[str]], Mapping[str, object]],
+    ) -> bytes | None:
+        """Canonical JSON of ``snapshot`` as ``serializer`` dumps it, composed from its members' fragments.
+
+        ``dump`` dumps the named fields of ``snapshot`` with ``serializer``;
+        it is called only for members no fragment is held for. ``None`` when
+        the snapshot was not assembled by this memo, so the caller encodes the
+        whole dump.
+        """
+        digests = self._digests_of(snapshot)
+        members = None if digests is None else digests.members
+        if members is None:
+            return None
+        fragments: dict[str, bytes | None] = {}
+        with self._lock:
+            for name in type(snapshot).model_fields:
+                member = members.get(name)
+                if member is not None and serializer in member.fragments:
+                    fragments[name] = member.fragments[serializer]
+        missing = set(type(snapshot).model_fields) - fragments.keys()
+        if missing:
+            dumped = dump(missing)
+            with self._lock:
+                for name in missing:
+                    fragment = canonical_json_bytes(dumped[name]) if name in dumped else None
+                    fragments[name] = fragment
+                    member = members.get(name)
+                    if member is not None:
+                        member.fragments[serializer] = fragment
+        return _canonical_object({name: fragment for name, fragment in fragments.items() if fragment is not None})
 
     def registry_digest(self, snapshot: RegistrySnapshot, compute: Callable[[], str]) -> str:
         """Return the content digest of a :class:`RegistrySnapshot`, computing it once."""
@@ -531,6 +745,11 @@ class VerifiedRegistryMemo:
         self._entries.pop(key, None)
 
 
+def _canonical_object(members: Mapping[str, bytes]) -> bytes:
+    """Canonical JSON of an object from the canonical JSON of each member, as :func:`canonical_json_bytes` writes it."""
+    return b"{" + b",".join(canonical_json_bytes(name) + b":" + members[name] for name in sorted(members)) + b"}"
+
+
 def _is_revision_id_set(value: object) -> TypeGuard[frozenset[str]]:
     return (
         is_object_set_or_frozenset(value)
@@ -599,16 +818,10 @@ def _saved_registry_snapshot(value: object, info: ValidationInfo) -> object:
         identifiers = _REVISION_ID_SEQUENCE_ADAPTER.validate_python(directory_ids)
         context[MODELO_REVISION_IDS_CONTEXT] = frozenset(identifiers)
     if info.mode == "json":
-        payload = _SAVED_JSON_ADAPTER.dump_json(value)
         authority = authority_from_context(info.context)
         if authority is None:
-            return RegistrySnapshot.model_validate_json(payload, context=context)
-        return VERIFIED_REGISTRY.validated(
-            payload,
-            context=context,
-            authority=authority,
-            validate=lambda: RegistrySnapshot.model_validate_json(payload, context=context),
-        )
+            return RegistrySnapshot.model_validate_json(_SAVED_JSON_ADAPTER.dump_json(value), context=context)
+        return VERIFIED_REGISTRY.validated(value, context=context, authority=authority)
     return RegistrySnapshot.model_validate(value, context=context)
 
 
@@ -866,7 +1079,15 @@ def load_calculation_rendering_snapshot(
 
 
 def _registry_digest(snapshot: RegistrySnapshot) -> str:
-    return VERIFIED_REGISTRY.registry_digest(snapshot, lambda: content_hash_hex(snapshot.model_dump(mode="json")))
+    def compute() -> str:
+        composed = VERIFIED_REGISTRY.canonical_fields(
+            snapshot,
+            type(snapshot).__pydantic_serializer__,
+            lambda names: snapshot.model_dump(mode="json", include=names),
+        )
+        return content_hash_hex(snapshot.model_dump(mode="json")) if composed is None else sha256_hex(composed)
+
+    return VERIFIED_REGISTRY.registry_digest(snapshot, compute)
 
 
 def _rendering_digest(
@@ -874,12 +1095,23 @@ def _rendering_digest(
     labels: tuple[SavedRenderingLabel, ...],
     directory_ids: tuple[RevisionId, ...] | None,
 ) -> str:
-    return VERIFIED_REGISTRY.rendering_digest(
-        snapshot,
-        labels,
-        directory_ids,
-        lambda: content_hash_hex(_rendering_payload(snapshot, labels, directory_ids)),
-    )
+    def compute() -> str:
+        serializer = REGISTRY_SERIALIZER.serializer()
+        composed = VERIFIED_REGISTRY.canonical_fields(
+            snapshot,
+            serializer,
+            lambda names: _STRING_MAPPING_ADAPTER.validate_python(
+                serializer.to_python(snapshot, mode="json", by_alias=False, exclude_computed_fields=True, include=names)
+            ),
+        )
+        if composed is None:
+            return content_hash_hex(_rendering_payload(snapshot, labels, directory_ids))
+        others = _rendering_payload(snapshot, labels, directory_ids, registry={})
+        del others["registry"]
+        fragments = {name: canonical_json_bytes(item) for name, item in others.items()}
+        return sha256_hex(_canonical_object({**fragments, "registry": composed}))
+
+    return VERIFIED_REGISTRY.rendering_digest(snapshot, labels, directory_ids, compute)
 
 
 def _registry_digest_holds(snapshot: RegistrySnapshot, claimed: str) -> bool:
