@@ -74,6 +74,7 @@ def iva_wallet_calculation_refusal(
     profile: ModeloWorkProfile,
     ports: CalculationActionPorts,
     calculations: CalculationRevisionCatalogue,
+    work_units: WorkUnitCatalogue,
     evaluated_at: datetime,
 ) -> ModeloIvaWalletReconciliationBlockedError | None:
     """The refusal the wallet gate would give calculating ``work_unit`` now, or ``None`` when it would pass.
@@ -82,7 +83,7 @@ def iva_wallet_calculation_refusal(
     current calculation, none for one never calculated. A carry the filer
     stated on the declaration is recorded by the calculation itself as the
     period's override, so a declaration stating one is not held here.
-    ``calculations`` is the profile's calculation catalogue as the caller read it.
+    ``calculations`` and ``work_units`` are the profile's calculation and work-unit catalogues as the caller read them.
     """
     if work_unit.modelo != form_for_role("iva.periodic", authority=ports.operation):
         return None
@@ -97,7 +98,7 @@ def iva_wallet_calculation_refusal(
         profile_values=record_to_path_values(profile.record),
         ports=ports,
         work_unit=work_unit,
-        work_units=ports.work_unit_repository.load(),
+        work_units=work_units,
         calculations=lambda: calculations,
         evaluated_at=evaluated_at,
     )

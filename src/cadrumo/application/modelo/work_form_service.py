@@ -78,7 +78,7 @@ from ...domain.modelos.protocols import (
     VerificationReportCatalogueRepositoryProtocol,
 )
 from ...domain.modelos.verification_report import ModeloVerificationFinding
-from ...domain.modelos.work_unit import WorkUnit
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.user_profile.errors import ProfileSchemaValidationError
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
@@ -511,6 +511,7 @@ class _FormReads:
     """What one declaration's form is classified from, read once from the profile and the pinned authority."""
 
     review: ModeloWorkReview
+    work_unit: WorkUnit | None
     snapshot: RegistrySnapshot
     layout: FormLayoutDefinition | None
     head: CalculationRevision | None
@@ -568,6 +569,7 @@ def _read_form(
         VerificationReportCatalogueRepositoryProtocol,
     ],
     calculation_catalogue: CalculationRevisionCatalogue | None,
+    work_catalogue: WorkUnitCatalogue | None,
     reference_on: date | None,
     bucket_events: BucketEventHistoryRepositoryProtocol | None,
     export_cited_values: ExportCitedValuesReader | None,
@@ -579,6 +581,7 @@ def _read_form(
 ) -> _FormReads:
     """Read the review, layout, operator layer and every fact the form classifies its boxes with."""
     work_unit_repository, calculation_repository, verification_repository = repositories
+    work_units = work_catalogue if work_catalogue is not None else work_unit_repository.load()
     resolutions = (
         NO_SOURCE_DISAGREEMENT_RESOLUTIONS
         if credit_resolutions is None
@@ -599,8 +602,10 @@ def _read_form(
         calculation_repository=calculation_repository,
         verification_repository=verification_repository,
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_units,
         resolutions=resolutions,
     )
+    work_unit = work_units.get(review.work_unit_id)
     snapshot = modelo_form_snapshot(operation, modelo, filing_year, period, review.registry_revision_id)
     resolved, head = _head(
         review.calculation_revision_id,
@@ -611,6 +616,7 @@ def _read_form(
     caller = caller_context_of(head)
     return _FormReads(
         review=review,
+        work_unit=work_unit,
         snapshot=snapshot,
         layout=operation.snapshot_form_layout(snapshot),
         head=head,
@@ -632,9 +638,7 @@ def _read_form(
         else calculation_filed_before_grade_cap(
             head, modelo=str(modelo), filing_year=filing_year, period=period, operation=operation
         ),
-        sealed_findings=_sealed_findings(
-            head, review.work_unit_id, work_unit_repository, sealed_sources, operation=operation
-        ),
+        sealed_findings=_sealed_findings(head, work_unit, sealed_sources, operation=operation),
         last_export=_last_export(bucket_events, bucket_id, str(modelo), review.work_unit_id, head, export_cited_values),
         verification_out_of_date=_verification_out_of_date(review, head, transactions, operation=operation),
         sources_arrived=_calculation_sources_arrived(
@@ -654,6 +658,7 @@ def load_modelo_work_form(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     verification_repository: VerificationReportCatalogueRepositoryProtocol,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
+    work_catalogue: WorkUnitCatalogue | None = None,
     admission: ModeloEditAdmissionResultV1 | None,
     language: OutputLanguage,
     borrador_snapshots: Borrador100SnapshotRepository | None = None,
@@ -676,6 +681,8 @@ def load_modelo_work_form(
     ``calculation_catalogue`` may carry the caller's freshly validated read
     from this same synchronous form assembly. The review and operator layer
     then use that one read; standalone callers retain their repository reads.
+    ``work_catalogue`` is likewise the work-unit catalogue the caller read for
+    this assembly; without it the form reads the catalogue once itself.
 
     ``borrador_snapshots`` is the profile's AEAT draft store, read only for
     when the replayed draft was imported; without it the form still says the
@@ -708,6 +715,7 @@ def load_modelo_work_form(
         operation=operation,
         repositories=(work_unit_repository, calculation_repository, verification_repository),
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
         reference_on=reference_on,
         bucket_events=bucket_events,
         export_cited_values=export_cited_values,
@@ -746,7 +754,7 @@ def load_modelo_work_form(
             bucket_id=bucket_id,
             operation=operation,
             m303_arrivals=m303_arrivals,
-            work_unit=work_unit_repository.load().get(review.work_unit_id),
+            work_unit=reads.work_unit,
         ),
         profile_binding_values=_profile_binding_context_values(
             layout, snapshot, head, review.lifecycle_state, bucket_id=bucket_id, operation=operation
@@ -791,6 +799,7 @@ def load_modelo_work_form_summary(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     verification_repository: VerificationReportCatalogueRepositoryProtocol,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
+    work_catalogue: WorkUnitCatalogue | None = None,
     language: OutputLanguage,
     reference_on: date | None = None,
     bucket_events: BucketEventHistoryRepositoryProtocol | None = None,
@@ -816,6 +825,7 @@ def load_modelo_work_form_summary(
         operation=operation,
         repositories=(work_unit_repository, calculation_repository, verification_repository),
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
         reference_on=reference_on,
         bucket_events=bucket_events,
         export_cited_values=export_cited_values,
@@ -858,17 +868,13 @@ def load_modelo_work_form_summary(
 
 def _sealed_findings(
     head: CalculationRevision | None,
-    work_unit_id: str,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
+    work_unit: WorkUnit | None,
     sealed_sources: SealedSourceReads | None,
     *,
     operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloVerificationFinding, ...]:
     """What has changed under a verified or filed declaration since it was sealed."""
-    if head is None or head.state not in SEALED_REVISION_STATES:
-        return ()
-    work_unit = work_unit_repository.load().get(work_unit_id)
-    if work_unit is None:
+    if head is None or head.state not in SEALED_REVISION_STATES or work_unit is None:
         return ()
     return (
         *filed_profile_superseded_findings(head, work_unit, operation=operation),

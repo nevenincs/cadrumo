@@ -147,6 +147,7 @@ from .workbench_read import (
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
+    from ...domain.modelos.work_unit import WorkUnitCatalogue
 
 MODELO_WORK_FORM_OPERATION_DEFINITION_ID = "modelo.work.form"
 MODELO_WORK_FILING_STATE_OPERATION_DEFINITION_ID = "modelo.work.filing_state"
@@ -427,6 +428,14 @@ def _require_subject(request_definition_id: str, subject_ref: str, definition_id
 
 
 @dataclass(frozen=True, slots=True)
+class _FormCatalogues:
+    """The calculation and work-unit catalogues one form read admits its baseline against and reads its form from."""
+
+    calculations: CalculationRevisionCatalogue
+    work_units: WorkUnitCatalogue
+
+
+@dataclass(frozen=True, slots=True)
 class _FormRead:
     """One declaration's form read for one request: served from the session memo, built afresh, or refreshed."""
 
@@ -454,11 +463,11 @@ class _FormRead:
         contracts: OperationPublicContractSetV1,
         epoch_of: Callable[[], str],
         spent: dict[str, int],
-    ) -> tuple[WorkbenchFormReadKey, ModeloEditAdmissionResultV1, CalculationRevisionCatalogue]:
+    ) -> tuple[WorkbenchFormReadKey, ModeloEditAdmissionResultV1, _FormCatalogues]:
         """Admit the edit baseline afresh and name everything the form is read from.
 
-        The calculation catalogue the baseline is admitted against is returned with it, so the form
-        read that follows reads that one catalogue rather than loading it again.
+        The calculation and work-unit catalogues the baseline is admitted against are returned with it,
+        so the form read that follows reads those catalogues rather than loading them again.
         """
         payload, operation = self.payload, self.operation
         # The epoch is read before anything it covers, so a write during the read only moves it on.
@@ -466,14 +475,17 @@ class _FormRead:
         epoch = epoch_of()
         spent["epoch_ms"] = _elapsed_ms(began)
         began = perf_counter()
-        calculations = ports.calculations.load(operation=operation)
+        catalogues = _FormCatalogues(
+            calculations=ports.calculations.load(operation=operation), work_units=ports.work_units.load()
+        )
         admission = admit_workbench_form_edit(
             payload.work_unit_id,
             bucket_id=bucket_id,
             ports=ports,
             operation=operation,
             operation_contracts=contracts,
-            calculation_catalogue=calculations,
+            calculation_catalogue=catalogues.calculations,
+            work_catalogue=catalogues.work_units,
         )
         spent["admission_ms"] = _elapsed_ms(began)
         key = WorkbenchFormReadKey(
@@ -486,7 +498,7 @@ class _FormRead:
             as_of=today_madrid(),
             admission=admission_identity(admission),
         )
-        return key, admission, calculations
+        return key, admission, catalogues
 
     def read(self) -> ModeloWorkbenchFormProjectionV1:
         """Serve the form, from the session memo when nothing it is read from changed."""
@@ -498,10 +510,10 @@ class _FormRead:
         if held is None or epoch_of is None:
             return self.fresh(bucket_id, ports, contracts, None)
         spent: dict[str, int] = {}
-        key, admission, calculations = self.keyed(bucket_id, ports, contracts, epoch_of, spent)
+        key, admission, catalogues = self.keyed(bucket_id, ports, contracts, epoch_of, spent)
         kept = held.form_read.kept_key()
         served = held.form_read.reuse(
-            key, lambda: self.fresh(bucket_id, ports, contracts, (admission, calculations), spent)
+            key, lambda: self.fresh(bucket_id, ports, contracts, (admission, catalogues), spent)
         )
         _log_form_memo_read(kept, key, spent)
         # The refresh runs in this read's context, so it reads the same profile's settings and storage.
@@ -546,7 +558,7 @@ class _FormRead:
         if epoch_of is None:
             return None
         contracts = self.contracts()
-        key, admission, calculations = self.keyed(bucket_id, ports, contracts, epoch_of, spent)
+        key, admission, catalogues = self.keyed(bucket_id, ports, contracts, epoch_of, spent)
 
         def going_on() -> bool:
             unblocked = memo.yield_to_requests(unless=memo.form_read.refresh_joined)
@@ -554,7 +566,7 @@ class _FormRead:
 
         return memo.form_read.refresh(
             key,
-            lambda: self.fresh(bucket_id, ports, contracts, (admission, calculations), spent, going_on),
+            lambda: self.fresh(bucket_id, ports, contracts, (admission, catalogues), spent, going_on),
             current=lambda: epoch_of() == key.store_epoch,
         )
 
@@ -563,17 +575,17 @@ class _FormRead:
         bucket_id: str,
         ports: ModeloWorkbenchReadPorts,
         contracts: OperationPublicContractSetV1,
-        admitted: tuple[ModeloEditAdmissionResultV1, CalculationRevisionCatalogue] | None,
+        admitted: tuple[ModeloEditAdmissionResultV1, _FormCatalogues] | None,
         spent: dict[str, int] | None = None,
         going_on: Callable[[], bool] | None = None,
     ) -> ModeloWorkbenchFormProjectionV1:
         """Read and project the form afresh; ``going_on`` may stop a refresh between the two.
 
-        ``admitted`` is the baseline :meth:`keyed` admitted and the calculation catalogue it read;
+        ``admitted`` is the baseline :meth:`keyed` admitted and the catalogues it read;
         without it the read admits its own.
         """
         payload = self.payload
-        admission, calculations = (None, None) if admitted is None else admitted
+        admission, catalogues = (None, None) if admitted is None else admitted
         began = perf_counter()
         form = read_modelo_workbench_form(
             payload.work_unit_id,
@@ -583,7 +595,8 @@ class _FormRead:
             operation_contracts=contracts,
             language=payload.output_language,
             admission=admission,
-            calculation_catalogue=calculations,
+            calculation_catalogue=None if catalogues is None else catalogues.calculations,
+            work_catalogue=None if catalogues is None else catalogues.work_units,
         )
         if spent is not None:
             spent["form_ms"] = _elapsed_ms(began)

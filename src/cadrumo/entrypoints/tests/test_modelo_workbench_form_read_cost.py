@@ -3,8 +3,9 @@
 The form's ledger hold comes from the period's kept readiness outcome, read as
 ``ledger.preflight`` reads it, so a read whose outcome is current runs no
 readiness check and reads no period of movements; the calculation catalogue is
-loaded once for the whole read. The form it serves is the one a read that
-checks the ledger live and loads its own catalogue gives, for a declaration
+loaded once for the whole read, and so is the work-unit catalogue. The form it
+serves is the one a read that checks the ledger live and loads its own catalogue
+gives, for a declaration
 held by its ledger, one held by its IVA wallet, one refused for editing and
 one calculated cleanly.
 """
@@ -25,6 +26,7 @@ import pytest
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...application.ledger import preflight
 from ...application.modelo import export_accounts
@@ -46,6 +48,7 @@ from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
+from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ...domain.transactions.models import TransactionCatalogue
 from ..adapter_composition_work_ports import build_work_lifecycle_ports
 from ..operation_composition_inputs import build_modelo_workbench_read_ports
@@ -166,6 +169,8 @@ class _Calls:
     period_reads: int = 0
     aggregations: int = 0
     catalogue_loads: int = 0
+    work_catalogue_loads: int = 0
+    loading_calculations: bool = False
     movements_read: list[str] = field(default_factory=list)
 
 
@@ -194,6 +199,10 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Calls]:
     def catalogue_load(*_args: object, **_kwargs: object) -> None:
         seen.catalogue_loads += 1
 
+    def work_catalogue_load(*_args: object, **_kwargs: object) -> None:
+        if not seen.loading_calculations:
+            seen.work_catalogue_loads += 1
+
     monkeypatch.setattr(
         preflight,
         "preflight_ledger_tax_readiness",
@@ -219,16 +228,30 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Calls]:
         return load_by_ids(repository, named, operation=operation)
 
     monkeypatch.setattr(TransactionCatalogueRepository, "load_by_ids", movements)
+    load_calculations = _counting(CalculationRevisionCatalogueRepository.load, catalogue_load)
+
+    def calculations(
+        repository: CalculationRevisionCatalogueRepository, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevisionCatalogue:
+        # The catalogue checks its revisions against the work units it loads itself; that load is the catalogue's.
+        seen.loading_calculations = True
+        try:
+            return load_calculations(repository, operation=operation)
+        finally:
+            seen.loading_calculations = False
+
+    monkeypatch.setattr(CalculationRevisionCatalogueRepository, "load", calculations)
     monkeypatch.setattr(
-        CalculationRevisionCatalogueRepository,
+        WorkUnitCatalogueRepository,
         "load",
-        _counting(CalculationRevisionCatalogueRepository.load, catalogue_load),
+        _counting(WorkUnitCatalogueRepository.load, work_catalogue_load),
     )
     yield seen
 
 
 def _reset(calls: _Calls) -> None:
     calls.readiness_checks = calls.period_reads = calls.aggregations = calls.catalogue_loads = 0
+    calls.work_catalogue_loads = 0
     calls.movements_read.clear()
 
 
@@ -249,6 +272,7 @@ def test_an_uncached_read_takes_the_ledger_hold_from_the_kept_readiness_outcome(
     assert calls.aggregations == 0
     assert calls.movements_read == [], "the kept outcome names an invoice, so no movement is read"
     assert calls.catalogue_loads == 1
+    assert calls.work_catalogue_loads == 1
     assert _without_lifetime(again) == _without_lifetime(first)
 
 
@@ -298,6 +322,7 @@ def test_the_served_form_is_the_one_a_live_checked_read_gives(
         served = _served(work)
 
     assert calls.catalogue_loads == 1
+    assert calls.work_catalogue_loads == 1
     assert _without_lifetime(served) == _without_lifetime(expected)
     if held == "ledger":
         assert served.ledger_hold is not None

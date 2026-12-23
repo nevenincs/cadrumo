@@ -664,9 +664,13 @@ def assemble_modelo_work_review(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     verification_repository: VerificationReportCatalogueRepositoryProtocol,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
+    work_catalogue: WorkUnitCatalogue | None = None,
     resolutions: SourceDisagreementResolutions = NO_SOURCE_DISAGREEMENT_RESOLUTIONS,
 ) -> ModeloWorkReview:
     """Assemble the casilla-level review of a work unit from its snapshot, calculation revision and verification.
+
+    ``work_catalogue`` is the work-unit catalogue the caller read for this same
+    assembly; without it the review reads its own.
 
     Its blockers are the verification report's blocking findings and every
     persisted calculation note that refuses the check, judged with
@@ -681,7 +685,7 @@ def assemble_modelo_work_review(
     snapshot = operation.snapshot(
         reading_key.modelo_id, filing_year=filing_year, period=reading_key.period, grade=reading_key.grade
     )
-    work_units = work_unit_repository.load()
+    work_units = work_catalogue if work_catalogue is not None else work_unit_repository.load()
     calculation_repo = calculation_repository
     verification_repo = verification_repository
     work_unit = _work_unit_for_target(

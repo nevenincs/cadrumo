@@ -105,9 +105,10 @@ _FORM_READ_PARAMETERS = frozenset(
         "language",
         "admission",
         "calculation_catalogue",
+        "work_catalogue",
     }
 )
-"""Every input of a form read: the key names each, and the calculation catalogue is read from the store it digests."""
+"""Every input of a form read: the key names each, and both catalogues are read from the store it digests."""
 
 _SET_06 = ModeloScalarEditIntentV1(
     address=ModeloEditScalarAddressV1(casilla_id=validated_casilla_id("06")),

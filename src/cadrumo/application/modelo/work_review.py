@@ -48,6 +48,7 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFinding,
     VerificationCompletenessStatus,
 )
+from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..producer_capture import ProducerCapture, ProducerCaptureCoordinate, ProducerCaptureScope
 from .row_source_fingerprint import ModeloRowSourceFingerprint
@@ -281,9 +282,10 @@ def build_modelo_work_review(
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     verification_repository: VerificationReportCatalogueRepositoryProtocol,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
+    work_catalogue: WorkUnitCatalogue | None = None,
     resolutions: SourceDisagreementResolutions | None = None,
 ) -> ModeloWorkReview:
-    """Assemble a work review, optionally using this assembly's fresh calculation read.
+    """Assemble a work review, optionally using this assembly's fresh calculation and work-unit reads.
 
     ``resolutions`` are the accepted source disagreements the check honours;
     without them none is honoured, so every disagreement note is a blocker.
@@ -301,6 +303,7 @@ def build_modelo_work_review(
         calculation_repository=calculation_repository,
         verification_repository=verification_repository,
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
         resolutions=NO_SOURCE_DISAGREEMENT_RESOLUTIONS if resolutions is None else resolutions,
     )
 

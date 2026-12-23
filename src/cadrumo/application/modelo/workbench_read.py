@@ -250,7 +250,7 @@ class ModeloWorkbenchReadPorts:
     observations: CalculationObservationRepositoryProtocol | None = None
     iva_wallet_refusal: (
         Callable[
-            [WorkUnit, ModeloWorkProfile, CalculationRevisionCatalogue],
+            [WorkUnit, ModeloWorkProfile, CalculationRevisionCatalogue, WorkUnitCatalogue],
             ModeloIvaWalletReconciliationBlockedError | None,
         ]
         | None
@@ -465,6 +465,7 @@ def _load_form(
     ports: ModeloWorkbenchReadPorts,
     operation: PinnedAuthorityOperation,
     calculation_catalogue: CalculationRevisionCatalogue,
+    work_catalogue: WorkUnitCatalogue,
     admission: ModeloEditAdmissionResultV1 | None,
     language: OutputLanguage,
 ) -> ModeloWorkFormLoadV1:
@@ -479,6 +480,7 @@ def _load_form(
         calculation_repository=ports.calculations,
         verification_repository=ports.verifications,
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
         admission=admission,
         language=language,
         borrador_snapshots=ports.borrador_snapshots,
@@ -535,10 +537,11 @@ def _admit(
     operation: PinnedAuthorityOperation,
     operation_contracts: OperationPublicContractSetV1,
     calculation_catalogue: CalculationRevisionCatalogue,
+    work_catalogue: WorkUnitCatalogue,
 ) -> ModeloEditAdmissionResultV1:
     return admit_modelo_edit_baseline(
         work_unit_id=work_unit_id,
-        work_catalogue=ports.work_units.load(),
+        work_catalogue=work_catalogue,
         calculation_catalogue=calculation_catalogue,
         operation=operation,
         operation_contracts=operation_contracts,
@@ -555,18 +558,21 @@ def admit_workbench_form_edit(
     operation: PinnedAuthorityOperation,
     operation_contracts: OperationPublicContractSetV1,
     calculation_catalogue: CalculationRevisionCatalogue,
+    work_catalogue: WorkUnitCatalogue,
 ) -> ModeloEditAdmissionResultV1:
     """Admit the edit baseline a form read issues, as that read would, for a declaration of this profile.
 
-    ``calculation_catalogue`` is the profile's calculation catalogue, read once for the form read it serves.
+    ``calculation_catalogue`` and ``work_catalogue`` are the profile's calculation and
+    work-unit catalogues, each read once for the form read it serves.
     """
-    _work_unit(work_unit_id, bucket_id=bucket_id, ports=ports)
+    _owned_work_unit(work_catalogue, work_unit_id, bucket_id=bucket_id)
     return _admit(
         work_unit_id,
         ports=ports,
         operation=operation,
         operation_contracts=operation_contracts,
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
     )
 
 
@@ -580,14 +586,18 @@ def read_modelo_workbench_form(
     language: OutputLanguage,
     admission: ModeloEditAdmissionResultV1 | None = None,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
+    work_catalogue: WorkUnitCatalogue | None = None,
 ) -> ModeloWorkbenchFormReadV1:
     """Admit an edit baseline, read the declaration's form and the facts its actions need.
 
     ``admission`` is one the caller admitted for this declaration just before, through
-    :func:`admit_workbench_form_edit`, and ``calculation_catalogue`` the catalogue it admitted it against;
-    without them the read loads the catalogue and admits its own. Every part of the read uses that one catalogue.
+    :func:`admit_workbench_form_edit`, and ``calculation_catalogue`` and ``work_catalogue`` the
+    catalogues it admitted it against; without them the read loads the catalogues and admits its own.
+    Every part of the read uses those catalogues.
     """
-    unit = _work_unit(work_unit_id, bucket_id=bucket_id, ports=ports)
+    if work_catalogue is None:
+        work_catalogue = ports.work_units.load()
+    unit = _owned_work_unit(work_catalogue, work_unit_id, bucket_id=bucket_id)
     if calculation_catalogue is None:
         calculation_catalogue = ports.calculations.load(operation=operation)
     if admission is None:
@@ -597,12 +607,14 @@ def read_modelo_workbench_form(
             operation=operation,
             operation_contracts=operation_contracts,
             calculation_catalogue=calculation_catalogue,
+            work_catalogue=work_catalogue,
         )
     loaded = _load_form(
         unit,
         ports=ports,
         operation=operation,
         calculation_catalogue=calculation_catalogue,
+        work_catalogue=work_catalogue,
         admission=admission,
         language=language,
     )
@@ -641,7 +653,9 @@ def read_modelo_workbench_form(
         source_requirements=_source_requirements(
             unit, facts.snapshot, calculation_catalogue, ports=ports, language=language
         ),
-        iva_wallet_hold=_iva_wallet_hold(unit, profile, calculation_catalogue, ports=ports, language=language),
+        iva_wallet_hold=_iva_wallet_hold(
+            unit, profile, calculation_catalogue, work_catalogue, ports=ports, language=language
+        ),
         modelo_390_hold=(
             modelo_390_confirmation_hold(unit.period, language=language)
             if asks_m303_evidence and asks_modelo_390
@@ -849,6 +863,7 @@ def _iva_wallet_hold(
     unit: WorkUnit,
     profile: ModeloWorkProfile | None,
     calculation_catalogue: CalculationRevisionCatalogue,
+    work_catalogue: WorkUnitCatalogue,
     *,
     ports: ModeloWorkbenchReadPorts,
     language: OutputLanguage,
@@ -862,7 +877,7 @@ def _iva_wallet_hold(
         return None
     # The refusal names filing periods in words where it is raised, so it is raised in the form's language.
     with override_settings(cadrumo_output_language=language.value):
-        refusal = probe(unit, profile, calculation_catalogue)
+        refusal = probe(unit, profile, calculation_catalogue, work_catalogue)
         if refusal is None:
             return None
         worded = operation_refusal_words(refusal)
