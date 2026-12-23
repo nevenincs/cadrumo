@@ -184,8 +184,8 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
                 operation=operation,
             ),
         ),
-        reconciliation_sources=lambda unit, snapshot: calculation_reconciliation_source_needs(
-            unit, snapshot, ports=ports
+        reconciliation_sources=lambda unit, snapshot, calculations: calculation_reconciliation_source_needs(
+            unit, snapshot, ports=ports, calculation_catalogue=calculations
         ),
         observations=ports.observation_repository,
         iva_wallet_refusal=lambda unit, profile, calculations: iva_wallet_calculation_refusal(

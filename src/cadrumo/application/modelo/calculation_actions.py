@@ -160,6 +160,7 @@ if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.bindings import CasillaObservation
     from ...domain.calculations.registry.schema import RegistrySnapshot
+    from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
     from .calculation_resolution import CalculationReplayPayloads, ResolvedCalculationChannels
 
 
@@ -886,10 +887,12 @@ def calculation_reconciliation_source_needs(
     *,
     ports: CalculationActionPorts,
     relation_ids: Iterable[RelationId] | None = None,
+    calculation_catalogue: CalculationRevisionCatalogue | None = None,
 ) -> tuple[ReconciliationSourceNeed, ...]:
     """Where each source declaration of the snapshot's reconciliation stands, read from the calculation's ports.
 
     A revision that declares no reconciliation relation needs nothing, so no store is read for it.
+    ``calculation_catalogue`` is the profile's calculation catalogue when the caller has read it already.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
@@ -900,7 +903,11 @@ def calculation_reconciliation_source_needs(
         snapshot,
         bucket_id=work_unit.bucket_id,
         work_catalogue=ports.work_unit_repository.load(),
-        calculation_catalogue=ports.calculation_repository.load(operation=ports.operation),
+        calculation_catalogue=(
+            ports.calculation_repository.load(operation=ports.operation)
+            if calculation_catalogue is None
+            else calculation_catalogue
+        ),
         observations=ports.observation_repository,
         activity_start_date=activity_start_date_for_bucket(
             work_unit.bucket_id, profile_path_values_reader=ports.profile_read_ports.path_values

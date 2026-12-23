@@ -243,7 +243,10 @@ class ModeloWorkbenchReadPorts:
     m303_arrivals: M303ArrivalPorts | None = None
     profile: Callable[[], ModeloWorkProfile | None] | None = None
     ledger: ModeloWorkbenchLedgerPorts | None = None
-    reconciliation_sources: Callable[[WorkUnit, RegistrySnapshot], tuple[ReconciliationSourceNeed, ...]] | None = None
+    reconciliation_sources: (
+        Callable[[WorkUnit, RegistrySnapshot, CalculationRevisionCatalogue], tuple[ReconciliationSourceNeed, ...]]
+        | None
+    ) = None
     observations: CalculationObservationRepositoryProtocol | None = None
     iva_wallet_refusal: (
         Callable[
@@ -635,7 +638,9 @@ def read_modelo_workbench_form(
         ledger_hold=_ledger_hold(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
-        source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
+        source_requirements=_source_requirements(
+            unit, facts.snapshot, calculation_catalogue, ports=ports, language=language
+        ),
         iva_wallet_hold=_iva_wallet_hold(unit, profile, calculation_catalogue, ports=ports, language=language),
         modelo_390_hold=(
             modelo_390_confirmation_hold(unit.period, language=language)
@@ -772,12 +777,18 @@ def _is_amendment(head: CalculationRevision | None) -> bool:
 
 
 def _source_requirements(
-    unit: WorkUnit, snapshot: RegistrySnapshot, *, ports: ModeloWorkbenchReadPorts, language: OutputLanguage
+    unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    calculation_catalogue: CalculationRevisionCatalogue,
+    *,
+    ports: ModeloWorkbenchReadPorts,
+    language: OutputLanguage,
 ) -> tuple[ReconciliationSourceRequirementV1, ...]:
     """The sources an annual summary reconciles against, worded in ``language``; none without a reader."""
     if ports.reconciliation_sources is None:
         return ()
-    return reconciliation_source_requirements(ports.reconciliation_sources(unit, snapshot), language)
+    needs = ports.reconciliation_sources(unit, snapshot, calculation_catalogue)
+    return reconciliation_source_requirements(needs, language)
 
 
 def _head_and_report(
