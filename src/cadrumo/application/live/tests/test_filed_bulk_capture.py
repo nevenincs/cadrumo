@@ -872,7 +872,7 @@ def test_a_second_capture_asks_nothing_again_and_reads_only_what_is_not_held(
     first_row, second_row = _annual_declaration(closed, "1"), _annual_declaration(closed, "2")
     register = _AccountingRegister({("100", closed): (first_row,)})
     ledger = _MemoryLedger()
-    ports = in_memory_filed_observation_test_bundle().ports
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=ledger)
 
     def capture(**scope: object) -> BulkFiledDataCaptureReport:
         with bundled_indexed_authority().operation() as operation:
@@ -883,7 +883,6 @@ def test_a_second_capture_asks_nothing_again_and_reads_only_what_is_not_held(
                     pairs=(("100", closed),),
                     output_root=tmp_path,
                     sync_run_repository=_AccountingRunRepository(),
-                    register_ledger=ledger,
                     operation=operation,
                     **cast(Any, scope),
                 )
@@ -1231,8 +1230,11 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
     assert run.stage_failures == ()
 
 
-def test_a_pull_opens_one_register_and_asks_each_pair_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Discovery and the capture are two readings of one sweep on one open register."""
+@pytest.mark.parametrize("dry_run", [False, True], ids=["persisted", "preview"])
+def test_a_pull_opens_one_register_and_asks_each_pair_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool
+) -> None:
+    """Discovery and the capture are two readings of one sweep on one open register; a preview keeps nothing."""
     from .. import filed_data_capture as capture_module
 
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
@@ -1253,13 +1255,14 @@ def test_a_pull_opens_one_register_and_asks_each_pair_once(tmp_path: Path, monke
                 output_root=tmp_path,
                 iva_wallet_target=_unreached_wallet_target,
                 sync_run_repository=_AccountingRunRepository(),
+                dry_run=dry_run,
                 operation=operation,
             )
         )
 
     assert register.opened == 1
     assert register.walks and len(register.walks) == len(set(register.walks))
-    assert ledger.stores == 1
+    assert ledger.stores == (0 if dry_run else 1)
     # A pair the registry does not plan a capture for is refused before the register; every other was answered.
     planned = [pair for pair in run.pairs if pair.failure_type != "LiveApplicationInputError"]
     assert planned and all(pair.walk_completed and not pair.refused for pair in planned)

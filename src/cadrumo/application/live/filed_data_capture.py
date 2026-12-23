@@ -691,6 +691,7 @@ async def _capture_filed_data_query_pairs(
     pair_total: int | None = None,
     register_ledger: FiledRegisterLedgerPort | None = None,
     full: bool = False,
+    read_held: bool = False,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> None:
@@ -707,7 +708,7 @@ async def _capture_filed_data_query_pairs(
     remembers = register_ledger is not None
     ledger = register_ledger.load() if register_ledger is not None else FiledRegisterLedger()
     moment, today = now(), today_madrid()
-    held = ports.observation_persistence.holds_observation if remembers and not full else None
+    held = ports.observation_persistence.holds_observation if remembers and not (full or read_held) else None
     reading = FiledRegisterReading(ledger=ledger)
     sweep_needed = filed_register_sweep_needed(query_pairs, ledger, today=today, moment=moment, full=full)
 
@@ -1051,8 +1052,8 @@ async def capture_filed_data_bulk(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    register_ledger: FiledRegisterLedgerPort | None = None,
     full: bool = False,
+    read_held: bool = False,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
@@ -1092,9 +1093,7 @@ async def capture_filed_data_bulk(
             facts at the canonical workflow boundaries.
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record a provider session write in the operation receipt.
-        register_ledger: The remembered register answers. With it only the pairs
-            still to ask are asked, and a declaration already held is not read
-            again; without it every pair is asked and every declaration read.
+        read_held: Read again the declarations already held, without asking the register again.
         full: Ask every pair and read every declaration whatever is remembered.
         cancelled: Whether the caller wants the sweep to stop between two
             requests; what was read stands and the rest is reported as not asked.
@@ -1154,8 +1153,9 @@ async def capture_filed_data_bulk(
         pair_completed=len(failures),
         pair_total=pair_total,
         pair_outcomes=pair_outcomes,
-        register_ledger=register_ledger,
+        register_ledger=ports.register_ledger,
         full=full,
+        read_held=read_held,
         cancelled=cancelled,
     )
 

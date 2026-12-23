@@ -143,7 +143,6 @@ async def discover_filed_history(
     year_from: int | None = None,
     year_to: int | None = None,
     register_ledger: FiledRegisterLedgerPort | None = None,
-    store: bool = True,
     full: bool = False,
     cancelled: Callable[[], bool] | None = None,
     on_answer: Callable[[int, int], Awaitable[None]] | None = None,
@@ -186,7 +185,6 @@ async def discover_filed_history(
             looked at, because nothing can have been filed for it.
         register_ledger: The remembered register answers; without it every pair
             is asked and nothing is kept.
-        store: Whether to keep the sweep's answers in the ledger.
         full: Ask every pair whatever is remembered.
         cancelled: Whether the caller wants the sweep to stop between questions.
         on_answer: Told how many pairs are settled of how many asked.
@@ -227,7 +225,7 @@ async def discover_filed_history(
                 cancelled=cancelled,
                 on_answer=on_answer,
             )
-        if register_ledger is not None and store:
+        if register_ledger is not None:
             await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
         if reading.session_ended:
             raise LiveAeatSessionEndedError()

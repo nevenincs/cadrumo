@@ -175,6 +175,8 @@ class FiledHistoryOperationRequest(BaseModel):
     year_to: FilingYear | None = None
     limit: int | None = Field(default=None, ge=1)
     dry_run: bool = False
+    #: Ask the register for every pair and read every receipt again, whatever is remembered or held.
+    full: bool = False
 
     @model_validator(mode="after")
     def _valid_range(self) -> FiledHistoryOperationRequest:
@@ -332,6 +334,7 @@ async def _pull_recorded_filed_history(
         year_to=payload.year_to,
         limit=payload.limit,
         dry_run=payload.dry_run,
+        full=payload.full,
         sync_run_repository=repository,
         events=events,
         effect_guard=effect_guard,

@@ -79,6 +79,8 @@ class FiledDiscoverRequest(BaseModel):
     profile_id: UUID
     year_from: FilingYear | None = None
     year_to: FilingYear | None = None
+    #: Ask the register for every pair again, whatever an earlier sync remembers.
+    full: bool = False
 
     @model_validator(mode="after")
     def _valid_range(self) -> FiledDiscoverRequest:
@@ -357,6 +359,7 @@ class FiledDiscoverExecutor:
                 year_from=request.payload.year_from,
                 year_to=request.payload.year_to,
                 register_ledger=composition.ports.register_ledger,
+                full=request.payload.full,
                 on_answer=pair_answered,
             )
         return await publish_live_read_report(

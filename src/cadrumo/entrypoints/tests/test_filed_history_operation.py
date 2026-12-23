@@ -7,6 +7,7 @@ import asyncio
 import importlib
 import inspect
 import textwrap
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -83,6 +84,7 @@ from ...application.live.filed_history_pull import (
     pull_filed_history,
 )
 from ...application.live.filed_observation_ports import FiledObservationPersistencePorts
+from ...application.live.filed_register_ledger import FiledRegisterLedgerPort
 from ...application.live.iva_remote_state_ports import IvaRemoteStatePort
 from ...application.live.iva_wallet_target import next_iva_wallet_target
 from ...application.live.notification_ports import NotificationsPorts
@@ -188,8 +190,11 @@ class _DeterministicFiledHistoryDiscovery:
         operation: PinnedAuthorityOperation,
         year_from: int | None = None,
         year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        full: bool = False,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport:
-        del year_from, year_to
+        del year_from, year_to, register_ledger, full, cancelled
         del filed_data_port
         assert effect_guard is not None and on_session_write is not None
         self.profile = profile
@@ -337,8 +342,11 @@ def _composition_discovery(
         operation: PinnedAuthorityOperation,
         year_from: int | None = None,
         year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        full: bool = False,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport:
-        del year_from, year_to
+        del year_from, year_to, register_ledger, full, cancelled
         del filed_data_port, profile, today, effect_guard, on_session_write
         return FiledHistoryDiscoveryReport(
             pairs=pairs,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Callable, Collection, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, override
 
@@ -56,6 +56,7 @@ from .filed_history_events import (
     emit_filed_history_refusal,
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
+from .filed_register_ledger import FiledRegisterLedger, FiledRegisterLedgerPort
 from .notification_ports import NotificationsPorts
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
@@ -71,7 +72,6 @@ if TYPE_CHECKING:
     from ...core.period import Period
     from ...domain.calculations.registry.schema import ModeloRevision
     from ...domain.deadlines.models import TaxpayerProfile
-    from .filed_register_ledger import FiledRegisterLedgerPort
 
 
 type FiledHistoryWalletTarget = Callable[[date], Period | None]
@@ -108,9 +108,31 @@ class FiledHistoryDiscoveryPort(Protocol):
         year_from: int | None = None,
         year_to: int | None = None,
         register_ledger: FiledRegisterLedgerPort | None = None,
-        store: bool = True,
+        full: bool = False,
         cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport: ...
+
+
+class _UnstoredLedger(FiledRegisterLedgerPort):
+    """Hand one stage's register answers to the next within a preview, keeping nothing.
+
+    A preview writes nothing, so what discovery learns is held here in memory
+    for the capture of the same operation instead of being asked for twice.
+    """
+
+    def __init__(self, stored: FiledRegisterLedgerPort | None) -> None:
+        self._stored = stored
+        self._held: FiledRegisterLedger | None = None
+
+    @override
+    def load(self) -> FiledRegisterLedger:
+        if self._held is not None:
+            return self._held
+        return self._stored.load() if self._stored is not None else FiledRegisterLedger()
+
+    @override
+    def store(self, ledger: FiledRegisterLedger) -> None:
+        self._held = ledger
 
 
 class _OneOpenRegister(FiledDataCapturePort):
@@ -269,6 +291,7 @@ async def _capture_discovered_filed_history(
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
+    read_held: bool = False,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
@@ -284,7 +307,7 @@ async def _capture_discovered_filed_history(
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         events=events,
-        register_ledger=ports.register_ledger,
+        read_held=read_held,
         cancelled=cancelled,
         operation=operation,
     )
@@ -425,6 +448,7 @@ async def pull_filed_history(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
+    full: bool = False,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> FiledHistoryOnboardingRun:
@@ -481,6 +505,7 @@ async def pull_filed_history(
             identifiers, safe unit counters, and stable refusal scopes.
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record provider session writes from each authenticated stage.
+        full: Ask the register for every pair and read every receipt, whatever is remembered or held.
         cancelled: Whether the caller wants the register sweep to stop between
             two requests; what was read stands and the rest is reported as not asked.
         operation: Generation-pinned authority operation.
@@ -492,6 +517,8 @@ async def pull_filed_history(
 
     resolved_today = today or today_madrid()
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DISCOVERY)
+    if dry_run:
+        ports = replace(ports, register_ledger=_UnstoredLedger(ports.register_ledger))
     async with AsyncExitStack() as register_scope:
         one_register = _OneOpenRegister(filed_data_port, register_scope)
         discovery = await discover(
@@ -504,8 +531,7 @@ async def pull_filed_history(
             year_from=year_from,
             year_to=year_to,
             register_ledger=ports.register_ledger,
-            # A preview writes nothing, so the capture asks for its answers again.
-            store=not dry_run,
+            full=full,
             cancelled=cancelled,
         )
         # A modelo Cadrumo has no register read for is not a failed read of it: the
@@ -533,6 +559,9 @@ async def pull_filed_history(
             effect_guard=effect_guard,
             on_session_write=on_session_write,
             events=events,
+            # Discovery has just asked everything a full sync asks: the capture
+            # reads those answers and fetches every receipt again.
+            read_held=full,
             cancelled=cancelled,
             operation=operation,
         )
