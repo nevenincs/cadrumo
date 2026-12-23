@@ -85,8 +85,10 @@ async def test_open_register_passes_the_pinned_authority_and_closes_both_scopes(
         settings: Settings,
         playwright: Playwright | None = None,
         workers: int = 1,
+        through_engine: bool = False,
     ) -> AsyncGenerator[DeclaracionesRegisterSession]:
         assert workers == expected_settings.cadrumo_live_filed_register_sweep_workers
+        assert through_engine == (expected_settings.cadrumo_live_filed_register_questions == "engine")
         assert received_session is session
         assert operation is pinned_authority
         assert settings is expected_settings

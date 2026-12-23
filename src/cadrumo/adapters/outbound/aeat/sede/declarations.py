@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from time import monotonic
 from typing import TYPE_CHECKING, Final, override
@@ -86,6 +86,7 @@ from .schema import (
     FiledDeclaracionArtefact,
     FiledDeclaracionObservation,
 )
+from .zk_engine import EngineOutcome, EngineSteps, ZkControls, ZkEngine
 from .zk_exchange import ZkExchanges
 
 if TYPE_CHECKING:
@@ -155,6 +156,12 @@ _SIGN_IN_REFUSAL_WORDS: Final = "tipo de autenticacion no valido"
 # Times one sweep may load a form again after its first load, once the form is
 # proven undrivable. A message is never such a proof: it is read and closed.
 _SWEEP_RELOADS_LIMIT: Final = 2
+_MODELO_LABEL: Final = "Modelo (*)"
+_EJERCICIO_LABEL: Final = "Ejercicio (*)"
+_SEARCH_CAPTION: Final = "Buscar"
+# How long a control pressed from inside the page may take to start its exchange.
+# The engine gathers a turn's events and posts them a moment later.
+_ENGINE_EXCHANGE_START_MS: Final = 1000
 
 
 def assert_declarations_read_landing(
@@ -393,10 +400,12 @@ class _RegisterForm:
     row of the previous search is still there. Anything less loads the form again.
     """
 
-    def __init__(self, page: Page) -> None:
-        """Bind the page that holds the form."""
+    def __init__(self, page: Page, *, engine_steps: EngineSteps | None = None) -> None:
+        """Bind the page that holds the form, and how its engine is asked when it is."""
         self._page = page
+        self._engine_steps = engine_steps or EngineSteps()
         self._exchanges: ZkExchanges | None = None
+        self._engine: ZkEngine | None = None
         self._modelo: str | None = None
         self._ejercicio: int | None = None
         self._expediente_ids: frozenset[str] = frozenset()
@@ -689,17 +698,25 @@ class _RegisterForm:
         modelo: str,
         ejercicio: int,
         read_policy: RemoteStateGuardPolicy,
+        close: _MessageCloser | None = None,
+        fields_unchecked: bool = False,
     ) -> FiledRegisterPairAnswer | None:
-        """Read what the form shows after a search: a message, a listing, or nothing provable."""
+        """Read what the form shows after a search: a message, a listing, or nothing provable.
+
+        ``fields_unchecked`` says the search was pressed before the form's fields
+        could be read, so they are read here before any row is believed.
+        """
         page = self._page
         shown = await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).all_inner_texts()
         if shown:
             return await self._answer_message(
-                " ".join(shown), modelo=modelo, ejercicio=ejercicio, read_policy=read_policy
+                " ".join(shown), modelo=modelo, ejercicio=ejercicio, read_policy=read_policy, close=close
             )
         if not answered:
             recent = self._observed().recent
             return _not_reused(modelo, ejercicio, f"search not seen answered; last requests {recent}")
+        if fields_unchecked and not await self._selected(modelo=modelo, ejercicio=ejercicio):
+            return _not_reused(modelo, ejercicio, "form shows another search")
         try:
             rows = register_rows_from_snapshot(await page.content(), modelo=modelo, ejercicio=ejercicio)
         except SedeParseError as exc:
@@ -719,7 +736,13 @@ class _RegisterForm:
         return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.ROWS, rows=rows)
 
     async def _answer_message(
-        self, message: str, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy
+        self,
+        message: str,
+        *,
+        modelo: str,
+        ejercicio: int,
+        read_policy: RemoteStateGuardPolicy,
+        close: _MessageCloser | None = None,
     ) -> FiledRegisterPairAnswer:
         """Classify a message the register answered with, close it, and keep the form."""
         plain = "".join(
@@ -728,7 +751,7 @@ class _RegisterForm:
             if not unicodedata.combining(character)
         )
         refusal = _SIGN_IN_REFUSAL_WORDS in " ".join(plain.split())
-        closed = await _close_form_message(self._page, read_policy=read_policy)
+        closed = await (close or _close_form_message)(self._page, read_policy=read_policy)
         log.info(
             "declarations register answered with a message modelo=%s ejercicio=%d sign_in_refusal=%s closed=%s "
             "words=%r",
@@ -747,6 +770,219 @@ class _RegisterForm:
         return filed_register_answer(
             modelo, ejercicio, FiledRegisterAnswerKind.FAILED, failure_reason=FiledRegisterFailureReason.FORM_MESSAGE
         )
+
+    async def ask_through_engine(
+        self, *, modelo: str, ejercicio: int, read_policy: RemoteStateGuardPolicy = READ_GUARD_POLICY
+    ) -> FiledRegisterPairAnswer | None:
+        """Answer one sweep question by having the page press its own controls.
+
+        Returns ``None`` when that proved nothing, which leaves the question to
+        :meth:`ask` and the form on screen. The step the engine was left at is
+        logged by name.
+        """
+        if not self._drivable:
+            # Loading the form, and loading it again after a failure, is the on-screen form's work.
+            return None
+        steps = dict.fromkeys(("modelo", "ejercicio", "search", "read"), 0.0)
+        engine = self._engine_of_page()
+        sent_before = engine.sent
+        outcome: FiledRegisterPairAnswer | str = "interrupted"
+        try:
+            outcome = await self._ask_engine_in_steps(
+                engine, steps, modelo=modelo, ejercicio=ejercicio, read_policy=read_policy
+            )
+        except (PlaywrightError, SedeNavigationError, SedeParseError) as exc:
+            outcome = exc.__class__.__name__
+        except BaseException:
+            # A question cut short leaves a form nobody can vouch for.
+            self._drivable = False
+            self.forget()
+            raise
+        finally:
+            answer = outcome if isinstance(outcome, FiledRegisterPairAnswer) else None
+            reason = answer.failure_reason if answer is not None else None
+            log.info(
+                "declarations register question via=engine modelo=%s ejercicio=%d select_modelo=%.2f "
+                "select_ejercicio=%.2f search=%.2f read=%.2f requests=%d answer=%s reason=%s rows=%d",
+                modelo,
+                ejercicio,
+                steps["modelo"],
+                steps["ejercicio"],
+                steps["search"],
+                steps["read"],
+                engine.sent - sent_before,
+                answer.kind.value if answer is not None else "none",
+                reason.value if reason is not None else "none",
+                len(answer.rows) if answer is not None else 0,
+            )
+        if isinstance(outcome, FiledRegisterPairAnswer):
+            return outcome
+        log.info("declarations register engine not used modelo=%s ejercicio=%d step=%s", modelo, ejercicio, outcome)
+        # The form may be half way through a search: the on-screen form starts from its lists.
+        self.forget()
+        return None
+
+    async def _ask_engine_in_steps(
+        self,
+        engine: ZkEngine,
+        steps: dict[str, float],
+        *,
+        modelo: str,
+        ejercicio: int,
+        read_policy: RemoteStateGuardPolicy,
+    ) -> FiledRegisterPairAnswer | str:
+        """Answer one question through the engine, or name the step it could not take."""
+        within_ms = get_form_interaction_timeout_ms()
+        controls = await self._engine_controls(engine)
+        if not controls.engine:
+            return "no_engine"
+        if controls.message:
+            return "message_showing"
+        pressed: list[str] = []
+        modelo_changed = False
+        began = monotonic()
+        if self._modelo != modelo or modelo not in self._years:
+            self.forget()
+            if _shown_code(MODELO_OPTION_RE, controls.values.get(_MODELO_LABEL)) != modelo:
+                options = _options_for(controls, _MODELO_LABEL, MODELO_OPTION_RE, modelo)
+                if not options:
+                    if not controls.options.get(_MODELO_LABEL, ()):
+                        return "modelo_list_not_on_page"
+                    return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_OFFERED)
+                if len(options) > 1:
+                    return "modelo_option_ambiguous"
+                assert_declarations_read_browser_action("select-modelo", policy=read_policy)
+                assert_declarations_read_browser_action(f"select-option-{modelo}", policy=read_policy)
+                modelo_changed = True
+                if self._engine_steps.modelo_with_search and modelo in self._years:
+                    pressed.append(options[0])
+                else:
+                    changed = await engine.press(
+                        options[0], start_within_ms=_ENGINE_EXCHANGE_START_MS, finish_within_ms=within_ms
+                    )
+                    if changed is not EngineOutcome.APPLIED:
+                        return f"modelo_{changed.value}"
+            if not pressed:
+                refused = await self._page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).all_inner_texts()
+                if refused:
+                    # The register may refuse a modelo as soon as it is chosen.
+                    steps["modelo"] = monotonic() - began
+                    return await self._answer_message(
+                        " ".join(refused),
+                        modelo=modelo,
+                        ejercicio=ejercicio,
+                        read_policy=read_policy,
+                        close=self._close_message_through_engine,
+                    )
+                years = await self._years_of_changed_modelo(engine, read_policy=read_policy)
+                steps["modelo"] = monotonic() - began
+                if not years:
+                    # A modelo with no year to choose was not read: that is a failure, never nothing filed.
+                    return filed_register_answer(
+                        modelo,
+                        ejercicio,
+                        FiledRegisterAnswerKind.FAILED,
+                        failure_reason=FiledRegisterFailureReason.FORM_UNDRIVABLE,
+                    )
+                self._years[modelo] = years
+                controls = await self._engine_controls(engine)
+            self._modelo = modelo
+        if ejercicio not in self._years[modelo]:
+            # Not offered is the form's own answer: no search, and nothing to load again.
+            return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.NOT_OFFERED)
+        shown_ids = frozenset[str]() if self._ejercicio == ejercicio else self._expediente_ids
+        self._ejercicio = None
+        self._expediente_ids = frozenset()
+        began = monotonic()
+        year_shown = _shown_code(EJERCICIO_OPTION_RE, controls.values.get(_EJERCICIO_LABEL)) == str(ejercicio)
+        # A year the list already shows is pressed only after a change of modelo, which may have cleared it
+        # on the server: the page sends nothing for a value it holds, so that press is never waited for.
+        if modelo_changed or not year_shown:
+            options = _options_for(controls, _EJERCICIO_LABEL, EJERCICIO_OPTION_RE, str(ejercicio))
+            if len(options) != 1:
+                return "year_option_not_on_page"
+            assert_declarations_read_browser_action("select-ejercicio", policy=read_policy)
+            assert_declarations_read_browser_action(f"select-option-{ejercicio}", policy=read_policy)
+            if self._engine_steps.year_with_search or pressed:
+                pressed.append(options[0])
+            else:
+                selected = await engine.press(
+                    options[0], start_within_ms=_ENGINE_EXCHANGE_START_MS, finish_within_ms=within_ms
+                )
+                if selected is not EngineOutcome.APPLIED and not (
+                    year_shown and selected is EngineOutcome.NOTHING_SENT
+                ):
+                    return f"year_{selected.value}"
+                steps["ejercicio"] = monotonic() - began
+        if len(controls.search) != 1:
+            return "search_button_not_found"
+        assert_declarations_read_browser_action("buscar-declaraciones-presentadas", policy=read_policy)
+        began = monotonic()
+        searched = await engine.press(
+            *pressed, controls.search[0], start_within_ms=_SEARCH_EXCHANGE_START_MS, finish_within_ms=within_ms
+        )
+        steps["search"] = monotonic() - began
+        if searched is not EngineOutcome.APPLIED:
+            return f"search_{searched.value}"
+        assert_declarations_read_landing(self._page.url, policy=read_policy)
+        began = monotonic()
+        try:
+            answer = await self._read_answer(
+                True,
+                shown_ids,
+                modelo=modelo,
+                ejercicio=ejercicio,
+                read_policy=read_policy,
+                close=self._close_message_through_engine,
+                fields_unchecked=True,
+            )
+        finally:
+            steps["read"] = monotonic() - began
+        return answer if answer is not None else "answer_not_the_searchs_own"
+
+    async def _years_of_changed_modelo(
+        self, engine: ZkEngine, *, read_policy: RemoteStateGuardPolicy
+    ) -> tuple[int, ...]:
+        """Return the years the form offers for the modelo just chosen."""
+        if self._engine_steps.years_read_unopened:
+            texts = [text for _, text in (await self._engine_controls(engine)).options.get(_EJERCICIO_LABEL, ())]
+            years = {int(text) for text in texts if EJERCICIO_OPTION_RE.match(text)}
+            if years:
+                return tuple(sorted(years, reverse=True))
+        await _open_combobox(
+            self._page,
+            label_text=_EJERCICIO_LABEL,
+            option_pattern=EJERCICIO_OPTION_RE,
+            read_policy=read_policy,
+            exchanges=self._observed(),
+        )
+        return filed_register_ejercicio_options(await self._page.content())
+
+    async def _close_message_through_engine(self, page: Page, *, read_policy: RemoteStateGuardPolicy) -> bool:
+        """Have the page press a message's only button; close it on screen when that leaves it showing."""
+        engine = self._engine_of_page()
+        assert_declarations_read_browser_action("alert-modal-continuar", policy=read_policy)
+        controls = await self._engine_controls(engine)
+        if controls.engine and len(controls.message) == 1:
+            await engine.press(
+                controls.message[0],
+                start_within_ms=_SELECT_EXCHANGE_START_MS,
+                finish_within_ms=get_form_interaction_timeout_ms(),
+            )
+            if not await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).count():
+                return True
+        log.info("declarations register engine not used step=close_message buttons=%d", len(controls.message))
+        return await _close_form_message(page, read_policy=read_policy)
+
+    async def _engine_controls(self, engine: ZkEngine) -> ZkControls:
+        """Read the form's two lists, its search button and any message from the page."""
+        return await engine.controls((_MODELO_LABEL, _EJERCICIO_LABEL), search_caption=_SEARCH_CAPTION)
+
+    def _engine_of_page(self) -> ZkEngine:
+        """Return the page's engine, bound on first use to the same exchange observer as the form."""
+        if self._engine is None:
+            self._engine = ZkEngine(self._page, self._observed())
+        return self._engine
 
     async def _selected(self, *, modelo: str, ejercicio: int) -> bool:
         """Return whether the form's own fields name exactly this search."""
@@ -767,6 +1003,24 @@ class _RegisterForm:
         if self._exchanges is None:
             self._exchanges = ZkExchanges(self._page)
         return self._exchanges
+
+
+type _MessageCloser = Callable[..., Awaitable[bool]]
+
+
+def _shown_code(pattern: re.Pattern[str], value: str | None) -> str | None:
+    """Return the code a list's field shows, when it shows an option of this shape."""
+    chosen = pattern.match(" ".join((value or "").split()))
+    return None if chosen is None else str(chosen.group(1))
+
+
+def _options_for(controls: ZkControls, label: str, pattern: re.Pattern[str], wanted: str) -> tuple[str, ...]:
+    """Return the page's options of one list that read as ``wanted``, one per distinct text."""
+    found: dict[str, str] = {}
+    for identity, text in controls.options.get(label, ()):
+        if _shown_code(pattern, text) == wanted:
+            found.setdefault(" ".join(text.split()), identity)
+    return tuple(found.values())
 
 
 def _count(refusal: SedeParseError, name: str) -> int | None:
@@ -833,6 +1087,34 @@ class OnScreenRegisterQuestions(FiledRegisterQuestionPort):
         return await self._form.ask(modelo=modelo, ejercicio=ejercicio)
 
 
+class EngineRegisterQuestions(FiledRegisterQuestionPort):
+    """Answer register questions by having one page's own engine send the form's events.
+
+    A question the engine cannot answer, and any state of the page it does not
+    expect, is asked on screen instead, on the same form.
+    """
+
+    def __init__(self, form: _RegisterForm) -> None:
+        """Bind the one form this sweep asks on."""
+        self._form = form
+
+    @classmethod
+    def on_page(cls, page: Page, *, steps: EngineSteps | None = None) -> EngineRegisterQuestions:
+        """Return the questions asked through the engine of ``page``, taking ``steps`` together."""
+        return cls(_RegisterForm(page, engine_steps=steps))
+
+    @override
+    async def offered_modelos(self) -> tuple[str, ...]:
+        """Load the form and return every modelo it offers."""
+        return await self._form.load()
+
+    @override
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        """Ask the page's engine for one pair, and the form on screen when the engine proves nothing."""
+        answer = await self._form.ask_through_engine(modelo=modelo, ejercicio=ejercicio)
+        return answer if answer is not None else await self._form.ask(modelo=modelo, ejercicio=ejercicio)
+
+
 def _raise_if_session_ended(exc: Exception) -> None:
     """Re-raise the failure of a session AEAT has ended."""
     if isinstance(exc, SedeNavigationError) and exc.failure_mode == SedeFailureMode.SESSION_ENDED.value:
@@ -850,16 +1132,26 @@ class DeclaracionesRegisterSession:
         *,
         operation: PinnedAuthorityOperation,
         worker_pages: Sequence[Page] = (),
+        through_engine: bool = False,
     ) -> None:
-        """Bind the live session, page and browser context this reader drives."""
+        """Bind the live session, page and browser context this reader drives.
+
+        ``through_engine`` has the page's own engine send the form's events,
+        on the one form of ``page``; ``worker_pages`` are then left alone.
+        """
         self.session = session
         self._page = page
         self._context = context
         self._operation = operation
         self._form = _RegisterForm(page)
-        self._question_forms = (
-            OnScreenRegisterQuestions(self._form),
-            *(OnScreenRegisterQuestions.on_page(other) for other in worker_pages),
+        self._through_engine = through_engine
+        self._question_forms: tuple[FiledRegisterQuestionPort, ...] = (
+            (EngineRegisterQuestions(self._form),)
+            if through_engine
+            else (
+                OnScreenRegisterQuestions(self._form),
+                *(OnScreenRegisterQuestions.on_page(other) for other in worker_pages),
+            )
         )
         self._failures_in_a_row = 0
         self._last_failure: SedeNavigationError | None = None
@@ -982,6 +1274,10 @@ class DeclaracionesRegisterSession:
             operation=self._operation,
         )
         read_policy = read_guard_policy_from_snapshot(snapshot)
+        if self._through_engine and not self._form.shows(declaration):
+            await self._form.ask_through_engine(
+                modelo=declaration.modelo, ejercicio=declaration.ejercicio, read_policy=read_policy
+            )
         if (
             not self._form.shows(declaration)
             and await self._form.search(
@@ -1012,6 +1308,7 @@ class DeclaracionesRegisterSession:
                 registry_snapshot=snapshot,
                 operation=self._operation,
                 artefact_sink=artefact_sink,
+                through_engine=self._through_engine,
             )
         except BaseException:
             self._form.forget()
@@ -1026,18 +1323,27 @@ async def open_declarations_register(
     settings: Settings | None = None,
     playwright: Playwright | None = None,
     workers: int = 1,
+    through_engine: bool = False,
 ) -> AsyncGenerator[DeclaracionesRegisterSession]:
     """Open a :class:`DeclaracionesRegisterSession` for repeated filed-declaration register reads.
 
     ``workers`` is how many pages a register sweep may ask on at once. They share
-    the one browser context, and so the one signed-in session.
+    the one browser context, and so the one signed-in session. ``through_engine``
+    asks through the engine of one page, whatever ``workers`` says.
     """
     async with _open_register_page(session, settings=settings, playwright=playwright) as (
         page,
         context,
     ):
-        worker_pages = [await context.new_page() for _ in range(max(1, workers) - 1)]
-        yield DeclaracionesRegisterSession(session, page, context, operation=operation, worker_pages=worker_pages)
+        worker_pages = [await context.new_page() for _ in range(0 if through_engine else max(1, workers) - 1)]
+        yield DeclaracionesRegisterSession(
+            session,
+            page,
+            context,
+            operation=operation,
+            worker_pages=worker_pages,
+            through_engine=through_engine,
+        )
 
 
 @asynccontextmanager

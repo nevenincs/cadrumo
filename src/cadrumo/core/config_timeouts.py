@@ -15,6 +15,8 @@ consumed by :class:`~adapters.outbound.fx.ecb_provider.EcbReferenceRateProvider`
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -95,7 +97,16 @@ class CadrumoTimeoutSettings(BaseSettings):
         le=8,
         description=(
             "How many pages of the AEAT filed-declaration register one sweep asks on at once. "
-            "Every page shares the one signed-in browser session."
+            "Every page shares the one signed-in browser session. Asking through the page's "
+            "engine uses one page whatever this says."
+        ),
+    )
+    cadrumo_live_filed_register_questions: Literal["engine", "on_screen"] = Field(
+        default="engine",
+        description=(
+            "How a sweep asks the AEAT filed-declaration register: `engine` has the page's own "
+            "client engine send the form's events and falls back to the form on screen for "
+            "whatever it cannot do; `on_screen` drives the form on screen throughout."
         ),
     )
     cadrumo_live_iva_cancellation_drain_ms: int = Field(

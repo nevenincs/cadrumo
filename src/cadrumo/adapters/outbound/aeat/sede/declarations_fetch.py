@@ -14,9 +14,12 @@ fetch path that forgets the guard.
 
 from __future__ import annotations
 
+import asyncio
+import re
 from contextlib import suppress
-from typing import TYPE_CHECKING, Literal
-from urllib.parse import urlsplit
+from time import monotonic
+from typing import TYPE_CHECKING, Final, Literal
+from urllib.parse import urljoin, urlsplit
 
 from pydantic import AnyHttpUrl
 
@@ -50,10 +53,12 @@ from .declarations_remote import extract_csv_from_url
 from .errors import (
     JustificanteFetchError,
     SedeNavigationError,
+    SedeParseError,
 )
 from .schema import (
     FiledDeclaracionArtefact,
 )
+from .zk_engine import engine_idle
 
 if TYPE_CHECKING:
     pass
@@ -222,17 +227,91 @@ def assert_cotejo_read_landing(
     )
 
 
-async def capture_row_pdf_artefact(
+# Event answers quote an address inside script text, so its separators may be written out.
+_ANSWER_SPELLINGS: Final = (("\\/", "/"), ("\\u0026", "&"), ("\\x26", "&"), ("&amp;", "&"))
+_COTEJO_ADDRESS: Final = re.compile(
+    r"(?:https?://[A-Za-z0-9.:-]+)?" + re.escape(urlsplit(COTEJO_PATH_PREFIX).path) + r"""[^\s'"\\<>)]*"""
+)
+# How long the window a document button opens may take to appear once the engine has applied the answer.
+_POP_UP_APPEARS_MS: Final = 1000
+_POP_UP_POLL_SECONDS: Final = 0.005
+
+
+def cotejo_address_in_answer(answer: str, *, page_url: str) -> str | None:
+    """Return the one cotejo address an event answer names, or ``None`` when it names none or several.
+
+    An address written without a host is the page's own, as the window the
+    page opens would resolve it.
+    """
+    for written, plain in _ANSWER_SPELLINGS:
+        answer = answer.replace(written, plain)
+    usable: set[str] = set()
+    for found in _COTEJO_ADDRESS.findall(answer):
+        address = urljoin(page_url, found)
+        with suppress(SedeParseError):
+            extract_csv_from_url(address)
+            usable.add(address)
+    return usable.pop() if len(usable) == 1 else None
+
+
+async def _cotejo_address_through_engine(
+    *,
+    page: Page,
+    context: BrowserContext,
+    button: Locator,
+    read_policy: RemoteStateGuardPolicy,
+) -> tuple[str | None, str]:
+    """Have the page press a row's document button; return the cotejo address and where it was read.
+
+    The address is read from the answer to the press. The window the page then
+    opens is closed at once, without waiting for it to load; only when the
+    answer named no address is the window asked where it is going. ``None``
+    leaves the document to the pop-up a pointer opens.
+    """
+    opened: list[Page] = []
+    listener = opened.append
+    context.on("page", listener)
+    address, read_from = None, "none"
+    try:
+        assert_declarations_read_browser_action("open-cotejo-pdf", policy=read_policy)
+        async with page.expect_response(
+            lambda response: response.request.method == "POST", timeout=get_ver_click_timeout_ms()
+        ) as answered:
+            await button.evaluate("(control) => control.click()", timeout=get_form_interaction_timeout_ms())
+        address = cotejo_address_in_answer(await (await answered.value).text(), page_url=page.url)
+        if address is not None:
+            read_from = "answer"
+        # The engine opens the window while it applies the answer.
+        await engine_idle(page, within_ms=get_form_interaction_timeout_ms())
+        waited = monotonic()
+        while not opened and (monotonic() - waited) * 1000 < _POP_UP_APPEARS_MS:
+            await asyncio.sleep(_POP_UP_POLL_SECONDS)
+        if address is None and opened:
+            await opened[0].wait_for_url(
+                lambda url: urlsplit(url).path.startswith(_COTEJO_READ_PATH_PREFIXES),
+                wait_until="commit",
+                timeout=navigation_timeout_ms(),
+            )
+            address, read_from = opened[0].url, "pop_up_address"
+    except PlaywrightError as exc:
+        log.info("declarations register engine not used step=receipt_address error=%s", exc.__class__.__name__)
+        address, read_from = None, "none"
+    finally:
+        context.remove_listener("page", listener)
+        for pop_up in opened:
+            with suppress(PlaywrightError):
+                await pop_up.close()
+    return address, read_from
+
+
+async def _cotejo_address_by_pop_up(
     *,
     context: BrowserContext,
-    row_locator: Locator,
+    button: Locator,
     declaration: ExpedientesDeclaration,
-    cell_index: int,
-    kind: Literal["justificante_pdf", "declaration_pdf"],
     read_policy: RemoteStateGuardPolicy,
-) -> tuple[FiledDeclaracionArtefact, bytes]:
-    """Open a row's cotejo PDF and return its artefact record with the bytes fetched in memory."""
-    button = row_locator.locator(".z-listcell").nth(cell_index).locator(".z-button").first
+) -> str:
+    """Click a row's document button and return the address its pop-up lands on."""
     try:
         async with context.expect_page(timeout=get_ver_click_timeout_ms()) as new_page_info:
             assert_declarations_read_browser_action("open-cotejo-pdf", policy=read_policy)
@@ -252,26 +331,72 @@ async def capture_row_pdf_artefact(
             raise SedeNavigationError(
                 f"PDF artefact page did not settle for {declaration.expediente_id!r}: {exc}",
             ) from exc
-
-        cotejo_url = cotejo_page.url
-        # This module already refused an off-cotejo landing here, which was the
-        # right instinct in the wrong shape: a substring test over the whole URL,
-        # with no authority check and no answer for an unreadable landing. Routed
-        # through the package landing rule it becomes a PATH allow-list, gains the
-        # policy's host and write-token refusals, and refuses a popup that opened
-        # with no readable URL instead of tolerating it.
-        assert_cotejo_read_landing(cotejo_url, policy=read_policy)
-
+        return cotejo_page.url
     finally:
         with suppress(PlaywrightError):
             await cotejo_page.close()
 
+
+async def capture_row_pdf_artefact(
+    *,
+    context: BrowserContext,
+    row_locator: Locator,
+    declaration: ExpedientesDeclaration,
+    cell_index: int,
+    kind: Literal["justificante_pdf", "declaration_pdf"],
+    read_policy: RemoteStateGuardPolicy,
+    engine_page: Page | None = None,
+) -> tuple[FiledDeclaracionArtefact, bytes]:
+    """Open a row's cotejo PDF and return its artefact record with the bytes fetched in memory.
+
+    With ``engine_page`` the page that shows the row presses the button itself
+    and the address is read from the answer; the pop-up a pointer opens stays
+    the way whenever that names no address.
+    """
+    button = row_locator.locator(".z-listcell").nth(cell_index).locator(".z-button").first
+    began = monotonic()
+    cotejo_url, read_from = None, "pop_up"
+    if engine_page is not None:
+        cotejo_url, read_from = await _cotejo_address_through_engine(
+            page=engine_page, context=context, button=button, read_policy=read_policy
+        )
+        if cotejo_url is None:
+            log.info("declarations register engine not used step=receipt_address reason=no_address_learnt")
+    if cotejo_url is None:
+        cotejo_url, read_from = (
+            await _cotejo_address_by_pop_up(
+                context=context, button=button, declaration=declaration, read_policy=read_policy
+            ),
+            "pop_up",
+        )
+    address_seconds = monotonic() - began
+    # The address becomes the identifier the bytes are fetched with, and the
+    # bytes are stored as filing evidence. It is held to the cotejo path, the
+    # policy's hosts and its write-token refusals wherever it was read, and an
+    # unreadable one is refused.
+    assert_cotejo_read_landing(cotejo_url, policy=read_policy)
+
     csv = extract_csv_from_url(cotejo_url)
     pdf_url = AnyHttpUrl(cotejo_document_url(origin_of(cotejo_url), csv))
     assert_declarations_read_http("GET", str(pdf_url), policy=read_policy)
+    began = monotonic()
     response = await GuardedApiRequests(context, (read_policy,)).get(str(pdf_url))
+    answered_seconds = monotonic() - began
     content_type = response.headers.get("content-type", "")
     body = await response.body()
+    # The request API hands over a finished answer, so the two durations are the
+    # whole exchange and the handing over of its bytes; it shows no first byte.
+    log.info(
+        "declarations register document fetched kind=%s address_from=%s address_seconds=%.2f "
+        "answer_seconds=%.2f body_seconds=%.2f status=%d bytes=%d",
+        kind,
+        read_from,
+        address_seconds,
+        answered_seconds,
+        monotonic() - began - answered_seconds,
+        response.status,
+        len(body),
+    )
     assert_pdf_response(
         status=response.status,
         content_type=content_type,

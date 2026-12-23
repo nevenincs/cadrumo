@@ -75,6 +75,7 @@ async def _capture_declaration_copy_if_available(
     read_policy: RemoteStateGuardPolicy,
     observation_key: tuple[str, int, Period, str],
     artefact_sink: FiledDeclaracionArtefactSink | None,
+    engine_page: Page | None = None,
 ) -> tuple[tuple[FiledDeclaracionArtefact, ...], bytes | None]:
     """Capture the optional declaration-copy PDF, retaining artefact order."""
     if (
@@ -89,6 +90,7 @@ async def _capture_declaration_copy_if_available(
         cell_index=declaration.declaration_copy_cell_index,
         kind="declaration_pdf",
         read_policy=read_policy,
+        engine_page=engine_page,
     )
     stored_declaration_pdf = store_artefact(
         artefact_sink,
@@ -222,7 +224,9 @@ async def capture_filed_declaration_observation_from_row(
     registry_snapshot: RegistrySnapshot | None,
     operation: PinnedAuthorityOperation,
     artefact_sink: FiledDeclaracionArtefactSink | None,
+    through_engine: bool = False,
 ) -> FiledDeclaracionObservation:
+    engine_page = page if through_engine else None
     authenticated_identity = (session.identity_nif or "").strip()
     snapshot = registry_snapshot or registry_snapshot_for_declaration(declaration, operation=operation)
     read_policy = read_guard_policy_from_snapshot(snapshot)
@@ -253,6 +257,7 @@ async def capture_filed_declaration_observation_from_row(
         cell_index=declaration.justificante_cell_index,
         kind="justificante_pdf",
         read_policy=read_policy,
+        engine_page=engine_page,
     )
     artefacts.append(
         store_artefact(artefact_sink, observation_key=observation_key, artefact=justificante, body=justificante_body),
@@ -265,6 +270,7 @@ async def capture_filed_declaration_observation_from_row(
         read_policy=read_policy,
         observation_key=observation_key,
         artefact_sink=artefact_sink,
+        engine_page=engine_page,
     )
     artefacts.extend(declaration_copy_artefacts)
     (

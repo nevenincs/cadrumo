@@ -21,6 +21,8 @@ _APPLICATION_SEGMENTS: Final = 2
 _RECENT_REQUESTS: Final = 6
 _POLL_SECONDS: Final = 0.025
 _QUIET_SECONDS: Final = 0.15
+# The pause between two looks at an exchange whose end is waited for exactly.
+_PROMPT_POLL_SECONDS: Final = 0.005
 _HTTP_OK: Final = 200
 
 
@@ -44,6 +46,7 @@ class ZkExchanges:
         self._recent: deque[str] = deque(maxlen=_RECENT_REQUESTS)
         self._open: set[Request] = set()
         self._answered = 0
+        self._started = 0
         self._changed_at = monotonic()
         page.on("request", self._began)
         page.on("response", self._answer)
@@ -59,6 +62,7 @@ class ZkExchanges:
             self._recent.append(f"{request.method} {request.resource_type} {_path(request.url)}")
         if self._is_event_post(request):
             self._open.add(request)
+            self._started += 1
             self._changed_at = monotonic()
 
     def _answer(self, response: Response) -> None:
@@ -74,6 +78,15 @@ class ZkExchanges:
     def answered(self) -> int:
         """Return how many event posts the server has answered so far."""
         return self._answered
+
+    @property
+    def started(self) -> int:
+        """Return how many event posts the page has sent so far."""
+        return self._started
+
+    def in_flight(self) -> int:
+        """Return how many event posts are still on their way."""
+        return len(self._open)
 
     @property
     def recent(self) -> tuple[str, ...]:
@@ -101,6 +114,27 @@ class ZkExchanges:
             elif waited_ms >= finish_within_ms:
                 return False
             await asyncio.sleep(_POLL_SECONDS)
+
+    async def exchanged(
+        self, *, started_before: int, answered_before: int, start_within_ms: int, finish_within_ms: int
+    ) -> bool | None:
+        """Wait until every exchange an action started has ended; say whether the server answered.
+
+        Returns ``None`` when the action started no exchange within
+        ``start_within_ms``. There is no quiet spell at the end: the caller asks
+        the page's own engine whether it has finished with the answer.
+        """
+        began = monotonic()
+        while True:
+            waited_ms = (monotonic() - began) * 1000
+            if self._started == started_before:
+                if waited_ms >= start_within_ms:
+                    return None
+            elif not self._open:
+                return self._answered > answered_before
+            elif waited_ms >= finish_within_ms:
+                return False
+            await asyncio.sleep(_PROMPT_POLL_SECONDS)
 
 
 __all__ = ["ZkExchanges"]
