@@ -602,13 +602,14 @@ def test_a_second_quarter_carries_the_filed_first_quarter_payment_into_box_05(
     assert result.revision.casilla_values["05"] == first_quarter_payment
 
 
-def test_filing_a_quarter_whose_earlier_source_the_registry_refuses_offers_only_the_attestation(
+def test_filing_a_quarter_at_the_floor_offers_the_prior_year_return_and_the_attestation(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    """At the support floor the prior-year Modelo 100 the 2T reads lies outside the envelope.
+    """At the support floor the prior-year Modelo 100 the 2T reads lies below the envelope.
 
-    No create or capture can bring that return in, so the only door is the filer's
-    attestation of the prior value, which the cross-period gate admits outside the envelope.
+    No year is refused for lying outside it: that return is created and calculated from
+    the floor edition, so the door is creating it, and the filer's attestation of the
+    prior value remains the alternative when the return is not kept in the app.
     """
     year = operation.supported_filing_years().floor
     _seed_profile(year, "actividad_economica")
@@ -633,9 +634,18 @@ def test_filing_a_quarter_whose_earlier_source_the_registry_refuses_offers_only_
     assert isinstance(verdict, PreconditionVerdict)
     assert verdict.failed_condition_id == "modelo.work.file.cross_period_dependency.clean"
     assert verdict.action is not None
-    assert verdict.action.action_id == "operator.modelo.work.attest_prior_value"
-    assert verdict.missing_argument_names == ("value",)
-    assert verdict.alternative_actions == ()
+    assert verdict.action.action_id == "operator.modelo.work.create"
+    assert {binding.argument_name: binding.value for binding in verdict.argument_bindings} == {
+        "modelo": "100",
+        "period": "0A",
+        "year": year - 1,
+    }
+    assert verdict.missing_argument_names == ()
+    (attestation,) = verdict.alternative_actions
+    assert attestation.action.action_id == "operator.modelo.work.attest_prior_value"
+    assert [binding.argument_name for binding in attestation.argument_bindings if binding.status == "missing"] == [
+        "value"
+    ]
     (evidence,) = verdict.evidence
     assert evidence.values["source_modelo"] == "100"
     assert evidence.values["year"] == year - 1
