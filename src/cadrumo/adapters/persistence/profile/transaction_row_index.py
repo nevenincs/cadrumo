@@ -13,7 +13,7 @@ It works with :class:`Transaction`.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -123,16 +123,20 @@ def dated_facts(
     return {str(transaction_id): on_date for transaction_id, on_date in rows}
 
 
-def _tally_rows(
-    bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
-) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
+def _filed(transactions: Iterable[Transaction], *, authority: GovernedFactSource) -> Iterator[tuple[Transaction, date]]:
+    """Pair each transaction with the filing date its index row records."""
     for transaction in transactions:
+        yield transaction, IndexedTransactionDates.for_transaction(transaction, authority=authority).filing_date
+
+
+def _tally_rows(bucket_id: str, filed: Iterable[tuple[Transaction, date]]) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for transaction, filing_date in filed:
         rows.append(
             {
                 "bucket_id": bucket_id,
                 "transaction_id": transaction.transaction_id,
-                "filing_date": IndexedTransactionDates.for_transaction(transaction, authority=authority).filing_date,
+                "filing_date": filing_date,
                 **transaction_state_key(transaction)._asdict(),
             }
         )
@@ -174,7 +178,9 @@ def build_tally_index(
     _insert_tally_rows(
         session,
         [
-            *_tally_rows(bucket_id, (row for row in transactions if row.transaction_id in held), authority=authority),
+            *_tally_rows(
+                bucket_id, _filed((row for row in transactions if row.transaction_id in held), authority=authority)
+            ),
             _tally_built_row(bucket_id),
         ],
     )
@@ -255,17 +261,11 @@ def _facets_built_row(bucket_id: str) -> dict[str, object]:
     }
 
 
-def _facet_rows(
-    bucket_id: str, transactions: Iterable[Transaction], *, authority: GovernedFactSource
-) -> list[dict[str, object]]:
-    """The facet rows of ``transactions``: one per fact a listing keeps rows by, each distinct fact digested once."""
+def _facet_rows(bucket_id: str, filed: Iterable[tuple[Transaction, date]]) -> list[dict[str, object]]:
+    """The facet rows of each filed row: one per fact a listing keeps rows by, each distinct fact digested once."""
     facts = [
-        (
-            transaction.transaction_id,
-            facet_lookup_plaintext(bucket_id, facet, value),
-            IndexedTransactionDates.for_transaction(transaction, authority=authority).filing_date,
-        )
-        for transaction in transactions
+        (transaction.transaction_id, facet_lookup_plaintext(bucket_id, facet, value), filing_date)
+        for transaction, filing_date in filed
         for facet, value in transaction_facets(transaction).items()
     ]
     digests = HashedLookup.compute_many(lookup for _, lookup, _ in facts)
@@ -298,7 +298,9 @@ def build_facet_index(
     _insert_facet_rows(
         session,
         [
-            *_facet_rows(bucket_id, (row for row in transactions if row.transaction_id in held), authority=authority),
+            *_facet_rows(
+                bucket_id, _filed((row for row in transactions if row.transaction_id in held), authority=authority)
+            ),
             _facets_built_row(bucket_id),
         ],
     )
@@ -719,8 +721,10 @@ def insert_index_rows(
     provider_keys = HashedLookup.compute_many(
         provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id) for transaction in indexed
     )
+    filed: list[tuple[Transaction, date]] = []
     for transaction in indexed:
         dates = IndexedTransactionDates.for_transaction(transaction, authority=authority)
+        filed.append((transaction, dates.filing_date))
         rows.append(
             {
                 "bucket_id": bucket_id,
@@ -738,8 +742,8 @@ def insert_index_rows(
         session.execute(insert(_INDEX), rows)
         _adjust_day_counts(session, bucket_id, added)
         _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
-        _insert_facet_rows(session, _facet_rows(bucket_id, indexed, authority=authority))
-        _insert_tally_rows(session, _tally_rows(bucket_id, indexed, authority=authority))
+        _insert_facet_rows(session, _facet_rows(bucket_id, filed))
+        _insert_tally_rows(session, _tally_rows(bucket_id, filed))
         _insert_dated_fact_rows(session, _dated_fact_rows(bucket_id, indexed))
 
 

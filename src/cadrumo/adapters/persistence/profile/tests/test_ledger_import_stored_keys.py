@@ -16,7 +16,11 @@ import pytest
 from sqlalchemy import delete
 
 from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
-from .....application.ledger.actions_import import import_ledger_transactions, stored_import_keys_of_batch
+from .....application.ledger.actions_import import (
+    import_ledger_transactions,
+    import_row_keys,
+    stored_import_keys_of_batch,
+)
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -113,7 +117,7 @@ def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(
     transactions, events = repositories(secure_objects)
     first = parsed_import_transaction()
     second = parsed_import_transaction(transaction_id="provider-row-2", amount=Decimal("48.40"), description="second")
-    stale = stored_import_keys_of_batch(transactions, (first, second), operation=authority_operation)
+    stale = stored_import_keys_of_batch(transactions, import_row_keys((first, second)), operation=authority_operation)
     occurred = datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC)
     import_ledger_transactions(
         bucket_id=BUCKET_ID,
@@ -139,7 +143,7 @@ def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(
         )
 
     assert set(events.load().events) == events_before, "the refused batch leaves no event behind"
-    fresh = stored_import_keys_of_batch(transactions, (first, second), operation=authority_operation)
+    fresh = stored_import_keys_of_batch(transactions, import_row_keys((first, second)), operation=authority_operation)
     assert len(fresh.transaction_ids) == 1, "the refused batch adds none of its rows"
 
 

@@ -199,6 +199,30 @@ class _PreparedSourceImport(NamedTuple):
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class ImportRowKeys:
+    """The keys one parsed row is looked up, classified and recorded by, derived once per import."""
+
+    transaction_id: str
+    import_fingerprint: str
+    day_key: str
+
+
+def import_row_keys(parsed_rows: Iterable[ParsedLedgerRowProtocol]) -> tuple[ImportRowKeys, ...]:
+    """Derive the transaction id, re-import fingerprint and day key of each parsed row, in order."""
+    rows = tuple(parsed_rows)
+    transaction_ids = [derive_transaction_id(parsed.raw, own_account_id=parsed.own_account_id) for parsed in rows]
+    fingerprints = [
+        derive_import_fingerprint(parsed.raw, direction=parsed.direction, own_account_id=parsed.own_account_id)
+        for parsed in rows
+    ]
+    day_keys = [derive_movement_day_key(parsed.raw) for parsed in rows]
+    return tuple(
+        ImportRowKeys(transaction_id=transaction_id, import_fingerprint=fingerprint, day_key=day_key)
+        for transaction_id, fingerprint, day_key in zip(transaction_ids, fingerprints, day_keys, strict=True)
+    )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class PreparedLedgerSourceImport:
     """One parsed statement held in memory until the caller authorizes commit.
 
@@ -315,6 +339,7 @@ def evaluate_import_rows(
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
     currency_normalizer: CurrencyNormalizationService | None = None,
     occurred_at: datetime | None = None,
+    row_keys: Sequence[ImportRowKeys] | None = None,
 ) -> _ImportRowPlan:
     """Classify every parsed row as imported / skipped / likely-duplicate.
 
@@ -332,8 +357,10 @@ def evaluate_import_rows(
     ``--dry-run`` preview and the verify report all agree on what a row is.
 
     ``stored`` is what the stored ledger holds of the batch's keys, from
-    :func:`stored_import_keys_of_batch`.
+    :func:`stored_import_keys_of_batch`. ``row_keys`` are the rows' keys from
+    :func:`import_row_keys` when the caller derived them already.
     """
+    keys = import_row_keys(parsed_rows) if row_keys is None else row_keys
     imported: list[Transaction] = []
     skipped_refs: list[BucketTransactionRef] = []
     likely_duplicate_refs: list[BucketTransactionRef] = []
@@ -341,14 +368,10 @@ def evaluate_import_rows(
     batch_fingerprints: set[str] = set()
     batch_day_keys: set[str] = set()
     refused: list[LedgerImportRowFinding] = []
-    for parsed in parsed_rows:
+    for parsed, row in zip(parsed_rows, keys, strict=True):
         raw = parsed.raw
-        fingerprint = derive_import_fingerprint(
-            raw,
-            direction=parsed.direction,
-            own_account_id=parsed.own_account_id,
-        )
-        transaction_id = derive_transaction_id(raw, own_account_id=parsed.own_account_id)
+        fingerprint = row.import_fingerprint
+        transaction_id = row.transaction_id
         # Re-import dedup keys on the persisted catalogue only: a fingerprint
         # already stored is the same movement seen before (re-importing the same
         # statement, or the same movement re-exported in another file format), so
@@ -409,7 +432,7 @@ def evaluate_import_rows(
         # Two same-day, same-amount rows in one statement both import, but the
         # later one is surfaced: a bank export that repeats a line is otherwise
         # indistinguishable from two genuine movements.
-        day_key = derive_movement_day_key(raw)
+        day_key = row.day_key
         if day_key in stored.day_keys or day_key in batch_day_keys:
             likely_duplicate_refs.append(
                 BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
@@ -615,24 +638,22 @@ def _row_inserts(repository: TransactionCatalogueCoCommitWriterProtocol) -> Tran
 
 def stored_import_keys_of_batch(
     repository: TransactionInsertWriterProtocol | None,
-    parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+    row_keys: Sequence[ImportRowKeys],
     *,
     operation: PinnedAuthorityOperation,
 ) -> StoredImportKeys:
     """Return what the stored ledger holds of the batch's ids, fingerprints and day keys, read by key.
 
-    Without a repository nothing is stored. The cost is that of the batch, not
-    of the ledger it is read against.
+    ``row_keys`` are the batch's keys from :func:`import_row_keys`. Without a
+    repository nothing is stored. The cost is that of the batch, not of the
+    ledger it is read against.
     """
     if repository is None:
         return StoredImportKeys(transaction_ids=frozenset(), fingerprints=frozenset(), day_keys=frozenset())
     return repository.stored_import_keys(
-        [derive_transaction_id(parsed.raw, own_account_id=parsed.own_account_id) for parsed in parsed_rows],
-        [
-            derive_import_fingerprint(parsed.raw, direction=parsed.direction, own_account_id=parsed.own_account_id)
-            for parsed in parsed_rows
-        ],
-        [derive_movement_day_key(parsed.raw) for parsed in parsed_rows],
+        [row.transaction_id for row in row_keys],
+        [row.import_fingerprint for row in row_keys],
+        [row.day_key for row in row_keys],
         operation=operation,
     )
 
@@ -641,6 +662,7 @@ def _source_import_diagnostics(
     *,
     command: LedgerSourceImportCommand,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+    row_keys: Sequence[ImportRowKeys],
     stored: StoredImportKeys,
     source_verification: LedgerSourceVerificationReport,
 ) -> tuple[tuple[LedgerImportDiagnostic, ...], tuple[LedgerImportDiagnosticReport, ...]]:
@@ -655,10 +677,7 @@ def _source_import_diagnostics(
         # Source verification was already completed during preparation; never
         # repeat that read inside the commit fence.
         original_source_path=None,
-        import_fingerprints=tuple(
-            derive_import_fingerprint(parsed.raw, direction=parsed.direction, own_account_id=parsed.own_account_id)
-            for parsed in parsed_rows
-        ),
+        import_fingerprints=tuple(row.import_fingerprint for row in row_keys),
         own_account_ids=tuple(parsed.own_account_id for parsed in parsed_rows),
     )
     raw_diagnostics = list(result.diagnostics)
@@ -679,6 +698,7 @@ def _build_dry_run_source_result(
     *,
     command: LedgerSourceImportCommand,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+    row_keys: Sequence[ImportRowKeys],
     stored: StoredImportKeys,
     currency_normalizer: CurrencyNormalizationService | None,
     validation: ProviderValidationProtocol,
@@ -691,6 +711,7 @@ def _build_dry_run_source_result(
         stored=stored,
         parsed_rows=parsed_rows,
         currency_normalizer=currency_normalizer,
+        row_keys=row_keys,
     )
     return LedgerSourceImportResult(
         rows=len(parsed_rows),
@@ -705,12 +726,12 @@ def _build_dry_run_source_result(
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
-        preview_rows=_preview_rows(parsed_rows, dry_run_plan),
+        preview_rows=_preview_rows(parsed_rows, row_keys, dry_run_plan),
     )
 
 
 def _preview_rows(
-    parsed_rows: tuple[ParsedLedgerRowProtocol, ...], plan: _ImportRowPlan
+    parsed_rows: tuple[ParsedLedgerRowProtocol, ...], row_keys: Sequence[ImportRowKeys], plan: _ImportRowPlan
 ) -> tuple[LedgerImportPreviewRow, ...]:
     """The parsed rows in source order, each with the outcome the plan gives it.
 
@@ -721,9 +742,9 @@ def _preview_rows(
     unspent = {transaction.transaction_id for transaction in plan.imported}
     flagged = {reference.transaction_id for reference in plan.likely_duplicate_refs}
     rows: list[LedgerImportPreviewRow] = []
-    for parsed in parsed_rows:
+    for parsed, row in zip(parsed_rows, row_keys, strict=True):
         raw = parsed.raw
-        transaction_id = derive_transaction_id(raw, own_account_id=parsed.own_account_id)
+        transaction_id = row.transaction_id
         outcome: LedgerImportPreviewOutcome = "already_in_ledger"
         if transaction_id in unspent:
             unspent.discard(transaction_id)
@@ -749,6 +770,7 @@ def _persist_source_import(
     bucket_id: str,
     ports: LedgerImportPorts,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+    row_keys: Sequence[ImportRowKeys],
     repository: TransactionCatalogueCoCommitWriterProtocol,
     event_repository: BucketEventHistoryCoCommitWriterProtocol,
     currency_normalizer: CurrencyNormalizationService | None,
@@ -770,6 +792,7 @@ def _persist_source_import(
         source_command=command.source_command,
         currency_normalizer=currency_normalizer,
         stored=stored,
+        row_keys=row_keys,
         operation=operation,
     )
     summary = result.summary
@@ -777,9 +800,7 @@ def _persist_source_import(
         bucket_id=bucket_id,
         import_batch_id=result.import_batch_id,
         diagnostics=raw_diagnostics,
-        transaction_ids=tuple(
-            derive_transaction_id(parsed.raw, own_account_id=parsed.own_account_id) for parsed in parsed_rows
-        ),
+        transaction_ids=tuple(row.transaction_id for row in row_keys),
         actor=command.actor,
         source_command=command.source_command,
     )
@@ -817,6 +838,7 @@ def import_ledger_transactions(
     occurred_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
     stored: StoredImportKeys | None = None,
+    row_keys: Sequence[ImportRowKeys] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> LedgerImportOperationResult:
     """Import provider rows into one bucket catalogue and emit events.
@@ -827,7 +849,9 @@ def import_ledger_transactions(
     boundary, so the import path never re-derives flow from a sign.
 
     ``stored`` is what the stored ledger held of the rows' keys when the caller
-    diagnosed the source against it; otherwise it is read here. Neither reads
+    diagnosed the source against it; otherwise it is read here. ``row_keys``
+    are the rows' keys from :func:`import_row_keys` when the caller derived
+    them already; otherwise they are derived here. Neither reads
     the ledger: the keys are looked up, and the new rows and their events are
     added in one transaction under an absent-row guard, so the cost is that of
     the rows imported. A row of the batch stored meanwhile refuses the whole
@@ -841,14 +865,16 @@ def import_ledger_transactions(
     repository = _row_inserts(resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository))
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
     rows = tuple(parsed_rows)
+    keys = import_row_keys(rows) if row_keys is None else row_keys
     if stored is None:
-        stored = stored_import_keys_of_batch(repository, rows, operation=operation)
+        stored = stored_import_keys_of_batch(repository, keys, operation=operation)
     plan = evaluate_import_rows(
         bucket_id=bucket_id,
         stored=stored,
         parsed_rows=rows,
         currency_normalizer=currency_normalizer,
         occurred_at=now,
+        row_keys=keys,
     )
     imported_transactions = list(plan.imported)
     imported_refs = [
@@ -859,9 +885,7 @@ def import_ledger_transactions(
     import_batch_id = _import_batch_id(
         bucket_id=bucket_id,
         source_command=source_command,
-        imported_transaction_ids=tuple(
-            derive_transaction_id(parsed.raw, own_account_id=parsed.own_account_id) for parsed in rows
-        ),
+        imported_transaction_ids=tuple(row.transaction_id for row in keys),
     )
     summary = ImportSummary(
         imported=len(imported_refs),
@@ -967,12 +991,14 @@ def persist_prepared_ledger_source_import(
         if command.bucket_id is not None
         else transaction_repository
     )
+    row_keys = import_row_keys(prepared.parsed_rows)
     stored = stored_import_keys_of_batch(
-        None if repository is None else _row_inserts(repository), prepared.parsed_rows, operation=operation
+        None if repository is None else _row_inserts(repository), row_keys, operation=operation
     )
     raw_diagnostics, diagnostics = _source_import_diagnostics(
         command=command,
         parsed_rows=prepared.parsed_rows,
+        row_keys=row_keys,
         stored=stored,
         source_verification=prepared.source_verification,
     )
@@ -980,6 +1006,7 @@ def persist_prepared_ledger_source_import(
         return _build_dry_run_source_result(
             command=command,
             parsed_rows=prepared.parsed_rows,
+            row_keys=row_keys,
             stored=stored,
             currency_normalizer=currency_normalizer,
             validation=prepared.validation,
@@ -996,6 +1023,7 @@ def persist_prepared_ledger_source_import(
         bucket_id=command.bucket_id,
         ports=staged.ports,
         parsed_rows=prepared.parsed_rows,
+        row_keys=row_keys,
         repository=repository,
         event_repository=event_repository,
         currency_normalizer=currency_normalizer,
