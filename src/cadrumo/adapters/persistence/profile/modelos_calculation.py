@@ -52,7 +52,7 @@ import logging
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import cache, partial
 from threading import Lock
@@ -217,6 +217,23 @@ class _ValidationInputs:
             and self.aggregate_context == other.aggregate_context
             and self.rendering_rows == other.rendering_rows
         )
+
+
+@dataclass(frozen=True, slots=True)
+class _FetchedRenderingRows:
+    """The stored rows of a catalogue's rendering bodies as read in its session, decoded later.
+
+    They are held by the one catalogue that read them, for as long as it is
+    held, so that a revision read after its session has ended is validated
+    without storage.
+    """
+
+    rows: tuple[tuple[str, bytes], ...]
+    """Each row read, by rendering digest, as the store returned them."""
+    unreadable: tuple[str, ...]
+    """The digests whose row the store refused to return when read alone."""
+    unexplained: bool
+    """Whether the store refused in a way no one row explains, which refuses every rendering."""
 
 
 class _VerifiedRenderings:
@@ -452,6 +469,12 @@ class _RevisionLayout:
     """The SHA-256 of each revision's stored JSON bytes, by stored key."""
     work_units: Mapping[str, str]
     """The work unit each revision's stored JSON names, by stored key; a revision naming none as a string has none."""
+    renderings: Mapping[str, str]
+    """The digest of the stored rendering body each revision's JSON refers to, by stored key.
+
+    A revision whose rendering is embedded, absent or of a storage form this
+    reader does not know has none; its own read refuses an unknown form.
+    """
 
     @property
     def names_every_work_unit(self) -> bool:
@@ -519,7 +542,7 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
     except UnicodeDecodeError:
         return None
     try:
-        members_start, members_end, spans, work_units = _located_revisions(text)
+        members_start, members_end, spans, work_units, renderings = _located_revisions(text)
     except (ValueError, IndexError):
         return None
     return _SplitCatalogue(
@@ -532,6 +555,7 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
                 key: sha256_hex(text[span.value_start : span.value_end].encode()) for key, span in spans.items()
             },
             work_units=work_units,
+            renderings=renderings,
         ),
     )
 
@@ -608,13 +632,16 @@ def _located_envelope_payload(text: str, payload_end: Callable[[int], int]) -> N
         raise _UnexpectedShapeError("expected one envelope with a payload")
 
 
-def _located_revisions(text: str) -> tuple[int, int, dict[str, _MemberSpan], dict[str, str]]:
-    """The bounds of a stored envelope's revisions object, each revision's span in it and the unit it names.
+def _located_revisions(
+    text: str,
+) -> tuple[int, int, dict[str, _MemberSpan], dict[str, str], dict[str, str]]:
+    """The bounds of a stored envelope's revisions object, each revision's span, unit and rendering digest.
 
     The envelope must be one object whose single ``payload`` member is an
     object holding only ``revisions``, an object of objects with distinct keys.
     A revision's work unit is the string its stored ``work_unit_id`` holds, read
-    as the revision's JSON is read to its end; one holding none is left out.
+    as the revision's JSON is read to its end; one holding none is left out,
+    and so is the rendering digest of a revision that refers to no stored body.
 
     Raises:
         ValueError: ``text`` is not in that shape or not well-formed JSON where it is read.
@@ -622,14 +649,20 @@ def _located_revisions(text: str) -> tuple[int, int, dict[str, _MemberSpan], dic
     """
     located: list[tuple[int, int, dict[str, _MemberSpan]]] = []
     work_units: dict[str, str] = {}
+    renderings: dict[str, str] = {}
 
     def revision_end(key: str, value_start: int) -> int:
         if text[value_start] != "{":
             raise _UnexpectedShapeError("expected a revision object")
         revision, end = _JSON_DECODER.raw_decode(text, value_start)
-        work_unit_id = revision.get("work_unit_id") if isinstance(revision, dict) else None
-        if isinstance(work_unit_id, str):
-            work_units[key] = work_unit_id
+        if isinstance(revision, dict):
+            work_unit_id = revision.get("work_unit_id")
+            if isinstance(work_unit_id, str):
+                work_units[key] = work_unit_id
+            with contextlib.suppress(ValueError):
+                digest = saved_rendering_reference_digest(revision.get("rendering_snapshot"))
+                if digest is not None:
+                    renderings[key] = digest
         return end
 
     def revisions_end(key: str, value_start: int) -> int:
@@ -646,7 +679,7 @@ def _located_revisions(text: str) -> tuple[int, int, dict[str, _MemberSpan], dic
     _located_envelope_payload(text, payload_end)
     if len(located) != 1:
         raise _UnexpectedShapeError("expected one revisions object")
-    return (*located[0], work_units)
+    return (*located[0], work_units, renderings)
 
 
 def _member_key(text: str, index: int) -> tuple[str, int]:
@@ -1249,15 +1282,29 @@ class CalculationRevisionCatalogueRepository:
         validated from the very bytes stored now, under the same operation, day
         and, where it reads it, aggregate context, with its rendering's row
         unchanged, is carried over validated; when that holds of everything
-        ``held`` validated and the row is the one it was read from, ``held``
-        itself is returned.
+        ``held`` validated and the row and every rendering row are the ones it
+        was read from, ``held`` itself is returned.
+
+        Every rendering row a revision refers to and no carried-over body
+        stands for is read now, in this session, and kept with the catalogue
+        undecoded, so that a revision is validated, whenever it is read, from
+        bytes read now and without storage.
         """
         engine = self._objects.engine
+        referenced = tuple(sorted(set(split.layout.renderings.values())))
+        current = (
+            self._objects.peek_many_revision_ids(MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE.namespace, referenced)
+            if referenced
+            else {}
+        )
+        inputs = replace(inputs, rendering_rows=tuple((digest, current.get(digest)) for digest in referenced))
         with _SESSION_VALIDATED_CATALOGUES.validation_turn():
             # A reader that held this row while this one waited left its result with the session.
             newest = _SESSION_VALIDATED_CATALOGUES.held(engine) or held
             began = perf_counter()
-            reused, renderings, unchanged = self._reusable_validations(newest, inputs=inputs, split=split)
+            reused, renderings, unchanged = self._reusable_validations(
+                newest, inputs=inputs, split=split, current=current
+            )
             if newest is not None and newest.referenced_digests is None and newest.inputs.matches(inputs) and unchanged:
                 self._last_validated = newest
                 return newest
@@ -1269,9 +1316,17 @@ class CalculationRevisionCatalogueRepository:
                 )
             except CalculationRevisionPersistenceError:
                 return None
+            unverified = tuple(digest for digest in referenced if renderings.body(digest) is None)
             reads = _RevisionsReadOnDemand(
                 partial(
-                    self._validated_stored_revision, payload=payload, split=split, inputs=inputs, renderings=renderings
+                    self._validated_stored_revision,
+                    payload=payload,
+                    split=split,
+                    inputs=inputs,
+                    renderings=renderings,
+                    fetched=self._fetched_rendering_rows(unverified),
+                    fetched_digests=frozenset(unverified),
+                    rows=current,
                 ),
                 payload=payload,
                 stored=len(split.keys),
@@ -1300,6 +1355,7 @@ class CalculationRevisionCatalogueRepository:
         *,
         inputs: _ValidationInputs,
         split: _SplitCatalogue,
+        current: Mapping[str, str | None],
     ) -> tuple[dict[str, CalculationRevision], _VerifiedRenderings, bool]:
         """The revisions and rendering bodies ``held`` validated that ``split`` may carry over, decoding none.
 
@@ -1311,7 +1367,8 @@ class CalculationRevisionCatalogueRepository:
         parent coordinates are checked against the work units read now, as a
         whole read checks them, and a revision they refuse is left to be
         refused when it is read. Reports, last, whether every rendering row
-        ``held`` verified still has the revision it was verified at.
+        ``held`` verified still has the revision it was verified at, read as
+        ``current`` gives each referenced row's revision now.
         """
         if (
             held is None
@@ -1320,11 +1377,6 @@ class CalculationRevisionCatalogueRepository:
         ):
             return {}, _VerifiedRenderings(), False
         verified = held.renderings.held()
-        current = (
-            self._objects.peek_many_revision_ids(MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE.namespace, verified)
-            if verified
-            else {}
-        )
         bodies = {
             digest: body_at
             for digest, body_at in verified.items()
@@ -1385,22 +1437,28 @@ class CalculationRevisionCatalogueRepository:
     ) -> dict[str, SavedRenderingBody]:
         """Load and verify the stored body of every referenced rendering digest.
 
-        Each row is read in one storage access, its AEAD and revision lineage
-        checked by the store, its envelope classification and version checked
-        here, and its body must recompute the digest it is stored under. A
-        missing, unreadable or mismatched row refuses the whole catalogue: a
-        reader never drops a rendering or substitutes one.
-
         Raises:
-            CalculationRevisionPersistenceError: Typed by reason
-                ``rendering_snapshot_missing``, ``rendering_snapshot_unreadable`` or
-                ``rendering_snapshot_digest_mismatch``; a body that no longer
-                validates under the current authority refuses as
-                ``invalid_payload``, exactly as the same rendering embedded in
-                the catalogue does.
+            CalculationRevisionPersistenceError: As
+                :meth:`_verified_fetched_bodies` refuses the rows read now.
+        """
+        return self._verified_fetched_bodies(
+            self._fetched_rendering_rows(digests),
+            digests,
+            authority=authority,
+            catalogue_payload=catalogue_payload,
+        )
+
+    def _fetched_rendering_rows(self, digests: tuple[str, ...]) -> _FetchedRenderingRows:
+        """Read the stored row of every rendering digest in one storage access, decoding none.
+
+        Each row's AEAD and revision lineage are checked by the store. Only
+        when that one access refuses is each row read alone, to know which
+        cannot be read; when every row then reads alone, or the store returns
+        a row no digest asked for, the refusal is not one row's and refuses
+        every rendering.
         """
         if not digests:
-            return {}
+            return _FetchedRenderingRows(rows=(), unreadable=(), unexplained=False)
         from ..storage.errors import ClassificationError, DecryptionError, EnvelopeVersionError
 
         definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
@@ -1424,24 +1482,66 @@ class CalculationRevisionCatalogueRepository:
             return None
 
         records = load_rows(digests)
+        unreadable: list[str] = []
         if records is None:
-            # Read each row alone only now, to name the revisions whose rendering cannot be read.
-            unreadable = next((digest for digest in digests if load_rows((digest,)) is None), None)
+            alone: list[SecureObjectRecord] = []
+            for digest in digests:
+                read = load_rows((digest,))
+                if read is None:
+                    unreadable.append(digest)
+                else:
+                    alone.extend(read)
+            if not unreadable:
+                return _FetchedRenderingRows(rows=(), unreadable=(), unexplained=True)
+            records = tuple(alone)
+        digest_by_key = {secure_object_key_digest(digest): digest for digest in digests}
+        rows: list[tuple[str, bytes]] = []
+        for stored in records:
+            digest = digest_by_key.get(bytes(stored.object_key))
+            if digest is None:
+                return _FetchedRenderingRows(rows=(), unreadable=(), unexplained=True)
+            rows.append((digest, stored.payload))
+        return _FetchedRenderingRows(rows=tuple(rows), unreadable=tuple(unreadable), unexplained=False)
+
+    def _verified_fetched_bodies(
+        self,
+        fetched: _FetchedRenderingRows,
+        digests: tuple[str, ...],
+        *,
+        authority: GovernedFactSource,
+        catalogue_payload: bytes,
+    ) -> dict[str, SavedRenderingBody]:
+        """Verify the body of every rendering digest in ``digests`` from the rows ``fetched`` read.
+
+        Each row's envelope classification and version are checked here, and
+        its body must recompute the digest it is stored under. A missing,
+        unreadable or mismatched row refuses: a reader never drops a rendering
+        or substitutes one.
+
+        Raises:
+            CalculationRevisionPersistenceError: Typed by reason
+                ``rendering_snapshot_missing``, ``rendering_snapshot_unreadable`` or
+                ``rendering_snapshot_digest_mismatch``; a body that no longer
+                validates under the current authority refuses as
+                ``invalid_payload``, exactly as the same rendering embedded in
+                the catalogue does.
+        """
+        if not digests:
+            return {}
+        wanted = frozenset(digests)
+        unreadable = next((digest for digest in fetched.unreadable if digest in wanted), None)
+        if unreadable is not None or fetched.unexplained:
             raise _persistence_refusal(
                 "saved rendering snapshot row is unreadable",
                 "rendering_snapshot_unreadable",
                 named=None if unreadable is None else _named_revisions(catalogue_payload, rendering_digest=unreadable),
             )
-        digest_by_key = {secure_object_key_digest(digest): digest for digest in digests}
         bodies: dict[str, SavedRenderingBody] = {}
-        for stored in records:
-            digest = digest_by_key.get(bytes(stored.object_key))
-            if digest is None:
-                raise _persistence_refusal(
-                    "saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable"
-                )
+        for digest, payload in fetched.rows:
+            if digest not in wanted:
+                continue
             named = partial(_named_revisions, catalogue_payload, rendering_digest=digest)
-            body = self._decoded_rendering_body(stored.payload, object_key=digest, authority=authority, named=named)
+            body = self._decoded_rendering_body(payload, object_key=digest, authority=authority, named=named)
             if not body.holds_rendering_digest(digest):
                 raise _persistence_refusal(
                     "saved rendering snapshot row does not hold the body of its digest",
@@ -1613,6 +1713,9 @@ class CalculationRevisionCatalogueRepository:
         split: _SplitCatalogue,
         inputs: _ValidationInputs,
         renderings: _VerifiedRenderings,
+        fetched: _FetchedRenderingRows,
+        fetched_digests: frozenset[str],
+        rows: Mapping[str, str | None],
     ) -> CalculationRevision:
         """Decode and validate the revision stored under ``key`` with every check a whole read gives it.
 
@@ -1621,8 +1724,9 @@ class CalculationRevisionCatalogueRepository:
         every revision validator, the catalogue key, the governed facts, its
         evidence coverage and its parent coordinates are checked against the
         authorities the row was read with, and refused as a whole read refuses.
-        A body no earlier read verified is loaded by digest now. The revision
-        must name the work unit it was found stored under.
+        A body no earlier read verified is verified from the row ``fetched``
+        read with the catalogue, so no storage is read. The revision must name
+        the work unit it was found stored under.
         """
         alone = split.only(key)
         bodies: dict[str, SavedRenderingBody] = {}
@@ -1634,11 +1738,16 @@ class CalculationRevisionCatalogueRepository:
             else:
                 bodies[digest] = body
         if unverified:
-            digests = tuple(unverified)
-            rows = self._objects.peek_many_revision_ids(
-                MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE.namespace, digests
+            if not fetched_digests.issuperset(unverified):
+                # The revision refers to a rendering its stored JSON did not show when the catalogue was read.
+                raise _persistence_refusal(
+                    "calculation-revision catalogue payload is invalid",
+                    "invalid_payload",
+                    named=_named_revisions(alone, revision_key=key),
+                )
+            verified = self._verified_fetched_bodies(
+                fetched, tuple(unverified), authority=inputs.operation, catalogue_payload=payload
             )
-            verified = self._verified_rendering_bodies(digests, authority=inputs.operation, catalogue_payload=payload)
             for digest, body in verified.items():
                 renderings.add(digest, body, rows.get(digest))
             bodies.update(verified)
@@ -1931,6 +2040,11 @@ class CalculationRevisionCatalogueRepository:
                     spans=spans,
                     fingerprints=fingerprints,
                     work_units={key: revision.work_unit_id for key, revision in catalogue.revisions.items()},
+                    renderings={
+                        key: revision.rendering_snapshot.rendering_digest
+                        for key, revision in catalogue.revisions.items()
+                        if revision.rendering_snapshot is not None
+                    },
                 ),
                 operation=operation,
                 serialized_from={key: ref(revision) for key, revision in catalogue.revisions.items()},

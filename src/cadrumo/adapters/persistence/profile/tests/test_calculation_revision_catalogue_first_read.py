@@ -62,8 +62,12 @@ _CATALOGUE = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
 _MODELO = "303"
 _UNITS = 4
 _PER_UNIT = 3
-_CREATED_AT = datetime(2026, 4, 2, 9, 0, 0, tzinfo=UTC)
 _BASE = validated_casilla_id("iva.base-imponible", surface="_BASE")
+
+
+def _created_at() -> datetime:
+    """When the seeded work was created: early in the newest authored filing year."""
+    return datetime(filing_year_envelope().horizon, 4, 2, 9, 0, 0, tzinfo=UTC)
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +131,7 @@ def _revision(
         source_provenance=(),
         rendering_snapshot=rendering,
     )
-    at = _CREATED_AT + timedelta(minutes=minutes)
+    at = _created_at() + timedelta(minutes=minutes)
     return CalculationRevision(
         calculation_revision_id=revision_id,
         work_unit_id=unit.work_unit_id,
@@ -172,8 +176,8 @@ def _seeded_store(tmp_path: Path) -> Generator[_Store]:
             period=period,
             revision_id=snapshot_ref.revision_id,
             name=f"{_MODELO}-{code}",
-            created_at=_CREATED_AT,
-            updated_at=_CREATED_AT,
+            created_at=_created_at(),
+            updated_at=_created_at(),
         )
         units.append(unit)
         for index in range(_PER_UNIT):
