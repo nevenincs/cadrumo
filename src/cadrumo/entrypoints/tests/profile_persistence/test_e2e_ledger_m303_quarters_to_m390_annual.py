@@ -759,3 +759,44 @@ def test_m390_refuses_annual_zeros_no_source_or_operator_ever_stated(
         validated_casilla_id("iva.anual.cuota-deducible-total"),
         validated_casilla_id("iva.anual.resultado-regimen-general"),
     )
+
+
+def test_m390_refusal_names_the_filed_quarter_and_the_box_it_has_no_figure_for(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    """Every quarter is filed and the second one's stored figures lack box 27, so that return and box are named."""
+    store_profile(secure_objects)
+    persist_year_of_invoices(secure_objects, authority=operation, operation=operation)
+    for period in QUARTER_ORDER:
+        calculate_and_file_m303_quarter(secure_objects, period=period, operation=operation)
+    repository = CalculationObservationRepository(objects=secure_objects)
+    second = Period.from_year_and_code(YEAR, "2T")
+    stored = repository.load_observation("303", second)
+    assert stored is not None
+    repository.save(
+        stored.model_copy(
+            update={
+                "observation": stored.observation.model_copy(
+                    update={
+                        "observations": tuple(row for row in stored.observation.observations if row.casilla_id != "27")
+                    }
+                )
+            }
+        )
+    )
+
+    with pytest.raises(ModeloCrossPeriodCleanStateError) as exc_info:
+        calculate_m390_annual(secure_objects, operation=operation)
+
+    assert exc_info.value.translated_message == "application.modelo.errors.cross_period_source_boxes_missing"
+    context = exc_info.value.context or {}
+    language = OutputLanguage(output_language())
+    assert context["missing_303_period_casillas"] == ("2T:27",)
+    assert context["sources"] == tr(
+        "application.modelo.reconciliation_sources.absent_boxes",
+        modelo=modelo_number("303", language),
+        period=period_words(second, language),
+        boxes="27",
+        locale=language.value,
+    )
+    assert isinstance(exc_info.value.operation_next_step(language), OperationOpenWorkStepV1)

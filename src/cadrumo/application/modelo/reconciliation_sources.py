@@ -26,6 +26,7 @@ from typing import Annotated, Final
 
 from pydantic import BaseModel, StringConstraints
 
+from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -33,6 +34,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RelationId
 from ...domain.calculations.registry.schema import RegistrySnapshot
+from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,
@@ -44,6 +46,7 @@ from ..calculations.relation_prefill import scoped_relation_source_requirements
 from ..calculations.revision_carry_gate import revision_carry_outcome
 from ..operations.next_step import OperationNextStepV1, OperationNextStepWording
 from .calculation_modelo_adjustments import reconciliation_relation_targets
+from .printed_boxes import snapshot_printed_boxes
 from .projection_next_steps import create_work_step, open_work_step
 from .work_form_wording import modelo_number, period_words
 
@@ -71,6 +74,8 @@ _STANDING_LOCALE_KEYS: Final[dict[ReconciliationSourceStanding, str]] = {
     ReconciliationSourceStanding.UNFILED: "application.modelo.reconciliation_sources.standing.unfiled",
 }
 
+
+_ABSENT_BOXES_LOCALE_KEY: Final[str] = "application.modelo.reconciliation_sources.absent_boxes"
 
 _CALCULATED_STANDINGS: Final[frozenset[ReconciliationSourceStanding]] = frozenset(
     {ReconciliationSourceStanding.UNVERIFIED, ReconciliationSourceStanding.UNFILED}
@@ -120,6 +125,31 @@ class ReconciliationSourceNeed:
                 "year": self.period.filing_year,
             }
         return _STANDING_SCENARIOS[self.standing], {"work_unit_id": self.unit.work_unit_id}
+
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationAbsentBoxes:
+    """One filed source period whose stored figures lack boxes the reconciliation adds up."""
+
+    modelo: str
+    period: Period
+    casilla_ids: tuple[CasillaId, ...]
+    boxes: tuple[str, ...]
+    unit: WorkUnit | None
+
+    def words(self, language: OutputLanguage) -> str:
+        """The return and the boxes it has no figure for, as one phrase in ``language``."""
+        return tr(
+            _ABSENT_BOXES_LOCALE_KEY,
+            modelo=modelo_number(self.modelo, language),
+            period=period_words(self.period, language),
+            boxes=", ".join(self.boxes),
+            locale=language.value,
+        )
+
+    def next_step(self) -> OperationNextStepWording | None:
+        """Open the return the figures are missing from, where one is held here."""
+        return None if self.unit is None else open_work_step(self.unit)
 
 
 class ReconciliationSourceRequirementV1(BaseModel):
@@ -178,6 +208,78 @@ def reconciliation_source_needs(
         observations=observations,
         operation=operation,
     )
+
+
+def reconciliation_absent_boxes(
+    snapshot: RegistrySnapshot,
+    *,
+    bucket_id: str,
+    work_catalogue: WorkUnitCatalogue,
+    observations: CalculationObservationRepositoryProtocol,
+    activity_start_date: date | None,
+    operation: PinnedAuthorityOperation,
+    relation_ids: Iterable[RelationId],
+) -> tuple[ReconciliationAbsentBoxes, ...]:
+    """The boxes each source period of ``relation_ids`` has no readable filed figure for, in source-period order.
+
+    A period can hold filed values and still lack one of the boxes the summary
+    adds up, as when only some of a paper return's boxes were recorded.
+
+    Core types:
+    :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
+    """
+    unproven = set(relation_ids)
+    absent: dict[tuple[str, Period], dict[CasillaId, None]] = {}
+    for requirement in scoped_relation_source_requirements(snapshot, activity_start_date, operation=operation):
+        if not unproven.intersection(requirement.target_bindings):
+            continue
+        modelo = str(requirement.source_modelo)
+        for code in requirement.periods:
+            period = Period.from_year_and_code(requirement.filing_year, code)
+            stored = _readable_casilla_ids(modelo, period, observations=observations, operation=operation)
+            for casilla_id in requirement.source_casilla_ids:
+                if casilla_id not in stored:
+                    absent.setdefault((modelo, period), {})[casilla_id] = None
+    return tuple(
+        ReconciliationAbsentBoxes(
+            modelo=modelo,
+            period=period,
+            casilla_ids=tuple(casilla_ids),
+            boxes=_box_numbers(modelo, period, casilla_ids, operation=operation),
+            unit=_declaration(modelo, period, bucket_id=bucket_id, work_catalogue=work_catalogue),
+        )
+        for (modelo, period), casilla_ids in sorted(
+            absent.items(), key=lambda item: (item[0][0], item[0][1].start_date)
+        )
+    )
+
+
+def _readable_casilla_ids(
+    modelo: str,
+    period: Period,
+    *,
+    observations: CalculationObservationRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> frozenset[CasillaId]:
+    """The boxes the fold can read a filed figure from for this period."""
+    if not _filed_values_stored(modelo, period, observations=observations, operation=operation):
+        return frozenset()
+    payload = observations.load_observation(modelo, period)
+    return frozenset() if payload is None else frozenset(payload.observation.casilla_values)
+
+
+def _box_numbers(
+    modelo: str, period: Period, casilla_ids: Iterable[CasillaId], *, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
+    """The number the source period's form prints for each box, else the box's own identity."""
+    source = operation.snapshot(
+        modelo,
+        filing_year=period.filing_year,
+        period=period.registry_token,
+        grade=RegistryAuthorityGrade.CALCULATION,
+    )
+    printed = snapshot_printed_boxes(operation, source)
+    return tuple(printed.number(casilla_id) or casilla_id for casilla_id in casilla_ids)
 
 
 def source_period_needs(
@@ -308,9 +410,11 @@ def _standing(
 
 
 __all__ = [
+    "ReconciliationAbsentBoxes",
     "ReconciliationSourceNeed",
     "ReconciliationSourceRequirementV1",
     "ReconciliationSourceStanding",
+    "reconciliation_absent_boxes",
     "reconciliation_source_needs",
     "reconciliation_source_requirements",
     "source_declaration_need",

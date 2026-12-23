@@ -140,7 +140,13 @@ from .profile_fact_input import profile_fact_input_required
 from .profile_maternidad_meses import COTIZACIONES_ROW_FACT_LEAF, descendant_rows_lacking_cotizaciones
 from .profile_read_recording import calculation_profile_read_fingerprint
 from .profile_readiness_gate import load_modelo_work_profile
-from .reconciliation_sources import ReconciliationSourceNeed, reconciliation_source_needs, source_period_needs
+from .reconciliation_sources import (
+    ReconciliationAbsentBoxes,
+    ReconciliationSourceNeed,
+    reconciliation_absent_boxes,
+    reconciliation_source_needs,
+    source_period_needs,
+)
 from .revision_persistence import persist_calculation_revision
 from .unfiled_quarter_calculation import periods_read_from_own_calculation, unanswered_quarter_carry
 from .work_missing_input import (
@@ -910,6 +916,27 @@ def calculation_reconciliation_source_needs(
     )
 
 
+def _calculation_reconciliation_absent_boxes(
+    work_unit: WorkUnit,
+    snapshot: RegistrySnapshot,
+    *,
+    ports: CalculationActionPorts,
+    relation_ids: Iterable[RelationId],
+) -> tuple[ReconciliationAbsentBoxes, ...]:
+    """The boxes the filed source declarations of ``relation_ids`` lack, read from the calculation's ports."""
+    return reconciliation_absent_boxes(
+        snapshot,
+        bucket_id=work_unit.bucket_id,
+        work_catalogue=ports.work_unit_repository.load(),
+        observations=ports.observation_repository,
+        activity_start_date=activity_start_date_for_bucket(
+            work_unit.bucket_id, profile_path_values_reader=ports.profile_read_ports.path_values
+        ),
+        operation=ports.operation,
+        relation_ids=relation_ids,
+    )
+
+
 def refuse_unfiled_quarter_carry(
     work_unit: WorkUnit,
     snapshot: RegistrySnapshot,
@@ -1327,6 +1354,9 @@ def _evaluate_prepared_calculation(
             (*prepared.channels.bindings, *prepared.channels.boolean_bindings, *settled_binding_ids)
         ),
         source_needs=lambda relation_ids: calculation_reconciliation_source_needs(
+            work_unit, snapshot, ports=ports, relation_ids=relation_ids
+        ),
+        absent_boxes=lambda relation_ids: _calculation_reconciliation_absent_boxes(
             work_unit, snapshot, ports=ports, relation_ids=relation_ids
         ),
     )
