@@ -203,6 +203,8 @@ def test_the_engine_answers_what_the_pointer_showed(probed: tuple[_Server, dict[
     assert [step["rows"] for step in engine] == [2, 0, 1, 0]
     assert engine[0]["same_rows_as_before"] is True
     assert engine[1]["answer_says_no_results"] is True
+    presses = [name for name, _ in engine[0]["seconds_from_each_press_to_its_answer"]]
+    assert presses == ["Modelo (*)", "Ejercicio (*)", "Buscar"]
     joined = report["c_back_to_back"]["detail"]
     assert joined["exchanges"] == 1
     assert joined["same_rows_as_before"] is True

@@ -22,6 +22,7 @@ import json
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from time import monotonic
 from typing import Final
 from urllib.parse import parse_qs, urlsplit
@@ -112,6 +113,7 @@ class _Exchange:
 
     shape: dict[str, object]
     answer: str
+    server_seconds: float | None
 
 
 @dataclass(frozen=True)
@@ -123,12 +125,15 @@ class _Answer:
     expedientes: tuple[str, ...]
     receipt_buttons: tuple[str, ...]
     message: bool
+    presses: tuple[tuple[str, float], ...]
 
     def report(self, expected: _Answer | None = None, *, bodies: bool = False) -> dict[str, object]:
         """Describe the answer without a value from it."""
         joined = "".join(exchange.answer for exchange in self.exchanges)
         described: dict[str, object] = {
             "seconds": self.seconds,
+            "seconds_from_each_press_to_its_answer": [list(press) for press in self.presses],
+            "server_seconds": [exchange.server_seconds for exchange in self.exchanges],
             "exchanges": len(self.exchanges),
             "answer_characters": [len(exchange.answer) for exchange in self.exchanges],
             "rows": len(self.expedientes),
@@ -271,6 +276,7 @@ class _Form:
     def __init__(self, page: Page) -> None:
         self.page = page
         self._exchanges = _PageExchanges(page)
+        self._presses: list[tuple[str, float]] = []
 
     async def load(self) -> float:
         """Load the form and return how long it took to be ready to ask."""
@@ -305,60 +311,66 @@ class _Form:
         if not await self.page.evaluate(_PRESS, list(identities)):
             raise ProbeRefusedError("a control left the page before it was pressed")
 
+    async def _timed(self, name: str, press: Callable[[], Awaitable[object]]) -> object:
+        """Press once, wait for the answer, and keep how long that took."""
+        before, began = self._exchanges.mark(), monotonic()
+        result = await press()
+        _, ended = await self._exchanges.since(before)
+        self._presses.append((name, round(ended - began, 3)))
+        return result
+
     async def by_pointer(self, question: Question) -> _Answer:
         """Search as the product does today, by clicking what is on the screen."""
 
-        async def act() -> int:
+        async def act() -> None:
             for label, wanted in ((_MODELO, question.modelo), (_EJERCICIO, str(question.ejercicio))):
-                before = self._exchanges.mark()
-                if not await select_combobox_value(
-                    self.page, label_text=label, option_pattern=_LISTS[label], option_match=wanted
-                ):
+                if not await self._timed(label, partial(self._pick_by_pointer, label, wanted)):
                     raise ProbeRefusedError(f"the {label} list does not offer the one asked for")
-                await self._exchanges.since(before)
             assert_declarations_read_browser_action("buscar-declaraciones-presentadas")
-            before = self._exchanges.mark()
-            await self.page.get_by_role("button", name="Buscar", exact=True).click()
-            return before
+            await self._timed("Buscar", self.page.get_by_role("button", name="Buscar", exact=True).click)
 
         return await self._answered(act)
+
+    async def _pick_by_pointer(self, label: str, wanted: str) -> bool:
+        return await select_combobox_value(
+            self.page, label_text=label, option_pattern=_LISTS[label], option_match=wanted
+        )
 
     async def step_by_step(self, question: Question) -> _Answer:
         """Search through the engine, waiting for each answer before the next step."""
 
-        async def act() -> int:
+        async def act() -> None:
             for label, wanted in ((_MODELO, question.modelo), (_EJERCICIO, str(question.ejercicio))):
-                before = self._exchanges.mark()
-                await self._press(await self._option(label, wanted))
-                await self._exchanges.since(before)
-            search = await self._search_button()
-            before = self._exchanges.mark()
-            await self._press(search)
-            return before
+                await self._timed(label, partial(self._press, await self._option(label, wanted)))
+            await self._timed("Buscar", partial(self._press, await self._search_button()))
 
         return await self._answered(act)
 
     async def back_to_back(self, question: Question) -> _Answer:
         """Press the three controls in one go, with the years the list shows now."""
 
-        async def act() -> int:
-            before = self._exchanges.mark()
-            await self._press(
+        async def act() -> None:
+            controls = (
                 await self._option(_MODELO, question.modelo),
                 await self._option(_EJERCICIO, str(question.ejercicio)),
                 await self._search_button(),
             )
-            return before
+            await self._timed("all three", partial(self._press, *controls))
 
         return await self._answered(act)
 
-    async def _answered(self, act: Callable[[], Awaitable[int]]) -> _Answer:
+    async def _answered(self, act: Callable[[], Awaitable[None]]) -> _Answer:
         controls = await self.page.evaluate(CONTROLS)
         before, began = self._exchanges.mark(), monotonic()
-        _, ended = await self._exchanges.since(await act())
-        requests, _ = await self._exchanges.since(before)
+        self._presses.clear()
+        await act()
+        requests, ended = await self._exchanges.since(before)
         exchanges = [
-            _Exchange(_request_shape(request, controls["lists"], controls["search"]), await _text_of(request))
+            _Exchange(
+                _request_shape(request, controls["lists"], controls["search"]),
+                await _text_of(request),
+                _server_seconds(request),
+            )
             for request in requests
         ]
         # The engine applies an answer in its own turn, after the response is complete.
@@ -369,6 +381,7 @@ class _Form:
             exchanges=tuple(exchanges),
             expedientes=tuple(str(row[_EXPEDIENTE_CELL][0]) for row in rows),
             receipt_buttons=tuple(str(row[_RECEIPT_CELL][1][0]) for row in rows if row[_RECEIPT_CELL][1]),
+            presses=tuple(self._presses),
             message=bool((await self.page.evaluate(CONTROLS))["message"]),
         )
 
@@ -406,6 +419,14 @@ class _Form:
         }
 
 
+def _server_seconds(request: Request) -> float | None:
+    """Return the time from sending a request to the first byte of its answer, as the browser measured it."""
+    timing = request.timing
+    if timing["responseStart"] < 0 or timing["requestStart"] < 0:
+        return None
+    return round((timing["responseStart"] - timing["requestStart"]) / 1000, 3)
+
+
 async def _text_of(request: Request) -> str:
     response = await request.response()
     return "" if response is None else await response.text()
@@ -435,9 +456,13 @@ class RegisterProbe:
         self._refused = Question(refused_modelo, questions[0].ejercicio)
         self._fetch = fetch or self._guarded_get
         self._answers: dict[Question, _Answer] = {}
+        self.report: dict[str, object] = {}
 
     async def run(self) -> dict[str, object]:
-        """Return the report; a step that fails is named and the next one still runs."""
+        """Return the report; a step that fails is named and the next one still runs.
+
+        :attr:`report` holds the finished steps meanwhile, for a caller that stops waiting.
+        """
         form = _Form(await self._context.new_page())
         steps: Sequence[tuple[str, Callable[[], Awaitable[object]]]] = (
             ("a_by_pointer", lambda: self._by_pointer(form)),
@@ -447,7 +472,6 @@ class RegisterProbe:
             ("e_pages_at_once", lambda: self._pages_at_once(form)),
             ("d_refused_modelo", lambda: self._refused_modelo(form)),
         )
-        report: dict[str, object] = {}
         for name, step in steps:
             began = monotonic()
             try:
@@ -456,8 +480,8 @@ class RegisterProbe:
                 outcome = {"outcome": "refused", "detail": str(refusal)}
             except Exception as error:  # the message may quote the page, so only its type is kept
                 outcome = {"outcome": type(error).__name__}
-            report[name] = outcome | {"seconds": round(monotonic() - began, 2)}
-        return report
+            self.report[name] = outcome | {"seconds": round(monotonic() - began, 2)}
+        return self.report
 
     async def _by_pointer(self, form: _Form) -> object:
         began = monotonic()
