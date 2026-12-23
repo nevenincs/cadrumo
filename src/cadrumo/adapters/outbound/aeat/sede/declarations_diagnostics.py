@@ -15,6 +15,7 @@ from .declarations_listbox import NO_RESULTS_TEXT, has_class
 # person's name. Only the register's captions are recorded; the rest are counted.
 _REGISTER_BUTTON_CAPTIONS: Final = frozenset({"Buscar", "Limpiar", "Dar de baja", "Ver"})
 
+_OMITTED: Final = "_"
 _INTERCEPTOR: Final = re.compile(r"<(?P<tag>[\w-]+)(?P<attributes>[^>]*)>[^\n]*intercepts pointer events")
 _NAMING_ATTRIBUTE: Final = re.compile(r'(?<![\w-])(id|class)="([^"]*)"')
 _UNREADY_STATES: Final = (
@@ -46,6 +47,21 @@ def click_obstacle(error: PlaywrightError) -> str:
         return f"covered by {bounded_text(covering[-1])}"
     states = [state for state in _UNREADY_STATES if state in message]
     return ", ".join(states) or "control not found"
+
+
+def impersonal_words(text: str) -> str:
+    """Return what a page message says without anything that could name a person.
+
+    Only all-lower-case words are kept. Names, tax numbers, references and
+    amounts are capitalised or carry digits, and each run of them becomes one mark.
+    """
+    kept: list[str] = []
+    for word in text.split():
+        if word.strip(".,;:()¿?¡!\"'").isalpha() and word.islower():
+            kept.append(word)
+        elif not kept or kept[-1] != _OMITTED:
+            kept.append(_OMITTED)
+    return bounded_text(" ".join(kept))
 
 
 async def declarations_page_shape_context_from_page(
@@ -122,4 +138,5 @@ __all__ = [
     "click_obstacle",
     "declarations_page_shape_context",
     "declarations_page_shape_context_from_page",
+    "impersonal_words",
 ]

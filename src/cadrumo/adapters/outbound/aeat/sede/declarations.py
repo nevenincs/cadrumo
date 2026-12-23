@@ -57,6 +57,7 @@ from .declarations_diagnostics import (
     click_obstacle,
     declarations_page_shape_context,
     declarations_page_shape_context_from_page,
+    impersonal_words,
 )
 from .declarations_fetch import (
     READ_GUARD_POLICY,
@@ -133,6 +134,9 @@ _UNREAD_MODELOS_LIMIT: Final = 3
 # Searches failed in a row before a sweep stops driving the form.
 _FAILED_SEARCHES_LIMIT: Final = 4
 _MODELO_MISSING_STAGE: Final = "modelo_option_missing"
+_COMPLAINT_STAGE: Final = "form_complaint"
+# Refusals of one query by a form that works.
+_WORKING_FORM_STAGES: Final = frozenset({_MODELO_MISSING_STAGE, _COMPLAINT_STAGE})
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
 _FORM_COMPLAINT_SELECTOR: Final = ".z-messagebox-window, .z-errorbox"
@@ -341,6 +345,33 @@ def _not_reused(modelo: str, ejercicio: int, reason: str) -> None:
     log.info("declarations register form not reused modelo=%s ejercicio=%d reason=%s", modelo, ejercicio, reason)
 
 
+async def _refuse_complaint(page: Page, *, modelo: str, ejercicio: int) -> None:
+    """Refuse a search the form answered with a message instead of a listing.
+
+    The grid below the message is empty and says "no results" whether or not
+    anything was searched, so reading it would report a refused search as a
+    taxpayer who filed nothing.
+
+    Raises:
+        SedeNavigationError: When a message is showing.
+    """
+    shown = await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).all_inner_texts()
+    if not shown:
+        return
+    log.info(
+        "declarations register answered with a message modelo=%s ejercicio=%d words=%r",
+        modelo,
+        ejercicio,
+        impersonal_words(" ".join(shown)),
+    )
+    raise SedeNavigationError(
+        f"declaraciones register answered modelo {modelo} ejercicio {ejercicio} with a message instead of a listing",
+        translated_message=tr("adapters.sede.errors.parse_failed"),
+        failure_mode=SedeFailureMode.LIVE_NAVIGATION_FAILED,
+        context={"stage": _COMPLAINT_STAGE, "modelo": modelo, "ejercicio": ejercicio},
+    )
+
+
 class _RegisterForm:
     """The register's search form on one page, kept open from one search to the next.
 
@@ -357,6 +388,7 @@ class _RegisterForm:
         self._modelo: str | None = None
         self._ejercicio: int | None = None
         self._expediente_ids: frozenset[str] = frozenset()
+        self._drivable = False
 
     def shows(self, declaration: ExpedientesDeclaration) -> bool:
         """Return whether the last completed search returned ``declaration``'s row."""
@@ -375,7 +407,9 @@ class _RegisterForm:
         """Load the form and return every modelo it offers."""
         exchanges = self._observed()
         self.forget()
+        self._drivable = False
         await _open_register_form(self._page)
+        self._drivable = True
         await _open_combobox(self._page, label_text="Modelo (*)", option_pattern=MODELO_OPTION_RE, exchanges=exchanges)
         return filed_register_modelo_options(await self._page.content())
 
@@ -383,6 +417,10 @@ class _RegisterForm:
         """Select ``modelo`` and return the years offered for it, or ``None`` when it is not offered."""
         exchanges = self._observed()
         self.forget()
+        if not self._drivable:
+            # A message the last search raised covers the form until it is loaded again.
+            await _open_register_form(self._page)
+            self._drivable = True
         if not await select_combobox_value(
             self._page,
             label_text="Modelo (*)",
@@ -415,6 +453,7 @@ class _RegisterForm:
         # Forgotten for the duration: a search abandoned half way leaves a form
         # nobody can vouch for.
         self.forget()
+        self._drivable = False
         rows = None
         if shown_modelo is not None:
             rows = await self._search_again(
@@ -427,8 +466,11 @@ class _RegisterForm:
         if rows is None:
             self._observed()
             if not await drive_search(self._page, modelo=modelo, ejercicio=ejercicio, read_policy=read_policy):
+                self._drivable = True
                 return None
+            await _refuse_complaint(self._page, modelo=modelo, ejercicio=ejercicio)
             rows = register_rows_from_snapshot(await self._page.content(), modelo=modelo, ejercicio=ejercicio)
+        self._drivable = True
         self._modelo, self._ejercicio = modelo, ejercicio
         self._expediente_ids = frozenset(row.expediente_id for row in rows)
         return rows
@@ -711,8 +753,7 @@ class DeclaracionesRegisterSession:
         try:
             results = await self._form.search(modelo=modelo, ejercicio=ejercicio)
         except SedeNavigationError as exc:
-            if (exc.context or {}).get("stage") == _MODELO_MISSING_STAGE:
-                # The form works; it only lacks the modelo.
+            if (exc.context or {}).get("stage") in _WORKING_FORM_STAGES:
                 self._failures_in_a_row = 0
                 raise
             self._failures_in_a_row += 1

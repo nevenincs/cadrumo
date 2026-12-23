@@ -23,7 +23,7 @@ from ......core.config import override_settings
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..declarations import DeclaracionesRegisterSession, read_register_availability
-from ..declarations_diagnostics import click_obstacle
+from ..declarations_diagnostics import click_obstacle, impersonal_words
 from ..errors import SedeNavigationError
 from .declarations_register_test_support import offline_aeat_session
 
@@ -33,7 +33,7 @@ _YEAR = filing_year_envelope().horizon
 _EMPTY = "No se han encontrado resultados para la consulta realizada."
 
 _FORM = """<!doctype html><html><body>
-<div id="complaint" class="z-messagebox-window" style="display:none">Error</div>
+<div id="complaint" class="z-messagebox-window" style="display:none;position:fixed;inset:0">El modelo no corresponde a PERSON NAME 00000000T</div>
 <div><span>Modelo (*)</span><input class="z-combobox-input" id="modelo"><a class="z-combobox-button" href="#">v</a></div>
 <div id="modelos" class="z-combobox-popup" style="display:none">%(modelos)s</div>
 <div><span>Ejercicio (*)</span><input class="z-combobox-input" id="ejercicio"><a class="z-combobox-button" href="#">v</a></div>
@@ -97,6 +97,7 @@ class _Register:
     modelos: tuple[str, ...] = ("100", "303")
     years: tuple[int, ...] = (_YEAR, _YEAR - 1, _YEAR - 2)
     trouble: dict[tuple[str, int], str] = field(default_factory=dict)
+    refuses: tuple[str, ...] = ()
     yearless: tuple[str, ...] = ()
     form_loads: int = 0
     searches: list[tuple[str, int]] = field(default_factory=list)
@@ -124,7 +125,7 @@ class _Register:
         trouble = self.trouble.pop(pair, None)
         if trouble == "refused":
             await route.fulfill(status=500, body="")
-        elif trouble == "complaint":
+        elif trouble == "complaint" or pair[0] in self.refuses:
             await route.fulfill(json={"complaint": True})
         elif trouble == "previous rows":
             await route.fulfill(json={"rows": _rows(self.filed[self.searches[-2]])})
@@ -307,3 +308,38 @@ def test_modelos_the_form_does_not_offer_never_stop_a_sweep() -> None:
                 return len(await session.walk(modelo="303", ejercicio=_YEAR))
 
     assert asyncio.run(sweep()) == 2
+
+
+def test_a_search_answered_with_a_message_is_unanswered_and_does_not_spoil_the_next_modelo() -> None:
+    register = _Register(_FILED, modelos=("184", "303"), years=(_YEAR, _YEAR - 1), refuses=("184",))
+
+    report = _read_all(register)
+
+    assert [(item.modelo, item.years_read) for item in report.items] == [("184", True), ("303", True)]
+    assert report.answered_pairs == (
+        ("184", _YEAR, None),
+        ("184", _YEAR - 1, None),
+        ("303", _YEAR, 2),
+        ("303", _YEAR - 1, 1),
+    )
+
+
+def test_messages_about_one_modelo_never_stop_a_sweep() -> None:
+    register = _Register(_FILED, modelos=("184", "303"), years=(_YEAR,), refuses=("184",))
+
+    async def sweep() -> int:
+        async with _browser_page(register) as page:
+            with bundled_indexed_authority().operation() as operation:
+                session = DeclaracionesRegisterSession(offline_aeat_session(), page, page.context, operation=operation)
+                for _ in range(5):
+                    with pytest.raises(SedeNavigationError):
+                        await session.walk(modelo="184", ejercicio=_YEAR)
+                return len(await session.walk(modelo="303", ejercicio=_YEAR))
+
+    assert asyncio.run(sweep()) == 2
+
+
+def test_a_page_message_is_recorded_without_names_or_numbers() -> None:
+    message = "El modelo no corresponde a PERSON NAME, con NIF 00000000T. Consulte Ana Pérez la ayuda."
+
+    assert impersonal_words(message) == "_ modelo no corresponde a _ con _ la ayuda."
