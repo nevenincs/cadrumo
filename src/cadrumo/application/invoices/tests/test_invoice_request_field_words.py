@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from pydantic import BaseModel
 
@@ -85,4 +87,4 @@ def test_the_list_filter_words_name_exactly_the_keys_the_filter_grammar_accepts(
         words = lookup_translation(key, locale=language)
         assert words is not None
         for accepted in LedgerReviewFilterKey:
-            assert accepted.value in words.replace(",", " ").replace(".", " ").split()
+            assert accepted.value in re.split(r"[\s,.:;]+", words)
