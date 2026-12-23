@@ -683,6 +683,7 @@ async def _finish_service(
     stop: asyncio.Event,
     expiry: asyncio.Task[None],
     executing: asyncio.Task[None],
+    reading: asyncio.Task[None],
     warming: asyncio.Task[None],
     operation_release: worker_cleanup.WorkerRelease[OperationDrainResult],
     human_release: worker_cleanup.WorkerRelease[None],
@@ -691,7 +692,8 @@ async def _finish_service(
 ) -> None:
     stop.set()
     executing.cancel()
-    primary_error, task_failures = await _collect_task_failures((expiry, executing, warming), primary_error)
+    reading.cancel()
+    primary_error, task_failures = await _collect_task_failures((expiry, executing, reading, warming), primary_error)
     raise_task_failure = primary_error is None and bool(task_failures)
     if raise_task_failure:
         primary_error = task_failures[0]
@@ -753,17 +755,19 @@ async def _serve_proof_requests(
 async def serve(
     channel: WorkerChannel,
     operation_channel: WorkerChannel,
+    read_channel: WorkerChannel,
     proof_channel: WorkerChannel,
     custody: ProfileWorkerCustody,
     human: ProfileWorkerHumanLogin,
     operations: ProfileWorkerOperationHost,
 ) -> None:
-    """Run the profile worker's control, operation and proof channels until stopped."""
+    """Run the profile worker's control, operation, read and proof channels until stopped."""
     stop, failed, changed = asyncio.Event(), asyncio.Event(), asyncio.Event()
     control_ready, operation_ready, proof_ready = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    read_ready = asyncio.Event()
     # The channels may wait concurrently without occupying the executor
     # used by application work or creating a new thread for every request.
-    input_executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix="profile-worker-input")
+    input_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="profile-worker-input")
     uploads = WorkerSubmissionStaging()
     operation_release = worker_cleanup.WorkerRelease(operations.close)
     human_release = worker_cleanup.WorkerRelease(lambda: asyncio.to_thread(human.close))
@@ -784,9 +788,16 @@ async def serve(
     )
     executing = asyncio.create_task(
         worker_operation_requests.operate(
-            operation_channel, operations, failed, uploads, changed, input_executor, operation_ready
+            operation_channel, operations, failed, uploads, changed, input_executor, operation_ready, reads=False
         ),
         name="profile-operation-requests",
+    )
+    # Reads are served beside the operation channel on this same loop, one at a time on their own channel.
+    reading = asyncio.create_task(
+        worker_operation_requests.operate(
+            read_channel, operations, failed, uploads, changed, input_executor, read_ready, reads=True
+        ),
+        name="profile-read-requests",
     )
     warming = asyncio.create_task(asyncio.to_thread(operations.warm_imports), name="profile-operation-imports")
     controlling = asyncio.create_task(
@@ -797,12 +808,15 @@ async def serve(
         name="profile-proof-control-requests",
     )
     try:
-        await asyncio.gather(control_ready.wait(), operation_ready.wait(), proof_ready.wait())
+        await asyncio.gather(control_ready.wait(), operation_ready.wait(), read_ready.wait(), proof_ready.wait())
         if controlling.done():
             await controlling
             return
         if executing.done():
             await executing
+            return
+        if reading.done():
+            await reading
             return
         if proof_control.done():
             await proof_control
@@ -829,6 +843,7 @@ async def serve(
                 stop,
                 expiry,
                 executing,
+                reading,
                 warming,
                 operation_release,
                 human_release,

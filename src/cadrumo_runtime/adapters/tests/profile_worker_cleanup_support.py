@@ -404,6 +404,7 @@ class Fixture:
         self.channels = (
             Channel(self.identity, foreign_version=foreign_version),
             Channel(self.identity),
+            Channel(self.identity),
             Channel(self.identity, proof_control=True),
         )
 

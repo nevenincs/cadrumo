@@ -45,7 +45,7 @@ from .macos_worker_process import MacosOwnedProcess, MacosProcessScope
 from .profile_worker_human_admission import ProfileWorkerHumanAdmission
 from .worker_authorization import WorkerAuthorizationServer
 from .worker_exit_reason import WorkerStandardErrorTail, worker_exit_fields
-from .worker_native_identity import worker_operation_namespace, worker_proof_namespace
+from .worker_native_identity import worker_operation_namespace, worker_proof_namespace, worker_read_namespace
 from .worker_resource_cleanup import WorkerResourceCleanup, release_worker_resources
 from .worker_transport import WorkerChannel, WorkerEndpoint, worker_endpoint
 
@@ -73,6 +73,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
     identity: ProfileWorkerIdentity
     _lock: RLock
     _operation_lock: RLock
+    _read_lock: RLock
     _scope: WindowsProcessScope | LinuxProcessScope | MacosProcessScope
     _process: WindowsOwnedProcess | LinuxOwnedProcess | MacosOwnedProcess
     _authorization: WorkerAuthorizationServer | None
@@ -102,6 +103,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         self.identity = identity
         self._lock = RLock()
         self._operation_lock = RLock()
+        self._read_lock = RLock()
         self._human_lock = RLock()
         self._native_guard = RLock()
         self._native_activity_lock = RLock()
@@ -113,6 +115,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         self._startup_deadline = DEFAULT_TIMEOUT_POLICY.deadline()
         self._channel: WorkerChannel | None = None
         self._operation_channel: WorkerChannel | None = None
+        self._read_channel: WorkerChannel | None = None
         self._proof_channel = None
         self._human_candidate: UUID | None = None
         self._human_deadline: float | None = None
@@ -128,19 +131,24 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         operation_endpoint = worker_endpoint(
             storage_root=storage_root, worker_namespace=worker_operation_namespace(identity.worker_id)
         )
+        read_endpoint = worker_endpoint(
+            storage_root=storage_root, worker_namespace=worker_read_namespace(identity.worker_id)
+        )
         proof_endpoint = worker_endpoint(
             storage_root=storage_root, worker_namespace=worker_proof_namespace(identity.worker_id)
         )
-        endpoint_owner = WorkerResourceCleanup(endpoint.close)
-        operation_endpoint_owner = WorkerResourceCleanup(operation_endpoint.close)
-        proof_endpoint_owner = WorkerResourceCleanup(proof_endpoint.close)
-        self._listener_cleanup = (endpoint_owner, operation_endpoint_owner, proof_endpoint_owner)
+        listener_owners = tuple(
+            WorkerResourceCleanup(listener.close)
+            for listener in (endpoint, operation_endpoint, read_endpoint, proof_endpoint)
+        )
+        self._listener_cleanup = listener_owners
         self._pending_channel_cleanup: list[WorkerResourceCleanup] = []
         self._open_process_scope(identity, storage_root=storage_root, worker_script=worker_script)
         retiring_listeners = False
         try:
             endpoint.listen()
             operation_endpoint.listen()
+            read_endpoint.listen()
             proof_endpoint.listen()
             product_version = self._launch_worker(identity, storage_root=storage_root, worker_script=worker_script)
             launched = True
@@ -152,6 +160,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
                 self._open_worker_channels(
                     endpoint,
                     operation_endpoint,
+                    read_endpoint,
                     proof_endpoint,
                     storage_root,
                     identity,
@@ -166,7 +175,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
             # have retired. A release failure must not lose the unreturned owner.
             retiring_listeners = True
             try:
-                release_worker_resources(endpoint_owner, operation_endpoint_owner, proof_endpoint_owner)
+                release_worker_resources(*listener_owners)
             except AsyncResourceCleanupError as cleanup:
                 error = RefusalError(RefusalCode.UNAVAILABLE)
                 error.__dict__["async_cleanup_error"] = cleanup
@@ -182,7 +191,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
                 self._report_ended_worker()
             owners = (WorkerResourceCleanup(lambda: self._close_resources(deadline=None, retire_listeners=False)),)
             if not retiring_listeners:
-                owners += (endpoint_owner, operation_endpoint_owner, proof_endpoint_owner)
+                owners += listener_owners
             release_worker_resources(*owners, primary_error=error)
             raise
 
@@ -383,6 +392,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         self,
         endpoint: WorkerEndpoint,
         operation_endpoint: WorkerEndpoint,
+        read_endpoint: WorkerEndpoint,
         proof_endpoint: WorkerEndpoint,
         storage_root: Path,
         identity: ProfileWorkerIdentity,
@@ -390,7 +400,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         wall_clock: Callable[[], datetime],
         product_version: str,
     ) -> None:
-        """Authenticate both retained channels before listener ownership is transferred."""
+        """Authenticate every retained channel before listener ownership is transferred."""
         channel = self._accept_startup_channel(endpoint, deadline=self._startup_deadline)
         self._channel = channel
         worker_process_id = self._verify_native_peer(channel)
@@ -421,47 +431,45 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
         )
         operation_channel = self._accept_startup_channel(operation_endpoint, deadline=self._startup_deadline)
         self._operation_channel = operation_channel
-        if operation_channel.peer != channel.peer:
-            raise RefusalError(RefusalCode.PEER_UNTRUSTED)
-        self._verify_native_peer(operation_channel)
-        deadline = self._startup_deadline.instant
-        self._wait_startup_input(operation_channel)
-        accept_connection_handshake(
-            operation_channel,
-            identity=ServerHello(
-                product_version=product_version,
-                storage_identity=operation_endpoint.storage_identity,
-                boot_id=identity.runtime_boot_id,
-            ),
-            deadline=deadline,
-        )
-        write_document(operation_channel, identity, deadline=deadline)
-        self._wait_startup_input(operation_channel)
-        if read_document(operation_channel, ProfileWorkerIdentity, deadline=deadline) != identity:
-            raise RefusalError(RefusalCode.INVALID_FRAME)
+        self._verify_sibling_channel(operation_channel, operation_endpoint, channel, identity, product_version)
+        read_channel = self._accept_startup_channel(read_endpoint, deadline=self._startup_deadline)
+        self._read_channel = read_channel
+        self._verify_sibling_channel(read_channel, read_endpoint, channel, identity, product_version)
         proof_channel = self._accept_startup_channel(proof_endpoint, deadline=self._startup_deadline)
         self._proof_channel = proof_channel
-        if proof_channel.peer != channel.peer:
-            raise RefusalError(RefusalCode.PEER_UNTRUSTED)
-        self._verify_native_peer(proof_channel)
-        self._wait_startup_input(proof_channel)
-        accept_connection_handshake(
-            proof_channel,
-            identity=ServerHello(
-                product_version=product_version,
-                storage_identity=proof_endpoint.storage_identity,
-                boot_id=identity.runtime_boot_id,
-            ),
-            deadline=deadline,
-        )
-        write_document(proof_channel, identity, deadline=deadline)
-        self._wait_startup_input(proof_channel)
-        if read_document(proof_channel, ProfileWorkerIdentity, deadline=deadline) != identity:
-            raise RefusalError(RefusalCode.INVALID_FRAME)
+        self._verify_sibling_channel(proof_channel, proof_endpoint, channel, identity, product_version)
         self._wait_startup_input(channel)
         ready = read_document(channel, ProfileWorkerReady, deadline=deadline)
         if ready.identity != identity:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="worker_ready_identity")
+
+    def _verify_sibling_channel(
+        self,
+        sibling: WorkerChannel,
+        endpoint: WorkerEndpoint,
+        control: WorkerChannel,
+        identity: ProfileWorkerIdentity,
+        product_version: str,
+    ) -> None:
+        """Admit a further channel only from the control channel's own native peer, by the same handshake."""
+        if sibling.peer != control.peer:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED)
+        self._verify_native_peer(sibling)
+        deadline = self._startup_deadline.instant
+        self._wait_startup_input(sibling)
+        accept_connection_handshake(
+            sibling,
+            identity=ServerHello(
+                product_version=product_version,
+                storage_identity=endpoint.storage_identity,
+                boot_id=identity.runtime_boot_id,
+            ),
+            deadline=deadline,
+        )
+        write_document(sibling, identity, deadline=deadline)
+        self._wait_startup_input(sibling)
+        if read_document(sibling, ProfileWorkerIdentity, deadline=deadline) != identity:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
 
 
 _VENV_LAUNCHER_VARIABLE = "__PYVENV_LAUNCHER__"

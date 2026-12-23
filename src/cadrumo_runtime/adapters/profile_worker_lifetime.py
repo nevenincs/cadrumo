@@ -43,6 +43,9 @@ _NativeCallName = Literal[
     "health_check",
     "containment",
 ]
+WorkerChannelRole = Literal["control", "operation", "read"]
+"""A request-and-reply worker channel: custody control, operation execution, or reads."""
+WORKER_CHANNEL_ROLES: tuple[WorkerChannelRole, ...] = ("control", "operation", "read")
 log = get_logger(__name__)
 
 
@@ -52,6 +55,7 @@ class ProfileWorkerNativeLifetime:
     identity: ProfileWorkerIdentity
     _lock: RLock
     _operation_lock: RLock
+    _read_lock: RLock
     _human_lock: RLock
     _native_guard: RLock
     _native_activity_lock: RLock
@@ -64,6 +68,7 @@ class ProfileWorkerNativeLifetime:
     _stop_requested: bool = False
     _channel: WorkerChannel | None
     _operation_channel: WorkerChannel | None
+    _read_channel: WorkerChannel | None = None
     _proof_channel: WorkerChannel | None = None
     _proof_dispatch_thread: Thread | None = None
     _proof_commands: Queue[ProofCommand | None] | None = None
@@ -235,8 +240,8 @@ class ProfileWorkerNativeLifetime:
         except BaseException as error:
             failures.append(error)
         self._close_proof_channel(failures)
-        self._close_worker_channel(self._lock, False, deadline, failures)
-        self._close_worker_channel(self._operation_lock, True, deadline, failures)
+        for role in WORKER_CHANNEL_ROLES:
+            self._close_worker_channel(role, deadline, failures)
         if retire_listeners:
             try:
                 release_worker_resources(*self._listener_cleanup, *self._pending_channel_cleanup)
@@ -276,28 +281,44 @@ class ProfileWorkerNativeLifetime:
             if thread.is_alive():
                 raise RefusalError(RefusalCode.TIMEOUT)
 
+    def _role_lock(self, role: WorkerChannelRole) -> RLock:
+        """The transport lock that serializes exchanges on one role's channel."""
+        return self._lock if role == "control" else self._operation_lock if role == "operation" else self._read_lock
+
+    def _role_channel(self, role: WorkerChannelRole) -> WorkerChannel | None:
+        """The retained channel of one role, or ``None`` once it is released."""
+        if role == "control":
+            return self._channel
+        return self._operation_channel if role == "operation" else self._read_channel
+
+    def _forget_channel(self, role: WorkerChannelRole) -> None:
+        """Drop one role's channel after its native release."""
+        if role == "control":
+            self._channel = None
+        elif role == "operation":
+            self._operation_channel = None
+        else:
+            self._read_channel = None
+
     def _close_worker_channel(
         self,
-        lock: RLock,
-        operation: bool,
+        role: WorkerChannelRole,
         deadline: float | None,
         failures: list[BaseException],
     ) -> None:
         """Release one channel under its original lock and retain it when native close fails."""
+        lock = self._role_lock(role)
         acquired = lock.acquire(timeout=2.0 if deadline is None else max(0.0, deadline - time.monotonic()))
         if acquired:
             try:
-                channel = self._operation_channel if operation else self._channel
+                channel = self._role_channel(role)
                 if channel is not None:
                     try:
                         channel.close()
                     except BaseException as error:
                         failures.append(error)
                     else:
-                        if operation:
-                            self._operation_channel = None
-                        else:
-                            self._channel = None
+                        self._forget_channel(role)
             finally:
                 lock.release()
         else:

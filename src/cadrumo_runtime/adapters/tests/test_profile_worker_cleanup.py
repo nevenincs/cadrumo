@@ -87,11 +87,11 @@ def test_successful_construction_transfers_worker_after_both_listeners_retire(
 
         assert worker.identity == fixture.identity
 
-        assert fixture.native_process.opened == fixture.native_process.closed == 3
+        assert fixture.native_process.opened == fixture.native_process.closed == 4
 
-        assert [channel.peer_checks for channel in fixture.channels] == [1, 1, 1]
+        assert [channel.peer_checks for channel in fixture.channels] == [1, 1, 1, 1]
 
-        assert fixture.scope.membership_checks == 3
+        assert fixture.scope.membership_checks == 4
 
         assert all(endpoint.release.released for endpoint in fixture.endpoints)
 
@@ -107,7 +107,7 @@ def test_successful_construction_transfers_worker_after_both_listeners_retire(
     assert all(channel.release.released for channel in fixture.channels)
 
 
-@pytest.mark.parametrize("channel_index", [0, 1, 2], ids=["control", "operation", "proof"])
+@pytest.mark.parametrize("channel_index", [0, 1, 2, 3], ids=["control", "operation", "read", "proof"])
 @pytest.mark.parametrize("failure", ["owner", "process", "incarnation", "membership"])
 def test_native_peer_refusal_contains_unreturned_worker_and_releases_query_handles(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, channel_index: int, failure: str
@@ -145,7 +145,7 @@ def test_native_peer_refusal_contains_unreturned_worker_and_releases_query_handl
     assert all(accepted.release.released for accepted in fixture.channels[: channel_index + 1])
 
 
-@pytest.mark.parametrize("failed_listener", [0, 1, 2])
+@pytest.mark.parametrize("failed_listener", [0, 1, 2, 3])
 @pytest.mark.parametrize("persistent_listener", [False, True])
 @pytest.mark.parametrize("failed_channel", [False, True])
 def test_failed_listener_transfer_contains_unreturned_worker_and_retains_release_owners(
@@ -269,17 +269,19 @@ def test_shutdown_attempts_containment_and_both_channels_after_other_releases_fa
 
     assert fixture.scope.release.calls == 1
 
-    assert fixture.channels[1].release.released
+    assert fixture.channels[1].release.released and fixture.channels[2].release.released
 
-    assert worker._channel is fixture.channels[0] and worker._operation_channel is None
+    assert worker._channel is fixture.channels[0]
+    assert worker._operation_channel is worker._read_channel is None
 
     worker.close()
 
-    assert worker._channel is worker._operation_channel is None
+    assert worker._channel is worker._operation_channel is worker._read_channel is None
 
     assert fixture.scope.release.released and fixture.authorization.release.released
 
-    assert fixture.channels[0].release.calls == 2 and fixture.channels[1].release.calls == 1
+    assert fixture.channels[0].release.calls == 2
+    assert fixture.channels[1].release.calls == fixture.channels[2].release.calls == 1
 
 
 def test_protocol_failure_preserves_primary_and_retains_failed_worker_containment(
@@ -555,7 +557,7 @@ def test_foreign_proof_acknowledgement_contains_the_exact_worker(
 
     worker = fixture.open()
 
-    fixture.channels[2].identity = fixture.identity.model_copy(update={"worker_id": uuid4()})
+    fixture.channels[3].identity = fixture.identity.model_copy(update={"worker_id": uuid4()})
 
     try:
         with pytest.raises(RefusalError) as refused:

@@ -19,6 +19,11 @@ def worker_operation_namespace(worker_id: UUID) -> UUID:
     return uuid5(worker_id, "cadrumo-profile-operations")
 
 
+def worker_read_namespace(worker_id: UUID) -> UUID:
+    """Serve reads on their own execution channel, so they never queue behind a mutation's frame."""
+    return uuid5(worker_id, "cadrumo-profile-reads")
+
+
 def worker_proof_namespace(worker_id: UUID) -> UUID:
     """Keep exact-attempt cancellation independent of a busy proof channel."""
     return uuid5(worker_id, "cadrumo-profile-proof-control")

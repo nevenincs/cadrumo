@@ -447,11 +447,12 @@ def native_api_cli_session[Prepared](
                     process_ids = scope.active_process_ids()
                     control_channel = worker._channel
                     operation_channel = worker._operation_channel
-                    assert control_channel is not None and operation_channel is not None
+                    read_channel = worker._read_channel
+                    assert control_channel is not None and operation_channel is not None and read_channel is not None
                     peer = control_channel.peer
                     worker_pid = peer.process_id
                     assert worker_pid is not None and peer.os_owner_id == worker.identity.binding.os_owner_id
-                    assert operation_channel.peer == peer
+                    assert operation_channel.peer == read_channel.peer == peer
                     assert worker_pid in process_ids, "the verified control peer must belong to its native scope"
                     guardian_pid = None
                     control_group = None

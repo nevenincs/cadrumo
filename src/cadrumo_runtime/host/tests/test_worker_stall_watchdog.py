@@ -259,7 +259,7 @@ async def test_an_unusable_directory_never_stops_the_worker_from_serving(
 
 
 @pytest.mark.asyncio
-async def test_the_worker_serves_both_channels_inside_the_watchdog(
+async def test_the_worker_serves_every_channel_inside_the_watchdog(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     served: list[bool] = []
@@ -270,6 +270,7 @@ async def test_the_worker_serves_both_channels_inside_the_watchdog(
     monkeypatch.setattr(worker_service, "serve", serve)
     with override_settings(cadrumo_storage_root=tmp_path):
         await serve_watched(
+            cast(WorkerChannel, object()),
             cast(WorkerChannel, object()),
             cast(WorkerChannel, object()),
             cast(WorkerChannel, object()),

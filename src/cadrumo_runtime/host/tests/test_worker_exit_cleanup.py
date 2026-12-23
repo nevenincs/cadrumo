@@ -226,9 +226,10 @@ class _Entry:
     identity: ProfileWorkerIdentity
     control: _Channel
     operation: _Channel
+    read: _Channel
     proof: _Channel
     custody: _Release
-    endpoints: tuple[_Endpoint, _Endpoint, _Endpoint]
+    endpoints: tuple[_Endpoint, _Endpoint, _Endpoint, _Endpoint]
     arguments: list[str]
 
 
@@ -239,9 +240,9 @@ def _entry(
     body_failure: BaseException | None = None,
 ) -> _Entry:
     identity = _identity()
-    control, operation, proof = _Channel(), _Channel(), _Channel()
-    endpoints = _Endpoint(control), _Endpoint(operation), _Endpoint(proof)
-    for channel in (control, operation, proof):
+    control, operation, read, proof = _Channel(), _Channel(), _Channel(), _Channel()
+    endpoints = _Endpoint(control), _Endpoint(operation), _Endpoint(read), _Endpoint(proof)
+    for channel in (control, operation, read, proof):
         channel.queue(
             ServerHello(
                 product_version="test-cohort",
@@ -280,6 +281,7 @@ def _entry(
         identity,
         control,
         operation,
+        read,
         proof,
         custody,
         endpoints,
@@ -319,9 +321,10 @@ def test_run_attempts_all_releases_preserves_primary_and_retains_only_failed_own
         assert caught.value is primary
         cleanup = primary.__dict__.get("async_cleanup_error") or primary.__dict__.get("cleanup_error")
         assert isinstance(cleanup, AsyncResourceCleanupError)
-    assert entry.custody.calls == entry.control.calls == entry.operation.calls == entry.proof.calls == 1
+    assert entry.custody.calls == entry.control.calls == entry.operation.calls == entry.read.calls == 1
+    assert entry.proof.calls == 1
     assert all(endpoint.calls == 1 and endpoint.closed for endpoint in entry.endpoints)
-    assert entry.operation.closed and entry.proof.closed
+    assert entry.operation.closed and entry.read.closed and entry.proof.closed
     if failures == 2:
         with pytest.raises(AsyncResourceCleanupError) as retry:
             asyncio.run(cleanup.retry_cleanup())
@@ -330,7 +333,8 @@ def test_run_attempts_all_releases_preserves_primary_and_retains_only_failed_own
     asyncio.run(cleanup.retry_cleanup())
     assert entry.custody.closed and entry.control.closed
     assert entry.custody.calls == entry.control.calls == failures + 1
-    assert entry.operation.calls == entry.proof.calls == 1 and all(endpoint.calls == 1 for endpoint in entry.endpoints)
+    assert entry.operation.calls == entry.read.calls == entry.proof.calls == 1
+    assert all(endpoint.calls == 1 for endpoint in entry.endpoints)
 
 
 @pytest.mark.parametrize("refused", [False, True])
@@ -340,7 +344,8 @@ def test_run_reports_clean_or_typed_exit_only_after_every_owner_releases(
     primary = RefusalError(RefusalCode.INVALID_FRAME) if refused else None
     entry = _entry(monkeypatch, tmp_path, body_failure=primary)
     assert worker.run(entry.arguments) == (2 if refused else 0)
-    assert entry.custody.calls == entry.control.calls == entry.operation.calls == entry.proof.calls == 1
+    assert entry.custody.calls == entry.control.calls == entry.operation.calls == entry.read.calls == 1
+    assert entry.proof.calls == 1
     assert all(endpoint.calls == 1 for endpoint in entry.endpoints)
 
 
@@ -362,8 +367,10 @@ def test_rejected_handshake_retains_first_failed_close_and_does_not_close_channe
     assert caught.value.reason is RefusalCode.VERSION_MISMATCH
     cleanup = caught.value.__dict__.get("async_cleanup_error")
     assert isinstance(cleanup, AsyncResourceCleanupError)
-    assert entry.control.calls == 1 and entry.custody.calls == entry.operation.calls == entry.proof.calls == 0
-    assert entry.endpoints[0].closed and entry.endpoints[1].calls == entry.endpoints[2].calls == 0
+    assert entry.control.calls == 1
+    assert entry.custody.calls == entry.operation.calls == entry.read.calls == entry.proof.calls == 0
+    assert entry.endpoints[0].closed
+    assert entry.endpoints[1].calls == entry.endpoints[2].calls == entry.endpoints[3].calls == 0
     asyncio.run(cleanup.retry_cleanup())
     asyncio.run(cleanup.retry_cleanup())
     assert entry.control.calls == 2 and entry.control.closed
@@ -1039,7 +1046,7 @@ async def test_serve_clean_stop_drains_once_and_keeps_native_and_custody_ownersh
         def seconds_until_expiry(self) -> float | None:
             return None
 
-    control, operation, proof = _Channel(), _Channel(), _Channel()
+    control, operation, read, proof = _Channel(), _Channel(), _Channel(), _Channel()
     control.queue(ProfileWorkerRequest(root=ProfileWorkerControlRequest(action="stop", request_id=uuid4())))
     custody, human, uploads = _ServeCustody(), IdleRelease(), IdleRelease()
     operations = _Operations(0)
@@ -1047,6 +1054,7 @@ async def test_serve_clean_stop_drains_once_and_keeps_native_and_custody_ownersh
     await worker_service.serve(
         cast(WorkerChannel, control),
         cast(WorkerChannel, operation),
+        cast(WorkerChannel, read),
         cast(WorkerChannel, proof),
         cast(ProfileWorkerCustody, custody),
         cast(ProfileWorkerHumanLogin, human),
@@ -1054,7 +1062,7 @@ async def test_serve_clean_stop_drains_once_and_keeps_native_and_custody_ownersh
     )
     assert operations.calls == human.calls == uploads.calls == 1
     assert operations.closed and human.closed and uploads.closed
-    assert custody.calls == control.calls == operation.calls == proof.calls == 0
+    assert custody.calls == control.calls == operation.calls == read.calls == proof.calls == 0
 
 
 @pytest.mark.asyncio
@@ -1063,7 +1071,7 @@ async def test_serve_preserves_control_failure_retires_all_local_owners_and_leav
     monkeypatch: pytest.MonkeyPatch, failures: int
 ) -> None:
     primary = ValueError("synthetic control validation failure")
-    control, operation, proof = _Channel(read_failure=primary), _Channel(), _Channel()
+    control, operation, read, proof = _Channel(read_failure=primary), _Channel(), _Channel(), _Channel()
     custody, human, uploads = _ServeCustody(), _Human(failures), _Release(failures)
     operations = _Operations(failures)
     monkeypatch.setattr(worker_service, "WorkerSubmissionStaging", lambda: uploads)
@@ -1071,6 +1079,7 @@ async def test_serve_preserves_control_failure_retires_all_local_owners_and_leav
         await worker_service.serve(
             cast(WorkerChannel, control),
             cast(WorkerChannel, operation),
+            cast(WorkerChannel, read),
             cast(WorkerChannel, proof),
             cast(ProfileWorkerCustody, custody),
             cast(ProfileWorkerHumanLogin, human),
@@ -1080,7 +1089,7 @@ async def test_serve_preserves_control_failure_retires_all_local_owners_and_leav
     cleanup = primary.__dict__.get("async_cleanup_error")
     assert isinstance(cleanup, AsyncResourceCleanupError)
     assert operations.calls == human.calls == uploads.calls == 1
-    assert custody.calls == control.calls == operation.calls == proof.calls == 0
+    assert custody.calls == control.calls == operation.calls == read.calls == proof.calls == 0
     if failures == 2:
         with pytest.raises(AsyncResourceCleanupError) as retry:
             await cleanup.retry_cleanup()
@@ -1097,7 +1106,7 @@ async def test_serve_repeated_cancellation_waits_for_cleanup_and_preserves_origi
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     primary = asyncio.CancelledError("original control cancellation")
-    control, operation, proof = _Channel(read_failure=primary), _Channel(), _Channel()
+    control, operation, read, proof = _Channel(read_failure=primary), _Channel(), _Channel(), _Channel()
     custody, human, uploads = _ServeCustody(), _Human(1), _Release()
     entered, finish = asyncio.Event(), asyncio.Event()
 
@@ -1114,6 +1123,7 @@ async def test_serve_repeated_cancellation_waits_for_cleanup_and_preserves_origi
         worker_service.serve(
             cast(WorkerChannel, control),
             cast(WorkerChannel, operation),
+            cast(WorkerChannel, read),
             cast(WorkerChannel, proof),
             cast(ProfileWorkerCustody, custody),
             cast(ProfileWorkerHumanLogin, human),

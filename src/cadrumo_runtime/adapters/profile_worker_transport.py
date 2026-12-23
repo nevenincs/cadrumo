@@ -55,10 +55,11 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSettlementRequest,
     ProfileWorkerStatus,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import takes_read_channel
 
 from .linux_worker_process import LinuxProcessScope
 from .macos_worker_process import MacosProcessScope
-from .profile_worker_lifetime import ProfileWorkerNativeLifetime
+from .profile_worker_lifetime import WORKER_CHANNEL_ROLES, ProfileWorkerNativeLifetime, WorkerChannelRole
 from .worker_admission_budget import WORKER_ADMISSION_PREPARE_TIMEOUT_SECONDS
 from .worker_lease_transfer import write_worker_lease
 from .worker_resource_cleanup import WorkerResourceCleanup, release_worker_resources
@@ -105,8 +106,15 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         deadline: float | None = None,
         received: bytearray | None = None,
     ) -> Result:
-        """Exchange one request; ``received`` takes the one-shot secret reply a projection may carry."""
-        lock = self._operation_lock if operation else self._lock
+        """Exchange one request; ``received`` takes the one-shot secret reply a projection may carry.
+
+        An ``operation`` request that only reads is served on the read channel
+        under its own lock, so it never waits behind another session's act.
+        """
+        role: WorkerChannelRole = (
+            ("read" if takes_read_channel(request.root) else "operation") if operation else "control"
+        )
+        lock = self._role_lock(role)
         attempt = ExchangeAttempt()
         started = time.monotonic()
         default_seconds = _OPERATION_EXCHANGE_SECONDS if operation else CONTROL_EXCHANGE_SECONDS
@@ -115,7 +123,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
             _acquire_exchange_lock(lock, wire_deadline, request, operation=operation)
             try:
                 return self._exchange_under_lock(
-                    request, response, secret, operation, wire_deadline, started, attempt, received
+                    request, response, secret, role, wire_deadline, started, attempt, received
                 )
             finally:
                 lock.release()
@@ -144,18 +152,18 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         request: ProfileWorkerRequest,
         response: type[Result],
         secret: bytearray | None,
-        operation: bool,
+        role: WorkerChannelRole,
         wire_deadline: float,
         started: float,
         attempt: ExchangeAttempt,
         received: bytearray | None = None,
     ) -> Result:
         """Transfer under the already-held lock and fence any dispatched stream failure."""
-        channel = self._exchange_channel(operation)
+        channel = self._exchange_channel(role)
         attempt.queue_seconds = time.monotonic() - started
         attempt.dispatched = True
         try:
-            if not operation and not self._settle_unanswered_probe(channel, wire_deadline):
+            if role == "control" and not self._settle_unanswered_probe(channel, wire_deadline):
                 # Nothing of this request was sent; the worker has not answered an earlier probe yet.
                 attempt.dispatched = False
                 raise RefusalError(RefusalCode.TIMEOUT)
@@ -257,7 +265,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
             return None
         queue_seconds = time.monotonic() - started
         try:
-            channel = self._exchange_channel(False)
+            channel = self._exchange_channel("control")
             try:
                 if not self._settle_unanswered_probe(channel, deadline):
                     return None
@@ -330,7 +338,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         undispatched = False
         _acquire_exchange_lock(self._lock, deadline, ProfileWorkerRequest(request), operation=False)
         try:
-            channel = self._exchange_channel(False)
+            channel = self._exchange_channel("control")
             if not self._settle_unanswered_probe(channel, deadline):
                 undispatched = True
                 raise RefusalError(RefusalCode.TIMEOUT)
@@ -351,9 +359,9 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         finally:
             self._lock.release()
 
-    def _exchange_channel(self, operation: bool) -> WorkerChannel:
+    def _exchange_channel(self, role: WorkerChannelRole) -> WorkerChannel:
         """Require a retained channel and current native containment while its transport lock is held."""
-        channel = self._operation_channel if operation else self._channel
+        channel = self._role_channel(role)
         if channel is None or self._stopping.is_set():
             raise RefusalError(RefusalCode.CONNECTION_CLOSED)
         if isinstance(self._scope, LinuxProcessScope | MacosProcessScope):
@@ -474,10 +482,9 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         if isinstance(released, TransportCleanup) and released.released:
             # Framing has already released this exact native channel.
             # Physical worker containment must not close it a second time.
-            if released.resource is self._channel:
-                self._channel = None
-            if released.resource is self._operation_channel:
-                self._operation_channel = None
+            for role in WORKER_CHANNEL_ROLES:
+                if released.resource is self._role_channel(role):
+                    self._forget_channel(role)
         release_worker_resources(
             WorkerResourceCleanup(lambda: self.close(deadline=deadline), retry_release=self.close), primary_error=error
         )

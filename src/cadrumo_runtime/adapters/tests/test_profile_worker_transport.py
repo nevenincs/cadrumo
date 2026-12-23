@@ -98,6 +98,7 @@ def _worker(latency: float) -> _Worker:
     worker.identity = _IDENTITY
     worker._lock = RLock()
     worker._operation_lock = RLock()
+    worker._read_lock = RLock()
     worker._native_guard = RLock()
     worker._native_activity_lock = RLock()
     worker._native_activity = None
@@ -106,6 +107,7 @@ def _worker(latency: float) -> _Worker:
     worker._scope = WindowsProcessScope.__new__(WindowsProcessScope)
     worker._channel = _SlowWorkerChannel(latency)
     worker._operation_channel = _SlowWorkerChannel(latency)
+    worker._read_channel = _SlowWorkerChannel(latency)
     worker.contained = False
     return worker
 

@@ -61,6 +61,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSubmissionAbortRequest,
     ProfileWorkerUploadAccepted,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import takes_read_channel
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorizationRequest
 
 from .. import worker_operation_requests
@@ -151,8 +152,8 @@ class _FreeTextHost(ProfileWorkerOperationHost):
 
 
 @contextmanager
-def _pair(tmp_path: Path) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
-    root = tmp_path / "cadrumo-storage"
+def _pair(tmp_path: Path, role: str) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
+    root = tmp_path / role / "cadrumo-storage"
     root.mkdir(parents=True)
     endpoint = WindowsEndpoint(storage_root=root)
     endpoint.listen()
@@ -201,38 +202,47 @@ def test_unencodable_free_text_is_refused_by_code_and_the_worker_keeps_serving(
     def reply(runtime: WindowsChannel) -> object:
         return read_document(runtime, ProfileWorkerReply, deadline=time.monotonic() + 10).root
 
-    async def exchange(runtime: WindowsChannel, request: object) -> object:
+    async def exchange(runtimes: tuple[WindowsChannel, WindowsChannel], request: object) -> object:
+        runtime = runtimes[takes_read_channel(request)]
         write_document(runtime, ProfileWorkerRequest.model_validate(request), deadline=time.monotonic() + 5)
         return await asyncio.to_thread(reply, runtime)
 
-    async def scenario(worker: WindowsChannel, runtime: WindowsChannel) -> None:
+    async def scenario(
+        worker: WindowsChannel, runtime: WindowsChannel, read_worker: WindowsChannel, read_runtime: WindowsChannel
+    ) -> None:
         failed, changed = asyncio.Event(), asyncio.Event()
         uploads = WorkerSubmissionStaging()
+        runtimes = (runtime, read_runtime)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="profile-worker-input") as input_executor:
             serving = asyncio.create_task(
-                worker_operation_requests.operate(worker, host, failed, uploads, changed, input_executor)
+                worker_operation_requests.operate(worker, host, failed, uploads, changed, input_executor, reads=False)
+            )
+            reading = asyncio.create_task(
+                worker_operation_requests.operate(
+                    read_worker, host, failed, uploads, changed, input_executor, reads=True
+                )
             )
             try:
                 unencodable_read = _review()
-                refused_read = await exchange(runtime, unencodable_read)
+                refused_read = await exchange(runtimes, unencodable_read)
                 assert isinstance(refused_read, ProfileWorkerRefusal)
                 assert refused_read.request_id == unencodable_read.request_id
                 assert refused_read.reason is AccessDenialCode.OPERATION_UNAVAILABLE
                 assert refused_read.request_faults == ()
-                assert not failed.is_set() and not serving.done()
+                assert not failed.is_set() and not serving.done() and not reading.done()
 
                 faulted_read = _review()
-                refused_fault = await exchange(runtime, faulted_read)
+                refused_fault = await exchange(runtimes, faulted_read)
                 assert isinstance(refused_fault, ProfileWorkerRefusal)
                 assert refused_fault.request_id == faulted_read.request_id
                 assert refused_fault.reason is AutomationCustodyCode.INVALID
                 assert refused_fault.request_faults == (
                     RequestFault(location=(), type=printed.code, message=printed.message),
                 )
-                assert not failed.is_set() and not serving.done()
+                assert not failed.is_set() and not serving.done() and not reading.done()
 
                 encodable_read = _review()
-                projected = await exchange(runtime, encodable_read)
+                projected = await exchange(runtimes, encodable_read)
                 assert isinstance(projected, ProfileWorkerProjection)
                 assert projected.request_id == encodable_read.request_id
                 assert projected.document == {"note": "synthetic-text"}
@@ -240,16 +250,21 @@ def test_unencodable_free_text_is_refused_by_code_and_the_worker_keeps_serving(
                 other = ProfileWorkerSubmissionAbortRequest(
                     request_id=uuid4(), upload_id=uuid4(), connection_id=uuid4(), session_id=uuid4()
                 )
-                accepted = await exchange(runtime, other)
+                accepted = await exchange(runtimes, other)
                 assert isinstance(accepted, ProfileWorkerUploadAccepted)
                 assert accepted.request_id == other.request_id
-                assert not failed.is_set() and not serving.done()
+                assert not failed.is_set() and not serving.done() and not reading.done()
             finally:
                 serving.cancel()
-                await asyncio.gather(serving, return_exceptions=True)
+                reading.cancel()
+                await asyncio.gather(serving, reading, return_exceptions=True)
                 uploads.close()
 
-    with caplog.at_level(logging.WARNING), _pair(tmp_path) as (worker, runtime):
-        asyncio.run(scenario(worker, runtime))
+    with (
+        caplog.at_level(logging.WARNING),
+        _pair(tmp_path, "operation") as (worker, runtime),
+        _pair(tmp_path, "read") as (read_worker, read_runtime),
+    ):
+        asyncio.run(scenario(worker, runtime, read_worker, read_runtime))
     events = [record.getMessage() for record in delivered_records(caplog, worker_operation_requests.__name__)]
     assert "profile_worker_read_reply_unencodable" in events

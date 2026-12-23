@@ -56,11 +56,12 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSubmissionAbortRequest,
     ProfileWorkerSubmissionBeginRequest,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import is_read, takes_read_channel
 
 from ...adapters.worker_transport import WorkerChannel
 from .. import worker_operation_requests
 from ..operation_host import ProfileWorkerOperationHost
-from ..worker_operation_requests import is_read, read_refusal
+from ..worker_operation_requests import read_refusal
 from ..worker_submission_staging import WorkerSubmissionStaging
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -145,6 +146,7 @@ async def test_read_dispatch_does_not_schedule_custody_expiry_but_upload_changes
             uploads,
             changed,
             input_executor,
+            reads=takes_read_channel(request),
         )
     assert dispatched and not failed.is_set()
     assert changed.is_set() is (staged or action == "abort")

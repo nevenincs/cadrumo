@@ -88,6 +88,7 @@ from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.startup import LaunchDoor
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_runtime.adapters.profile_worker_human_admission import ProfileWorkerHumanAdmission
+from cadrumo_runtime.adapters.profile_worker_lifetime import WorkerChannelRole
 from cadrumo_runtime.adapters.tests.profile_worker_support import NativeRuntimeFixtureOwner
 from cadrumo_runtime.adapters.tests.retained_server import RetainedRuntimeTransportServer
 from cadrumo_runtime.adapters.worker_authorization_client import WorkerAuthorizationClient
@@ -386,18 +387,20 @@ class _Worker(ProfileWorkerHumanAdmission):
         if oracle is None:
             raise AssertionError("portable runtime requires its owned encrypted test oracle")
         self.identity = identity
-        self._lock, self._operation_lock, self._human_lock = RLock(), RLock(), RLock()
+        self._lock, self._operation_lock, self._read_lock, self._human_lock = RLock(), RLock(), RLock(), RLock()
         self._stopping = NativeWake()
         self._human_candidate = None
         self._human_deadline = None
         self._human_transaction_deadline = None
         control_client, control = _channels(identity.binding.os_owner_id)
         operation_client, operations = _channels(identity.binding.os_owner_id)
+        read_client, reads = _channels(identity.binding.os_owner_id)
         proof_client, proof = _channels(identity.binding.os_owner_id)
         # WorkerChannel names the production native union. These explicit test
         # transport ports satisfy its ByteChannel framing contract.
         self._channel = cast(WorkerChannel, control_client)
         self._operation_channel = cast(WorkerChannel, operation_client)
+        self._read_channel = cast(WorkerChannel, read_client)
         self._proof_channel = cast(WorkerChannel, proof_client)
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="portable-profile-worker")
         self.custody = _LoanCustody(identity, storage_root=storage_root, oracle=oracle)
@@ -419,6 +422,7 @@ class _Worker(ProfileWorkerHumanAdmission):
                         worker_service.serve(
                             cast(WorkerChannel, control),
                             cast(WorkerChannel, operations),
+                            cast(WorkerChannel, reads),
                             cast(WorkerChannel, proof),
                             self.custody,
                             human,
@@ -441,7 +445,7 @@ class _Worker(ProfileWorkerHumanAdmission):
                 finally:
                     self.custody.close()
                     # A worker that ends is a closed pipe to its parent.
-                    for served in (control, operations, proof):
+                    for served in (control, operations, reads, proof):
                         served.close()
 
         context = copy_context()
@@ -457,9 +461,9 @@ class _Worker(ProfileWorkerHumanAdmission):
             raise
 
     @override
-    def _exchange_channel(self, operation: bool):
+    def _exchange_channel(self, role: WorkerChannelRole):
         self.require_alive()
-        return self._operation_channel if operation else self._channel
+        return self._role_channel(role)
 
     @override
     def require_alive(self) -> None:
@@ -476,6 +480,8 @@ class _Worker(ProfileWorkerHumanAdmission):
             self._channel.close()
         if self._operation_channel is not None:
             self._operation_channel.close()
+        if self._read_channel is not None:
+            self._read_channel.close()
         failures: list[BaseException] = []
         self._close_proof_channel(failures)
         if failures:

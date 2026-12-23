@@ -103,8 +103,8 @@ class _StaleHost(ProfileWorkerOperationHost):
 
 
 @contextmanager
-def _pair(tmp_path: Path) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
-    root = tmp_path / "cadrumo-storage"
+def _pair(tmp_path: Path, role: str) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
+    root = tmp_path / role / "cadrumo-storage"
     root.mkdir(parents=True)
     endpoint = WindowsEndpoint(storage_root=root)
     endpoint.listen()
@@ -128,19 +128,27 @@ def test_a_stale_contract_is_refused_as_unavailable_and_the_worker_keeps_serving
     def reply(runtime: WindowsChannel) -> object:
         return read_document(runtime, ProfileWorkerReply, deadline=time.monotonic() + 10).root
 
-    async def scenario(worker: WindowsChannel, runtime: WindowsChannel) -> None:
+    async def scenario(
+        worker: WindowsChannel, runtime: WindowsChannel, read_worker: WindowsChannel, read_runtime: WindowsChannel
+    ) -> None:
         failed, changed = asyncio.Event(), asyncio.Event()
         uploads = WorkerSubmissionStaging()
+        host = _StaleHost()
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="profile-worker-input") as input_executor:
             serving = asyncio.create_task(
-                worker_operation_requests.operate(worker, _StaleHost(), failed, uploads, changed, input_executor)
+                worker_operation_requests.operate(worker, host, failed, uploads, changed, input_executor, reads=False)
+            )
+            reading = asyncio.create_task(
+                worker_operation_requests.operate(
+                    read_worker, host, failed, uploads, changed, input_executor, reads=True
+                )
             )
             try:
                 described = ProfileWorkerContractRequest(
                     request_id=uuid4(), session_id=uuid4(), definition_id=definition_id
                 )
-                write_document(runtime, ProfileWorkerRequest(described), deadline=time.monotonic() + 5)
-                contract = await asyncio.to_thread(reply, runtime)
+                write_document(read_runtime, ProfileWorkerRequest(described), deadline=time.monotonic() + 5)
+                contract = await asyncio.to_thread(reply, read_runtime)
                 assert isinstance(contract, ProfileWorkerOperationContract)
                 assert contract.request_id == described.request_id
                 assert contract.contract.definition_id == definition_id
@@ -166,11 +174,12 @@ def test_a_stale_contract_is_refused_as_unavailable_and_the_worker_keeps_serving
                 accepted = await asyncio.to_thread(reply, runtime)
                 assert isinstance(accepted, ProfileWorkerUploadAccepted)
                 assert accepted.request_id == other.request_id
-                assert not failed.is_set() and not serving.done()
+                assert not failed.is_set() and not serving.done() and not reading.done()
             finally:
                 serving.cancel()
-                await asyncio.gather(serving, return_exceptions=True)
+                reading.cancel()
+                await asyncio.gather(serving, reading, return_exceptions=True)
                 uploads.close()
 
-    with _pair(tmp_path) as (worker, runtime):
-        asyncio.run(scenario(worker, runtime))
+    with _pair(tmp_path, "operation") as (worker, runtime), _pair(tmp_path, "read") as (read_worker, read_runtime):
+        asyncio.run(scenario(worker, runtime, read_worker, read_runtime))

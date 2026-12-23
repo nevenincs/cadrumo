@@ -26,6 +26,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerRequest,
     ProfileWorkerSubmitRequest,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import takes_read_channel
 
 from ...adapters.worker_transport import WorkerChannel
 from .. import worker_operation_requests
@@ -96,6 +97,7 @@ async def _serve(
                 uploads,
                 asyncio.Event(),
                 input_executor,
+                reads=takes_read_channel(request),
             )
     finally:
         uploads.close()

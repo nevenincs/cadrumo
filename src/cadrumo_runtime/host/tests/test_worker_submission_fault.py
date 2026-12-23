@@ -46,6 +46,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSubmitRequest,
     ProfileWorkerUploadAccepted,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import takes_read_channel
 
 from .. import operation_input_admission, worker_operation_requests
 from ..operation_host import ProfileWorkerOperationHost
@@ -94,8 +95,8 @@ class _FaultingHost(ProfileWorkerOperationHost):
 
 
 @contextmanager
-def _pair(tmp_path: Path) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
-    root = tmp_path / "cadrumo-storage"
+def _pair(tmp_path: Path, role: str) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
+    root = tmp_path / role / "cadrumo-storage"
     root.mkdir(parents=True)
     endpoint = WindowsEndpoint(storage_root=root)
     endpoint.listen()
@@ -119,20 +120,29 @@ def _pair(tmp_path: Path) -> Generator[tuple[WindowsChannel, WindowsChannel]]:
 def test_an_untyped_fault_before_admission_is_refused_and_the_worker_keeps_serving(
     tmp_path: Path, stage: _Stage, caplog: pytest.LogCaptureFixture
 ) -> None:
+    host = _FaultingHost(stage)
+
     def exchange(
-        runtime: WindowsChannel,
+        runtimes: tuple[WindowsChannel, WindowsChannel],
         request: ProfileWorkerSubmitRequest | ProfileWorkerContractRequest | ProfileWorkerSubmissionAbortRequest,
     ) -> object:
+        runtime = runtimes[takes_read_channel(request)]
         write_document(runtime, ProfileWorkerRequest(request), deadline=time.monotonic() + 5)
         return read_document(runtime, ProfileWorkerReply, deadline=time.monotonic() + 10).root
 
-    async def scenario(worker: WindowsChannel, runtime: WindowsChannel) -> None:
+    async def scenario(
+        worker: WindowsChannel, runtime: WindowsChannel, read_worker: WindowsChannel, read_runtime: WindowsChannel
+    ) -> None:
         failed, changed = asyncio.Event(), asyncio.Event()
         uploads = WorkerSubmissionStaging()
+        runtimes = (runtime, read_runtime)
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="profile-worker-input") as input_executor:
             serving = asyncio.create_task(
+                worker_operation_requests.operate(worker, host, failed, uploads, changed, input_executor, reads=False)
+            )
+            reading = asyncio.create_task(
                 worker_operation_requests.operate(
-                    worker, _FaultingHost(stage), failed, uploads, changed, input_executor
+                    read_worker, host, failed, uploads, changed, input_executor, reads=True
                 )
             )
             try:
@@ -148,24 +158,29 @@ def test_an_untyped_fault_before_admission_is_refused_and_the_worker_keeps_servi
                     ProfileWorkerContractRequest(request_id=uuid4(), session_id=uuid4(), definition_id=_DEFINITION_ID),
                 )
                 for request in faulting:
-                    refusal = await asyncio.to_thread(exchange, runtime, request)
+                    refusal = await asyncio.to_thread(exchange, runtimes, request)
                     assert isinstance(refusal, ProfileWorkerRefusal)
                     assert refusal.request_id == request.request_id
                     assert refusal.reason is AccessDenialCode.OPERATION_UNAVAILABLE
-                    assert not failed.is_set() and not serving.done()
+                    assert not failed.is_set() and not serving.done() and not reading.done()
                 other = ProfileWorkerSubmissionAbortRequest(
                     request_id=uuid4(), upload_id=uuid4(), connection_id=uuid4(), session_id=uuid4()
                 )
-                accepted = await asyncio.to_thread(exchange, runtime, other)
+                accepted = await asyncio.to_thread(exchange, runtimes, other)
                 assert isinstance(accepted, ProfileWorkerUploadAccepted)
                 assert accepted.request_id == other.request_id
             finally:
                 serving.cancel()
-                await asyncio.gather(serving, return_exceptions=True)
+                reading.cancel()
+                await asyncio.gather(serving, reading, return_exceptions=True)
                 uploads.close()
 
-    with caplog.at_level(logging.ERROR), _pair(tmp_path) as (worker, runtime):
-        asyncio.run(scenario(worker, runtime))
+    with (
+        caplog.at_level(logging.ERROR),
+        _pair(tmp_path, "operation") as (worker, runtime),
+        _pair(tmp_path, "read") as (read_worker, read_runtime),
+    ):
+        asyncio.run(scenario(worker, runtime, read_worker, read_runtime))
 
     logged = delivered_records(caplog, operation_input_admission.__name__)
     assert [record.getMessage() for record in logged] == ["profile_worker_submission_fault_refused"] * 2

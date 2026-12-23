@@ -9,16 +9,13 @@ import time
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, asynccontextmanager
-from typing import Final, TypeGuard
+from typing import Final
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 
 from cadrumo.application.operations.errors import OperationContractStaleError
-from cadrumo.application.operations.frontend_requests import (
-    OperationResponseControlRequestV1,
-    OperationResultProjectionRequestV1,
-)
+from cadrumo.application.operations.frontend_requests import OperationResultProjectionRequestV1
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.async_cleanup import await_cancellation_complete
@@ -66,6 +63,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSubmitRequest,
     ProfileWorkerUploadAccepted,
 )
+from cadrumo_runtime.contracts.profile_worker_channels import ProfileWorkerReadRequest, is_read, takes_read_channel
 
 from ..adapters.worker_lease_transfer import read_worker_lease
 from ..adapters.worker_transport import WorkerChannel
@@ -217,16 +215,23 @@ async def operate(
     changed: asyncio.Event,
     input_executor: ThreadPoolExecutor,
     ready: asyncio.Event | None = None,
+    *,
+    reads: bool,
 ) -> None:
-    """Dispatch operation-channel requests and serialize refusals on that channel.
+    """Dispatch one execution channel's requests, one at a time, and serialize refusals on that channel.
 
-    ``changed`` wakes custody expiry after acts that may change staged uploads.
+    ``reads`` names the read channel, which serves only the requests that
+    :func:`takes_read_channel` assigns it; the operation channel serves every
+    other one. A request on the other channel is a framing fault. ``changed``
+    wakes custody expiry after acts that may change staged uploads.
     """
     if ready is not None:
         ready.set()
     try:
         while True:
             request = (await receive(channel, failed, input_executor)).root
+            if takes_read_channel(request) is not reads:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
             expiry_needed = True
             fields = _operation_request_fields(request)
             _record_operation_started(fields)
@@ -272,10 +277,7 @@ def _needs_upload_expiry(request: object, uploads: WorkerSubmissionStaging) -> b
     A staged upload still needs the pass if that validation retired any of
     its sessions. Other requests always wake the expiry owner.
     """
-    return not (
-        (is_read(request) or isinstance(request, ProfileWorkerContractRequest))
-        and uploads.seconds_until_expiry() is None
-    )
+    return not (takes_read_channel(request) and uploads.seconds_until_expiry() is None)
 
 
 async def dispatch_request(
@@ -523,29 +525,6 @@ async def _handle_operation(
         )
 
 
-type _ReadRequest = (
-    ProfileWorkerObserveRequest
-    | ProfileWorkerProjectRequest
-    | ProfileWorkerProjectPageRequest
-    | ProfileWorkerProjectDocumentRequest
-    | ProfileWorkerManageRequest
-)
-
-
-def is_read(request: object) -> TypeGuard[_ReadRequest]:
-    """Tell whether a request only reads: an observation, a projection, a result page or document, or a review."""
-    if isinstance(request, ProfileWorkerManageRequest):
-        # Applying and rejecting a review extend this request type; only the type itself inspects.
-        return type(request.management) is OperationResponseControlRequestV1
-    return isinstance(
-        request,
-        ProfileWorkerObserveRequest
-        | ProfileWorkerProjectRequest
-        | ProfileWorkerProjectPageRequest
-        | ProfileWorkerProjectDocumentRequest,
-    )
-
-
 def read_refusal(fault: Exception) -> AutomationCustodyError | ProfileAccessRefusedError | None:
     """Return the refusal that answers what stopped a read, or ``None`` for what must still end the channel.
 
@@ -567,7 +546,9 @@ def read_refusal(fault: Exception) -> AutomationCustodyError | ProfileAccessRefu
     return None
 
 
-async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperationHost, request: _ReadRequest) -> None:
+async def _serve_read(
+    channel: WorkerChannel, operations: ProfileWorkerOperationHost, request: ProfileWorkerReadRequest
+) -> None:
     """Answer one read, turning whatever stops it before its reply into a refusal.
 
     A read changes nothing, so whatever stops it leaves no outcome to
@@ -612,7 +593,7 @@ async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperation
         operations.release_delivered_result(delivered)
 
 
-def _delivered_result(request: _ReadRequest, reply: BaseModel) -> OperationId | None:
+def _delivered_result(request: ProfileWorkerReadRequest, reply: BaseModel) -> OperationId | None:
     """Name the operation whose whole settled result this written reply completed, if any."""
     if not isinstance(
         request, ProfileWorkerProjectRequest | ProfileWorkerProjectPageRequest | ProfileWorkerProjectDocumentRequest
@@ -629,7 +610,7 @@ def _delivered_result(request: _ReadRequest, reply: BaseModel) -> OperationId | 
 
 @asynccontextmanager
 async def _read_reply(
-    operations: ProfileWorkerOperationHost, request: _ReadRequest
+    operations: ProfileWorkerOperationHost, request: ProfileWorkerReadRequest
 ) -> AsyncGenerator[tuple[BaseModel, bytearray | None, bytes | None]]:
     """Lend one read's reply while its disclosure guard is held, with what follows it on the channel.
 
