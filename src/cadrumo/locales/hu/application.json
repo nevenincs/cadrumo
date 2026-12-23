@@ -1257,7 +1257,7 @@
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rate_unrecognised": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz, amely egyetlen tevékenységi levonási kulcsnak sem felel meg. Ellenőrizd a számla alapját és levonását.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_recipient_unknown": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz, de az adószámából (NIF) nem derül ki, hogy a kiállító IRPF vagy társasági adó (Impuesto sobre Sociedades) alá tartozik. Ellenőrizd a számla adószámát.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rent_rate_unrecognised": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz egy bérleti díjra, amely sem az általános bérleti levonási kulcsnak, sem a Ceuta és Melilla területére vonatkozó kulcsnak nem felel meg a számla napján. Ellenőrizd a számla alapját és levonását.",
-"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz olyan kulccsal, amely a Modelo 190 több alkódjához (subclave) is tartozik. Rögzítsd ezt a levonást a megfelelő alkóddal.",
+"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "A(z) {counterparty} által kiállított {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz olyan kulccsal, amely a Modelo 190 több alkulcsához is tartozik. Rögzítsd ezt a levonást a hozzá tartozó alkulcs megadásával.",
 "application.modelo.calc_diagnostic_fact.withholding_period_attested_empty": "Modelo {modelo}, {start} és {end} között: a profilod szerint nem volt levonásköteles kifizetés.",
 "application.modelo.calc_diagnostic_fact.withholding_period_unstated_empty": "Modelo {modelo}, {start} és {end} között: nincs rögzítve forrásadó-levonás, és a profilod „{field}” mezője nem tartalmazza ezt az időszakot.",
 "application.modelo.calc_diagnostic_words.household_leaf.apellidos_nombre": "vezetéknév és keresztnév",
@@ -2896,5 +2896,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "afb675750d99d5ba835c9821934ba97a6e36844cdc717629332cd942b813c034"
+"source_sha256": "03fc3032638e83498f32ea74ec8d46c9a63fbd6b051df8cb24ce37364c235af1"
 }

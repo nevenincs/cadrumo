@@ -2938,8 +2938,8 @@ application:
         Ellenőrizd a számla alapját és levonását.
       withholding_invoice_subclave_unstated: A(z) {counterparty} által kiállított
         {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz
-        olyan kulccsal, amely a Modelo 190 több alkódjához (subclave) is tartozik.
-        Rögzítsd ezt a levonást a megfelelő alkóddal.
+        olyan kulccsal, amely a Modelo 190 több alkulcsához is tartozik. Rögzítsd
+        ezt a levonást a hozzá tartozó alkulcs megadásával.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} és {end} között:
         a profilod szerint nem volt levonásköteles kifizetés.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} és {end} között:

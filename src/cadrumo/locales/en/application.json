@@ -1257,7 +1257,7 @@
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rate_unrecognised": "Received invoice {invoice} from {counterparty} states a withholding of {amount} that matches no activity withholding rate. Check the invoice's base and withholding.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_recipient_unknown": "Received invoice {invoice} from {counterparty} states a withholding of {amount}, but its NIF does not show whether the issuer pays IRPF or Impuesto sobre Sociedades. Check the invoice's NIF.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rent_rate_unrecognised": "Received invoice {invoice} from {counterparty} states a withholding of {amount} on rent that matches neither the general rent withholding rate nor the Ceuta/Melilla rate for its date. Check the invoice's base and withholding.",
-"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "Received invoice {invoice} from {counterparty} bears withholding of {amount} at a rate that several Modelo 190 subclaves share. Record that withholding with the subclave that applies.",
+"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "Received invoice {invoice} from {counterparty} bears withholding of {amount} at a rate shared by more than one Modelo 190 subclave. Record that withholding with the subclave that applies.",
 "application.modelo.calc_diagnostic_fact.withholding_period_attested_empty": "Modelo {modelo}, {start} to {end}: your profile says no payment was subject to withholding.",
 "application.modelo.calc_diagnostic_fact.withholding_period_unstated_empty": "Modelo {modelo}, {start} to {end}: no withholding is recorded, and “{field}” in your profile does not list this period.",
 "application.modelo.calc_diagnostic_words.household_leaf.apellidos_nombre": "surnames and name",
@@ -1310,7 +1310,7 @@
 "application.modelo.calc_diagnostic_words.movement_gap.missing_ownership_share": "your ownership share is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_taxable_base": "its taxable base is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_usage_ratio": "the share of this expense that belongs to the activity is missing",
-"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "it matches an unlinked invoice that already declares the operation; link the two or dismiss the pair",
+"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "it matches an invoice not yet linked that already declares the operation; link the two or dismiss the pair",
 "application.modelo.calc_diagnostic_words.movement_gap.non_arising_category_for_invoice_side": "its IVA category does not fit a receipt or a payment like this one",
 "application.modelo.calc_diagnostic_words.movement_gap.non_zero_rate_on_zero_cuota_category": "it states an IVA rate and its category carries no IVA amount",
 "application.modelo.calc_diagnostic_words.movement_gap.partial_or_multi_transaction_purchase_invoice_evidence": "the invoice it pays has more than one payment",
@@ -2896,5 +2896,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5c3bab861176bf23f740faa6d7468e010a3acf2b30ad5e9c9ec78ee7255c0953"
+"source_sha256": "9bb713928e70581d4b3ee33d93bc77893c1891393d828c8f0e6086dae8ec41d1"
 }

@@ -2973,8 +2973,8 @@ application:
         el tipus general de retenció sobre lloguers ni amb el de Ceuta i Melilla per
         a la seva data. Comprova la base i la retenció de la factura.
       withholding_invoice_subclave_unstated: La factura rebuda {invoice} de {counterparty}
-        porta una retenció de {amount} a un tipus que comparteixen diverses subclaus
-        del model 190. Registra aquesta retenció amb la subclau que correspongui.
+        porta una retenció de {amount} a un tipus comú a més d'una subclau del model
+        190. Registra aquesta retenció amb la subclau que correspongui.
       withholding_period_attested_empty: 'Model {modelo}, del {start} al {end}: el
         teu perfil indica que no hi va haver pagaments subjectes a retenció.'
       withholding_period_unstated_empty: 'Model {modelo}, del {start} al {end}: no

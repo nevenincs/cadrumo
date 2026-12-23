@@ -1257,7 +1257,7 @@
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rate_unrecognised": "La factura rebuda {invoice} de {counterparty} declara una retenció de {amount} que no correspon a cap tipus de retenció d'activitats. Comprova la base i la retenció de la factura.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_recipient_unknown": "La factura rebuda {invoice} de {counterparty} declara una retenció de {amount}, però el seu NIF no indica si qui l'emet tributa per l'IRPF o per l'Impost sobre Societats. Comprova el NIF de la factura.",
 "application.modelo.calc_diagnostic_fact.withholding_invoice_rent_rate_unrecognised": "La factura rebuda {invoice} de {counterparty} declara una retenció de {amount} sobre un lloguer que no coincideix ni amb el tipus general de retenció sobre lloguers ni amb el de Ceuta i Melilla per a la seva data. Comprova la base i la retenció de la factura.",
-"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "La factura rebuda {invoice} de {counterparty} porta una retenció de {amount} a un tipus que comparteixen diverses subclaus del model 190. Registra aquesta retenció amb la subclau que correspongui.",
+"application.modelo.calc_diagnostic_fact.withholding_invoice_subclave_unstated": "La factura rebuda {invoice} de {counterparty} porta una retenció de {amount} a un tipus comú a més d'una subclau del model 190. Registra aquesta retenció amb la subclau que correspongui.",
 "application.modelo.calc_diagnostic_fact.withholding_period_attested_empty": "Model {modelo}, del {start} al {end}: el teu perfil indica que no hi va haver pagaments subjectes a retenció.",
 "application.modelo.calc_diagnostic_fact.withholding_period_unstated_empty": "Model {modelo}, del {start} al {end}: no consta cap retenció i «{field}» del teu perfil no inclou aquest període.",
 "application.modelo.calc_diagnostic_words.household_leaf.apellidos_nombre": "cognoms i nom",
@@ -2896,5 +2896,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5036980d8ef0c1207b07a94c4b7b944043f9763ea497433ea59c1f4330007a58"
+"source_sha256": "43cbb07a086e85e29f76e1771d7b2c463313e1eb6f63fa33c3b7d55dc6a80c51"
 }

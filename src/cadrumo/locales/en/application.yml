@@ -2839,8 +2839,8 @@ application:
         the general rent withholding rate nor the Ceuta/Melilla rate for its date.
         Check the invoice's base and withholding.
       withholding_invoice_subclave_unstated: Received invoice {invoice} from {counterparty}
-        bears withholding of {amount} at a rate that several Modelo 190 subclaves
-        share. Record that withholding with the subclave that applies.
+        bears withholding of {amount} at a rate shared by more than one Modelo 190
+        subclave. Record that withholding with the subclave that applies.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} to {end}: your
         profile says no payment was subject to withholding.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} to {end}: no withholding
@@ -2916,7 +2916,7 @@ application:
         missing_taxable_base: its taxable base is missing
         missing_usage_ratio: the share of this expense that belongs to the activity
           is missing
-        movement_invoice_double_count: it matches an unlinked invoice that already
+        movement_invoice_double_count: it matches an invoice not yet linked that already
           declares the operation; link the two or dismiss the pair
         non_arising_category_for_invoice_side: its IVA category does not fit a receipt
           or a payment like this one
