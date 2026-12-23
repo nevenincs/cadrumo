@@ -45,10 +45,15 @@ from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
-from ...domain.renta.ledger_expenses import RentaDeductibleExpenseObservation
+from ...domain.renta.first_slice_routing import ExchangeDifferenceSide
+from ...domain.renta.ledger_expenses import (
+    RentaDeductibleExpenseObservation,
+    renta_first_slice_exchange_difference_routing,
+)
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ...domain.transactions.tipo_actividad_partitions import agrarian_instalment_activity_codes
 from ..actividad_asset.history import ActivityAssetHistory
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..invoices.catalogue_reads_ports import (
@@ -84,7 +89,11 @@ from .activity_asset_ledger_reconciliation import (
     possibly_durable_expense_findings,
 )
 from .inventory import InventoryLedgerRepositoryProtocol, revision_carries_inventory_purchases
-from .modelo_bindings import aggregation_period_for_modelo
+from .modelo_bindings import (
+    aggregation_period_for_modelo,
+    modelo_bindings_activity_category_matcher,
+    modelo_bindings_employment_category_matcher,
+)
 from .modelo_bindings_actividad_assets import (
     ActivityAssetExpenseObservation,
     ActivityAssetProjection,
@@ -101,6 +110,12 @@ from .modelo_bindings_support import (
 )
 from .movements_left_out import LEFT_OUT_UNPLACED_CAUSES, issues_not_left_out, left_out_movement_diagnostics
 from .named_movement import NamedMovement
+from .renta_exchange_differences import (
+    ExchangeDifferenceExpenseObservation,
+    exchange_expense_observations,
+    exchange_expense_provenance,
+    read_collection_exchange_differences,
+)
 from .renta_gasto_ledger import (
     RentaGastoLedgerAggregation,
     RentaGastoLedgerAggregationIssue,
@@ -453,9 +468,14 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         asset_projection: ActivityAssetProjection,
     ) -> tuple[CalculationSourceProvenance, ...]:
         return (
-            flatten_source_provenance_for(
-                split.ledger_observations,
-                _renta_observation_provenance,
+            # An invoice paid in parts is the source of each of its payments and is named once.
+            tuple(
+                dict.fromkeys(
+                    flatten_source_provenance_for(
+                        split.ledger_observations,
+                        _renta_observation_provenance,
+                    )
+                )
             )
             + activity_asset_provenance(
                 split.asset_observations,
@@ -467,6 +487,35 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                 resolver_id=self.resolver_id,
                 resolved_binding_source=BindingSourceKind.ACTIVITY_ASSET_DISPOSAL,
             )
+        )
+
+    def _exchange_differences(
+        self, context: CalculationSourceContext, period: Period
+    ) -> tuple[ExchangeDifferenceExpenseObservation, ...]:
+        """Place the year's exchange gains and losses in the boxes the edition routes them to."""
+        with source_context_operation(context) as operation:
+            differences = read_collection_exchange_differences(
+                self._ports.transaction_reader,
+                self._ports.invoice_reader.load(operation=context.operation),
+                bucket_id=context.bucket_id,
+                period=period,
+                criteria=declared_imputation_criteria(
+                    context.profile.record if context.profile is not None else None,
+                    self._imputation_filings(context) if self._imputation_filings is not None else None,
+                ),
+                activity_category_matcher=modelo_bindings_activity_category_matcher(operation),
+                employment_category_matcher=modelo_bindings_employment_category_matcher(operation),
+                operation=operation,
+            )
+            if not differences:
+                return ()
+            routing = renta_first_slice_exchange_difference_routing(effective_date=period.end_date, authority=operation)
+        return exchange_expense_observations(
+            differences,
+            modelo=context.modelo,
+            period=period.registry_token,
+            gain_casilla_id=routing[ExchangeDifferenceSide.GAIN],
+            loss_casilla_id=routing[ExchangeDifferenceSide.LOSS],
         )
 
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
@@ -543,7 +592,8 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
         )
         issues = split.issues
         ledger_observations = split.ledger_observations
-        all_observations = split.all_observations
+        exchange = self._exchange_differences(context, aggregation.period)
+        all_observations = (*split.all_observations, *exchange)
         unrouted = unsupported_ledger_renta_gastos_estimacion_directa_observations(context.revision, all_observations)
         element_types, element_types_inapplicable = resolve_activity_asset_disposal_element_type_values(
             context.revision,
@@ -598,6 +648,11 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
             ),
             provenance=(
                 *self._provenance(split, asset_projection),
+                *exchange_expense_provenance(
+                    exchange,
+                    resolver_id=self.resolver_id,
+                    source=BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION,
+                ),
                 *_expense_accrual_default_provenance(
                     context,
                     split,
@@ -1108,6 +1163,39 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
             )
         )
 
+    def _exchange_losses(
+        self,
+        context: CalculationSourceContext,
+        period: Period,
+        invoices: InvoiceCatalogue,
+        target_casilla_id: CasillaId,
+    ) -> tuple[ExchangeDifferenceExpenseObservation, ...]:
+        """Add the window's exchange losses to its expenses; its gains are income."""
+        with source_context_operation(context) as operation:
+            differences = read_collection_exchange_differences(
+                self._transaction_repository,
+                invoices,
+                bucket_id=context.bucket_id,
+                period=period,
+                criteria=declared_imputation_criteria(
+                    context.profile.record if context.profile is not None else None,
+                    self._imputation_filings(context) if self._imputation_filings is not None else None,
+                ),
+                activity_category_matcher=modelo_bindings_activity_category_matcher(operation),
+                employment_category_matcher=modelo_bindings_employment_category_matcher(operation),
+                excluded_activity_codes=agrarian_instalment_activity_codes(
+                    effective_date=period.end_date, authority=operation
+                ),
+                operation=operation,
+            )
+        return exchange_expense_observations(
+            differences,
+            modelo=context.modelo,
+            period=period.registry_token,
+            gain_casilla_id=None,
+            loss_casilla_id=target_casilla_id,
+        )
+
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
         """Resolve Renta expense observations for one calculation context."""
         if not revision_has_binding_source(context.revision, "ledger_renta_gastos_pago_fraccionado_aggregation"):
@@ -1205,7 +1293,8 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
         )
         issues = split.issues
         ledger_observations = split.ledger_observations
-        all_observations = split.all_observations
+        exchange = self._exchange_losses(context, aggregation_period, invoices, target_casilla_id)
+        all_observations = (*split.all_observations, *exchange)
         unrouted = unsupported_ledger_renta_gastos_pago_fraccionado_observations(context.revision, all_observations)
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
@@ -1240,6 +1329,11 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
             ),
             provenance=(
                 *self._provenance(split, asset_projection),
+                *exchange_expense_provenance(
+                    exchange,
+                    resolver_id=self.resolver_id,
+                    source=BindingSourceKind.LEDGER_RENTA_GASTOS_PAGO_FRACCIONADO_AGGREGATION,
+                ),
                 *_expense_accrual_default_provenance(
                     context,
                     split,

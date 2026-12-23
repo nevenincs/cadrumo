@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from pydantic import BaseModel
 
@@ -13,6 +13,7 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
+from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.models import Transaction
 from ..invoices.source_observations import is_rectificativa
 from .currency_predicates import (
@@ -37,32 +38,75 @@ class _PurchaseInvoiceEvidencePayload(BaseModel):
     recargo_amount: Decimal | None = None
 
 
-class LinkedInvoiceCuotas(NamedTuple):
-    """The IVA and recargo cuotas a received invoice states, in EUR."""
+_OWN_FIGURES_STAND: Final[frozenset[RentaLedgerAggregationIssueReason]] = frozenset(
+    {
+        RentaLedgerAggregationIssueReason.MISSING_PURCHASE_INVOICE_EVIDENCE,
+        RentaLedgerAggregationIssueReason.PARTIAL_OR_MULTI_TRANSACTION_PURCHASE_INVOICE_EVIDENCE,
+        RentaLedgerAggregationIssueReason.AMOUNT_MISMATCH,
+    }
+)
+"""The refusals that say the invoice cannot tell what this row takes of it, not that the link is wrong."""
 
-    iva_amount: Decimal
+
+class PurchaseFigures(NamedTuple):
+    """What one payment puts into the expense, in EUR, before its business share."""
+
+    taxable_base: Decimal | None
+    iva_amount: Decimal | None
     recargo_amount: Decimal | None
+    invoice_issue_date: date | None
 
 
-def linked_invoice_cuotas(transaction: Transaction, invoices: InvoiceCatalogue | None) -> LinkedInvoiceCuotas | None:
-    """Return the cuotas of the one received invoice the row links to, or ``None`` when the row's own stand.
+def purchase_figures(
+    *,
+    invoices: InvoiceCatalogue,
+    bucket_id: str,
+    transaction: Transaction,
+    authority: GovernedFactSource,
+) -> PurchaseFigures | RentaLedgerAggregationIssue:
+    """Read the figures of one expense row, for the annual return and the quarterly payment alike.
 
-    The supplier states the IVA and the recargo de equivalencia on its invoice (RD 1619/2012 art. 6),
-    so the linked invoice is authoritative for the cuotas the buyer bears. An invoice that settles
-    through several rows cannot say which share is this row's, so the row's own amounts stand then.
+    The Modelo 130 computes the payment on the rendimiento neto the annual return determines
+    (RIRPF art. 110.1.a), so both read a row here. The supplier states the base imponible, the
+    IVA and the recargo on its invoice (RD 1619/2012 art. 6), so an invoice this row alone
+    settles is authoritative. When the invoice cannot say what this row takes of it, because
+    several rows pay it or its total is another one, the base the row itself states stands; a
+    row that states none has no figure and the refusal is returned. Records whose figures
+    contradict each other are left out before a row reaches this reading.
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    invoice_id = received_invoice_reference(transaction)
-    invoice = None if invoices is None or invoice_id is None else invoices.get(invoice_id)
-    if (
-        invoice is None
-        or invoice.kind is not InvoiceKind.RECEIVED
-        or tuple(invoice.linked_transaction_ids) != (transaction.transaction_id,)
-        or invoice.iva_total_eur is None
-    ):
-        return None
-    return LinkedInvoiceCuotas(invoice.iva_total_eur, invoice.recargo_amount_eur)
+    payload = purchase_invoice_evidence_payload(
+        invoices=invoices, bucket_id=bucket_id, transaction=transaction, authority=authority
+    )
+    if isinstance(payload, RentaLedgerAggregationIssue):
+        states_own_base = (
+            payload.reason in _OWN_FIGURES_STAND
+            and effective_eur_taxable_base(transaction) is not None
+            and transaction.direction is TransactionDirection.OUTGOING
+        )
+        if not states_own_base:
+            return payload
+        invoice = invoices.get(received_invoice_reference(transaction) or "")
+        return _own_figures(transaction, invoice_issue_date=None if invoice is None else invoice.issued_at)
+    if payload.invoice_issue_date is None:
+        return _own_figures(transaction, invoice_issue_date=None)
+    return PurchaseFigures(
+        taxable_base=payload.taxable_base,
+        iva_amount=payload.iva_amount,
+        recargo_amount=payload.recargo_amount,
+        invoice_issue_date=payload.invoice_issue_date,
+    )
+
+
+def _own_figures(transaction: Transaction, *, invoice_issue_date: date | None) -> PurchaseFigures:
+    """Read the figures the row itself states, through the EUR accessors because they are in its own currency."""
+    return PurchaseFigures(
+        taxable_base=effective_eur_taxable_base(transaction),
+        iva_amount=effective_eur_iva_amount(transaction),
+        recargo_amount=effective_eur_recargo_amount(transaction),
+        invoice_issue_date=invoice_issue_date,
+    )
 
 
 def refund_left_to_correction_netting(
@@ -230,32 +274,3 @@ def _purchase_invoice_payload_for_totals(
         iva_amount=iva_total_eur,
         recargo_amount=invoice.recargo_amount_eur,
     )
-
-
-def taxable_base_for(transaction: Transaction, evidence_payload: _PurchaseInvoiceEvidencePayload) -> Decimal | None:
-    """Return the EUR taxable_base: the linked invoice's (already EUR), else the transaction's own.
-
-    ``transaction.taxable_base`` is native-currency (see
-    ``domain.transactions.tests.test_gross_invariant``), so the fallback goes
-    through the EUR-equivalent accessor rather than the raw field.
-    """
-    if evidence_payload.taxable_base is not None:
-        return evidence_payload.taxable_base
-    return effective_eur_taxable_base(transaction)
-
-
-def recargo_amount_for(transaction: Transaction, evidence_payload: _PurchaseInvoiceEvidencePayload) -> Decimal | None:
-    """Return the EUR recargo: the linked invoice's when one is linked, else the transaction's own."""
-    if evidence_payload.invoice_issue_date is not None:
-        return evidence_payload.recargo_amount
-    return effective_eur_recargo_amount(transaction)
-
-
-def iva_amount_for(transaction: Transaction, evidence_payload: _PurchaseInvoiceEvidencePayload) -> Decimal | None:
-    """Return the EUR iva_amount: the linked invoice's (already EUR), else the transaction's own.
-
-    Via the EUR-equivalent accessor -- see :func:`taxable_base_for`.
-    """
-    if evidence_payload.iva_amount is not None:
-        return evidence_payload.iva_amount
-    return effective_eur_iva_amount(transaction)

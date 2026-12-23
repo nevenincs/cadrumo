@@ -730,7 +730,7 @@ fields = { input_kind = "bound", binding = "renta-inventory-activity-closing-inc
 
 [[revisions."2022".casilla_overrides]]
 selector = { revision = "2021", id = "0178" }
-fields = { continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-2021-dictionary:261 y aeat-dr-100-2022-dictionary:260: E1II8, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1II8, tipo P102; descripcion oficial identica y mismo ambito legal en ambas ediciones.", source_refs = ["aeat-dr-100-2022-dictionary", "aeat-dr-100-2022-input-dictionary", "aeat-dr-100-2022-xsd"] }
+fields = { input_kind = "bound", binding = "renta-ledger-otros-ingresos-0178", continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-2021-dictionary:261 y aeat-dr-100-2022-dictionary:260: E1II8, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1II8, tipo P102; descripcion oficial identica y mismo ambito legal en ambas ediciones.", source_refs = ["aeat-dr-100-2022-dictionary", "aeat-dr-100-2022-input-dictionary", "aeat-dr-100-2022-xsd"] }
 
 [[revisions."2022".casilla_overrides]]
 selector = { revision = "2021", id = "0179" }

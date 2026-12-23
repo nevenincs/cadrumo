@@ -176,7 +176,10 @@ def test_an_ordinary_purchase_paid_short_of_base_plus_iva_is_still_refused(
     operation: PinnedAuthorityOperation,
 ) -> None:
     category = IvaCategory("domestic_general").value
-    payment = _payment(_BASE, label="domestic-short", iva_category=None, iva_amount=Decimal("0.00"))
+    stating_nothing = {"taxable_base": None, "iva_amount": None}
+    payment = _payment(_BASE, label="domestic-short", iva_category=None, iva_amount=Decimal("0.00")).model_copy(
+        update=stating_nothing
+    )
     invoice = _invoice(
         number="ES-HOST-01", iva_category=category, supplier=_SPANISH_SUPPLIER, transaction_id=payment.transaction_id
     )

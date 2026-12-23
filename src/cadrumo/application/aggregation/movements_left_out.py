@@ -61,6 +61,7 @@ class MovementGap(StrEnum):
     CONTRADICTS_INVOICE = "contradicts_linked_invoice"
     MATCHES_UNLINKED_INVOICE = "movement_invoice_double_count"
     INVOICE_BASE_UNUSABLE = "linked_invoice_unusable"
+    BEFORE_ACTIVITY_START = "before_activity_start"
     INVOICE_AMOUNT_DIFFERS = "amount_mismatch"
     INVOICE_PAID_BY_SEVERAL = "partial_or_multi_transaction_purchase_invoice_evidence"
     INCONSISTENT_TAXABLE_BASE = "inconsistent_taxable_base"

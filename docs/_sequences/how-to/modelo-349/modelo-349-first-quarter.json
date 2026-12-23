@@ -223,7 +223,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "37810de7da5cf22ac9bcc09d81918e061991e02063fabe352412937d4490b671"
+          "value": "9edd662124eed85b3602e684846798f2fdf5b0ebe358ee6f89543c8c67b5462f"
         }
       ],
       "envelope": {
@@ -246,7 +246,7 @@
             "iva-349-declarante-numero-operadores": "2",
             "iva-349-declarante-numero-rectificaciones": "0"
           },
-          "calculation_revision_id": "37810de7da5cf22ac9bcc09d81918e061991e02063fabe352412937d4490b671",
+          "calculation_revision_id": "9edd662124eed85b3602e684846798f2fdf5b0ebe358ee6f89543c8c67b5462f",
           "casilla_values": {
             "decl.importe-operaciones": "8000.00",
             "decl.importe-rectificaciones": "0",
@@ -397,7 +397,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 37810de7da5cf22ac9bcc09d81918e061991e02063fabe352412937d4490b671 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 9edd662124eed85b3602e684846798f2fdf5b0ebe358ee6f89543c8c67b5462f (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "collectible_invoice",
@@ -450,7 +450,7 @@
         "modelo",
         "work",
         "verify",
-        "37810de7da5cf22ac9bcc09d81918e061991e02063fabe352412937d4490b671"
+        "9edd662124eed85b3602e684846798f2fdf5b0ebe358ee6f89543c8c67b5462f"
       ],
       "captures": [],
       "envelope": {
@@ -466,7 +466,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "37810de7da5cf22ac9bcc09d81918e061991e02063fabe352412937d4490b671",
+          "calculation_revision_id": "9edd662124eed85b3602e684846798f2fdf5b0ebe358ee6f89543c8c67b5462f",
           "completeness_status": "complete",
           "findings": [],
           "granted_verificado_completo": true,
@@ -490,7 +490,7 @@
             "rect.base-anterior"
           ],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "c56407d1be6d9c056a5d0a3448101fa50f045f4c45f647c089f896fd0f4a9f41",
+          "verification_report_id": "57ca18ce13daa437b66a4e093e802cbcabcbb2c0c71c5ae8b2e832f264939015",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

@@ -40,10 +40,10 @@ every other category. A row declaring no category is refused, as the annual
 pipeline refuses it: the payment is computed on the same rendimiento neto
 (RIRPF art. 110.1.a), and no deduction rule can run without knowing the expense.
 
-This module does NOT reuse the annual pipeline's invoice-evidence
-reconciliation or its annual window, which are constraint-shape-divergent from
-the quarterly cumulative gasto sum. It shares that module's category-rule
-construction, its provisional IVA-deduction-ratio resolver
+A row that pays a received invoice takes the figures the annual pipeline takes
+(:func:`~.renta_ledger_evidence.purchase_figures`), so the last quarter and the
+annual return count the same expense. This module does not reuse the annual
+window. It shares the annual module's category-rule construction, its provisional IVA-deduction-ratio resolver
 (:func:`~.renta_ledger.resolve_iva_deduction_ratio`) and its residence lookup;
 :class:`InvoiceCatalogue`, the profile's invoice catalogue.
 """
@@ -136,8 +136,8 @@ from .renta_ledger import (
 )
 from .renta_ledger_classification import CategoryRuleRefusal, refusal_issue_reason, resolve_category_rule
 from .renta_ledger_evidence import (
-    LinkedInvoiceCuotas,
-    linked_invoice_cuotas,
+    PurchaseFigures,
+    purchase_figures,
     purchase_invoice_evidence_payload,
     refund_left_to_correction_netting,
 )
@@ -612,13 +612,13 @@ def classify_gasto_transaction(
         )
         if refund is None or isinstance(refund, RentaGastoLedgerAggregationIssue):
             return refund
-    linked_base = (
+    linked = (
         None
         if refund is not None
-        else _linked_invoice_base(transaction, invoices=invoices, bucket_id=bucket_id, authority=operation)
+        else _linked_invoice_figures(transaction, invoices=invoices, bucket_id=bucket_id, authority=operation)
     )
-    if isinstance(linked_base, RentaGastoLedgerAggregationIssue):
-        return linked_base
+    if isinstance(linked, RentaGastoLedgerAggregationIssue):
+        return linked
     # A RETA cuota is the plain case: the whole payment is the gasto of the
     # activity (LIRPF art. 28.1; Manual práctico Renta, "Gastos del titular de
     # la actividad": "Las cotizaciones del titular de la actividad al Régimen
@@ -626,7 +626,7 @@ def classify_gasto_transaction(
     # A regularisation refund returns part of a contribution that bore no IVA either.
     outside_iva = (
         refund is None
-        and linked_base is None
+        and linked is None
         and (regularization_refund or is_payment_outside_iva_scope(transaction, operation=operation))
     )
     gate_issue = _gasto_gate_issue(
@@ -635,7 +635,7 @@ def classify_gasto_transaction(
         cumulative_start=cumulative_start,
         cumulative_end=cumulative_end,
         filing_date=filing_date,
-        base_known=refund is not None or linked_base is not None or outside_iva,
+        base_known=refund is not None or linked is not None or outside_iva,
         authority=operation,
     )
     if gate_issue is not None:
@@ -646,8 +646,7 @@ def classify_gasto_transaction(
         refund=refund,
         proportion=proportion,
         rules=rules,
-        invoices=invoices,
-        linked_base=linked_base,
+        linked=linked,
         outside_iva=outside_iva,
         authority=operation,
     )
@@ -710,8 +709,7 @@ def _evaluated_gasto_deduction(
     refund: _RefundFigures | None,
     proportion: Decimal,
     rules: RentaCategoryDeductionRules,
-    invoices: InvoiceCatalogue | None,
-    linked_base: Decimal | None = None,
+    linked: PurchaseFigures | None = None,
     outside_iva: bool = False,
     authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
@@ -724,8 +722,8 @@ def _evaluated_gasto_deduction(
     eur_base: Decimal | None
     if refund is not None:
         eur_base = refund.taxable_base
-    elif linked_base is not None:
-        eur_base = linked_base
+    elif linked is not None:
+        eur_base = linked.taxable_base
     elif outside_iva:
         eur_base = None
     else:
@@ -737,7 +735,7 @@ def _evaluated_gasto_deduction(
         proportion=proportion,
         rules=rules,
         refund=refund,
-        linked_cuotas=None if refund is not None else linked_invoice_cuotas(transaction, invoices),
+        linked=linked,
         authority=authority,
     )
 
@@ -784,29 +782,27 @@ def _refund_figures(
     return _RefundFigures(invoice_id, payload.invoice_issue_date, payload.taxable_base, payload.iva_amount)
 
 
-def _linked_invoice_base(
+def _linked_invoice_figures(
     transaction: Transaction, *, invoices: InvoiceCatalogue | None, bucket_id: str, authority: GovernedFactSource
-) -> Decimal | RentaGastoLedgerAggregationIssue | None:
-    """Return the EUR base imponible of the received invoice a row with no base of its own pays.
+) -> PurchaseFigures | RentaGastoLedgerAggregationIssue | None:
+    """Return the EUR figures of a row that pays a received invoice, read as the annual return reads them.
 
-    The supplier's invoice states the base imponible (RD 1619/2012 art. 6), so a payment linked
-    to it needs no base typed on the movement. The invoice is read through the evidence check
-    the annual pipeline applies: same profile, received, reciprocally linked to this row alone,
-    and settled by it. ``None`` leaves a row that states its own base, or links no invoice, to
-    its own figures; an invoice that fails the check holds the row back with the reason.
+    ``None`` leaves a row that links no invoice to its own figures; a link
+    :func:`~.renta_ledger_evidence.purchase_figures` refuses leaves the row out with the reason.
     """
-    if transaction.taxable_base is not None or invoices is None or received_invoice_reference(transaction) is None:
+    if invoices is None or received_invoice_reference(transaction) is None:
         return None
-    payload = purchase_invoice_evidence_payload(
-        invoices=invoices, bucket_id=bucket_id, transaction=transaction, authority=authority
-    )
-    if isinstance(payload, RentaLedgerAggregationIssue):
+    # A row whose own currency has no EUR value is named for that, before its invoice is read.
+    if is_non_eur_without_conversion(transaction):
+        return None
+    figures = purchase_figures(invoices=invoices, bucket_id=bucket_id, transaction=transaction, authority=authority)
+    if isinstance(figures, RentaLedgerAggregationIssue):
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction.transaction_id,
             reason=RentaGastoLedgerAggregationIssueReason.LINKED_INVOICE_UNUSABLE,
-            detail=f"the movement states no base imponible and its linked invoice cannot supply one: {payload.detail}",
+            detail=f"the invoice linked to the movement cannot be read with it: {figures.detail}",
         )
-    return payload.taxable_base
+    return figures
 
 
 def _unplaced_gasto_issue(
@@ -889,7 +885,7 @@ def _category_rule_deductible_amount(
     proportion: Decimal,
     rules: RentaCategoryDeductionRules,
     refund: _RefundFigures | None = None,
-    linked_cuotas: LinkedInvoiceCuotas | None = None,
+    linked: PurchaseFigures | None = None,
     authority: GovernedFactSource,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
     """Run one categorised row through its category rule and return the deductible amount.
@@ -918,8 +914,8 @@ def _category_rule_deductible_amount(
     category, profile = resolved
     scaling = row_scaling_proportion(transaction, proportion, profile.proportionality)
     eur_recargo = effective_eur_recargo_amount(transaction) if refund is None else None
-    if linked_cuotas is not None:
-        eur_iva_amount, eur_recargo = linked_cuotas.iva_amount, linked_cuotas.recargo_amount
+    if linked is not None:
+        eur_iva_amount, eur_recargo = linked.iva_amount, linked.recargo_amount
     try:
         fact = _deductible_expense_fact(
             transaction,

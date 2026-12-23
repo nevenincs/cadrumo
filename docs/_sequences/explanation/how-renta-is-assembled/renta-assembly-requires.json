@@ -50,12 +50,12 @@
           }
         ],
         "result": {
-          "authority_generation": "0f023b531e481baae7163c45c63581bf59d2f804ee55b6eb5ec9ff698d50e2a9",
+          "authority_generation": "f1a4ea73229e17ebac1867c7120c2cb99f8c2902c7b01ef1536ef92f1caf55ea",
           "detail_row_fields": [],
           "filing_year": 2025,
           "ledger_derivable": [
             {"binding_id":"renta-ledger-income-0171","binding_source":"ledger_renta_income_aggregation","casilla_id":"0171","label":"Operating income","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0171","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},
-            {"binding_id":"renta-ledger-expense-0178-reta-regularization-excess","binding_source":"ledger_renta_gastos_estimacion_directa_aggregation","casilla_id":"0178","label":"Other income","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0178","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},
+            {"binding_id":"renta-ledger-otros-ingresos-0178","binding_source":"ledger_renta_gastos_estimacion_directa_aggregation","casilla_id":"0178","label":"Other income","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0178","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},
             {"binding_id":"renta-ledger-expense-0183-deductible","binding_source":"ledger_renta_gastos_estimacion_directa_aggregation","casilla_id":"0183","label":"Other operating consumables","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0183","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},
             {"binding_id":"renta-ledger-expense-0186-deductible","binding_source":"ledger_renta_gastos_estimacion_directa_aggregation","casilla_id":"0186","label":"Social Security contributions of the activity holder","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0186","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},
             {"binding_id":"renta-ledger-expense-0191-deductible","binding_source":"ledger_renta_gastos_estimacion_directa_aggregation","casilla_id":"0191","label":"Taxpayer's subsistence expenses","legal_refs":["ley-35-2006:art-27","ley-35-2006:art-28","ley-35-2006:art-30","ley-35-2006:art-31","ley-35-2006:art-32"],"number":"0191","source_refs":["aeat-dr-100-2025-dictionary","aeat-renta-2025-manual-parte1"]},

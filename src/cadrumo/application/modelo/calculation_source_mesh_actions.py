@@ -714,6 +714,7 @@ def _resolve_observation_families(
             WithholdingSourceResolver(
                 ports=ports.percepciones_observation_ports,
                 retencion_ports=ports.retencion_observation_ports,
+                invoice_catalogue=ports.invoice_catalogue_read_ports,
                 filing_names=ports.invoice_source_ports.counterparty_filing_names,
             )
         ),

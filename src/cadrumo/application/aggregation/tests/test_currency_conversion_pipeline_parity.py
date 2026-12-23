@@ -17,8 +17,8 @@ production classification function for every pipeline that gates on
 - ``renta_ledger_classification.classify_renta_transaction`` (M100 first-slice expense) --
   PARTIALLY correct until this module's own coverage gap was found and
   closed. ``gross_amount`` always read ``effective_eur_amount`` correctly, but
-  the ``taxable_base``/``iva_amount`` fallback (``_taxable_base_for`` /
-  ``_iva_amount_for``, reached whenever a row carries no linked invoice
+  the ``taxable_base``/``iva_amount`` fallback (now in ``purchase_figures``,
+  reached whenever a row carries no linked invoice
   evidence) fell back to the raw native fields, and ``_deductible_basis_amount``
   (domain/renta/ledger_expenses.py) PREFERS that native ``taxable_base`` over
   the correctly-converted ``gross_amount`` whenever it is set -- the common
@@ -233,7 +233,7 @@ def test_renta_ledger_m100_expense_taxable_base_fallback_is_converted(
     This is the coverage gap the original comparator test missed: without a
     ``taxable_base`` on the transaction, ``_deductible_basis_amount`` falls
     back to the already-correct ``gross_amount`` and the bug never surfaces.
-    Setting one exercises ``_taxable_base_for``'s native fallback, which
+    Setting one exercises ``purchase_figures``'s native fallback, which
     ``_deductible_basis_amount`` PREFERS over gross_amount -- so this is the
     common case, not an edge case.
     """

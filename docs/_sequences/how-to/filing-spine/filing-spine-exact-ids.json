@@ -372,7 +372,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "revision_id",
-          "value": "fe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f"
+          "value": "860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20"
         }
       ],
       "envelope": null,
@@ -389,7 +389,7 @@
         "modelo",
         "work",
         "verify",
-        "fe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f"
+        "860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20"
       ],
       "captures": [],
       "envelope": null,
@@ -397,7 +397,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.verify\nverification_report_id\tbf27d7703f4ed58af1e893d3dc35de43f18f105291bb22dfe98f703376fa48e1\ncalculation_revision_id\tfe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f\ncompleteness_status\tcomplete\ngranted_verificado_completo\ttrue\nrun_at\t2026-04-01T09:00:00+00:00\nverified_by\tdocs-sequence-sandbox\nresolved_casilla_id_count\t0\nmissing_required_casilla_id_count\t0\nfinding_count\t3\nfinding\tadvisory\twarning\t\tModelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.\tnull\nfinding_legal_refs\t\trd-1065-2007:art-9\nfinding_source_refs\t\taeat-dr-303-2026, aeat-modelo-303-procedure, boe-modelo-303-2008-form\nfinding\tadvisory\twarning\t\tAn issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.\tnull\nfinding_legal_refs\t\tley-37-1992:art-97, rd-1619-2012:art-2\nfinding_source_refs\t\taeat-modelo-303-procedure, boe-modelo-303-2008-form, aeat-dr-303-2026, aeat-dr-303-2024-early, aeat-dr-303-2024-late, boe-modelo-303-2024-form-pdf\nfinding\tadvisory\twarning\t\tIssued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.\tnull\nfinding_legal_refs\t\tley-37-1992:art-97, rd-1619-2012:art-2\nnotice\tmodelo.work.verify.finding.advisory\tModelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.\nnotice\tmodelo.work.verify.finding.advisory\tAn issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.\nnotice\tmodelo.work.verify.finding.advisory\tIssued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.verify\nverification_report_id\t32b34c40096f9d0aac0c0d62a0096f8de321f9400e36b6d991faef2b783959f4\ncalculation_revision_id\t860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20\ncompleteness_status\tcomplete\ngranted_verificado_completo\ttrue\nrun_at\t2026-04-01T09:00:00+00:00\nverified_by\tdocs-sequence-sandbox\nresolved_casilla_id_count\t0\nmissing_required_casilla_id_count\t0\nfinding_count\t3\nfinding\tadvisory\twarning\t\tModelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.\tnull\nfinding_legal_refs\t\trd-1065-2007:art-9\nfinding_source_refs\t\taeat-dr-303-2026, aeat-modelo-303-procedure, boe-modelo-303-2008-form\nfinding\tadvisory\twarning\t\tAn issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.\tnull\nfinding_legal_refs\t\tley-37-1992:art-97, rd-1619-2012:art-2\nfinding_source_refs\t\taeat-modelo-303-procedure, boe-modelo-303-2008-form, aeat-dr-303-2026, aeat-dr-303-2024-early, aeat-dr-303-2024-late, boe-modelo-303-2024-form-pdf\nfinding\tadvisory\twarning\t\tIssued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.\tnull\nfinding_legal_refs\t\tley-37-1992:art-97, rd-1619-2012:art-2\nnotice\tmodelo.work.verify.finding.advisory\tModelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.\nnotice\tmodelo.work.verify.finding.advisory\tAn issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.\nnotice\tmodelo.work.verify.finding.advisory\tIssued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -406,7 +406,7 @@
         "modelo",
         "work",
         "file",
-        "fe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f"
+        "860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20"
       ],
       "captures": [],
       "envelope": null,
@@ -414,7 +414,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.file\nfiling_record_id\t82e72c5bf09e13a566d5cea6c2e0291ca5b4b52b8768ce886f4162ee42a8628d\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\tfe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.file\nfiling_record_id\t877f0e5ce8d5fe04b41cef86ab5b228893c82f9212b6bdfbf097b55d2fa3750f\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -426,7 +426,7 @@
         "export",
         "ce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53",
         "--revision",
-        "fe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f",
+        "860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20",
         "--output",
         "./modelo-303-revision.boe"
       ],
@@ -468,10 +468,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "82e18209fcf3d588924e2415e66d5a8644f769ea3b6a531cc80399495567ba83",
+          "bucket_event_id": "05aab4370d74532bc775ec304a1ace06fa09d0acc8c4b06f9ed8ae0ab032766b",
           "bucket_id": "<bucket-id>",
           "byte_size": 2948,
-          "calculation_revision_id": "fe80c64372a73c62da18bbfd4cbf018debc39685980d132da14924c8ac33631f",
+          "calculation_revision_id": "860e3a43dc0a5fe24638ef0472d5284107afdc5028fd01b139c8d6d7cd980e20",
           "file_sha256": "64e8dedcfbfeb357dc13299f85ccc16e5c6283d8096aaa3cdbf5a35c1e2d6258",
           "filing_year": 2026,
           "format": "fichero-boe",

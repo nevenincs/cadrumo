@@ -10,7 +10,7 @@ Worked invoice: 1.000,00 base + 210,00 IVA - 150,00 retencion leaves 1.060,00 to
   document. No criterion explains it either, so box 01 waits on that movement and names it,
   rather than asking for the criterion.
 - Banked above the invoice by a foreign transfer converted at another day's rate, the invoice
-  is paid: box 01 is its 1.000,00 and a note states the exchange difference.
+  is paid: box 01 is its 1.000,00 and the exchange gain, which a note states.
 - One transfer of 2.130,00 in euro for two such invoices pays both and leaves 10,00 that no
   document explains, so it waits like the first.
 """
@@ -186,21 +186,21 @@ def test_a_receipt_above_its_invoice_holds_the_box_and_is_named(
 
 
 @pytest.mark.parametrize("facts", _EVERY_STATEMENT)
-def test_a_foreign_receipt_above_its_invoice_places_the_base_and_states_the_exchange_difference(
+def test_a_foreign_receipt_above_its_invoice_places_the_base_and_the_exchange_gain(
     operation: PinnedAuthorityOperation, facts: tuple[UserProfileFact, ...]
 ) -> None:
     row, invoices = _collected("1071.74", currency="GBP", authority=operation)
 
     resolution = _first_quarter(operation, facts, row, invoices)
 
-    assert resolution.binding_values[INCOME_M130_01] == BASE
+    assert resolution.binding_values[INCOME_M130_01] == BASE + Decimal("11.74")
     assert INCOME_M130_01 not in unresolved_bindings(resolution)
     assert _movement_notes(resolution) == {}
     assert left_out_movements(resolution) == []
     (difference,) = [
         dict(item.fact.values)
         for item in resolution.diagnostics
-        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_DIFFERENCE
+        if item.fact is not None and item.fact.sentence is CalculationNoteSentence.COLLECTION_EXCHANGE_GAIN
     ]
     assert difference == {"amount": "11.74", "invoice": "F-1"}
 

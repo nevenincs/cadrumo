@@ -13,8 +13,8 @@ The source-mesh resolver in :mod:`~.modelo_bindings` applies the target
 :class:`~domain.calculations.registry.schema.ModeloRevision`, resolves registry
 bindings, and reports source issues or unrouted expenses on its
 :class:`~.source_mesh.CalculationSourceResolution`. The M130 quarterly gasto
-projection is separate in :mod:`~.renta_gasto_ledger` (no invoice evidence, a
-cumulative window) but evaluates each categorised row through the same
+projection is separate in :mod:`~.renta_gasto_ledger` (a
+cumulative window) but reads each row's figures and evaluates each categorised row through the same
 category rules built here by :func:`resolve_category_deduction_rules`.
 
 Related: :mod:`~.iva_ledger` and :mod:`~.renta_income_ledger` for sibling

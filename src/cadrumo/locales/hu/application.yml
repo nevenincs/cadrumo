@@ -2504,6 +2504,10 @@ application:
           Ha fizettél valamit, rögzítsd a kapott számlát és a kifizetését. Ezután
           számolj újra.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: az osztálya („{table_class}”) nem szerepel
+        a közvetlen becslésed módozatának értékcsökkenési táblázatában, ezért a leírása
+        nem számítható ki, és nem szerepel benne. Javítsd az eszközt, és válassz egyet
+        ezek közül: {table_classes}.'
       accrual_unavailable: '{element}: az értékcsökkenési leírása nem számítható ki,
         ezért nem szerepel benne.'
       activity_undeclared: '{element}: a vásárlásához nincs tevékenységtípus, és egy
@@ -2564,6 +2568,12 @@ application:
         vagy kevesebbet ennél. Ez a tevékenységed árfolyamkülönbözete (nyereség, ha
         pozitív, veszteség, ha negatív), nem túlfizetés, és nem kerül be egyetlen
         mezőbe sem: vedd fel magad oda, ahová tartozik.'
+      collection_exchange_gain: A(z) {invoice} számla a teljesítés időpontjában érvényes
+        EUR-értékén számít; a befolyáskor ennél {amount} összeggel többet kaptál.
+        Ez árfolyamnyereség, és a tevékenységed bevételeihez adódik.
+      collection_exchange_loss: A(z) {invoice} számla a teljesítés időpontjában érvényes
+        EUR-értékén számít; a befolyáskor ennél {amount} összeggel kevesebbet kaptál.
+        Ez árfolyamveszteség, és a tevékenységed költségeihez adódik.
       credit_cross_check_absent: '{box}. mező: {cross_check} alapján nincs mit összevetni,
         ezért ez az összeg nincs összevetve.'
       credit_resolution_applied: '{box}. mező: elfogadtad a használt összeget, ezt:
@@ -2673,6 +2683,10 @@ application:
         {row_date}, {row_amount}) nem tünteti fel az ÁFA-kulcsát, és a kifizetése
         sem, ezért hiányzik ebből a bevallásból az utána fizetendő ÁFA. Add meg az
         ÁFA-kulcsot a kifizetésén vagy a számlán.
+      issued_invoice_before_activity_start: 'A(z) {invoice} számú számla ({counterparty},
+        {row_date}, {row_amount}) kimarad ebből a bevallásból: a tevékenységed kezdete
+        előtti dátumú. Ha a tevékenység korábban kezdődött, javítsd ezt a dátumot
+        a profilodban.'
       ledger_invoice_left_out: 'A(z) {invoice_number} számú számla ({counterparty},
         {row_date}, {row_amount}) kimarad ebből a bevallásból: az azt kifizető mozgás
         más adóalapot vagy más ÁFA-összeget tüntet fel.'
@@ -2922,6 +2936,10 @@ application:
         egy bérleti díjra, amely sem az általános bérleti levonási kulcsnak, sem a
         Ceuta és Melilla területére vonatkozó kulcsnak nem felel meg a számla napján.
         Ellenőrizd a számla alapját és levonását.
+      withholding_invoice_subclave_unstated: A(z) {counterparty} által kiállított
+        {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz
+        olyan kulccsal, amely a Modelo 190 több alkódjához (subclave) is tartozik.
+        Rögzítsd ezt a levonást a megfelelő alkóddal.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} és {end} között:
         a profilod szerint nem volt levonásköteles kifizetés.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} és {end} között:
@@ -2959,6 +2977,7 @@ application:
         activity_marked_pending_annual_review: a tevékenységhez van jelölve, de még
           át kell nézned
         amount_mismatch: az összege nem egyezik a kifizetett számláéval
+        before_activity_start: a tevékenységed kezdete előtti dátumú
         capital_subsidy_schedule_unknown: hiányzik, hogyan oszlik meg a tőketámogatás
           az évek között
         cash_accounting_evidence_incoherent: a pénzforgalmi elszámolás adatai nem
@@ -3018,6 +3037,13 @@ application:
         previous_year_economic_activity_net_income: a gazdasági tevékenységből származó
           nettó jövedelmed
       unnamed_element: Névtelen eszköz
+    calculate_missing_result:
+      awaiting: 'A számítás piszkozatként el lett mentve, de még nem ad eredményt:
+        az eredmény mezője (%{boxes}) üres, mert hiányoznak a(z) %{awaited} mezők
+        adatai. Add meg őket, majd számolj újra.'
+      unexplained: 'A számítás piszkozatként el lett mentve, de még nem ad eredményt:
+        az eredmény mezője (%{boxes}) üres. Nézd át a számítás érték nélkül maradt
+        mezőit, majd számolj újra.'
     calculation_report:
       local_calculation_notice: 'Cadrumo helyi számítási jelentés. Nem hivatalos AEAT-bizonyíték
         a benyújtásról. A hivatalos bizonyítékot az AEAT adja ki a benyújtás után:
@@ -3989,6 +4015,12 @@ application:
         mező a(z) %{binding} adatként visz tovább belőle. Egy mező, amely nem szerepel,
         ismeretlen, nem nulla: rögzítsd azt a bevallást ezekkel a mezőkkel, vagy add
         meg te a(z) %{binding} adat összegét, majd számolj újra. Semmi nem lett mentve.'
+      previous_filing_unobserved_several: 'A(z) %{modelo} · %{period_words} nyomtatvány
+        még nem számolható ki: a tárolt Modelo %{source_modelo} · %{source_period_words}
+        bevallásodban nem szerepelnek a(z) %{source_boxes} mezők, amelyektől a(z)
+        %{boxes} mezők függenek. Egy mező, amely nem szerepel, ismeretlen, nem nulla:
+        rögzítsd azt a bevallást ezekkel a mezőkkel, vagy add meg te egyszerre a(z)
+        %{boxes} mezők összegét, majd számolj újra. Semmi nem lett mentve.'
       previous_filing_unobserved_unprinted: 'A(z) %{modelo} · %{period_words} nyomtatvány
         még nem számolható ki: a tárolt Modelo %{source_modelo} · %{source_period_words}
         bevallásodban nem szerepelnek a(z) %{source_boxes} mezők, amelyeket a(z) %{binding}

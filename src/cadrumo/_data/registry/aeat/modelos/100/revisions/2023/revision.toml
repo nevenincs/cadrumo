@@ -724,7 +724,7 @@ fields = { continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-
 
 [[revisions."2023".casilla_overrides]]
 selector = { revision = "2022", id = "0178" }
-fields = { input_kind = "bound", binding = "renta-ledger-expense-0178-reta-regularization-excess", continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-2022-dictionary:260 y aeat-dr-100-2023-dictionary:264: E1II8, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1II8, tipo P102; descripcion oficial identica y mismo ambito legal en ambas ediciones.", source_refs = ["aeat-dr-100-2023-dictionary", "aeat-dr-100-2023-input-dictionary", "aeat-dr-100-2023-xsd"], legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32"] }
+fields = { continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-2022-dictionary:260 y aeat-dr-100-2023-dictionary:264: E1II8, ruta /DatosEconomicos/TomaDatosAmpliada/RegEstimaDirecta/ActividadEstDirecta/E1II8, tipo P102; descripcion oficial identica y mismo ambito legal en ambas ediciones.", source_refs = ["aeat-dr-100-2023-dictionary", "aeat-dr-100-2023-input-dictionary", "aeat-dr-100-2023-xsd"], legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32"] }
 
 [[revisions."2023".casilla_overrides]]
 selector = { revision = "2022", id = "0179" }
@@ -8654,6 +8654,14 @@ selector = {revision = "2022", id = "renta-ledger-expense-0217-deductible"}
 sequence_additions = {source_citations = [{source_ref = "aeat-renta-2023-manual-parte1", required_text = ["Concepto y ámbito de aplicación del método de estimación directa", "Fase 1ª. Determinación del rendimiento neto", "Fase 2ª. Determinación del rendimiento neto reducido"]}], source_refs = ["aeat-renta-2023-manual-parte1"]}
 sequence_removals = {source_citations = [0], source_refs = [0]}
 sequence_order = {source_citations = [1, 0], source_refs = [1, 0]}
+# The box also takes the part of the year's RETA regularisation refunds above its cotizaciones
+# (TRLGSS art. 308): the manual lowers the expense only down to nothing and reflects the
+# excess as a larger yield of the activity.
+[[revisions."2023".family_overrides]]
+family = "bindings"
+selector = {revision = "2022", id = "renta-ledger-otros-ingresos-0178"}
+sequence_additions = {source_citations = [{source_ref = "aeat-renta-2023-manual-parte1", required_text = ["Otros ingresos de gestión", "regularizacion de las cuotas del reta", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio"]}], source_refs = ["aeat-renta-2023-manual-parte1"]}
+sequence_removals = {source_citations = [0], source_refs = [0]}
 [[revisions."2023".family_overrides]]
 family = "bindings"
 selector = {revision = "2022", id = "renta-profile-declaration-type"}

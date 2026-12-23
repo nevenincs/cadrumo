@@ -52,7 +52,9 @@ from .withholding_source import WithholdingSourceResolver
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
     from .percepciones_observations_repository import PercepcionObservationPorts
+    from .received_invoice_withholding import ReceivedInvoiceWithholdingFinding
     from .retencion_observations_repository import RetencionObservationPorts
     from .withholding_filing_cadence import WithholdingFilerCadence
 
@@ -338,7 +340,7 @@ def aggregate_per_modelo(
 
 @dataclass(frozen=True, slots=True)
 class CalculationWithholdingRows:
-    """The stored withholding rows one modelo's calculation reads, by source family.
+    """The withholding rows one modelo's calculation reads, by source family.
 
     A family is ``None`` when the selected revision's calculation reads nothing
     from that store, and an empty tuple when it reads the store and finds no
@@ -350,6 +352,8 @@ class CalculationWithholdingRows:
     revision_id: str
     retenciones: tuple[RetencionObservation, ...] | None
     percepciones: tuple[WithholdingObservation, ...] | None
+    invoice_findings: tuple[ReceivedInvoiceWithholdingFinding, ...] = ()
+    """What the received invoices the calculation reads leave undeclared, wholly or in part."""
 
     @property
     def absent_source_families(self) -> tuple[BindingSourceKind, ...]:
@@ -368,9 +372,11 @@ def load_calculation_withholding_rows(
     operation: PinnedAuthorityOperation,
     retencion_ports: RetencionObservationPorts,
     percepcion_ports: PercepcionObservationPorts,
+    invoice_catalogue: InvoiceCatalogueReadPorts,
+    bucket_id: str,
     cadence: Callable[[], WithholdingFilerCadence],
 ) -> CalculationWithholdingRows:
-    """Read the stored withholding rows the calculation of ``modelo`` reads for ``period``.
+    """Read the withholding rows the calculation of ``modelo`` reads for ``period``.
 
     The revision is selected for the period's coordinates, and each store is
     read through the calculation resolver that owns it, so an annual summary
@@ -393,7 +399,9 @@ def load_calculation_withholding_rows(
     detail = WithholdingSourceResolver(
         ports=percepcion_ports,
         retencion_ports=retencion_ports,
+        invoice_catalogue=invoice_catalogue,
     ).load_calculation_detail(
+        bucket_id=bucket_id,
         modelo=modelo,
         period=period,
         revision=revision,
@@ -404,6 +412,7 @@ def load_calculation_withholding_rows(
         revision_id=revision.id,
         retenciones=retenciones,
         percepciones=None if detail is None else detail.observations,
+        invoice_findings=() if detail is None else detail.invoices.findings,
     )
 
 

@@ -20,6 +20,7 @@ from ...core.casilla_id import CasillaId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.prose_elision import IssueDetail
+from ...domain.invoices.models import Invoice
 from . import renta_income_evidence, shared_issue_reasons
 from .named_movement import LedgerRowIssueFacts
 from .renta_imputation import ImputationUnresolved
@@ -51,6 +52,8 @@ class RentaIncomeLedgerAggregationIssueReason(StrEnum):
     MISSING_TAXABLE_BASE = shared_issue_reasons.MISSING_TAXABLE_BASE
     UNCATEGORISED_MOVEMENT = shared_issue_reasons.UNCATEGORISED_MOVEMENT
     INCONSISTENT_AMOUNTS = shared_issue_reasons.INCONSISTENT_AMOUNTS
+    # The income is dated before the activity the return declares had started.
+    BEFORE_ACTIVITY_START = "before_activity_start"
 
 
 _DERIVED_WITHHOLDING_MARKERS: frozenset[LedgerWithholdingDerivation] = frozenset(
@@ -248,6 +251,46 @@ class UnadmittedActivityIncome(BaseModel):
     """
 
 
+class CollectionExchangeGain(BaseModel):
+    """A collection's exchange gain, as the income it is in the box of the activity's income."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    invoice_id: str
+    target_casilla_id: CasillaId
+    gain: Decimal = Field(gt=Decimal("0"))
+
+    @property
+    def transaction_id(self) -> str:
+        """Name the row by its invoice, which the receipts it was gained on may share."""
+        return f"invoice:{self.invoice_id}"
+
+    @property
+    def gross_amount(self) -> Decimal:
+        """Return the gain."""
+        return self.gain
+
+    @property
+    def taxable_base_amount(self) -> Decimal:
+        """Return the gain, which bears no IVA."""
+        return self.gain
+
+    @property
+    def withheld_amount(self) -> Decimal:
+        """Return zero: the payer withholds on the invoice, not on what its currency gained."""
+        return Decimal("0")
+
+    @property
+    def withheld_derivation(self) -> LedgerWithholdingDerivation:
+        """Say nothing enters the credit from this row."""
+        return LedgerWithholdingDerivation.NONE_WITHHELD
+
+    @property
+    def grounding(self) -> LedgerIncomeGrounding:
+        """Say the figure rests on the invoice's declared value."""
+        return LedgerIncomeGrounding.SUBSTRATE_DECLARED
+
+
 class RectificativaCorrection(BaseModel):
     """What a factura rectificativa takes off the income of the invoice it corrects, in the same year.
 
@@ -302,7 +345,11 @@ class CollectionExchangeDifference(BaseModel):
     the receipts that settle it reach the bank at another rate. The difference is a
     gain (positive) or loss of the activity in its own right (LIRPF art. 28.1 and
     LIS art. 10.3, PGC NRV 11.a), not part of the invoice's income nor an
-    overpayment of it, so it is reported for the person to include.
+    overpayment of it. It is imputed when the invoice is collected (LIRPF art.
+    14.2.e), so ``collected_on`` is the day of the receipt that completes it.
+    ``counted`` is false for an activity whose instalment takes a share of its
+    volume of income and not of its yield (RIRPF art. 110.1.c): the difference then
+    enters no box of that declaration.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -311,6 +358,33 @@ class CollectionExchangeDifference(BaseModel):
     invoice_number: str
     amount_eur: Decimal
     transaction_ids: tuple[str, ...]
+    collected_on: date
+    counted: bool = True
+
+
+class InvoiceIssuedBeforeActivity(BaseModel):
+    """An issued invoice left out because it accrued before the activity started, as a person knows it."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    invoice_id: str
+    number: str
+    counterparty: str
+    on: date
+    total: Decimal
+    currency: str
+
+    @classmethod
+    def of(cls, invoice: Invoice) -> Self:
+        """Name ``invoice`` by its number, counterparty, issue date and total."""
+        return cls(
+            invoice_id=invoice.invoice_id,
+            number=invoice.invoice_number,
+            counterparty=invoice.counterparty_name,
+            on=invoice.issued_at,
+            total=invoice.grand_total,
+            currency=str(invoice.currency),
+        )
 
 
 class AccruedUnpaidIncome(BaseModel):

@@ -2545,6 +2545,10 @@ application:
           Si pagaste algo, registra la factura recibida y su pago. Después, vuelve
           a calcular.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: su clase, «{table_class}», no está
+        en la tabla de amortización de tu modalidad de estimación directa, así que
+        su dotación no se puede calcular y no se incluye. Corrige el elemento y elige
+        una de estas clases: {table_classes}.'
       accrual_unavailable: '{element}: no se ha podido calcular su dotación, así que
         no se incluye.'
       activity_undeclared: '{element}: su compra no indica tipo de actividad y otro
@@ -2603,6 +2607,12 @@ application:
         que eso. Es una diferencia de cambio de tu actividad (ganancia si es positiva,
         pérdida si es negativa), no un pago en exceso, y no se suma a ninguna casilla:
         inclúyela tú donde corresponda.'
+      collection_exchange_gain: La factura {invoice} cuenta por su valor en EUR en
+        la fecha de devengo; al cobrarla has recibido {amount} más que eso. Es una
+        ganancia por diferencia de cambio y se suma a los ingresos de tu actividad.
+      collection_exchange_loss: La factura {invoice} cuenta por su valor en EUR en
+        la fecha de devengo; al cobrarla has recibido {amount} menos que eso. Es una
+        pérdida por diferencia de cambio y se suma a los gastos de tu actividad.
       credit_cross_check_absent: 'Casilla {box}: según {cross_check}, no hay nada
         que comparar, así que esta cifra no está contrastada.'
       credit_resolution_applied: 'Casilla {box}: aceptaste {accepted}, el importe
@@ -2711,6 +2721,10 @@ application:
         del {row_date}, {row_amount}, no indica su tipo de IVA, ni tampoco su pago,
         así que falta en esta declaración el IVA que debes por ella. Indica el tipo
         de IVA en su pago o en la factura.
+      issued_invoice_before_activity_start: 'La factura {invoice} a {counterparty},
+        del {row_date}, {row_amount}, queda fuera de esta declaración: es anterior
+        a la fecha de inicio de tu actividad. Si la actividad empezó antes, corrige
+        esa fecha en tu perfil.'
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fuera de esta declaración: el movimiento que
         la paga indica otra base u otra cuota.'
@@ -2957,6 +2971,9 @@ application:
         {counterparty} declara una retención de {amount} sobre un alquiler que no
         coincide ni con el tipo general de retención sobre alquileres ni con el de
         Ceuta y Melilla para su fecha. Comprueba la base y la retención de la factura.
+      withholding_invoice_subclave_unstated: La factura recibida {invoice} de {counterparty}
+        lleva una retención de {amount} a un tipo que comparten varias subclaves del
+        modelo 190. Registra esa retención con la subclave que corresponda.
       withholding_period_attested_empty: 'Modelo {modelo}, del {start} al {end}: tu
         perfil indica que no hubo pagos sujetos a retención.'
       withholding_period_unstated_empty: 'Modelo {modelo}, del {start} al {end}: no
@@ -2993,6 +3010,7 @@ application:
         activity_marked_pending_annual_review: está marcado como de la actividad y
           falta revisarlo
         amount_mismatch: su importe no coincide con la factura que paga
+        before_activity_start: es anterior a la fecha de inicio de tu actividad
         capital_subsidy_schedule_unknown: falta cómo se reparte la subvención de capital
           entre los años
         cash_accounting_evidence_incoherent: sus datos del criterio de caja no concuerdan
@@ -3051,6 +3069,13 @@ application:
         previous_year_economic_activity_net_income: tu rendimiento neto de actividades
           económicas
       unnamed_element: Un elemento sin nombre
+    calculate_missing_result:
+      awaiting: 'El cálculo se ha guardado como borrador, pero todavía no da un resultado:
+        la casilla del resultado (%{boxes}) está vacía porque faltan datos de las
+        casillas %{awaited}. Indícalos y vuelve a calcular.'
+      unexplained: 'El cálculo se ha guardado como borrador, pero todavía no da un
+        resultado: la casilla del resultado (%{boxes}) está vacía. Revisa las casillas
+        sin valor de este cálculo y vuelve a calcular.'
     calculation_report:
       local_calculation_notice: 'Informe de cálculo local de Cadrumo. No es evidencia
         oficial de presentación ante la AEAT. La evidencia oficial la emite la AEAT
@@ -4030,6 +4055,13 @@ application:
         %{boxes} arrastra de ella como el dato %{binding}. Una casilla que no muestra
         es desconocida, no cero: registra esa declaración con esas casillas o indica
         tú el importe del dato %{binding}, y vuelve a calcular. No se ha guardado
+        nada.'
+      previous_filing_unobserved_several: 'Todavía no se puede calcular el Modelo
+        %{modelo} · %{period_words}: la declaración del Modelo %{source_modelo} ·
+        %{source_period_words} que tienes guardada no muestra las casillas %{source_boxes},
+        de las que dependen las casillas %{boxes}. Una casilla que no muestra es desconocida,
+        no cero: registra esa declaración con esas casillas o indica tú, de una vez,
+        el importe de las casillas %{boxes}, y vuelve a calcular. No se ha guardado
         nada.'
       previous_filing_unobserved_unprinted: 'Todavía no se puede calcular el Modelo
         %{modelo} · %{period_words}: la declaración del Modelo %{source_modelo} ·

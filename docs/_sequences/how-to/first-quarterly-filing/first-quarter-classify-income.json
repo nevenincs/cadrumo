@@ -53,6 +53,7 @@
           "transaction": {
             "accrual_date": null,
             "amount": "1210",
+            "amount_inconsistency": null,
             "arrendamiento_ref": null,
             "attachment_ids": [],
             "booked_date": "2026-02-10",

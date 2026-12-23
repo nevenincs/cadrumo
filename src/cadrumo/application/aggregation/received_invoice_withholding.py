@@ -323,8 +323,9 @@ def received_invoice_withholding(
             continue
         read = _read_invoice(_assess_invoice(invoice, payments, authority=authority), modelo=modelo, period=period)
         observations.extend(read.observations)
-        found_on = _paid_on(payments[0]) if payments else invoice.issued_at
-        in_period = period.start_date <= found_on <= period.end_date
+        # Each payment recognises its own share, so a finding concerns every period one of them falls in.
+        found_on = tuple(_paid_on(payment) for payment in payments) or (invoice.issued_at,)
+        in_period = any(period.start_date <= day <= period.end_date for day in found_on)
         findings.extend(finding for finding in read.findings if in_period or not finding.blocking)
     return ReceivedInvoiceWithholding(observations=tuple(observations), findings=tuple(findings))
 

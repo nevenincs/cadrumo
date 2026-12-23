@@ -37,6 +37,7 @@ from .ledger_source_mesh_support import (
     InMemoryInvoiceCatalogueRepository,
     InMemoryTransactionCatalogueRepository,
     ledger_source_mesh_invoice,
+    left_out_movements,
     machine_acquisition_transaction,
     register_asset,
     resolve_m100,
@@ -339,18 +340,20 @@ def _hundred_euro_row() -> Transaction:
     )
 
 
-def test_a_durable_word_on_an_invoice_the_row_names_as_evidence_is_asked_about(
+def test_a_row_whose_invoice_does_not_name_it_back_is_left_out_of_both_returns(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Modelo 100 refuses evidence that does not link back, so only the instalment deducts this row."""
+    """The two records disagree on whether one pays the other, so neither return deducts or asks about the row."""
     invoice = _invoice_reading(ledger_source_mesh_invoice("f" * 64), "Monitor 27 pulgadas")
     row = _hundred_euro_row().model_copy(update={"purchase_invoice_evidence_id": invoice.invoice_id})
 
-    resolution = resolve_m130(
-        _history(), "2T", rows=(row,), invoices=_with_invoices(invoice, operation=operation), operation=operation
+    annual, instalment = _both_returns(
+        _history(), rows=(row,), invoices=_with_invoices(invoice, operation=operation), operation=operation
     )
 
-    assert ledger_source_mesh_reasons(resolution).count(_MAY_BE_DURABLE) == 1
+    assert _expense_total(annual) == _expense_total(instalment) == Decimal("0")
+    assert ledger_source_mesh_reasons(annual) == ["source_issue"]
+    assert left_out_movements(instalment) == [(row.transaction_id, "linked_invoice_unusable")]
 
 
 def test_an_invoice_reached_both_ways_asks_once(operation: PinnedAuthorityOperation) -> None:
