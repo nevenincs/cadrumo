@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from functools import partial
 from time import monotonic
 from typing import Final
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from playwright.async_api import BrowserContext, Page, Request
 
@@ -56,22 +56,46 @@ _FULL_ROW_CELLS: Final = 8
 _START_SECONDS: Final = 5.0
 _FINISH_SECONDS: Final = 20.0
 _QUIET_SECONDS: Final = 0.1
-_PAGES_AT_ONCE: Final = (2, 4)
+_OPTION_SECONDS: Final = 10.0
+_RECEIPTS: Final = 5
 _LITERAL: Final = re.compile(r"""('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")(\s*:)?""")
 _WIDGET_CLASS: Final = re.compile(r"(?:zul|zk|zkmax|zkex|zhtml)\.[A-Za-z.]+")
+_RECEIPT_ADDRESS: Final = re.compile(r"(?:https?:/)?/[^'\"\\\s]*[?&]CSV=[A-Za-z0-9]+")
+_YEAR_LABEL: Final = re.compile(r"""label['"]?\s*:\s*['"](20\d\d)['"]""")
+_BARE_WORD: Final = re.compile(r"([^\W]+)(\s*:)?")
+_COMMAND: Final = re.compile(r"""\[\s*["'](\w+)["']\s*,\s*\[""")
+_ENGINE_COMMANDS: Final = frozenset(
+    [
+        "outer",
+        "addAft",
+        "addBef",
+        "addChd",
+        "rm",
+        "setAttr",
+        "setAttrs",
+        "script",
+        "echo",
+        "echo2",
+        "alert",
+        "focus",
+        "invoke",
+        "scrollIntoView",
+    ]
+)
 _KEY: Final = re.compile(r"[a-z$_][A-Za-z$_]{0,30}")
 
 # Every control the probe may name, found by what a person reads: options per list, Buscar, and a message's buttons.
 CONTROLS: Final = """() => {
   const words = (element) => element.textContent.replace(/\\s+/g, " ").trim();
   const shown = (element) => element.getClientRects().length > 0;
-  const found = {lists: {}, options: {}, search: [], message: []};
+  const found = {lists: {}, chosen: {}, options: {}, search: [], message: []};
   for (const label of ["Modelo (*)", "Ejercicio (*)"]) {
     const list = document.evaluate(
       `//*[normalize-space(text())="${label}"]/following::*[contains(concat(" ", @class, " "), " z-combobox ")][1]`,
       document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
     if (!list) continue;
     found.lists[label] = list.id;
+    found.chosen[label] = list.querySelector("input")?.value ?? "";
     const popup = document.getElementById(list.id + "-pp");
     found.options[label] = popup
       ? [...popup.querySelectorAll(".z-comboitem")].map((item) => [item.id, words(item)]) : [];
@@ -114,6 +138,7 @@ class _Exchange:
     shape: dict[str, object]
     answer: str
     server_seconds: float | None
+    years_named: int
 
 
 @dataclass(frozen=True)
@@ -135,6 +160,7 @@ class _Answer:
             "seconds_from_each_press_to_its_answer": [list(press) for press in self.presses],
             "server_seconds": [exchange.server_seconds for exchange in self.exchanges],
             "exchanges": len(self.exchanges),
+            "years_named_in_each_answer": [exchange.years_named for exchange in self.exchanges],
             "answer_characters": [len(exchange.answer) for exchange in self.exchanges],
             "rows": len(self.expedientes),
             "message_shown": self.message,
@@ -158,7 +184,11 @@ def masked_answer(text: str) -> object:
     try:
         document = json.loads(text)
     except ValueError:
-        return {"not_json": True, "characters": len(text)}
+        return {
+            # Rows come as script, not as strict JSON, so names are matched against the engine's own list.
+            "script_commands": [name for name in _COMMAND.findall(text) if name in _ENGINE_COMMANDS],
+            "script": _masked_script(text),
+        }
     if not isinstance(document, dict):
         return {"not_an_object": True}
     commands = document.get("rs")
@@ -184,18 +214,37 @@ def _masked(value: object) -> object:
     return value if isinstance(value, bool) or value is None else 0
 
 
+def _masked_literal(match: re.Match[str]) -> str:
+    inner, colon = match[1][1:-1], match[2] or ""
+    is_key = bool(colon) and _KEY.fullmatch(inner) is not None
+    kept = is_key or _WIDGET_CLASS.fullmatch(inner) is not None
+    return f"'{inner}'{colon}" if kept else f"'_'{colon}"
+
+
 def _masked_text(text: str) -> str:
     if _WIDGET_CLASS.search(text) is None:
         return "<text>"
 
-    def literal(match: re.Match[str]) -> str:
-        inner, colon = match[1][1:-1], match[2] or ""
-        is_key = bool(colon) and _KEY.fullmatch(inner) is not None
-        kept = is_key or _WIDGET_CLASS.fullmatch(inner) is not None
-        return f"'{inner}'{colon}" if kept else f"'_'{colon}"
-
-    code = re.sub(r"\d+", "0", _LITERAL.sub(literal, text))
+    code = re.sub(r"\d+", "0", _LITERAL.sub(_masked_literal, text))
     return "<markup>" if "<" in code else code[:_ANSWER_LIMIT]
+
+
+def _masked_script(text: str) -> str:
+    """Mask every literal, number and bare word of an answer, keeping keys and widget classes."""
+    kept: list[str] = []
+    position = 0
+    for match in _LITERAL.finditer(text):
+        kept += [_BARE_WORD.sub(_masked_word, text[position : match.start()]), _masked_literal(match)]
+        position = match.end()
+    kept.append(_BARE_WORD.sub(_masked_word, text[position:]))
+    return "".join(kept)[:_ANSWER_LIMIT]
+
+
+def _masked_word(match: re.Match[str]) -> str:
+    word, colon = str(match[1]), str(match[2] or "")
+    if word in {"true", "false", "null"} or (colon and _KEY.fullmatch(word)):
+        return word + colon
+    return ("0" if word.isdigit() else "_") + colon
 
 
 def _data_shape(value: object) -> object:
@@ -289,11 +338,20 @@ class _Form:
         """Announce and find one list option by its label."""
         assert_declarations_read_browser_action(f"select-{label.split()[0].lower()}")
         assert_declarations_read_browser_action(f"select-option-{wanted}")
-        options = (await self.page.evaluate(CONTROLS))["options"].get(label, [])
-        found = [str(identity) for identity, text in options if self._option_code(label, str(text)) == wanted]
-        if len(found) != 1:
-            raise ProbeRefusedError(f"the {label} list holds {len(found)} options for the one asked for")
-        return found[0]
+        began = monotonic()
+        while True:
+            options = (await self.page.evaluate(CONTROLS))["options"].get(label, [])
+            found = [str(identity) for identity, text in options if self._option_code(label, str(text)) == wanted]
+            # A form that has just loaded shows its lists before it has filled them.
+            if len(found) == 1:
+                return found[0]
+            if found or monotonic() - began > _OPTION_SECONDS:
+                raise ProbeRefusedError(f"the {label} list holds {len(found)} options for the one asked for")
+            await asyncio.sleep(0.05)
+
+    async def _is_chosen(self, label: str, wanted: str) -> bool:
+        chosen = (await self.page.evaluate(CONTROLS))["chosen"].get(label, "")
+        return self._option_code(label, str(chosen)) == wanted
 
     @staticmethod
     def _option_code(label: str, text: str) -> str | None:
@@ -341,7 +399,9 @@ class _Form:
 
         async def act() -> None:
             for label, wanted in ((_MODELO, question.modelo), (_EJERCICIO, str(question.ejercicio))):
-                await self._timed(label, partial(self._press, await self._option(label, wanted)))
+                # The engine sends nothing for the option already chosen, so there would be no answer to wait for.
+                if not await self._is_chosen(label, wanted):
+                    await self._timed(label, partial(self._press, await self._option(label, wanted)))
             await self._timed("Buscar", partial(self._press, await self._search_button()))
 
         return await self._answered(act)
@@ -365,14 +425,7 @@ class _Form:
         self._presses.clear()
         await act()
         requests, ended = await self._exchanges.since(before)
-        exchanges = [
-            _Exchange(
-                _request_shape(request, controls["lists"], controls["search"]),
-                await _text_of(request),
-                _server_seconds(request),
-            )
-            for request in requests
-        ]
+        exchanges = [await _exchange_of(request, controls["lists"], controls["search"]) for request in requests]
         # The engine applies an answer in its own turn, after the response is complete.
         await self.page.wait_for_timeout(100)
         rows = [row for row in await self.page.evaluate(_ROWS) if len(row) >= _FULL_ROW_CELLS]
@@ -396,27 +449,32 @@ class _Form:
         await self._exchanges.since(before)
         return not (await self.page.evaluate(CONTROLS))["message"]
 
-    async def open_receipt(self, button: str) -> tuple[str, dict[str, object]]:
-        """Press one receipt's button; return the document address and what opening it took."""
+    async def receipt_address(self, button: str) -> tuple[str, dict[str, object]]:
+        """Press one receipt's button without its pop-up; return the document address its answer names."""
         assert_declarations_read_browser_action("open-cotejo-pdf")
+        await self.page.evaluate("() => { window.open = () => null; }")
         before, began = self._exchanges.mark(), monotonic()
-        async with self.page.expect_popup() as opened:
-            await self._press(button)
-        receipt = await opened.value
-        await receipt.wait_for_load_state("domcontentloaded")
-        seconds = round(monotonic() - began, 2)
-        assert_cotejo_read_landing(receipt.url)
-        parts = urlsplit(receipt.url)
-        csv = extract_csv_from_url(receipt.url)
-        await receipt.close()
+        await self._press(button)
         requests, ended = await self._exchanges.since(before)
         answers = [await _text_of(request) for request in requests]
-        return cotejo_document_url(f"{parts.scheme}://{parts.netloc}", csv), {
-            "seconds_until_the_pop_up": seconds,
+        named = next((match[0] for answer in answers if (match := _RECEIPT_ADDRESS.search(answer))), None)
+        if named is None:
+            raise ProbeRefusedError("the answer to a receipt's button names no receipt")
+        address = urljoin(self.page.url, named)
+        assert_cotejo_read_landing(address)
+        parts = urlsplit(address)
+        return cotejo_document_url(f"{parts.scheme}://{parts.netloc}", extract_csv_from_url(address)), {
             "seconds_until_the_answer": round(ended - began, 2),
-            "answer_holds_the_csv": any(csv in answer for answer in answers),
-            "answers": [masked_answer(answer) for answer in answers],
+            "address_is_absolute": named.startswith("https:"),
+            "pages_open": len(self.page.context.pages),
         }
+
+
+async def _exchange_of(request: Request, lists: Mapping[str, str], search: Sequence[str]) -> _Exchange:
+    answer = await _text_of(request)
+    return _Exchange(
+        _request_shape(request, lists, search), answer, _server_seconds(request), len(set(_YEAR_LABEL.findall(answer)))
+    )
 
 
 def _server_seconds(request: Request) -> float | None:
@@ -425,6 +483,17 @@ def _server_seconds(request: Request) -> float | None:
     if timing["responseStart"] < 0 or timing["requestStart"] < 0:
         return None
     return round((timing["responseStart"] - timing["requestStart"]) / 1000, 3)
+
+
+async def _together[T](*work: Awaitable[T]) -> list[T]:
+    """Run ``work`` at once and let all of it end, so a failure leaves nothing running on a form."""
+    results = await asyncio.gather(*work, return_exceptions=True)
+    done: list[T] = []
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+        done.append(result)
+    return done
 
 
 async def _text_of(request: Request) -> str:
@@ -439,23 +508,23 @@ class RegisterProbe:
         self,
         context: BrowserContext,
         *,
-        questions: Sequence[Question],
+        filed: Question,
+        other: Question,
         refused_modelo: str,
         fetch: Callable[[str], Awaitable[tuple[int, bytes]]] | None = None,
     ) -> None:
         """Bind the context and what to ask.
 
-        ``questions`` are different pairs of one modelo; the first must have a
-        filed return with a receipt. ``refused_modelo`` is one the register
-        answers with a message for this kind of sign-in.
+        ``filed`` is a pair with at least five receipts and ``other`` a filed
+        pair of a second modelo. ``refused_modelo`` is one the register answers
+        with a message for this kind of sign-in.
         """
-        if len(set(questions)) < max(_PAGES_AT_ONCE) or len({question.modelo for question in questions}) != 1:
-            raise ValueError("the probe needs four different years of one modelo")
         self._context = context
-        self._questions = tuple(questions)
-        self._refused = Question(refused_modelo, questions[0].ejercicio)
+        self._filed = filed
+        self._other = other
+        self._refused = Question(refused_modelo, filed.ejercicio)
         self._fetch = fetch or self._guarded_get
-        self._answers: dict[Question, _Answer] = {}
+        self._first: _Answer | None = None
         self.report: dict[str, object] = {}
 
     async def run(self) -> dict[str, object]:
@@ -467,9 +536,7 @@ class RegisterProbe:
         steps: Sequence[tuple[str, Callable[[], Awaitable[object]]]] = (
             ("a_by_pointer", lambda: self._by_pointer(form)),
             ("f_receipts", lambda: self._receipts(form)),
-            ("b_through_the_engine", lambda: self._through_the_engine(form)),
-            ("c_back_to_back", lambda: self._back_to_back(form)),
-            ("e_pages_at_once", lambda: self._pages_at_once(form)),
+            ("c_change_of_modelo", lambda: self._change_of_modelo(form)),
             ("d_refused_modelo", lambda: self._refused_modelo(form)),
         )
         for name, step in steps:
@@ -488,81 +555,62 @@ class RegisterProbe:
         # The product's own way in: it also dismisses the notice that can cover the form.
         await read_register_availability(form.page, search_timeout_ms=60_000, modelos=())
         loaded = round(monotonic() - began, 2)
-        first = self._questions[0]
-        answer = await form.by_pointer(first)
+        answer = await form.by_pointer(self._filed)
         if not answer.expedientes:
             raise ProbeRefusedError("the first pair shows no rows, so nothing can be compared with it")
-        self._answers[first] = answer
+        self._first = answer
         return {"form_ready_seconds": loaded, "search": answer.report(bodies=True)}
 
     async def _receipts(self, form: _Form) -> object:
-        buttons = self._answers[self._questions[0]].receipt_buttons[:2]
-        opened = [await form.open_receipt(button) for button in buttons]
+        buttons = () if self._first is None else self._first.receipt_buttons[:_RECEIPTS]
+        if len(buttons) < _RECEIPTS:
+            raise ProbeRefusedError(f"the first pair shows {len(buttons)} receipts")
+        named = [await form.receipt_address(button) for button in buttons]
+        addresses = [address for address, _ in named]
+        alone = await self._timed_fetch(addresses[0])
+        in_turn = [await self._timed_fetch(address) for address in addresses[1:3]]
         began = monotonic()
-        documents = await asyncio.gather(*(self._timed_fetch(address) for address, _ in opened))
+        together = await _together(*(self._timed_fetch(address) for address in addresses[3:]))
         return {
-            "opened": [description for _, description in opened],
-            "plain_gets_side_by_side": documents,
-            "all_gets_seconds": round(monotonic() - began, 2),
+            "buttons": [description for _, description in named],
+            "one_alone": alone,
+            "two_in_turn": in_turn,
+            "two_together": together,
+            "two_together_seconds": round(monotonic() - began, 2),
         }
 
     async def _timed_fetch(self, address: str) -> dict[str, object]:
         began = monotonic()
         status, body = await self._fetch(address)
-        return {"seconds": round(monotonic() - began, 2), "status": status, "is_a_pdf": body.startswith(b"%PDF")}
+        return {
+            "seconds": round(monotonic() - began, 2),
+            "status": status,
+            "bytes": len(body),
+            "is_a_pdf": body.startswith(b"%PDF"),
+        }
 
     async def _guarded_get(self, url: str) -> tuple[int, bytes]:
         response = await GuardedApiRequests(self._context, (READ_GUARD_POLICY,)).get(url)
         return response.status, await response.body()
 
-    async def _through_the_engine(self, form: _Form) -> object:
-        first = await form.step_by_step(self._questions[0])
-        reports = [first.report(self._answers.get(self._questions[0]), bodies=True)]
-        for question in self._questions[1:]:
-            self._answers[question] = await form.step_by_step(question)
-            reports.append(self._answers[question].report())
-        return reports
-
-    async def _back_to_back(self, form: _Form) -> object:
-        question = self._questions[1]
-        return (await form.back_to_back(question)).report(self._answers.get(question), bodies=True)
-
-    async def _pages_at_once(self, form: _Form) -> object:
-        forms, loads, results = [form], [], []
-        for count in _PAGES_AT_ONCE:
-            began = monotonic()
-            added = [_Form(await self._context.new_page()) for _ in range(count - len(forms))]
-            loads.append(
-                {"pages": len(added), "each": await asyncio.gather(*(new.load() for new in added)), "seconds": 0.0}
-            )
-            loads[-1]["seconds"] = round(monotonic() - began, 2)
-            forms += added
-            began = monotonic()
-            asked = self._questions[:count]
-            answers = await asyncio.gather(
-                *(page.step_by_step(question) for page, question in zip(forms, asked, strict=True))
-            )
-            results.append(
-                {
-                    "pages": count,
-                    "seconds": round(monotonic() - began, 2),
-                    "each": [
-                        answer.report(self._answers.get(question))
-                        for answer, question in zip(answers, asked, strict=True)
-                    ],
-                }
-            )
-        return {"loads": loads, "searches": results}
+    async def _change_of_modelo(self, form: _Form) -> object:
+        other = await form.step_by_step(self._other)
+        back = await form.step_by_step(self._filed)
+        at_once = await form.back_to_back(self._other)
+        return {
+            "to_the_other_modelo": other.report(bodies=True),
+            "and_back": back.report(self._first),
+            "to_the_other_modelo_in_one_go": at_once.report(other, bodies=True),
+        }
 
     async def _refused_modelo(self, form: _Form) -> object:
         answer = await form.step_by_step(self._refused)
         closed = await form.close_message() if answer.message else None
-        first = self._questions[0]
-        after = await form.step_by_step(first)
+        after = await form.step_by_step(self._filed)
         return {
             "refused": answer.report(bodies=True),
             "message_closed": closed,
-            "next_search_on_the_same_form": after.report(self._answers.get(first)),
+            "next_search_on_the_same_form": after.report(self._first),
         }
 
 

@@ -31,10 +31,9 @@ _CSV = "ABCDEFGH12345678"
 _RECEIPT_VIEW = urlsplit(COTEJO_PATH_PREFIX).path
 _SERVED_PAGE = FIXTURES_DIR / "aeat-sede" / "declaraciones-modelo-100-2022.html"
 _FILED = {
-    ("303", _YEAR): (f"{_YEAR}30300000001A", f"{_YEAR}30300000002B"),
-    ("303", _YEAR - 2): (f"{_YEAR - 2}30300000003C",),
+    ("303", _YEAR): tuple(f"{_YEAR}3030000000{number}A" for number in range(5)),
+    ("390", _YEAR - 1): (f"{_YEAR - 1}39000000005E",),
 }
-_QUESTIONS = tuple(Question("303", _YEAR - back) for back in range(4))
 
 _COMBO = (
     '<div><span>%s</span><span class="z-combobox" id="%s"><input>'
@@ -70,6 +69,9 @@ _SCRIPT = """
         .join("") + `</div>`).join("");
     }
   }
+  const filled = el("DESKTOP1-pp").innerHTML;
+  el("DESKTOP1-pp").innerHTML = "";
+  setTimeout(() => { el("DESKTOP1-pp").innerHTML = filled; }, 300);
   document.addEventListener("click", (click) => {
     const toggle = click.target.closest(".z-combobox-button");
     if (toggle) {
@@ -80,6 +82,8 @@ _SCRIPT = """
     if (picked) {
       picked.parentElement.style.display = "none";
       const list = picked.parentElement.id.slice(0, -3);
+      if (el(list).querySelector("input").value === picked.textContent.trim()) return;
+      el(list).querySelector("input").value = picked.textContent.trim();
       send([["onChange", list, {value: picked.textContent.trim(), start: 3}],
             ["onSelect", list, {items: [picked.id], reference: picked.id}]]);
     }
@@ -91,7 +95,7 @@ _SCRIPT = """
 
 
 def _page(desktop: str) -> str:
-    modelos = "".join(_ITEM % (f"{desktop}m{code}", f"{code} - FORM") for code in ("184", "303"))
+    modelos = "".join(_ITEM % (f"{desktop}m{code}", f"{code} - FORM") for code in ("184", "303", "390"))
     return (
         "<!doctype html><html><body>"
         '<div class="z-messagebox-window" id="message" style="display:none;position:fixed;inset:0;z-index:9">'
@@ -188,37 +192,34 @@ def probed() -> tuple[_Server, dict[str, Any], list[str]]:
                 context = await browser.new_context()
                 await context.route("**/*", server.serve)
                 with override_settings(cadrumo_browser_form_interaction_timeout_ms=3000):
-                    return await RegisterProbe(context, questions=_QUESTIONS, refused_modelo="184", fetch=fetch).run()
+                    return await RegisterProbe(
+                        context,
+                        filed=Question("303", _YEAR),
+                        other=Question("390", _YEAR - 1),
+                        refused_modelo="184",
+                        fetch=fetch,
+                    ).run()
             finally:
                 await browser.close()
 
     return server, asyncio.run(run()), fetched
 
 
-def test_the_engine_answers_what_the_pointer_showed(probed: tuple[_Server, dict[str, Any], list[str]]) -> None:
+def test_a_change_of_modelo_answers_the_same_in_steps_and_in_one_go(
+    probed: tuple[_Server, dict[str, Any], list[str]],
+) -> None:
     _, report, _ = probed
 
     assert {name: step["outcome"] for name, step in report.items()} == dict.fromkeys(report, "done")
-    engine = report["b_through_the_engine"]["detail"]
-    assert [step["rows"] for step in engine] == [2, 0, 1, 0]
-    assert engine[0]["same_rows_as_before"] is True
-    assert engine[1]["answer_says_no_results"] is True
-    presses = [name for name, _ in engine[0]["seconds_from_each_press_to_its_answer"]]
+    detail = report["c_change_of_modelo"]["detail"]
+    in_steps, at_once = detail["to_the_other_modelo"], detail["to_the_other_modelo_in_one_go"]
+    presses = [name for name, _ in in_steps["seconds_from_each_press_to_its_answer"]]
     assert presses == ["Modelo (*)", "Ejercicio (*)", "Buscar"]
-    joined = report["c_back_to_back"]["detail"]
-    assert joined["exchanges"] == 1
-    assert joined["same_rows_as_before"] is True
-
-
-def test_pages_asked_at_once_each_answer_their_own_question(
-    probed: tuple[_Server, dict[str, Any], list[str]],
-) -> None:
-    server, report, _ = probed
-
-    searches = report["e_pages_at_once"]["detail"]["searches"]
-    assert [search["pages"] for search in searches] == [2, 4]
-    assert all(each["same_rows_as_before"] for search in searches for each in search["each"])
-    assert len(server.desks) == 4
+    assert in_steps["rows"] == 1
+    assert in_steps["years_named_in_each_answer"] == [4, 0, 0]
+    assert detail["and_back"]["same_rows_as_before"] is True
+    assert at_once["exchanges"] == 1
+    assert at_once["same_rows_as_before"] is True
 
 
 def test_a_message_is_reported_closed_and_leaves_the_form_usable(
@@ -236,9 +237,9 @@ def test_the_probe_presses_receipts_only_and_never_a_withdrawal(
 ) -> None:
     server, report, fetched = probed
 
-    assert server.pressed == ["r0v7", "r1v7"]
-    assert len(fetched) == 2
-    assert all(opened["answer_holds_the_csv"] for opened in report["f_receipts"]["detail"]["opened"])
+    assert server.pressed == [f"r{number}v7" for number in range(5)]
+    assert len(fetched) == 5
+    assert all(button["pages_open"] == 1 for button in report["f_receipts"]["detail"]["buttons"])
 
 
 def test_the_report_names_no_person_filing_receipt_or_element(
@@ -259,6 +260,15 @@ def test_a_masked_answer_keeps_widgets_and_drops_every_value() -> None:
 
     assert masked_answer(answer) == {
         "commands": [["outer", ["<text>", "['zul.sel.Listcell','_',{label:'_',width:0}]"]], ["echo", ["<text>"]]]
+    }
+
+
+def test_an_answer_that_is_script_keeps_its_commands_and_drops_every_value() -> None:
+    answer = """{"rs":[["outer",["id7",['zul.sel.Listcell','a1',{label:'MARIA 00000000T',$onClick:true}]]]],"rid":3}"""
+
+    assert masked_answer(answer) == {
+        "script_commands": ["outer"],
+        "script": "{'rs':[['_',['_',['zul.sel.Listcell','_',{label:'_',$onClick:true}]]]],'rid':0}",
     }
 
 
