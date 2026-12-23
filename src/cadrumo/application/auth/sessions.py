@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager, nullcontext
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from urllib.parse import urlsplit
@@ -109,6 +111,18 @@ class PersistedSessionProbeProvider(Protocol):
     ) -> tuple[AeatSession, AeatLoginAssertion]:
         """Prove the persisted session without a fresh login."""
         ...
+
+
+@runtime_checkable
+class _RefusedProbeSignInProvider(_PersistedTargetProbeProvider, Protocol):
+    """Cl@ve provider that signs in anew in the browser its refused probe left open."""
+
+    async def sign_in_after_refused_probe(
+        self,
+        *,
+        target_url: str | None = None,
+        authority: GovernedFactSource,
+    ) -> AeatSession: ...
 
 
 def get_session_store() -> SessionStoreProtocol:
@@ -433,9 +447,12 @@ async def _ensure_authenticated_aeat_session_locked(
     1. optionally reset an acquisition lock requested by the operator;
     2. probe persisted session state when not forcing fresh auth;
     3. acquire the profile/provider auth lock;
-    4. probe persisted state again to avoid races;
+    4. read the stored record again under the lock, and probe it only when it
+       is another one than the record already refused, so a session another
+       acquirer published meanwhile is used and never overwritten;
     5. optionally delete persisted session state for ``fresh``;
-    6. authenticate and verify through the selected provider.
+    6. authenticate and verify through the selected provider, the one that
+       probed when it can go on from its own refused probe.
 
     Returns an :class:`AuthenticatedAeatSessionResult` carrying the live
     session and the lock-reset status when one was requested.
@@ -471,45 +488,27 @@ async def _ensure_authenticated_aeat_session_locked(
     if reset_lock:
         async with effect_guard() if effect_guard is not None else nullcontext():
             reset_status = clear_auth_acquisition_lock(settings, provider_kind, reason="operator-reset-before-ensure")
-    if not fresh:
-        reused = await _try_probe_verified_session(
-            settings,
-            provider_kind,
-            certificate_secret_backend_factory=certificate_secret_backend_factory,
-            target_url=target_url,
-            browser_session_factory=browser_session_factory,
-            certificate_credentials=certificate_credentials,
-            operator_scope_ports=operator_scope_ports,
-            operation=authority_operation,
-        )
-        if reused is not None:
-            session, assertion = reused
-            assert_session_identity_matches_expected(session.identity_nif, expected_identity)
-            return AuthenticatedAeatSessionResult(
-                provider_kind=provider_kind,
-                session=session,
-                assertion=assertion,
-                reused_persisted_session=True,
-                reset_lock=reset_status,
-            )
 
-    removed_sessions: list[Path] = []
-    with acquire_auth_acquisition_lock(
+    new_provider = partial(
+        build_provider,
         settings,
         provider_kind,
-        ttl_seconds=auth_lock_ttl_seconds(settings, provider_kind),
-        operation=operation,
-    ) as lock_record:
+        certificate_secret_backend_factory=certificate_secret_backend_factory,
+        browser_session_factory=browser_session_factory,
+        certificate_credentials=certificate_credentials,
+        operator_scope_ports=operator_scope_ports,
+        operation=authority_operation,
+    )
+    removed_sessions: list[Path] = []
+    async with AsyncExitStack() as providers:
+        refused_record: _StoredSessionRecord | None = None
+        refusing_provider: AuthProvider | None = None
         if not fresh:
+            refused_record = _stored_session_record(provider_kind)
+            refusing_provider = new_provider()
+            await providers.enter_async_context(provider_lifecycle(refusing_provider))
             reused = await _try_probe_verified_session(
-                settings,
-                provider_kind,
-                certificate_secret_backend_factory=certificate_secret_backend_factory,
-                target_url=target_url,
-                browser_session_factory=browser_session_factory,
-                certificate_credentials=certificate_credentials,
-                operator_scope_ports=operator_scope_ports,
-                operation=authority_operation,
+                refusing_provider, target_url=target_url, authority=authority_operation
             )
             if reused is not None:
                 session, assertion = reused
@@ -519,41 +518,109 @@ async def _ensure_authenticated_aeat_session_locked(
                     session=session,
                     assertion=assertion,
                     reused_persisted_session=True,
-                    acquired_lock=lock_record,
                     reset_lock=reset_status,
                 )
-        if fresh:
-            removed_sessions = delete_persisted_session(settings, kind=provider_kind)
 
-        provider = build_provider(
+        with acquire_auth_acquisition_lock(
             settings,
             provider_kind,
-            certificate_secret_backend_factory=certificate_secret_backend_factory,
-            browser_session_factory=browser_session_factory,
-            certificate_credentials=certificate_credentials,
-            operator_scope_ports=operator_scope_ports,
-            operation=authority_operation,
-        )
-        async with provider_lifecycle(provider), _announced_sign_in(provider_kind):
-            session, assertion = await authenticate_and_verify_provider(
-                provider, target_url=target_url, authority=authority_operation
+            ttl_seconds=auth_lock_ttl_seconds(settings, provider_kind),
+            operation=operation,
+        ) as lock_record:
+            if not fresh:
+                stored_record = _stored_session_record(provider_kind)
+                if stored_record is not None and stored_record != refused_record:
+                    refusing_provider = new_provider()
+                    await providers.enter_async_context(provider_lifecycle(refusing_provider))
+                    reused = await _try_probe_verified_session(
+                        refusing_provider, target_url=target_url, authority=authority_operation
+                    )
+                    if reused is not None:
+                        session, assertion = reused
+                        assert_session_identity_matches_expected(session.identity_nif, expected_identity)
+                        return AuthenticatedAeatSessionResult(
+                            provider_kind=provider_kind,
+                            session=session,
+                            assertion=assertion,
+                            reused_persisted_session=True,
+                            acquired_lock=lock_record,
+                            reset_lock=reset_status,
+                        )
+            if fresh:
+                removed_sessions = delete_persisted_session(settings, kind=provider_kind)
+
+            session, assertion = await _sign_in(
+                refusing_provider,
+                provider_kind,
+                new_provider=new_provider,
+                target_url=target_url,
+                authority=authority_operation,
             )
-        if not bool(getattr(assertion, "is_valid", False)):
-            raise AeatLoginAssertionError(
-                translated_message="errors.auth.auth_aeat_login_assertion",
-                context=_invalid_assertion_diagnostic(assertion),
+            if not bool(getattr(assertion, "is_valid", False)):
+                raise AeatLoginAssertionError(
+                    translated_message="errors.auth.auth_aeat_login_assertion",
+                    context=_invalid_assertion_diagnostic(assertion),
+                )
+            assert_session_identity_matches_expected(session.identity_nif, expected_identity)
+            return AuthenticatedAeatSessionResult(
+                provider_kind=provider_kind,
+                session=session,
+                assertion=assertion,
+                reused_persisted_session=False,
+                acquired_lock=lock_record,
+                reset_lock=reset_status,
+                removed_sessions=tuple(removed_sessions),
+                fresh=fresh,
             )
-        assert_session_identity_matches_expected(session.identity_nif, expected_identity)
-        return AuthenticatedAeatSessionResult(
-            provider_kind=provider_kind,
-            session=session,
-            assertion=assertion,
-            reused_persisted_session=False,
-            acquired_lock=lock_record,
-            reset_lock=reset_status,
-            removed_sessions=tuple(removed_sessions),
-            fresh=fresh,
-        )
+
+
+type _StoredSessionRecord = tuple[str, dict[str, object]]
+
+_UNREADABLE_SESSION_RECORD: _StoredSessionRecord = ("", {})
+
+
+def _stored_session_record(kind: AuthProviderKind) -> _StoredSessionRecord | None:
+    """Return what tells one stored session of ``kind`` from another, or ``None`` when none is stored.
+
+    A record that cannot be read equals only another unreadable one, so a
+    readable session published in its place is still tried.
+    """
+    store = get_session_store()
+    try:
+        persisted = store.load(storage_state_paths(kind).storage_state)
+    except Exception as exc:
+        _logger.debug("stored session record unreadable: %s", type(exc).__name__)
+        return _UNREADABLE_SESSION_RECORD
+    if persisted is None:
+        return None
+    return store.storage_state_sha256(persisted.storage_state), dict(persisted.metadata)
+
+
+async def _sign_in(
+    refusing_provider: AuthProvider | None,
+    kind: AuthProviderKind,
+    *,
+    new_provider: Callable[[], AuthProvider],
+    target_url: str | None,
+    authority: GovernedFactSource,
+) -> tuple[AeatSession, AeatLoginAssertion]:
+    """Sign in, going on from the refused probe where the provider can, and verify the new session."""
+    began = time.monotonic()
+    try:
+        if isinstance(refusing_provider, _RefusedProbeSignInProvider):
+            async with _announced_sign_in(kind):
+                session = await refusing_provider.sign_in_after_refused_probe(
+                    target_url=target_url, authority=authority
+                )
+                assertion = await refusing_provider.verify_for_target(
+                    session, target_url=target_url, authority=authority
+                )
+                return session, assertion
+        provider = new_provider()
+        async with provider_lifecycle(provider), _announced_sign_in(kind):
+            return await authenticate_and_verify_provider(provider, target_url=target_url, authority=authority)
+    finally:
+        _logger.info("aeat sign-in provider=%s seconds=%.2f", kind.value, time.monotonic() - began)
 
 
 def _parse_single(storage_state_path: Path, kind_hint: AuthProviderKind) -> PersistedAuthSession | None:
@@ -1190,34 +1257,25 @@ def assert_session_identity_matches_expected(session_identity: str, expected_ide
 
 
 async def _try_probe_verified_session(
-    settings: Settings,
-    kind: AuthProviderKind,
-    *,
-    certificate_secret_backend_factory: CertificateSecretBackendFactory,
-    target_url: str | None,
-    browser_session_factory: BrowserSessionFactoryPort,
-    certificate_credentials: ActiveCertificateCredentials | None,
-    operator_scope_ports: OperatorScopePorts,
-    operation: PinnedAuthorityOperation,
+    provider: AuthProvider, *, target_url: str | None, authority: GovernedFactSource
 ) -> tuple[AeatSession, AeatLoginAssertion] | None:
-    provider = build_provider(
-        settings,
-        kind,
-        certificate_secret_backend_factory=certificate_secret_backend_factory,
-        browser_session_factory=browser_session_factory,
-        certificate_credentials=certificate_credentials,
-        operator_scope_ports=operator_scope_ports,
-        operation=operation,
-    )
-    async with provider_lifecycle(provider):
-        try:
-            session, assertion = await _probe_existing_session(provider, target_url=target_url, authority=operation)
-        except Exception as exc:
-            _logger.debug("ensure_authenticated_aeat_session: persisted probe failed: %s", exc, exc_info=True)
-            return None
-    if bool(getattr(assertion, "is_valid", False)):
-        return session, assertion
-    return None
+    """Return the stored session ``provider`` proves, or ``None``. The caller owns the provider."""
+    began = time.monotonic()
+    accepted = False
+    try:
+        session, assertion = await _probe_existing_session(provider, target_url=target_url, authority=authority)
+        accepted = bool(getattr(assertion, "is_valid", False))
+    except Exception as exc:
+        _logger.debug("ensure_authenticated_aeat_session: persisted probe failed: %s", exc, exc_info=True)
+        return None
+    finally:
+        _logger.info(
+            "aeat stored session checked provider=%s accepted=%s seconds=%.2f",
+            provider.kind.value,
+            accepted,
+            time.monotonic() - began,
+        )
+    return (session, assertion) if accepted else None
 
 
 def build_provider(

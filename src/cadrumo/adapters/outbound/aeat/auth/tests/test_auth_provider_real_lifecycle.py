@@ -10,6 +10,7 @@ import pytest
 from pydantic import SecretStr
 
 from ......application.auth.diagnostics import load_auth_diagnostic
+from ......application.auth.protocols import BrowserSessionFactoryPort, BrowserSessionPort
 from ......application.auth.providers import AuthProvider
 from ......application.auth.session_types import (
     AeatSession,
@@ -40,11 +41,13 @@ from ..clave_movil_support import (
     ClaveMovilApprovalTimeoutError,
     ClaveMovilFailureMode,
 )
+from ..clave_permanente import ClavePermanenteAuthProvider
 from ..clave_permanente_metadata import ClavePermanenteSessionMetadata
 from ..clave_permanente_support import ClavePermanenteFailureMode
 from ..provider_selection import select_provider
 from .auth_fixtures import CERTIFICATE_INPUT
 from .authenticator_support import build_bundle
+from .clave_movil_support import CLAVE_SURFACE
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.usefixtures("operation")]
 
@@ -71,7 +74,9 @@ def auth_provider_real_lifecycle_settings(tmp_path: Path, kind: AuthProviderKind
     return Settings.model_validate(values)
 
 
-def seed_clave_state(kind: AuthProviderKind, *, bucket_id: str) -> None:
+def seed_clave_state(
+    kind: AuthProviderKind, *, bucket_id: str, landing_url: str | None = AEAT_CERTIFICATE_PROTECTED_URL
+) -> None:
     current = datetime.now(UTC)
     storage_state: dict[str, object] = {"cookies": [], "origins": []}
     storage_sha256 = session_store.storage_state_sha256(storage_state)
@@ -82,7 +87,7 @@ def seed_clave_state(kind: AuthProviderKind, *, bucket_id: str) -> None:
             authenticated_at=current,
             idle_deadline=current + timedelta(hours=1),
             storage_state_sha256=storage_sha256,
-            landing_url=AEAT_CERTIFICATE_PROTECTED_URL,
+            landing_url=landing_url,
         )
     else:
         suffix = "clave-permanente-storage"
@@ -91,7 +96,7 @@ def seed_clave_state(kind: AuthProviderKind, *, bucket_id: str) -> None:
             authenticated_at=current,
             idle_deadline=current + timedelta(hours=1),
             storage_state_sha256=storage_sha256,
-            landing_url=AEAT_CERTIFICATE_PROTECTED_URL,
+            landing_url=landing_url,
         )
     session_store.save(
         aeat_auth_session_storage_state_path(bucket_id, suffix),
@@ -319,6 +324,87 @@ async def test_clave_movil_public_authenticate_refuses_when_phone_approval_never
     assert raised.value.context["verification_code_present"] is True
     registered = get_registered_error_code(raised.value)
     assert registered.category is ErrorCategory.REFUSED
+
+
+def _counted_real_browser_factory(
+    boundary: LocalHttpBoundary, opened: list[BrowserSessionPort]
+) -> BrowserSessionFactoryPort:
+    factory = real_browser_factory(boundary=boundary, profile_name="refused-probe")
+
+    async def counted(settings: Settings) -> BrowserSessionPort:
+        session = await factory(settings)
+        opened.append(session)
+        return session
+
+    return counted
+
+
+def _selector_visits(boundary: LocalHttpBoundary) -> int:
+    """Count the pages asked of the Cl@ve selector, where a refused stored session ends up."""
+    return sum(CLAVE_SURFACE.selector_access_path_marker in url for url in boundary.requested_urls)
+
+
+@pytest.mark.asyncio
+async def test_clave_movil_signs_in_after_its_refused_probe_without_trying_the_stored_session_again(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """The login goes on in the browser the probe opened, and asks nothing more of the stored session."""
+    bucket_id = "1f6b0000-0000-4000-8000-00000000a091"
+    opened: list[BrowserSessionPort] = []
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
+        async with opened_http_boundary() as boundary:
+            boundary.configure("clave-movil-approval-never-arrives")
+            settings = auth_provider_real_lifecycle_settings(tmp_path, AuthProviderKind.CLAVE_MOVIL).model_copy(
+                update={"cadrumo_clave_movil_timeout_ms": 1_000}
+            )
+            seed_clave_state(AuthProviderKind.CLAVE_MOVIL, bucket_id=bucket_id, landing_url=None)
+            provider = ClaveMovilAuthProvider(
+                settings, browser_session_factory=_counted_real_browser_factory(boundary, opened)
+            )
+            try:
+                _session, assertion = await provider.probe_persisted_session(authority=operation)
+                assert not assertion.is_valid
+                assert _selector_visits(boundary) == 1
+
+                with pytest.raises(ClaveMovilApprovalTimeoutError):
+                    await provider.sign_in_after_refused_probe(authority=operation)
+
+                assert _selector_visits(boundary) == 2, "the login visits the selector once, and nothing else does"
+            finally:
+                await provider.close()
+        assert not session_store.exists(aeat_auth_session_storage_state_path(bucket_id, "clave-movil-storage"))
+
+    assert len(opened) == 1
+
+
+@pytest.mark.asyncio
+async def test_clave_permanente_signs_in_after_its_refused_probe(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """A refused stored session is replaced by the new login's, in one provider."""
+    bucket_id = "1f6b0000-0000-4000-8000-00000000a092"
+    path = aeat_auth_session_storage_state_path(bucket_id, "clave-permanente-storage")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=bucket_id):
+        async with opened_http_boundary() as boundary:
+            boundary.configure("clave-permanente-success")
+            seed_clave_state(AuthProviderKind.CLAVE_PERMANENTE, bucket_id=bucket_id, landing_url=None)
+            refused = session_store.load(path)
+            assert refused is not None
+            provider = ClavePermanenteAuthProvider(
+                auth_provider_real_lifecycle_settings(tmp_path, AuthProviderKind.CLAVE_PERMANENTE),
+                browser_session_factory=_counted_real_browser_factory(boundary, []),
+            )
+            try:
+                with pytest.raises(AeatLoginAssertionError):
+                    await provider.probe_persisted_session(authority=operation)
+                session = await provider.sign_in_after_refused_probe(authority=operation)
+            finally:
+                await provider.close()
+        stored = session_store.load(path)
+
+    assert session.provider_kind is AuthProviderKind.CLAVE_PERMANENTE
+    assert stored is not None
+    assert stored.storage_state_sha256 != refused.storage_state_sha256
 
 
 @pytest.mark.asyncio

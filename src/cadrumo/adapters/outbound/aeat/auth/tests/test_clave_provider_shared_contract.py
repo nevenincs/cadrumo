@@ -46,6 +46,7 @@ import pytest
 from ......core.auth_provider import AuthProviderKind
 from ......core.config import Settings
 from ......core.errors.hierarchy import AeatLoginAssertionError
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......tests.aeat_literal_fixtures import (
     INWINVOC_LANDING_PATH_CANARY,
@@ -574,19 +575,22 @@ def test_resolving_a_browser_session_without_a_factory_refuses(
 
 
 @_profiles()
-def test_verify_without_an_active_context_refuses(profile: _ProviderProfile, tmp_path: Path) -> None:
+def test_verify_without_an_active_context_refuses(
+    profile: _ProviderProfile, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """``verify`` requires ``authenticate`` first, on both providers."""
     provider = profile.build(tmp_path)
     session = object()
 
     with pytest.raises(AeatLoginAssertionError, match="active browser context"):
-        asyncio.run(provider.verify(session))  # type: ignore[arg-type]
+        asyncio.run(provider.verify(session, authority=operation))  # type: ignore[arg-type]
 
 
 @_profiles()
 def test_verify_delegates_to_the_untargeted_target_form(
     profile: _ProviderProfile,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """``verify`` is exactly ``verify_for_target(target_url=None)``.
 
@@ -599,8 +603,8 @@ def test_verify_delegates_to_the_untargeted_target_form(
     session = object()
 
     with pytest.raises(AeatLoginAssertionError) as bare:
-        asyncio.run(provider.verify(session))  # type: ignore[arg-type]
+        asyncio.run(provider.verify(session, authority=operation))  # type: ignore[arg-type]
     with pytest.raises(AeatLoginAssertionError) as targeted:
-        asyncio.run(provider.verify_for_target(session, target_url=None))  # type: ignore[arg-type]
+        asyncio.run(provider.verify_for_target(session, target_url=None, authority=operation))  # type: ignore[arg-type]
 
     assert str(bare.value) == str(targeted.value)

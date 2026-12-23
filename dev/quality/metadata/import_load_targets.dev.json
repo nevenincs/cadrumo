@@ -25,6 +25,7 @@
         "dev.acceptance.aeat_request_capture.live_flows",
         "dev.acceptance.aeat_request_capture.recorder",
         "dev.acceptance.aeat_request_capture.redaction",
+        "dev.acceptance.aeat_request_capture.register_probe",
         "dev.acceptance.aeat_request_capture.runner",
         "dev.acceptance.assets",
         "dev.acceptance.assets.acquisition_seed",

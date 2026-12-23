@@ -82,7 +82,7 @@ from .....domain.calculations.registry.remote_state_guard import (
 from ..playwright import PlaywrightTimeoutError
 from . import session_store
 from .authenticator import AEAT_SESSION_IDLE_TTL
-from .browser_lifecycle import CloseIntentBarrier
+from .browser_lifecycle import CloseIntentBarrier, hand_over_browser_session
 from .clave_movil_support import classify_identity
 from .clave_permanente_metadata import ClavePermanenteSessionMetadata
 from .clave_permanente_support import (
@@ -195,6 +195,34 @@ class ClavePermanenteAuthProvider:
                 dni_nie=dni_nie,
                 password=password,
                 storage_state_path=resume_path,
+                target_url=target_url,
+            )
+
+    async def sign_in_after_refused_probe(
+        self, *, target_url: str | None = None, authority: GovernedFactSource
+    ) -> AeatSession:
+        """Sign in anew after :meth:`probe_persisted_session` found the stored session refused.
+
+        The stored session is not tried again: its record is removed and the
+        login starts at once, in the browser the probe opened when that one is
+        still there and fits the login. The caller vouches that the record is
+        the one the probe refused.
+        """
+        async with self._lifecycle.work():
+            if not await self._drop_context():
+                raise AuthProviderCleanupError(
+                    "ClavePermanenteAuthProvider retained browser resources after a refused probe",
+                    translated_message="errors.auth.auth_auth_provider_cleanup",
+                )
+            self.active_session = None
+            dni_nie = self._require_identity(authority=authority)
+            password = self._require_password()
+            storage_state_path = self._storage_state_path()
+            self._invalidate_persisted(storage_state_path)
+            return await self._fresh_login_locked(
+                dni_nie=dni_nie,
+                password=password,
+                storage_state_path=storage_state_path,
                 target_url=target_url,
             )
 
@@ -400,6 +428,9 @@ class ClavePermanenteAuthProvider:
     async def close(self) -> None:
         """Tear down any retained :class:`BrowserContextPort` and browser session."""
         async with self._lifecycle.close():
+            if hand_over_browser_session(self._browser_session):
+                self._context = None
+                self._browser_session = None
             context_closed = await self._drop_context()
             browser_session_closed = await self._close_browser_session(self._browser_session)
             if browser_session_closed:
@@ -670,7 +701,7 @@ class ClavePermanenteAuthProvider:
         target_path = self._target_path_from_url(target)
         selector_url = self._selector_url(target_path)
 
-        session_like = await self._resolve_browser_session()
+        session_like = self._browser_session or await self._resolve_browser_session()
         self._browser_session = session_like
         context, storage_state, landing_url = await self._capture_fresh_login_state(
             session_like,

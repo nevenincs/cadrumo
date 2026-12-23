@@ -164,6 +164,33 @@ def test_a_session_without_landing_metadata_that_lands_on_the_selector_fails_wit
     assert session_store.exists(provider._storage_state_path())
 
 
+@pytest.mark.parametrize(("non_qr", "browsers"), [(True, 1), (False, 2)])
+def test_a_login_after_a_refused_probe_keeps_its_browser_unless_the_person_must_see_one(
+    tmp_path: Path, operation: PinnedAuthorityOperation, non_qr: bool, browsers: int
+) -> None:
+    calls: list[tuple[str, str]] = []
+    opened: list[bool] = []
+    settings = clave_movil_settings_for(tmp_path, CADRUMO_CLAVE_MOVIL_DNI_NIE=_IDENTITY).model_copy(
+        update={"cadrumo_clave_prefer_non_qr": non_qr, "cadrumo_browser_headless": True}
+    )
+
+    async def factory(settings: Settings) -> BrowserSessionPort:
+        opened.append(settings.cadrumo_browser_headless)
+        return _BrowserSession(_selector_landing(settings), calls)
+
+    provider = ClaveMovilAuthProvider(settings, browser_session_factory=factory)
+    _store_session(provider, landing_url=None)
+
+    async def run(*, authority: GovernedFactSource) -> None:
+        await provider.probe_persisted_session(authority=authority)
+        await provider._fresh_login_browser()
+
+    clave_movil_run(run(authority=operation))
+
+    assert opened == [True, False][:browsers]
+    assert calls.count(("browser-close", "")) == browsers - 1
+
+
 def test_a_session_aeat_still_accepts_is_reused_and_its_deadline_refreshed(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:

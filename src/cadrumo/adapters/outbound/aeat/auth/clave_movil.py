@@ -77,7 +77,7 @@ from ..browser.desktop import interactive_desktop_available
 from ..playwright import PlaywrightTimeoutError
 from . import session_store
 from .authenticator import AEAT_SESSION_IDLE_TTL
-from .browser_lifecycle import CloseIntentBarrier
+from .browser_lifecycle import CloseIntentBarrier, hand_over_browser_session
 from .clave_movil_metadata import ClaveMovilSessionMetadata
 from .clave_movil_page_flow import ClaveMovilPageFlowMixin
 from .clave_movil_salvage import ClaveMovilSessionSalvageMixin
@@ -198,6 +198,33 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
 
             return await self._fresh_login_locked(
                 dni_nie=dni_nie, storage_state_path=resume_path, target_url=target_url, authority=authority
+            )
+
+    async def sign_in_after_refused_probe(
+        self, *, target_url: str | None = None, authority: GovernedFactSource
+    ) -> AeatSession:
+        """Sign in anew after :meth:`probe_persisted_session` found the stored session refused.
+
+        The stored session is not tried again: its record is removed and the
+        login starts at once, in the browser the probe opened when that one is
+        still there and fits the login. The caller vouches that the record is
+        the one the probe refused.
+        """
+        async with self._lifecycle.work():
+            if not await self._drop_context():
+                raise AuthProviderCleanupError(
+                    "ClaveMovilAuthProvider retained browser resources after a refused probe",
+                    translated_message="errors.auth.auth_auth_provider_cleanup",
+                )
+            self.active_session = None
+            dni_nie = self._require_identity(authority=authority)
+            storage_state_path = self._storage_state_path()
+            self._invalidate_persisted(storage_state_path)
+            return await self._fresh_login_locked(
+                dni_nie=dni_nie,
+                storage_state_path=storage_state_path,
+                target_url=target_url,
+                authority=authority,
             )
 
     async def probe_persisted_session(
@@ -561,6 +588,9 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
     async def close(self) -> None:
         """Tear down any retained :class:`BrowserContextPort` and browser session."""
         async with self._lifecycle.close():
+            if hand_over_browser_session(self._browser_session):
+                self._context = None
+                self._browser_session = None
             context_closed = await self._drop_context()
             browser_session_closed = await self._close_browser_session(self._browser_session)
             if browser_session_closed:
@@ -753,6 +783,26 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             )
         return await self._browser_session_factory(settings or self._settings)
 
+    async def _fresh_login_browser(self) -> BrowserSessionPort:
+        """Return the browser of the fresh login, the one a refused probe left open when it fits.
+
+        A login the person must see needs a visible browser, and one the Sede
+        view lends its page to needs the view's own, so neither uses a
+        headless browser a probe opened.
+        """
+        settings = self._fresh_login_settings()
+        probed = self._browser_session
+        if probed is not None:
+            if settings is self._settings and not self._lends_view():
+                return probed
+            if not await self._close_browser_session(probed):
+                raise AuthProviderCleanupError(
+                    "ClaveMovilAuthProvider retained browser resources after a refused probe",
+                    translated_message="errors.auth.auth_auth_provider_cleanup",
+                )
+            self._browser_session = None
+        return await self._resolve_browser_session(settings=settings)
+
     async def _drop_context(self) -> bool:
         context = self._context
         closed = await self._close_context(context, reason="_drop_context")
@@ -870,7 +920,7 @@ class ClaveMovilAuthProvider(ClaveMovilPageFlowMixin, ClaveMovilSessionSalvageMi
             )
         attempt_context = self._attempt_context(authority=authority)
 
-        session_like = await self._resolve_browser_session(settings=self._fresh_login_settings())
+        session_like = await self._fresh_login_browser()
         self._browser_session = session_like
         context, storage_state, landing_url, verification_code = await self._capture_fresh_login_state(
             session_like,
