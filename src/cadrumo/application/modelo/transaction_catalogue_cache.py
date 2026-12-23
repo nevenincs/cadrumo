@@ -69,8 +69,12 @@ class MemoizedTransactionCatalogueRepository:
         cached = self._id_catalogues.get(key)
         if cached is None:
             requested = set(key)
-            for partition in self._partition_catalogues.values():
-                available_catalogue = partition.in_window
+            # A dated window is decoded by the same addressed-row read as an id read, so its rows serve one.
+            loaded = (
+                *(partition.in_window for partition in self._partition_catalogues.values()),
+                *self._dated_catalogues.values(),
+            )
+            for available_catalogue in loaded:
                 available = available_catalogue.transactions
                 if requested.issubset(available):
                     # A full partition is already the canonical, validated

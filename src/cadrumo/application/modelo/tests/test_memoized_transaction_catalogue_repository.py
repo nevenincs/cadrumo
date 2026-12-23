@@ -204,6 +204,40 @@ def test_targeted_id_read_reuses_an_already_decrypted_partition(
     )
 
 
+def test_targeted_id_read_reuses_an_already_decrypted_dated_window(
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
+) -> None:
+    january_transaction = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
+    february_transaction = memoized_transaction("provider-row-2", date(_YEAR, 2, 15))
+    april_transaction = memoized_transaction("provider-row-3", date(_YEAR, 4, 10))
+    repository.save(
+        memoized_catalogue(january_transaction, february_transaction, april_transaction, authority=operation),
+        operation=operation,
+    )
+    memoized = MemoizedTransactionCatalogueRepository(repository)
+
+    window = memoized.load_dated_in_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31), operation=operation)
+    whole_window = memoized.load_by_ids(tuple(window.transactions), operation=operation)
+    held = memoized.load_by_ids((january_transaction.transaction_id,), operation=operation)
+
+    assert memoized_transaction_ids(window) == {january_transaction.transaction_id, february_transaction.transaction_id}
+    assert whole_window is window
+    assert held.get(january_transaction.transaction_id) is window.get(january_transaction.transaction_id)
+    assert memoized_transaction_ids(held) == {january_transaction.transaction_id}
+    assert repository.load_by_ids_calls == 0
+
+    # A set the window does not hold whole is read from the repository, all of it.
+    straddling = memoized.load_by_ids(
+        (january_transaction.transaction_id, april_transaction.transaction_id), operation=operation
+    )
+
+    assert memoized_transaction_ids(straddling) == {
+        january_transaction.transaction_id,
+        april_transaction.transaction_id,
+    }
+    assert repository.load_by_ids_calls == 1
+
+
 def test_partition_cache_is_keyed_by_exact_window(
     repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
 ) -> None:
