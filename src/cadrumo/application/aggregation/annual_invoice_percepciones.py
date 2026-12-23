@@ -38,7 +38,11 @@ from ...domain.invoices.models import Invoice
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.retencion_facts import load_retencion_actividades_rates
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader, InvoiceCatalogueReadPorts
-from .modelo_bindings_retenciones import RetencionesAggregationSourceResolver, received_invoice_finding_diagnostic
+from .modelo_bindings_retenciones import (
+    MovementsReadOnce,
+    RetencionesAggregationSourceResolver,
+    received_invoice_finding_diagnostic,
+)
 from .received_invoice_withholding import (
     ReceivedInvoiceWithholding,
     ReceivedInvoiceWithholdingFinding,
@@ -140,6 +144,7 @@ def read_annual_invoice_percepciones(
             invoice_reader=invoices, transaction_reader=invoice_catalogue.transaction_reader
         ),
     )
+    movements = MovementsReadOnce(invoice_catalogue.transaction_reader)
     observations: list[WithholdingObservation] = []
     findings = _YearFindings()
     unstated: dict[str, UnstatedInvoiceSubclave] = {}
@@ -151,6 +156,7 @@ def read_annual_invoice_percepciones(
             period=quarter,
             stored=retencion_ports.repository.load_observations(periodic_modelo, quarter),
             authority=operation,
+            movements=movements,
         )
         findings.add(read)
         declared = _declared_in(stored_percepciones, quarter)

@@ -10,8 +10,10 @@ rate of RIRPF art. 95.1).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import override
 
 import pytest
 
@@ -37,6 +39,7 @@ from ..withholding_source import WithholdingSourceResolver
 from .received_invoice_withholding_support import (
     NATURAL_PERSON_PROFESSIONAL_NIF,
     PROFESSIONAL_COMPANY_NIF,
+    MovementReader,
     invoice_catalogue_ports,
     paying_movement,
     received_invoice,
@@ -301,3 +304,38 @@ def test_a_rate_several_subclaves_share_declares_the_amounts_and_names_the_missi
     assert [(note.reason, note.fact.sentence if note.fact else None) for note in annual.diagnostics] == [
         ("source_domain_not_ready", CalculationNoteSentence.WITHHOLDING_INVOICE_SUBCLAVE_UNSTATED)
     ]
+
+
+class _CountedMovements(MovementReader):
+    """A movement reader that records how often its movements are read by key."""
+
+    def __init__(self, catalogue: TransactionCatalogue) -> None:
+        super().__init__(catalogue)
+        self.reads = 0
+
+    @override
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        self.reads += 1
+        return super().load_by_ids(transaction_ids, operation=operation)
+
+
+def test_the_four_quarters_share_one_read_of_the_paying_movements(operation: PinnedAuthorityOperation) -> None:
+    ports = _ports(_three_quarters(), operation)
+    counted = _CountedMovements(
+        TransactionCatalogue.from_transactions(
+            tuple(movement for _, movements in _three_quarters() for movement in movements), authority=operation
+        )
+    )
+
+    resolution = WithholdingSourceResolver(
+        ports=PercepcionObservationPorts(repository=_PercepcionStore(())),
+        retencion_ports=RetencionObservationPorts(repository=_RetencionStore({})),
+        invoice_catalogue=InvoiceCatalogueReadPorts(invoice_reader=ports.invoice_reader, transaction_reader=counted),
+    ).resolve(_context("190", "0A", operation))
+
+    assert counted.reads == 1
+    assert _rows(resolution, "retencion-practicada") == _rows(
+        _annual(_three_quarters(), operation), "retencion-practicada"
+    )
