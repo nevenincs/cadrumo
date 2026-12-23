@@ -31,6 +31,9 @@ _TEXT_MARK: Final[str] = "'"
 
 def is_formula_like(text: str) -> bool:
     """Whether a spreadsheet program would read ``text`` as a formula rather than as words."""
+    # Most cells start with a letter or digit, which no mark, indent or formula lead can follow.
+    if not text or (text[0] not in _FORMULA_LEADS and text[0] != _TEXT_MARK and not text[0].isspace()):
+        return False
     core = text.lstrip(_TEXT_MARK)
     if not core or _PLAIN_NUMBER.fullmatch(core) is not None:
         return False
