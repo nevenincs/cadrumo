@@ -7578,6 +7578,9 @@ mcp:
       vonatkozik
     cursor_past_end: 'a(z) %{cursor} ``cursor`` a végén túl van: a válasz %{total}
       elemet tartalmaz'
+    definition_id_names_operation: 'Az operation_id egy futást nevez meg, nem műveletet:
+      ez az eszköz definition_id-t vár, a művelet nevét, például modelo.work.calculate.
+      Az ``observe`` ezzel az operation_id-vel megadja a lefuttatott definition_id-t'
     effect_unknown: 'A művelet rögzítette, hogy a hatásának mértéke nem ismert, ami
       nem hiba, és nem bizonyíték arra, hogy semmi sem változott. Ne küldd be újra:
       olvasd el a rekordokat, amelyeket ír, és mondd meg a felhasználónak, hogy a
@@ -7596,6 +7599,11 @@ mcp:
       műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a
       rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni,
       küldj új idempotency_key-t.'
+    idempotency_key_spent_unreadable: Ez az idempotency_key már a(z) %{operation_id}
+      műveletet nevezi meg, amely itt már nem indítható el és nem olvasható, ahogy
+      a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem
+      futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett.
+      Ha újra le akarod futtatni, küldj új idempotency_key-t.
     key_profile_note: 'Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz
       tartozik, amely ki van töltve.'
     keychain_remedy: Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben

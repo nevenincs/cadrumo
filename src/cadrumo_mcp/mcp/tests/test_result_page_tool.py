@@ -38,6 +38,7 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.application.operations.persistence.replay import OperationReplayStatus
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.operations import (
     OperationEffect,
@@ -627,6 +628,27 @@ async def test_the_result_of_a_stopped_operation_carries_what_it_recorded_about_
     }
     detail_request = expected.model_copy(update={"result_schema": operation_error_detail_schema()})
     assert client.document_requests == [expected, detail_request] * 2
+
+
+@pytest.mark.anyio
+async def test_the_result_document_of_a_stopped_operation_says_why_in_words() -> None:
+    worded = _DETAIL.model_copy(
+        update={"refusal_words": "This account is already registered.", "refusal_words_language": OutputLanguage.EN}
+    )
+    profile_id = uuid4()
+    client = _StoppedClient(profile_id, auth_registry(), detail="recorded", recorded=worded)
+    adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
+    try:
+        stopped = await adapter.call("result", {"result": {"operation_id": observed_operation_id()}})
+    finally:
+        await adapter.close()
+    assert stopped["document"] == {
+        **_not_successful(),
+        "refusal_words": "This account is already registered.",
+        "refusal_words_language": "en",
+    }
+    assert stopped["code"] == "operation_not_successful"
+    assert stopped["error_detail"] == worded.model_dump(mode="json")
 
 
 @pytest.mark.anyio

@@ -5603,6 +5603,7 @@
 "mcp.notice.cursor_citation_only": "cursor solo se aplica a una cita exacta cuyo texto es demasiado largo para una respuesta",
 "mcp.notice.cursor_formula_only": "cursor solo se aplica a una expresión de fórmula demasiado larga para una respuesta",
 "mcp.notice.cursor_past_end": "el cursor %{cursor} está más allá del final: la respuesta contiene %{total}",
+"mcp.notice.definition_id_names_operation": "operation_id nombra una ejecución, no una operación: esta herramienta recibe definition_id, el nombre de la operación, por ejemplo modelo.work.calculate. ``observe`` con ese operation_id responde el definition_id que ejecutó",
 "mcp.notice.effect_unknown": "La operación registró que se desconoce el alcance de su efecto, lo cual no es un fallo ni prueba de que no cambiara nada. No la envíes de nuevo: lee los registros que escribe y dile a la persona que se desconoce el resultado.",
 "mcp.notice.expression_detail": "formula_expression_json es la expresión como texto JSON, cortada en ventanas: une las ventanas en orden y luego analiza",
 "mcp.notice.faults_cover": "los campos propios del payload por nombre, según el esquema de solicitud que devuelve ``describe``; el modelo de solicitud puede rechazar un payload por una regla sobre un valor, que esta lista no muestra",
@@ -5610,6 +5611,7 @@
 "mcp.notice.field_unknown": "la solicitud no tiene ese campo",
 "mcp.notice.formulas_detail": "Las filas son resúmenes sin la expresión: léela con ``query=casilla``, ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``",
 "mcp.notice.idempotency_key_spent": "Esta idempotency_key ya se usó en la operación {operation_id}, así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación, aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
+"mcp.notice.idempotency_key_spent_unreadable": "Esta idempotency_key ya nombra la operación %{operation_id}, que aquí ya no se puede iniciar ni leer, como ocurre con las que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada. Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
 "mcp.notice.key_profile_note": "Omítelo: la clave de esta sesión pertenece a un solo perfil, que ya está rellenado.",
 "mcp.notice.keychain_remedy": "Este servidor se ejecuta en un inicio de sesión de Windows sin credenciales, así que no puede usar el almacén protegido de credenciales y no se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie sesión en el escritorio y que ejecute Cadrumo y este agente desde ese inicio de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.modelo_not_in_support": "el modelo %{modelo} no está en la matriz de capacidades",
@@ -10935,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c52d354dd5f1afa449b829e7dfceb646829ffa2269b958f8479abb2e062c4598"
+"source_sha256": "0014301639b2530d757a74ce43d9be24bfc818e2074247d336691ead93fb1efe"
 }

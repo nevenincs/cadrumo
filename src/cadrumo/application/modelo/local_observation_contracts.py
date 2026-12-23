@@ -69,12 +69,20 @@ class ModeloLocalObservationMutationRequest(BaseModel):
     actor: ModeloActorLabel | None = None
     reason: OperatorReason
 
+    @field_validator("casilla_values")
+    @classmethod
+    def _casillas_in_canonical_order(
+        cls, value: tuple[ModeloLocalObservationCasillaValue, ...]
+    ) -> tuple[ModeloLocalObservationCasillaValue, ...]:
+        """Take the casillas in any order and hold them by id, since their order says nothing."""
+        return tuple(sorted(value, key=lambda row: row.casilla_id))
+
     @model_validator(mode="after")
     def _action_values(self) -> Self:
         """Require the exact input shape for the selected mutation."""
         keys = tuple(row.casilla_id for row in self.casilla_values)
-        if keys != tuple(sorted(set(keys))):
-            raise ValueError("local observation casilla values must be unique and sorted")
+        if len(set(keys)) != len(keys):
+            raise ValueError("a local observation names each casilla once")
         if self.action == "record" and not self.casilla_values:
             raise ValueError("recording a local observation requires at least one casilla value")
         if self.action == "clear" and self.casilla_values:

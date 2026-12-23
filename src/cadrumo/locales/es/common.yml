@@ -7608,6 +7608,10 @@ mcp:
       larga para una respuesta
     cursor_past_end: 'el cursor %{cursor} está más allá del final: la respuesta contiene
       %{total}'
+    definition_id_names_operation: 'operation_id nombra una ejecución, no una operación:
+      esta herramienta recibe definition_id, el nombre de la operación, por ejemplo
+      modelo.work.calculate. ``observe`` con ese operation_id responde el definition_id
+      que ejecutó'
     effect_unknown: 'La operación registró que se desconoce el alcance de su efecto,
       lo cual no es un fallo ni prueba de que no cambiara nada. No la envíes de nuevo:
       lee los registros que escribe y dile a la persona que se desconoce el resultado.'
@@ -7624,6 +7628,11 @@ mcp:
       así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación,
       aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una
       idempotency_key nueva.'
+    idempotency_key_spent_unreadable: Esta idempotency_key ya nombra la operación
+      %{operation_id}, que aquí ya no se puede iniciar ni leer, como ocurre con las
+      que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada.
+      Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla
+      de nuevo, envía una idempotency_key nueva.
     key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
       que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin

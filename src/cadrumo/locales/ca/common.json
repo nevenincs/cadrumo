@@ -5603,6 +5603,7 @@
 "mcp.notice.cursor_citation_only": "cursor només s'aplica a una cita exacta el text de la qual és massa llarg per a una resposta",
 "mcp.notice.cursor_formula_only": "cursor només s'aplica a una expressió de fórmula massa llarga per a una resposta",
 "mcp.notice.cursor_past_end": "el cursor %{cursor} és més enllà del final: la resposta conté %{total}",
+"mcp.notice.definition_id_names_operation": "operation_id anomena una execució, no una operació: aquesta eina rep definition_id, el nom de l'operació, per exemple modelo.work.calculate. ``observe`` amb aquest operation_id respon el definition_id que va executar",
 "mcp.notice.effect_unknown": "L'operació ha registrat que es desconeix l'abast del seu efecte, cosa que no és un error ni prova que no hagi canviat res. No l'enviïs de nou: llegeix els registres que escriu i digues a la persona que es desconeix el resultat.",
 "mcp.notice.expression_detail": "formula_expression_json és l'expressió com a text JSON, tallada en finestres: uneix les finestres en ordre i després analitza",
 "mcp.notice.faults_cover": "els camps propis del payload per nom, segons l'esquema de sol·licitud que retorna ``describe``; el model de sol·licitud pot rebutjar un payload per una regla sobre un valor, que aquesta llista no mostra",
@@ -5610,6 +5611,7 @@
 "mcp.notice.field_unknown": "la sol·licitud no té aquest camp",
 "mcp.notice.formulas_detail": "Les files són resums sense l'expressió: llegeix-la amb ``query=casilla``, ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``",
 "mcp.notice.idempotency_key_spent": "Aquesta idempotency_key ja s'ha utilitzat en l'operació {operation_id}, així que ara no s'ha executat res: el resultat és el registre d'aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per executar-la de nou, envia una idempotency_key nova.",
+"mcp.notice.idempotency_key_spent_unreadable": "Aquesta idempotency_key ja anomena l'operació %{operation_id}, que aquí ja no es pot iniciar ni llegir, com passa amb les que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix els registres que escriu aquesta operació per veure què va fer. Per executar-la de nou, envia una idempotency_key nova.",
 "mcp.notice.key_profile_note": "Omet-lo: la clau d'aquesta sessió pertany a un sol perfil, que ja està emplenat.",
 "mcp.notice.keychain_remedy": "Aquest servidor s'executa en un inici de sessió de Windows sense credencials, així que no pot usar el magatzem protegit de credencials i no es pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la sessió a l'escriptori i que executi Cadrumo i aquest agent des d'aquest inici de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.modelo_not_in_support": "el model %{modelo} no és a la matriu de capacitats",
@@ -10935,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b375c34691f72b8608ca1ebff88e199ea347138b05d85313df41471c322c60ef"
+"source_sha256": "a8aca855c2e6387f546874ed88426ee2c022e54278df64f9af25ad943c278636"
 }

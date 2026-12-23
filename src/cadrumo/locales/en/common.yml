@@ -7434,6 +7434,9 @@ mcp:
     cursor_formula_only: cursor applies only to a formula expression too long for
       one reply
     cursor_past_end: 'cursor %{cursor} is past the end: the answer holds %{total}'
+    definition_id_names_operation: 'operation_id names one run, not an operation:
+      this tool takes definition_id, the operation''s name, such as modelo.work.calculate.
+      ``observe`` with that operation_id answers the definition_id it ran'
     effect_unknown: 'The operation recorded that the extent of its effect is not known,
       which is not a failure and not proof that nothing changed. Do not submit it
       again: read the records it writes, and tell the person the outcome is not known.'
@@ -7449,6 +7452,10 @@ mcp:
     idempotency_key_spent: 'This idempotency_key was already spent on operation {operation_id},
       so nothing ran now: the result is that operation''s record, even if something
       has changed since. To run it again, send a new idempotency_key.'
+    idempotency_key_spent_unreadable: This idempotency_key already names operation
+      %{operation_id}, which can no longer be started or read here, as happens with
+      one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records
+      that operation writes to see what it did. To run it again, send a new idempotency_key.
     key_profile_note: 'Leave it out: this session''s key belongs to one profile, which
       is filled in.'
     keychain_remedy: This server runs in a Windows logon without credentials, so it

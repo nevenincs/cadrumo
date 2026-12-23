@@ -91,7 +91,7 @@ def test_operation_secures_values_and_keeps_wire_decimals_as_text() -> None:
         assert schema["$defs"]["CasillaId"]["type"] == "string"
 
 
-def test_request_requires_sorted_unique_values_and_action_specific_shape() -> None:
+def test_request_takes_casillas_in_any_order_once_each_and_action_specific_shape() -> None:
     value = ModeloLocalObservationCasillaValue(casilla_id="base_imponible", value="125.00")
     recorded = ModeloLocalObservationMutationRequest(
         profile_id=_PROFILE,
@@ -103,7 +103,23 @@ def test_request_requires_sorted_unique_values_and_action_specific_shape() -> No
     )
     assert recorded.casilla_values == (value,)
 
-    with pytest.raises(ValidationError):
+    later = ModeloLocalObservationCasillaValue(casilla_id="cuota", value="25.00")
+    unordered, ordered = (
+        ModeloLocalObservationMutationRequest(
+            profile_id=_PROFILE,
+            action="record",
+            modelo="130",
+            period=_PERIOD,
+            casilla_values=values,
+            reason="operator estimate",
+        )
+        for values in ((later, value), (value, later))
+    )
+    # One canonical order, so the same observation is the same request however it was listed.
+    assert unordered.casilla_values == (value, later)
+    assert unordered == ordered
+
+    with pytest.raises(ValidationError, match="names each casilla once"):
         ModeloLocalObservationMutationRequest(
             profile_id=_PROFILE,
             action="record",

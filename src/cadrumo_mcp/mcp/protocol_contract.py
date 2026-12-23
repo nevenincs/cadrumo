@@ -407,12 +407,47 @@ def _enum_value_matches(value: object, declaration: _FieldSchema) -> bool:
     return isinstance(value, str) and value in declaration["enum"]
 
 
+class ToolArgumentsRefusedError(ValueError):
+    """A tool given an argument it does not take, or not given one it needs."""
+
+    def __init__(self, *, unknown: frozenset[str], missing: frozenset[str], accepted: frozenset[str]) -> None:
+        """Hold the argument names at fault and every name the tool takes."""
+        super().__init__("unknown or missing tool field")
+        self._unknown = unknown
+        self._missing = missing
+        self._accepted = accepted
+
+    def refusal(self, language: str) -> dict[str, Any]:
+        """Name each argument at fault and every one the tool takes, so the next call can be put right.
+
+        An unknown name is repeated only when some tool declares it: any other
+        is the caller's own text.
+        """
+        faults = [
+            {"location": [name], "type": "missing", "message": notice(McpNotice.FIELD_REQUIRED, language)}
+            for name in sorted(self._missing)
+        ]
+        for name in sorted(self._unknown):
+            run_for_definition = name == "operation_id" and "definition_id" in self._accepted
+            which = McpNotice.DEFINITION_ID_NAMES_OPERATION if run_for_definition else McpNotice.FIELD_UNKNOWN
+            location = [name] if name in _DECLARED_ARGUMENTS else []
+            faults.append({"location": location, "type": "extra_forbidden", "message": notice(which, language)})
+        return {"faults": faults, "arguments": sorted(self._accepted)}
+
+
+_DECLARED_ARGUMENTS: Final = frozenset(name for schema in _TOOL_SCHEMAS.values() for name in schema["properties"])
+"""Every argument name some tool takes."""
+
+
 def validate_tool_arguments(name: str, args: dict[str, object]) -> None:
     """Reject unknown, absent, or mistyped fields at the MCP wire boundary."""
     schema = _TOOL_SCHEMAS[name]
     properties = schema["properties"]
-    if set(args) - set(properties) or set(schema["required"]) - set(args):
-        raise ValueError("unknown or missing tool field")
+    unknown, missing = set(args) - set(properties), set(schema["required"]) - set(args)
+    if unknown or missing:
+        raise ToolArgumentsRefusedError(
+            unknown=frozenset(unknown), missing=frozenset(missing), accepted=frozenset(properties)
+        )
     for key, value in args.items():
         declaration = properties[key]
         if not _field_matches(declaration["type"], value, declaration):

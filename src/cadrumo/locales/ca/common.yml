@@ -7599,6 +7599,9 @@ mcp:
       per a una resposta
     cursor_past_end: 'el cursor %{cursor} és més enllà del final: la resposta conté
       %{total}'
+    definition_id_names_operation: 'operation_id anomena una execució, no una operació:
+      aquesta eina rep definition_id, el nom de l''operació, per exemple modelo.work.calculate.
+      ``observe`` amb aquest operation_id respon el definition_id que va executar'
     effect_unknown: 'L''operació ha registrat que es desconeix l''abast del seu efecte,
       cosa que no és un error ni prova que no hagi canviat res. No l''enviïs de nou:
       llegeix els registres que escriu i digues a la persona que es desconeix el resultat.'
@@ -7616,6 +7619,11 @@ mcp:
       {operation_id}, així que ara no s''ha executat res: el resultat és el registre
       d''aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per
       executar-la de nou, envia una idempotency_key nova.'
+    idempotency_key_spent_unreadable: Aquesta idempotency_key ja anomena l'operació
+      %{operation_id}, que aquí ja no es pot iniciar ni llegir, com passa amb les
+      que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix
+      els registres que escriu aquesta operació per veure què va fer. Per executar-la
+      de nou, envia una idempotency_key nova.
     key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
       que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense

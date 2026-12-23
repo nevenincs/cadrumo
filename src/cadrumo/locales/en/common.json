@@ -5603,6 +5603,7 @@
 "mcp.notice.cursor_citation_only": "cursor applies only to an exact citation whose text is too long for one reply",
 "mcp.notice.cursor_formula_only": "cursor applies only to a formula expression too long for one reply",
 "mcp.notice.cursor_past_end": "cursor %{cursor} is past the end: the answer holds %{total}",
+"mcp.notice.definition_id_names_operation": "operation_id names one run, not an operation: this tool takes definition_id, the operation's name, such as modelo.work.calculate. ``observe`` with that operation_id answers the definition_id it ran",
 "mcp.notice.effect_unknown": "The operation recorded that the extent of its effect is not known, which is not a failure and not proof that nothing changed. Do not submit it again: read the records it writes, and tell the person the outcome is not known.",
 "mcp.notice.expression_detail": "formula_expression_json is the expression as JSON text, cut in windows: join the windows in order, then parse",
 "mcp.notice.faults_cover": "the payload's own fields by name, against the request schema describe returns; the request model can refuse a payload for a rule about a value, which this list does not show",
@@ -5610,6 +5611,7 @@
 "mcp.notice.field_unknown": "the request has no such field",
 "mcp.notice.formulas_detail": "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and the same modelo, filing_year and period",
 "mcp.notice.idempotency_key_spent": "This idempotency_key was already spent on operation {operation_id}, so nothing ran now: the result is that operation's record, even if something has changed since. To run it again, send a new idempotency_key.",
+"mcp.notice.idempotency_key_spent_unreadable": "This idempotency_key already names operation %{operation_id}, which can no longer be started or read here, as happens with one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records that operation writes to see what it did. To run it again, send a new idempotency_key.",
 "mcp.notice.key_profile_note": "Leave it out: this session's key belongs to one profile, which is filled in.",
 "mcp.notice.keychain_remedy": "This server runs in a Windows logon without credentials, so it cannot use the protected credential store and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any other secret",
 "mcp.notice.modelo_not_in_support": "modelo %{modelo} is not in the support matrix",
@@ -10935,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "827a4ab07ba7b52ead4d9fcef6841858ee9c1843061f1286c0ac12e50550d654"
+"source_sha256": "ae3c2d6dea74c083ec2d607b2bcf7d59aa59e32a0d90fcebdb6b61318350f8af"
 }

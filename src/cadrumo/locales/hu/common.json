@@ -5603,6 +5603,7 @@
 "mcp.notice.cursor_citation_only": "a ``cursor`` csak az olyan pontos hivatkozásra vonatkozik, amelynek szövege egy válaszhoz túl hosszú",
 "mcp.notice.cursor_formula_only": "a ``cursor`` csak az egy válaszhoz túl hosszú képletkifejezésre vonatkozik",
 "mcp.notice.cursor_past_end": "a(z) %{cursor} ``cursor`` a végén túl van: a válasz %{total} elemet tartalmaz",
+"mcp.notice.definition_id_names_operation": "Az operation_id egy futást nevez meg, nem műveletet: ez az eszköz definition_id-t vár, a művelet nevét, például modelo.work.calculate. Az ``observe`` ezzel az operation_id-vel megadja a lefuttatott definition_id-t",
 "mcp.notice.effect_unknown": "A művelet rögzítette, hogy a hatásának mértéke nem ismert, ami nem hiba, és nem bizonyíték arra, hogy semmi sem változott. Ne küldd be újra: olvasd el a rekordokat, amelyeket ír, és mondd meg a felhasználónak, hogy a kimenet nem ismert.",
 "mcp.notice.expression_detail": "a formula_expression_json a kifejezés JSON-szövegként, ablakokra vágva: egyesítsd az ablakokat sorrendben, majd elemezd",
 "mcp.notice.faults_cover": "a payload saját mezőit név szerint, a ``describe`` által visszaadott kérésséma alapján; a kérésmodell elutasíthat egy payload-ot egy értékre vonatkozó szabály miatt, amelyet ez a lista nem mutat",
@@ -5610,6 +5611,7 @@
 "mcp.notice.field_unknown": "a kérésnek nincs ilyen mezője",
 "mcp.notice.formulas_detail": "A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``, ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period`` értékekkel olvasd",
 "mcp.notice.idempotency_key_spent": "Ezt az idempotency_key-t már felhasználták a(z) {operation_id} műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
+"mcp.notice.idempotency_key_spent_unreadable": "Ez az idempotency_key már a(z) %{operation_id} műveletet nevezi meg, amely itt már nem indítható el és nem olvasható, ahogy a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
 "mcp.notice.key_profile_note": "Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz tartozik, amely ki van töltve.",
 "mcp.notice.keychain_remedy": "Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen be az asztalon, és onnan, az asztali bejelentkezésből futtassa a Cadrumót és ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.modelo_not_in_support": "a(z) %{modelo} modell nincs a képességmátrixban",
@@ -10935,5 +10937,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3f59ae526d9ddfe56a8ff905c6f80ec1c390e04b35beff5b1e84b742262032d9"
+"source_sha256": "b867823db39ecc18047d61399b121f35deb20de8e85647faecacff38a6acd1f5"
 }
