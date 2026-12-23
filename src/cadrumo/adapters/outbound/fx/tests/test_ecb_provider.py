@@ -182,6 +182,45 @@ def test_an_early_january_date_reaches_the_last_december_publication() -> None:
     assert new_year.rate == Decimal("1") / Decimal("1.0400")
 
 
+def test_reading_ahead_asks_for_each_needed_year_once_and_lookups_then_ask_nothing() -> None:
+    """Dates over three years cost one request each year, a year-end closure day included, and keep their own rate."""
+    urls: list[str] = []
+    year_end = {date(year, 12, 30): Decimal("1.1000") + Decimal(year % 10) / 1000 for year in range(_YEAR - 2, _YEAR)}
+    quotes = {"USD": {**year_end, _FRIDAY: Decimal("1.0889")}, "GBP": {_FRIDAY: Decimal("0.84183")}}
+    provider = EcbReferenceRateProvider(fetch=_counting(quotes, urls))
+    needed = [("USD", day) for day in (*year_end, _FRIDAY)] + [("GBP", _FRIDAY), ("EUR", _FRIDAY)]
+
+    provider.read_ahead(needed)
+    provider.read_ahead(needed)
+
+    assert len(urls) == len(set(urls)) == 4
+    for published_on, quote in year_end.items():
+        for asked in (published_on, date(published_on.year, 12, 31), date(published_on.year + 1, 1, 1)):
+            lookup = provider.lookup_eur_rate("USD", asked)
+            assert (lookup.rate, lookup.observation_date) == (Decimal("1") / quote, published_on)
+    assert provider.lookup_eur_rate("USD", _FRIDAY).rate == Decimal("1") / Decimal("1.0889")
+    assert provider.lookup_eur_rate("GBP", _FRIDAY).rate == Decimal("1") / Decimal("0.84183")
+    assert len(urls) == 4
+
+
+def test_a_year_that_could_not_be_read_ahead_is_asked_again_by_its_lookup() -> None:
+    """One request the ECB does not answer costs a second one, not the whole batch."""
+    answer = ecb_csv_fetch(_ECB_QUOTES)
+    failed: list[str] = []
+
+    def fetch(url: str) -> str | None:
+        if ".GBP." in url and not failed:
+            failed.append(url)
+            raise ExchangeRateProviderError("timed out")
+        return answer(url)
+
+    provider = EcbReferenceRateProvider(fetch=fetch)
+    provider.read_ahead([("USD", _FRIDAY), ("GBP", _FRIDAY)])
+
+    assert len(failed) == 1
+    assert provider.lookup_eur_rate("GBP", _FRIDAY).rate == Decimal("1") / Decimal("0.84183")
+
+
 def test_a_date_after_the_years_latest_publication_asks_for_its_own_window() -> None:
     # The year was read before Friday's publication existed; Friday must get
     # its own rate, never Thursday's carried forward from the earlier read.

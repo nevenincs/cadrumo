@@ -13527,6 +13527,18 @@ transactions:
     paged_refusal_remedy: 'Nem lett importálva: egy PDF nem javítható. Importáld ezt
       az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd
       fel ezeket a pénzmozgásokat kézzel.'
+    rate_finding:
+      no_published_rate: 'Euróérték nélküli {currency} sorok: {count}. Az Európai
+        Központi Bank nem tett közzé árfolyamot a dátumaikra. A könyvelésbe {currency}
+        pénznemben kerülnek, és egyetlen bevallás sem számol velük, amíg meg nem adod
+        az euróértéküket.'
+      provider_unreachable: 'Euróérték nélküli {currency} sorok ebben az előnézetben:
+        {count}. Az Európai Központi Bank árfolyamait nem sikerült beolvasni. Az importáláshoz
+        ezek az árfolyamok kellenek, ezért ellenőrizd a kapcsolatot, és próbáld újra.'
+      unsupported_currency: 'Euróérték nélküli {currency} sorok: {count}. Az Európai
+        Központi Bank nem tesz közzé árfolyamot erre a pénznemre. A könyvelésbe {currency}
+        pénznemben kerülnek, és egyetlen bevallás sem számol velük, amíg meg nem adod
+        az euróértéküket.'
     reader_setup:
       choose_model: Egyik kiválasztott olvasómodell sem tudja beolvasni ezt a kivonatot.
         Válassz egyet az MI-beállításokban, és importálj újra, vagy importáld a bankod

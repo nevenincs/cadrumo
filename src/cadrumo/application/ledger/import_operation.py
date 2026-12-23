@@ -26,6 +26,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.optional_extras import MissingOptionalExtraError
+from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -68,7 +69,12 @@ from .actions_import import (
     plan_ledger_import_sources,
     prepare_ledger_source_import,
 )
-from .import_finding_words import paged_refusal_remedy, refusal_finding_words, row_limit_remedy
+from .import_finding_words import (
+    paged_refusal_remedy,
+    refusal_finding_words,
+    row_limit_remedy,
+    rows_without_rate_words,
+)
 from .import_ports import (
     LedgerImportFilesRefusedError,
     LedgerImportInvalidRowsError,
@@ -84,6 +90,7 @@ from .import_ports import (
 from .models import (
     LedgerImportDuplicateRule,
     LedgerImportPreviewRow,
+    LedgerImportRateProblem,
     LedgerSourceImportCommand,
     LedgerSourceImportResult,
 )
@@ -129,6 +136,8 @@ rows of a written import are read page by page through the ledger list by the
 result's ``import_batch_id``."""
 MAX_LEDGER_IMPORT_ROW_FINDINGS = 200
 """The invalid-row findings one refused file carries; its counts still state every invalid row."""
+MAX_LEDGER_IMPORT_RATE_WORDS = 64
+"""The sentences an import serves on rows without a euro value, one per currency and cause."""
 MAX_LEDGER_IMPORT_DIAGNOSTICS = MAX_LEDGER_IMPORT_LISTED_ROWS + (2 * MAX_LEDGER_IMPORT_FILES) + 1
 """The listed per-row diagnostics, each file's own, and the one that names rows already stored."""
 MAX_LEDGER_IMPORT_EVENTS = 4 * MAX_LEDGER_IMPORT_LISTED_ROWS
@@ -441,6 +450,22 @@ class LedgerImportSkippedRow(BaseModel):
     problem: Literal[LedgerImportRowProblem.ZERO_AMOUNT] = LedgerImportRowProblem.ZERO_AMOUNT
 
 
+class LedgerImportUnconvertedRow(BaseModel):
+    """One imported foreign-currency row with no euro value, by its file's position in the plan, and why.
+
+    ``row`` is its one-based position in the file, header rows included. The
+    row is imported in its own currency and stays out of every return until it
+    has a euro value.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    file_index: NonNegativeInt
+    row: PositiveInt
+    currency: IsoCurrencyCodeText
+    problem: LedgerImportRateProblem
+
+
 class LedgerImportLikelyDuplicateMatch(BaseModel):
     """One imported row that may repeat a movement: the movement it matched, and the rule that matched them.
 
@@ -547,6 +572,14 @@ class LedgerImportResultProjection(BaseModel):
     """The first rows a read file prints that move no money, set aside rather than imported, in plan and file order."""
     zero_amount_row_count: NonNegativeInt = 0
     """How many rows the read files set aside for moving no money, of which ``zero_amount_rows`` names the first."""
+    rows_without_rate: tuple[LedgerImportUnconvertedRow, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
+    )
+    """The first imported foreign-currency rows that have no euro value, in plan and file order."""
+    rows_without_rate_count: NonNegativeInt = 0
+    """How many imported rows have no euro value, of which ``rows_without_rate`` names the first."""
+    rows_without_rate_words: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_RATE_WORDS)
+    """What leaves those rows without a euro value: one sentence per currency and cause, with its row count."""
     own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
         default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
     )
@@ -580,6 +613,8 @@ class LedgerImportResultProjection(BaseModel):
             raise ValueError("ledger import preview exceeds the listed row bound")
         if self.zero_amount_row_count < len(self.zero_amount_rows):
             raise ValueError("ledger import counts at least the set-aside rows it names")
+        if self.rows_without_rate_count < len(self.rows_without_rate):
+            raise ValueError("ledger import counts at least the unconverted rows it names")
         return self
 
 
@@ -627,6 +662,7 @@ class LedgerImportExecutionResult(BaseModel):
     refused_files: tuple[LedgerImportFileRefusal, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_REFUSALS)
     statement_accounts: tuple[LedgerImportStatementAccount, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     registered_own_account_id: OwnAccountId | None = None
+    rows_without_rate_words: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_RATE_WORDS)
     own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
         default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
     )
@@ -826,6 +862,15 @@ def project_ledger_import_result(
             for finding in item.skipped_rows
         )[:MAX_LEDGER_IMPORT_LISTED_ROWS],
         zero_amount_row_count=sum(len(item.skipped_rows) for item in result.files),
+        rows_without_rate=tuple(
+            LedgerImportUnconvertedRow(
+                file_index=item.file_index, row=row.row, currency=row.currency, problem=row.problem
+            )
+            for item in result.files
+            for row in item.result.rows_without_rate
+        )[:MAX_LEDGER_IMPORT_LISTED_ROWS],
+        rows_without_rate_count=sum(len(item.result.rows_without_rate) for item in result.files),
+        rows_without_rate_words=result.rows_without_rate_words,
         own_account_choices=result.own_account_choices,
         preview_files=_listed_preview_files(result),
         bucket_id=facts.bucket_id,
@@ -1296,6 +1341,10 @@ def _persist_staged_imports(
         if isinstance(payload, LedgerImportRequest)
         else (),
         registered_own_account_id=registered_own_account_id,
+        rows_without_rate_words=rows_without_rate_words(
+            (row for item in files for row in item.result.rows_without_rate),
+            locale=served_words_language().value,
+        )[:MAX_LEDGER_IMPORT_RATE_WORDS],
     )
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from uuid import UUID
 
-from pydantic import BaseModel, NonNegativeInt
+from pydantic import BaseModel, Field, NonNegativeInt
 
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -24,6 +24,7 @@ from ..operations.secret_submission import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .import_operation import (
+    MAX_LEDGER_IMPORT_RATE_WORDS,
     LedgerImportExecutionResult,
     LedgerImportExecutor,
     LedgerImportFileRefusal,
@@ -45,6 +46,9 @@ class LedgerImportStreamProjection(BaseModel):
     likely_duplicates: NonNegativeInt
     dry_run: bool
     source_sha256: ContentDigest | None = None
+    rows_without_rate_count: NonNegativeInt = 0
+    rows_without_rate_words: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_RATE_WORDS)
+    """What leaves those rows without a euro value: one sentence per currency and cause, with its row count."""
     refusal: LedgerImportFileRefusal | None = None
 
     @property
@@ -74,6 +78,8 @@ def project_ledger_import_stream_result(
         likely_duplicates=counts.likely_duplicates if counts is not None else 0,
         dry_run=result.dry_run,
         source_sha256=file.source_sha256 if file is not None else None,
+        rows_without_rate_count=len(counts.rows_without_rate) if counts is not None else 0,
+        rows_without_rate_words=result.rows_without_rate_words,
         refusal=result.refused_files[0] if result.refused_files else None,
     )
     if terminal_receipt.effect is not projection.settled_effect:

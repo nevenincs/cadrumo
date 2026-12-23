@@ -13604,6 +13604,19 @@ transactions:
     paged_refusal_remedy: 'No importat: un PDF no es pot corregir. Importa aquest
       període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
       moviments a mà.'
+    rate_finding:
+      no_published_rate: 'Files en {currency} sense valor en euros: {count}. El Banc
+        Central Europeu no va publicar cap tipus de canvi per a les seves dates. Entren
+        al llibre en {currency} i cap declaració no les compta fins que n''indiquis
+        el valor en euros.'
+      provider_unreachable: 'Files en {currency} sense valor en euros en aquesta vista
+        prèvia: {count}. No s''han pogut llegir els tipus de canvi del Banc Central
+        Europeu. Per importar-les calen aquests tipus, així que comprova la teva connexió
+        i torna-ho a provar.'
+      unsupported_currency: 'Files en {currency} sense valor en euros: {count}. El
+        Banc Central Europeu no publica cap tipus de canvi per a aquesta moneda. Entren
+        al llibre en {currency} i cap declaració no les compta fins que n''indiquis
+        el valor en euros.'
     reader_setup:
       choose_model: Cap model de lectura triat no pot llegir aquest extracte. Tria'n
         un als ajustos d'IA i torna a importar, o importa el CSV que exporta el teu

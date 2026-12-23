@@ -13132,6 +13132,17 @@ transactions:
     paged_refusal_remedy: 'Not imported: a PDF cannot be corrected. Import that period
       from the CSV, Excel or OFX file your bank exports, or add those movements by
       hand.'
+    rate_finding:
+      no_published_rate: 'Rows in {currency} without a value in euros: {count}. The
+        European Central Bank published no rate for their dates. They enter the ledger
+        in {currency}, and no return counts them until you give their value in euros.'
+      provider_unreachable: 'Rows in {currency} without a value in euros in this preview:
+        {count}. The European Central Bank''s exchange rates could not be read. Importing
+        them needs those rates, so check your connection and try again.'
+      unsupported_currency: 'Rows in {currency} without a value in euros: {count}.
+        The European Central Bank publishes no rate for that currency. They enter
+        the ledger in {currency}, and no return counts them until you give their value
+        in euros.'
     reader_setup:
       choose_model: No chosen reading model can read this statement. Choose one in
         the AI settings and import again, or import your bank's CSV export of the

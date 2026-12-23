@@ -101,8 +101,8 @@ class CadrumoTimeoutSettings(BaseSettings):
         default=15,
         gt=0,
         description=(
-            "Timeout (seconds) for one ECB Data Portal euro reference-rate lookup. A ledger import "
-            "resolves one lookup per distinct currency/date, so this budget bounds a single "
-            "observation query rather than the whole import."
+            "Timeout (seconds) for one ECB Data Portal euro reference-rate lookup. A lookup asks for "
+            "one currency's calendar year, so this budget bounds a single such request rather than "
+            "a whole ledger import."
         ),
     )

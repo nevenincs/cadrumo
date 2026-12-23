@@ -72,6 +72,8 @@ from ..models import (
     LedgerImportDiagnosticReport,
     LedgerImportLikelyDuplicate,
     LedgerImportPreviewRow,
+    LedgerImportRateProblem,
+    LedgerImportRowWithoutRate,
     LedgerSourceImportResult,
     LedgerSourceValidationReport,
     LedgerSourceVerificationReport,
@@ -633,6 +635,10 @@ def _execution_at_the_row_bound(*, dry_run: bool) -> LedgerImportExecutionResult
         ),
         validations=(LedgerSourceValidationReport(valid=True),),
         sources=(LedgerSourceVerificationReport(requested=False),),
+        rows_without_rate=tuple(
+            LedgerImportRowWithoutRate(row=index + 2, currency="USD", problem=LedgerImportRateProblem.NO_PUBLISHED_RATE)
+            for index in range(rows)
+        ),
         diagnostics=(*repeated, gap),
         preview_rows=(preview,) * rows if dry_run else (),
     )
@@ -667,8 +673,10 @@ def test_an_import_at_the_row_bound_counts_every_row_and_names_only_the_first(*,
         projected.likely_duplicate_transaction_refs,
         projected.likely_duplicate_matches,
         projected.zero_amount_rows,
+        projected.rows_without_rate,
     )
-    assert [len(items) for items in listed] == [MAX_LEDGER_IMPORT_LISTED_ROWS] * 4
+    assert [len(items) for items in listed] == [MAX_LEDGER_IMPORT_LISTED_ROWS] * 5
+    assert projected.rows_without_rate_count == MAX_LEDGER_IMPORT_ROWS
     assert [ref.transaction_id for ref in projected.imported_transaction_refs] == [
         f"{index:064x}" for index in range(MAX_LEDGER_IMPORT_LISTED_ROWS)
     ]

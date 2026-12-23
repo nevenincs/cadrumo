@@ -24,6 +24,7 @@ from ....core.period import Period
 from ....core.request_faults import request_faults
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operations.access_resolution import (
     ADMISSION_ENTRY_ACTIONS,
     ADMISSION_REPLAY_ACTIONS,
@@ -78,12 +79,15 @@ def test_scope_requires_all_periods_when_a_read_is_not_exact() -> None:
     ) == (frozenset({annual}), False, False)
 
 
+_YEAR = filing_year_envelope().horizon
+
+
 @pytest.mark.parametrize("language", list(OutputLanguage))
 def test_a_quarterly_readiness_request_without_a_period_is_refused_naming_the_periods(
     language: OutputLanguage,
 ) -> None:
     """Admission refuses the request at its period, in the request's language, before anything runs."""
-    request = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="303", filing_year=2025, language=language)
+    request = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="303", filing_year=_YEAR, language=language)
     with bundled_indexed_authority().operation() as operation, pytest.raises(ValidationError) as refused:
         validate_governed_model(request, authority=operation)
 
@@ -96,12 +100,12 @@ def test_a_quarterly_readiness_request_without_a_period_is_refused_naming_the_pe
 
 def test_a_readiness_request_keeps_the_annual_period_and_a_named_one() -> None:
     """An annual modelo needs no period, and a named period is left to the registry selection."""
-    annual = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="390", filing_year=2025)
+    annual = ModeloReadinessOperationRequest(profile_id=uuid4(), modelo="390", filing_year=_YEAR)
     named = ModeloReadinessOperationRequest(
         profile_id=uuid4(),
         modelo="303",
-        filing_year=2025,
-        period=PublicPeriod.from_period(Period.from_year_and_code(2025, "3T")),
+        filing_year=_YEAR,
+        period=PublicPeriod.from_period(Period.from_year_and_code(_YEAR, "3T")),
     )
     with bundled_indexed_authority().operation() as operation:
         assert validate_governed_model(annual, authority=operation) == annual

@@ -88,8 +88,8 @@ def test_every_note_about_missing_303_returns_names_its_casilla_and_the_missing_
                 CalculationSourceContext(
                     bucket_id="annual-partition-completeness",
                     modelo="390",
-                    filing_year=2025,
-                    period=Period.from_year_and_code(2025, "0A"),
+                    filing_year=snapshot.filing_year,
+                    period=Period.from_year_and_code(snapshot.filing_year, "0A"),
                     revision=snapshot.revision,
                     operation=authority_operation,
                 ),
@@ -103,11 +103,11 @@ def test_every_note_about_missing_303_returns_names_its_casilla_and_the_missing_
         assert {None if note.casilla_id is None else numbers[note.casilla_id] for note in notes} == {"85", "97", "662"}
         for note in notes:
             assert "303" in note.message
-            assert "2025" in note.message
+            assert str(snapshot.filing_year) in note.message
             assert "1T,2T,3T,4T" in note.message
             assert note.fact is not None
             assert dict(note.fact.values)["modelo"] == "303"
-            assert dict(note.fact.values)["year"] == "2025"
+            assert dict(note.fact.values)["year"] == str(snapshot.filing_year)
             assert dict(note.fact.values)["box"] in {"85", "97", "662"}
 
 
@@ -123,14 +123,14 @@ def test_annual_evidence_diagnostics_name_only_the_actual_unresolved_binding() -
 
     diagnostics = annual_source_evidence_diagnostics(
         revision=snapshot.revision,
-        filing_year=2025,
+        filing_year=snapshot.filing_year,
         missing_periods=("2T",),
         binding_ids=(unresolved_binding_id,),
         resolver_id="iva_compensation_annual_partition",
     )
 
     assert [diagnostic.binding_id for diagnostic in diagnostics] == [unresolved_binding_id]
-    assert "2025 for 2T are missing" in diagnostics[0].message
+    assert f"{snapshot.filing_year} for 2T are missing" in diagnostics[0].message
     assert not set(resolved_binding_ids) & {diagnostic.binding_id for diagnostic in diagnostics}
 
 

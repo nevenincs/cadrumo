@@ -113,7 +113,8 @@ def test_every_bound_carry_advisory_names_its_box_and_the_return_it_waits_on() -
         assert (notice.context or {})["casilla_id"] == boxes[source]
         assert boxes[source] in notice.message
         assert "200" in notice.message
-        assert "2024" in notice.message
+        assert diagnostic.fact is not None
+        assert dict(diagnostic.fact.values)["year"] in notice.message
         named.add(source)
     assert named == set(boxes)
 

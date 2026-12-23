@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
@@ -45,7 +45,8 @@ from ...core.period import Period
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import emit_bucket_events
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount
+from ...domain.currency.errors import ExchangeRateProviderError
+from ...domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount, NormalizedAmount
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.import_fingerprints import (
@@ -91,6 +92,8 @@ from .models import (
     LedgerImportOperationResult,
     LedgerImportPreviewOutcome,
     LedgerImportPreviewRow,
+    LedgerImportRateProblem,
+    LedgerImportRowWithoutRate,
     LedgerSourceImportCommand,
     LedgerSourceImportResult,
     LedgerSourceValidationReport,
@@ -181,12 +184,14 @@ class _ImportRowPlan(NamedTuple):
     are imported but share an effective date and amount with a row already
     stored or earlier in the same batch, so the operator is warned;
     ``likely_duplicate_matches`` names what each of them matched.
+    ``rows_without_rate`` names the imported rows that have no euro value.
     """
 
     imported: tuple[Transaction, ...]
     skipped_refs: tuple[BucketTransactionRef, ...]
     likely_duplicate_refs: tuple[BucketTransactionRef, ...]
     likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...]
+    rows_without_rate: tuple[LedgerImportRowWithoutRate, ...]
 
 
 class _PreparedSourceImport(NamedTuple):
@@ -262,14 +267,88 @@ def apply_fx_conversion(
     """
     if raw.currency == DEFAULT_CURRENCY or currency_normalizer is None:
         return (None, None, None, None)
-    rate_date = raw.value_date or raw.booked_date
-    result = currency_normalizer.normalize(MonetaryAmount(amount=raw.amount, currency=raw.currency), rate_date)
+    return _fx_fields(_normalized_amount(raw, currency_normalizer))
+
+
+def _rate_date(raw: RawTransaction) -> date:
+    return raw.value_date or raw.booked_date
+
+
+def _normalized_amount(raw: RawTransaction, currency_normalizer: CurrencyNormalizationService) -> NormalizedAmount:
+    return currency_normalizer.normalize(MonetaryAmount(amount=raw.amount, currency=raw.currency), _rate_date(raw))
+
+
+def _fx_fields(result: NormalizedAmount) -> tuple[Decimal | None, Decimal | None, str | None, str | None]:
+    """The stored conversion fields of ``result``, all ``None`` without a rate."""
     if result.status is not CurrencyNormalizationStatus.NORMALIZED or result.rate is None or result.eur_amount is None:
         return (None, None, None, None)
     # value_in_eur is the non-negative EUR magnitude; flow is carried solely by
     # direction (Transaction.value_in_eur rejects negatives).
     rate_date_iso = result.rate_date.isoformat() if result.rate_date is not None else None
     return (result.rate, abs(result.eur_amount), result.rate_source, rate_date_iso)
+
+
+class _BatchConversion:
+    """Converts one batch's foreign rows, reading their rates together and naming the rows left without a rate.
+
+    A statement can span years and currencies, so the first conversion lets the
+    rate authority read every rate the batch needs at once. With ``name_unreachable``, a rate
+    authority that does not answer leaves its rows unconverted and named, and
+    is asked no more for that currency; otherwise its failure raises, so an
+    import never stores a row unconverted for want of an answer.
+    """
+
+    def __init__(
+        self,
+        parsed_rows: Iterable[ParsedLedgerRowProtocol],
+        currency_normalizer: CurrencyNormalizationService | None,
+        *,
+        name_unreachable: bool,
+    ) -> None:
+        self._normalizer = currency_normalizer
+        self._name_unreachable = name_unreachable
+        self._unreachable: set[str] = set()
+        self._unread: set[tuple[str, date]] = {
+            (parsed.raw.currency, _rate_date(parsed.raw))
+            for parsed in parsed_rows
+            if parsed.raw.currency != DEFAULT_CURRENCY
+        }
+        self.without_rate: list[LedgerImportRowWithoutRate] = []
+
+    def fields_of(self, raw: RawTransaction) -> tuple[Decimal | None, Decimal | None, str | None, str | None]:
+        """The row's stored conversion fields, naming the row when it has none for want of a rate."""
+        if raw.currency == DEFAULT_CURRENCY or self._normalizer is None:
+            return (None, None, None, None)
+        result = self._conversion_of(raw, self._normalizer)
+        if result is None:
+            self._name(raw, LedgerImportRateProblem.PROVIDER_UNREACHABLE)
+            return (None, None, None, None)
+        if result.status is CurrencyNormalizationStatus.UNSUPPORTED_CURRENCY:
+            self._name(raw, LedgerImportRateProblem.UNSUPPORTED_CURRENCY)
+        elif result.status is CurrencyNormalizationStatus.MISSING_RATE:
+            self._name(raw, LedgerImportRateProblem.NO_PUBLISHED_RATE)
+        return _fx_fields(result)
+
+    def _conversion_of(self, raw: RawTransaction, normalizer: CurrencyNormalizationService) -> NormalizedAmount | None:
+        """Convert the row, or ``None`` when the rate authority does not answer and its rows are to be named."""
+        if raw.currency in self._unreachable:
+            return None
+        try:
+            if self._unread:
+                normalizer.read_ahead(sorted(self._unread))
+                self._unread.clear()
+            return _normalized_amount(raw, normalizer)
+        except ExchangeRateProviderError:
+            if not self._name_unreachable:
+                raise
+            _logger.warning("ledger import preview read no exchange rate currency=%s", raw.currency)
+            self._unreachable.add(raw.currency)
+            return None
+
+    def _name(self, raw: RawTransaction, problem: LedgerImportRateProblem) -> None:
+        self.without_rate.append(
+            LedgerImportRowWithoutRate(row=raw.provenance.source_row_index, currency=raw.currency, problem=problem)
+        )
 
 
 def _imported_transaction(fields: Mapping[str, object]) -> Transaction:
@@ -343,6 +422,7 @@ def evaluate_import_rows(
     currency_normalizer: CurrencyNormalizationService | None = None,
     occurred_at: datetime | None = None,
     row_keys: Sequence[ImportRowKeys] | None = None,
+    name_unreachable_rates: bool = False,
 ) -> _ImportRowPlan:
     """Classify every parsed row as imported / skipped / likely-duplicate.
 
@@ -362,8 +442,14 @@ def evaluate_import_rows(
     ``stored`` is what the stored ledger holds of the batch's keys, from
     :func:`stored_import_keys_of_batch`. ``row_keys`` are the rows' keys from
     :func:`import_row_keys` when the caller derived them already.
+
+    An imported row with no published rate is named in ``rows_without_rate``.
+    A rate authority that does not answer raises, unless
+    ``name_unreachable_rates`` asks for its rows to be named the same way, as a
+    preview does.
     """
     keys = import_row_keys(parsed_rows) if row_keys is None else row_keys
+    conversion = _BatchConversion(parsed_rows, currency_normalizer, name_unreachable=name_unreachable_rates)
     imported: list[Transaction] = []
     skipped_refs: list[BucketTransactionRef] = []
     likely_duplicate_refs: list[BucketTransactionRef] = []
@@ -403,7 +489,7 @@ def evaluate_import_rows(
         if not verdict.imports:
             skipped_refs.append(BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction_id))
             continue
-        fx_rate, value_in_eur, rate_source, rate_date = apply_fx_conversion(raw, currency_normalizer)
+        fx_rate, value_in_eur, rate_source, rate_date = conversion.fields_of(raw)
         stamped_at = occurred_at if occurred_at is not None else raw.provenance.ingested_at
         try:
             transaction = _imported_transaction(
@@ -465,6 +551,7 @@ def evaluate_import_rows(
         skipped_refs=tuple(skipped_refs),
         likely_duplicate_refs=tuple(likely_duplicate_refs),
         likely_duplicate_matches=tuple(likely_duplicate_matches),
+        rows_without_rate=tuple(conversion.without_rate),
     )
 
 
@@ -729,6 +816,7 @@ def _build_dry_run_source_result(
         parsed_rows=parsed_rows,
         currency_normalizer=currency_normalizer,
         row_keys=row_keys,
+        name_unreachable_rates=True,
     )
     return LedgerSourceImportResult(
         rows=len(parsed_rows),
@@ -741,6 +829,7 @@ def _build_dry_run_source_result(
         bucket_id=command.bucket_id,
         likely_duplicate_transaction_refs=dry_run_plan.likely_duplicate_refs,
         likely_duplicate_matches=dry_run_plan.likely_duplicate_matches,
+        rows_without_rate=dry_run_plan.rows_without_rate,
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
@@ -839,6 +928,7 @@ def _persist_source_import(
         skipped_transaction_refs=summary.skipped_refs,
         likely_duplicate_transaction_refs=summary.likely_duplicate_refs,
         likely_duplicate_matches=result.likely_duplicate_matches,
+        rows_without_rate=result.rows_without_rate,
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
@@ -968,6 +1058,7 @@ def import_ledger_transactions(
     return LedgerImportOperationResult(
         summary=summary,
         likely_duplicate_matches=plan.likely_duplicate_matches,
+        rows_without_rate=plan.rows_without_rate,
         import_batch_id=import_batch_id,
         bucket_event_ids=tuple(event.event_id for event in events),
     )
@@ -1310,6 +1401,7 @@ def aggregate_ledger_import_results(
         skipped_transaction_refs=_concat(lambda result: result.skipped_transaction_refs),
         likely_duplicate_transaction_refs=_concat(lambda result: result.likely_duplicate_transaction_refs),
         likely_duplicate_matches=_concat(lambda result: result.likely_duplicate_matches),
+        rows_without_rate=_concat(lambda result: result.rows_without_rate),
         validations=_concat(lambda result: result.validations),
         sources=_concat(lambda result: result.sources),
         diagnostics=_concat(lambda result: result.diagnostics),
