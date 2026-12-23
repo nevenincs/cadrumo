@@ -49,6 +49,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import re
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Generator, Mapping
 from dataclasses import dataclass
@@ -135,6 +136,16 @@ _CALCULATION_PERSISTENCE_MESSAGE = "errors.fail.fail_modelo_calculation_revision
 
 _OVERRIDE_FREE_PAYLOADS_RETAINED = 64
 
+#: The namespace's own serialization flags, which override any caller context on a catalogue write.
+_CATALOGUE_SERIALIZATION_CONTEXT: Mapping[str, object] = MappingProxyType(
+    {
+        "secure_calculation_revision": True,
+        SAVED_RENDERING_REFERENCE_SERIALIZATION: True,
+    }
+)
+#: How an envelope holding no revision writes its catalogue; a stored catalogue holds its revisions there.
+_EMPTY_CATALOGUE_JSON = '"payload":{"revisions":{}}'
+
 
 class _OverrideFreePayloadDigests:
     """Bounded process memory of plaintext digests whose catalogue carries no relation override.
@@ -209,8 +220,10 @@ class _ValidatedCatalogue:
     referenced_digests: tuple[str, ...]
     rendering_bodies: Mapping[str, SavedRenderingBody]
     """The verified body of each referenced rendering digest, as stored under ``inputs.rendering_rows``."""
-    revision_fingerprints: Mapping[str, str]
-    """The fingerprint of each revision's stored JSON, by calculation revision id; empty when not split."""
+    layout: _RevisionLayout | None
+    """Where each revision lies in the stored payload, with its fingerprint; ``None`` when not split."""
+    serialized_as_stored: frozenset[str]
+    """The keys whose stored JSON is exactly what the held revision serializes to under ``inputs.operation``."""
 
     def reusable_revisions(
         self,
@@ -228,12 +241,13 @@ class _ValidatedCatalogue:
         validate the same under any.
         """
         held = self.inputs
-        if held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
+        layout = self.layout
+        if layout is None or held.operation is not inputs.operation or held.validated_on != inputs.validated_on:
             return {}
         same_aggregate = held.aggregate_context == inputs.aggregate_context
         reusable: dict[str, CalculationRevision] = {}
         for revision_id, fingerprint in stored.fingerprints.items():
-            unchanged = self.revision_fingerprints.get(revision_id) == fingerprint
+            unchanged = layout.fingerprints.get(revision_id) == fingerprint
             revision = self.catalogue.revisions.get(revision_id) if unchanged else None
             if (
                 revision is not None
@@ -261,6 +275,34 @@ class _ValidatedCatalogue:
         }
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _WrittenCatalogue:
+    """The layout of a catalogue payload this process encoded, for the read that finds those bytes stored.
+
+    ``serialized_from`` names, by stored key, the revision object whose
+    serialization under ``operation`` each stored revision is. It holds no
+    revision: an object no one else holds any longer names nothing.
+    """
+
+    payload_digest: str
+    layout: _RevisionLayout
+    operation: PinnedAuthorityOperation
+    serialized_from: Mapping[str, ReferenceType[CalculationRevision]]
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _LoadedRow:
+    """The catalogue row one repository last read, with the validation that vouches for its bytes.
+
+    Kept by that repository alone, so a write it encodes next can copy the
+    stored JSON of every revision it does not change.
+    """
+
+    revision_id: str
+    payload: bytes
+    validated: _ValidatedCatalogue
+
+
 class _SessionValidatedCatalogues:
     """The catalogue last validated under each open bucket session, for every operation it serves.
 
@@ -278,6 +320,9 @@ class _SessionValidatedCatalogues:
             WeakKeyDictionary()
         )
         self._turns: WeakKeyDictionary[BucketSession, Lock] = WeakKeyDictionary()
+        self._written: WeakKeyDictionary[BucketSession, tuple[ReferenceType[Engine], _WrittenCatalogue]] = (
+            WeakKeyDictionary()
+        )
         self._lock = Lock()
 
     @contextlib.contextmanager
@@ -318,6 +363,28 @@ class _SessionValidatedCatalogues:
         with self._lock:
             self._held[session] = (ref(engine), validated)
 
+    def written(self, engine: Engine, payload_digest: str) -> _WrittenCatalogue | None:
+        """Return the layout of the payload with ``payload_digest`` last encoded under the current session."""
+        session = current_active_bucket_session()
+        if session is None or session.sealed:
+            return None
+        with self._lock:
+            entry = self._written.get(session)
+        if entry is None or entry[0]() is not engine or entry[1].payload_digest != payload_digest:
+            return None
+        return entry[1]
+
+    def remember_written(self, engine: Engine, written: _WrittenCatalogue) -> None:
+        """Hold the layout of a payload just encoded for the current session on ``engine``.
+
+        The write may never commit: the layout then describes bytes no row holds.
+        """
+        session = current_active_bucket_session()
+        if session is None or session.sealed:
+            return
+        with self._lock:
+            self._written[session] = (ref(engine), written)
+
 
 _SESSION_VALIDATED_CATALOGUES = _SessionValidatedCatalogues()
 
@@ -347,42 +414,197 @@ def _stored_catalogue_renderings() -> TypeAdapter[_StoredCatalogueEnvelope]:
 
 
 @dataclass(frozen=True, slots=True)
-class _SplitCatalogue:
-    """A stored catalogue envelope read as plain JSON, each revision with the fingerprint of its JSON."""
+class _RevisionSpan:
+    """Where one revision lies in the text of a stored catalogue payload."""
 
-    head: dict[str, object]
-    revisions: dict[str, dict[str, object]]
-    fingerprints: dict[str, str]
+    member_start: int
+    """The index of the opening quote of the revision's key."""
+    value_start: int
+    value_end: int
+
+
+@dataclass(frozen=True, slots=True)
+class _RevisionLayout:
+    """Where each revision's JSON lies in the text of one stored payload, and the fingerprint of its bytes.
+
+    It holds offsets and digests only, never the text, so it may outlive the
+    payload it describes; it applies to a payload only through the digest of
+    the exact bytes it was taken from.
+    """
+
+    members_start: int
+    """The index just after the brace that opens the revisions object."""
+    members_end: int
+    """The index of the brace that closes it."""
+    spans: Mapping[str, _RevisionSpan]
+    """Each revision by its stored key, in stored order."""
+    fingerprints: Mapping[str, str]
+    """The SHA-256 of each revision's stored JSON bytes, by stored key."""
+
+
+@dataclass(frozen=True, slots=True)
+class _SplitCatalogue:
+    """A stored catalogue payload's text with the layout of its revisions."""
+
+    text: str
+    layout: _RevisionLayout
+
+    @property
+    def fingerprints(self) -> Mapping[str, str]:
+        """The fingerprint of each revision's stored JSON, by stored key."""
+        return self.layout.fingerprints
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        """Every stored key in stored order."""
+        return tuple(self.layout.spans)
+
+    def revision_json(self, key: str) -> str:
+        """The stored JSON of the revision under ``key``, exactly as stored."""
+        span = self.layout.spans[key]
+        return self.text[span.value_start : span.value_end]
 
     def without(self, revision_ids: Collection[str]) -> bytes:
-        """The envelope's JSON holding every revision except ``revision_ids``."""
-        kept = {key: value for key, value in self.revisions.items() if key not in revision_ids}
-        return json.dumps({**self.head, "payload": {"revisions": kept}}, ensure_ascii=False).encode()
+        """The stored payload with every revision except ``revision_ids``, all other bytes kept as stored."""
+        layout = self.layout
+        kept = ",".join(
+            self.text[span.member_start : span.value_end]
+            for key, span in layout.spans.items()
+            if key not in revision_ids
+        )
+        return (self.text[: layout.members_start] + kept + self.text[layout.members_end :]).encode()
+
+
+_JSON_DECODER = json.JSONDecoder()
+_JSON_WHITESPACE = re.compile(r"[ \t\n\r]*")
 
 
 def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
-    """Read ``payload`` as plain JSON split by revision, or ``None`` when it cannot be split losslessly.
+    """Locate each revision in ``payload`` without re-encoding it, or ``None`` for any unexpected shape.
 
-    A JSON number with a fraction or an exponent would be re-written by the
-    split, so such a payload, like any unexpected shape, is not split: the
-    caller validates it whole.
+    Each revision's fingerprint is the digest of its stored bytes, so equal
+    fingerprints mean equal bytes. A payload this reader cannot locate every
+    revision in, a repeated key included, is not split: the caller validates
+    it whole.
     """
-    inexact: list[str] = []
     try:
-        decoded: object = json.loads(payload, parse_float=inexact.append, parse_constant=inexact.append)
-    except ValueError:
+        text = payload.decode()
+    except UnicodeDecodeError:
         return None
-    if inexact or not isinstance(decoded, dict):
+    try:
+        located = _located_revisions(text)
+    except (ValueError, IndexError):
         return None
-    envelope: dict[str, object] = {str(key): value for key, value in decoded.items()}
-    split = _stored_revision_objects(envelope.get("payload"))
-    if split is None:
+    if located is None:
         return None
+    members_start, members_end, spans = located
     return _SplitCatalogue(
-        head=envelope,
-        revisions=split,
-        fingerprints={key: _json_fingerprint(value) for key, value in split.items()},
+        text=text,
+        layout=_RevisionLayout(
+            members_start=members_start,
+            members_end=members_end,
+            spans=spans,
+            fingerprints={
+                key: sha256_hex(text[span.value_start : span.value_end].encode()) for key, span in spans.items()
+            },
+        ),
     )
+
+
+def _skip_whitespace(text: str, index: int) -> int:
+    matched = _JSON_WHITESPACE.match(text, index)
+    return index if matched is None else matched.end()
+
+
+def _member_value_end(text: str, value_start: int) -> int:
+    _value, end = _JSON_DECODER.raw_decode(text, value_start)
+    return end
+
+
+def _located_revisions(text: str) -> tuple[int, int, dict[str, _RevisionSpan]] | None:
+    """The bounds of a stored envelope's revisions object and each revision's span in it.
+
+    The envelope must be one object whose single ``payload`` member is an
+    object holding only ``revisions``, an object of objects with distinct keys.
+
+    Raises:
+        ValueError: ``text`` is not well-formed JSON where it is read.
+        IndexError: ``text`` ends inside a value.
+    """
+    start = _skip_whitespace(text, 0)
+    if text[start] != "{":
+        return None
+    located: tuple[int, int, dict[str, _RevisionSpan]] | None = None
+    index = _skip_whitespace(text, start + 1)
+    payload_seen = False
+    while text[index] != "}":
+        key, value_start = _member_key(text, index)
+        if key == "payload":
+            if payload_seen:
+                return None
+            payload_seen = True
+            located, value_end = _located_payload(text, value_start)
+            if located is None:
+                return None
+        else:
+            value_end = _member_value_end(text, value_start)
+        index = _skip_whitespace(text, value_end)
+        if text[index] == ",":
+            index = _skip_whitespace(text, index + 1)
+            if text[index] == "}":
+                return None
+        elif text[index] != "}":
+            return None
+    if _skip_whitespace(text, index + 1) != len(text):
+        return None
+    return located
+
+
+def _member_key(text: str, index: int) -> tuple[str, int]:
+    """Read the key of the member at ``index`` and return it with where its value starts."""
+    if text[index] != '"':
+        raise ValueError("expected an object key")
+    key, key_end = _JSON_DECODER.raw_decode(text, index)
+    if not isinstance(key, str):
+        raise ValueError("expected an object key")
+    colon = _skip_whitespace(text, key_end)
+    if text[colon] != ":":
+        raise ValueError("expected a key separator")
+    return key, _skip_whitespace(text, colon + 1)
+
+
+def _located_payload(text: str, start: int) -> tuple[tuple[int, int, dict[str, _RevisionSpan]] | None, int]:
+    """Locate the revisions of the catalogue object at ``start`` and return where that object ends."""
+    if text[start] != "{":
+        return None, start
+    index = _skip_whitespace(text, start + 1)
+    key, value_start = _member_key(text, index)
+    if key != "revisions" or text[value_start] != "{":
+        return None, start
+    members_start = value_start + 1
+    spans: dict[str, _RevisionSpan] = {}
+    index = _skip_whitespace(text, members_start)
+    while text[index] != "}":
+        member_start = index
+        revision_key, revision_start = _member_key(text, index)
+        if revision_key in spans or text[revision_start] != "{":
+            return None, start
+        revision_end = _member_value_end(text, revision_start)
+        spans[revision_key] = _RevisionSpan(
+            member_start=member_start, value_start=revision_start, value_end=revision_end
+        )
+        index = _skip_whitespace(text, revision_end)
+        if text[index] == ",":
+            index = _skip_whitespace(text, index + 1)
+            if text[index] == "}":
+                return None, start
+        elif text[index] != "}":
+            return None, start
+    members_end = index
+    closing = _skip_whitespace(text, members_end + 1)
+    if text[closing] != "}":
+        return None, start
+    return (members_start, members_end, spans), closing + 1
 
 
 def _stored_revision_objects(catalogue: object) -> dict[str, dict[str, object]] | None:
@@ -400,13 +622,82 @@ def _stored_revision_objects(catalogue: object) -> dict[str, dict[str, object]] 
     return split
 
 
-def _json_fingerprint(value: object) -> str:
-    return sha256_hex(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode())
-
-
 def _rendering_was_reused(revision: CalculationRevision, rendering_bodies: Mapping[str, SavedRenderingBody]) -> bool:
     rendering = revision.rendering_snapshot
     return rendering is None or rendering.rendering_digest in rendering_bodies
+
+
+def _written_split(payload: bytes, written: _WrittenCatalogue | None) -> _SplitCatalogue | None:
+    """``payload`` split by the layout recorded when it was encoded, without reading it.
+
+    ``written`` was found by the digest of these exact bytes, so its offsets hold.
+    """
+    if written is None:
+        return None
+    try:
+        text = payload.decode()
+    except UnicodeDecodeError:
+        return None
+    return _SplitCatalogue(text=text, layout=written.layout)
+
+
+def _is_plain_json_key(key: str) -> bool:
+    """Whether JSON writes ``key`` as exactly its characters between quotes, escaping none."""
+    return key.isascii() and key.isprintable() and '"' not in key and "\\" not in key
+
+
+def _revision_json(
+    key: str,
+    revision: CalculationRevision,
+    *,
+    base: tuple[_SplitCatalogue, _ValidatedCatalogue] | None,
+    context: Mapping[str, object],
+) -> tuple[str, str]:
+    """One revision's JSON for a catalogue write, with the fingerprint of its bytes.
+
+    The JSON is copied from ``base``, the row being replaced, only for the very
+    revision object it was validated as and only when that stored JSON is known
+    to be the object's serialization; otherwise the revision is serialized. A
+    serialization equal to what the row stores keeps that row's fingerprint, so
+    a later read sees the same bytes it validated.
+    """
+    stored: str | None = None
+    if base is not None and key in base[0].layout.spans:
+        split, validated = base
+        if validated.catalogue.revisions.get(key) is revision and key in validated.serialized_as_stored:
+            return split.revision_json(key), split.fingerprints[key]
+        stored = split.revision_json(key)
+    text = revision.model_dump_json(context=dict(context))
+    if base is not None and text == stored:
+        return text, base[0].fingerprints[key]
+    return text, sha256_hex(text.encode())
+
+
+def _serialized_as_stored(
+    catalogue: CalculationRevisionCatalogue,
+    *,
+    reused: Mapping[str, CalculationRevision],
+    held: _ValidatedCatalogue | None,
+    written: _WrittenCatalogue | None,
+    operation: PinnedAuthorityOperation,
+) -> frozenset[str]:
+    """The keys whose stored JSON is exactly what their revision in ``catalogue`` serializes to.
+
+    A reused revision keeps what was known of the same bytes; a revision whose
+    stored JSON this process wrote from that very object under the same
+    operation is known from the write.
+    """
+    known: set[str] = set()
+    for key, revision in catalogue.revisions.items():
+        if key in reused and held is not None and key in held.serialized_as_stored:
+            known.add(key)
+            continue
+        written_from = (
+            None if written is None or written.operation is not operation else written.serialized_from.get(key)
+        )
+        if written_from is not None and written_from() is revision:
+            known.add(key)
+    return frozenset(known)
 
 
 def _catalogue_validation_context(
@@ -435,15 +726,20 @@ def _with_reused_revisions(
 ) -> CalculationRevisionCatalogue:
     """``validated`` with ``reused`` put back in the stored ``order``, its key invariant checked again.
 
-    The merge is validated under the context the stored payload was decoded with:
-    an amendment revision is only valid when validated against the joined authority.
+    Only the catalogue's own invariant runs on the merge, under the context the
+    stored payload was decoded with. Every revision in it already passed its own
+    validators: the decoded ones just now, each reused one on the same bytes
+    under the same operation, day and, where it reads it, aggregate context.
+    Handing the revisions over in a mapping would run each of them again.
     """
     if not reused:
         return validated
     merged: CalculationRevisionCatalogue | None = None
     with contextlib.suppress(ValidationError, KeyError):
         merged = CalculationRevisionCatalogue.model_validate(
-            {"revisions": {key: reused[key] if key in reused else validated.revisions[key] for key in order}},
+            CalculationRevisionCatalogue.model_construct(
+                revisions={key: reused[key] if key in reused else validated.revisions[key] for key in order}
+            ),
             context=context,
         )
     if merged is None or len(merged) != len(order):
@@ -589,6 +885,7 @@ class CalculationRevisionCatalogueRepository:
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         self._m303_rectificativa_taxpayer_tax_id = m303_rectificativa_taxpayer_tax_id
         self._last_validated: _ValidatedCatalogue | None = None
+        self._loaded: _LoadedRow | None = None
         if objects is not None:
             self._objects = objects
         else:
@@ -602,10 +899,7 @@ class CalculationRevisionCatalogueRepository:
             definition=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
             model_type=CalculationRevisionCatalogue,
             empty_document=CalculationRevisionCatalogue,
-            serialization_context={
-                "secure_calculation_revision": True,
-                SAVED_RENDERING_REFERENCE_SERIALIZATION: True,
-            },
+            serialization_context=_CATALOGUE_SERIALIZATION_CONTEXT,
         )
 
     @property
@@ -690,6 +984,7 @@ class CalculationRevisionCatalogueRepository:
             )
         _catalogue_phase("load_store_end")
         if record is None:
+            self._loaded = None
             return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
         _catalogue_phase("load_validation_begin")
         aggregate_context = self._calculation_revision_aggregate_context(operation=operation)
@@ -716,19 +1011,20 @@ class CalculationRevisionCatalogueRepository:
         )
         complete = len(rendering_revisions) == len(referenced)
         if held is not None and held.inputs.matches(inputs) and complete:
-            catalogue = held.catalogue
+            validated = held
         else:
             with _SESSION_VALIDATED_CATALOGUES.validation_turn():
                 # A reader that validated while this one waited left its result with the session.
                 newest = _SESSION_VALIDATED_CATALOGUES.held(engine) or held
                 if newest is not None and newest.inputs.matches(inputs) and complete:
-                    catalogue = newest.catalogue
+                    validated = newest
                     self._last_validated = newest
                 else:
-                    catalogue = self._validate_afresh(record.payload, inputs=inputs, held=newest, referenced=referenced)
+                    validated = self._validate_afresh(record.payload, inputs=inputs, held=newest, referenced=referenced)
+        self._loaded = _LoadedRow(revision_id=record.revision_id, payload=record.payload, validated=validated)
         _catalogue_phase("load_validation_end")
-        _OVERRIDE_FREE_PAYLOADS.remember(record.payload, catalogue)
-        return catalogue, record.revision_id
+        _OVERRIDE_FREE_PAYLOADS.remember(record.payload, validated.catalogue)
+        return validated.catalogue, record.revision_id
 
     def _validate_afresh(
         self,
@@ -737,7 +1033,7 @@ class CalculationRevisionCatalogueRepository:
         inputs: _ValidationInputs,
         held: _ValidatedCatalogue | None,
         referenced: tuple[str, ...],
-    ) -> CalculationRevisionCatalogue:
+    ) -> _ValidatedCatalogue:
         """Validate and hold ``payload``, verifying only the rendering bodies ``held`` cannot vouch for."""
         began = perf_counter()
         reused = {} if held is None else held.reusable_rendering_bodies(inputs)
@@ -749,21 +1045,25 @@ class CalculationRevisionCatalogueRepository:
                 catalogue_payload=payload,
             ),
         }
-        split = _split_catalogue(payload)
+        written = _SESSION_VALIDATED_CATALOGUES.written(self._objects.engine, inputs.payload_digest)
+        split = _written_split(payload, written) or _split_catalogue(payload)
         revisions = {} if held is None or split is None else held.reusable_revisions(inputs, split, reused)
         catalogue = self._validated_catalogue(
             payload if split is None or not revisions else split.without(revisions),
             aggregate_context=inputs.aggregate_context,
             authority=inputs.operation,
             rendering_bodies=rendering_bodies,
-            reused_revisions=(revisions, () if split is None else tuple(split.revisions)),
+            reused_revisions=(revisions, () if split is None else split.keys),
         )
         validated = _ValidatedCatalogue(
             inputs=inputs,
             catalogue=catalogue,
             referenced_digests=referenced,
             rendering_bodies=MappingProxyType(rendering_bodies),
-            revision_fingerprints=MappingProxyType({} if split is None else split.fingerprints),
+            layout=None if split is None else split.layout,
+            serialized_as_stored=_serialized_as_stored(
+                catalogue, reused=revisions, held=held, written=written, operation=inputs.operation
+            ),
         )
         self._last_validated = validated
         _SESSION_VALIDATED_CATALOGUES.remember(self._objects.engine, validated)
@@ -779,7 +1079,7 @@ class CalculationRevisionCatalogueRepository:
             },
             level=logging.INFO,
         )
-        return catalogue
+        return validated
 
     def _held_validation(self, engine: Engine) -> _ValidatedCatalogue | None:
         """This repository's last validation, else the one an earlier operation left with the session."""
@@ -923,8 +1223,9 @@ class CalculationRevisionCatalogueRepository:
         payload refers to by digest; embedded renderings need none.
         ``reused_revisions`` holds revisions already validated from unchanged
         JSON, left out of ``payload``, with the stored order of every revision;
-        the catalogue's own invariants, the evidence coverage and the parent
-        coordinates are checked over the whole catalogue either way.
+        the catalogue's key invariant and the parent coordinates are checked
+        over the whole catalogue either way, the per-revision checks over the
+        revisions decoded from ``payload``.
         """
         from ..storage.envelope.contract import Envelope
         from ..storage.schema_lineage import (
@@ -992,27 +1293,30 @@ class CalculationRevisionCatalogueRepository:
                     "max_supported_version": MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.schema_version,
                 },
             )
-        # Post-roundtrip coverage gate: every loaded revision's bundled
-        # ledger evidence must cover the same contributor set as its
-        # fingerprint snapshot. A row silently dropped after persistence
-        # surfaces here on load rather than shipping an unexplainable casilla.
+        decoded = envelope.payload
         catalogue = _with_reused_revisions(
-            envelope.payload,
+            decoded,
             *reused_revisions,
             context=validation_context,
         )
+        # A reused revision passed these per-revision checks on the same bytes
+        # under the same operation and day; only the decoded ones need them.
         governed_failed = False
         try:
-            validate_governed_model(catalogue, authority=authority)
+            validate_governed_model(decoded, authority=authority)
         except (ValidationError, CadrumoError, ValueError):
             governed_failed = True
         if governed_failed:
             raise _persistence_refusal(
                 "calculation-revision catalogue payload is invalid",
                 "invalid_payload",
-                named=_governed_failure_named(catalogue, authority=authority),
+                named=_governed_failure_named(decoded, authority=authority),
             )
-        for revision in catalogue.values():
+        # Post-roundtrip coverage gate: every loaded revision's bundled
+        # ledger evidence must cover the same contributor set as its
+        # fingerprint snapshot. A row silently dropped after persistence
+        # surfaces here on load rather than shipping an unexplainable casilla.
+        for revision in decoded.values():
             assert_revision_snapshot_evidence_coverage(revision)
         self._require_parent_coordinates(catalogue, work_units=aggregate_context.work_units)
         return catalogue
@@ -1178,11 +1482,23 @@ class CalculationRevisionCatalogueRepository:
                     work_units, expected_revision_id=work_units_revision_id
                 ),
             )
-        validate_governed_model(catalogue, authority=operation)
-        catalogue_write = self._storage.to_secure_object_write(
+        loaded = self._loaded
+        validated = (
+            loaded.validated
+            if loaded is not None
+            and loaded.validated.inputs.operation is operation
+            and loaded.validated.inputs.validated_on == today_madrid()
+            else None
+        )
+        # A revision this repository just read passed the same governed check under this operation today.
+        for key, revision in catalogue.revisions.items():
+            if validated is None or validated.catalogue.revisions.get(key) is not revision:
+                validate_governed_model(revision, authority=operation)
+        catalogue_write = self._catalogue_write(
             catalogue,
             expected_revision_id=expected_revision_id,
-            serialization_context=authority_context(operation),
+            operation=operation,
+            stored=loaded if loaded is not None and loaded.revision_id == expected_revision_id else None,
         )
         _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
         renderings: dict[str, CalculationRenderingSnapshot] = {}
@@ -1212,6 +1528,76 @@ class CalculationRevisionCatalogueRepository:
             )
         _catalogue_phase("encode_end")
         return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
+
+    def _catalogue_write(
+        self,
+        catalogue: CalculationRevisionCatalogue,
+        *,
+        expected_revision_id: str | None,
+        operation: PinnedAuthorityOperation,
+        stored: _LoadedRow | None,
+    ) -> SecureObjectWrite:
+        """The catalogue row's write, its payload assembled one revision at a time.
+
+        The envelope is written as the shared mechanic writes it with no
+        revision, and each revision's JSON goes where that envelope holds its
+        empty catalogue, exactly as the whole envelope would serialize it. A
+        revision of ``stored``, the row this write replaces, whose stored JSON
+        is known to be its serialization under this operation is copied from
+        that row instead of being serialized again. A catalogue key the
+        envelope would escape is serialized whole.
+        """
+        serialization_context = authority_context(operation)
+        empty = self._storage.to_secure_object_write(
+            CalculationRevisionCatalogue(),
+            expected_revision_id=expected_revision_id,
+            serialization_context=serialization_context,
+        )
+        envelope = empty.payload.decode()
+        if envelope.count(_EMPTY_CATALOGUE_JSON) != 1 or not all(map(_is_plain_json_key, catalogue.revisions)):
+            return self._storage.to_secure_object_write(
+                catalogue,
+                expected_revision_id=expected_revision_id,
+                serialization_context=serialization_context,
+            )
+        members_start = envelope.index(_EMPTY_CATALOGUE_JSON) + len(_EMPTY_CATALOGUE_JSON) - 2
+        revision_context = {**serialization_context, **_CATALOGUE_SERIALIZATION_CONTEXT}
+        base = None
+        if (
+            stored is not None
+            and stored.validated.inputs.operation is operation
+            and stored.validated.layout is not None
+        ):
+            base = (_SplitCatalogue(text=stored.payload.decode(), layout=stored.validated.layout), stored.validated)
+        parts = [envelope[:members_start]]
+        offset = members_start
+        spans: dict[str, _RevisionSpan] = {}
+        fingerprints: dict[str, str] = {}
+        for index, (key, revision) in enumerate(catalogue.revisions.items()):
+            separator = "," if index else ""
+            member = f'{separator}"{key}":'
+            text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
+            value_start = offset + len(member)
+            spans[key] = _RevisionSpan(
+                member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
+            )
+            fingerprints[key] = fingerprint
+            parts += (member, text)
+            offset = value_start + len(text)
+        parts.append(envelope[members_start:])
+        payload = "".join(parts).encode()
+        _SESSION_VALIDATED_CATALOGUES.remember_written(
+            self._objects.engine,
+            _WrittenCatalogue(
+                payload_digest=sha256_hex(payload),
+                layout=_RevisionLayout(
+                    members_start=members_start, members_end=offset, spans=spans, fingerprints=fingerprints
+                ),
+                operation=operation,
+                serialized_from={key: ref(revision) for key, revision in catalogue.revisions.items()},
+            ),
+        )
+        return empty.model_copy(update={"payload": payload})
 
     @staticmethod
     def _rendering_body_write(

@@ -10,6 +10,7 @@ a referenced row cannot vanish between the write's preparation and its commit.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import threading
@@ -31,11 +32,15 @@ from .....core.diagnostic_log import DiagnosticFormatter
 from .....core.hashing import content_hash_hex
 from .....core.logging import LOG_FILE_FORMAT
 from .....core.period import Period, PeriodError
+from .....core.secure_object_write import SecureObjectWriteUnit
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.errors import NoRevisionForPeriodError
+from .....domain.calculations.registry.governed_fact_boundary import authority_context
 from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
+from .....domain.calculations.registry.tests.distinct_generation import distinct_generation_operation
+from .....domain.modelos import calculation_revision
 from .....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from .....domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -43,8 +48,13 @@ from .....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
-from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot, SavedRenderingBody
+from .....domain.modelos.calculation_revision_rendering import (
+    SAVED_RENDERING_REFERENCE_SERIALIZATION,
+    CalculationRenderingSnapshot,
+    SavedRenderingBody,
+)
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
+from ...storage.envelope.contract import Envelope
 from ...storage.errors import SecureObjectRevisionConflictError
 from ...storage.master_key.active_session import current_active_bucket_session
 from ...storage.secure_object_namespaces import (
@@ -84,17 +94,25 @@ def _stored_renderings(profile: TestRuntimeProfile) -> list[Any]:
     return [revision.get("rendering_snapshot") for revision in stored["payload"]["revisions"].values()]
 
 
-def _rewrite_stored_catalogue(profile: TestRuntimeProfile, rewrite: Callable[[Any], None]) -> None:
+def _rewrite_stored_catalogue(
+    profile: TestRuntimeProfile, rewrite: Callable[[Any], None], *, compact: bool = True
+) -> None:
+    """Save the stored catalogue again after ``rewrite`` changed its decoded JSON in place.
+
+    Written ``compact``, as the repository writes, every revision ``rewrite``
+    leaves alone keeps its stored bytes; otherwise every revision is reformatted.
+    """
     record = _stored_catalogue_record(profile)
     stored = json.loads(record.payload)
     rewrite(stored)
+    payload = json.dumps(stored, separators=(",", ":"), ensure_ascii=False) if compact else json.dumps(stored, indent=1)
     profile.repository.save(
         namespace=_CATALOGUE.namespace,
         object_key=_CATALOGUE.require_default_object_key(),
         classification=_CATALOGUE.sensitivity,
         schema_version=record.schema_version,
         written_at=record.written_at,
-        payload=json.dumps(stored).encode(),
+        payload=payload.encode(),
     )
 
 
@@ -788,3 +806,295 @@ def test_unchanged_revisions_under_swapped_keys_still_break_the_catalogue_key_in
             reader.load_revisioned(operation=operation)
 
     assert refused.value.context == {"reason": "invalid_payload"}
+
+
+def test_a_row_rewritten_in_other_formatting_validates_every_revision_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the very bytes a revision was validated from are reused: equal JSON in other bytes is decoded again."""
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        warm, _revision_id = reader.load_revisioned(operation=operation)
+        _rewrite_stored_catalogue(profile, lambda _stored: None, compact=False)
+        with _validated_payloads(monkeypatch) as validated:
+            again, _again_revision_id = reader.load_revisioned(operation=operation)
+
+    assert [set(payload["payload"]["revisions"]) for payload in validated] == [set(warm.revisions)]
+    assert again == warm
+
+
+def test_reused_revisions_are_not_validated_again_when_merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        warm, _revision_id = reader.load_revisioned(operation=operation)
+        _rewrite_stored_catalogue(profile, lambda _stored: None)
+        derived: list[str] = []
+        derive = calculation_revision.derive_calculation_revision_id_from_revision
+
+        def recording(revision: CalculationRevision) -> str:
+            derived.append(revision.calculation_revision_id)
+            return derive(revision)
+
+        monkeypatch.setattr(calculation_revision, "derive_calculation_revision_id_from_revision", recording)
+        governed = _governed_validations(monkeypatch)
+        unchanged, _unchanged_revision_id = reader.load_revisioned(operation=operation)
+
+    assert unchanged == warm
+    assert all(a is b for a, b in zip(unchanged.values(), warm.values(), strict=True))
+    assert derived == []
+    assert governed == [CalculationRevisionCatalogue]
+
+
+def _catalogue_write_payload(unit: SecureObjectWriteUnit) -> tuple[bytes, datetime]:
+    (write,) = [write for write in unit.writes if write.namespace == _CATALOGUE.namespace]
+    return write.payload, write.written_at
+
+
+def _whole_serialization(
+    catalogue: CalculationRevisionCatalogue, written_at: datetime, operation: PinnedAuthorityOperation
+) -> bytes:
+    """The catalogue row's bytes as one serialization of the whole envelope writes them."""
+    envelope = Envelope[CalculationRevisionCatalogue](
+        schema_version=_CATALOGUE.schema_version,
+        written_at=written_at,
+        classification=_CATALOGUE.sensitivity,
+        payload=catalogue,
+    )
+    context = {
+        **authority_context(operation),
+        "secure_calculation_revision": True,
+        SAVED_RENDERING_REFERENCE_SERIALIZATION: True,
+    }
+    return envelope.model_dump_json(context=context).encode()
+
+
+@contextmanager
+def _serialized_revisions(monkeypatch: pytest.MonkeyPatch) -> Generator[list[str]]:
+    """Record each revision the repository serializes on its own, serializing it as before."""
+    serialized: list[str] = []
+    dump = CalculationRevision.model_dump_json
+
+    def recording(revision: CalculationRevision, **options: Any) -> str:
+        serialized.append(revision.calculation_revision_id)
+        return dump(revision, **options)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(CalculationRevision, "model_dump_json", recording)
+        yield serialized
+
+
+def _with_revision(
+    catalogue: CalculationRevisionCatalogue, *added: CalculationRevision
+) -> CalculationRevisionCatalogue:
+    return CalculationRevisionCatalogue(
+        revisions={**catalogue.revisions, **{revision.calculation_revision_id: revision for revision in added}}
+    )
+
+
+@pytest.mark.parametrize("order", ("stored", "reversed"))
+def test_each_catalogue_write_is_the_whole_serialization_and_copies_only_what_it_knows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, order: str
+) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        loaded, revision_id = writer.load_revisioned(operation=operation)
+        first = next(iter(loaded.values()))
+        added = (_revision_like(first, amount="11", minutes=61), _revision_like(first, amount="12", minutes=62))
+        revisions = [*loaded.values(), *added]
+        if order == "reversed":
+            revisions.reverse()
+        catalogue = CalculationRevisionCatalogue(revisions={item.calculation_revision_id: item for item in revisions})
+        with _serialized_revisions(monkeypatch) as serialized:
+            unit = writer.to_secure_object_write_unit(catalogue, expected_revision_id=revision_id, operation=operation)
+        payload, written_at = _catalogue_write_payload(unit)
+        assert payload == _whole_serialization(catalogue, written_at, operation)
+        # Which loaded revisions are known depends on the fixture's own conversion; the new ones never are.
+        assert {revision.calculation_revision_id for revision in added} <= set(serialized)
+        profile.repository.apply_batch(unit.writes, assertions=unit.assertions)
+
+        for amount, minutes in (("13", 63), ("14", 64)):
+            writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+            reread, revision_id = writer.load_revisioned(operation=operation)
+            assert reread == catalogue
+            decoded_now = {
+                key for key, revision in reread.revisions.items() if revision is not catalogue.revisions[key]
+            }
+            catalogue = _with_revision(reread, _revision_like(first, amount=amount, minutes=minutes))
+            new_key = next(key for key in catalogue.revisions if key not in reread.revisions)
+            with _serialized_revisions(monkeypatch) as serialized:
+                unit = writer.to_secure_object_write_unit(
+                    catalogue, expected_revision_id=revision_id, operation=operation
+                )
+            payload, written_at = _catalogue_write_payload(unit)
+            assert payload == _whole_serialization(catalogue, written_at, operation)
+            # A revision decoded by this read is serialized once more; every other is copied from the row.
+            assert sorted(serialized) == sorted({*decoded_now, new_key})
+            assert len(serialized) < len(catalogue)
+            profile.repository.apply_batch(unit.writes, assertions=unit.assertions)
+
+        final = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
+
+    assert final == catalogue
+
+
+def test_a_catalogue_write_without_the_row_it_replaces_serializes_every_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        loaded, revision_id = writer.load_revisioned(operation=operation)
+        rewritten = writer.to_secure_object_write_unit(loaded, expected_revision_id=revision_id, operation=operation)
+        profile.repository.apply_batch(rewritten.writes, assertions=rewritten.assertions)
+        reread, reread_revision_id = writer.load_revisioned(operation=operation)
+        with _serialized_revisions(monkeypatch) as unguarded:
+            unit = writer.to_secure_object_write_unit(reread, operation=operation)
+        with _serialized_revisions(monkeypatch) as copies:
+            copied = {key: revision.model_copy() for key, revision in reread.revisions.items()}
+            same_values = CalculationRevisionCatalogue.model_construct(revisions=copied)
+            guarded = writer.to_secure_object_write_unit(
+                same_values, expected_revision_id=reread_revision_id, operation=operation
+            )
+
+    assert sorted(unguarded) == sorted(copies) == sorted(reread.revisions)
+    payload, written_at = _catalogue_write_payload(unit)
+    assert payload == _whole_serialization(reread, written_at, operation)
+    payload, written_at = _catalogue_write_payload(guarded)
+    assert payload == _whole_serialization(reread, written_at, operation)
+
+
+def test_a_write_tells_the_next_reader_which_revisions_it_left_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import modelos_calculation
+
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        loaded, revision_id = writer.load_revisioned(operation=operation)
+        added = _revision_like(next(iter(loaded.values())), amount="21", minutes=71)
+        writer.save_with_secure_object_writes(
+            _with_revision(loaded, added), (), expected_revision_id=revision_id, operation=operation
+        )
+        splits: list[bytes] = []
+        split = modelos_calculation._split_catalogue
+
+        def recording(payload: bytes) -> Any:
+            splits.append(payload)
+            return split(payload)
+
+        monkeypatch.setattr(modelos_calculation, "_split_catalogue", recording)
+        with _validated_payloads(monkeypatch) as validated:
+            reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
+            seen, _seen_revision_id = reader.load_revisioned(operation=operation)
+
+    assert [set(payload["payload"]["revisions"]) for payload in validated] == [{added.calculation_revision_id}]
+    assert splits == []
+    assert seen == _with_revision(loaded, added)
+
+
+def test_a_revision_altered_after_a_write_is_validated_again_and_refused(tmp_path: Path) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        loaded, revision_id = writer.load_revisioned(operation=operation)
+        added = _revision_like(next(iter(loaded.values())), amount="31", minutes=81)
+        writer.save_with_secure_object_writes(
+            _with_revision(loaded, added), (), expected_revision_id=revision_id, operation=operation
+        )
+        reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        reader.load_revisioned(operation=operation)
+        broken: dict[str, str] = {}
+
+        def break_one_unchanged_revision(stored: Any) -> None:
+            revision = next(iter(stored["payload"]["revisions"].values()))
+            revision["state"] = "not_a_calculation_state"
+            broken.update(
+                work_unit_id=revision["work_unit_id"], calculation_revision_id=revision["calculation_revision_id"]
+            )
+
+        _rewrite_stored_catalogue(profile, break_one_unchanged_revision)
+        with pytest.raises(CalculationRevisionPersistenceError) as refused:
+            reader.load_revisioned(operation=operation)
+
+    assert broken["calculation_revision_id"] != added.calculation_revision_id
+    assert refused.value.context == {"reason": "invalid_payload", **broken}
+
+
+def _governed_validations(monkeypatch: pytest.MonkeyPatch) -> list[type[object]]:
+    """Record the type of each model the repository validates against governed facts, validating it as before."""
+    from .. import modelos_calculation
+
+    validated: list[type[object]] = []
+    validate = modelos_calculation.validate_governed_model
+
+    def recording(instance: Any, **options: Any) -> Any:
+        validated.append(type(instance))
+        return validate(instance, **options)
+
+    monkeypatch.setattr(modelos_calculation, "validate_governed_model", recording)
+    return validated
+
+
+def test_a_write_validates_governed_facts_only_of_revisions_not_just_read_under_its_operation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
+        writer = CalculationRevisionCatalogueRepository(objects=profile.repository)
+        loaded, revision_id = writer.load_revisioned(operation=operation)
+        added = _revision_like(next(iter(loaded.values())), amount="41", minutes=91)
+        catalogue = _with_revision(loaded, added)
+        governed = _governed_validations(monkeypatch)
+        writer.to_secure_object_write_unit(catalogue, expected_revision_id=revision_id, operation=operation)
+        same_operation = list(governed)
+        governed.clear()
+        writer.to_secure_object_write_unit(
+            catalogue, expected_revision_id=revision_id, operation=distinct_generation_operation(operation)
+        )
+
+    assert same_operation == [CalculationRevision]
+    assert governed == [CalculationRevision] * len(catalogue)
+
+
+def test_a_stored_payload_is_split_at_the_stored_bytes_of_each_revision() -> None:
+    from ..modelos_calculation import _split_catalogue
+
+    first = {"label": "señal añadida ü", "rows": [{"amount": "1.50"}]}
+    second = {"nested": {"text": 'a "quoted" } brace', "values": [1, 2.5, None, True]}}
+    first_json = json.dumps(first, ensure_ascii=False, separators=(",", ":"))
+    second_json = json.dumps(second, indent=1)
+    head = '{"schema_version":4,"written_at":"2026-04-02T09:00:00Z","payload":{"revisions":{'
+    payload = f'{head}"first":{first_json}, "second" :\n{second_json}}}}},"encryption":null}}'.encode()
+
+    split = _split_catalogue(payload)
+
+    assert split is not None
+    assert split.keys == ("first", "second")
+    assert (split.revision_json("first"), split.revision_json("second")) == (first_json, second_json)
+    assert dict(split.fingerprints) == {
+        "first": hashlib.sha256(first_json.encode()).hexdigest(),
+        "second": hashlib.sha256(second_json.encode()).hexdigest(),
+    }
+    assert json.loads(split.without({"first"})) == {
+        "schema_version": 4,
+        "written_at": "2026-04-02T09:00:00Z",
+        "payload": {"revisions": {"second": second}},
+        "encryption": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "payload",
+    (
+        b'{"payload":{"revisions":{"a":{},"a":{}}}}',
+        b'{"payload":{"revisions":{"a":[]}}}',
+        b'{"payload":{"revisions":{"a":{}}},"payload":{"revisions":{}}}',
+        b'{"payload":{"revisions":{"a":{}},"other":1}}',
+        b'{"payload":{"revisions":{"a":{}}}} trailing',
+        b'{"payload":{"revisions":{"a":{}}}',
+        b'{"payload":{"revisions":{"a":{},}}}',
+        b'["payload"]',
+        b"\xff",
+    ),
+)
+def test_a_payload_whose_revisions_cannot_all_be_located_is_not_split(payload: bytes) -> None:
+    from ..modelos_calculation import _split_catalogue
+
+    assert _split_catalogue(payload) is None
