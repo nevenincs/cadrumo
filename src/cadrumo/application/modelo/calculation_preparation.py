@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from dataclasses import replace as _dataclass_replace
 from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.authority_grade import RegistryAuthorityGrade
@@ -281,9 +282,7 @@ def prepare_calculation(
             operation=operation,
             profile_values=profile_values,
             prior_calculations=CataloguePriorModeloCalculations(
-                work_units=work_units,
-                calculation_repository=calculation_repository,
-                operation=operation,
+                work_units=work_units, calculations=partial(calculation_repository.load, operation=operation)
             ),
         )
         apply_iva_compensation_decision_binding(

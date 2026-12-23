@@ -246,7 +246,11 @@ class ModeloWorkbenchReadPorts:
     reconciliation_sources: Callable[[WorkUnit, RegistrySnapshot], tuple[ReconciliationSourceNeed, ...]] | None = None
     observations: CalculationObservationRepositoryProtocol | None = None
     iva_wallet_refusal: (
-        Callable[[WorkUnit, ModeloWorkProfile], ModeloIvaWalletReconciliationBlockedError | None] | None
+        Callable[
+            [WorkUnit, ModeloWorkProfile, CalculationRevisionCatalogue],
+            ModeloIvaWalletReconciliationBlockedError | None,
+        ]
+        | None
     ) = None
     store_epoch: Callable[[], str] | None = None
     """A digest of every row of the profile store all the ports above read, changing on any write to it."""
@@ -492,12 +496,15 @@ def _filing_facts(
     *,
     verified: bool,
     filed: bool,
+    calculation_catalogue: CalculationRevisionCatalogue,
     ports: ModeloWorkbenchReadPorts,
     operation: PinnedAuthorityOperation,
     language: OutputLanguage,
 ) -> _FilingFacts:
     """The head the form shows, the report granting it, and what exporting and recording offer now."""
-    head, report = _head_and_report(form.calculation_revision_id, ports=ports, operation=operation)
+    head, report = _head_and_report(
+        form.calculation_revision_id, calculation_catalogue, ports=ports, operation=operation
+    )
     snapshot = modelo_form_snapshot(operation, unit.modelo, unit.filing_year, unit.period, form.registry_revision_id)
     return _FilingFacts(
         head=head,
@@ -544,15 +551,19 @@ def admit_workbench_form_edit(
     ports: ModeloWorkbenchReadPorts,
     operation: PinnedAuthorityOperation,
     operation_contracts: OperationPublicContractSetV1,
+    calculation_catalogue: CalculationRevisionCatalogue,
 ) -> ModeloEditAdmissionResultV1:
-    """Admit the edit baseline a form read issues, as that read would, for a declaration of this profile."""
+    """Admit the edit baseline a form read issues, as that read would, for a declaration of this profile.
+
+    ``calculation_catalogue`` is the profile's calculation catalogue, read once for the form read it serves.
+    """
     _work_unit(work_unit_id, bucket_id=bucket_id, ports=ports)
     return _admit(
         work_unit_id,
         ports=ports,
         operation=operation,
         operation_contracts=operation_contracts,
-        calculation_catalogue=ports.calculations.load(operation=operation),
+        calculation_catalogue=calculation_catalogue,
     )
 
 
@@ -565,14 +576,17 @@ def read_modelo_workbench_form(
     operation_contracts: OperationPublicContractSetV1,
     language: OutputLanguage,
     admission: ModeloEditAdmissionResultV1 | None = None,
+    calculation_catalogue: CalculationRevisionCatalogue | None = None,
 ) -> ModeloWorkbenchFormReadV1:
     """Admit an edit baseline, read the declaration's form and the facts its actions need.
 
     ``admission`` is one the caller admitted for this declaration just before, through
-    :func:`admit_workbench_form_edit`; without it the read admits its own.
+    :func:`admit_workbench_form_edit`, and ``calculation_catalogue`` the catalogue it admitted it against;
+    without them the read loads the catalogue and admits its own. Every part of the read uses that one catalogue.
     """
     unit = _work_unit(work_unit_id, bucket_id=bucket_id, ports=ports)
-    calculation_catalogue = ports.calculations.load(operation=operation)
+    if calculation_catalogue is None:
+        calculation_catalogue = ports.calculations.load(operation=operation)
     if admission is None:
         admission = _admit(
             work_unit_id,
@@ -595,6 +609,7 @@ def read_modelo_workbench_form(
         form,
         verified=loaded.verified,
         filed=loaded.filed,
+        calculation_catalogue=calculation_catalogue,
         ports=ports,
         operation=operation,
         language=language,
@@ -621,7 +636,7 @@ def read_modelo_workbench_form(
             unit, form.registry_revision_id, profile, ports=ports, operation=operation, language=language
         ),
         source_requirements=_source_requirements(unit, facts.snapshot, ports=ports, language=language),
-        iva_wallet_hold=_iva_wallet_hold(unit, profile, ports=ports, language=language),
+        iva_wallet_hold=_iva_wallet_hold(unit, profile, calculation_catalogue, ports=ports, language=language),
         modelo_390_hold=(
             modelo_390_confirmation_hold(unit.period, language=language)
             if asks_m303_evidence and asks_modelo_390
@@ -702,6 +717,7 @@ def read_modelo_workbench_filing_state(
         loaded.summary,
         verified=loaded.verified,
         filed=loaded.filed,
+        calculation_catalogue=calculation_catalogue,
         ports=ports,
         operation=operation,
         language=language,
@@ -765,12 +781,16 @@ def _source_requirements(
 
 
 def _head_and_report(
-    head_id: CalculationRevisionId | None, *, ports: ModeloWorkbenchReadPorts, operation: PinnedAuthorityOperation
+    head_id: CalculationRevisionId | None,
+    calculation_catalogue: CalculationRevisionCatalogue,
+    *,
+    ports: ModeloWorkbenchReadPorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationRevision | None, VerificationReport | None]:
     """The form's calculation head and the verification report granting it, both absent without a head."""
     if head_id is None:
         return None, None
-    head = ports.calculations.load(operation=operation).get(head_id)
+    head = calculation_catalogue.get(head_id)
     if head is None:
         return None, None
     return head, granting_verification_report(ports.verifications.load(operation=operation), head)
@@ -817,6 +837,7 @@ def _ledger_hold(
 def _iva_wallet_hold(
     unit: WorkUnit,
     profile: ModeloWorkProfile | None,
+    calculation_catalogue: CalculationRevisionCatalogue,
     *,
     ports: ModeloWorkbenchReadPorts,
     language: OutputLanguage,
@@ -830,7 +851,7 @@ def _iva_wallet_hold(
         return None
     # The refusal names filing periods in words where it is raised, so it is raised in the form's language.
     with override_settings(cadrumo_output_language=language.value):
-        refusal = probe(unit, profile)
+        refusal = probe(unit, profile, calculation_catalogue)
         if refusal is None:
             return None
         worded = operation_refusal_words(refusal)

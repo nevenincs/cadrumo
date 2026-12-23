@@ -96,8 +96,18 @@ _FORM_INPUT_PORTS = frozenset(
 """Every port a form is read through; each reads the one profile store ``store_epoch`` digests."""
 
 _FORM_READ_PARAMETERS = frozenset(
-    {"work_unit_id", "bucket_id", "ports", "operation", "operation_contracts", "language", "admission"}
+    {
+        "work_unit_id",
+        "bucket_id",
+        "ports",
+        "operation",
+        "operation_contracts",
+        "language",
+        "admission",
+        "calculation_catalogue",
+    }
 )
+"""Every input of a form read: the key names each, and the calculation catalogue is read from the store it digests."""
 
 _SET_06 = ModeloScalarEditIntentV1(
     address=ModeloEditScalarAddressV1(casilla_id=validated_casilla_id("06")),

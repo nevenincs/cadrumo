@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...core.authority_grade import RegistryAuthorityGrade
@@ -27,12 +28,13 @@ from .iva_wallet_values import taxpayer_nif_from_path_values
 from .work_addressing import ModeloVisibleFilingTarget
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
     from datetime import datetime
 
     from ...core.period import Period
     from ...domain.calculations.registry.schema import RegistrySnapshot
     from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
+    from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
     from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
     from ...domain.user_profile.values import UserProfileRecord
     from ..calculations.observations_repository import (
@@ -71,6 +73,7 @@ def iva_wallet_calculation_refusal(
     *,
     profile: ModeloWorkProfile,
     ports: CalculationActionPorts,
+    calculations: CalculationRevisionCatalogue,
     evaluated_at: datetime,
 ) -> ModeloIvaWalletReconciliationBlockedError | None:
     """The refusal the wallet gate would give calculating ``work_unit`` now, or ``None`` when it would pass.
@@ -79,6 +82,7 @@ def iva_wallet_calculation_refusal(
     current calculation, none for one never calculated. A carry the filer
     stated on the declaration is recorded by the calculation itself as the
     period's override, so a declaration stating one is not held here.
+    ``calculations`` is the profile's calculation catalogue as the caller read it.
     """
     if work_unit.modelo != form_for_role("iva.periodic", authority=ports.operation):
         return None
@@ -94,6 +98,7 @@ def iva_wallet_calculation_refusal(
         ports=ports,
         work_unit=work_unit,
         work_units=ports.work_unit_repository.load(),
+        calculations=lambda: calculations,
         evaluated_at=evaluated_at,
     )
 
@@ -127,6 +132,7 @@ def iva_wallet_ready_for_calculation(
             ports=ports,
             work_unit=work_unit,
             work_units=work_units,
+            calculations=partial(ports.calculation_repository.load, operation=ports.operation),
             evaluated_at=now(),
         )
         is None
@@ -142,12 +148,13 @@ def _iva_wallet_calculation_refusal(
     ports: CalculationActionPorts,
     work_unit: WorkUnit | None,
     work_units: WorkUnitCatalogue,
+    calculations: Callable[[], CalculationRevisionCatalogue],
     evaluated_at: datetime,
 ) -> ModeloIvaWalletReconciliationBlockedError | None:
     operation = ports.operation
     modelo = snapshot.modelo.id
     head_id = None if work_unit is None else work_unit.current_calculation_revision_id
-    head = None if head_id is None else ports.calculation_repository.load(operation=operation).get(head_id)
+    head = None if head_id is None else calculations().get(head_id)
     replay = caller_context_calculation_inputs(caller_context_of(head), revision=snapshot.revision)
     owned = iva_wallet_owned_binding_ids_for_revision(
         modelo_id=modelo, revision_id=snapshot.revision.id, authority=operation
@@ -173,11 +180,7 @@ def _iva_wallet_calculation_refusal(
                 backend_casilla_inputs=None,
                 operation=operation,
                 profile_values=profile_values,
-                prior_calculations=CataloguePriorModeloCalculations(
-                    work_units=work_units,
-                    calculation_repository=ports.calculation_repository,
-                    operation=operation,
-                ),
+                prior_calculations=CataloguePriorModeloCalculations(work_units=work_units, calculations=calculations),
             )
             apply_iva_compensation_decision_binding(
                 modelo,

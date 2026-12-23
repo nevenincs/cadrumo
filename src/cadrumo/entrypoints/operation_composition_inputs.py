@@ -188,8 +188,8 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
             unit, snapshot, ports=ports
         ),
         observations=ports.observation_repository,
-        iva_wallet_refusal=lambda unit, profile: iva_wallet_calculation_refusal(
-            unit, profile=profile, ports=ports, evaluated_at=now()
+        iva_wallet_refusal=lambda unit, profile, calculations: iva_wallet_calculation_refusal(
+            unit, profile=profile, ports=ports, calculations=calculations, evaluated_at=now()
         ),
         store_epoch=partial(objects.content_epoch, excluding=unread),
         export_cited_values=build_export_cited_values_reader(bucket_id, operation, objects),

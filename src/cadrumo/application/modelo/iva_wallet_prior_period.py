@@ -5,7 +5,7 @@ Core types: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevi
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
@@ -41,7 +41,7 @@ from ..user_profile.projections import declared_redeme_enrolment
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
+    from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 
 _M303_PRIOR_COMPENSATION_BINDING_ID = "modelo-303-compensacion-pendiente-anteriores"
 _M303_AVAILABLE_COMPENSATION_CASILLA_ID = M303_COMPENSATION_AVAILABLE_CASILLA
@@ -93,16 +93,11 @@ class CataloguePriorModeloCalculations:
     """
 
     def __init__(
-        self,
-        *,
-        work_units: WorkUnitCatalogue,
-        calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-        operation: PinnedAuthorityOperation,
+        self, *, work_units: WorkUnitCatalogue, calculations: Callable[[], CalculationRevisionCatalogue]
     ) -> None:
-        """Read ``work_units`` as loaded and the calculations through ``calculation_repository`` on demand."""
+        """Read ``work_units`` as loaded and the calculation catalogue through ``calculations`` on demand."""
         self._work_units = work_units
-        self._calculation_repository = calculation_repository
-        self._operation = operation
+        self._calculations = calculations
         self._revisions: dict[str, tuple[CalculationRevision, ...]] | None = None
 
     def latest_revision(self, modelo: str, period: Period) -> CalculationRevision | None:
@@ -136,7 +131,7 @@ class CataloguePriorModeloCalculations:
     def _revisions_by_work_unit(self) -> dict[str, tuple[CalculationRevision, ...]]:
         if self._revisions is None:
             grouped: dict[str, list[CalculationRevision]] = {}
-            for revision in self._calculation_repository.load(operation=self._operation).values():
+            for revision in self._calculations().values():
                 grouped.setdefault(revision.work_unit_id, []).append(revision)
             self._revisions = {unit_id: tuple(revisions) for unit_id, revisions in grouped.items()}
         return self._revisions
