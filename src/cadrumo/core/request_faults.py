@@ -11,6 +11,10 @@ refused object: the input, the error context and the documentation link of the
 model's report stay behind, because an input can be a whole nested payload and
 none of it is wording anyone chose.
 
+Request decimal text is the one shape said in words of its own: the model's
+report for it quotes a regular expression, which tells a person nothing about
+the decimal comma they typed.
+
 A registered error that refuses a request, or stops a read, without a model
 report is one fault of the same shape: its code and the message the command
 line prints for it.
@@ -18,14 +22,20 @@ line prints for it.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from typing import Annotated, Final
+from typing import TYPE_CHECKING, Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
+from .decimal.request_text import DECIMAL_TEXT_PATTERN
 from .errors.error_codes import get_registered_error_code, resolve_error_message
 from .errors.hierarchy import CadrumoError
+from .i18n.render import tr
 from .models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+if TYPE_CHECKING:
+    from pydantic_core import ErrorDetails
 
 MAX_REQUEST_FAULTS: Final = 32
 """How many faults one refusal carries; a request with more is told the first of them."""
@@ -34,6 +44,9 @@ _MAX_LOCATION_ITEMS: Final = 32
 _MAX_LOCATION_ITEM_CHARACTERS: Final = 256
 _MAX_MESSAGE_CHARACTERS: Final = 1024
 _MAX_TYPE_CHARACTERS: Final = 128
+
+_DECIMAL_COMMA: Final = re.compile(r"\s*[+-]?(\d+|\d{1,3}(\.\d{3})+),\d+\s*")
+"""A number whose fraction follows a comma, with or without points between its thousands."""
 
 type _LocationItem = Annotated[str, StringConstraints(max_length=_MAX_LOCATION_ITEM_CHARACTERS)] | int
 
@@ -58,19 +71,30 @@ def _location(path: Sequence[object]) -> tuple[str | int, ...]:
     )
 
 
+def _message(detail: ErrorDetails) -> str:
+    """Return the validator's message, or the words for decimal text the request's grammar refused."""
+    if detail.get("ctx", {}).get("pattern") != DECIMAL_TEXT_PATTERN:
+        return detail["msg"]
+    text = detail["input"]
+    if isinstance(text, str) and _DECIMAL_COMMA.fullmatch(text):
+        return tr("errors.request.decimal_comma")
+    return tr("errors.request.decimal_text")
+
+
 def request_faults(error: ValidationError) -> tuple[RequestFault, ...]:
     """Return the faults a request model reported, each with its location, kind and message as reported.
 
-    The report is read without the refused input, the model's error context
-    and its documentation link, so no fault can hold any of them.
+    No fault holds the refused input, the model's error context or its
+    documentation link; the input is looked at only to tell a decimal comma
+    from other text that is not a number.
     """
     return tuple(
         RequestFault(
             location=_location(detail["loc"]),
             type=detail["type"][:_MAX_TYPE_CHARACTERS],
-            message=detail["msg"][:_MAX_MESSAGE_CHARACTERS],
+            message=_message(detail)[:_MAX_MESSAGE_CHARACTERS],
         )
-        for detail in error.errors(include_url=False, include_context=False, include_input=False)[:MAX_REQUEST_FAULTS]
+        for detail in error.errors(include_url=False)[:MAX_REQUEST_FAULTS]
     )
 
 

@@ -32,5 +32,8 @@ def stored_import_keys_holding(stored: Iterable[Transaction]) -> StoredImportKey
         fingerprints=frozenset(
             fingerprint for row in rows for fingerprint in existing_transaction_import_fingerprints(row)
         ),
-        day_keys=frozenset(derive_movement_day_key(row.raw) for row in rows),
+        day_keys={
+            derive_movement_day_key(row.raw): row.transaction_id
+            for row in sorted(rows, key=lambda row: row.transaction_id, reverse=True)
+        },
     )

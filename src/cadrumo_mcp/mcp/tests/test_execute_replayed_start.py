@@ -23,6 +23,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationSubmissionReceiptV1,
 )
 from cadrumo.core.operations import OperationLifecycle
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
 from cadrumo_client.contracts.operation_access import (
     OperationControl,
@@ -49,20 +50,31 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 class _ReplayedLease(ObservedClient):
     """A lease that answers every submission with the receipt of one operation that already settled."""
 
-    def __init__(self, profile_id: UUID, *, lifecycle: OperationLifecycle = OperationLifecycle.TERMINAL) -> None:
+    def __init__(
+        self,
+        profile_id: UUID,
+        *,
+        lifecycle: OperationLifecycle = OperationLifecycle.TERMINAL,
+        start_refusal: AutomationCustodyCode | AccessDenialCode = AutomationCustodyCode.INVALID,
+        observe_refusal: AccessDenialCode | None = None,
+    ) -> None:
         super().__init__(profile_id, auth_registry())
         self.lifecycle = lifecycle
+        # The supervisor starts only a created operation.
+        self.start_refusal = start_refusal
+        self.observe_refusal = observe_refusal
         self.starts: list[OperationControl] = []
 
     @override
     def operation(self, request: Any, *, deadline: float) -> Any:
         assert deadline > 0
         if isinstance(request, OperationObserve):
+            if self.observe_refusal is not None:
+                raise FrontendRefusedError(self.observe_refusal.value)
             return super().operation(request, deadline=deadline)
         if isinstance(request, OperationControl):
             self.starts.append(request)
-            # The supervisor starts only a created operation.
-            raise FrontendRefusedError(AutomationCustodyCode.INVALID.value)
+            raise FrontendRefusedError(self.start_refusal.value)
         assert isinstance(request, OperationSubmit | OperationRun), request
         receipt = OperationSubmissionReceiptV1(operation_id=observed_operation_id(), secret_requirement=None)
         boot, connection = uuid4(), uuid4()
@@ -73,7 +85,7 @@ class _ReplayedLease(ObservedClient):
                 connection_id=connection,
                 receipt=receipt,
                 started=False,
-                start_refusal=AutomationCustodyCode.INVALID,
+                start_refusal=self.start_refusal,
             )
         return OperationSubmitted(
             request_id=request.request_id, runtime_boot_id=boot, connection_id=connection, receipt=receipt
@@ -147,5 +159,35 @@ async def test_a_start_refused_for_an_operation_still_created_stays_unresolved()
     assert executed["outcome"] == "submitted" and is_error is False
     assert executed["start"]["outcome"] == "unresolved"
     assert "completion" not in executed
+    assert UNKNOWN_OUTCOME_MEMBER in executed
+    assert "replayed" not in executed
+
+
+@pytest.mark.anyio
+async def test_a_key_spent_on_an_operation_another_authority_admitted_says_so_and_is_not_unknown() -> None:
+    unavailable = AccessDenialCode.OPERATION_UNAVAILABLE
+    lease = _ReplayedLease(uuid4(), start_refusal=unavailable, observe_refusal=unavailable)
+
+    _, executed = await _execute(lease)
+
+    assert executed["start"] == {"outcome": "refused", "code": "operation_unavailable"}
+    assert UNKNOWN_OUTCOME_MEMBER not in executed
+    assert executed["replayed"] == default_notice(
+        McpNotice.IDEMPOTENCY_KEY_SPENT_UNREADABLE, operation_id=observed_operation_id()
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("start_refusal", "keyed"), [(AccessDenialCode.OPERATION_UNAVAILABLE, False), (AutomationCustodyCode.INVALID, True)]
+)
+async def test_an_unreadable_operation_is_a_spent_key_only_when_keyed_and_not_startable(
+    start_refusal: AutomationCustodyCode | AccessDenialCode, keyed: bool
+) -> None:
+    lease = _ReplayedLease(uuid4(), start_refusal=start_refusal, observe_refusal=AccessDenialCode.OPERATION_UNAVAILABLE)
+
+    _, executed = await _execute(lease, keyed=keyed)
+
+    assert executed["start"]["outcome"] == "unresolved"
     assert UNKNOWN_OUTCOME_MEMBER in executed
     assert "replayed" not in executed

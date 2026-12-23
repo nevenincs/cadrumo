@@ -14,6 +14,7 @@ from ...core.hashing import content_hash_hex
 from ...core.operations import OperationLifecycle
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from .capabilities import OperationReplayPolicy, OperationRequestStoragePolicy
+from .errors import OperationIdempotencyKeySpentError
 from .lifecycle_timing import log_operation_timing
 from .models import OperationId, OperationIdentity, OperationRequest, new_operation_id
 from .operation_definition import OperationDefinition
@@ -69,6 +70,9 @@ class SupervisorSubmissionMixin(SupervisorHost):
             raise
         if created_operation_id != identity.operation_id:
             self._abandon_durability(identity.operation_id)
+            replayed = await self._journal.load(created_operation_id)
+            if replayed.definition_contract_digest != definition_contract.definition_contract_digest:
+                raise OperationIdempotencyKeySpentError(created_operation_id)
         return created_operation_id
 
     @override

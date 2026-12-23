@@ -1869,7 +1869,13 @@ desktop:
     signed_out_switch_off: Külső kapcsolatok leállítása
     status_network: Bekapcsolva. Az ezen a számítógépen és a hálózatodon futó alkalmazások
       kulccsal csatlakozhatnak.
+    status_not_listening: 'Bekapcsolva, de egyetlen alkalmazás sem tud csatlakozni:
+      a Cadrumo nem tudta megnyitni a(z) {port} portot. Válassz másik portot a Speciális
+      részben.'
     status_off: Kikapcsolva. Cadrumón kívüli alkalmazás nem tud csatlakozni.
+    status_port_in_use: 'Bekapcsolva, de egyetlen alkalmazás sem tud csatlakozni:
+      egy másik program vagy egy másik Cadrumo használja a(z) {port} portot. Válassz
+      másik portot a Speciális részben, vagy zárd be a másik programot.'
     status_this_computer: Bekapcsolva. Az ezen a számítógépen futó alkalmazások kulccsal
       csatlakozhatnak.
     switch: Cadrumón kívüli alkalmazások csatlakozásának engedélyezése
@@ -7578,6 +7584,9 @@ mcp:
       vonatkozik
     cursor_past_end: 'a(z) %{cursor} ``cursor`` a végén túl van: a válasz %{total}
       elemet tartalmaz'
+    definition_id_names_operation: 'Az operation_id egy futást nevez meg, nem műveletet:
+      ez az eszköz definition_id-t vár, a művelet nevét, például modelo.work.calculate.
+      Az ``observe`` ezzel az operation_id-vel megadja a lefuttatott definition_id-t'
     effect_unknown: 'A művelet rögzítette, hogy a hatásának mértéke nem ismert, ami
       nem hiba, és nem bizonyíték arra, hogy semmi sem változott. Ne küldd be újra:
       olvasd el a rekordokat, amelyeket ír, és mondd meg a felhasználónak, hogy a
@@ -7596,6 +7605,11 @@ mcp:
       műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a
       rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni,
       küldj új idempotency_key-t.'
+    idempotency_key_spent_unreadable: Ez az idempotency_key már a(z) %{operation_id}
+      műveletet nevezi meg, amely itt már nem indítható el és nem olvasható, ahogy
+      a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem
+      futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett.
+      Ha újra le akarod futtatni, küldj új idempotency_key-t.
     key_profile_note: 'Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz
       tartozik, amely ki van töltve.'
     keychain_remedy: Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben
@@ -7619,6 +7633,7 @@ mcp:
       amelyet ez az ügynökmunkamenet kiszolgált, ezért ez a munkamenet véget ért,
       és rajta keresztül egyik profilból sem érhető el semmi. Kérd meg a felhasználót,
       hogy indítson új ügynökmunkamenetet a Cadrumóban
+    refusal_recovered_by: 'Ezt ez végzi el: %{operations}.'
     result_kept_briefly: 'ennek a lekérdezésnek az eredményét csak rövid ideig őrizzük,
       miután rendeződött: olvasd ki ebből a válaszból, vagy kérd le újra a result-tal
       az operation_id alapján röviddel utána; később futtasd újra a lekérdezést, ami
@@ -9912,9 +9927,12 @@ operation:
                 gap, duplicate, parser; import: egy importköteg azonosítója; classification:
                 business, personal, mixed, not_yet_processed, processed_unclassified,
                 skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
-                függetlenül); text: a leírásban keresett szabad szöveg; direction:
-                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
-                account: egy saját számla azonosítója, például acc-01.'
+                függetlenül); text: a leírásban keresett szabad szöveg, a period és
+                a year kulccsal együtt; direction: incoming, outgoing, internal_transfer
+                (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
+                például acc-01. A text szerinti keresés, a by_group, az exclude_llm_rejected
+                és a nem dátum szerinti rendezés (sort_by) csak a period és a year
+                megadásával működik.'
           model:
             LedgerSortField:
               summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
@@ -10392,9 +10410,11 @@ operation:
                 gap, duplicate, parser; import: egy importköteg azonosítója; classification:
                 business, personal, mixed, not_yet_processed, processed_unclassified,
                 skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
-                függetlenül); text: a leírásban keresett szabad szöveg; direction:
-                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
-                account: egy saját számla azonosítója, például acc-01.'
+                függetlenül); text: a leírásban keresett szabad szöveg, a period és
+                a year kulccsal együtt; direction: incoming, outgoing, internal_transfer
+                (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
+                például acc-01. A period és a year megadása kötelező, kivéve, ha a
+                transaction_prefix egyetlen tételt nevez meg.'
           model:
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt

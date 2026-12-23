@@ -152,6 +152,14 @@
         "path": []
       }
     },
+    "ledger.attach.batch": {
+      "may_write": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "ledger.bienes_inversion.declare": {
       "may_write": true,
       "review": false,
@@ -339,7 +347,7 @@
       }
     },
     "ledger.evidence.extract": {
-      "may_write": true,
+      "may_write": false,
       "review": false,
       "subject": {
         "kind": "profile",
@@ -435,6 +443,14 @@
       }
     },
     "ledger.exclude": {
+      "may_write": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
+    "ledger.exclude.batch": {
       "may_write": true,
       "review": false,
       "subject": {
@@ -626,6 +642,14 @@
         "path": []
       }
     },
+    "ledger.invoice.detach_document": {
+      "may_write": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "ledger.invoice.duplicate": {
       "may_write": false,
       "review": false,
@@ -707,6 +731,14 @@
       }
     },
     "ledger.link": {
+      "may_write": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
+    "ledger.link.batch": {
       "may_write": true,
       "review": false,
       "subject": {
@@ -1091,14 +1123,6 @@
       }
     },
     "ledger.rule.trial": {
-      "may_write": false,
-      "review": false,
-      "subject": {
-        "kind": "profile",
-        "path": []
-      }
-    },
-    "ledger.sealed.read": {
       "may_write": false,
       "review": false,
       "subject": {

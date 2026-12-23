@@ -585,6 +585,9 @@ export function tauriHost(): Host {
         bound("door_switch_set", { profile, change }),
       // Off needs no sign-in, so it is not bound to the window's session.
       switchDoorOffAttached: () => call("door_switch_off_attached", {}),
+      doorListening: () => call("door_listening", {}),
+      observeDoorListening: (changed) =>
+        listen("door-listening-changed", changed),
     },
     installation: tauriInstallation(token),
     ...tauriAgent(call),

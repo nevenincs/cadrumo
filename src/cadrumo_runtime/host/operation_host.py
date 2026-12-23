@@ -30,7 +30,7 @@ from pydantic import BaseModel, JsonValue
 
 from cadrumo.adapters.persistence.storage.errors import RepositoryError
 from cadrumo.application.operations.drain import OperationDrainResult
-from cadrumo.application.operations.errors import OperationSubjectBusyError
+from cadrumo.application.operations.errors import OperationIdempotencyKeySpentError, OperationSubjectBusyError
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationResultV1,
@@ -58,6 +58,7 @@ from cadrumo.core.deferred_models import DeferredModels, build_deferred_models
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.logging import get_logger
 from cadrumo.core.operations import OperationDurability, OperationEffect, OperationLifecycle
+from cadrumo.core.request_faults import registered_error_fault
 from cadrumo.core.startup_phase_log import startup_phase
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -915,6 +916,11 @@ class ProfileWorkerOperationHost:
                     holder_operation_id=busy.holder_operation_id,
                     holder_started_at=busy.holder_started_at,
                     holder_releases_by=busy.holder_releases_by,
+                ) from None
+            except OperationIdempotencyKeySpentError as spent:
+                execution.discard(operation_id)
+                raise AutomationCustodyError(
+                    AutomationCustodyCode.INVALID, request_faults=(registered_error_fault(spent),)
                 ) from None
             except RepositoryError:
                 execution.discard(operation_id)

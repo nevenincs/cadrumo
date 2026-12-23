@@ -38,6 +38,22 @@ class OperationExecutorReturnedNoResultError(InternalInvariantError):
         super().__init__(translated_message="errors.internal.internal_operation_executor_returned_no_result")
 
 
+class OperationIdempotencyKeySpentError(CadrumoError):
+    """An idempotency key names an operation recorded under a contract this build no longer has.
+
+    The key's operation stands as it was recorded and can be neither resumed
+    nor read here, so the submission is refused with nothing written: running
+    it again under the same key could repeat what that operation did.
+    """
+
+    def __init__(self, operation_id: str) -> None:
+        """Name the operation the key was spent on, so its effects can be looked up."""
+        super().__init__(
+            translated_message="errors.refused.refused_operation_idempotency_key_spent",
+            context={"operation_id": operation_id},
+        )
+
+
 class OperationSubjectBusyError(CadrumoError):
     """Another operation of the same definition still owns this subject.
 
@@ -93,6 +109,7 @@ __all__ = [
     "OperationContractStaleError",
     "OperationDeclarationError",
     "OperationExecutorReturnedNoResultError",
+    "OperationIdempotencyKeySpentError",
     "OperationSubjectBusyError",
     "OperationUnsettledError",
 ]

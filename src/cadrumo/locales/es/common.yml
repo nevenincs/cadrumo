@@ -1894,7 +1894,12 @@ desktop:
     signed_out_switch_off: Detener las conexiones externas
     status_network: Activado. Las aplicaciones de este ordenador y de tu red pueden
       conectarse con una clave.
+    status_not_listening: 'Activado, pero ninguna aplicación puede conectarse: Cadrumo
+      no ha podido abrir el puerto {port}. Elige otro puerto en Opciones avanzadas.'
     status_off: Desactivado. Ninguna aplicación ajena a Cadrumo puede conectarse.
+    status_port_in_use: 'Activado, pero ninguna aplicación puede conectarse: otro
+      programa, u otro Cadrumo, está usando el puerto {port}. Elige otro puerto en
+      Opciones avanzadas o cierra el otro programa.'
     status_this_computer: Activado. Las aplicaciones de este ordenador pueden conectarse
       con una clave.
     switch: Permitir que se conecten aplicaciones fuera de Cadrumo
@@ -7608,6 +7613,10 @@ mcp:
       larga para una respuesta
     cursor_past_end: 'el cursor %{cursor} está más allá del final: la respuesta contiene
       %{total}'
+    definition_id_names_operation: 'operation_id nombra una ejecución, no una operación:
+      esta herramienta recibe definition_id, el nombre de la operación, por ejemplo
+      modelo.work.calculate. ``observe`` con ese operation_id responde el definition_id
+      que ejecutó'
     effect_unknown: 'La operación registró que se desconoce el alcance de su efecto,
       lo cual no es un fallo ni prueba de que no cambiara nada. No la envíes de nuevo:
       lee los registros que escribe y dile a la persona que se desconoce el resultado.'
@@ -7624,6 +7633,11 @@ mcp:
       así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación,
       aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una
       idempotency_key nueva.'
+    idempotency_key_spent_unreadable: Esta idempotency_key ya nombra la operación
+      %{operation_id}, que aquí ya no se puede iniciar ni leer, como ocurre con las
+      que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada.
+      Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla
+      de nuevo, envía una idempotency_key nueva.
     key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
       que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin
@@ -7647,6 +7661,7 @@ mcp:
       del que atendía esta sesión del agente, así que esta sesión ha terminado y no
       se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele
       a la persona que inicie una nueva sesión del agente en Cadrumo
+    refusal_recovered_by: 'Lo lleva a cabo: %{operations}.'
     result_kept_briefly: 'el resultado de esta lectura se guarda solo un tiempo breve
       después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con `result`
       por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que
@@ -9998,9 +10013,11 @@ operation:
                 import: el id de un lote de importación; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sin distinguir mayúsculas);
-                text: texto libre que se busca en la descripción; direction: incoming,
-                outgoing, internal_transfer (sin distinguir mayúsculas); account:
-                el id de una cuenta propia, como acc-01.'
+                text: texto libre que se busca en la descripción, junto con period
+                y year; direction: incoming, outgoing, internal_transfer (sin distinguir
+                mayúsculas); account: el id de una cuenta propia, como acc-01. Una
+                búsqueda por text, by_group, exclude_llm_rejected y cualquier sort_by
+                distinto de date solo se responden con period y year.'
           model:
             LedgerSortField:
               summary: 'El conjunto cerrado de campos por los que se puede ordenar
@@ -10496,9 +10513,10 @@ operation:
                 import: el id de un lote de importación; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sin distinguir mayúsculas);
-                text: texto libre que se busca en la descripción; direction: incoming,
-                outgoing, internal_transfer (sin distinguir mayúsculas); account:
-                el id de una cuenta propia, como acc-01.'
+                text: texto libre que se busca en la descripción, junto con period
+                y year; direction: incoming, outgoing, internal_transfer (sin distinguir
+                mayúsculas); account: el id de una cuenta propia, como acc-01. period
+                y year son obligatorios, salvo que transaction_prefix indique un movimiento.'
           model:
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de

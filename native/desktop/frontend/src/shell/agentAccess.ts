@@ -7,6 +7,7 @@ import type {
   AgentKeyList,
   AgentKeyRequest,
   AgentKeySecret,
+  DoorListening,
   DoorSwitch,
   DoorSwitchChange,
 } from "./agentAccessContract";
@@ -20,7 +21,10 @@ import type { UserProfilePort } from "./userProfile";
 // here while its dialog is open and dropped when the dialog closes or the
 // section does, and it is never put in a store, a URL or a log.
 
-export type { AgentAccessPort };
+/** The section's commands, and word that the door's listener changed. */
+export type AgentAccessHost = AgentAccessPort & {
+  observeDoorListening?(changed: () => void): Promise<() => void>;
+};
 
 /** A read the host answers: not answered yet, refused with a code, or its
  * served value. */
@@ -66,6 +70,8 @@ export function configurationAddress(door: DoorSwitch | null): string {
 
 export type ExternalApplicationsView = {
   door: AgentAccessRead<DoorSwitch>;
+  /** What the door last said of its port; null until it is read. */
+  listening: DoorListening | null;
   keys: AgentAccessRead<AgentKeyList>;
   /** The act on its way: `switch`, `advanced`, `add`, or
    * `display:<id>`/`remove:<id>`. */
@@ -112,6 +118,39 @@ const fresh = (reader: string | null): Held => ({
 const unavailable = (error: unknown) =>
   ({ kind: "unavailable", code: failureCode(error) }) as const;
 
+/** What the door says of its port, read again each time it says so: a port is
+ * taken or freed by other programs, whatever this window does. */
+function useDoorListening(
+  port: AgentAccessHost | undefined,
+): DoorListening | null {
+  const [listening, setListening] = useState<DoorListening | null>(null);
+  useEffect(() => {
+    if (!port) return;
+    let current = true;
+    let stop: (() => void) | undefined;
+    const read = () =>
+      void port.doorListening().then(
+        (said) => current && setListening(said),
+        () => current && setListening(null),
+      );
+    read();
+    void port.observeDoorListening?.(read).then(
+      (release) => {
+        if (!current) return release();
+        stop = release;
+        // Whatever it said between the first read and the registration.
+        read();
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+      stop?.();
+    };
+  }, [port]);
+  return listening;
+}
+
 /**
  * The section for `reader`'s profile while `open`: the profile is named by
  * the id its own read serves, then the switch and the keys are read, again
@@ -120,12 +159,13 @@ const unavailable = (error: unknown) =>
  * closes, when the section closes and with the profile.
  */
 export function useExternalApplications(
-  port: AgentAccessPort | undefined,
+  port: AgentAccessHost | undefined,
   profiles: UserProfilePort | undefined,
   reader: string | null,
   language: string,
   open: boolean,
 ): ExternalApplicationsView {
+  const listening = useDoorListening(open ? port : undefined);
   const [held, setHeld] = useState(() => fresh(reader));
   if (held.reader !== reader) setHeld(fresh(reader));
   else if (!open && (held.shown !== null || held.adding))
@@ -313,6 +353,7 @@ export function useExternalApplications(
   );
   return {
     door: held.door,
+    listening,
     keys: held.keys,
     busy: held.busy,
     notice: held.notice,

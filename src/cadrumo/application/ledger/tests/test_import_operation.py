@@ -70,6 +70,7 @@ from ..import_ports import (
 )
 from ..models import (
     LedgerImportDiagnosticReport,
+    LedgerImportLikelyDuplicate,
     LedgerImportPreviewRow,
     LedgerSourceImportResult,
     LedgerSourceValidationReport,
@@ -624,6 +625,12 @@ def _execution_at_the_row_bound(*, dry_run: bool) -> LedgerImportExecutionResult
         bucket_event_ids=() if dry_run else tuple(f"{index:064x}" for index in range(4 * rows)),
         imported_transaction_refs=refs,
         likely_duplicate_transaction_refs=refs,
+        likely_duplicate_matches=tuple(
+            LedgerImportLikelyDuplicate(
+                transaction_id=ref.transaction_id, row=index + 2, matched_transaction_id="f" * 64
+            )
+            for index, ref in enumerate(refs)
+        ),
         validations=(LedgerSourceValidationReport(valid=True),),
         sources=(LedgerSourceVerificationReport(requested=False),),
         diagnostics=(*repeated, gap),
@@ -654,17 +661,18 @@ def test_an_import_at_the_row_bound_counts_every_row_and_names_only_the_first(*,
     )
 
     assert (projected.rows, projected.imported, projected.likely_duplicates) == (MAX_LEDGER_IMPORT_ROWS,) * 3
-    assert projected.skipped_row_count == MAX_LEDGER_IMPORT_ROWS
+    assert projected.zero_amount_row_count == MAX_LEDGER_IMPORT_ROWS
     listed = (
         projected.imported_transaction_refs,
         projected.likely_duplicate_transaction_refs,
-        projected.skipped_rows,
+        projected.likely_duplicate_matches,
+        projected.zero_amount_rows,
     )
-    assert [len(items) for items in listed] == [MAX_LEDGER_IMPORT_LISTED_ROWS] * 3
+    assert [len(items) for items in listed] == [MAX_LEDGER_IMPORT_LISTED_ROWS] * 4
     assert [ref.transaction_id for ref in projected.imported_transaction_refs] == [
         f"{index:064x}" for index in range(MAX_LEDGER_IMPORT_LISTED_ROWS)
     ]
-    assert [row.row for row in projected.skipped_rows] == list(range(2, MAX_LEDGER_IMPORT_LISTED_ROWS + 2))
+    assert [row.row for row in projected.zero_amount_rows] == list(range(2, MAX_LEDGER_IMPORT_LISTED_ROWS + 2))
     # Every per-row diagnostic past the listed rows is withheld; the statement's own is kept.
     assert [item.message for item in projected.diagnostics] == [
         *(["transactions.import.message_053465"] * MAX_LEDGER_IMPORT_LISTED_ROWS),
@@ -692,8 +700,8 @@ def test_the_answer_of_an_import_at_the_row_bound_reads_back_whole_from_a_few_pa
             project_encoded_page(document, ProjectionPageRequest(offset=offset, expected_digest=document.digest))
         )
 
-    # A listed row is under 1 KiB of the document, so the answer stays within one page per 32 listed rows.
-    assert len(pages) <= MAX_LEDGER_IMPORT_LISTED_ROWS // 32
+    # A row named in every list is under 1.25 KiB of the document, so the answer stays within one page per 25 rows.
+    assert len(pages) <= MAX_LEDGER_IMPORT_LISTED_ROWS // 25
     read_back = LedgerImportResultProjection.model_validate_json(b"".join(page.decode() for page in pages))
     assert read_back == projected
 
@@ -836,9 +844,10 @@ def test_an_import_whose_every_row_is_set_aside_settles_refused_keeping_the_set_
     assert stored[0].refused_files == ()
     projected = project_ledger_import_result(stored[0], _refused_receipt(outcome.refusal_code))
     assert projected.imported == 0
-    assert [(row.file_index, row.row, row.problem) for row in projected.skipped_rows] == [
+    assert [(row.file_index, row.row, row.problem) for row in projected.zero_amount_rows] == [
         (0, 3, LedgerImportRowProblem.ZERO_AMOUNT)
     ]
+    assert (projected.rows, projected.skipped, projected.zero_amount_row_count) == (0, 0, 1)
 
 
 def test_a_refusal_for_set_aside_rows_is_worded_for_them_in_every_language() -> None:

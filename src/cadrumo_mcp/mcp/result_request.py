@@ -17,11 +17,13 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved
+from cadrumo_client.contracts.projection_pages import ProjectionPage
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
 from .operation_contract_cache import OperationContractCache
 from .protocol_contract import parse_model
+from .served_words import McpNotice, notice
 
 _RUNTIME_SUPPLIED = ("terminal_revision", "definition_contract_digest", "result_schema")
 
@@ -111,6 +113,44 @@ def stopped_operation_code(document: dict[str, JsonValue]) -> str | None:
         return OperationResultProjectionRefusalCode(code).value
     except ValueError:
         return None
+
+
+def is_stale_revision(document: dict[str, JsonValue]) -> bool:
+    """Say whether a result read was refused because the operation is past the revision it named."""
+    return stopped_operation_code(document) == OperationResultProjectionRefusalCode.STALE_OPERATION_REVISION.value
+
+
+def is_stale_revision_page(page: ProjectionPage) -> bool:
+    """Say whether a whole one-page result document is that same refusal."""
+    encoded = page.decode()
+    if page.offset or len(encoded) != page.total_bytes:
+        return False
+    try:
+        document = json.loads(encoded)
+    except ValueError:
+        return False
+    return isinstance(document, dict) and is_stale_revision(document)
+
+
+def document_with_refusal_words(
+    document: dict[str, JsonValue], detail: JsonValue, operation_ids: tuple[str, ...]
+) -> dict[str, JsonValue]:
+    """Return a stopped operation's document carrying the sentence its detail recorded, in its language.
+
+    The document alone says only that the operation was not successful, so a
+    caller that reads no further learns why from it too. The recorded sentence
+    is the one a person reads, which names no operation; the document's adds
+    the ``operation_ids`` that carry out the recovery.
+    """
+    if not isinstance(detail, dict):
+        return document
+    words, language = detail.get("refusal_words"), detail.get("refusal_words_language")
+    if not isinstance(words, str) or not isinstance(language, str):
+        return document
+    if operation_ids:
+        recovered_by = notice(McpNotice.REFUSAL_RECOVERED_BY, language, operations=", ".join(operation_ids))
+        words = f"{words} {recovered_by}"
+    return {**document, "refusal_words": words, "refusal_words_language": language}
 
 
 def stopped_operation_detail(

@@ -131,6 +131,11 @@ export const SwitchOff: Story = {
   },
 };
 
+export const PortInUse: Story = {
+  name: "On, with its port held by another program",
+  args: { listening: { state: "port_in_use", port: DOOR_DEFAULT_PORT } },
+};
+
 export const NoKeys: Story = {
   name: "On, no keys yet",
   args: { keys: { kind: "known", value: { keys: [] } } },

@@ -192,8 +192,6 @@ async def test_reported_generation_is_the_pin_the_citation_lookup_used(monkeypat
         ({"query": "¿?"}, "query_has_no_searchable_terms"),
         ({"query": "recargo", "limit": 0}, "invalid_request"),
         ({"query": "recargo", "limit": 51}, "invalid_request"),
-        ({"query": "recargo", "locale": "en"}, "invalid_request"),
-        ({}, "invalid_request"),
     ),
 )
 @pytest.mark.usefixtures("sample_corpus")
@@ -206,6 +204,31 @@ async def test_invalid_corpus_queries_refuse_with_typed_codes(args: dict[str, ob
         assert refused.structured_content == {"outcome": "refused", "code": code}
     finally:
         await adapter.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("args", "location", "fault"),
+    (
+        ({"query": "recargo", "locale": "en"}, [], "extra_forbidden"),
+        ({}, ["query"], "missing"),
+    ),
+)
+@pytest.mark.usefixtures("sample_corpus")
+async def test_a_corpus_query_with_the_wrong_arguments_is_told_which_it_takes(
+    args: dict[str, object], location: list[str], fault: str
+) -> None:
+    adapter = admitted_adapter()
+    try:
+        async with connected_server_and_client_session(build_server(adapter)) as client:
+            refused = await client.call_tool("corpus_search", args)
+    finally:
+        await adapter.close()
+
+    assert refused.is_error is True
+    assert (refused.structured_content["outcome"], refused.structured_content["code"]) == ("refused", "invalid_request")
+    assert [(item["location"], item["type"]) for item in refused.structured_content["faults"]] == [(location, fault)]
+    assert "query" in refused.structured_content["arguments"]
 
 
 @pytest.mark.anyio

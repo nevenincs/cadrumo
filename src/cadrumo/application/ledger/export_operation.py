@@ -171,11 +171,9 @@ class LedgerExportExecutor:
             # The file names each linked invoice by its number and its counterparty's NIF, and
             # a movement that pays invoices states their IVA.
             invoices = ports.invoice_repository.load(operation=context.authority_operation).invoices
-            # The file names each movement's own account by its label, read from the register.
-            own_account_labels = {
-                account.own_account_id: account.label
-                for account in self._own_account_repository_factory(bucket_id=str(payload.profile_id)).load().accounts
-            }
+            # The file names each movement's own account by its label, told apart from any account sharing it.
+            own_accounts = self._own_account_repository_factory(bucket_id=str(payload.profile_id)).load()
+            own_account_labels = own_accounts.distinct_names()
             with validating_governed_facts(context.authority_operation):
                 result = export_ledger_transactions(
                     LedgerExportCommand(
@@ -273,6 +271,7 @@ def build_ledger_export_definition(
             factory, own_account_repository_factory, execution_caller_reader=execution_caller_reader
         ),
         capabilities=RECORDED_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

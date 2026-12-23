@@ -15,7 +15,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 use tauri::{
-    Manager, Runtime,
+    Emitter, Manager, Runtime,
     http::HeaderMap,
     ipc::{Invoke, InvokeBody},
 };
@@ -821,9 +821,15 @@ pub(crate) async fn assemble<R: Runtime>(
         Ok((door, target)) => {
             let mut command = door.command();
             command.args(crate::external_agents::DOOR_ARGUMENTS);
-            tauri::async_runtime::spawn_blocking(move || external_agents.start(command, target))
-                .await
-                .map_err(|_| ApplicationError::new(ErrorCode::Panic, Operation::Cli))?;
+            let window = app.clone();
+            let changed = move || {
+                let _ = window.emit(crate::external_agents::LISTENING_CHANGED, ());
+            };
+            tauri::async_runtime::spawn_blocking(move || {
+                external_agents.start(command, target, changed)
+            })
+            .await
+            .map_err(|_| ApplicationError::new(ErrorCode::Panic, Operation::Cli))?;
         }
         Err(error) => diagnostics.host_failure(HostStage::Agent, error),
     }

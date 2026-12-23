@@ -2,6 +2,7 @@
 
 use super::wire::{Added, Displayed, KeyList, NewKey, Outcome, Removed, Switch, SwitchChange};
 use super::*;
+use crate::external_agents::Listening;
 use crate::shell::host_schema::{
     HostSchema, assert_current, catalogued, command, confirmed, method,
 };
@@ -26,6 +27,7 @@ fn schema() -> String {
     let request = schema.of::<NewKey>();
     let change = schema.of::<SwitchChange>();
     let state = schema.of::<Switch>();
+    let listening = schema.of::<Listening>();
     let added = schema.of::<Outcome<Added>>();
     let displayed = schema.of::<Outcome<Displayed>>();
     let removed = schema.of::<Outcome<Removed>>();
@@ -88,6 +90,12 @@ fn schema() -> String {
                 vec![],
                 switched.clone(),
             ),
+            method(
+                "doorListening",
+                "Whether this application's door holds its port, as the door last said.",
+                vec![],
+                listening.clone(),
+            ),
         ],
     );
     let args = |items: crate::shell::host_schema::Arguments| Some(items);
@@ -137,6 +145,12 @@ fn schema() -> String {
                 "Off is the one change the attach may make; it needs no sign-in.",
                 None,
                 switched,
+            ),
+            command(
+                "door_listening",
+                "It needs no sign-in, and `door-listening-changed` says when to ask again.",
+                None,
+                listening,
             ),
         ],
     );

@@ -15,6 +15,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice, notice
 from .test_result_page_tool import _StoppedClient, auth_registry, observed_operation_id
 
 _HORIZON = filing_year_envelope().horizon
@@ -50,3 +51,10 @@ async def test_a_303_last_period_without_its_attestation_names_the_operation_tha
     assert stopped["recovery_operation_ids"] == [MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID]
     words = stopped["error_detail"]["refusal_words"]
     assert "4T" in words and "390" in words and "aeat " not in words
+    recovered_by = notice(
+        McpNotice.REFUSAL_RECOVERED_BY,
+        stopped["error_detail"]["refusal_words_language"],
+        operations=MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID,
+    )
+    assert stopped["document"]["refusal_words"] == f"{words} {recovered_by}"
+    assert MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID in recovered_by

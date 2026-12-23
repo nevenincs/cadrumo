@@ -87,6 +87,7 @@ from .import_ports import (
 )
 from .models import (
     LedgerImportDiagnosticReport,
+    LedgerImportLikelyDuplicate,
     LedgerImportOperationResult,
     LedgerImportPreviewOutcome,
     LedgerImportPreviewRow,
@@ -178,12 +179,14 @@ class _ImportRowPlan(NamedTuple):
     exist (a confident fingerprint match â€” re-import or cross-format
     re-export of a row already present); ``likely_duplicate_refs`` rows
     are imported but share an effective date and amount with a row already
-    stored or earlier in the same batch, so the operator is warned.
+    stored or earlier in the same batch, so the operator is warned;
+    ``likely_duplicate_matches`` names what each of them matched.
     """
 
     imported: tuple[Transaction, ...]
     skipped_refs: tuple[BucketTransactionRef, ...]
     likely_duplicate_refs: tuple[BucketTransactionRef, ...]
+    likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...]
 
 
 class _PreparedSourceImport(NamedTuple):
@@ -364,9 +367,10 @@ def evaluate_import_rows(
     imported: list[Transaction] = []
     skipped_refs: list[BucketTransactionRef] = []
     likely_duplicate_refs: list[BucketTransactionRef] = []
+    likely_duplicate_matches: list[LedgerImportLikelyDuplicate] = []
     batch_transaction_ids: set[str] = set()
     batch_fingerprints: set[str] = set()
-    batch_day_keys: set[str] = set()
+    batch_day_keys: dict[str, Transaction] = {}
     refused: list[LedgerImportRowFinding] = []
     for parsed, row in zip(parsed_rows, keys, strict=True):
         raw = parsed.raw
@@ -436,11 +440,20 @@ def evaluate_import_rows(
         # later one is surfaced: a bank export that repeats a line is otherwise
         # indistinguishable from two genuine movements.
         day_key = row.day_key
-        if day_key in stored.day_keys or day_key in batch_day_keys:
+        earlier = batch_day_keys.setdefault(day_key, transaction)
+        stored_match = stored.day_keys.get(day_key)
+        if stored_match is not None or earlier is not transaction:
             likely_duplicate_refs.append(
                 BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
             )
-        batch_day_keys.add(day_key)
+            likely_duplicate_matches.append(
+                LedgerImportLikelyDuplicate(
+                    transaction_id=transaction.transaction_id,
+                    row=raw.provenance.source_row_index,
+                    matched_transaction_id=stored_match or earlier.transaction_id,
+                    matched_row=None if stored_match is not None else earlier.raw.provenance.source_row_index,
+                )
+            )
     if refused:
         raise LedgerImportInvalidRowsError(
             f"{len(refused)} statement row(s) are not movements the ledger holds",
@@ -451,6 +464,7 @@ def evaluate_import_rows(
         imported=tuple(imported),
         skipped_refs=tuple(skipped_refs),
         likely_duplicate_refs=tuple(likely_duplicate_refs),
+        likely_duplicate_matches=tuple(likely_duplicate_matches),
     )
 
 
@@ -652,7 +666,7 @@ def stored_import_keys_of_batch(
     ledger it is read against.
     """
     if repository is None:
-        return StoredImportKeys(transaction_ids=frozenset(), fingerprints=frozenset(), day_keys=frozenset())
+        return StoredImportKeys(transaction_ids=frozenset(), fingerprints=frozenset(), day_keys={})
     return repository.stored_import_keys(
         [row.transaction_id for row in row_keys],
         [row.import_fingerprint for row in row_keys],
@@ -726,6 +740,7 @@ def _build_dry_run_source_result(
         period=command.period,
         bucket_id=command.bucket_id,
         likely_duplicate_transaction_refs=dry_run_plan.likely_duplicate_refs,
+        likely_duplicate_matches=dry_run_plan.likely_duplicate_matches,
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
@@ -823,6 +838,7 @@ def _persist_source_import(
         imported_transaction_refs=summary.imported_refs,
         skipped_transaction_refs=summary.skipped_refs,
         likely_duplicate_transaction_refs=summary.likely_duplicate_refs,
+        likely_duplicate_matches=result.likely_duplicate_matches,
         validations=(_validation_report(validation),),
         sources=(source_verification,),
         diagnostics=diagnostics,
@@ -861,7 +877,8 @@ def import_ledger_transactions(
     batch rather than being overwritten.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerImportOperationResult`
-    summarising the imported, skipped, and likely-duplicate transactions.
+    summarising the imported, skipped, and likely-duplicate transactions. An
+    import of no row names no batch: nothing in the ledger would carry its id.
 
     """
     now = normalise_timestamp(occurred_at)
@@ -885,11 +902,6 @@ def import_ledger_transactions(
         for transaction in imported_transactions
     ]
     skipped_refs = list(plan.skipped_refs)
-    import_batch_id = _import_batch_id(
-        bucket_id=bucket_id,
-        source_command=source_command,
-        imported_transaction_ids=tuple(row.transaction_id for row in keys),
-    )
     summary = ImportSummary(
         imported=len(imported_refs),
         skipped=len(skipped_refs),
@@ -898,6 +910,13 @@ def import_ledger_transactions(
         skipped_refs=tuple(skipped_refs),
         likely_duplicate_refs=plan.likely_duplicate_refs,
         catalogue_path=ports.catalogue_location.path_for(bucket_id=bucket_id),
+    )
+    if not rows:
+        return LedgerImportOperationResult(summary=summary)
+    import_batch_id = _import_batch_id(
+        bucket_id=bucket_id,
+        source_command=source_command,
+        imported_transaction_ids=tuple(row.transaction_id for row in keys),
     )
     if not imported_transactions:
         return LedgerImportOperationResult(summary=summary, import_batch_id=import_batch_id)
@@ -948,6 +967,7 @@ def import_ledger_transactions(
     )
     return LedgerImportOperationResult(
         summary=summary,
+        likely_duplicate_matches=plan.likely_duplicate_matches,
         import_batch_id=import_batch_id,
         bucket_event_ids=tuple(event.event_id for event in events),
     )
@@ -1289,6 +1309,7 @@ def aggregate_ledger_import_results(
         imported_transaction_refs=_concat(lambda result: result.imported_transaction_refs),
         skipped_transaction_refs=_concat(lambda result: result.skipped_transaction_refs),
         likely_duplicate_transaction_refs=_concat(lambda result: result.likely_duplicate_transaction_refs),
+        likely_duplicate_matches=_concat(lambda result: result.likely_duplicate_matches),
         validations=_concat(lambda result: result.validations),
         sources=_concat(lambda result: result.sources),
         diagnostics=_concat(lambda result: result.diagnostics),

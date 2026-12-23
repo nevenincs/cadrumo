@@ -362,3 +362,32 @@ def test_a_fault_is_worded_in_the_language_it_is_asked_for() -> None:
 
     assert fault.key == "transactions.own_account.fault.label_required"
     assert fault.message == tr("transactions.own_account.fault.label_required", locale="es")
+
+
+def test_accounts_sharing_a_label_are_named_apart_and_a_label_of_its_own_stays_as_written() -> None:
+    register = OwnAccountRegister()
+    for details in (
+        _details(_ES_IBAN, label="Cuenta corriente"),
+        _details(_DE_IBAN, label="cuenta  CORRIENTE"),
+        _details(_ES_IBAN_2, label="Ahorro"),
+    ):
+        register = register.with_new_account(details)
+
+    names = register.distinct_names()
+
+    assert names == {
+        "acc-01": f"Cuenta corriente ({register.account('acc-01').masked_iban})",
+        "acc-02": f"{register.account('acc-02').label} ({register.account('acc-02').masked_iban})",
+        "acc-03": "Ahorro",
+    }
+    assert _ES_IBAN not in "".join(names.values())
+
+
+def test_an_account_named_like_another_accounts_mask_is_still_told_apart() -> None:
+    register = _register(_ES_IBAN, _DE_IBAN)
+    mask = register.distinct_names()["acc-01"]
+    register = register.with_new_account(_details(_ES_IBAN_2, label=mask))
+
+    names = register.distinct_names()
+
+    assert len({name.casefold() for name in names.values()}) == len(names)

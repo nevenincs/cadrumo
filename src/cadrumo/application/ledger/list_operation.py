@@ -284,7 +284,10 @@ class LedgerListRequest(BaseModel):
     profile_id: UUID
     filters: tuple[str, ...] = Field(
         default=(),
-        description=ledger_filter_grammar(),
+        description=(
+            f"{ledger_filter_grammar()} A text search, by_group, exclude_llm_rejected and any sort_by other than date "
+            "are answered only with period and year."
+        ),
     )
     group: str | None = None
     by_group: bool = False
@@ -440,6 +443,7 @@ def build_ledger_list_definition(ports: LedgerReadPortsFactory) -> OperationDefi
         executor_type=LedgerListExecutor,
         build=lambda: LedgerListExecutor(ports),
         capabilities=EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

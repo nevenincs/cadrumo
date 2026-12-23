@@ -78,7 +78,7 @@ class InMemoryKeyedRowWrites(InMemoryLedgerReads):
         return StoredImportKeys(
             transaction_ids=held.transaction_ids & frozenset(transaction_ids),
             fingerprints=held.fingerprints & frozenset(fingerprints),
-            day_keys=held.day_keys & frozenset(day_keys),
+            day_keys={key: held.day_keys[key] for key in day_keys if key in held.day_keys},
         )
 
     def insert_with_secure_object_writes(

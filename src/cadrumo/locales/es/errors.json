@@ -991,6 +991,7 @@
 "errors.refused.refused_modelo_verification_predicate_malformed": "Un predicado de verificación del registro está mal formado, así que la verificación se ha rechazado en lugar de evaluarse. Se trata de un error de autoría del registro; corrige el predicado en el registro.",
 "errors.refused.refused_modeloprior_domiciliation_election": "Se ha rechazado la baja o modificación de la domiciliación previa porque falta o no es válida la rectificativa del modelo 303 o la prueba oficial de la presentación base U.",
 "errors.refused.refused_no_active_profile": "Esta operación necesita un perfil activo. Crea o selecciona un perfil y vuelve a intentarlo.",
+"errors.refused.refused_operation_idempotency_key_spent": "Esta clave de idempotencia ya se usó en la operación %{operation_id}, que registró otra versión de Cadrumo y que aquí ya no se puede iniciar ni leer. Ahora no se ha ejecutado nada. Revisa los registros que escribe esa operación para ver qué hizo. Para ejecutarla de nuevo, envía una clave nueva.",
 "errors.refused.refused_operator_surface_contract": "La superficie solicitada queda fuera del contrato aceptado.",
 "errors.refused.refused_outbound_storage_conflict": "La operación de almacenamiento colisiona con un objeto que ya existe.",
 "errors.refused.refused_outbound_storage_quota": "El almacenamiento rechazó la operación porque se ha agotado la cuota.",
@@ -1079,6 +1080,8 @@
 "errors.refused.transaction_split_owned_by_asset": "Este pago es la compra de {asset} en Inmovilizado, así que no se divide aquí: divide la compra desde el elemento, en Inmovilizado, y cada parte quedará con su propio elemento.",
 "errors.refused.tui_modelo_lifecycle_action_unavailable": "La acción seleccionada del ciclo de vida del modelo no está disponible.",
 "errors.refused.unsupported_currency": "El código de moneda indicado no es compatible.",
+"errors.request.decimal_comma": "Este número lleva coma decimal. Escríbelo con punto decimal y sin separador de miles, por ejemplo 1234.56.",
+"errors.request.decimal_text": "Esto no es un número que admita este campo. Escribe cifras con un punto decimal opcional y sin separador de miles, por ejemplo 1234.56.",
 "errors.snapshot.ambiguous_revision_selection": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}. Indica el periodo de declaración, o una fecha de referencia, para seleccionar una de ellas.",
 "errors.snapshot.filing_year_projected": "El modelo %{modelo_id} aún no tiene edición de %{filing_year}. El periodo %{period} se calcula con las reglas de %{authored_filing_year}, que sirven para calcular y ver el modelo, pero no para comprobarlo para su presentación ni exportarlo como fichero para la AEAT.",
@@ -1128,5 +1131,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e2594a99000313d3fead73075fbd9c15783ac73b2850b7742fe4ed7ce13e1120"
+"source_sha256": "50e13020535f2d9c6faf3242cacf20419e05789754338e5534af64be08fc8931"
 }

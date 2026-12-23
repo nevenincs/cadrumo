@@ -190,4 +190,7 @@ async def test_execute_on_a_read_operation_is_submitted_and_started_for_a_handsh
     assert document["page"]["url"] == "cadrumo://view/profile/aeat-access"
     assert unfit.is_error is True
     # No tool takes a secret, so a call that gives one is refused at the wire, before anything is sent.
-    assert unfit.structured_content == {"outcome": "refused", "code": "invalid_request"}
+    refusal = unfit.structured_content
+    assert (refusal["outcome"], refusal["code"]) == ("refused", "invalid_request")
+    assert [(fault["location"], fault["type"]) for fault in refusal["faults"]] == [([], "extra_forbidden")]
+    assert "synthetic-unasked-text" not in str(refusal)

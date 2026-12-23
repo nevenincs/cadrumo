@@ -195,7 +195,12 @@ async def test_a_call_that_gives_a_secret_or_names_one_is_refused_before_anythin
 
     result = await _call(client, "execute", arguments)
 
-    assert result == {"outcome": "refused", "code": "invalid_request"}
+    assert (result["outcome"], result["code"]) == ("refused", "invalid_request")
+    # No tool declares the field, so its name is the caller's own text and is not repeated.
+    assert result["faults"] == [
+        {"location": [], "type": "extra_forbidden", "message": default_notice(McpNotice.FIELD_UNKNOWN)}
+    ]
+    assert field not in result["arguments"]
     assert _TYPED not in json.dumps(result)
     assert client.exchanges == []
 

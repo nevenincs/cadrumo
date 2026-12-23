@@ -8,7 +8,9 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from ..decimal.request_text import RequestDecimalText
 from ..errors.error_codes import build_error_envelope
+from ..i18n.render import tr
 from ..models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ..period import Period, PeriodError
 from ..request_faults import MAX_REQUEST_FAULTS, RequestFault, registered_error_fault, request_faults
@@ -162,3 +164,35 @@ def test_a_registered_error_is_one_fault_for_the_whole_request_with_the_code_and
 
     assert "EVENT-N" in printed.message
     assert (fault.location, fault.type, fault.message) == ((), "INTEGRITY_PERIOD", printed.message)
+
+
+class _Priced(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    amount: RequestDecimalText
+
+
+def _amount_fault(text: str) -> RequestFault:
+    with pytest.raises(ValidationError) as refused:
+        _Priced.model_validate_json(json.dumps({"amount": text}))
+    (fault,) = request_faults(refused.value)
+    return fault
+
+
+@pytest.mark.parametrize("text", ["12,50", "-12,5", "1.234,56", "1234,56"])
+def test_a_decimal_comma_is_named_with_the_form_the_field_takes(text: str) -> None:
+    fault = _amount_fault(text)
+
+    assert (fault.location, fault.type) == (("amount",), "string_pattern_mismatch")
+    assert fault.message == tr("errors.request.decimal_comma")
+    assert text not in fault.message
+    for language in ("en", "es", "ca", "hu"):
+        assert "1234.56" in tr("errors.request.decimal_comma", locale=language)
+
+
+@pytest.mark.parametrize("text", ["about ten", "1,234.56", "12.", _PRIVATE])
+def test_other_text_a_decimal_field_refuses_is_told_the_accepted_form_and_no_comma(text: str) -> None:
+    fault = _amount_fault(text)
+
+    assert fault.message == tr("errors.request.decimal_text")
+    assert _PRIVATE not in fault.message

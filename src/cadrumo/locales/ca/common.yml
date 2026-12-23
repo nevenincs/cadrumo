@@ -1890,7 +1890,12 @@ desktop:
     signed_out_switch_off: Atura les connexions externes
     status_network: Activat. Les aplicacions d'aquest ordinador i de la teva xarxa
       s'hi poden connectar amb una clau.
+    status_not_listening: 'Activat, però cap aplicació no s''hi pot connectar: Cadrumo
+      no ha pogut obrir el port {port}. Tria un altre port a Opcions avançades.'
     status_off: Desactivat. Cap aplicació aliena a Cadrumo no s'hi pot connectar.
+    status_port_in_use: 'Activat, però cap aplicació no s''hi pot connectar: un altre
+      programa, o un altre Cadrumo, fa servir el port {port}. Tria un altre port a
+      Opcions avançades o tanca l''altre programa.'
     status_this_computer: Activat. Les aplicacions d'aquest ordinador s'hi poden connectar
       amb una clau.
     switch: Permet que s'hi connectin aplicacions fora de Cadrumo
@@ -7599,6 +7604,9 @@ mcp:
       per a una resposta
     cursor_past_end: 'el cursor %{cursor} és més enllà del final: la resposta conté
       %{total}'
+    definition_id_names_operation: 'operation_id anomena una execució, no una operació:
+      aquesta eina rep definition_id, el nom de l''operació, per exemple modelo.work.calculate.
+      ``observe`` amb aquest operation_id respon el definition_id que va executar'
     effect_unknown: 'L''operació ha registrat que es desconeix l''abast del seu efecte,
       cosa que no és un error ni prova que no hagi canviat res. No l''enviïs de nou:
       llegeix els registres que escriu i digues a la persona que es desconeix el resultat.'
@@ -7616,6 +7624,11 @@ mcp:
       {operation_id}, així que ara no s''ha executat res: el resultat és el registre
       d''aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per
       executar-la de nou, envia una idempotency_key nova.'
+    idempotency_key_spent_unreadable: Aquesta idempotency_key ja anomena l'operació
+      %{operation_id}, que aquí ja no es pot iniciar ni llegir, com passa amb les
+      que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix
+      els registres que escriu aquesta operació per veure què va fer. Per executar-la
+      de nou, envia una idempotency_key nova.
     key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
       que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
@@ -7639,6 +7652,7 @@ mcp:
       diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha
       acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana
       a la persona que iniciï una sessió nova de l'agent a Cadrumo
+    refusal_recovered_by: 'Ho duu a terme: %{operations}.'
     result_kept_briefly: 'el resultat d''aquesta lectura es desa només un temps breu
       després d''assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo
       amb `result` pel seu operation_id poc després; més tard, torna a executar la
@@ -9955,9 +9969,11 @@ operation:
                 parser; import: l''id d''un lot d''importació; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sense distingir majúscules);
-                text: text lliure que es cerca a la descripció; direction: incoming,
-                outgoing, internal_transfer (sense distingir majúscules); account:
-                l''id d''un compte propi, com ara acc-01.'
+                text: text lliure que es cerca a la descripció, juntament amb period
+                i year; direction: incoming, outgoing, internal_transfer (sense distingir
+                majúscules); account: l''id d''un compte propi, com ara acc-01. Una
+                cerca per text, by_group, exclude_llm_rejected i qualsevol sort_by
+                diferent de date només es responen amb period i year.'
           model:
             LedgerSortField:
               summary: 'El conjunt tancat de camps pels quals es pot ordenar un resultat
@@ -10446,9 +10462,10 @@ operation:
                 parser; import: l''id d''un lot d''importació; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sense distingir majúscules);
-                text: text lliure que es cerca a la descripció; direction: incoming,
-                outgoing, internal_transfer (sense distingir majúscules); account:
-                l''id d''un compte propi, com ara acc-01.'
+                text: text lliure que es cerca a la descripció, juntament amb period
+                i year; direction: incoming, outgoing, internal_transfer (sense distingir
+                majúscules); account: l''id d''un compte propi, com ara acc-01. period
+                i year són obligatoris, tret que transaction_prefix indiqui un moviment.'
           model:
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de

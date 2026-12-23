@@ -14,17 +14,21 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessRequest,
 )
 
+from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
+from ...operations.error_detail import build_operation_error_detail
 from ...operations.models import OperationRequest
 from ...operations.page_contract import PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX
 from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ...review.filter import LedgerReviewFilterKey, LedgerReviewStatus
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
+from ..check_operation import build_ledger_check_definition
+from ..export_operation import build_ledger_export_definition
 from ..list_operation import (
     LEDGER_LIST_OPERATION_DEFINITION_ID,
     LedgerListProjection,
@@ -32,6 +36,9 @@ from ..list_operation import (
     build_ledger_list_definition,
     build_ledger_list_registration,
 )
+from ..manual_read import LedgerSelectionNeedsPeriodError
+from ..review_operation import LedgerReviewRequest, build_ledger_review_definition
+from .export_link_operation_support import own_accounts_without_any
 from .registration_access_context_support import registration_access_context
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -248,3 +255,28 @@ def test_list_access_refuses_sealed_admission_with_a_tampered_period_scope() -> 
         )
 
     assert error.value.reason is AccessDenialCode.OPERATION_UNAVAILABLE
+
+
+def test_a_selection_that_needs_a_period_is_refused_in_words_by_every_operation_that_raises_it() -> None:
+    """The refusal says what to add, and each operation serves it to a frontend in another process."""
+    detail = build_operation_error_detail(LedgerSelectionNeedsPeriodError())
+
+    assert detail is not None
+    assert detail.refusal_words == tr("errors.refused.ledger_selection_needs_period")
+    assert all(
+        definition.public_error_detail
+        for definition in (
+            build_ledger_list_definition(_unexpected_ports),
+            build_ledger_review_definition(_unexpected_ports),
+            build_ledger_check_definition(_unexpected_ports),
+            build_ledger_export_definition(_unexpected_ports, own_accounts_without_any),
+        )
+    )
+
+
+@pytest.mark.parametrize("request_type", [LedgerListRequest, LedgerReviewRequest])
+def test_the_filters_field_says_a_text_search_needs_a_period(request_type: type[BaseModel]) -> None:
+    description = request_type.model_fields["filters"].description
+
+    assert description is not None
+    assert "free text matched in the description, together with period and year" in description

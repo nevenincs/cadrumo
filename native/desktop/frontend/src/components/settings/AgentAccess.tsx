@@ -15,8 +15,8 @@ import {
   useDoorOff,
   useExternalApplications,
   type DoorOffState,
+  type AgentAccessHost,
   type AgentAccessNotice,
-  type AgentAccessPort,
   type AgentAccessRead,
   type DoorChoice,
   type ShownKey,
@@ -29,6 +29,7 @@ import type {
   AgentKeyList,
   AgentKeyRequest,
   DoorBind,
+  DoorListening,
   DoorSwitch,
 } from "../../shell/agentAccessContract";
 import { useStrings, type Translate } from "../../shell/strings";
@@ -117,8 +118,23 @@ function day(locale: string, instant: string): string | null {
 }
 
 /** A plain line for how the switch stands. */
-function statusWords(t: Translate, door: DoorSwitch): string {
+function statusWords(
+  t: Translate,
+  door: DoorSwitch,
+  listening: DoorListening | null,
+): string {
   if (!door.on) return t("desktop.external_apps.status_off");
+  // What the door said of another port is about a choice since replaced.
+  if (listening?.port === door.port) {
+    if (listening.state === "port_in_use")
+      return t("desktop.external_apps.status_port_in_use", {
+        port: String(door.port),
+      });
+    if (listening.state === "bind_failed")
+      return t("desktop.external_apps.status_not_listening", {
+        port: String(door.port),
+      });
+  }
   return door.bind === "this_computer_only"
     ? t("desktop.external_apps.status_this_computer")
     : t("desktop.external_apps.status_network");
@@ -171,11 +187,13 @@ function NetworkWarning() {
 /** The one switch and the plain line beside it. */
 function SwitchRow({
   door,
+  listening,
   busy,
   notice,
   onChange,
 }: {
   door: DoorSwitch;
+  listening: DoorListening | null;
   busy: boolean;
   notice: AgentAccessNotice | null;
   onChange: (choice: DoorChoice) => void;
@@ -190,7 +208,7 @@ function SwitchRow({
             {t("desktop.external_apps.switch")}
           </label>
           <p role="status" className="text-sm text-muted-foreground">
-            {statusWords(t, door)}
+            {statusWords(t, door, listening)}
           </p>
         </div>
         <Switch
@@ -875,6 +893,7 @@ function KeyList({
  */
 export function ExternalApplications({
   door,
+  listening = null,
   keys,
   locale,
   busy = null,
@@ -893,6 +912,8 @@ export function ExternalApplications({
   onRefresh,
 }: {
   door: AgentAccessRead<DoorSwitch>;
+  /** What the door last said of its port. */
+  listening?: DoorListening | null;
   keys: AgentAccessRead<AgentKeyList>;
   /** The language dates are written in. */
   locale: string;
@@ -932,6 +953,7 @@ export function ExternalApplications({
       {door.kind === "known" ? (
         <SwitchRow
           door={door.value}
+          listening={listening}
           busy={busy === "switch"}
           notice={notice}
           onChange={(choice) => onSetDoor(choice, "switch")}
@@ -1027,7 +1049,7 @@ export function ExternalApplicationsSettings({
   locale,
   onCopy,
 }: {
-  port: AgentAccessPort;
+  port: AgentAccessHost;
   profiles: UserProfilePort;
   reader: string;
   locale: string;
@@ -1037,6 +1059,7 @@ export function ExternalApplicationsSettings({
   return (
     <ExternalApplications
       door={view.door}
+      listening={view.listening}
       keys={view.keys}
       locale={locale}
       busy={view.busy}
@@ -1107,7 +1130,7 @@ export function DoorOffSignedOut({
 }
 
 /** The section with nobody signed in, connected to the host. */
-export function DoorOffSettings({ port }: { port: AgentAccessPort }) {
+export function DoorOffSettings({ port }: { port: AgentAccessHost }) {
   const { state, switchOff } = useDoorOff(port);
   return <DoorOffSignedOut state={state} onSwitchOff={switchOff} />;
 }

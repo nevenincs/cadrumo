@@ -483,6 +483,52 @@
       ],
       "type": "string"
     },
+    "DoorListening": {
+      "description": "The state of the door's listener and the port it is about.",
+      "properties": {
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/DoorListeningState"
+        }
+      },
+      "required": [
+        "state",
+        "port"
+      ],
+      "type": "object"
+    },
+    "DoorListeningState": {
+      "description": "Whether the door's port is held, as the door last said it.",
+      "oneOf": [
+        {
+          "enum": [
+            "listening",
+            "address_unavailable",
+            "bind_failed",
+            "closed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "unreported",
+          "description": "The door has not said yet, or did not start.",
+          "type": "string"
+        },
+        {
+          "const": "port_in_use",
+          "description": "Another program holds the port, a second Cadrumo among them.",
+          "type": "string"
+        }
+      ]
+    },
     "DoorSwitch": {
       "description": "The door's switch: whether it listens, where, on which port, and the\nrevision a change must name.",
       "properties": {
@@ -693,6 +739,14 @@
         "result": {
           "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
         }
+      },
+      {
+        "args": null,
+        "command": "door_listening",
+        "description": "It needs no sign-in, and `door-listening-changed` says when to ask again.",
+        "result": {
+          "$ref": "#/$defs/DoorListening"
+        }
       }
     ],
     "description": "The host's commands for the external-applications section, part of `HostCommands`. A read rejects with `{ code }` (`not_signed_in`, `refused`, `invalid` or `unavailable`). A change resolves with how it ended, which is never retried. A removal is refused as `invalid` unless `confirmed`.",
@@ -846,6 +900,14 @@
         "parameters": [],
         "result": {
           "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      },
+      {
+        "description": "Whether this application's door holds its port, as the door last said.",
+        "method": "doorListening",
+        "parameters": [],
+        "result": {
+          "$ref": "#/$defs/DoorListening"
         }
       }
     ],

@@ -1828,7 +1828,12 @@ desktop:
     signed_out_switch_off: Stop outside connections
     status_network: On. Applications on this computer and on your network can connect
       with a key.
+    status_not_listening: 'On, but no application can connect: Cadrumo couldn''t open
+      port {port}. Choose another port under Advanced.'
     status_off: Off. No application outside Cadrumo can connect.
+    status_port_in_use: 'On, but no application can connect: another program, or another
+      Cadrumo, is using port {port}. Choose another port under Advanced, or close
+      the other program.'
     status_this_computer: On. Applications on this computer can connect with a key.
     switch: Let applications outside Cadrumo connect
     title: External applications
@@ -7434,6 +7439,9 @@ mcp:
     cursor_formula_only: cursor applies only to a formula expression too long for
       one reply
     cursor_past_end: 'cursor %{cursor} is past the end: the answer holds %{total}'
+    definition_id_names_operation: 'operation_id names one run, not an operation:
+      this tool takes definition_id, the operation''s name, such as modelo.work.calculate.
+      ``observe`` with that operation_id answers the definition_id it ran'
     effect_unknown: 'The operation recorded that the extent of its effect is not known,
       which is not a failure and not proof that nothing changed. Do not submit it
       again: read the records it writes, and tell the person the outcome is not known.'
@@ -7449,6 +7457,10 @@ mcp:
     idempotency_key_spent: 'This idempotency_key was already spent on operation {operation_id},
       so nothing ran now: the result is that operation''s record, even if something
       has changed since. To run it again, send a new idempotency_key.'
+    idempotency_key_spent_unreadable: This idempotency_key already names operation
+      %{operation_id}, which can no longer be started or read here, as happens with
+      one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records
+      that operation writes to see what it did. To run it again, send a new idempotency_key.
     key_profile_note: 'Leave it out: this session''s key belongs to one profile, which
       is filled in.'
     keychain_remedy: This server runs in a Windows logon without credentials, so it
@@ -7469,6 +7481,7 @@ mcp:
       one this agent session served, so this session is over and nothing of either
       profile is reachable through it. Ask the person to start a new agent session
       in Cadrumo
+    refusal_recovered_by: 'What carries this out: %{operations}.'
     result_kept_briefly: 'this read''s result is kept only for a short while after
       it settles: read it from this reply, or again with `result` by its operation_id
       soon after; later, run the read again, which changes nothing'
@@ -9650,9 +9663,11 @@ operation:
                 with period; issue: original-file, gap, duplicate, parser; import:
                 an import batch id; classification: business, personal, mixed, not_yet_processed,
                 processed_unclassified, skipped_by_rule, failed_validation, reviewed_excluded
-                (case-insensitive); text: free text matched in the description; direction:
-                incoming, outgoing, internal_transfer (case-insensitive); account:
-                an own-account id such as acc-01.'
+                (case-insensitive); text: free text matched in the description, together
+                with period and year; direction: incoming, outgoing, internal_transfer
+                (case-insensitive); account: an own-account id such as acc-01. A text
+                search, by_group, exclude_llm_rejected and any sort_by other than
+                date are answered only with period and year.'
           model:
             LedgerSortField:
               summary: 'The closed set of fields a ``ledger list`` result may be sorted
@@ -10122,9 +10137,10 @@ operation:
                 with period; issue: original-file, gap, duplicate, parser; import:
                 an import batch id; classification: business, personal, mixed, not_yet_processed,
                 processed_unclassified, skipped_by_rule, failed_validation, reviewed_excluded
-                (case-insensitive); text: free text matched in the description; direction:
-                incoming, outgoing, internal_transfer (case-insensitive); account:
-                an own-account id such as acc-01.'
+                (case-insensitive); text: free text matched in the description, together
+                with period and year; direction: incoming, outgoing, internal_transfer
+                (case-insensitive); account: an own-account id such as acc-01. Period
+                and year are required unless transaction_prefix names one movement.'
           model:
             OutputLanguage:
               summary: 'Closed enumeration of CLI / API output language BCP-47 tags.

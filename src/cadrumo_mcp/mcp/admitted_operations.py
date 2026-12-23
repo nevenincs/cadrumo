@@ -79,6 +79,9 @@ from .protocol_contract import (
 )
 from .record_links import record_link
 from .result_request import (
+    document_with_refusal_words,
+    is_stale_revision,
+    is_stale_revision_page,
     published_recovery_actions,
     resolve_result_request,
     stopped_operation_code,
@@ -477,6 +480,12 @@ def _submitted_response(
             # A settled operation's outcome is known now: answer it, whatever the wait.
             response["completion"] = _settled_completion(client, binding, started, deadline)
             return response
+    elif "idempotency_key" in args and _held_from_an_earlier_run(client, response, deadline):
+        response["start"] = {"outcome": "refused", "code": AccessDenialCode.OPERATION_UNAVAILABLE.value}
+        response["replayed"] = notice(
+            McpNotice.IDEMPOTENCY_KEY_SPENT_UNREADABLE, binding.language, operation_id=reply.receipt.operation_id
+        )
+        return response
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
         _complete_short_operation(client, binding, response, until, deadline, first=observed)
@@ -714,6 +723,30 @@ def _started_before(
     return reply, projection
 
 
+def _held_from_an_earlier_run(client: FrontendClient, response: dict[str, Any], deadline: float) -> bool:
+    """Say whether a keyed submission named an operation this runtime holds but may not start or read.
+
+    The runtime refuses both as unavailable for an operation admitted under
+    another published authority, as one from before an upgrade was. A start
+    this submission's own operation was refused for any other reason, or whose
+    answer was lost, is not one.
+    """
+    unavailable = AccessDenialCode.OPERATION_UNAVAILABLE.value
+    start = response["start"]
+    if start.get("outcome") != "unresolved" or start.get("code") != unavailable:
+        return False
+    operation_id = response["receipt"]["operation_id"]
+    try:
+        _observation_reply(
+            client, {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}}, deadline
+        )
+    except FrontendRefusedError as refused:
+        return refusal_code(refused) == unavailable
+    except (RefusalError, OSError, TimeoutError):
+        return False
+    return False
+
+
 def _start_of_started(projection: OperationPublicProjectionV1) -> dict[str, Any]:
     """Answer a start sent to an operation that left ``created``: a settled refusal is that refusal."""
     if (
@@ -809,6 +842,10 @@ def _observe_tool(client: FrontendClient, binding: _Binding, args: dict[str, Any
     return {**observed, "completion": completion}
 
 
+_REVISION_RETRIES: Final = 5
+"""How many times a result read follows an operation whose revision moved while it was being read."""
+
+
 def _result(
     client: FrontendClient,
     binding: _Binding,
@@ -826,6 +863,15 @@ def _result(
     """
     request, projection = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
     document = client.read_result_document(request, deadline=deadline)
+    for _again in range(_REVISION_RETRIES):
+        if "terminal_revision" in args["result"] or not is_stale_revision(document):
+            break
+        # The operation moved on between its observation and this read, as one that is finishing does.
+        refused = request
+        request, projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
+        if request == refused:
+            break
+        document = client.read_result_document(request, deadline=deadline)
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
     if projection is None:
         projection = _concluded_projection(client, request.operation_id, deadline)
@@ -844,6 +890,7 @@ def _result(
     if detail is not None:
         reply["error_detail"] = detail
         recovery = stopped_operation_recovery(detail)
+        reply["document"] = document_with_refusal_words(document, detail, recovery[1] if recovery else ())
     if recovery is not None:
         reply["recovery_action_id"], operation_ids = recovery
         if operation_ids:
@@ -867,9 +914,17 @@ def _concluded_projection(
 
 
 def _result_page(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
     page = parse_model(ProjectionPageRequest, args["page"])
+    request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
     released = client.read_result_page(request, page, deadline=deadline)
+    for _again in range(_REVISION_RETRIES):
+        if "terminal_revision" in args["result"] or not is_stale_revision_page(released):
+            break
+        refused = request
+        request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
+        if request == refused:
+            break
+        released = client.read_result_page(request, page, deadline=deadline)
     return {"outcome": "reply", "page": public_value(released)}
 
 

@@ -2066,6 +2066,10 @@ errors:
       official baseline U evidence are incomplete or unavailable.
     refused_no_active_profile: This operation requires an active profile. Create or
       select a profile and try again.
+    refused_operation_idempotency_key_spent: This idempotency key was already spent
+      on operation %{operation_id}, recorded by another version of Cadrumo, which
+      can no longer be started or read here. Nothing ran now. Check the records that
+      operation writes to see what it did. To run it again, send a new key.
     refused_operator_surface_contract: The requested surface is outside the accepted
       contract.
     refused_outbound_storage_conflict: The storage operation collides with an object
@@ -2258,6 +2262,11 @@ errors:
     tui_modelo_lifecycle_action_unavailable: The selected Modelo lifecycle action
       is unavailable.
     unsupported_currency: The currency code provided is not supported.
+  request:
+    decimal_comma: This number has a decimal comma. Write it with a decimal point
+      and no thousands separator, for example 1234.56.
+    decimal_text: This is not a number this field takes. Write digits with an optional
+      decimal point and no thousands separator, for example 1234.56.
   snapshot:
     ambiguous_revision_selection: 'More than one registry revision matches modelo
       %{modelo_id}: %{candidate_ids}.'

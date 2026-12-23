@@ -120,6 +120,25 @@ export type AgentKeySecretKind = "api_key";
 export type DoorBind = "all_interfaces" | "one_address" | "this_computer_only";
 
 /**
+ * The state of the door's listener and the port it is about.
+ */
+export type DoorListening = {
+  state: DoorListeningState;
+  port: number | null;
+};
+
+/**
+ * Whether the door's port is held, as the door last said it.
+ */
+export type DoorListeningState =
+  | "listening"
+  | "address_unavailable"
+  | "bind_failed"
+  | "closed"
+  | "unreported"
+  | "port_in_use";
+
+/**
  * The door's switch: whether it listens, where, on which port, and the
  * revision a change must name.
  */
@@ -192,6 +211,10 @@ export type AgentAccessPort = {
    * Turns the door off on the application's attach, whoever is signed in.
    */
   switchDoorOffAttached(): Promise<AgentAccessOutcome<DoorSwitch>>;
+  /**
+   * Whether this application's door holds its port, as the door last said.
+   */
+  doorListening(): Promise<DoorListening>;
 };
 
 /**
@@ -234,4 +257,8 @@ export interface AgentAccessCommands {
     args: Authorized;
     result: AgentAccessOutcome<DoorSwitch>;
   };
+  /**
+   * It needs no sign-in, and `door-listening-changed` says when to ask again.
+   */
+  door_listening: { args: Authorized; result: DoorListening };
 }
