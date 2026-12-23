@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from typing import Final
 
 from ....core.money.rounding import round_to_cents
 from ...renta.actividad_asset.election import (
@@ -345,6 +346,10 @@ def _resolve_method(
     return resolver(parameters, asset_revision, workforce)
 
 
+TABLE_CLASS_NOT_ENROLLED_MESSAGE: Final[str] = "ledger.actividad_asset.errors.table_class_not_enrolled"
+"""The refusal of a class the modality's own amortization table does not hold."""
+
+
 @dataclass(frozen=True, slots=True)
 class _TableBounds:
     class_key: str
@@ -377,7 +382,7 @@ def _table_bounds(parameters: ActivityAssetParameters, asset_revision: ActivityA
                     _regime_table_class_keys(parameters, election.regime, asset_revision.asset_kind)
                 ),
             },
-            translated_message="ledger.actividad_asset.errors.table_class_not_enrolled",
+            translated_message=TABLE_CLASS_NOT_ENROLLED_MESSAGE,
         )
     return _TableBounds(
         class_key=class_key,
@@ -1136,6 +1141,7 @@ _METHOD_RESOLVERS: dict[AmortizationMethod, _MethodResolver] = {
 
 
 __all__ = [
+    "TABLE_CLASS_NOT_ENROLLED_MESSAGE",
     "resolve_activity_asset_schedule_authority",
     "takes_used_double_coefficient",
 ]

@@ -168,6 +168,11 @@ class _Forecast:
         self._context = context
         self._operation = operation
 
+    @property
+    def authority(self) -> PinnedAuthorityOperation:
+        """Return the authority this calculation is pinned to."""
+        return self._operation
+
     def amortization_box(self, asset_kind: AssetKind) -> CasillaId | None:
         """Return the box this calculation's edition binds for an asset kind's amortization."""
         return activity_asset_amortization_casillas(self._context.revision).get(asset_kind)
@@ -333,7 +338,11 @@ def m130_activity_asset_projection(
         observations.extend(_m130_observations(accrual, period=period, target_casilla_id=target_casilla_id))
         diagnostics.extend(
             m130_accrual_diagnostics(
-                accrual, period=period, target_casilla_id=target_casilla_id, resolver_id=resolver_id
+                accrual,
+                period=period,
+                target_casilla_id=target_casilla_id,
+                resolver_id=resolver_id,
+                authority=operation,
             )
         )
     disposed = _bajas_reached(history, period=period)
@@ -801,7 +810,14 @@ def _m100_gap_diagnostics(
         last_day = (gap.covered_until - timedelta(days=1)).isoformat()
         if gap.error is not None:
             diagnostics.append(
-                accrual_unavailable_diagnostic(revision, gap.error, casilla_id=named_box, resolver_id=resolver_id),
+                accrual_unavailable_diagnostic(
+                    revision,
+                    gap.error,
+                    casilla_id=named_box,
+                    tax_year=tax_year,
+                    resolver_id=resolver_id,
+                    authority=forecast.authority,
+                ),
             )
             continue
         if gap.kind is M100GapKind.FREE_METHOD:

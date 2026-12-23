@@ -6,8 +6,12 @@ from datetime import date
 
 from ...core.casilla_id import CasillaId
 from ...core.period import Period
+from ...domain.calculations.registry.actividad_asset_bindings import TABLE_CLASS_NOT_ENROLLED_MESSAGE
+from ...domain.calculations.registry.actividad_asset_form_options import resolve_activity_asset_class_labels
 from ...domain.calculations.registry.errors import RegistryError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
+from ...domain.renta.actividad_asset.election import DirectEstimationRegime
 from ...domain.renta.actividad_asset.errors import ActividadAssetError
 from ...domain.renta.actividad_asset.lifecycle import ActivityAssetRevision
 from ..actividad_asset.schedule_walk import M130ElementAccrual, M130ElementOutcome
@@ -20,13 +24,23 @@ def m130_accrual_diagnostics(
     period: Period,
     target_casilla_id: CasillaId,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Describe why a quarterly accrual is excluded, unavailable, or incomplete."""
     revision = accrual.revision
     if accrual.outcome is M130ElementOutcome.AGRARIAN_EXCLUDED:
         return (agrarian_excluded_diagnostic(revision, period=period, resolver_id=resolver_id),)
     if accrual.outcome is M130ElementOutcome.UNAVAILABLE and accrual.error is not None:
-        return (accrual_unavailable_diagnostic(revision, accrual.error, casilla_id=None, resolver_id=resolver_id),)
+        return (
+            accrual_unavailable_diagnostic(
+                revision,
+                accrual.error,
+                casilla_id=None,
+                tax_year=period.filing_year,
+                resolver_id=resolver_id,
+                authority=authority,
+            ),
+        )
     if accrual.outcome is not M130ElementOutcome.FREE_GAP:
         return ()
     start = max(date(period.filing_year, 1, 1), revision.in_service_date)
@@ -58,9 +72,12 @@ def accrual_unavailable_diagnostic(
     error: ActividadAssetError | RegistryError,
     *,
     casilla_id: CasillaId | None,
+    tax_year: int,
     resolver_id: str,
+    authority: GovernedFactSource,
 ) -> CalculationSourceDiagnostic:
     """Explain why an element's schedule could not be computed."""
+    fact = _class_outside_table_fact(revision, error, tax_year=tax_year, authority=authority)
     return CalculationSourceDiagnostic(
         reason="activity_asset_accrual_unavailable",
         source_kind=resolver_id,
@@ -69,7 +86,34 @@ def accrual_unavailable_diagnostic(
         casilla_id=casilla_id,
         message=f"the schedule of element {revision.asset_id!r} could not be worked out: {error}",
         remedy="complete or correct the element in the register, then calculate again",
-        fact=CalculationNoteFact.of(CalculationNoteSentence.ACCRUAL_UNAVAILABLE, elements=(revision.asset_id,)),
+        fact=fact or CalculationNoteFact.of(CalculationNoteSentence.ACCRUAL_UNAVAILABLE, elements=(revision.asset_id,)),
+    )
+
+
+def _class_outside_table_fact(
+    revision: ActivityAssetRevision,
+    error: ActividadAssetError | RegistryError,
+    *,
+    tax_year: int,
+    authority: GovernedFactSource,
+) -> CalculationNoteFact | None:
+    """Name the class an element keeps from the other modality's table and those its own table offers."""
+    if error.translated_message != TABLE_CLASS_NOT_ENROLLED_MESSAGE:
+        return None
+    context = error.context or {}
+    own = resolve_activity_asset_class_labels(authority, regime=revision.amortization.regime, tax_year=tax_year)
+    every = {
+        key: name
+        for regime in DirectEstimationRegime
+        for key, name in resolve_activity_asset_class_labels(authority, regime=regime, tax_year=tax_year).items()
+    }
+    class_key = str(context.get("class_key", ""))
+    offered = str(context.get("regime_table_class_keys", "")).split(", ")
+    return CalculationNoteFact.of(
+        CalculationNoteSentence.ACCRUAL_CLASS_OUTSIDE_TABLE,
+        elements=(revision.asset_id,),
+        table_class=every.get(class_key, class_key),
+        table_classes="; ".join(own.get(key, key) for key in offered),
     )
 
 
