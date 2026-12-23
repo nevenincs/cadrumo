@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Protocol
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, field_validator
 
 from ...core.casilla_id import CasillaId
 from ...core.casilla_value_kind import CasillaValueKind
@@ -25,6 +26,7 @@ from ..calculations.ports import ObservedCasillaValueProtocol
 from ..storage.sync_runs.records import (
     SyncRunRecordReference,
 )
+from .filed_capture_queries import filed_capture_modelos
 from .filed_data_ports import (
     FiledDataCapturePort,
     FiledDeclarationAvailabilityReportProtocol,
@@ -77,16 +79,26 @@ async def discover_filed_history(
     operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    search_register: bool = False,
+    on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
 ) -> FiledHistoryDiscoveryReport:
-    """Discover what history to walk, unioning both signals into one grid.
+    """Discover what history to walk and, with ``search_register``, what the AEAT holds.
 
     Reads the register's offered option lists through the SAME verified-session
     bring-up every filed-capture path uses, so a missing or unverified auth
     session refuses here exactly as it does on the capture path rather than with
     a discovery-specific error nobody has seen before.
 
-    Nothing is persisted and no pair is queried: this is a read of the register's
-    own controls plus a pure derivation over already-persisted profile data.
+    The register offers every taxpayer the same modelos and years, so its lists
+    alone do not say what this one filed. With ``search_register`` each offered
+    pair Cadrumo can read is also searched, and the report names the pairs that
+    have a declaration. Nothing is persisted either way.
+
+    Only modelos whose registry declares the register read are looked at. The
+    rest of what the register offers is named in
+    :attr:`FiledHistoryDiscoveryReport.offered_modelos_not_read`.
 
     ``profile`` is optional so the register-options read can be exercised on its
     own, but omitting it means the report carries NO taxpayer-specific
@@ -106,6 +118,11 @@ async def discover_filed_history(
             profile-derived coverage signals.
         effect_guard: Optional authorization fence around provider session publication.
         on_session_write: Record any provider session write in the operation receipt.
+        year_from: First filing year to look at; every offered year when omitted.
+        year_to: Last filing year to look at. A year that has not begun is never
+            looked at, because nothing can have been filed for it.
+        search_register: Search the register for every offered pair in range.
+        on_modelo_read: Told how many of the modelos to read have been read.
 
     Returns:
         The union :class:`FiledHistoryDiscoveryReport`.
@@ -116,13 +133,22 @@ async def discover_filed_history(
     """
     from ...core.time.clock import today_madrid
 
+    resolved_today = today or today_madrid()
+    last_year = resolved_today.year if year_to is None else min(year_to, resolved_today.year)
+
+    def in_range(ejercicio: int) -> bool:
+        return (year_from is None or year_from <= ejercicio) and ejercicio <= last_year
+
+    readable = readable_register_modelos(operation)
     availability = await filed_data_port.discover_availability(
         operation="live-expedientes-read",
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         authority_operation=operation,
+        modelos=readable,
+        ask=(lambda _modelo, ejercicio: in_range(ejercicio)) if search_register else None,
+        on_modelo_read=on_modelo_read,
     )
-    resolved_today = today or today_madrid()
     expected = (
         expected_filed_declaration_grid(profile, today=resolved_today, operation=operation)
         if profile is not None
@@ -133,11 +159,25 @@ async def discover_filed_history(
         if profile is not None
         else RegisterScopingSignal.INCONCLUSIVE
     )
-    return filed_history_discovery_report(
+    report = filed_history_discovery_report(
         expected=expected,
         availability=availability,
         scoping_signal=scoping_signal,
     )
+    return report.model_copy(
+        update={
+            "pairs": tuple(pair for pair in report.pairs if in_range(pair.ejercicio)),
+            "offered_modelos_not_read": tuple(
+                sorted({item.modelo for item in availability.items if item.modelo not in readable})
+            ),
+        }
+    )
+
+
+def readable_register_modelos(operation: PinnedAuthorityOperation) -> frozenset[str]:
+    """Return the modelos the registry declares the declarations-register read for."""
+    support = operation.supported_filing_years()
+    return frozenset(filed_capture_modelos(range(support.floor, support.horizon + 1), operation=operation))
 
 
 class ExpectedFiledDeclarationGrid(BaseModel):
@@ -236,6 +276,25 @@ class FiledHistoryDiscoveryPair(BaseModel):
         return self.expected_by_profile
 
 
+class FiledHistoryRegisterFiling(BaseModel):
+    """One ``(modelo, ejercicio)`` the register lists at least one declaration for."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    modelo: str = Field(min_length=1, max_length=16)
+    ejercicio: FilingYear
+    declaration_count: PositiveInt
+
+
+class FiledHistoryUnansweredPair(BaseModel):
+    """One ``(modelo, ejercicio)`` whose register search gave no answer."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    modelo: str = Field(min_length=1, max_length=16)
+    ejercicio: FilingYear
+
+
 class FiledHistoryDiscoveryReport(BaseModel):
     """The union walk grid, with every pair tagged by the signal(s) behind it.
 
@@ -254,6 +313,13 @@ class FiledHistoryDiscoveryReport(BaseModel):
         register_options_read: Whether the register's option lists were read at
             all. ``False`` on the profile-only path (no live session), which is
             not a failure — the design ships fully functional without it.
+        filed: What the register holds for this taxpayer, by pair, from the
+            searches made. A pair missing here has no declaration only if it was
+            searched and is not in ``unanswered``.
+        searched_count: How many pairs the register was searched for.
+        unanswered: Searched pairs that gave no answer, which is not an empty one.
+        offered_modelos_not_read: Modelos the register offers and Cadrumo has no
+            register read for. Whether anything was filed under them is unknown.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -262,6 +328,10 @@ class FiledHistoryDiscoveryReport(BaseModel):
     profile_year_span_determined: bool = False
     register_options_read: bool = False
     scoping_signal: RegisterScopingSignal = RegisterScopingSignal.INCONCLUSIVE
+    filed: tuple[FiledHistoryRegisterFiling, ...] = ()
+    searched_count: NonNegativeInt = 0
+    unanswered: tuple[FiledHistoryUnansweredPair, ...] = ()
+    offered_modelos_not_read: tuple[str, ...] = ()
 
     @property
     def walk_pairs(self) -> tuple[tuple[str, int], ...]:
@@ -514,7 +584,22 @@ def filed_history_discovery_report(
         for pair in availability.offered_pairs:
             signals_by_pair.setdefault(pair, set()).add(FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS)
 
+    answered = sorted(
+        availability.answered_pairs if availability is not None else (),
+        key=lambda answer: (answer[0], -answer[1]),
+    )
     return FiledHistoryDiscoveryReport(
+        filed=tuple(
+            FiledHistoryRegisterFiling(modelo=modelo, ejercicio=ejercicio, declaration_count=count)
+            for modelo, ejercicio, count in answered
+            if count is not None and count > 0
+        ),
+        searched_count=len(answered),
+        unanswered=tuple(
+            FiledHistoryUnansweredPair(modelo=modelo, ejercicio=ejercicio)
+            for modelo, ejercicio, count in answered
+            if count is None
+        ),
         pairs=tuple(
             FiledHistoryDiscoveryPair(modelo=modelo, ejercicio=ejercicio, signals=tuple(signals))
             for (modelo, ejercicio), signals in sorted(

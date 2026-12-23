@@ -1127,9 +1127,11 @@ fn results() -> Vec<Row> {
         ),
         (
             "live.filed-discover",
-            json!({"pairs": [{"modelo": "303", "ejercicio": 2025}]}),
+            json!({"filed": [{"modelo": "303", "ejercicio": 2025, "declaration_count": 4}],
+                "unanswered": []}),
             Outcome::Brought,
-            json!({"pairs": []}),
+            json!({"filed": [], "unanswered": [],
+                "pairs": [{"modelo": "303", "ejercicio": 2025}]}),
             Outcome::NothingFound,
         ),
         (
@@ -1366,16 +1368,20 @@ fn a_capture_with_failed_parts_is_failed_and_counts_what_it_kept() {
 
 #[test]
 fn a_discovery_reads_its_forms_by_year_and_refuses_what_is_not_a_form() {
-    let found = table::discovered(&json!({"pairs": [
-        {"modelo": "303", "ejercicio": 2025}, {"modelo": "130", "ejercicio": 2025},
-        {"modelo": "303", "ejercicio": 2024}]}))
+    let found = table::discovered(&json!({"filed": [
+        {"modelo": "303", "ejercicio": 2025, "declaration_count": 4},
+        {"modelo": "303", "ejercicio": 2024, "declaration_count": 1}],
+        "unanswered": [{"modelo": "130", "ejercicio": 2025}],
+        "pairs": [{"modelo": "390", "ejercicio": 2025}]}))
     .unwrap();
     assert_eq!(
         found[&2025],
         Set::from(["130".to_owned(), "303".to_owned()])
     );
     assert!(
-        table::discovered(&json!({"pairs": [{"modelo": "../x", "ejercicio": 2025}]})).is_none()
+        table::discovered(&json!({"filed": [{"modelo": "../x", "ejercicio": 2025}],
+            "unanswered": []}))
+        .is_none()
     );
 }
 

@@ -28,7 +28,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar
 
 if TYPE_CHECKING:
-    from playwright.async_api import BrowserContext, Page, Playwright, Response
+    from playwright.async_api import BrowserContext, Page, Playwright, Request, Response
     from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Locator as Locator
     from playwright.async_api import TimeoutError as PlaywrightTimeoutError
@@ -37,6 +37,7 @@ else:
     type Locator = Any
     type Page = Any
     type Playwright = Any
+    type Request = Any
     type Response = Any
     try:
         from playwright.async_api import Error as PlaywrightError
@@ -75,5 +76,6 @@ __all__ = [
     "Playwright",
     "PlaywrightError",
     "PlaywrightTimeoutError",
+    "Request",
     "Response",
 ]

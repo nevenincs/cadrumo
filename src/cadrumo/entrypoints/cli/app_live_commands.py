@@ -180,10 +180,11 @@ def _filed_list_result_and_lines(
 
 
 def filed_discover_cmd(ctx: typer.Context) -> None:
-    """Report which ``(modelo, ejercicio)`` pairs a history pull would walk.
+    """Report which declarations the AEAT register holds, and which pairs a history pull would walk.
 
-    Reads the declaraciones register's own modelo and ejercicio option lists and
-    unions them with the grid the active taxpayer's declared profile facts expect,
+    Searches the declaraciones register for every modelo and year it offers that
+    Cadrumo can read. Beside that answer it reports the register's option lists
+    unioned with the grid the active taxpayer's declared profile facts expect,
     tagging every pair with the signal(s) that nominated it. Nothing is captured
     and nothing is persisted, which is why the verb is ``discover`` rather than
     ``pull``.
@@ -213,9 +214,22 @@ def filed_discover_cmd(ctx: typer.Context) -> None:
 
 def filed_discover_result_and_lines(report: FiledHistoryDiscoveryReport) -> tuple[Any, tuple[str, ...]]:
     """Build the filed-history discovery result and its metric lines from the report."""
-    from .app_live_filed_results import FiledDiscoverResult, FiledHistoryDiscoveryPairPayload
+    from .app_live_filed_results import (
+        FiledDiscoverFilingPayload,
+        FiledDiscoverResult,
+        FiledDiscoverUnansweredPayload,
+        FiledHistoryDiscoveryPairPayload,
+    )
 
     lines = [
+        metric_line("filed_count", len(report.filed)),
+        metric_line("searched_count", report.searched_count),
+        metric_line("unanswered_count", len(report.unanswered)),
+        *(
+            metric_line("filed", f"{filing.modelo}\t{filing.ejercicio}\t{filing.declaration_count}")
+            for filing in report.filed
+        ),
+        *(metric_line("unanswered", f"{pair.modelo}\t{pair.ejercicio}") for pair in report.unanswered),
         metric_line("pair_count", len(report.pairs)),
         metric_line("profile_expected_count", len(report.profile_expected_pairs)),
         metric_line("register_options_only_count", len(report.register_options_only_pairs)),
@@ -235,6 +249,17 @@ def filed_discover_result_and_lines(report: FiledHistoryDiscoveryReport) -> tupl
         for pair in report.pairs
     )
     result = FiledDiscoverResult(
+        filed=[
+            FiledDiscoverFilingPayload(
+                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
+            )
+            for filing in report.filed
+        ],
+        searched_count=report.searched_count,
+        unanswered=[
+            FiledDiscoverUnansweredPayload(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in report.unanswered
+        ],
+        offered_modelos_not_read=list(report.offered_modelos_not_read),
         pairs=[
             FiledHistoryDiscoveryPairPayload(
                 modelo=pair.modelo,

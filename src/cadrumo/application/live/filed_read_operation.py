@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -37,6 +37,7 @@ from .filed_capture_queries import list_filed_data, list_filed_data_bulk
 from .filed_data import FiledDataListingRow
 from .filed_data_ports import FiledDataCapturePort
 from .filed_history_discovery import FiledHistoryDiscoveryReport, discover_filed_history, resolve_discovery_profile
+from .filed_history_events import FILED_HISTORY_MODELO_PROGRESS_UNIT
 from .filed_history_operation import FiledHistoryBrowserResourcesFactory, FiledHistoryProviderPreflight
 from .live_operation_execution import (
     own_provider_browser,
@@ -71,10 +72,18 @@ class FiledListRequest(BaseModel):
 
 
 class FiledDiscoverRequest(BaseModel):
-    """Discover the Sede register and the bound profile's expected filing grid."""
+    """Ask the Sede register what it holds for the profile, for every year or an inclusive range."""
 
     model_config = _PUBLIC_CONFIG
     profile_id: UUID
+    year_from: FilingYear | None = None
+    year_to: FilingYear | None = None
+
+    @model_validator(mode="after")
+    def _valid_range(self) -> FiledDiscoverRequest:
+        if self.year_from is not None and self.year_to is not None and self.year_from > self.year_to:
+            raise ValueError("filed discovery year_from exceeds year_to")
+        return self
 
 
 class FiledListOperationReport(BaseModel):
@@ -151,10 +160,35 @@ class FiledDiscoverPairPublicV1(BaseModel):
     signals: tuple[FiledHistoryDiscoverySignal, ...] = Field(min_length=1)
 
 
-class FiledDiscoverPublicResultV1(BaseModel):
-    """Public discovery facts from one exact-profile register read."""
+class FiledDiscoverFilingPublicV1(BaseModel):
+    """One modelo and year the register lists declarations for."""
 
     model_config = _PUBLIC_CONFIG
+    modelo: str
+    ejercicio: FilingYear
+    declaration_count: PositiveInt
+
+
+class FiledDiscoverUnansweredPublicV1(BaseModel):
+    """One modelo and year whose register search gave no answer."""
+
+    model_config = _PUBLIC_CONFIG
+    modelo: str
+    ejercicio: FilingYear
+
+
+class FiledDiscoverPublicResultV1(BaseModel):
+    """What the register holds for the profile, and the pairs a history pull would walk.
+
+    ``filed`` is the register's own answer. ``pairs`` is only what was offered or
+    expected, and says nothing about whether a declaration exists.
+    """
+
+    model_config = _PUBLIC_CONFIG
+    filed: tuple[FiledDiscoverFilingPublicV1, ...]
+    searched_count: NonNegativeInt
+    unanswered: tuple[FiledDiscoverUnansweredPublicV1, ...]
+    offered_modelos_not_read: tuple[str, ...]
     pairs: tuple[FiledDiscoverPairPublicV1, ...]
     profile_year_span_determined: bool
     register_options_read: bool
@@ -270,7 +304,7 @@ class FiledListExecutor:
 
 
 class FiledDiscoverExecutor:
-    """Read offered register controls and the profile's declared expectation."""
+    """Search the register for what it holds and read the profile's declared expectation."""
 
     def __init__(
         self,
@@ -298,6 +332,12 @@ class FiledDiscoverExecutor:
             context, self._browser_resources_factory, acquire_phase=_DISCOVER_PHASES[1]
         )
         session_receipt = await track_capture_session(context, may_write=False)
+
+        async def modelo_read(completed: int, total: int) -> None:
+            await context.events.progress(
+                completed=completed, total=total, unit_code=FILED_HISTORY_MODELO_PROGRESS_UNIT
+            )
+
         with (
             retain_failed_operation_resources(context.cleanup, family=OperationOwnedResource.PROCESS),
             resources.activate(),
@@ -308,6 +348,10 @@ class FiledDiscoverExecutor:
                 operation=context.authority_operation,
                 effect_guard=context.cancellation.irreversible_section,
                 on_session_write=session_receipt,
+                year_from=request.payload.year_from,
+                year_to=request.payload.year_to,
+                search_register=True,
+                on_modelo_read=modelo_read,
             )
         return await publish_live_read_report(
             context,
@@ -408,6 +452,17 @@ def _project_discover(result: BaseModel, receipt: OperationTerminalReceipt) -> B
     del receipt
     report = FiledHistoryDiscoveryReport.model_validate(result, strict=True)
     return FiledDiscoverPublicResultV1(
+        filed=tuple(
+            FiledDiscoverFilingPublicV1(
+                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
+            )
+            for filing in report.filed
+        ),
+        searched_count=report.searched_count,
+        unanswered=tuple(
+            FiledDiscoverUnansweredPublicV1(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in report.unanswered
+        ),
+        offered_modelos_not_read=report.offered_modelos_not_read,
         pairs=tuple(
             FiledDiscoverPairPublicV1(modelo=pair.modelo, ejercicio=pair.ejercicio, signals=pair.signals)
             for pair in report.pairs

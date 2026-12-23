@@ -15,13 +15,20 @@ from cadrumo_client.commands.registered_operation_contracts import RegisteredOpe
 from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.live.filed_data import FiledDataListingRow
-from ....application.live.filed_history_discovery import FiledHistoryDiscoveryPair, FiledHistoryDiscoveryReport
+from ....application.live.filed_history_discovery import (
+    FiledHistoryDiscoveryPair,
+    FiledHistoryDiscoveryReport,
+    FiledHistoryRegisterFiling,
+    FiledHistoryUnansweredPair,
+)
 from ....application.live.filed_read_operation import (
     FILED_DISCOVER_DEFINITION_ID,
     FILED_LIST_DEFINITION_ID,
+    FiledDiscoverFilingPublicV1,
     FiledDiscoverPairPublicV1,
     FiledDiscoverPublicResultV1,
     FiledDiscoverRequest,
+    FiledDiscoverUnansweredPublicV1,
     FiledListingFailurePublicV1,
     FiledListingRowPublicV1,
     FiledListPublicResultV1,
@@ -79,6 +86,10 @@ def _list_projection() -> FiledListPublicResultV1:
 
 def _discover_projection() -> FiledDiscoverPublicResultV1:
     return FiledDiscoverPublicResultV1(
+        filed=(FiledDiscoverFilingPublicV1(modelo="303", ejercicio=2025, declaration_count=4),),
+        searched_count=2,
+        unanswered=(FiledDiscoverUnansweredPublicV1(modelo="100", ejercicio=2025),),
+        offered_modelos_not_read=("005",),
         pairs=(
             FiledDiscoverPairPublicV1(
                 modelo="303",
@@ -221,6 +232,10 @@ def test_discover_submits_exact_profile_and_restores_report(monkeypatch: pytest.
     assert bound_profiles == [_PROFILE]
     assert read.completion.operation_id == _OPERATION_ID
     assert read.report == FiledHistoryDiscoveryReport(
+        filed=(FiledHistoryRegisterFiling(modelo="303", ejercicio=2025, declaration_count=4),),
+        searched_count=2,
+        unanswered=(FiledHistoryUnansweredPair(modelo="100", ejercicio=2025),),
+        offered_modelos_not_read=("005",),
         pairs=(expected_pair,),
         profile_year_span_determined=True,
         register_options_read=True,
@@ -324,6 +339,10 @@ def test_discover_command_preserves_result_lines_and_notices(monkeypatch: pytest
     assert result.carries_a_taxpayer_specific_denominator is True
     lines = cast(tuple[str, ...], envelope["lines"])
     assert "pair_count=1" in lines
-    assert FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY.value in lines[3]
+    assert "filed=303\t2025\t4" in lines
+    assert "unanswered=100\t2025" in lines
+    assert any(
+        line.startswith("pair=") and FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY.value in line for line in lines
+    )
     notices = cast(list[Notice], envelope["notices"])
     assert any(notice.severity is NoticeSeverity.INFO for notice in notices)

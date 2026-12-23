@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -97,6 +98,9 @@ class _NeverOpenFiledDataPort:
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         authority_operation: PinnedAuthorityOperation,
+        modelos: Collection[str] | None = None,
+        ask: Callable[[str, int], bool] | None = None,
+        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
     ) -> FiledDeclarationAvailabilityReportProtocol:
         raise AssertionError("unsupported-only preview unexpectedly read register availability")
 

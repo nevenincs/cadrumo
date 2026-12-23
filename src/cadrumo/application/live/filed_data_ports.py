@@ -8,7 +8,7 @@ small structural ports by an outer composition root.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import TYPE_CHECKING, Protocol
 
@@ -101,6 +101,11 @@ class FiledDeclarationAvailabilityReportProtocol(Protocol):
         """Return the offered ``(modelo, ejercicio)`` pairs."""
         ...
 
+    @property
+    def answered_pairs(self) -> tuple[tuple[str, int, int | None], ...]:
+        """Return each searched pair with its declaration count, ``None`` when the search gave no answer."""
+        ...
+
 
 FiledArtefactSink = Callable[..., FiledObservationArtefactProtocol]
 FiledEffectGuard = Callable[[], AbstractAsyncContextManager[None]]
@@ -191,8 +196,15 @@ class FiledDataCapturePort(Protocol):
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         authority_operation: PinnedAuthorityOperation,
+        modelos: Collection[str] | None = None,
+        ask: Callable[[str, int], bool] | None = None,
+        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
     ) -> FiledDeclarationAvailabilityReportProtocol:
-        """Read the register's offered modelo/year options."""
+        """Read the register's offered modelo/year options and search the pairs ``ask`` accepts.
+
+        ``modelos`` bounds whose years are read; the other offered modelos come
+        back with no year. ``on_modelo_read`` is told how many are done of how many.
+        """
         ...
 
     async def capture_source_observations(

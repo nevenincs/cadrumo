@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -107,6 +107,7 @@ class _AvailabilityItem:
 @dataclass(frozen=True, slots=True)
 class _AvailabilityReport:
     items: tuple[_AvailabilityItem, ...]
+    answered_pairs: tuple[tuple[str, int, int | None], ...]
 
     @property
     def offered_pairs(self) -> tuple[tuple[str, int], ...]:
@@ -156,7 +157,8 @@ class _SyntheticFiledDataPort:
             items=(
                 _AvailabilityItem(modelo="100", ejercicios=(_FILING_YEAR,)),
                 _AvailabilityItem(modelo="303", ejercicios=(_FILING_YEAR - 1, _FILING_YEAR)),
-            )
+            ),
+            answered_pairs=(("100", _FILING_YEAR, 0), ("303", _FILING_YEAR, None), ("303", _FILING_YEAR - 1, 4)),
         )
         self.register_authorities: list[PinnedAuthorityOperation | None] = []
         self.availability_operations: list[str] = []
@@ -184,8 +186,15 @@ class _SyntheticFiledDataPort:
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         authority_operation: PinnedAuthorityOperation,
+        modelos: Collection[str] | None = None,
+        ask: Callable[[str, int], bool] | None = None,
+        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
     ) -> FiledDeclarationAvailabilityReportProtocol:
         del authority_operation
+        assert modelos is not None and "303" in modelos
+        assert ask is not None and ask("303", _FILING_YEAR)
+        assert on_modelo_read is not None
+        await on_modelo_read(1, 1)
         assert self._resource_is_active()
         assert operation == "live-expedientes-read"
         assert effect_guard is not None and on_session_write is not None
@@ -289,11 +298,21 @@ def _assert_discovered_pairs(projected: object) -> None:
     assert isinstance(discover_projected.projection, FiledDiscoverPublicResultV1)
     discovered = discover_projected.projection
     assert discovered.model_dump().keys() == {
+        "filed",
+        "searched_count",
+        "unanswered",
+        "offered_modelos_not_read",
         "pairs",
         "profile_year_span_determined",
         "register_options_read",
         "scoping_signal",
     }
+    assert [(row.modelo, row.ejercicio, row.declaration_count) for row in discovered.filed] == [
+        ("303", _FILING_YEAR - 1, 4)
+    ]
+    assert discovered.searched_count == 3
+    assert [(row.modelo, row.ejercicio) for row in discovered.unanswered] == [("303", _FILING_YEAR)]
+    assert discovered.offered_modelos_not_read == ()
     assert discovered.profile_year_span_determined is False
     assert discovered.register_options_read is True
     assert discovered.scoping_signal is RegisterScopingSignal.INCONCLUSIVE

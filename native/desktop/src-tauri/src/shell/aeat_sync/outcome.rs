@@ -352,11 +352,15 @@ fn whole_history(document: &Value) -> Option<(Outcome, Counts)> {
     ))
 }
 
-/// The forms a discovery found, by year; none where the document does not
-/// read as one.
+/// The forms to bring, by year: those the AEAT register holds declarations
+/// for, and those whose search gave no answer, so the capture asks again and
+/// says how it went. What the register merely offers is not read. None where
+/// the document does not read as a discovery.
 pub(crate) fn discovered(document: &Value) -> Option<BTreeMap<u16, BTreeSet<String>>> {
     let mut found: BTreeMap<u16, BTreeSet<String>> = BTreeMap::new();
-    for pair in document["pairs"].as_array()? {
+    let filed = document["filed"].as_array()?;
+    let unanswered = document["unanswered"].as_array()?;
+    for pair in filed.iter().chain(unanswered) {
         let year = u16::try_from(pair["ejercicio"].as_u64()?).ok()?;
         let form = pair["modelo"].as_str()?;
         if !(1..=8).contains(&form.len()) || !form.bytes().all(|b| b.is_ascii_alphanumeric()) {

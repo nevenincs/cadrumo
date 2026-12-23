@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Final, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -171,8 +171,16 @@ class FiledHistoryOperationRequest(BaseModel):
     profile_id: UUID
     output_root: Path | None = None
     today: date | None = None
+    year_from: FilingYear | None = None
+    year_to: FilingYear | None = None
     limit: int | None = Field(default=None, ge=1)
     dry_run: bool = False
+
+    @model_validator(mode="after")
+    def _valid_range(self) -> FiledHistoryOperationRequest:
+        if self.year_from is not None and self.year_to is not None and self.year_from > self.year_to:
+            raise ValueError("filed-history year_from exceeds year_to")
+        return self
 
     def resolved_output_root(self) -> Path:
         """Return the root the executor resolved into this request before the pull.
@@ -320,6 +328,8 @@ async def _pull_recorded_filed_history(
         iva_wallet_target=iva_wallet_target,
         profile=profile,
         today=payload.today,
+        year_from=payload.year_from,
+        year_to=payload.year_to,
         limit=payload.limit,
         dry_run=payload.dry_run,
         sync_run_repository=repository,

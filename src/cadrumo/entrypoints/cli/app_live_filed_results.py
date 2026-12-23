@@ -79,8 +79,23 @@ class FiledListResult(OutputSchema):
     failures: list[FiledCaptureFailurePayload] = []
 
 
+class FiledDiscoverFilingPayload(OutputSchema):
+    """One modelo and year the register lists declarations for."""
+
+    modelo: str
+    ejercicio: int
+    declaration_count: int
+
+
+class FiledDiscoverUnansweredPayload(OutputSchema):
+    """One modelo and year whose register search gave no answer."""
+
+    modelo: str
+    ejercicio: int
+
+
 class FiledDiscoverResult(OutputSchema):
-    """Discovery result: which ``(modelo, ejercicio)`` pairs a history pull would walk.
+    """Discovery result: what the register holds, and which pairs a history pull would walk.
 
     Mirrors :class:`FiledHistoryDiscoveryReport`. Read-only; nothing is captured
     or persisted by the verb that emits this.
@@ -93,6 +108,10 @@ class FiledDiscoverResult(OutputSchema):
     taxpayer's history.
 
     Attributes:
+        filed: What the register holds for this taxpayer, from the searches made.
+        searched_count: Pairs the register was searched for.
+        unanswered: Searched pairs that gave no answer, which is not an empty one.
+        offered_modelos_not_read: Offered modelos Cadrumo has no register read for.
         pairs: Every pair a history pull would walk, each tagged with the
             signal(s) that nominated it.
         pair_count: Total pairs in the walk grid.
@@ -107,6 +126,10 @@ class FiledDiscoverResult(OutputSchema):
             rest on this report at all.
     """
 
+    filed: list[FiledDiscoverFilingPayload]
+    searched_count: int
+    unanswered: list[FiledDiscoverUnansweredPayload]
+    offered_modelos_not_read: list[str]
     pairs: list[FiledHistoryDiscoveryPairPayload]
     pair_count: int
     profile_expected_count: int
@@ -284,7 +307,9 @@ __all__ = [
     "FiledCaptureFailurePayload",
     "FiledCaptureResult",
     "FiledCaptureSourcesResult",
+    "FiledDiscoverFilingPayload",
     "FiledDiscoverResult",
+    "FiledDiscoverUnansweredPayload",
     "FiledHistoryDiscoveryPairPayload",
     "FiledHistoryOnboardingResult",
     "FiledHistoryPairOutcomePayload",

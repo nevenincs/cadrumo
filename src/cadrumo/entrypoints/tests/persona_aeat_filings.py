@@ -13,7 +13,8 @@ history.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Generator
+from collections import Counter
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, time
@@ -24,6 +25,7 @@ from ...adapters.outbound.aeat.sede.schema import (
     FiledDeclaracionObservation,
     FiledDeclarationAvailability,
     FiledDeclarationAvailabilityReport,
+    FiledRegisterAnswer,
     ObservedCasillaValue,
 )
 from ...application.auth.certificate_secret_backend import CertificateSecretBackendFactory
@@ -264,15 +266,27 @@ class RecordedAeatRegister:
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         authority_operation: PinnedAuthorityOperation,
+        modelos: Collection[str] | None = None,
+        ask: Callable[[str, int], bool] | None = None,
+        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
     ) -> FiledDeclarationAvailabilityReport:
-        del operation, effect_guard, on_session_write
-        years: dict[str, set[int]] = {}
+        del operation, effect_guard, on_session_write, on_modelo_read
+        years: dict[str, Counter[int]] = {}
         for filing in self._active():
-            years.setdefault(filing.declaration.modelo, set()).add(filing.declaration.ejercicio)
+            years.setdefault(filing.declaration.modelo, Counter())[filing.declaration.ejercicio] += 1
         return FiledDeclarationAvailabilityReport(
             items=tuple(
-                FiledDeclarationAvailability(modelo=modelo, ejercicios=tuple(sorted(offered, reverse=True)))
+                FiledDeclarationAvailability(
+                    modelo=modelo,
+                    ejercicios=tuple(sorted(offered, reverse=True)),
+                    answers=tuple(
+                        FiledRegisterAnswer(ejercicio=year, declaration_count=offered[year])
+                        for year in sorted(offered, reverse=True)
+                        if ask is not None and ask(modelo, year)
+                    ),
+                )
                 for modelo, offered in sorted(years.items())
+                if modelos is None or modelo in modelos
             ),
             discovered_at=now(),
         )

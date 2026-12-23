@@ -38,6 +38,7 @@ from .filed_history_discovery import (
     FiledHistoryOnboardingRun,
     FiledHistoryPairOutcome,
     discover_filed_history,
+    readable_register_modelos,
 )
 from .filed_history_events import (
     FILED_HISTORY_DISCOVERY_REFUSAL_CODE,
@@ -98,6 +99,8 @@ class FiledHistoryDiscoveryPort(Protocol):
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         operation: PinnedAuthorityOperation,
+        year_from: int | None = None,
+        year_to: int | None = None,
     ) -> FiledHistoryDiscoveryReport: ...
 
 
@@ -298,6 +301,8 @@ async def pull_filed_history(
     iva_wallet_target: FiledHistoryWalletTarget,
     profile: TaxpayerProfile | None = None,
     today: date | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
     limit: int | None = None,
     dry_run: bool = False,
     discover: FiledHistoryDiscoveryPort = discover_filed_history,
@@ -337,6 +342,8 @@ async def pull_filed_history(
             discovery signal. ``None`` yields a run with no taxpayer-specific
             denominator, reported as such.
         today: Reference date for applicability and the year span.
+        year_from: First filing year to pull; every offered year when omitted.
+        year_to: Last filing year to pull; the current year when omitted.
         limit: Optional cap on captured declaraciones, forwarded unchanged.
         dry_run: Read the discovered filed-declaration scope without persisting
             observations, evidence, calculation observations, or a sync-run
@@ -369,8 +376,13 @@ async def pull_filed_history(
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         operation=operation,
+        year_from=year_from,
+        year_to=year_to,
     )
-    walk_pairs = discovery.walk_pairs
+    # A modelo Cadrumo has no register read for is not a failed read of it: the
+    # pair stays in the outcome as never walked.
+    readable = readable_register_modelos(operation)
+    walk_pairs = tuple(pair for pair in discovery.walk_pairs if pair[0] in readable)
     if not walk_pairs:
         await emit_filed_history_refusal(events, FILED_HISTORY_DISCOVERY_REFUSAL_CODE)
         return FiledHistoryOnboardingRun(

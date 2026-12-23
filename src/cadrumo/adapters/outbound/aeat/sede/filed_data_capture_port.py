@@ -5,7 +5,7 @@ Source acquisition is scoped by the requested :class:`ModeloRevision`.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import cast, override
@@ -282,8 +282,11 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
         authority_operation: PinnedAuthorityOperation,
+        modelos: Collection[str] | None = None,
+        ask: Callable[[str, int], bool] | None = None,
+        on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
     ):
-        """Read the register option lists through the application port."""
+        """Read the register option lists, and the answers asked for, through the application port."""
         session, settings = await call_adapter(
             "filed_register_session",
             lambda: active_verified_session(
@@ -304,6 +307,9 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                         session,
                         settings=settings,
                         playwright=playwright,
+                        modelos=modelos,
+                        ask=ask,
+                        on_modelo_read=on_modelo_read,
                     ),
                 )
         except (

@@ -50,7 +50,8 @@ behaviour observed so far.
 Public surface: :class:`FiledDeclaracionArtefact`,
 :class:`ObservedCasillaValue`, :class:`FiledDeclaracionObservation`,
 :class:`FiledDeclarationAvailability`,
-:class:`FiledDeclarationAvailabilityReport`.
+:class:`FiledDeclarationAvailabilityReport`,
+:class:`FiledRegisterAnswer`.
 """
 
 from __future__ import annotations
@@ -261,6 +262,21 @@ def create_iva_compensation_wallet_observation(
     return load_governed_model(IvaCompensationWalletObservation, payload, authority=selected)
 
 
+class FiledRegisterAnswer(BaseModel):
+    """What the register answered when searched for one year of a modelo.
+
+    Attributes:
+        ejercicio: The year searched.
+        declaration_count: Declarations the register listed; zero when it answered
+            that there are none, and ``None`` when the search gave no answer.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    ejercicio: FilingYear
+    declaration_count: NonNegativeInt | None
+
+
 class FiledDeclarationAvailability(BaseModel):
     """The ejercicios the declaraciones register OFFERS for one modelo.
 
@@ -278,13 +294,16 @@ class FiledDeclarationAvailability(BaseModel):
             Parsed off the leading ``"<modelo> -"`` segment of the option text.
         ejercicios: Every ejercicio the register offered for ``modelo``,
             newest-first so a caller walking the tuple reaches recent filings
-            before historical ones.
+            before historical ones. Empty for a modelo whose years were not read.
+        answers: What the register answered for each of those years it was
+            searched for. A year without an entry was not searched.
     """
 
     model_config = STRICT_FROZEN_CONFIG
 
     modelo: str = Field(min_length=1, max_length=16)
     ejercicios: tuple[int, ...] = ()
+    answers: tuple[FiledRegisterAnswer, ...] = ()
     mode: Literal["read"] = "read"
 
     @field_validator("ejercicios")
@@ -330,6 +349,13 @@ class FiledDeclarationAvailabilityReport(BaseModel):
     def offered_pairs(self) -> tuple[tuple[str, int], ...]:
         """Return every offered ``(modelo, ejercicio)`` pair, in report order."""
         return tuple((item.modelo, ejercicio) for item in self.items for ejercicio in item.ejercicios)
+
+    @property
+    def answered_pairs(self) -> tuple[tuple[str, int, int | None], ...]:
+        """Return each searched ``(modelo, ejercicio)`` with its declaration count, ``None`` when unanswered."""
+        return tuple(
+            (item.modelo, answer.ejercicio, answer.declaration_count) for item in self.items for answer in item.answers
+        )
 
 
 class FiledDeclaracionObservation(BaseModel):
@@ -386,6 +412,7 @@ __all__ = [
     "FiledDeclaracionObservation",
     "FiledDeclarationAvailability",
     "FiledDeclarationAvailabilityReport",
+    "FiledRegisterAnswer",
     "IvaCompensationWalletObservation",
     "IvaCompensationWalletRow",
     "ObservedCasillaValue",

@@ -18,11 +18,12 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import override
+from typing import cast, override
 
 import pytest
 from pydantic import AnyHttpUrl, ValidationError
@@ -76,6 +77,7 @@ class _AvailabilityReport:
 
     items: tuple[_Availability, ...]
     discovered_at: datetime
+    answered_pairs: tuple[tuple[str, int, int | None], ...] = ()
 
     @property
     def offered_pairs(self) -> tuple[tuple[str, int], ...]:
@@ -482,6 +484,49 @@ def test_discovery_classifies_the_live_offered_options_at_its_owning_boundary() 
         )
 
     assert report.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
+
+
+def test_discovery_reports_what_the_register_holds_and_asks_only_what_can_be_read() -> None:
+    """An offered pair is not a filed one: only the register's own answers make a pair filed."""
+    asked: dict[tuple[str, int], bool] = {}
+    this_year = _TODAY.year
+
+    class _SearchedPort(UnavailableFiledDataCapturePort):
+        @override
+        async def discover_availability(self, *, operation: str, **kwargs: object) -> _AvailabilityReport:
+            del operation
+            modelos = cast(Collection[str], kwargs["modelos"])
+            ask = cast(Callable[[str, int], bool], kwargs["ask"])
+            assert "303" in modelos and "005" not in modelos
+            asked.update({("303", year): ask("303", year) for year in range(this_year - 3, this_year + 2)})
+            return _AvailabilityReport(
+                items=(
+                    _Availability(modelo="005", ejercicios=()),
+                    _Availability(modelo="303", ejercicios=tuple(range(this_year + 1, this_year - 4, -1))),
+                ),
+                discovered_at=datetime(2026, 8, 7, 10, 0, tzinfo=UTC),
+                answered_pairs=(("303", this_year, None), ("303", this_year - 1, 4), ("303", this_year - 2, 0)),
+            )
+
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            discover_filed_history(
+                filed_data_port=_SearchedPort(),
+                today=_TODAY,
+                operation=operation,
+                year_from=this_year - 2,
+                search_register=True,
+            )
+        )
+
+    assert [year for (_modelo, year), wanted in asked.items() if wanted] == [this_year - 2, this_year - 1, this_year]
+    assert [(filing.modelo, filing.ejercicio, filing.declaration_count) for filing in report.filed] == [
+        ("303", this_year - 1, 4)
+    ]
+    assert report.searched_count == 3
+    assert [(pair.modelo, pair.ejercicio) for pair in report.unanswered] == [("303", this_year)]
+    assert report.offered_modelos_not_read == ("005",)
+    assert report.walk_pairs == (("303", this_year), ("303", this_year - 1), ("303", this_year - 2))
 
 
 def test_an_offered_set_avoiding_every_excluded_modelo_reads_as_likely_nif_scoped() -> None:

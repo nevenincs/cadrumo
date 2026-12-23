@@ -14,7 +14,12 @@ from cadrumo_client.commands.registered_operation_deadlines import provider_logi
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
 
 from ...application.live.filed_data import FiledDataListingRow
-from ...application.live.filed_history_discovery import FiledHistoryDiscoveryPair, FiledHistoryDiscoveryReport
+from ...application.live.filed_history_discovery import (
+    FiledHistoryDiscoveryPair,
+    FiledHistoryDiscoveryReport,
+    FiledHistoryRegisterFiling,
+    FiledHistoryUnansweredPair,
+)
 from ...application.live.filed_read_operation import (
     FILED_DISCOVER_DEFINITION_ID,
     FILED_LIST_DEFINITION_ID,
@@ -122,6 +127,17 @@ def discover_report(projection: FiledDiscoverPublicResultV1) -> FiledHistoryDisc
         profile_year_span_determined=projection.profile_year_span_determined,
         register_options_read=projection.register_options_read,
         scoping_signal=projection.scoping_signal,
+        filed=tuple(
+            FiledHistoryRegisterFiling(
+                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
+            )
+            for filing in projection.filed
+        ),
+        searched_count=projection.searched_count,
+        unanswered=tuple(
+            FiledHistoryUnansweredPair(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in projection.unanswered
+        ),
+        offered_modelos_not_read=projection.offered_modelos_not_read,
     )
 
 
