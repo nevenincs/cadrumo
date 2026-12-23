@@ -28,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import NamedTuple
 
 from ...core.aggregation import LedgerWithholdingDerivation
@@ -57,7 +58,7 @@ from .renta_imputation import (
     read_rows_touching_window,
     touched_imputation_years,
 )
-from .renta_income_classification import classify_income_transaction
+from .renta_income_classification import activity_income_share, classify_income_transaction
 from .renta_income_diagnostics import (
     CollectionWindow,
     RectificativaReading,
@@ -66,10 +67,12 @@ from .renta_income_diagnostics import (
     collection_exchange_differences,
     overpaid_invoice_issues,
     rectificativa_reading,
+    unpaid_before_activity_start,
 )
 from .renta_income_models import (
     AccruedUnpaidIncome,
     CollectionExchangeDifference,
+    InvoiceIssuedBeforeActivity,
     RectificativaCorrection,
     RentaIncomeLedgerAggregationIssue,
     RentaIncomeLedgerAggregationIssueReason,
@@ -108,6 +111,8 @@ class RentaIncomeLedgerAggregation(
     """The numbers of the issued invoices that accrue unsettled with no EUR value to count."""
     exchange_differences: tuple[CollectionExchangeDifference, ...] = ()
     """What collecting each foreign-currency invoice gained or lost on its EUR devengo value."""
+    before_activity_start: tuple[InvoiceIssuedBeforeActivity, ...] = ()
+    """The issued invoices no receipt names that are left out for preceding the activity."""
     rectificativa_corrections: tuple[RectificativaCorrection, ...] = ()
     rectificativa_refused: tuple[str, ...] = ()
     rental_tag_missing: tuple[str, ...] = ()
@@ -457,6 +462,24 @@ def aggregate_renta_income_ledger(
             resolved_invoices,
             bucket_id=bucket_id,
             window=CollectionWindow(window.start, window.end, criteria),
+            business_share=partial(
+                activity_income_share,
+                invoices=resolved_invoices,
+                activity_category_matcher=activity_category_matcher,
+                employment_category_matcher=employment_category_matcher,
+            ),
+            counts=lambda row: row.tipo_actividad not in excluded_activity_codes,
+            authority=authority,
+        ),
+        before_activity_start=()
+        if criteria is None
+        else unpaid_before_activity_start(
+            transactions,
+            resolved_invoices,
+            bucket_id=bucket_id,
+            window_start=window.start,
+            window_end=window.end,
+            criteria=criteria,
             authority=authority,
         ),
         accrued_unpaid=()
@@ -707,6 +730,23 @@ def aggregate_renta_m100_income_ledger(
             resolved_invoices,
             bucket_id=bucket_id,
             window=CollectionWindow(window_start, window_end, criteria),
+            business_share=partial(
+                activity_income_share,
+                invoices=resolved_invoices,
+                activity_category_matcher=activity_category_matcher,
+                employment_category_matcher=employment_category_matcher,
+            ),
+            authority=authority,
+        ),
+        before_activity_start=()
+        if criteria is None
+        else unpaid_before_activity_start(
+            transactions,
+            resolved_invoices,
+            bucket_id=bucket_id,
+            window_start=window_start,
+            window_end=window_end,
+            criteria=criteria,
             authority=authority,
         ),
         accrued_unpaid=()

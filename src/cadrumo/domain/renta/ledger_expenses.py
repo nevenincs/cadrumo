@@ -28,6 +28,7 @@ from ...core.filing_year import FilingYear
 from ...core.identity.transaction_ids import TransactionId
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.unit_proportion import UnitProportion, is_unit_proportion
 from ..calculations.registry.authority_artifact import AuthorityComponentCodecError
@@ -50,7 +51,9 @@ from ..categories.spending_category_catalogue import require_spending_category, 
 from ..contribuyente.ccaa import CCAA
 from .errors import RentaRegularizationUnroutedError, RentaValidationError
 from .first_slice_routing import (
+    ExchangeDifferenceSide,
     RegularizationFlow,
+    resolve_first_slice_exchange_difference_routing,
     resolve_first_slice_expense_routing,
     resolve_first_slice_regularization_routing,
 )
@@ -411,6 +414,32 @@ def renta_first_slice_regularization_routing(
     """
     try:
         return resolve_first_slice_regularization_routing(
+            category_type=SpendingCategory,
+            category_tokens=_routable_category_tokens,
+            casilla_factory=_validated_first_slice_casilla,
+            model_code=Modelo("100").value,
+            fact_id="modelo-100-first-slice-expense-routing-mapping",
+            effective_date=effective_date,
+            authority=authority,
+        )
+    except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
+        raise RentaValidationError(
+            "first-slice expense routing declaration is absent or malformed",
+        ) from exc
+
+
+def renta_first_slice_exchange_difference_routing(
+    *,
+    effective_date: date,
+    authority: GovernedFactSource,
+) -> Mapping[ExchangeDifferenceSide, CasillaId]:
+    """Resolve the boxes the edition selected at ``effective_date`` gives exchange gains and losses.
+
+    Returns:
+        The governed mapping from each side to its Modelo 100 box.
+    """
+    try:
+        return resolve_first_slice_exchange_difference_routing(
             category_type=SpendingCategory,
             category_tokens=_routable_category_tokens,
             casilla_factory=_validated_first_slice_casilla,
@@ -873,8 +902,11 @@ def evaluate_renta_deductibility(
         raise RentaValidationError(f"unsupported proportionality kind: {rule.kind.value}")
     decision = evaluator(fact, rule, context, deductible_basis)
 
-    signed_deductible = decision.deductible_amount * fact.sign
-    signed_non_deductible = (fact.gross_amount - decision.deductible_amount) * fact.sign
+    # A return states euros and cents. Rounding each expense here, once, keeps every box a sum of
+    # cents and the pago fraccionado on the same figure as the annual return.
+    deductible = round_to_cents(decision.deductible_amount)
+    signed_deductible = deductible * fact.sign
+    signed_non_deductible = (fact.gross_amount - deductible) * fact.sign
     return create_renta_deductibility_result(
         authority=selected,
         transaction_id=fact.transaction_id,
@@ -1256,6 +1288,7 @@ __all__ = [
     "evaluate_renta_deductibility",
     "load_renta_deductible_expense_observation",
     "normalize_spending_category",
+    "renta_first_slice_exchange_difference_routing",
     "renta_first_slice_expense_routing",
     "renta_first_slice_regularization_routing",
     "renta_observation_defaults",

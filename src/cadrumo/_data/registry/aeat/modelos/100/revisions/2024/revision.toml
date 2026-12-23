@@ -8883,8 +8883,8 @@ sequence_removals = {source_citations = [0], source_refs = [0]}
 sequence_order = {source_citations = [1, 0], source_refs = [1, 0]}
 [[revisions."2024".family_overrides]]
 family = "bindings"
-selector = {revision = "2023", id = "renta-ledger-expense-0178-reta-regularization-excess"}
-sequence_additions = {source_citations = [{source_ref = "aeat-renta-2024-manual-parte1", required_text = ["regularizacion de las cuotas del reta", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio"]}], source_refs = ["aeat-renta-2024-manual-parte1"]}
+selector = {revision = "2023", id = "renta-ledger-otros-ingresos-0178"}
+sequence_additions = {source_citations = [{source_ref = "aeat-renta-2024-manual-parte1", required_text = ["Otros ingresos de gestión", "regularizacion de las cuotas del reta", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio"]}], source_refs = ["aeat-renta-2024-manual-parte1"]}
 sequence_removals = {source_citations = [0], source_refs = [0]}
 [[revisions."2024".family_overrides]]
 family = "bindings"

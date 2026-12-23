@@ -107,6 +107,7 @@ from .modelo_bindings_support import (
     revision_has_binding_source,
 )
 from .movements_left_out import LEFT_OUT_UNPLACED_CAUSES, issues_not_left_out, left_out_movement_diagnostics
+from .renta_exchange_differences import exchange_gains
 from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
@@ -122,6 +123,7 @@ from .renta_imputation import (
 )
 from .renta_income_diagnostics import (
     accrued_withholding_unpaid_diagnostics,
+    before_activity_start_diagnostics,
     exchange_difference_diagnostics,
     fitted_diagnostic_id_list,
     paid_after_cut_off_diagnostics,
@@ -141,6 +143,7 @@ from .renta_income_ledger import (
     payment_dated_renta_m100_income_observations,
 )
 from .renta_income_models import (
+    CollectionExchangeGain,
     RentaIncomeLedgerAggregationIssue,
     RentaIncomeLedgerAggregationIssueReason,
     RentaIncomeObservation,
@@ -623,6 +626,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 *declared_excess,
                 *aggregation.accrued_unpaid,
                 *aggregation.rectificativa_corrections,
+                *_declared_exchange_gains(context, aggregation),
             ),
         )
         unresolved_rows = _unresolved_rows(aggregation.issues)
@@ -705,7 +709,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             diagnostics=diagnostics,
             value_outcomes=value_outcomes,
             provenance=(
-                *self._income_provenance(declared_excess, aggregation),
+                *self._income_provenance(declared_excess, aggregation, _declared_exchange_gains(context, aggregation)),
                 *self._accrual_default_provenance(context, aggregation, criteria, unresolved_rows),
             ),
         )
@@ -739,6 +743,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                 suppressed_reasons=applicability.not_activity_row_reasons,
             )
             + accrued_withholding_unpaid_diagnostics(aggregation.accrued_unpaid, resolver_id=self.resolver_id)
+            + before_activity_start_diagnostics(aggregation.before_activity_start, resolver_id=self.resolver_id)
             + exchange_difference_diagnostics(aggregation.exchange_differences, resolver_id=self.resolver_id)
             + part_payment_diagnostics(aggregation.observations, resolver_id=self.resolver_id)
             + paid_after_cut_off_diagnostics(aggregation.observations, resolver_id=self.resolver_id)
@@ -1022,8 +1027,9 @@ class LedgerRentaIncomeAggregationSourceResolver:
         self,
         declared_excess: tuple[ActivityAssetDisposalExcess, ...],
         aggregation: RentaIncomeLedgerAggregation,
+        gains: tuple[CollectionExchangeGain, ...],
     ) -> tuple[CalculationSourceProvenance, ...]:
-        """Trace the disposal excess, the unpaid accrued invoices and each income row to their source."""
+        """Trace the disposal excess, the unpaid accrued invoices, the exchange gains and each income row."""
         return (
             _disposal_excess_provenance(declared_excess, resolver_id=self.resolver_id)
             + tuple(
@@ -1037,7 +1043,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     parent_source_ref=None,
                     terminal_origin=TerminalOriginClass.LEDGER_AGGREGATE,
                 )
-                for accrued in (*aggregation.accrued_unpaid, *aggregation.rectificativa_corrections)
+                for accrued in (*aggregation.accrued_unpaid, *aggregation.rectificativa_corrections, *gains)
             )
             + source_provenance_for(
                 _one_per_movement(aggregation.observations),
@@ -1094,6 +1100,18 @@ def _declared_disposal_excess(
     if context.modelo != form_for_role("renta.direct_instalment", authority=context.operation):
         return ()
     return tuple(row for row in disposal_excess if not row.agrarian and row.error is None)
+
+
+def _declared_exchange_gains(
+    context: CalculationSourceContext, aggregation: RentaIncomeLedgerAggregation
+) -> tuple[CollectionExchangeGain, ...]:
+    """Return the exchange gains the pago fraccionado adds to its income; the annual return has a box of its own."""
+    if context.modelo != form_for_role("renta.direct_instalment", authority=context.operation):
+        return ()
+    return exchange_gains(
+        aggregation.exchange_differences,
+        target_casilla_id=renta_income_target_casilla(context.revision, modelo=context.modelo),
+    )
 
 
 def _resolved_income_value_outcomes(

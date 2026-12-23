@@ -35,6 +35,8 @@ from ...categories.spending_category_catalogue import (
 )
 from ..actividad_asset.lifecycle import AssetKind
 from ..first_slice_routing import (
+    ExchangeDifferenceSide,
+    resolve_first_slice_exchange_difference_routing,
     resolve_first_slice_expense_routing,
     resolve_first_slice_regularization_routing,
 )
@@ -68,6 +70,35 @@ def _first_slice_expense_routing(operation: PinnedAuthorityOperation) -> dict[Sp
         effective_date=date(2025, 12, 31),
         authority=operation,
     )
+
+
+def _exchange_difference_routing(
+    operation: PinnedAuthorityOperation, on: date
+) -> dict[ExchangeDifferenceSide, CasillaId]:
+    return resolve_first_slice_exchange_difference_routing(
+        category_type=SpendingCategory,
+        category_tokens=_routable_categories,
+        casilla_factory=validated_casilla_id,
+        model_code="100",
+        fact_id="modelo-100-first-slice-expense-routing-mapping",
+        effective_date=on,
+        authority=operation,
+    )
+
+
+def test_every_edition_places_an_exchange_gain_and_a_loss_in_boxes_it_prints(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A gain is "Otros ingresos" (0178) and a loss the residual expense heading (0217) of each edition's activity page."""
+    modelo_100 = full_published_modelo(operation, "100")
+    floor = operation.supported_filing_years().floor
+
+    for revision in modelo_100.revisions.values():
+        if revision.valid_from.year < floor:
+            continue
+        routes = _exchange_difference_routing(operation, date(revision.valid_from.year, 12, 31))
+        assert routes == {ExchangeDifferenceSide.GAIN: "0178", ExchangeDifferenceSide.LOSS: "0217"}, revision.id
+        assert set(routes.values()) <= renta_first_slice_binding_target_casillas(revision), revision.id
 
 
 def test_first_slice_target_casillas_is_closed_set(operation: PinnedAuthorityOperation) -> None:
@@ -244,7 +275,8 @@ def test_renta_first_slice_binding_target_casillas_is_revision_scoped(
                 authority=operation,
             ).values()
         )
-        assert targets == (routing | regularization | frozenset(boxes.values())) & declared, revision.id
+        exchange = frozenset(_exchange_difference_routing(operation, date(revision.valid_from.year, 12, 31)).values())
+        assert targets == (routing | regularization | exchange | frozenset(boxes.values())) & declared, revision.id
 
     assert in_envelope, "no Modelo 100 edition lies inside the support envelope"
 

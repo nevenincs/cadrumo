@@ -111,6 +111,12 @@ def classify_income_transaction(
     if filing_date_or_issue is None or isinstance(filing_date_or_issue, RentaIncomeLedgerAggregationIssue):
         return filing_date_or_issue
     filing_date = filing_date_or_issue
+    if criteria is not None and criteria.precedes_activity(filing_date, as_of=cumulative_end):
+        return RentaIncomeLedgerAggregationIssue(
+            transaction_id=transaction.transaction_id,
+            reason=RentaIncomeLedgerAggregationIssueReason.BEFORE_ACTIVITY_START,
+            detail=f"income of {filing_date} is dated before the activity started",
+        )
     gap = renta_row_gap(
         transaction,
         base_known=transaction.invoice_id is not None,
@@ -135,6 +141,22 @@ def classify_income_transaction(
         receipts_by_invoice=receipts_by_invoice,
         authority=authority,
     )
+
+
+def activity_income_share(
+    transaction: Transaction,
+    *,
+    invoices: InvoiceCatalogue,
+    activity_category_matcher: Callable[[Transaction], bool],
+    employment_category_matcher: Callable[[Transaction], bool],
+) -> Decimal | None:
+    """Return the share of one receipt that is activity income, or ``None`` when it is none of it.
+
+    ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
+    """
+    if _income_transaction_is_out_of_scope(transaction, invoices) or employment_category_matcher(transaction):
+        return None
+    return _income_business_proportion(transaction, activity_category_matcher=activity_category_matcher)
 
 
 def _income_transaction_is_out_of_scope(transaction: Transaction, invoices: InvoiceCatalogue) -> bool:

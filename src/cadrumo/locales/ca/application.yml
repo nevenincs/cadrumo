@@ -2491,6 +2491,10 @@ application:
           Si vas pagar alguna cosa, registra la factura rebuda i el seu pagament.
           Després, torna a calcular.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: la seva classe, «{table_class}», no
+        és a la taula d''amortització de la teva modalitat d''estimació directa, així
+        que la seva dotació no es pot calcular i no s''inclou. Corregeix l''element
+        i tria una d''aquestes classes: {table_classes}.'
       accrual_unavailable: '{element}: no s''ha pogut calcular la seva dotació, de
         manera que no s''inclou.'
       activity_undeclared: '{element}: la seva compra no indica tipus d''activitat
@@ -2551,6 +2555,12 @@ application:
         això. És una diferència de canvi de la teva activitat (un guany si és positiva,
         una pèrdua si és negativa), no un pagament en excés, i no se suma a cap casella:
         inclou-la tu on correspongui.'
+      collection_exchange_gain: La factura {invoice} compta pel seu valor en EUR en
+        la data de meritació; en cobrar-la has rebut {amount} més que això. És un
+        guany per diferència de canvi i se suma als ingressos de la teva activitat.
+      collection_exchange_loss: La factura {invoice} compta pel seu valor en EUR en
+        la data de meritació; en cobrar-la has rebut {amount} menys que això. És una
+        pèrdua per diferència de canvi i se suma a les despeses de la teva activitat.
       credit_cross_check_absent: 'Casella {box}: segons {cross_check}, no hi ha res
         per comparar, així que aquesta xifra no està contrastada.'
       credit_resolution_applied: 'Casella {box}: vas acceptar {accepted}, l''import
@@ -2654,6 +2664,10 @@ application:
       inventory_retired_book_holds_stock: Un llibre d'existències de {year} donat
         de baixa encara té existències. A Llibre › Actius › Existències, restaura'l
         o corregeix-ne les existències.
+      issued_invoice_before_activity_start: 'La factura {invoice} a {counterparty},
+        del {row_date}, {row_amount}, queda fora d''aquesta declaració: és anterior
+        a la data d''inici de la teva activitat. Si l''activitat va començar abans,
+        corregeix aquesta data al teu perfil.'
       ledger_invoice_left_out: 'La factura {invoice_number} de {counterparty}, del
         {row_date}, {row_amount}, queda fora d''aquesta declaració: el moviment que
         la paga indica una altra base o una altra quota.'
@@ -2902,6 +2916,9 @@ application:
         declara una retenció de {amount} sobre un lloguer que no coincideix ni amb
         el tipus general de retenció sobre lloguers ni amb el de Ceuta i Melilla per
         a la seva data. Comprova la base i la retenció de la factura.
+      withholding_invoice_subclave_unstated: La factura rebuda {invoice} de {counterparty}
+        porta una retenció de {amount} a un tipus que comparteixen diverses subclaus
+        del model 190. Registra aquesta retenció amb la subclau que correspongui.
       withholding_period_attested_empty: 'Model {modelo}, del {start} al {end}: el
         teu perfil indica que no hi va haver pagaments subjectes a retenció.'
       withholding_period_unstated_empty: 'Model {modelo}, del {start} al {end}: no
@@ -2938,6 +2955,7 @@ application:
         activity_marked_pending_annual_review: està marcat com de l'activitat i falta
           revisar-lo
         amount_mismatch: el seu import no coincideix amb la factura que paga
+        before_activity_start: és anterior a la data d'inici de la teva activitat
         capital_subsidy_schedule_unknown: falta com es reparteix la subvenció de capital
           entre els anys
         cash_accounting_evidence_incoherent: les seves dades del criteri de caixa
@@ -2995,6 +3013,13 @@ application:
         previous_year_economic_activity_net_income: el teu rendiment net d'activitats
           econòmiques
       unnamed_element: Un element sense nom
+    calculate_missing_result:
+      awaiting: 'El càlcul s''ha desat com a esborrany, però encara no dona cap resultat:
+        la casella del resultat (%{boxes}) és buida perquè falten dades de les caselles
+        %{awaited}. Indica-les i torna a calcular.'
+      unexplained: 'El càlcul s''ha desat com a esborrany, però encara no dona cap
+        resultat: la casella del resultat (%{boxes}) és buida. Revisa les caselles
+        sense valor d''aquest càlcul i torna a calcular.'
     calculation_report:
       local_calculation_notice: 'Informe de càlcul local de Cadrumo. No és evidència
         oficial de presentació davant l''AEAT. L''evidència oficial l''emet l''AEAT
@@ -3971,6 +3996,12 @@ application:
         arrossega d''ella com la dada %{binding}. Una casella que no mostra és desconeguda,
         no zero: registra aquesta declaració amb aquestes caselles o indica tu l''import
         de la dada %{binding}, i torna a calcular. No s''ha desat res.'
+      previous_filing_unobserved_several: 'Encara no es pot calcular el Model %{modelo}
+        · %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
+        que tens desada no mostra les caselles %{source_boxes}, de les quals depenen
+        les caselles %{boxes}. Una casella que no mostra és desconeguda, no zero:
+        registra aquesta declaració amb aquestes caselles o indica tu, d''una vegada,
+        l''import de les caselles %{boxes}, i torna a calcular. No s''ha desat res.'
       previous_filing_unobserved_unprinted: 'Encara no es pot calcular el Model %{modelo}
         · %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
         que tens desada no mostra les caselles %{source_boxes}, que la dada %{binding}

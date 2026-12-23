@@ -746,6 +746,21 @@ required_text = ["Concepto y ámbito de aplicación del método de estimación d
 [[revisions."2022".bindings.source_citations]]
 source_ref = "lirpf-cuota-chain-authority"
 required_text = ["estimación directa", "rendimiento neto"]
+# Modelo 100 "otros ingresos" of the activity: what a collection in another currency
+# gained on the EUR value its invoice was imputed at (LIRPF art. 14.2.e), under the manual's
+# "otros ingresos de gestion". The observations state each amount with the sign that lowers
+# an expense, so the binding negates it into the income it is.
+[[revisions."2022".bindings]]
+id = "renta-ledger-otros-ingresos-0178"
+provider = { kind = "ledger_renta_gastos_estimacion_directa_aggregation", modelo = "100", period = "0A", target_casilla_id = "0178", fact = "reduction_amount_sum" }
+value = { data_type = "money", channel = "decimal" }
+aggregation = { op = "sum" }
+legal_refs = ["ley-35-2006:art-14", "ley-35-2006:art-28", "ley-35-2006:art-30"]
+source_refs = ["aeat-renta-2022-manual-parte1"]
+
+[[revisions."2022".bindings.source_citations]]
+source_ref = "aeat-renta-2022-manual-parte1"
+required_text = ["Dentro de esta rúbrica deben computarse, entre otros, los siguientes conceptos", "Otros ingresos de gestión"]
 # Modelo 100 first-slice deductible-expense aggregation into casilla 0227, the
 # amortization of intangible fixed assets. No ledger category routes to this
 # casilla: the activity-asset register is its only source, and the

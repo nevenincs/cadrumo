@@ -731,6 +731,7 @@ _INVOICE_LEFT_OUT_SENTENCES = frozenset(
         CalculationNoteSentence.LEDGER_INVOICE_LEFT_OUT,
         CalculationNoteSentence.RECEIVED_INVOICE_LEFT_OUT,
         CalculationNoteSentence.RECEIVED_INVOICE_PART_LEFT_OUT,
+        CalculationNoteSentence.ISSUED_INVOICE_BEFORE_ACTIVITY_START,
     }
 )
 

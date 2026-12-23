@@ -2382,6 +2382,10 @@ application:
           the period to that profile question: no return is filed then. If you paid
           something, record the received invoice and its payment. Then calculate again.'
     calc_diagnostic_fact:
+      accrual_class_outside_table: '{element}: its class, "{table_class}", is not
+        in the depreciation table of your direct estimation method, so its charge
+        cannot be worked out and is not included. Correct the asset and choose one
+        of these classes: {table_classes}.'
       accrual_unavailable: '{element}: its depreciation charge could not be worked
         out, so it is not included.'
       activity_undeclared: '{element}: its purchase has no type of activity and another
@@ -2438,6 +2442,12 @@ application:
         is an exchange difference of your activity (a gain when positive, a loss when
         negative), not an overpayment, and it is not added to any box: include it
         yourself where it belongs.'
+      collection_exchange_gain: Invoice {invoice} counts at its EUR value on its devengo
+        date; collecting it brought {amount} more than that. That is an exchange gain,
+        and it is added to the income of your activity.
+      collection_exchange_loss: Invoice {invoice} counts at its EUR value on its devengo
+        date; collecting it brought {amount} less than that. That is an exchange loss,
+        and it is added to the expenses of your activity.
       credit_cross_check_absent: 'Box {box}: there is nothing in {cross_check} to
         compare, so this figure is not cross-checked.'
       credit_resolution_applied: 'Box {box}: you accepted {accepted}, the amount in
@@ -2530,6 +2540,10 @@ application:
         do not say which ledger entry books them.'
       inventory_retired_book_holds_stock: A retired {year} stock book still holds
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
+      issued_invoice_before_activity_start: 'Invoice {invoice} to {counterparty},
+        of {row_date}, {row_amount}, is left out of this declaration: it is dated
+        before your activity started. If the activity started earlier, correct that
+        date in your profile.'
       ledger_invoice_left_out: 'Invoice {invoice_number} from {counterparty}, of {row_date},
         {row_amount}, is left out of this declaration: the movement paying it states
         another base or IVA amount.'
@@ -2769,6 +2783,9 @@ application:
         {counterparty} states a withholding of {amount} on rent that matches neither
         the general rent withholding rate nor the Ceuta/Melilla rate for its date.
         Check the invoice's base and withholding.
+      withholding_invoice_subclave_unstated: Received invoice {invoice} from {counterparty}
+        bears withholding of {amount} at a rate that several Modelo 190 subclaves
+        share. Record that withholding with the subclave that applies.
       withholding_period_attested_empty: 'Modelo {modelo}, {start} to {end}: your
         profile says no payment was subject to withholding.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} to {end}: no withholding
@@ -2805,6 +2822,7 @@ application:
         activity_marked_pending_annual_review: it is marked as part of the activity
           and still needs your review
         amount_mismatch: its amount does not match the invoice it pays
+        before_activity_start: it is dated before your activity started
         capital_subsidy_schedule_unknown: how the capital subsidy is spread over the
           years is missing
         cash_accounting_evidence_incoherent: its cash accounting facts do not agree
@@ -2862,6 +2880,13 @@ application:
         previous_year_economic_activity_net_income: your net income from economic
           activities
       unnamed_element: An asset with no name
+    calculate_missing_result:
+      awaiting: 'The calculation was saved as a draft, but it gives no result yet:
+        the result box (%{boxes}) is empty because data for boxes %{awaited} is missing.
+        Supply it, then calculate again.'
+      unexplained: 'The calculation was saved as a draft, but it gives no result yet:
+        the result box (%{boxes}) is empty. Review the boxes this calculation left
+        without a value, then calculate again.'
     calculation_report:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
         filing evidence. Official evidence comes from AEAT after filing: justificante;
@@ -3799,6 +3824,12 @@ application:
         %{binding}. A box it does not show is unknown, not zero: record that return
         with those boxes, or state the amount of the input %{binding} yourself, then
         calculate again. Nothing was saved.'
+      previous_filing_unobserved_several: 'Modelo %{modelo} · %{period_words} cannot
+        be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
+        does not show boxes %{source_boxes}, which boxes %{boxes} depend on. A box
+        it does not show is unknown, not zero: record that return with those boxes,
+        or state the amounts of boxes %{boxes} yourself, all at once, then calculate
+        again. Nothing was saved.'
       previous_filing_unobserved_unprinted: 'Modelo %{modelo} · %{period_words} cannot
         be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
         does not show boxes %{source_boxes}, which the input %{binding} carries from
