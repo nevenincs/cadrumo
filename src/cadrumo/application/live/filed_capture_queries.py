@@ -7,9 +7,10 @@ Core types:
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Final
 
+from ...core.period import Period
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.capture_scope import (
@@ -37,6 +38,7 @@ from .filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
+from .filed_observation_ports import FiledObservationProtocol
 from .filed_register_ledger import (
     FiledRegisterLedger,
     FiledRegisterLedgerPort,
@@ -242,6 +244,10 @@ async def await_filed_register_walk(
         ) from exc
 
 
+HeldFiledObservationReader = Callable[[tuple[str, int, Period, str]], FiledObservationProtocol | None]
+"""Read what the profile stores of the return of one modelo, year, period and expediente."""
+
+
 def register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:
     """Report a pair the register gave no listing for as exactly that, never as nothing filed."""
     error_type, message = filed_register_failure_text(answer)
@@ -255,11 +261,16 @@ async def _listed_by_the_register(
     *,
     filed_data_port: FiledDataCapturePort,
     register_ledger: FiledRegisterLedgerPort | None,
+    held_observation: HeldFiledObservationReader,
     authority_operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None,
     on_session_write: SessionWriteReporter | None,
 ) -> tuple[list[FiledDataListingRow], list[FiledDataCaptureFailureRow]]:
     """Answer a listing from the reading a sync keeps, asking the AEAT only what that reading lacks.
+
+    Each row says what the profile holds of its return, read from custody, so
+    the listing needs no second question to tell a return that was read from
+    one that is only listed.
 
     The questions go through the open register's own question forms, the way a
     sync asks them. A listing keeps nothing: what it had to ask is asked again
@@ -283,7 +294,15 @@ async def _listed_by_the_register(
     for code, year in query_pairs:
         answer = reading.answer(code, year)
         if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
-            rows.extend(filed_data_listing_row(declaration) for declaration in answer.rows)
+            rows.extend(
+                filed_data_listing_row(
+                    declaration,
+                    held=held_observation(
+                        (declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id)
+                    ),
+                )
+                for declaration in answer.rows
+            )
         else:
             failures.append(register_failure_row(answer))
     if reading.session_ended:
@@ -298,6 +317,7 @@ async def list_filed_data(
     year_from: int,
     year_to: int,
     authority_operation: PinnedAuthorityOperation,
+    held_observation: HeldFiledObservationReader,
     register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
@@ -311,6 +331,7 @@ async def list_filed_data(
         tuple((modelo, year) for year in range(year_to, year_from - 1, -1)),
         filed_data_port=filed_data_port,
         register_ledger=register_ledger,
+        held_observation=held_observation,
         authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
@@ -332,6 +353,7 @@ async def list_filed_data_bulk(
     year_to: int,
     modelos: tuple[str, ...] | None = None,
     operation: PinnedAuthorityOperation,
+    held_observation: HeldFiledObservationReader,
     register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
@@ -346,6 +368,7 @@ async def list_filed_data_bulk(
         filed_data_port: Composed register acquisition capability. Its outer
             implementation owns session and browser lifecycles.
         register_ledger: The stored register reading; a pair it answers is not asked again.
+        held_observation: Reads what the profile stores of one listed return.
         effect_guard: Commit guard for encrypted session writes during authentication.
         on_session_write: Effect receipt callback for a published session write.
 
@@ -379,6 +402,7 @@ async def list_filed_data_bulk(
         query_pairs,
         filed_data_port=filed_data_port,
         register_ledger=register_ledger,
+        held_observation=held_observation,
         authority_operation=operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,

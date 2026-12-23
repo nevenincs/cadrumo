@@ -74,6 +74,7 @@ def test_a_truncated_pair_is_reported_while_the_other_pair_still_yields_rows() -
         async with open_routed_declarations_register(documents) as (register, routed):
             with bundled_indexed_authority().operation() as operation:
                 report = await list_filed_data_bulk(
+                    held_observation=lambda _key: None,
                     year_from=_YEAR_FROM,
                     year_to=_YEAR_TO,
                     modelos=(_MODELO,),

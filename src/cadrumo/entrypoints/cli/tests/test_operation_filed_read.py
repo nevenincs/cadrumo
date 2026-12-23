@@ -15,6 +15,7 @@ from cadrumo_client.commands.registered_operation_contracts import RegisteredOpe
 from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.live.filed_data import FiledDataListingRow
+from ....application.live.filed_held_state import FiledHeldState
 from ....application.live.filed_history_discovery import (
     FiledHistoryDiscoveryPair,
     FiledHistoryDiscoveryReport,
@@ -70,6 +71,8 @@ def _list_projection() -> FiledListPublicResultV1:
                 has_submitted_file=True,
                 has_declaration_copy=False,
                 has_justificante=True,
+                held_state=FiledHeldState.HELD_FIGURES_UNREAD,
+                held_reason="synthetic layout refusal",
             ),
         ),
         failures=(
@@ -154,6 +157,8 @@ def test_list_submits_exact_profile_scope_and_restores_listing_rows(
             has_submitted_file=True,
             has_declaration_copy=False,
             has_justificante=True,
+            held_state=FiledHeldState.HELD_FIGURES_UNREAD,
+            held_reason="synthetic layout refusal",
         ),
     )
     assert len(submitted) == 1

@@ -26,6 +26,7 @@ from cadrumo.application.live.filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
+from cadrumo.application.live.filed_held_state import FiledHeldState
 from cadrumo.application.live.filed_history_discovery import readable_register_modelos
 from cadrumo.application.live.filed_history_operation import FiledHistoryBrowserResourcesFactory
 from cadrumo.application.live.filed_observation_ports import FiledObservationPersistencePorts
@@ -266,6 +267,15 @@ class _RefusedSignInPort:
         return _ApprovalNeverReceived()
 
 
+def _ports_that_hold_nothing(ledger: object) -> FiledObservationPersistencePorts:
+    """Return the stored register reading beside custody that stores no return."""
+    custody = SimpleNamespace(held_observation=lambda _key: None)
+    return cast(
+        FiledObservationPersistencePorts,
+        cast(object, SimpleNamespace(register_ledger=ledger, observation_persistence=custody)),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class _Composition:
     filed_data_port: FiledDataCapturePort
@@ -327,6 +337,8 @@ def _assert_listed_register(projected: object, filed_port: _SyntheticFiledDataPo
         "has_submitted_file": True,
         "has_declaration_copy": False,
         "has_justificante": True,
+        "held_state": FiledHeldState.NOT_HELD,
+        "held_reason": None,
     }
     assert set(listed.rows[0].model_dump()) == {
         "modelo",
@@ -338,6 +350,8 @@ def _assert_listed_register(projected: object, filed_port: _SyntheticFiledDataPo
         "has_submitted_file",
         "has_declaration_copy",
         "has_justificante",
+        "held_state",
+        "held_reason",
     }
     # A pair the register gave no listing for is named the way a sync names it, never as nothing filed.
     synthetic_failures = [
@@ -406,7 +420,7 @@ def test_supervisor_records_filed_list_and_discover_for_exact_external_client_pr
         readable = readable_register_modelos(authority)
         composition = _Composition(
             filed_data_port=cast(FiledDataCapturePort, filed_port),
-            ports=cast(FiledObservationPersistencePorts, cast(object, SimpleNamespace(register_ledger=ledger))),
+            ports=_ports_that_hold_nothing(ledger),
         )
         list_preflights: list[tuple[UUID, PinnedAuthorityOperation]] = []
         discover_preflights: list[tuple[UUID, PinnedAuthorityOperation]] = []
@@ -536,7 +550,7 @@ def test_supervisor_settles_a_discovery_refused_at_sign_in_with_no_effect(tmp_pa
         ledger = _MemoryLedger()
         composition = _Composition(
             filed_data_port=cast(FiledDataCapturePort, refusing_port),
-            ports=cast(FiledObservationPersistencePorts, cast(object, SimpleNamespace(register_ledger=ledger))),
+            ports=_ports_that_hold_nothing(ledger),
         )
         definition = build_filed_discover_definition(
             composition_factory=lambda *, operation: cast(FiledReadComposition, composition),

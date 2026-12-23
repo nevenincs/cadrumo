@@ -19,7 +19,8 @@ class FiledListingRowPayload(OutputSchema):
 
     The row comes from AEAT's declaration register only; the boolean fields say
     which submitted-file, declaration-copy, or justificante links were visible
-    without downloading those artefacts.
+    without downloading those artefacts. ``held_state`` says what the profile
+    already holds of the return, and ``held_reason`` why something is missing.
     """
 
     modelo: str
@@ -31,6 +32,8 @@ class FiledListingRowPayload(OutputSchema):
     has_submitted_file: bool
     has_declaration_copy: bool
     has_justificante: bool
+    held_state: str
+    held_reason: str | None = None
 
 
 class FiledHistoryDiscoveryPairPayload(OutputSchema):

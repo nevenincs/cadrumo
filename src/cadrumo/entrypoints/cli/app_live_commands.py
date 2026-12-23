@@ -124,6 +124,8 @@ def _filed_list_result_and_lines(
                         f"submitted_file={row.has_submitted_file}",
                         f"declaration_copy={row.has_declaration_copy}",
                         f"justificante={row.has_justificante}",
+                        f"held={row.held_state.value}",
+                        row.held_reason or "",
                     ),
                 ),
             ),
@@ -161,6 +163,8 @@ def _filed_list_result_and_lines(
                 has_submitted_file=row.has_submitted_file,
                 has_declaration_copy=row.has_declaration_copy,
                 has_justificante=row.has_justificante,
+                held_state=row.held_state.value,
+                held_reason=row.held_reason,
             )
             for row in rows
         ],

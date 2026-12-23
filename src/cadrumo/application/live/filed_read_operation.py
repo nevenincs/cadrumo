@@ -37,6 +37,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_capture_queries import list_filed_data, list_filed_data_bulk
 from .filed_data import FiledDataListingRow
 from .filed_data_ports import FiledDataCapturePort, LocalEffectTracker
+from .filed_held_state import FiledHeldState
 from .filed_history_discovery import FiledHistoryDiscoveryReport, discover_filed_history, resolve_discovery_profile
 from .filed_history_events import FILED_HISTORY_PAIR_PROGRESS_UNIT
 from .filed_history_operation import (
@@ -128,6 +129,10 @@ class FiledListingRowPublicV1(BaseModel):
     has_submitted_file: bool
     has_declaration_copy: bool
     has_justificante: bool
+    #: What the profile holds of the return: nothing, its documents without figures, or both.
+    held_state: FiledHeldState
+    #: The recorded reason when the file is not held or the figures were not read.
+    held_reason: str | None = None
 
 
 class FiledListingFailurePublicV1(BaseModel):
@@ -282,6 +287,7 @@ class FiledListExecutor:
                     year_to=payload.year_to,
                     operation=context.authority_operation,
                     register_ledger=composition.ports.register_ledger,
+                    held_observation=composition.ports.observation_persistence.held_observation,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
@@ -294,6 +300,7 @@ class FiledListExecutor:
                     year_to=payload.year_to,
                     authority_operation=context.authority_operation,
                     register_ledger=composition.ports.register_ledger,
+                    held_observation=composition.ports.observation_persistence.held_observation,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
@@ -479,6 +486,8 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt) -> BaseM
                 has_submitted_file=row.has_submitted_file,
                 has_declaration_copy=row.has_declaration_copy,
                 has_justificante=row.has_justificante,
+                held_state=row.held_state,
+                held_reason=row.held_reason,
             )
             for row in report.rows
         ),

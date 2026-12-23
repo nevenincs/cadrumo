@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import cast, override
 
 import pytest
@@ -21,9 +22,11 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ..expedientes_ports import ExpedientesDeclaration
 from ..filed_capture_queries import list_filed_data, list_filed_data_bulk
 from ..filed_data_ports import FiledDataRegisterPort
+from ..filed_held_state import FiledHeldState
+from ..filed_observation_ports import FiledObservationProtocol
 from ..filed_register_ledger import FiledRegisterLedger, read_filed_register
 from ..filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_answer
-from .filed_observation_test_support import UnavailableFiledDataCapturePort
+from .filed_observation_test_support import UnavailableFiledDataCapturePort, nothing_held
 from .walked_register_questions import TEST_SIGN_IN_METHOD
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -127,6 +130,7 @@ def test_a_listing_the_stored_reading_answers_asks_the_aeat_nothing() -> None:
                 year_to=years[-1],
                 authority_operation=operation,
                 register_ledger=stored,
+                held_observation=nothing_held,
             )
         )
         bulk = asyncio.run(
@@ -137,6 +141,7 @@ def test_a_listing_the_stored_reading_answers_asks_the_aeat_nothing() -> None:
                 year_to=years[-1],
                 operation=operation,
                 register_ledger=stored,
+                held_observation=nothing_held,
             )
         )
 
@@ -161,9 +166,58 @@ def test_a_listing_asks_only_the_pairs_the_stored_reading_lacks_through_the_ques
                 year_to=lacking,
                 operation=operation,
                 register_ledger=_reading_of((known,)),
+                held_observation=nothing_held,
             )
         )
 
     # One session, one question, asked of the form: the synthetic register has no on-screen walk to fall back on.
     assert (port.opened, port.questions.asked) == (1, [(_MODELO, lacking)])
     assert sorted(row.year for row in report.rows) == [known, lacking]
+
+
+def _stored(row: ExpedientesDeclaration, *, figures: int, file_held: bool, **noted: str) -> FiledObservationProtocol:
+    """Return what the profile stores of ``row``: so many figures, its file or not, and what was noted beside it."""
+    return cast(
+        FiledObservationProtocol,
+        SimpleNamespace(
+            casillas=(object(),) * figures,
+            artefacts=(SimpleNamespace(kind="submitted_file"),) if file_held else (),
+            metadata=noted,
+        ),
+    )
+
+
+def test_each_listed_row_says_what_the_profile_holds_of_its_return() -> None:
+    envelope = filing_year_envelope()
+    years = tuple(range(envelope.floor - 3, envelope.floor + 1))
+    never_fetched, file_not_given, figures_unread, read = (_row(year) for year in years)
+    custody = {
+        file_not_given.expediente_id: _stored(
+            file_not_given, figures=1, file_held=False, submitted_file_capture_error="synthetic download failure"
+        ),
+        figures_unread.expediente_id: _stored(
+            figures_unread, figures=0, file_held=True, submitted_file_extraction_error="synthetic layout refusal"
+        ),
+        read.expediente_id: _stored(read, figures=1, file_held=True),
+    }
+    port = _RegisterPort()
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            list_filed_data(
+                filed_data_port=port,
+                modelo=_MODELO,
+                year_from=years[0],
+                year_to=years[-1],
+                authority_operation=operation,
+                register_ledger=_reading_of(years),
+                held_observation=lambda key: custody.get(key[3]),
+            )
+        )
+
+    assert port.opened == 0
+    assert {row.year: (row.held_state, row.held_reason) for row in report.rows} == {
+        never_fetched.ejercicio: (FiledHeldState.NOT_HELD, None),
+        file_not_given.ejercicio: (FiledHeldState.NOT_HELD, "synthetic download failure"),
+        figures_unread.ejercicio: (FiledHeldState.HELD_FIGURES_UNREAD, "synthetic layout refusal"),
+        read.ejercicio: (FiledHeldState.HELD_AND_READ, None),
+    }

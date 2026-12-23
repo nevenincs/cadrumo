@@ -71,6 +71,8 @@ def listing_row(row: FiledListingRowPublicV1) -> FiledDataListingRow:
         has_submitted_file=row.has_submitted_file,
         has_declaration_copy=row.has_declaration_copy,
         has_justificante=row.has_justificante,
+        held_state=row.held_state,
+        held_reason=row.held_reason,
     )
 
 

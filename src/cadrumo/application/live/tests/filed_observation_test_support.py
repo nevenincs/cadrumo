@@ -58,6 +58,11 @@ if TYPE_CHECKING:
 from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
 
+def nothing_held(_observation_key: tuple[str, int, Period, str]) -> None:
+    """Read custody that stores no return."""
+    return
+
+
 @dataclass(frozen=True, slots=True)
 class _InMemoryObservationArtefact:
     """Persisted artefact view returned by the in-memory custody fake."""

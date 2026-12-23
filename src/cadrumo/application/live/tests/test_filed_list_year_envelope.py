@@ -25,7 +25,11 @@ from ..filed_data_ports import (
     FiledRegisterDeclarationProtocol,
 )
 from ..filed_observation_ports import FiledObservationProtocol
-from .filed_observation_test_support import UnavailableFiledDataCapturePort, in_memory_filed_observation_test_bundle
+from .filed_observation_test_support import (
+    UnavailableFiledDataCapturePort,
+    in_memory_filed_observation_test_bundle,
+    nothing_held,
+)
 from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -81,6 +85,7 @@ def test_a_range_reaching_below_the_floor_walks_the_register() -> None:
     with bundled_indexed_authority().operation() as operation:
         single = asyncio.run(
             list_filed_data(
+                held_observation=nothing_held,
                 filed_data_port=single_port,
                 modelo="303",
                 year_from=envelope.floor - 1,
@@ -90,6 +95,7 @@ def test_a_range_reaching_below_the_floor_walks_the_register() -> None:
         )
         asyncio.run(
             list_filed_data_bulk(
+                held_observation=nothing_held,
                 filed_data_port=bulk_port,
                 year_from=envelope.floor - 1,
                 year_to=envelope.floor,
@@ -109,6 +115,7 @@ def test_a_range_inside_the_envelope_opens_its_register_session() -> None:
     with bundled_indexed_authority().operation() as operation:
         report = asyncio.run(
             list_filed_data(
+                held_observation=nothing_held,
                 filed_data_port=port,
                 modelo="303",
                 year_from=envelope.horizon,

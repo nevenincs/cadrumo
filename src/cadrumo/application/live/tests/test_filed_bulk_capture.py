@@ -75,7 +75,7 @@ from ..remote_state_models import (
     FiledDataCaptureFailureRow,
 )
 from ..session import SessionWriteReporter
-from .filed_observation_test_support import in_memory_filed_observation_test_bundle
+from .filed_observation_test_support import in_memory_filed_observation_test_bundle, nothing_held
 from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -533,6 +533,7 @@ def test_bulk_listing_reports_registry_unsupported_modelos_as_local_boundaries()
     with bundled_indexed_authority().operation() as operation:
         report = asyncio.run(
             list_filed_data_bulk(
+                held_observation=nothing_held,
                 filed_data_port=in_memory_filed_observation_test_bundle().filed_data_port,
                 year_from=2024,
                 year_to=2024,
