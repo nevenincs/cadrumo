@@ -5583,7 +5583,7 @@
 "live.filed.pull_all.expected_but_not_found.other": "El teu perfil declarat espera una declaració en {count} parells model/exercici per als quals el registre de l'AEAT no en va retornar cap: {pairs}. Comprova si es van arribar a presentar.",
 "live.filed.pull_all.recapture_divergence.one": "Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat {count} valor de casella observat anteriorment: {casillas}. L'AEAT pot tenir una declaració rectificada.",
 "live.filed.pull_all.recapture_divergence.other": "Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat {count} valors de casella observats anteriorment: {casillas}. L'AEAT pot tenir una declaració rectificada.",
-"live.filed.register.no_listing.form_message": "El registre de l'AEAT va respondre a la cerca del model {modelo}, exercici {ejercicio}, amb un missatge que Cadrumo no reconeix, així que no se'n van llegir les declaracions.",
+"live.filed.register.no_listing.form_message": "El registre de l'AEAT va respondre a la cerca del model {modelo}, exercici {ejercicio}, amb un missatge que no s'ha reconegut, així que no se'n van llegir les declaracions.",
 "live.filed.register.no_listing.form_undrivable": "El formulari del registre de l'AEAT va deixar de respondre durant la cerca del model {modelo}, exercici {ejercicio}, així que no se'n van llegir les declaracions.",
 "live.filed.register.no_listing.incomplete_listing": "El registre de l'AEAT només va mostrar una part de la llista del model {modelo}, exercici {ejercicio}, així que no se'n van llegir les declaracions.",
 "live.filed.register.no_listing.not_asked": "El model {modelo}, exercici {ejercicio}, no s'ha consultat en aquesta sincronització. Això no diu res sobre si es va presentar.",
@@ -10949,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e18e1f7e9dc2feb33c5c25d849e6b4ec0d4755e7891fdf25316a89665d8535ae"
+"source_sha256": "772f856d3c8fdf96da5f261f6f318e90f8ed34bca3599f06bcfba5def66e56dd"
 }

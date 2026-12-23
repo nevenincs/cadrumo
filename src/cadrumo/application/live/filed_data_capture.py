@@ -481,33 +481,6 @@ def _empty_bulk_filed_capture_report(
 
 
 @dataclass(slots=True)
-class _CapturePairPhaseState:
-    """Track the one-time phases emitted while a bulk capture walks pairs."""
-
-    declaration_capture_started: bool = False
-    persistence_started: bool = False
-
-
-async def _emit_filed_capture_pair_phases(
-    *,
-    events: FiledHistoryEventSink | None,
-    declarations: tuple[FiledRegisterDeclarationProtocol, ...],
-    dry_run: bool,
-    state: _CapturePairPhaseState,
-) -> None:
-    """Emit declaration and persistence phases when a pair yields rows."""
-    if not declarations:
-        return
-    if not state.declaration_capture_started:
-        await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DECLARATION_CAPTURE)
-        state.declaration_capture_started = True
-    if dry_run or state.persistence_started:
-        return
-    await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PERSISTENCE)
-    state.persistence_started = True
-
-
-@dataclass(slots=True)
 class _FetchedPair:
     """One pair's register rows and what was read of them, held in memory until the single store."""
 

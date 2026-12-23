@@ -120,7 +120,7 @@ def filed_register_answer(
     )
 
 
-_NO_LISTING_KEYS: dict[str, str] = {
+_NO_LISTING_LOCALE_KEYS: dict[str, str] = {
     "form_message": "live.filed.register.no_listing.form_message",
     "form_undrivable": "live.filed.register.no_listing.form_undrivable",
     "timeout": "live.filed.register.no_listing.timeout",
@@ -139,7 +139,7 @@ def filed_register_failure_text(answer: FiledRegisterPairAnswer) -> tuple[str, s
     filed. The code is a stable token; the sentence is in the person's language.
     """
     reason = answer.failure_reason.value if answer.failure_reason is not None else answer.kind.value
-    no_listing_key = _NO_LISTING_KEYS[reason]
+    no_listing_key = _NO_LISTING_LOCALE_KEYS[reason]
     message = tr(no_listing_key, modelo=answer.modelo, ejercicio=answer.ejercicio)
     if answer.rendered_count is not None and answer.declared_total is not None:
         shown = tr(

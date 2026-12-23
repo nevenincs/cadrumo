@@ -5583,7 +5583,7 @@
 "live.filed.pull_all.expected_but_not_found.other": "Tu perfil declarado espera una declaración en {count} pares modelo/ejercicio para los que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba si llegaron a presentarse.",
 "live.filed.pull_all.recapture_divergence.one": "Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count} valor de casilla observado anteriormente: {casillas}. La AEAT puede tener una declaración rectificada.",
 "live.filed.pull_all.recapture_divergence.other": "Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count} valores de casilla observados anteriormente: {casillas}. La AEAT puede tener una declaración rectificada.",
-"live.filed.register.no_listing.form_message": "El registro de la AEAT respondió a la búsqueda del modelo {modelo}, ejercicio {ejercicio}, con un mensaje que Cadrumo no reconoce, así que no se leyeron sus declaraciones.",
+"live.filed.register.no_listing.form_message": "El registro de la AEAT respondió a la búsqueda del modelo {modelo}, ejercicio {ejercicio}, con un mensaje que no se ha reconocido, así que no se leyeron sus declaraciones.",
 "live.filed.register.no_listing.form_undrivable": "El formulario del registro de la AEAT dejó de responder durante la búsqueda del modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron sus declaraciones.",
 "live.filed.register.no_listing.incomplete_listing": "El registro de la AEAT mostró solo una parte de la lista del modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron sus declaraciones.",
 "live.filed.register.no_listing.not_asked": "El modelo {modelo}, ejercicio {ejercicio}, no se consultó en esta sincronización. Esto no dice nada sobre si se presentó.",
@@ -10949,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "19b5ac5812d1dca6351609bb3069a8fd71380b198acf9f8fb02feedeae1bdbff"
+"source_sha256": "16a7016f1766895456528d971871879f8e574e151964ce688d0de0b8ef022d24"
 }

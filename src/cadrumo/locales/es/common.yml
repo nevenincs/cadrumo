@@ -7563,7 +7563,7 @@ live:
     register:
       no_listing:
         form_message: El registro de la AEAT respondió a la búsqueda del modelo {modelo},
-          ejercicio {ejercicio}, con un mensaje que Cadrumo no reconoce, así que no
+          ejercicio {ejercicio}, con un mensaje que no se ha reconocido, así que no
           se leyeron sus declaraciones.
         form_undrivable: El formulario del registro de la AEAT dejó de responder durante
           la búsqueda del modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron

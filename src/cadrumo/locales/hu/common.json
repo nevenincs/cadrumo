@@ -5583,7 +5583,7 @@
 "live.filed.pull_all.expected_but_not_found.other": "A bevallott profil {count} nyomtatvány/év párra vár benyújtást, amelyekre az AEAT nyilvántartása egyet sem adott vissza: {pairs}. Ellenőrizd, benyújtották-e ezeket.",
 "live.filed.pull_all.recapture_divergence.one": "A Modelo {modelo} {period} {ejercicio} ismételt lekérése {count} korábban megfigyelt rovat-értéket változtatott meg: {casillas}. Az AEAT helyesbített bevallást tarthat nyilván.",
 "live.filed.pull_all.recapture_divergence.other": "A Modelo {modelo} {period} {ejercicio} ismételt lekérése {count} korábban megfigyelt rovat-értéket változtatott meg: {casillas}. Az AEAT helyesbített bevallást tarthat nyilván.",
-"live.filed.register.no_listing.form_message": "Az AEAT nyilvántartása a Modelo {modelo}, {ejercicio}. évi keresésre olyan üzenettel válaszolt, amelyet a Cadrumo nem ismer fel, ezért a bevallásait nem olvasta be.",
+"live.filed.register.no_listing.form_message": "Az AEAT nyilvántartása a Modelo {modelo}, {ejercicio}. évi keresésre ismeretlen üzenettel válaszolt, ezért a bevallásait nem olvasta be.",
 "live.filed.register.no_listing.form_undrivable": "Az AEAT nyilvántartásának űrlapja a Modelo {modelo}, {ejercicio}. évi keresés közben nem válaszolt tovább, ezért a bevallásait nem olvasta be.",
 "live.filed.register.no_listing.incomplete_listing": "Az AEAT nyilvántartása a Modelo {modelo}, {ejercicio}. évi listának csak egy részét mutatta meg, ezért a bevallásait nem olvasta be.",
 "live.filed.register.no_listing.not_asked": "A Modelo {modelo}, {ejercicio}. évi bevallásait ez a szinkronizálás nem kérdezte le. Ez semmit sem mond arról, hogy benyújtották-e.",
@@ -10949,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1b59f6c6805af104c9a557aaf0829390bd68bc997ae2c806c778d147887f1185"
+"source_sha256": "6e57c3af4434c3013d8d66e75263ccac7a2ff88ef16b7ee5e9013ffd2cd98cad"
 }

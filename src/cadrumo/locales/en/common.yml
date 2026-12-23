@@ -7394,7 +7394,7 @@ live:
     register:
       no_listing:
         form_message: The AEAT register answered the search for Modelo {modelo}, ejercicio
-          {ejercicio} with a message Cadrumo does not recognise, so its filings were
+          {ejercicio} with a message that was not recognised, so its filings were
           not read.
         form_undrivable: The AEAT register form stopped responding during the search
           for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.

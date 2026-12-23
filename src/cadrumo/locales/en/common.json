@@ -5583,7 +5583,7 @@
 "live.filed.pull_all.expected_but_not_found.other": "Your declared profile expects a filing for {count} modelo/ejercicio pairs where AEAT's register returned none: {pairs}. Check whether these were filed.",
 "live.filed.pull_all.recapture_divergence.one": "Re-capturing modelo {modelo} {period} {ejercicio} changed {count} previously observed casilla value: {casillas}. AEAT may hold a corrected filing.",
 "live.filed.pull_all.recapture_divergence.other": "Re-capturing modelo {modelo} {period} {ejercicio} changed {count} previously observed casilla values: {casillas}. AEAT may hold a corrected filing.",
-"live.filed.register.no_listing.form_message": "The AEAT register answered the search for Modelo {modelo}, ejercicio {ejercicio} with a message Cadrumo does not recognise, so its filings were not read.",
+"live.filed.register.no_listing.form_message": "The AEAT register answered the search for Modelo {modelo}, ejercicio {ejercicio} with a message that was not recognised, so its filings were not read.",
 "live.filed.register.no_listing.form_undrivable": "The AEAT register form stopped responding during the search for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.",
 "live.filed.register.no_listing.incomplete_listing": "The AEAT register showed only part of the list for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.",
 "live.filed.register.no_listing.not_asked": "Modelo {modelo}, ejercicio {ejercicio} was not asked in this sync. This says nothing about whether it was filed.",
@@ -10949,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2e87cf2327770c75948a498e57da49a83007bb41cc625579c6ca8c8a9458ac2a"
+"source_sha256": "efc011ed2ed555a95c7e60d53da63cb28a9b4f8ddcfea8a523fcc2bbfed25b8b"
 }

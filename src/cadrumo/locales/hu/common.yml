@@ -7535,8 +7535,7 @@ live:
     register:
       no_listing:
         form_message: Az AEAT nyilvántartása a Modelo {modelo}, {ejercicio}. évi keresésre
-          olyan üzenettel válaszolt, amelyet a Cadrumo nem ismer fel, ezért a bevallásait
-          nem olvasta be.
+          ismeretlen üzenettel válaszolt, ezért a bevallásait nem olvasta be.
         form_undrivable: Az AEAT nyilvántartásának űrlapja a Modelo {modelo}, {ejercicio}.
           évi keresés közben nem válaszolt tovább, ezért a bevallásait nem olvasta
           be.
