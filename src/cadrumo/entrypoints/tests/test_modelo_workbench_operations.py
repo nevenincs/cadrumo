@@ -396,7 +396,7 @@ def test_the_form_read_admits_an_edit_and_restores_the_exact_application_read(
             ),
             ModeloWorkbenchFormProjectionV1,
         )
-        assert len(observations.calculations) == 2
+        assert len(observations.calculations) == 1
         restored = restore_modelo_workbench_form(
             ModeloWorkbenchFormProjectionV1.model_validate_json(projection.model_dump_json())
         )
@@ -415,7 +415,7 @@ def test_the_form_read_admits_an_edit_and_restores_the_exact_application_read(
         )
         _assert_held_operation(observations.calculations, work.operation)
         _assert_held_operation(observations.verifications, work.operation)
-        assert len(observations.calculations) == 4
+        assert len(observations.calculations) == 2
         standalone = load_modelo_work_form(
             work.work_unit.bucket_id,
             work.work_unit.modelo,
@@ -475,11 +475,11 @@ def test_the_form_keeps_its_final_encrypted_parent_validation(tmp_path: Path, mo
         original_load = ports.calculations.load
         reads = 0
 
+        # The one catalogue the read loads is validated against its parents as it is loaded.
         def read_with_parent_removed(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
             nonlocal reads
             reads += 1
-            if reads == 2:
-                ports.work_units.save(WorkUnitCatalogue())
+            ports.work_units.save(WorkUnitCatalogue())
             return original_load(operation=operation)
 
         monkeypatch.setattr(ports.calculations, "load", read_with_parent_removed)
@@ -493,7 +493,7 @@ def test_the_form_keeps_its_final_encrypted_parent_validation(tmp_path: Path, mo
                 language=OutputLanguage.EN,
             )
 
-    assert reads == 2
+    assert reads == 1
     assert refused.value.context is not None
     assert refused.value.context["reason"] == "missing_parent_work_unit"
 
