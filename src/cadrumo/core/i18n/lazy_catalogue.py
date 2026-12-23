@@ -8,6 +8,7 @@ memory.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -236,6 +237,9 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
         self._scanned_shards: set[Path] = set()
         self._indexed_shards: set[Path] = set()
         self._all_shards_loaded: bool = False
+        # A shard is marked read before its keys reach the cache, so a second thread
+        # asking meanwhile would take a key the shard holds for one it lacks.
+        self._reading = threading.RLock()
 
         if self.shard_dir is None or not self.shard_dir.is_dir():
             raise FileNotFoundError(f"Locale catalogue shard directory not found for {locale}: {shard_dir}")
@@ -266,13 +270,14 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
             )
 
     def _load_all(self) -> None:
-        if self._all_shards_loaded:
-            return
-        self._all_shards_loaded = True
-        if self.shard_dir is not None and self.shard_dir.is_dir():
-            for yml_file in self.shard_dir.rglob("*.yml"):
-                rel_shard = yml_file.relative_to(self.shard_dir)
-                self._load_shard_file(rel_shard)
+        with self._reading:
+            if self._all_shards_loaded:
+                return
+            if self.shard_dir is not None and self.shard_dir.is_dir():
+                for yml_file in self.shard_dir.rglob("*.yml"):
+                    rel_shard = yml_file.relative_to(self.shard_dir)
+                    self._load_shard_file(rel_shard)
+            self._all_shards_loaded = True
 
     def _read_shard_index(self, rel_shard: Path, key: str) -> bool:
         """Answer an indexed key off its shard's current index; ``False`` leaves it to the scan."""
@@ -311,14 +316,17 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
     def _resolve_key(self, key: str) -> None:
         if key in self.key_cache:
             return
-        rel_shard = route_key_to_shard(key)
-        # A loaded shard's keys are all in the cache already: a key still missing is not in it.
-        if rel_shard in self.loaded_shards:
-            return
-        if self._read_shard_index(rel_shard, key):
-            return
-        if not self._scan_shard_file(rel_shard, key):
-            self._load_shard_file(rel_shard)
+        with self._reading:
+            if key in self.key_cache:
+                return
+            rel_shard = route_key_to_shard(key)
+            # A loaded shard's keys are all in the cache already: a key still missing is not in it.
+            if rel_shard in self.loaded_shards:
+                return
+            if self._read_shard_index(rel_shard, key):
+                return
+            if not self._scan_shard_file(rel_shard, key):
+                self._load_shard_file(rel_shard)
 
     @override
     def __getitem__(self, key: str) -> str | None:
