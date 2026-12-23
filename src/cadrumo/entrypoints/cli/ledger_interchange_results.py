@@ -13,10 +13,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import NonNegativeInt
+from pydantic import NonNegativeInt, PositiveInt
 
 from ...application.ledger.import_stream_operation import LedgerImportStreamProjection
-from ...application.ledger.models import DiagnosticKind, DiagnosticMessage, DiagnosticSeverity
+from ...application.ledger.models import (
+    DiagnosticKind,
+    DiagnosticMessage,
+    DiagnosticSeverity,
+    LedgerImportDuplicateRule,
+)
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import SnapshotId
 from ...core.identity.transaction_ids import TransactionId
@@ -41,6 +46,21 @@ class LedgerImportTransactionRefPayload(OutputSchema):
 
     bucket_id: BucketId
     transaction_id: TransactionId
+
+
+class LedgerImportLikelyDuplicateMatchPayload(OutputSchema):
+    """What one likely duplicate matched, and by which rule.
+
+    ``matched_row`` is the earlier row of the same file it matched; without
+    one, ``matched_transaction_id`` was already in the ledger.
+    """
+
+    file_index: NonNegativeInt = 0
+    row: PositiveInt
+    transaction_id: TransactionId
+    matched_transaction_id: TransactionId
+    matched_row: PositiveInt | None = None
+    rule: LedgerImportDuplicateRule
 
 
 class LedgerImportValidationPayload(OutputSchema):
@@ -134,6 +154,7 @@ class LedgerImportPayload(OutputSchema):
     imported_transaction_refs: list[LedgerImportTransactionRefPayload] = []
     skipped_transaction_refs: list[LedgerImportTransactionRefPayload] = []
     likely_duplicate_transaction_refs: list[LedgerImportTransactionRefPayload] = []
+    likely_duplicate_matches: list[LedgerImportLikelyDuplicateMatchPayload] = []
     # Tuples, mirroring the record: a DIRECTORY import produces one report per
     # file and the application fold now keeps them all. A single-file import
     # carries a one-element list.

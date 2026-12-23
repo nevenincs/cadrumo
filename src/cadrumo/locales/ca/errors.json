@@ -1080,6 +1080,8 @@
 "errors.refused.transaction_split_owned_by_asset": "Aquest pagament és la compra de {asset} a Immobilitzat, així que no es divideix aquí: divideix la compra des de l'element, a Immobilitzat, i cada part quedarà amb el seu propi element.",
 "errors.refused.tui_modelo_lifecycle_action_unavailable": "L'acció seleccionada del cicle de vida del model no està disponible.",
 "errors.refused.unsupported_currency": "El codi de moneda indicat no és compatible.",
+"errors.request.decimal_comma": "Aquest número porta coma decimal. Escriu-lo amb punt decimal i sense separador de milers, per exemple 1234.56.",
+"errors.request.decimal_text": "Això no és un número que admeti aquest camp. Escriu xifres amb un punt decimal opcional i sense separador de milers, per exemple 1234.56.",
 "errors.snapshot.ambiguous_revision_selection": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració, o una data de referència, per seleccionar-ne una.",
 "errors.snapshot.filing_year_projected": "El model %{modelo_id} encara no té edició de %{filing_year}. El període %{period} es calcula amb les regles de %{authored_filing_year}, que serveixen per calcular i previsualitzar el model, però no per comprovar-lo per presentar-lo ni exportar-lo com a fitxer per a l'AEAT.",
@@ -1129,5 +1131,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c82e921d507dece42b3901f61fc780cacf31dbceec42de4806be314cba562301"
+"source_sha256": "9ceb1a84cb264bf83ebc846ddb0bcc368ffa7170209696d57c180dc683eb076e"
 }

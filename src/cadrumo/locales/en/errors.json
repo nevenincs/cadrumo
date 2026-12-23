@@ -1080,6 +1080,8 @@
 "errors.refused.transaction_split_owned_by_asset": "This payment is the purchase of {asset} in Fixed assets, so it is not split here: split the purchase from the element, in Fixed assets, and each part keeps its own element.",
 "errors.refused.tui_modelo_lifecycle_action_unavailable": "The selected Modelo lifecycle action is unavailable.",
 "errors.refused.unsupported_currency": "The currency code provided is not supported.",
+"errors.request.decimal_comma": "This number has a decimal comma. Write it with a decimal point and no thousands separator, for example 1234.56.",
+"errors.request.decimal_text": "This is not a number this field takes. Write digits with an optional decimal point and no thousands separator, for example 1234.56.",
 "errors.snapshot.ambiguous_revision_selection": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of date, to select one of them.",
 "errors.snapshot.filing_year_projected": "Modelo %{modelo_id} has no %{filing_year} edition yet. Period %{period} is worked out with the rules of %{authored_filing_year}, which can be calculated and previewed but not checked for filing or exported as a file for AEAT.",
@@ -1129,5 +1131,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a8011f3f994b112b76651ca25705a9c6caf58b8907ba6e9b4cd72dcbe46af414"
+"source_sha256": "3cdc21192b2920608038796a9845bd08a883d0d2dd9129e9dfa4b1671a3481a9"
 }

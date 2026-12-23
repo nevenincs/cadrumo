@@ -10013,9 +10013,11 @@ operation:
                 import: el id de un lote de importación; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sin distinguir mayúsculas);
-                text: texto libre que se busca en la descripción; direction: incoming,
-                outgoing, internal_transfer (sin distinguir mayúsculas); account:
-                el id de una cuenta propia, como acc-01.'
+                text: texto libre que se busca en la descripción, junto con period
+                y year; direction: incoming, outgoing, internal_transfer (sin distinguir
+                mayúsculas); account: el id de una cuenta propia, como acc-01. Una
+                búsqueda por text, by_group, exclude_llm_rejected y cualquier sort_by
+                distinto de date solo se responden con period y year.'
           model:
             LedgerSortField:
               summary: 'El conjunto cerrado de campos por los que se puede ordenar
@@ -10511,9 +10513,10 @@ operation:
                 import: el id de un lote de importación; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sin distinguir mayúsculas);
-                text: texto libre que se busca en la descripción; direction: incoming,
-                outgoing, internal_transfer (sin distinguir mayúsculas); account:
-                el id de una cuenta propia, como acc-01.'
+                text: texto libre que se busca en la descripción, junto con period
+                y year; direction: incoming, outgoing, internal_transfer (sin distinguir
+                mayúsculas); account: el id de una cuenta propia, como acc-01. period
+                y year son obligatorios, salvo que transaction_prefix indique un movimiento.'
           model:
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de

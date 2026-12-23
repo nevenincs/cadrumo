@@ -475,6 +475,7 @@ def _ledger_import_payload(result: LedgerImportResultProjection) -> LedgerImport
             "likely_duplicate_transaction_refs": [
                 item.model_dump(mode="json") for item in result.likely_duplicate_transaction_refs
             ],
+            "likely_duplicate_matches": [item.model_dump(mode="json") for item in result.likely_duplicate_matches],
             "validations": [
                 {
                     "valid": item.valid,

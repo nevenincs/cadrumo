@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -122,10 +123,12 @@ def existing_transaction_import_fingerprints(transaction: Transaction) -> frozen
 class StoredImportKeys:
     """What the stored ledger already holds of one import batch's keys.
 
-    Each set holds only the batch's own keys a stored movement carries: its
+    Each member holds only the batch's own keys a stored movement carries: its
     transaction ids, its re-import fingerprints and its day and amount keys.
+    ``day_keys`` maps each day and amount key to a stored movement that carries
+    it, the first by transaction id, so a likely duplicate names what it matched.
     """
 
     transaction_ids: frozenset[str]
     fingerprints: frozenset[str]
-    day_keys: frozenset[str]
+    day_keys: Mapping[str, str]

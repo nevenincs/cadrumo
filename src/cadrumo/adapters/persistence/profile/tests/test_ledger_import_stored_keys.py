@@ -16,10 +16,17 @@ import pytest
 from sqlalchemy import delete
 
 from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
+from .....adapters.inbound.financial.providers.base import ParsedLedgerRow
 from .....application.ledger.actions_import import import_ledger_transactions, stored_import_keys_of_batch
+from .....application.ledger.models import (
+    LedgerImportDuplicateRule,
+    LedgerImportLikelyDuplicate,
+    LedgerImportOperationResult,
+)
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.import_fingerprints import (
     derive_movement_day_key,
     existing_transaction_import_fingerprints,
@@ -80,9 +87,9 @@ def test_exactly_the_stored_ids_fingerprints_and_day_keys_of_a_batch_are_found(
         held_ids, held_fingerprints, held_days = _keys_of(stored_rows)
         assert found.transaction_ids == frozenset(held_ids)
         assert found.fingerprints == frozenset(held_fingerprints)
-        assert found.day_keys == frozenset(held_days)
+        assert found.day_keys == {day: row.transaction_id for day, row in zip(held_days, stored_rows, strict=True)}
         empty = ledger.stored_import_keys((), (), (), operation=authority_operation)
-        assert (empty.transaction_ids, empty.fingerprints, empty.day_keys) == (frozenset(), frozenset(), frozenset())
+        assert (empty.transaction_ids, empty.fingerprints, empty.day_keys) == (frozenset(), frozenset(), {})
 
 
 def test_rows_stored_before_they_carried_the_import_lookups_are_refused_until_adopted(
@@ -148,3 +155,67 @@ def test_each_distinct_lookup_text_is_digested_once_and_as_compute_would() -> No
     assert set(digests) == {"a", "b"}
     assert digests["a"] == HashedLookup.compute("a")
     assert digests["a"] != digests["b"]
+
+
+def test_a_likely_duplicate_names_the_movement_it_matched_and_the_rule(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """A row matching a stored movement names it; one matching an earlier row of its own file names that row too."""
+    transactions, events = repositories(secure_objects)
+
+    def imported(*rows: ParsedLedgerRow) -> LedgerImportOperationResult:
+        return import_ledger_transactions(
+            bucket_id=BUCKET_ID,
+            parsed_rows=rows,
+            ports=build_ledger_import_ports(),
+            transaction_repository=transactions,
+            bucket_event_repository=events,
+            occurred_at=datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
+        )
+
+    charge = parsed_import_transaction()
+    refund = parsed_import_transaction(
+        transaction_id="provider-row-2", description="the refund", direction=TransactionDirection.INCOMING
+    )
+    first = imported(charge, refund)
+    charge_ref, refund_ref = first.summary.imported_refs
+
+    assert first.likely_duplicate_matches == (
+        LedgerImportLikelyDuplicate(
+            transaction_id=refund_ref.transaction_id,
+            row=refund.raw.provenance.source_row_index,
+            matched_transaction_id=charge_ref.transaction_id,
+            matched_row=charge.raw.provenance.source_row_index,
+            rule=LedgerImportDuplicateRule.SAME_DATE_AND_AMOUNT,
+        ),
+    )
+
+    later = imported(parsed_import_transaction(transaction_id="provider-row-3", description="a third row"))
+    (match,) = later.likely_duplicate_matches
+
+    assert match.matched_transaction_id == min(charge_ref.transaction_id, refund_ref.transaction_id)
+    assert match.matched_row is None
+    assert [ref.transaction_id for ref in later.summary.likely_duplicate_refs] == [match.transaction_id]
+
+
+def test_an_import_of_no_row_names_no_batch_and_a_full_reimport_names_the_first(
+    secure_objects: SecureObjectRepository, authority_operation: PinnedAuthorityOperation
+) -> None:
+    transactions, events = repositories(secure_objects)
+
+    def batch_id(*rows: ParsedLedgerRow) -> str | None:
+        return import_ledger_transactions(
+            bucket_id=BUCKET_ID,
+            parsed_rows=rows,
+            ports=build_ledger_import_ports(),
+            transaction_repository=transactions,
+            bucket_event_repository=events,
+            occurred_at=datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC),
+            operation=authority_operation,
+        ).import_batch_id
+
+    assert batch_id() is None
+    first = batch_id(parsed_import_transaction())
+    assert first is not None
+    assert batch_id(parsed_import_transaction()) == first

@@ -2437,6 +2437,11 @@ errors:
     tui_modelo_lifecycle_action_unavailable: La acción seleccionada del ciclo de vida
       del modelo no está disponible.
     unsupported_currency: El código de moneda indicado no es compatible.
+  request:
+    decimal_comma: Este número lleva coma decimal. Escríbelo con punto decimal y sin
+      separador de miles, por ejemplo 1234.56.
+    decimal_text: Esto no es un número que admita este campo. Escribe cifras con un
+      punto decimal opcional y sin separador de miles, por ejemplo 1234.56.
   snapshot:
     ambiguous_revision_selection: 'Más de una revisión del registro coincide con el
       modelo %{modelo_id}: %{candidate_ids}.'

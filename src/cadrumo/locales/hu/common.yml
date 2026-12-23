@@ -9927,9 +9927,12 @@ operation:
                 gap, duplicate, parser; import: egy importköteg azonosítója; classification:
                 business, personal, mixed, not_yet_processed, processed_unclassified,
                 skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
-                függetlenül); text: a leírásban keresett szabad szöveg; direction:
-                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
-                account: egy saját számla azonosítója, például acc-01.'
+                függetlenül); text: a leírásban keresett szabad szöveg, a period és
+                a year kulccsal együtt; direction: incoming, outgoing, internal_transfer
+                (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
+                például acc-01. A text szerinti keresés, a by_group, az exclude_llm_rejected
+                és a nem dátum szerinti rendezés (sort_by) csak a period és a year
+                megadásával működik.'
           model:
             LedgerSortField:
               summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
@@ -10407,9 +10410,11 @@ operation:
                 gap, duplicate, parser; import: egy importköteg azonosítója; classification:
                 business, personal, mixed, not_yet_processed, processed_unclassified,
                 skipped_by_rule, failed_validation, reviewed_excluded (kis- és nagybetűtől
-                függetlenül); text: a leírásban keresett szabad szöveg; direction:
-                incoming, outgoing, internal_transfer (kis- és nagybetűtől függetlenül);
-                account: egy saját számla azonosítója, például acc-01.'
+                függetlenül); text: a leírásban keresett szabad szöveg, a period és
+                a year kulccsal együtt; direction: incoming, outgoing, internal_transfer
+                (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
+                például acc-01. A period és a year megadása kötelező, kivéve, ha a
+                transaction_prefix egyetlen tételt nevez meg.'
           model:
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt

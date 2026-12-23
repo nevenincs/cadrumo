@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -12,6 +13,7 @@ from pydantic import (
     BaseModel,
     Field,
     NonNegativeInt,
+    PositiveInt,
     StringConstraints,
     field_validator,
     model_validator,
@@ -739,12 +741,40 @@ class MergeTransactionsResult(BaseModel):
     bucket_event_id: Hex64Str
 
 
+class LedgerImportDuplicateRule(StrEnum):
+    """Why an import flags a row it writes as a likely duplicate."""
+
+    SAME_DATE_AND_AMOUNT = "same_date_and_amount"
+    """Both rows have one effective date and one amount; direction, currency, account and concept are not compared."""
+
+
+class LedgerImportLikelyDuplicate(BaseModel):
+    """One imported row that may repeat a movement, with the movement it matched and the rule that matched them.
+
+    ``matched_row`` is set when the match is an earlier row of the same file,
+    and absent when the match was already in the ledger. Rows are one-based
+    positions in the file, header rows included.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    transaction_id: TransactionId
+    row: PositiveInt
+    matched_transaction_id: TransactionId
+    matched_row: PositiveInt | None = None
+    rule: LedgerImportDuplicateRule = LedgerImportDuplicateRule.SAME_DATE_AND_AMOUNT
+
+
 class LedgerImportOperationResult(BaseModel):
-    """Backend result for an imported ledger transaction batch."""
+    """Backend result for an imported ledger transaction batch.
+
+    ``import_batch_id`` is absent when the batch held no row, since nothing carries it.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     summary: ImportSummary
+    likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...] = ()
     import_batch_id: Hex64Str | None = None
     bucket_event_ids: tuple[str, ...] = ()
 
@@ -862,6 +892,8 @@ class LedgerSourceImportResult(BaseModel):
     imported_transaction_refs: tuple[BucketTransactionRef, ...] = ()
     skipped_transaction_refs: tuple[BucketTransactionRef, ...] = ()
     likely_duplicate_transaction_refs: tuple[BucketTransactionRef, ...] = ()
+    likely_duplicate_matches: tuple[LedgerImportLikelyDuplicate, ...] = ()
+    """What each likely duplicate matched, in the order of ``likely_duplicate_transaction_refs``."""
     # Tuples because a DIRECTORY import produces one of each per file. They were
     # single, so the fold that combines per-file results could keep only the
     # first and the other files' findings were unreachable -- a directory import

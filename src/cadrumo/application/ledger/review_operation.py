@@ -49,7 +49,12 @@ class LedgerReviewRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    filters: tuple[str, ...] = Field(default=(), description=ledger_filter_grammar())
+    filters: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            f"{ledger_filter_grammar()} Period and year are required unless transaction_prefix names one movement."
+        ),
+    )
     transaction_prefix: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[0-9a-f]+$")
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
@@ -177,6 +182,7 @@ def build_ledger_review_definition(ports: LedgerActionPortsFactory) -> Operation
         executor_type=LedgerReviewExecutor,
         build=lambda: LedgerReviewExecutor(ports),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
+        public_error_detail=True,
     )
 
 
