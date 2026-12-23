@@ -89,6 +89,7 @@ const CONTRACT_MODULES = [
   "src/shell/modeloContract/modeloWorkCompareTaxation.ts",
   "src/shell/modeloContract/modeloWorkCreate.ts",
   "src/shell/modeloContract/modeloWorkDependencies.ts",
+  "src/shell/modeloContract/modeloWorkDiscard.ts",
   "src/shell/modeloContract/modeloWorkFile.ts",
   "src/shell/modeloContract/modeloWorkFilingState.ts",
   "src/shell/modeloContract/modeloWorkForm.ts",

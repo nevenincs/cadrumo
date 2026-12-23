@@ -143,8 +143,6 @@ import type {
   CreditResolutionRevokeRequest,
   ModeloWorkCalculatePublicResultV3,
   ModeloWorkCalculateRequest,
-  ModeloWorkDiscardPublicResultV2,
-  ModeloWorkDiscardRequest,
   ModeloWorkFilingRecordProjection,
   ModeloWorkFilingRecordRequest,
   ModeloWorkMetadataProjection,
@@ -182,6 +180,10 @@ import type {
   ModeloDependencyProjection,
   ModeloDependencyRequest,
 } from "./modeloWorkDependencies";
+import type {
+  ModeloWorkDiscardPublicResultV2,
+  ModeloWorkDiscardRequest,
+} from "./modeloWorkDiscard";
 import type {
   ModeloWorkFilePublicResultV2,
   ModeloWorkFileRequest,
