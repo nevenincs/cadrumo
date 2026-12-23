@@ -36,10 +36,12 @@ from ....adapters.persistence.storage.tests.secure_sql import (
 )
 from ....application.calculations.observations_repository import observation_key
 from ....application.modelo.action_errors import ModeloCrossPeriodCleanStateError
+from ....application.modelo.calculate_input import ModeloWorkCalculationServiceResult
 from ....application.modelo.calculation_bucket_actions import (
     BucketAggregationCalculationResult,
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
+from ....application.modelo.calculation_operation import calculation_public_result
 from ....application.modelo.projection_operation import (
     ProjectUnresolvedBindingProjection,
     ProjectUnresolvedCasillaProjection,
@@ -47,6 +49,7 @@ from ....application.modelo.projection_operation import (
 )
 from ....application.modelo.reconciliation_sources import ReconciliationSourceNeed, ReconciliationSourceStanding
 from ....application.modelo.verification_cross_period import require_cross_period_clean_state
+from ....application.modelo.work_calculation_contracts import ModeloWorkCalculatePublicResultV3
 from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ....application.modelo.work_missing_input import (
@@ -240,6 +243,56 @@ def test_a_declared_income_class_with_no_payer_is_named_with_its_box_and_the_box
     require_unresolved_boxes_carry_no_value(set(result.revision.casilla_values), public_bindings, public_casillas)
 
 
+def _public(
+    result: BucketAggregationCalculationResult, operation: PinnedAuthorityOperation
+) -> ModeloWorkCalculatePublicResultV3:
+    """The registered operation's own projection of ``result``."""
+    return calculation_public_result(
+        ModeloWorkCalculationServiceResult(
+            revision=result.revision,
+            work_unit=result.publication.work_unit,
+            revision_published=result.publication.published,
+            source_diagnostics=result.source_diagnostics,
+            unresolved_bindings=result.unresolved_bindings,
+            unresolved_casillas=result.unresolved_casillas,
+        ),
+        operation=operation,
+    )
+
+
+def test_a_draft_whose_result_box_is_empty_says_it_is_not_ready_and_names_what_the_result_waits_on(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _seed_profile(_M100_YEAR, "trabajo,actividad_economica,capital_mobiliario")
+    _seed_work_certificate(operation)
+
+    public = _public(_calculate_m100(objects, operation), operation)
+
+    missing = public.missing_result
+    assert missing is not None
+    # 0670 is the "resultado de la declaración" the form prints.
+    assert missing.casilla_ids == ("0670",)
+    assert "0670" not in {row.key for row in public.calculation.casilla_values}
+    # The uncertified capital-income credit is subtracted on the way to it, so the result waits on box 0597.
+    assert _CAPITAL_CREDIT_BINDING in missing.awaited_binding_ids
+    assert set(missing.awaited_binding_ids) <= {row.binding_id for row in public.unresolved_bindings}
+    assert "0670" in missing.words and _CAPITAL_CREDIT_CASILLA in missing.words
+    assert "%{" not in missing.words
+
+
+def test_a_missing_result_that_names_a_box_with_a_value_is_refused(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _seed_profile(_M100_YEAR, "trabajo,actividad_economica,capital_mobiliario")
+    _seed_work_certificate(operation)
+    public = _public(_calculate_m100(objects, operation), operation)
+    assert public.missing_result is not None
+
+    stated = public.model_dump() | {"missing_result": public.missing_result.model_dump() | {"casilla_ids": ("0596",)}}
+    with pytest.raises(ValueError, match="did not leave unresolved"):
+        ModeloWorkCalculatePublicResultV3.model_validate(stated)
+
+
 def test_a_credit_the_payer_certificate_resolves_is_not_named(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
@@ -272,6 +325,11 @@ def test_a_modelo_130_whose_operands_are_all_resolved_names_nothing(
 
     assert result.unresolved_bindings == (), result.unresolved_bindings
     assert result.unresolved_casillas == (), result.unresolved_casillas
+    # A quarter with no income still gives a result, so the nil return is ready: only the 100.00 reduction of
+    # box 13 (RIRPF art. 110.3.c) reaches it.
+    assert result.revision.casilla_values["01"] == Decimal("0")
+    assert result.revision.casilla_values["19"] == Decimal("-100.00")
+    assert _public(result, operation).missing_result is None
 
 
 def test_a_box_that_is_both_valued_and_unresolved_is_refused() -> None:

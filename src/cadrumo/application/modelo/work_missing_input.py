@@ -121,18 +121,15 @@ class ModeloWorkMissingInputError(OperationNextStepErrorMixin, RegistryValidatio
         """Classify a stored earlier return that does not show the boxes a carry reads, by its first carry.
 
         The engine names every carry of that return it could not read; the
-        first, in identifier order, is the one the refusal addresses.
+        first, in identifier order, is the one the refusal addresses;
+        :attr:`unobserved_binding_ids` holds them all.
         """
-        if isinstance(source, cls) or source.translated_message != _UNOBSERVED_PREVIOUS_FILING_MESSAGE:
+        if isinstance(source, cls):
             return None
-        raw = (source.context or {}).get("binding_ids")
-        if not isinstance(raw, str) or not raw:
+        binding_ids = _unobserved_binding_ids(source)
+        if not binding_ids:
             return None
-        try:
-            binding_id = _BINDING_ID_ADAPTER.validate_python(sorted(raw.split(","))[0], strict=True)
-        except ValidationError:
-            return None
-        return cls(source, binding_id=binding_id, precondition_verdict=precondition_verdict)
+        return cls(source, binding_id=binding_ids[0], precondition_verdict=precondition_verdict)
 
     @property
     def previous_filing_unobserved(self) -> bool:
@@ -141,6 +138,23 @@ class ModeloWorkMissingInputError(OperationNextStepErrorMixin, RegistryValidatio
         return isinstance(cause, RegistryValidationError) and (
             cause.translated_message == _UNOBSERVED_PREVIOUS_FILING_MESSAGE
         )
+
+    @property
+    def unobserved_binding_ids(self) -> tuple[BindingId, ...]:
+        """Every carry the engine could not read from the stored earlier return, in identifier order."""
+        cause = self.__cause__
+        return _unobserved_binding_ids(cause) if isinstance(cause, RegistryValidationError) else ()
+
+
+def _unobserved_binding_ids(source: RegistryValidationError) -> tuple[BindingId, ...]:
+    """The carries ``source`` names as unread from a stored earlier return; empty for any other refusal."""
+    raw = (source.context or {}).get("binding_ids")
+    if source.translated_message != _UNOBSERVED_PREVIOUS_FILING_MESSAGE or not isinstance(raw, str) or not raw:
+        return ()
+    try:
+        return tuple(_BINDING_ID_ADAPTER.validate_python(item, strict=True) for item in sorted(raw.split(",")))
+    except ValidationError:
+        return ()
 
 
 _PRIOR_CARRY_SUBJECT_LEAF_KEY: Final[str] = "modelo.work.calculate"
@@ -482,6 +496,7 @@ _INPUT_REQUIRED_MESSAGE_LOCALE_KEY: Final[str] = "application.modelo.errors.inpu
 _INPUT_REQUIRED_UNPRINTED_MESSAGE_LOCALE_KEY: Final[str] = "application.modelo.errors.input_required_unprinted"
 _UNOBSERVED_MESSAGE_LOCALE_KEY: Final[str] = "application.modelo.errors.previous_filing_unobserved"
 _UNOBSERVED_UNPRINTED_MESSAGE_LOCALE_KEY: Final[str] = "application.modelo.errors.previous_filing_unobserved_unprinted"
+_UNOBSERVED_SEVERAL_MESSAGE_LOCALE_KEY: Final[str] = "application.modelo.errors.previous_filing_unobserved_several"
 
 
 def override_admitted(
@@ -512,14 +527,15 @@ def override_admitted(
 
 
 def _input_words(
-    missing: ModeloWorkMissingInputError, *, work_unit: WorkUnit, box: str | None
+    missing: ModeloWorkMissingInputError, *, work_unit: WorkUnit, box: str | None, open_boxes: tuple[str, ...] = ()
 ) -> tuple[str, dict[str, object]]:
     """The message key and context that say which input has no value and why.
 
     The input is named by its binding's declared label, as the form names it,
     in the language served; the binding itself travels as its public
     coordinate, so the words can be worded again from it wherever the refusal
-    settles.
+    settles. ``open_boxes`` are the boxes of every carry the stored earlier
+    return leaves unread; when there are several, the words name them all.
     """
     modelo = str(work_unit.modelo)
     language = served_words_language()
@@ -548,6 +564,8 @@ def _input_words(
         "source_period_words": period_coordinate_words(source_period, str(source_filing_year), language),
         "source_boxes": str(source.get("casilla_ids", "")).replace(",", ", "),
     }
+    if len(open_boxes) > 1:
+        return _UNOBSERVED_SEVERAL_MESSAGE_LOCALE_KEY, context | {"boxes": ", ".join(open_boxes)}
     return (_UNOBSERVED_MESSAGE_LOCALE_KEY if box is not None else _UNOBSERVED_UNPRINTED_MESSAGE_LOCALE_KEY), context
 
 
@@ -559,6 +577,7 @@ def input_required(
     boxes: PrintedBoxes,
     overridable: bool = False,
     attestable: bool = False,
+    open_carry_ids: tuple[BindingId, ...] = (),
 ) -> ModeloWorkMissingInputError:
     """The refusal for ``missing`` naming the input the operator supplies and the doors that lead to it.
 
@@ -574,10 +593,15 @@ def input_required(
     statement of that return's figure is offered after the override. The next
     step opens the work unit whose form takes the value.
 
+    ``open_carry_ids`` are every carry the same stored earlier return leaves
+    unread and the operator may state. The words name all their boxes and the
+    evidence all their bindings, so one edit answers them together.
+
     ``snapshot`` is the :class:`RegistrySnapshot` it uses.
     """
     box = _carry_box(snapshot, boxes, missing.binding_id)
-    message_key, context = _input_words(missing, work_unit=work_unit, box=box)
+    open_boxes = _open_carry_boxes(snapshot, boxes, open_carry_ids)
+    message_key, context = _input_words(missing, work_unit=work_unit, box=box, open_boxes=open_boxes)
     source_coordinates = {
         key: str(value)
         for key in ("source_modelo", "source_filing_year", "source_period")
@@ -602,6 +626,7 @@ def input_required(
             "period": work_unit.period.registry_token,
             "binding_id": missing.binding_id,
             "box": "" if box is None else box,
+            **({"open_carries": ",".join(open_carry_ids), "boxes": ",".join(open_boxes)} if open_carry_ids else {}),
             **source_coordinates,
         },
         provenance=ActionEvidenceProvenance.APPLICATION_STATE,
@@ -636,8 +661,9 @@ def previous_filing_unobserved(
     boxes: PrintedBoxes,
     layout: FormLayoutDefinition | None,
 ) -> ModeloWorkMissingInputError | None:
-    """The refusal for a stored earlier return that does not show the boxes a carry reads, with its door.
+    """The refusal for a stored earlier return that does not show the boxes its carries read, with its door.
 
+    It names every such carry the operator may state, so they are asked together.
     ``None`` when ``error`` is another refusal, or when the operator may not
     state the carry on this work unit, so the source refusal stands unchanged.
     ``layout`` is the revision's declared form layout.
@@ -647,11 +673,24 @@ def previous_filing_unobserved(
     unobserved = ModeloWorkMissingInputError.from_unobserved_previous_filing(
         error, precondition_verdict=missing_input_listing_verdict(work_unit)
     )
-    if unobserved is None or not override_admitted(
-        snapshot, unobserved.binding_id, period=work_unit.period.registry_token, layout=layout
-    ):
+    if unobserved is None:
         return None
-    return input_required(unobserved, work_unit=work_unit, snapshot=snapshot, boxes=boxes, overridable=True)
+    period = work_unit.period.registry_token
+    admitted = tuple(
+        binding_id
+        for binding_id in unobserved.unobserved_binding_ids
+        if override_admitted(snapshot, binding_id, period=period, layout=layout)
+    )
+    if unobserved.binding_id not in admitted:
+        return None
+    return input_required(
+        unobserved,
+        work_unit=work_unit,
+        snapshot=snapshot,
+        boxes=boxes,
+        overridable=True,
+        open_carry_ids=admitted,
+    )
 
 
 __all__ = [

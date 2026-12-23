@@ -31,6 +31,7 @@ from ...modelo.calculation_notes import (
 )
 from ...modelo.printed_boxes import PrintedBoxes
 from ...modelo.work_form_findings import ModeloFormAttention
+from ..errors import RetencionesWindowUnplacedError
 from ..modelo_bindings_retenciones import RetencionesAggregationSourceResolver
 from ..received_invoice_withholding import (
     ReceivedInvoiceWithholding,
@@ -55,9 +56,13 @@ _FIRST = (date(_YEAR, 2, 10), Decimal("530.00"))
 _SECOND = (date(_YEAR, 5, 12), Decimal("530.00"))
 
 
-def _paid(*payments: tuple[date, Decimal], operation: PinnedAuthorityOperation) -> tuple[Invoice, TransactionCatalogue]:
+def _paid(
+    *payments: tuple[date, Decimal],
+    operation: PinnedAuthorityOperation,
+    irpf_category: str | None = "actividad_economica",
+) -> tuple[Invoice, TransactionCatalogue]:
     movements = tuple(
-        paying_movement(f"PAGO-{index}", day, cash=cash, irpf_category="actividad_economica")
+        paying_movement(f"PAGO-{index}", day, cash=cash, irpf_category=irpf_category)
         for index, (day, cash) in enumerate(payments)
     )
     invoice = received_invoice(
@@ -143,6 +148,41 @@ def test_a_fully_paid_invoice_names_nothing(operation: PinnedAuthorityOperation)
 
     assert [row.retencion_amount for row in read.observations] == [Decimal("150.00")]
     assert read.findings == ()
+
+
+def test_an_undeclared_income_kind_refuses_every_quarter_that_paid_a_share_and_no_other(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Each payment recognises its share (RIRPF art. 78), so no quarter that made one settles at zero in silence."""
+    quarter_share = Decimal("265.00")
+    invoice, movements = _paid(
+        (_FIRST[0], quarter_share), (_SECOND[0], quarter_share), operation=operation, irpf_category=None
+    )
+    resolver = RetencionesAggregationSourceResolver(
+        ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
+        invoice_catalogue=invoice_catalogue_ports(build_invoice_catalogue((invoice,)), movements),
+    )
+
+    refusals = {
+        period: resolver.unworkable_window_refusal(
+            CalculationSourceContext(
+                bucket_id=_BUCKET,
+                modelo="111",
+                filing_year=_YEAR,
+                period=Period.from_year_and_code(_YEAR, period),
+                revision=published_snapshot("111", filing_year=_YEAR, period=period).revision,
+                operation=operation,
+            )
+        )
+        for period in ("1T", "2T", "3T")
+    }
+
+    for period in ("1T", "2T"):
+        refusal = refusals[period]
+        assert isinstance(refusal, RetencionesWindowUnplacedError), period
+        assert invoice.invoice_number in str((refusal.context or {})["findings"]), period
+    # A quarter that paid no share of it holds nothing to place, and still calculates at zero.
+    assert refusals["3T"] is None
 
 
 def test_the_calculation_keeps_its_figures_and_carries_the_note(operation: PinnedAuthorityOperation) -> None:
