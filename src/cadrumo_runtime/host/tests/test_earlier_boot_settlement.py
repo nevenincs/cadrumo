@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import threading
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -24,14 +28,26 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.operations.errors import OperationSubjectBusyError
 from cadrumo.application.operations.models import OperationReconciliationOutcome
 from cadrumo.application.operations.persistence.events import OperationReconciliationEvent
-from cadrumo.application.operations.persistence.leases import operation_conflict_scope_reference
+from cadrumo.application.operations.persistence.journal import (
+    OperationEventStream,
+    OperationJournal,
+    OperationLeaseRepository,
+)
+from cadrumo.application.operations.persistence.leases import (
+    OperationLeaseDisposition,
+    OperationOwnerLease,
+    operation_conflict_scope_reference,
+)
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.operations.supervisor import OperationSupervisor
+from cadrumo.application.operations.terminated_owner import settle_earlier_boot_lease
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
 from cadrumo.core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 
+from .. import earlier_boot_settlement
+from ..earlier_boot_settlement import settle_earlier_boot_operations
 from ..profile_connections import RuntimeProfileConnections
 from ..shutdown import RuntimeStop
 
@@ -135,3 +151,138 @@ def test_a_root_that_never_held_an_operation_stays_untouched(tmp_path: Path) -> 
     profiles.settle_earlier_boot_operations()
 
     assert list(root.iterdir()) == []
+
+
+_ABANDONED_READS = 12
+_SETTLED_SCOPES = 400
+
+
+def _abandoned_reads(root: Path, profile_objects: SecureObjectRepository, owner_id: str) -> tuple[str, ...]:
+    """A stopped boot's dozen unfinished reads, one inside its executor, beside hundreds of released scopes."""
+    registry = supervisor_registry(executor_type=IdleExecutor, build=IdleExecutor)
+    asyncio.run(_leave_earlier_boot_work(root, profile_objects, registry, owner_id))
+    boot_b = _supervisor(root, profile_objects, registry, owner_id=owner_id, token="2" * 64)
+    created = tuple(
+        asyncio.run(boot_b.submit(supervisor_request(subject_ref=f"subject:read:{index}")))
+        for index in range(_ABANDONED_READS - 2)
+    )
+    leases = OperationLeaseFilesystemRepository(storage_root=root)
+    for index in range(_SETTLED_SCOPES):
+        acquired_at = now()
+        lease = OperationOwnerLease(
+            operation_id=f"{index + 1:064x}",
+            scope_ref=operation_conflict_scope_reference(
+                definition_id=_DEFINITION, subject_ref=f"subject:done:{index}"
+            ),
+            owner_id=owner_id,
+            token="2" * 64,
+            acquired_at=acquired_at,
+            expires_at=acquired_at + timedelta(minutes=5),
+        )
+        assert (
+            asyncio.run(leases.acquire(lease, observed_at=acquired_at)).disposition
+            is OperationLeaseDisposition.ACQUIRED
+        )
+        assert asyncio.run(leases.release(lease, observed_at=now())).disposition is OperationLeaseDisposition.RELEASED
+    return (_RUNNING, _CREATED, *created)
+
+
+def _held_leases(root: Path) -> tuple[OperationOwnerLease, ...]:
+    return asyncio.run(OperationLeaseFilesystemRepository(storage_root=root).held())
+
+
+def test_the_pass_opens_lease_records_for_the_held_leases_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        root = tmp_path / "runtime"
+        root.mkdir()
+        abandoned = _abandoned_reads(root, profile.repository, _owner(uuid4(), _binding()))
+        assert len(_held_leases(root)) == _ABANDONED_READS
+        opened: list[str] = []
+        read_bytes = Path.read_bytes
+
+        def counted(path: Path) -> bytes:
+            opened.append(path.name)
+            return read_bytes(path)
+
+        monkeypatch.setattr(Path, "read_bytes", counted)
+
+        released = settle_earlier_boot_operations(root)
+
+        monkeypatch.undo()
+        assert released == _ABANDONED_READS
+        assert _held_leases(root) == ()
+        journal = OperationJournalRepository(storage_root=root)
+        for operation_id in abandoned:
+            settled = asyncio.run(journal.load(operation_id))
+            assert settled.terminal_condition is OperationTerminalCondition.INTERRUPTED
+        # Listing, inspection and the settlement commit each open a held lease's record; released ones stay shut.
+        assert len([name for name in opened if name.endswith(".lease.json")]) <= 4 * _ABANDONED_READS
+
+
+def test_the_budget_ends_a_pass_inside_a_step_that_does_not_return(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        root = tmp_path / "runtime"
+        root.mkdir()
+        _abandoned_reads(root, profile.repository, _owner(uuid4(), _binding()))
+        unblocked = threading.Event()
+
+        async def stalled(**_: object) -> bool:
+            # A journal read held up by another handle, which no lease check between steps can interrupt.
+            return await asyncio.to_thread(unblocked.wait, 5.0)
+
+        monkeypatch.setattr(earlier_boot_settlement, "EARLIER_BOOT_SETTLEMENT_SECONDS", 0.5)
+        monkeypatch.setattr(earlier_boot_settlement, "settle_earlier_boot_lease", stalled)
+        started = time.monotonic()
+        try:
+            with caplog.at_level(logging.WARNING, logger=earlier_boot_settlement.__name__):
+                released = settle_earlier_boot_operations(root)
+            elapsed = time.monotonic() - started
+        finally:
+            unblocked.set()
+
+        assert released is None
+        assert elapsed < 2.0
+        (record,) = [entry for entry in caplog.records if entry.getMessage() == "earlier_boot_operations_unsettled"]
+        assert record.__dict__["error_type"] == "TimeoutError"
+        assert record.__dict__["lease_count"] == _ABANDONED_READS
+        assert record.__dict__["examined_count"] == 1
+        assert record.__dict__["item_count"] == 0
+        # Nothing the cut-short pass did not settle is released; ordinary lapse reconciliation keeps it.
+        assert len(_held_leases(root)) == _ABANDONED_READS
+
+
+def test_a_lease_a_live_owner_renewed_after_the_listing_is_never_released(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        root = tmp_path / "runtime"
+        root.mkdir()
+        _abandoned_reads(root, profile.repository, _owner(uuid4(), _binding()))
+        repository = OperationLeaseFilesystemRepository(storage_root=root)
+        renewed: list[OperationOwnerLease] = []
+
+        async def renewed_first(
+            *,
+            lease: OperationOwnerLease,
+            journal: OperationJournal,
+            events: OperationEventStream,
+            leases: OperationLeaseRepository,
+            observed_at: datetime,
+        ) -> bool:
+            if not renewed:
+                successor = lease.model_copy(update={"expires_at": lease.expires_at + timedelta(minutes=10)})
+                result = await repository.compare_and_swap(lease, successor, observed_at=now())
+                assert result.disposition is OperationLeaseDisposition.RENEWED
+                renewed.append(successor)
+            return await settle_earlier_boot_lease(
+                lease=lease, journal=journal, events=events, leases=leases, observed_at=observed_at
+            )
+
+        monkeypatch.setattr(earlier_boot_settlement, "settle_earlier_boot_lease", renewed_first)
+
+        released = settle_earlier_boot_operations(root)
+
+        assert released == _ABANDONED_READS - 1
+        assert _held_leases(root) == tuple(renewed)
