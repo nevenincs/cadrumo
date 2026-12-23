@@ -78,7 +78,7 @@ def saved_projection_context_value(
     The ``snapshot`` parameter uses :class:`RegistrySnapshot`, which pins
     the registry declarations used by the projection.
     """
-    field = resolve_form_context_field(snapshot.revision, block)
+    field = resolve_form_context_field(snapshot.revision, block, authority=authority)
     supported = (M303Exonerado390ActivityProjectionRef, M303Exonerado390OperacionesTercerosProjectionRef)
     if not isinstance(field.projection_ref, supported):
         raise RegistryValidationError(

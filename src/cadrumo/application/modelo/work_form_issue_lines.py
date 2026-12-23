@@ -30,6 +30,7 @@ sentence for it to say while it holds them.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -315,9 +316,16 @@ class _Context:
     records: Mapping[str, _RecordValue]
     box_words: Mapping[str, str]
     listed: frozenset[tuple[str, str]]
+    said: dict[tuple[str, tuple[tuple[str, str], ...]], str] = dataclasses.field(default_factory=dict)
 
-    def say(self, key: str, /, **values: object) -> str:
-        return tr(key, locale=self.language.value, **values)
+    def say(self, key: str, /, **values: str) -> str:
+        # One form says the same sentence about the same box for each of thousands of lines.
+        asked = (key, tuple(values.items()))
+        words = self.said.get(asked)
+        if words is None:
+            words = tr(key, locale=self.language.value, **values)
+            self.said[asked] = words
+        return words
 
 
 def _record_values(form: ModeloWorkForm, language: OutputLanguage) -> dict[str, _RecordValue]:
@@ -418,7 +426,7 @@ def _owning_surface(field: ModeloFormField | None) -> SourceSurface | None:
     return None if surface is SourceSurface.NONE else surface
 
 
-def _action_words(action_key: str, field: ModeloFormField | None, context: _Context, **values: object) -> str:
+def _action_words(action_key: str, field: ModeloFormField | None, context: _Context, **values: str) -> str:
     """What to do, as one sentence that never offers to type a value into a box that takes none."""
     if field is not None and not field.takes_typed_value:
         action_key = _AT_SOURCE_ACTION_LOCALE_KEYS.get(action_key, action_key)

@@ -185,7 +185,7 @@ class LayoutWalker:
 
     def _context_block(self, block: FormContextFieldBlock) -> ModeloFormContextFieldBlock:
         language = self.context.language
-        owner = resolve_form_context_field(self.context.snapshot.revision, block)
+        owner = resolve_form_context_field(self.context.snapshot.revision, block, authority=self.context.authority)
         label = localized_heading(block.heading_key, block.official_heading, "Dato del formulario", language)
         value = (
             self._binding_context_value(owner.binding)

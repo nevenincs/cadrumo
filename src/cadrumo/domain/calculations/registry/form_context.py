@@ -9,10 +9,12 @@ from ....core.filing_projection_ref import (
     M303Exonerado390OperacionesTercerosProjectionRef,
 )
 from ..export_field_kind import CasillaFieldKind
+from .authority import PinnedAuthorityOperation
 from .binding_value_contract import BindingValueChannel
 from .errors import RegistryValidationError
 from .export import derive_export_layouts_from_bindings
 from .export_semantics import ExportDraftAttribute
+from .governed_fact_scope import GovernedFactSource
 from .schema import ModeloRevision
 from .schema_exports import ExportFieldDefinition
 from .schema_form_layouts import FormContextFieldBlock, FormFieldChoice
@@ -27,8 +29,34 @@ FORM_CONTEXT_DRAFT_ATTRIBUTES: Final = frozenset(
 )
 
 
-def resolve_form_context_field(revision: ModeloRevision, block: FormContextFieldBlock) -> ExportFieldDefinition:
-    """Resolve a :class:`ModeloRevision` context address, refusing ambiguous or unsupported fields."""
+def resolve_form_context_field(
+    revision: ModeloRevision, block: FormContextFieldBlock, *, authority: GovernedFactSource | None = None
+) -> ExportFieldDefinition:
+    """Resolve a :class:`ModeloRevision` context address, refusing ambiguous or unsupported fields.
+
+    With ``authority`` the pinned authority ``revision`` was read from, the field is resolved once
+    while that authority lives, for that very revision and block.
+    """
+    if not isinstance(authority, PinnedAuthorityOperation):
+        return _resolved_context_field(revision, block)
+    key = (
+        resolve_form_context_field,
+        revision.id,
+        block.export_layout_id,
+        block.export_record_id,
+        block.export_field_id,
+    )
+    resolved_revision, resolved_block, field = authority.remembered_answer(
+        key, lambda: (revision, block, _resolved_context_field(revision, block))
+    )
+    # The coordinates name the published revision; another revision object under them, such as one read
+    # from elsewhere, is resolved on its own.
+    if resolved_revision is revision and resolved_block is block:
+        return field
+    return _resolved_context_field(revision, block)
+
+
+def _resolved_context_field(revision: ModeloRevision, block: FormContextFieldBlock) -> ExportFieldDefinition:
     field = _context_field(revision, block)
     _require_context_choices(field, block)
     if field.kind is CasillaFieldKind.BINDING:

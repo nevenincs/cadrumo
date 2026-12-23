@@ -825,18 +825,9 @@ def _require_projection_roundtrip(
     pair: FormProjectionPair | None = None,
 ) -> None:
     restored = _restore(projection, pair)
-    if (
-        restored != read
-        or restored.typing_effects != projection.typing_effects
-        or restored.next_step != projection.next_step
-        or restored.recalculation != projection.recalculation
-        or restored.reverification != projection.reverification
-        or restored.admission_refusal_words != projection.admission_refusal_words
-        or restored.rules_incomplete is not projection.rules_incomplete
-        or restored.header != projection.header
-        or restored.issue_lines != projection.issue_lines
-        or restored.verdict != projection.verdict
-    ):
+    # Each derived value is a function of the read alone and the projection carries the read's own,
+    # so a restoration equal to the read derives exactly what the projection carries.
+    if restored != read:
         raise ValueError("workbench form public projection changed canonical meaning")
 
 

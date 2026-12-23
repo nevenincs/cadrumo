@@ -50,7 +50,7 @@ def form_context_value(
             "form context producer belongs to another modelo",
             precondition_verdict=request_verdict("form_context_producer_modelo"),
         )
-    field = resolve_form_context_field(snapshot.revision, block)
+    field = resolve_form_context_field(snapshot.revision, block, authority=authority)
     if field.projection_ref is not None:
         return saved_projection_context_value(snapshot=snapshot, revision=revision, block=block, authority=authority)
     if field.binding is not None:

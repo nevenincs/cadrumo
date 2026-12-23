@@ -328,7 +328,8 @@ def _profile_context_values(
     producers = {
         producer
         for block in _context_field_blocks(layout)
-        if (producer := resolve_form_context_field(snapshot.revision, block).producer_key) is not None
+        if (producer := resolve_form_context_field(snapshot.revision, block, authority=operation).producer_key)
+        is not None
     }
     if not producers:
         return dict[FilingProducerKey, ModeloFormScalar]()
@@ -434,13 +435,17 @@ def _m303_context_values(
 
 
 def _needed_profile_bindings(
-    layout: FormLayoutDefinition, snapshot: RegistrySnapshot, revision: CalculationRevision | None
+    layout: FormLayoutDefinition,
+    snapshot: RegistrySnapshot,
+    revision: CalculationRevision | None,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> set[BindingId]:
     """Profile-sourced bindings the layout's context fields read that the revision has no saved answer for."""
     profiles = {binding.id for binding in snapshot.revision.bindings if binding.source is BindingSourceKind.PROFILE}
     needed: set[BindingId] = set()
     for block in _context_field_blocks(layout):
-        binding = resolve_form_context_field(snapshot.revision, block).binding
+        binding = resolve_form_context_field(snapshot.revision, block, authority=operation).binding
         if binding is None or binding not in profiles:
             continue
         if revision is None or binding not in revision.binding_overrides:
@@ -469,7 +474,7 @@ def _profile_binding_context_values(
     """Resolve only declared profile binding context that has no saved answer."""
     if layout is None or not _current_profile_context_allowed(layout, snapshot, lifecycle_state):
         return dict[BindingId, ModeloFormScalar]()
-    needed = _needed_profile_bindings(layout, snapshot, revision)
+    needed = _needed_profile_bindings(layout, snapshot, revision, operation=operation)
     if not needed:
         return dict[BindingId, ModeloFormScalar]()
     try:
