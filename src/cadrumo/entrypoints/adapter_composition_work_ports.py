@@ -223,8 +223,10 @@ def build_calculation_action_ports(
     )
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.usage_ratios import load_usage_ratios
+    from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
     from ..application.aggregation.percepciones_observations_repository import PercepcionObservationPorts
     from ..application.aggregation.retencion_soportada_repository import RetencionSoportadaPorts
+    from ..application.ledger.preflight_memo import HeldLedgerPreflight, LedgerPreflightReports
     from ..application.modelo.calculation_action_ports import CalculationActionPorts
     from ..application.modelo.work_lifecycle_ports import WorkLifecyclePorts
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
@@ -262,6 +264,8 @@ def build_calculation_action_ports(
         bucket_id=normalized_bucket_id,
         objects=objects,
     )
+    # The calculation journals its own request and result there; no readiness input is.
+    journal_only = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
 
     return CalculationActionPorts(
         operation=operation,
@@ -325,6 +329,10 @@ def build_calculation_action_ports(
         prevision_social_contribution_repository=PrevisionSocialContributionRecordRepositoryAdapter(objects=objects),
         credit_resolution_reader=CreditResolutionRepositoryAdapter(objects=objects),
         relation_override_migration=RelationOverrideMigration(),
+        ledger_preflight=HeldLedgerPreflight(
+            reports=LedgerPreflightReports(),
+            store_epoch=lambda: objects.content_epoch(excluding=journal_only),
+        ),
     )
 
 

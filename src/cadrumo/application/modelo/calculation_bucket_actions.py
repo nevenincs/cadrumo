@@ -424,6 +424,7 @@ def refuse_blocked_ledger_preflight(
         usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
         operation=ports.operation,
         profile_values=record_to_path_values(checked_profile.record),
+        held=ports.ledger_preflight,
     )
     return checked_profile
 
@@ -1302,6 +1303,7 @@ def _resolve_bucket_aggregation_run(
         usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
         operation=ports.operation,
         profile_values=record_to_path_values(preparation.profile.record),
+        held=ports.ledger_preflight,
     )
     refuse_unfiled_quarter_carry(
         preparation.work_unit,

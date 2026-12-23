@@ -1,5 +1,8 @@
 """A Modelo 303 calculation reads the ledger of the year it aggregates, never the rows of other years.
 
+It also checks its period's ledger readiness once: the refusal check made before anything is
+written and the calculation's own check share one report while the store has not moved.
+
 Real encrypted store, real registry authority, real calculation. Every secure-object read the
 calculation makes is recorded by the natural keys it names, so a row of another year being read,
 probed or digested by key, or the transaction namespace being scanned whole, is seen.
@@ -25,10 +28,13 @@ from ....adapters.persistence.storage.secure_object_namespaces import TRANSACTIO
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.calculations.tests.filing_evidence import general_m303_filing_evidence
+from ....application.ledger import preflight
 from ....application.modelo.calculation_actions import TrustedMeshEvaluation
 from ....application.modelo.calculation_bucket_actions import (
+    BucketAggregationCalculationResult,
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
     evaluate_modelo_revision_from_bucket_aggregation,
+    refuse_blocked_ledger_preflight,
 )
 from ....application.modelo.work_addressing import law_selected_revision_for_work_target
 from ....application.modelo.work_lifecycle import create_work_unit
@@ -304,3 +310,67 @@ def test_the_bounded_evaluation_equals_the_one_that_ran_the_whole_ledger_migrati
     assert bounded.resolved_text_inputs == whole.resolved_text_inputs
     assert bounded.unresolved_binding_ids == whole.unresolved_binding_ids
     assert bounded.unresolved_relation_ids == whole.unresolved_relation_ids
+
+
+def _counting_preflights(monkeypatch: pytest.MonkeyPatch) -> list[Period]:
+    computed: list[Period] = []
+    compute: Callable[..., Any] = preflight._preflight_ledger_tax_readiness
+
+    def counting(**kwargs: Any) -> Any:
+        computed.append(kwargs["period"])
+        return compute(**kwargs)
+
+    monkeypatch.setattr(preflight, "_preflight_ledger_tax_readiness", counting)
+    return computed
+
+
+def _refuse_then_calculate(
+    work_unit_id: str, *, operation: PinnedAuthorityOperation, between: Callable[[], None]
+) -> BucketAggregationCalculationResult:
+    ports = build_calculation_action_ports(bucket_id=_BUCKET_ID, operation=operation)
+    refuse_blocked_ledger_preflight(work_unit_id, ports=ports)
+    between()
+    return calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
+        work_unit_id,
+        ports=ports,
+        actor="operator-A",
+        filing_instance_evidence=_filing_evidence(operation),
+        binding_values=_BINDING_VALUES,
+        iva_compensation_decision=_wallet_decision(),
+        clock=_T1,
+    )
+
+
+def test_the_refusal_check_and_the_calculation_share_one_ledger_readiness_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        work_unit_id = _seed_first_quarter(profile.repository, operation=operation)
+        computed = _counting_preflights(monkeypatch)
+        result = _refuse_then_calculate(work_unit_id, operation=operation, between=lambda: None)
+
+    assert computed == [_PERIOD]
+    assert set(result.revision.source_transaction_ids) == {transaction.transaction_id for transaction in _IN_YEAR}
+
+
+def test_a_ledger_write_between_the_checks_has_the_calculation_check_the_ledger_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    late = _transaction(
+        "buy-q1-late", direction=TransactionDirection.OUTGOING, booked=date(_YEAR, 3, 20), base=Decimal("10")
+    )
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        work_unit_id = _seed_first_quarter(profile.repository, operation=operation)
+        computed = _counting_preflights(monkeypatch)
+        repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
+
+        def add_late_purchase() -> None:
+            repository.save(
+                TransactionCatalogue.from_transactions((*_IN_YEAR, *_OTHER_YEARS, late), authority=operation),
+                operation=operation,
+            )
+
+        result = _refuse_then_calculate(work_unit_id, operation=operation, between=add_late_purchase)
+
+    assert computed == [_PERIOD, _PERIOD]
+    assert late.transaction_id in result.revision.source_transaction_ids

@@ -838,6 +838,7 @@ def raise_if_ledger_preflight_blocks_calculation(
     usage_ratio_profile_loader: UsageRatioProfileLoader,
     operation: PinnedAuthorityOperation,
     profile_values: Mapping[str, str],
+    held: HeldLedgerPreflight | None = None,
 ) -> None:
     """Refuse ledger-backed calculations whose period ledger readiness blocks.
 
@@ -853,6 +854,7 @@ def raise_if_ledger_preflight_blocks_calculation(
     could not be built from it.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
+    ``held`` serves a readiness report already computed under the same store state again.
     """
     issues = _ledger_blocking_issues(
         work_unit=work_unit,
@@ -862,6 +864,7 @@ def raise_if_ledger_preflight_blocks_calculation(
         usage_ratio_profile_loader=usage_ratio_profile_loader,
         operation=operation,
         profile_values=profile_values,
+        held=held,
     )
     if not issues:
         return

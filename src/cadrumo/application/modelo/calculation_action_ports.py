@@ -40,6 +40,7 @@ from ..calculations.iva_compensation_history_ports import IvaCompensationHistory
 from ..foreign_assets.ports import ForeignAssetRegisterRepositoryProtocol
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..invoices.source_resolver_ports import InvoiceSourceResolverPorts
+from ..ledger.preflight_memo import HeldLedgerPreflight
 from ..ledger.usage_ratio_repository import UsageRatioProfileLoader
 from ..live.borrador_100 import Borrador100SnapshotRepository
 from ..prorrata_register.ports import ProrrataRegisterServiceRepositoryProtocol
@@ -83,7 +84,13 @@ class CalculationRevisionOverrideMigrationProtocol(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class CalculationActionPorts:
-    """Required persisted authorities for one Modelo calculation invocation."""
+    """Required persisted authorities for one Modelo calculation invocation.
+
+    ``ledger_preflight`` keeps, for this one invocation, the period's ledger
+    readiness report under the store epoch it was read at, so the refusal check
+    before anything is written and the calculation's own check share it while the
+    store has not moved; ``None`` computes the report at every check.
+    """
 
     operation: PinnedAuthorityOperation
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol
@@ -113,6 +120,7 @@ class CalculationActionPorts:
     prevision_social_contribution_repository: PrevisionSocialContributionRecordReader
     credit_resolution_reader: CreditResolutionReader
     relation_override_migration: CalculationRevisionOverrideMigrationProtocol
+    ledger_preflight: HeldLedgerPreflight | None = None
 
 
 class CalculationActionPortsFactory(Protocol):
