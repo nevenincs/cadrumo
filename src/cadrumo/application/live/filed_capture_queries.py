@@ -14,6 +14,7 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
 from ...core.async_cleanup import has_async_cleanup_failure
+from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.capture_scope import (
     declares_filed_declarations_read_surface,
@@ -25,7 +26,12 @@ from ...domain.calculations.registry.schema import (
     ModeloRevision,
 )
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .errors import LiveApplicationInputError, LiveIvaSurfaceTimeoutError, raise_if_aeat_session_ended
+from .errors import (
+    LiveAeatSessionEndedError,
+    LiveApplicationInputError,
+    LiveIvaSurfaceTimeoutError,
+    raise_if_aeat_session_ended,
+)
 from .filed_data import (
     BulkFiledDataListingReport,
     FiledDataListingReport,
@@ -37,6 +43,14 @@ from .filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
+from .filed_register_ledger import (
+    FiledRegisterLedger,
+    FiledRegisterLedgerPort,
+    FiledRegisterReading,
+    filed_register_sweep_needed,
+    read_filed_register,
+)
+from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_failure_text
 from .remote_state_models import (
     FiledDataCaptureFailureRow,
 )
@@ -279,6 +293,55 @@ async def walk_or_failure_row(
         return None
 
 
+def register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:
+    """Report a pair the register gave no listing for as exactly that, never as nothing filed."""
+    error_type, message = filed_register_failure_text(answer)
+    return FiledDataCaptureFailureRow(
+        modelo=answer.modelo, year=answer.ejercicio, error_type=error_type, message=message
+    )
+
+
+async def _listed_by_the_register(
+    query_pairs: Sequence[tuple[str, int]],
+    *,
+    filed_data_port: FiledDataCapturePort,
+    register_ledger: FiledRegisterLedgerPort | None,
+    authority_operation: PinnedAuthorityOperation,
+    effect_guard: FiledEffectGuard | None,
+    on_session_write: SessionWriteReporter | None,
+) -> tuple[list[FiledDataListingRow], list[FiledDataCaptureFailureRow]]:
+    """Answer a listing from the reading a sync keeps, asking the AEAT only what that reading lacks.
+
+    The questions go through the open register's own question forms, the way a
+    sync asks them. A listing keeps nothing: what it had to ask is asked again
+    by the next listing, until a sync stores the reading.
+    """
+    ledger = register_ledger.load() if register_ledger is not None else FiledRegisterLedger()
+    reading = FiledRegisterReading(ledger=ledger)
+    moment, today = now(), today_madrid()
+    if filed_register_sweep_needed(query_pairs, ledger, today=today, moment=moment):
+        async with filed_data_port.open_register(
+            operation="live-expedientes-read",
+            authority_operation=authority_operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        ) as register:
+            reading = await read_filed_register(
+                query_pairs, ledger=ledger, register=register, today=today, moment=moment, answered_at=now
+            )
+    rows: list[FiledDataListingRow] = []
+    failures: list[FiledDataCaptureFailureRow] = []
+    for code, year in query_pairs:
+        answer = reading.answer(code, year)
+        if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
+            rows.extend(filed_data_listing_row(declaration) for declaration in answer.rows)
+        else:
+            failures.append(register_failure_row(answer))
+    if reading.session_ended:
+        raise LiveAeatSessionEndedError()
+    return rows, failures
+
+
 async def list_filed_data(
     *,
     filed_data_port: FiledDataCapturePort,
@@ -286,37 +349,30 @@ async def list_filed_data(
     year_from: int,
     year_to: int,
     authority_operation: PinnedAuthorityOperation,
+    register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> FiledDataListingReport:
-    """List declarations via AEAT and return a :class:`FiledDataListingReport`."""
+    """List one modelo's declarations from the register reading and return a :class:`FiledDataListingReport`."""
     if year_from > year_to:
         raise LiveApplicationInputError(
             translated_message="live.errors.year_range_invalid",
         )
-
-    rows: list[FiledDataListingRow] = []
-    register_scope = filed_data_port.open_register(
-        operation="live-expedientes-read",
+    rows, failures = await _listed_by_the_register(
+        tuple((modelo, year) for year in range(year_to, year_from - 1, -1)),
+        filed_data_port=filed_data_port,
+        register_ledger=register_ledger,
         authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
     )
-    async with register_scope as register:
-        for year in range(year_to, year_from - 1, -1):
-            declarations = await await_filed_register_walk(
-                register.walk(modelo=modelo, ejercicio=year),
-                modelo=modelo,
-                year=year,
-                timeout_ms=register.walk_timeout_ms,
-            )
-            rows.extend(filed_data_listing_row(declaration) for declaration in declarations)
     return FiledDataListingReport(
         modelo=modelo,
         year_from=year_from,
         year_to=year_to,
         row_count=len(rows),
         rows=tuple(rows),
+        failures=tuple(failures),
     )
 
 
@@ -327,10 +383,11 @@ async def list_filed_data_bulk(
     year_to: int,
     modelos: tuple[str, ...] | None = None,
     operation: PinnedAuthorityOperation,
+    register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> BulkFiledDataListingReport:
-    """List filed declarations across modelos with one authenticated register session.
+    """List filed declarations across modelos from the register reading, with at most one register session.
 
     Args:
         year_from: First filing year to query.
@@ -339,6 +396,7 @@ async def list_filed_data_bulk(
         operation: Generation-pinned authority operation.
         filed_data_port: Composed register acquisition capability. Its outer
             implementation owns session and browser lifecycles.
+        register_ledger: The stored register reading; a pair it answers is not asked again.
         effect_guard: Commit guard for encrypted session writes during authentication.
         on_session_write: Effect receipt callback for a published session write.
 
@@ -350,7 +408,6 @@ async def list_filed_data_bulk(
             translated_message="live.errors.year_range_invalid",
         )
     resolved_modelos = modelos if modelos is not None else operation.modelo_ids()
-    rows: list[FiledDataListingRow] = []
     query_pairs, failures = plan_filed_capture_queries(
         resolved_modelos,
         year_from=year_from,
@@ -369,23 +426,15 @@ async def list_filed_data_bulk(
             failures=tuple(failures),
         )
 
-    async with filed_data_port.open_register(
-        operation="live-expedientes-read",
+    rows, unlisted = await _listed_by_the_register(
+        query_pairs,
+        filed_data_port=filed_data_port,
+        register_ledger=register_ledger,
         authority_operation=operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
-    ) as register:
-        for code, year in query_pairs:
-            declarations = await walk_or_failure_row(
-                register.walk(modelo=code, ejercicio=year),
-                modelo=code,
-                year=year,
-                timeout_ms=register.walk_timeout_ms,
-                failures=failures,
-            )
-            if declarations is None:
-                continue
-            rows.extend(filed_data_listing_row(declaration) for declaration in declarations)
+    )
+    failures.extend(unlisted)
 
     return BulkFiledDataListingReport(
         modelos=tuple(resolved_modelos),

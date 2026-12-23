@@ -77,6 +77,7 @@ from .filed_capture_queries import (
     filed_data_capture_failure_row,
     plan_filed_capture_pair_queries,
     plan_filed_capture_queries,
+    register_failure_row,
 )
 from .filed_data import (
     select_declarations_for_capture,
@@ -114,7 +115,7 @@ from .filed_register_ledger import (
     stop_requested,
     store_filed_register_ledger,
 )
-from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_failure_text
+from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -547,14 +548,6 @@ def _pair_outcome(
     )
 
 
-def _register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:
-    """Report a pair the register gave no listing for as exactly that, never as nothing filed."""
-    error_type, message = filed_register_failure_text(answer)
-    return FiledDataCaptureFailureRow(
-        modelo=answer.modelo, year=answer.ejercicio, error_type=error_type, message=message
-    )
-
-
 def _declaration_key(declaration: FiledRegisterDeclarationProtocol) -> tuple[str, int, Period, str]:
     return declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id
 
@@ -655,7 +648,7 @@ async def _fetch_pair_declarations(
             attempted=answer.kind is not FiledRegisterAnswerKind.NOT_ASKED and asked(code, year),
             completed=False,
         )
-        failures.append(_register_failure_row(answer))
+        failures.append(register_failure_row(answer))
         await emit_filed_history_refusal(events, FILED_HISTORY_PAIR_REFUSAL_CODE)
     for code, year, answer in listed:
         wanted = tuple(row for row in answer.rows if held is None or not held(_declaration_key(row)))

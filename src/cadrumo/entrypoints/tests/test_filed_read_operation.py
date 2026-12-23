@@ -339,17 +339,21 @@ def _assert_listed_register(projected: object, filed_port: _SyntheticFiledDataPo
         "has_declaration_copy",
         "has_justificante",
     }
-    synthetic_failures = [failure for failure in listed.failures if failure.error_type == "RuntimeError"]
+    # A pair the register gave no listing for is named the way a sync names it, never as nothing filed.
+    synthetic_failures = [
+        failure for failure in listed.failures if failure.error_type == "filed_register_form_undrivable"
+    ]
     assert filed_port.register.failed_pair is not None
     assert len(synthetic_failures) == 1
-    assert synthetic_failures[0].model_dump() == {
+    assert synthetic_failures[0].model_dump(exclude={"message"}) == {
         "modelo": filed_port.register.failed_pair[0],
         "year": _FILING_YEAR,
         "period": None,
         "expediente_id": None,
-        "error_type": "RuntimeError",
-        "message": "synthetic register read failure",
+        "error_type": "filed_register_form_undrivable",
     }
+    assert synthetic_failures[0].message
+    assert "synthetic register read failure" not in synthetic_failures[0].message
     assert all(
         set(failure.model_dump()) == {"modelo", "year", "period", "expediente_id", "error_type", "message"}
         for failure in listed.failures

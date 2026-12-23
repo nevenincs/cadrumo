@@ -281,6 +281,7 @@ class FiledListExecutor:
                     year_from=payload.year_from,
                     year_to=payload.year_to,
                     operation=context.authority_operation,
+                    register_ledger=composition.ports.register_ledger,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
@@ -292,10 +293,11 @@ class FiledListExecutor:
                     year_from=payload.year_from,
                     year_to=payload.year_to,
                     authority_operation=context.authority_operation,
+                    register_ledger=composition.ports.register_ledger,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
-                rows, failures = single.rows, ()
+                rows, failures = single.rows, single.failures
         if any(not _list_row_in_scope(row, payload) for row in rows) or any(
             not _failure_in_scope(row, payload) for row in failures
         ):

@@ -54,6 +54,8 @@ class FiledDataListingReport(BaseModel):
     year_to: int
     row_count: int
     rows: tuple[FiledDataListingRow, ...]
+    #: Years the register gave no listing for, each named as what happened to it.
+    failures: tuple[FiledDataCaptureFailureRow, ...] = ()
 
 
 class BulkFiledDataListingReport(BaseModel):
