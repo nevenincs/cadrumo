@@ -18,17 +18,17 @@ session -- which is the point of the design, not a shortcut around it.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 
-from ....adapters.outbound.aeat.sede.schema import FiledDeclarationAvailability, FiledDeclarationAvailabilityReport
 from ....application.live.filed_history_discovery import (
     ExpectedFiledDeclarationGrid,
     FiledHistoryDiscoveryReport,
+    RegisterReadingAvailability,
     filed_history_discovery_report,
 )
+from ....application.live.tests.walked_register_questions import listed_nothing_availability
 from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.json_contract import NoticeSeverity, SchemaEnvelope
 from ..app_live_command_specs import LIVE_COMMAND_SPECS
@@ -40,12 +40,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _SCHEMA_KEY = "app.live.filed.discover"
 
 
-def _offered_100_2024() -> FiledDeclarationAvailabilityReport:
-    """A register option set offering one pair the profile below never expects."""
-    return FiledDeclarationAvailabilityReport(
-        items=(FiledDeclarationAvailability(modelo="100", ejercicios=(2024,)),),
-        discovered_at=datetime(2026, 8, 7, 11, 0, tzinfo=UTC),
-    )
+def _offered_100_2024() -> RegisterReadingAvailability:
+    """A register reading offering one pair the profile below never expects, with nothing listed for it."""
+    return listed_nothing_availability(("100", 2024))
 
 
 def _expects_303_2025() -> ExpectedFiledDeclarationGrid:

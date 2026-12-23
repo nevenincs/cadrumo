@@ -56,7 +56,7 @@ from .filed_history_events import (
     emit_filed_history_refusal,
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
-from .filed_register_ledger import FiledRegisterLedger, FiledRegisterLedgerPort
+from .filed_register_ledger import FiledRegisterLedger, FiledRegisterLedgerPort, stop_requested
 from .notification_ports import NotificationsPorts
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
@@ -67,7 +67,7 @@ from .remote_state_outcomes import bounded_context_text
 from .session import SessionWriteReporter
 
 if TYPE_CHECKING:
-    from datetime import date
+    from datetime import date, datetime
 
     from ...core.period import Period
     from ...domain.calculations.registry.schema import ModeloRevision
@@ -271,6 +271,9 @@ def _filed_history_pair_outcome(
         row_count=capture.row_count,
         reached_count=capture.reached_count,
         captured_count=capture.captured_count,
+        listing_remembered=capture.listing_remembered,
+        held_count=capture.held_count,
+        limit_skipped_count=capture.limit_skipped_count,
         refused=failure is not None,
         failure_type=failure.error_type if failure is not None else None,
         failure_message=failure.message if failure is not None else None,
@@ -292,6 +295,7 @@ async def _capture_discovered_filed_history(
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
     read_held: bool = False,
+    answered_since: datetime | None = None,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
@@ -308,6 +312,7 @@ async def _capture_discovered_filed_history(
         on_session_write=on_session_write,
         events=events,
         read_held=read_held,
+        answered_since=answered_since,
         cancelled=cancelled,
         operation=operation,
     )
@@ -513,10 +518,11 @@ async def pull_filed_history(
     Returns:
         The composed :class:`FiledHistoryOnboardingRun`.
     """
-    from ...core.time.clock import today_madrid
+    from ...core.time.clock import now, today_madrid
 
     resolved_today = today or today_madrid()
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DISCOVERY)
+    began = now()
     if dry_run:
         ports = replace(ports, register_ledger=_UnstoredLedger(ports.register_ledger))
     async with AsyncExitStack() as register_scope:
@@ -562,13 +568,14 @@ async def pull_filed_history(
             # Discovery has just asked everything a full sync asks: the capture
             # reads those answers and fetches every receipt again.
             read_held=full,
+            answered_since=began,
             cancelled=cancelled,
             operation=operation,
         )
     pairs = filed_history_pair_outcomes(
         discovery, capture, not_planned=frozenset(discovery.walk_pairs) - frozenset(walk_pairs)
     )
-    if dry_run:
+    if dry_run or stop_requested(cancelled):
         iva_wallet = _FiledHistoryIvaWalletStage(status="not_attempted", divergence=None, blocked=False)
         notifications = _FiledHistoryNotificationsStage(status="not_attempted", row_count=0)
     else:

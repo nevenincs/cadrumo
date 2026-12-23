@@ -24,6 +24,7 @@ from ...domain.deadlines.models import TaxpayerProfile
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
+    RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     OperationOwnedResource,
 )
@@ -38,9 +39,14 @@ from .filed_data import FiledDataListingRow
 from .filed_data_ports import FiledDataCapturePort, LocalEffectTracker
 from .filed_history_discovery import FiledHistoryDiscoveryReport, discover_filed_history, resolve_discovery_profile
 from .filed_history_events import FILED_HISTORY_PAIR_PROGRESS_UNIT
-from .filed_history_operation import FiledHistoryBrowserResourcesFactory, FiledHistoryProviderPreflight
+from .filed_history_operation import (
+    FiledHistoryBrowserResources,
+    FiledHistoryBrowserResourcesFactory,
+    FiledHistoryProviderPreflight,
+)
 from .filed_observation_ports import FiledObservationPersistencePorts
 from .live_operation_execution import (
+    CooperativeStop,
     own_provider_browser,
     publish_live_read_report,
     require_exact_profile_worker,
@@ -48,6 +54,7 @@ from .live_operation_execution import (
 )
 from .live_operation_registration import build_live_operation_definition
 from .remote_state_models import FiledDataCaptureFailureRow
+from .session import LiveSessionWriteReceipt
 
 FILED_LIST_DEFINITION_ID = "live.filed-list"
 FILED_DISCOVER_DEFINITION_ID = "live.filed-discover"
@@ -327,8 +334,14 @@ class FiledDiscoverExecutor:
         self._provider_preflight = provider_preflight
         self._profile_resolver = profile_resolver
 
-    async def execute(self, request: OperationRequest[FiledDiscoverRequest], context: OperationExecutorContext) -> str:
-        """Discover both signals and publish their canonical union report."""
+    async def execute(
+        self, request: OperationRequest[FiledDiscoverRequest], context: OperationExecutorContext
+    ) -> str | None:
+        """Discover both signals and publish their canonical union report.
+
+        A cancellation is honoured between two questions to the register: the
+        operation stops there, writes nothing more and settles as cancelled.
+        """
         require_exact_profile_worker(
             request.payload.profile_id, request.subject_ref, active_bucket_id=require_active_bucket_id()
         )
@@ -341,8 +354,39 @@ class FiledDiscoverExecutor:
         )
         # The sweep's answers are kept, so an interruption is never read as no change.
         session_receipt = await track_capture_session(context, may_write=True)
-        local = LocalEffectTracker(context.cancellation.irreversible_section)
+        stop = CooperativeStop(context)
+        stop.track(session_receipt)
+        local = LocalEffectTracker(stop.fenced(context.cancellation.irreversible_section))
 
+        try:
+            report = await self._discover(
+                request, context, composition, resources, profile, local, stop, session_receipt
+            )
+        except ValueError:
+            if not await stop.acknowledged_refusal():
+                raise
+            return None
+        if await stop.acknowledged():
+            return None
+        return await publish_live_read_report(
+            context,
+            report,
+            result_phase=_DISCOVER_PHASES[2],
+            effect=session_receipt.combine(OperationEffect.UPDATED if local.started else OperationEffect.NONE),
+            task_name="filed-discover-result",
+        )
+
+    @staticmethod
+    async def _discover(
+        request: OperationRequest[FiledDiscoverRequest],
+        context: OperationExecutorContext,
+        composition: FiledReadComposition,
+        resources: FiledHistoryBrowserResources,
+        profile: TaxpayerProfile | None,
+        local: LocalEffectTracker,
+        stop: CooperativeStop,
+        session_receipt: LiveSessionWriteReceipt,
+    ) -> FiledHistoryDiscoveryReport:
         async def pair_answered(completed: int, total: int) -> None:
             await context.events.progress(completed=completed, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT)
 
@@ -350,7 +394,7 @@ class FiledDiscoverExecutor:
             retain_failed_operation_resources(context.cleanup, family=OperationOwnedResource.PROCESS),
             resources.activate(),
         ):
-            report = await discover_filed_history(
+            return await discover_filed_history(
                 filed_data_port=composition.filed_data_port,
                 profile=profile,
                 operation=context.authority_operation,
@@ -360,15 +404,9 @@ class FiledDiscoverExecutor:
                 year_to=request.payload.year_to,
                 register_ledger=composition.ports.register_ledger,
                 full=request.payload.full,
+                cancelled=stop.requested,
                 on_answer=pair_answered,
             )
-        return await publish_live_read_report(
-            context,
-            report,
-            result_phase=_DISCOVER_PHASES[2],
-            effect=session_receipt.combine(OperationEffect.UPDATED if local.started else OperationEffect.NONE),
-            task_name="filed-discover-result",
-        )
 
 
 def build_filed_list_definition(
@@ -416,7 +454,7 @@ def build_filed_discover_definition(
         executor_type=FiledDiscoverExecutor,
         build=build,
         phase_codes=_DISCOVER_PHASES,
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     )
 
 

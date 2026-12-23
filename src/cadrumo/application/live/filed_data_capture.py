@@ -100,6 +100,7 @@ from .filed_register_ledger import (
     FiledRegisterReading,
     filed_register_sweep_needed,
     read_filed_register,
+    stop_requested,
     store_filed_register_ledger,
 )
 from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_failure_text
@@ -113,6 +114,8 @@ from .remote_state_models import (
 from .session import SessionWriteReporter
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
@@ -515,7 +518,14 @@ class _FetchedPair:
 
 
 def _pair_outcome(
-    code: str, year: int, *, attempted: bool, completed: bool, row_count: int = 0
+    code: str,
+    year: int,
+    *,
+    attempted: bool,
+    completed: bool,
+    row_count: int = 0,
+    held_count: int = 0,
+    limit_skipped_count: int = 0,
 ) -> FiledCapturePairOutcome:
     return FiledCapturePairOutcome(
         modelo=code,
@@ -525,6 +535,9 @@ def _pair_outcome(
         row_count=row_count,
         reached_count=0,
         captured_count=0,
+        listing_remembered=completed and not attempted,
+        held_count=held_count,
+        limit_skipped_count=limit_skipped_count,
     )
 
 
@@ -555,12 +568,19 @@ async def _fetch_pair_declarations(
     events: FiledHistoryEventSink | None,
     pair_outcomes: dict[tuple[str, int], FiledCapturePairOutcome],
     cancelled: Callable[[], bool] | None,
+    asked: Callable[[str, int], bool],
 ) -> list[_FetchedPair]:
     """Read from the AEAT every declaration the register listed and Cadrumo does not hold yet.
 
     Nothing is stored here. ``held`` names the declarations already in custody,
     which are not fetched again. With no open register only the pair accounting
-    is made, which is all there is to do when nothing new was listed.
+    is made, which is all there is to do when nothing new was listed. ``asked``
+    says whether the register was asked for a pair in this operation: a listing
+    it was not asked for is reported as remembered, never as walked.
+
+    ``limit`` caps the declarations read, not the pairs asked: each pair says
+    how many of its listed declarations were left unread as held and how many
+    because the limit was met.
     """
     fetched: list[_FetchedPair] = []
     reached = 0
@@ -570,21 +590,28 @@ async def _fetch_pair_declarations(
     for code, year in query_pairs:
         answer = reading.answer(code, year)
         if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
-            pair_outcomes[code, year] = _pair_outcome(
-                code, year, attempted=True, completed=True, row_count=len(answer.rows)
-            )
             listed.append((code, year, answer))
             continue
         pair_outcomes[code, year] = _pair_outcome(
-            code, year, attempted=answer.kind is not FiledRegisterAnswerKind.NOT_ASKED, completed=False
+            code,
+            year,
+            attempted=answer.kind is not FiledRegisterAnswerKind.NOT_ASKED and asked(code, year),
+            completed=False,
         )
         failures.append(_register_failure_row(answer))
         await emit_filed_history_refusal(events, FILED_HISTORY_PAIR_REFUSAL_CODE)
     for code, year, answer in listed:
         wanted = tuple(row for row in answer.rows if held is None or not held(_declaration_key(row)))
-        within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached)
-        if within_limit is None:
-            break
+        within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached) or ()
+        pair_outcomes[code, year] = _pair_outcome(
+            code,
+            year,
+            attempted=asked(code, year),
+            completed=True,
+            row_count=len(answer.rows),
+            held_count=len(answer.rows) - len(wanted),
+            limit_skipped_count=len(wanted) - len(within_limit),
+        )
         if not within_limit or session_ended or (cancelled is not None and cancelled()):
             continue
         if opened_register is None:
@@ -626,8 +653,14 @@ async def _fetch_pair_declarations(
                 unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
             )
         fetched.append(pair)
-        if limit is not None and reached >= limit:
-            break
+    log.info(
+        "filed declarations read pairs=%d listed=%d read=%d held=%d over_limit=%d",
+        len(query_pairs),
+        sum(len(answer.rows) for _code, _year, answer in listed),
+        reached,
+        sum(pair_outcomes[code, year].held_count for code, year, _answer in listed),
+        sum(pair_outcomes[code, year].limit_skipped_count for code, year, _answer in listed),
+    )
     return fetched
 
 
@@ -659,14 +692,11 @@ async def _store_fetched_pairs(
                 dry_run=dry_run,
                 effect_guard=effect_guard,
             )
-        outcome = FiledCapturePairOutcome(
-            modelo=pair.code,
-            year=pair.year,
-            walk_attempted=True,
-            walk_completed=True,
-            row_count=pair.row_count,
-            reached_count=accumulator.reached_count - reached_before,
-            captured_count=len(accumulator.observation_paths) - captured_before,
+        outcome = pair_outcomes[pair.code, pair.year].model_copy(
+            update={
+                "reached_count": accumulator.reached_count - reached_before,
+                "captured_count": len(accumulator.observation_paths) - captured_before,
+            }
         )
         outcome.require_consistent()
         pair_outcomes[pair.code, pair.year] = outcome
@@ -692,6 +722,7 @@ async def _capture_filed_data_query_pairs(
     register_ledger: FiledRegisterLedgerPort | None = None,
     full: bool = False,
     read_held: bool = False,
+    answered_since: datetime | None = None,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> None:
@@ -702,6 +733,9 @@ async def _capture_filed_data_query_pairs(
     every pair is asked and every listed declaration is read. No local write
     happens between two requests to the AEAT.
     """
+    if stop_requested(cancelled):
+        # Asked to stop before the first request: every pair stays not attempted.
+        return
     total = pair_total if pair_total is not None else len(query_pairs)
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_REGISTER_ACCESS)
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PAIR_WALK)
@@ -710,15 +744,25 @@ async def _capture_filed_data_query_pairs(
     moment, today = now(), today_madrid()
     held = ports.observation_persistence.holds_observation if remembers and not (full or read_held) else None
     reading = FiledRegisterReading(ledger=ledger)
-    sweep_needed = filed_register_sweep_needed(query_pairs, ledger, today=today, moment=moment, full=full)
+    sweep_needed = filed_register_sweep_needed(
+        query_pairs, ledger, today=today, moment=moment, answered_since=answered_since, full=full
+    )
+
+    reported = pair_completed
 
     async def answered(completed: int, _planned: int) -> None:
+        nonlocal reported
+        reported = min(total, pair_completed + completed)
         await emit_filed_history_progress(
-            events,
-            completed=min(total, pair_completed + completed),
-            total=total,
-            unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT,
+            events, completed=reported, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT
         )
+
+    async def every_pair_accounted() -> None:
+        # Pairs answered from memory were not counted one by one.
+        if reported < total and not stop_requested(cancelled):
+            await emit_filed_history_progress(
+                events, completed=total, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT
+            )
 
     def lists_something_new() -> bool:
         return any(
@@ -740,6 +784,19 @@ async def _capture_filed_data_query_pairs(
         pair_outcomes=pair_outcomes,
         cancelled=cancelled,
     )
+
+    def asked(reading: FiledRegisterReading) -> Callable[[str, int], bool]:
+        stored = reading.ledger.by_pair()
+
+        def asked_pair(code: str, year: int) -> bool:
+            known = stored.get((code, year))
+            # What an earlier stage of this operation asked counts as asked by it.
+            return (code, year) in reading.asked_now or (
+                answered_since is not None and known is not None and known.asked_at >= answered_since
+            )
+
+        return asked_pair
+
     if sweep_needed or lists_something_new():
         async with filed_data_port.open_register(
             operation="live-expedientes-read",
@@ -754,15 +811,26 @@ async def _capture_filed_data_query_pairs(
                     register=opened_register,
                     today=today,
                     moment=moment,
+                    answered_since=answered_since,
+                    answered_at=now,
                     full=full,
                     cancelled=cancelled,
                     on_answer=answered,
                 )
+            await every_pair_accounted()
             # Nothing more can be read once the AEAT has ended the session.
-            fetched = await fetch(reading, opened_register=opened_register, session_ended=reading.session_ended)
+            fetched = await fetch(
+                reading,
+                opened_register=opened_register,
+                session_ended=reading.session_ended,
+                asked=asked(reading),
+            )
     else:
-        fetched = await fetch(reading, opened_register=None)
-    await emit_filed_history_progress(events, completed=total, total=total, unit_code=FILED_HISTORY_PAIR_PROGRESS_UNIT)
+        await every_pair_accounted()
+        fetched = await fetch(reading, opened_register=None, asked=asked(reading))
+    if stop_requested(cancelled):
+        # A sync asked to stop writes nothing: what it read is read again by the next run.
+        return
     await _store_fetched_pairs(
         fetched,
         accumulator=accumulator,
@@ -1054,6 +1122,7 @@ async def capture_filed_data_bulk(
     on_session_write: SessionWriteReporter | None = None,
     full: bool = False,
     read_held: bool = False,
+    answered_since: datetime | None = None,
     cancelled: Callable[[], bool] | None = None,
     operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
@@ -1094,6 +1163,8 @@ async def capture_filed_data_bulk(
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record a provider session write in the operation receipt.
         read_held: Read again the declarations already held, without asking the register again.
+        answered_since: When the operation this capture is a stage of began: what an
+            earlier stage of it asked the register is not asked again.
         full: Ask every pair and read every declaration whatever is remembered.
         cancelled: Whether the caller wants the sweep to stop between two
             requests; what was read stands and the rest is reported as not asked.
@@ -1156,8 +1227,19 @@ async def capture_filed_data_bulk(
         register_ledger=ports.register_ledger,
         full=full,
         read_held=read_held,
+        answered_since=answered_since,
         cancelled=cancelled,
     )
+    if stop_requested(cancelled):
+        return _empty_bulk_filed_capture_report(
+            output_root=output_root,
+            modelos=resolved_modelos,
+            year_from=year_from,
+            year_to=year_to,
+            failures=failures,
+            pair_outcomes=tuple(pair_outcomes.values()),
+            dry_run=dry_run,
+        )
 
     return await _settle_bulk_filed_capture_report(
         output_root=output_root,

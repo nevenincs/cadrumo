@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 from uuid import UUID
 
@@ -21,7 +22,9 @@ from cadrumo.application.live.filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
+from cadrumo.application.live.filed_history_discovery import readable_register_modelos
 from cadrumo.application.live.filed_history_operation import FiledHistoryBrowserResourcesFactory
+from cadrumo.application.live.filed_observation_ports import FiledObservationPersistencePorts
 from cadrumo.application.live.filed_read_operation import (
     FILED_DISCOVER_DEFINITION_ID,
     FILED_LIST_DEFINITION_ID,
@@ -36,6 +39,7 @@ from cadrumo.application.live.filed_read_operation import (
     build_filed_list_definition,
     build_filed_list_registration,
 )
+from cadrumo.application.live.filed_register_ledger import FiledRegisterLedger
 from cadrumo.application.live.session import SessionWriteReporter
 from cadrumo.application.operations.access_resolution import resolve_operation_access
 from cadrumo.application.operations.capabilities import OperationOwnedResource
@@ -102,21 +106,57 @@ class _SyntheticDeclaration:
     declaration_copy_cell_index: int | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class _AvailabilityItem:
-    modelo: str
-    ejercicios: tuple[int, ...]
-    years_read: bool = True
+_FILED_ROW_COUNT = 4
 
 
-@dataclass(frozen=True, slots=True)
-class _AvailabilityReport:
-    items: tuple[_AvailabilityItem, ...]
-    answered_pairs: tuple[tuple[str, int, int | None], ...]
+class _MemoryLedger:
+    """Keep the register ledger in memory, counting its writes."""
+
+    def __init__(self) -> None:
+        self.ledger = FiledRegisterLedger()
+        self.stores = 0
+
+    def load(self) -> FiledRegisterLedger:
+        return self.ledger
+
+    def store(self, ledger: FiledRegisterLedger) -> None:
+        self.ledger = ledger
+        self.stores += 1
+
+
+class _DiscoveredRegister:
+    """Answer discovery by pair: one year of one modelo filed, its newest year unreadable, nothing else."""
+
+    sign_in_method = TEST_SIGN_IN_METHOD
+    walk_timeout_ms = 1000
+
+    def __init__(self, trace: list[str]) -> None:
+        self._trace = trace
+        self.asked: list[tuple[str, int]] = []
 
     @property
-    def offered_pairs(self) -> tuple[tuple[str, int], ...]:
-        return tuple((item.modelo, year) for item in self.items for year in item.ejercicios)
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
+    async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
+        self._trace.append("register-question")
+        self.asked.append((modelo, ejercicio))
+        if (modelo, ejercicio) == ("303", _FILING_YEAR):
+            raise RuntimeError("synthetic register read failure")
+        if (modelo, ejercicio) != ("303", _FILING_YEAR - 1):
+            return ()
+        return cast(
+            tuple[FiledRegisterDeclarationProtocol, ...],
+            tuple(
+                _SyntheticDeclaration(
+                    modelo,
+                    ejercicio,
+                    Period.from_year_and_code(ejercicio, f"{quarter}T"),
+                    expediente_id=f"{_EXPEDIENTE_ID[:-2]}{quarter}A",
+                )
+                for quarter in range(1, _FILED_ROW_COUNT + 1)
+            ),
+        )
 
 
 class _SyntheticRegister:
@@ -164,15 +204,8 @@ class _SyntheticFiledDataPort:
         self._trace = trace
         self._resource_is_active = resource_is_active
         self.register = _SyntheticRegister(trace)
-        self._availability = _AvailabilityReport(
-            items=(
-                _AvailabilityItem(modelo="100", ejercicios=(_FILING_YEAR,)),
-                _AvailabilityItem(modelo="303", ejercicios=(_FILING_YEAR - 1, _FILING_YEAR)),
-            ),
-            answered_pairs=(("100", _FILING_YEAR, 0), ("303", _FILING_YEAR, None), ("303", _FILING_YEAR - 1, 4)),
-        )
+        self.discovered = _DiscoveredRegister(trace)
         self.register_authorities: list[PinnedAuthorityOperation | None] = []
-        self.availability_operations: list[str] = []
 
     @asynccontextmanager
     async def open_register(
@@ -188,12 +221,15 @@ class _SyntheticFiledDataPort:
         assert effect_guard is not None and on_session_write is not None
         self.register_authorities.append(authority_operation)
         self._trace.append("register-open")
-        yield cast(FiledDataRegisterPort, self.register)
+        # The listing opens the register first; discovery opens it second.
+        opened = self.register if len(self.register_authorities) == 1 else self.discovered
+        yield cast(FiledDataRegisterPort, opened)
 
 
 @dataclass(frozen=True, slots=True)
 class _Composition:
     filed_data_port: FiledDataCapturePort
+    ports: FiledObservationPersistencePorts
 
 
 def _assert_exact_external_client_access[RequestPayloadT: BaseModel](
@@ -225,12 +261,12 @@ def _assert_exact_external_client_access[RequestPayloadT: BaseModel](
     assert_foreign_profile_refused(registry=registry, request=request, context=context)
 
 
-def _assert_settled_without_effect(terminal: OperationPersistedSnapshot) -> None:
+def _assert_settled(terminal: OperationPersistedSnapshot, effect: OperationEffect) -> None:
     assert terminal.lifecycle is OperationLifecycle.TERMINAL
     assert terminal.terminal_condition is OperationTerminalCondition.SUCCEEDED
-    assert terminal.effect is OperationEffect.NONE
+    assert terminal.effect is effect
     assert terminal.terminal_receipt is not None
-    assert terminal.terminal_receipt.effect is OperationEffect.NONE
+    assert terminal.terminal_receipt.effect is effect
 
 
 def _assert_listed_register(projected: object, filed_port: _SyntheticFiledDataPort) -> None:
@@ -280,7 +316,7 @@ def _assert_listed_register(projected: object, filed_port: _SyntheticFiledDataPo
     )
 
 
-def _assert_discovered_pairs(projected: object) -> None:
+def _assert_discovered_pairs(projected: object, grid: list[tuple[str, int]]) -> None:
     discover_projected = projected
     assert isinstance(discover_projected, OperationResultProjectionSuccessV1)
     assert isinstance(discover_projected.projection, FiledDiscoverPublicResultV1)
@@ -296,19 +332,18 @@ def _assert_discovered_pairs(projected: object) -> None:
         "scoping_signal",
     }
     assert [(row.modelo, row.ejercicio, row.declaration_count) for row in discovered.filed] == [
-        ("303", _FILING_YEAR - 1, 4)
+        ("303", _FILING_YEAR - 1, _FILED_ROW_COUNT)
     ]
-    assert discovered.searched_count == 3
+    # Every pair was searched for, the one that failed included; it is named as unanswered, not as empty.
+    assert discovered.searched_count == len(grid)
     assert [(row.modelo, row.ejercicio) for row in discovered.unanswered] == [("303", _FILING_YEAR)]
     assert discovered.offered_modelos_not_read == ()
     assert discovered.profile_year_span_determined is False
     assert discovered.register_options_read is True
     assert discovered.scoping_signal is RegisterScopingSignal.INCONCLUSIVE
-    assert tuple((pair.modelo, pair.ejercicio, pair.signals) for pair in discovered.pairs) == (
-        ("100", _FILING_YEAR, (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,)),
-        ("303", _FILING_YEAR, (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,)),
-        ("303", _FILING_YEAR - 1, (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,)),
-    )
+    assert [(pair.modelo, pair.ejercicio, pair.signals) for pair in discovered.pairs] == [
+        (modelo, year, (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,)) for modelo, year in grid
+    ]
     assert all(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY not in pair.signals for pair in discovered.pairs)
 
 
@@ -323,7 +358,12 @@ def test_supervisor_records_filed_list_and_discover_for_exact_external_client_pr
             return any(resource.activation_depth == 1 for resource in resources)
 
         filed_port = _SyntheticFiledDataPort(trace=trace, resource_is_active=resource_is_active)
-        composition = _Composition(filed_data_port=cast(FiledDataCapturePort, filed_port))
+        ledger = _MemoryLedger()
+        readable = readable_register_modelos(authority)
+        composition = _Composition(
+            filed_data_port=cast(FiledDataCapturePort, filed_port),
+            ports=cast(FiledObservationPersistencePorts, cast(object, SimpleNamespace(register_ledger=ledger))),
+        )
         list_preflights: list[tuple[UUID, PinnedAuthorityOperation]] = []
         discover_preflights: list[tuple[UUID, PinnedAuthorityOperation]] = []
         profile_resolutions: list[PinnedAuthorityOperation] = []
@@ -382,7 +422,7 @@ def test_supervisor_records_filed_list_and_discover_for_exact_external_client_pr
         discover_request = OperationRequest(
             definition_id=FILED_DISCOVER_DEFINITION_ID,
             subject_ref=profile_operation_subject(profile.bucket_id),
-            payload=FiledDiscoverRequest(profile_id=profile_id),
+            payload=FiledDiscoverRequest(profile_id=profile_id, year_from=_FILING_YEAR - 1, year_to=_FILING_YEAR),
         )
         _assert_exact_external_client_access(
             registry=registry,
@@ -420,18 +460,22 @@ def test_supervisor_records_filed_list_and_discover_for_exact_external_client_pr
             )
         )
 
-    _assert_settled_without_effect(list_terminal)
+    _assert_settled(list_terminal, OperationEffect.NONE)
     _assert_listed_register(list_projected, filed_port)
-    _assert_settled_without_effect(discover_terminal)
-    _assert_discovered_pairs(discover_projected)
+    # Discovery keeps the register's answers, so it settles as a local write.
+    _assert_settled(discover_terminal, OperationEffect.UPDATED)
+    grid = [(modelo, year) for modelo in sorted(readable) for year in (_FILING_YEAR, _FILING_YEAR - 1)]
+    assert filed_port.discovered.asked == grid
+    assert ledger.stores == 1
+    assert sorted(ledger.ledger.by_pair()) == sorted(grid)
+    _assert_discovered_pairs(discover_projected, grid)
     assert profile_resolutions == [authority]
 
     assert list_preflights == [(profile_id, authority)]
     assert discover_preflights == [(profile_id, authority)]
-    assert filed_port.register_authorities == [authority]
-    assert filed_port.availability_operations == ["live-expedientes-read"]
+    assert filed_port.register_authorities == [authority, authority]
     assert trace.index("list-preflight") < trace.index("register-open")
-    assert trace.index("discover-preflight") < trace.index("availability-read")
+    assert trace.index("discover-preflight") < trace.index("register-question")
     assert trace.index("discover-preflight") < trace.index("profile-resolver")
     assert trace.index("profile-resolver") < trace.index("discover-composition")
     assert len(resources) == 2

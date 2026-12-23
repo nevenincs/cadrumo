@@ -50,6 +50,7 @@ from ...application.operations.models import OperationIdentity, OperationRequest
 from ...application.operations.persistence.journal import OperationPersistedSnapshot
 from ...application.operations.registry import OperationRegistry
 from ...application.user_profile.access_errors import ProfileAccessRefusedError
+from ...core.i18n.render import tr
 from ...core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -335,6 +336,8 @@ def test_bulk_capture_projects_isolated_query_failures_after_all_remote_reads(
             events.append(f"effect:{effect.value}")
 
     class Cancellation:
+        cancellation_requested = False
+
         @asynccontextmanager
         async def irreversible_section(self) -> AsyncGenerator[None]:
             events.append("guard-enter")
@@ -432,8 +435,11 @@ def test_bulk_capture_projects_isolated_query_failures_after_all_remote_reads(
     assert projected.failed_count == 1
     assert len(projected.snapshot_ids) == 1
     assert (projected.failures[0].modelo, projected.failures[0].year) == ("303", _FILING_YEAR)
-    assert projected.failures[0].error_type == "RuntimeError"
-    assert "temporary register failure" in projected.failures[0].message
+    # The pair is named as one the register gave no listing for, in the person's language.
+    assert projected.failures[0].error_type == "filed_register_form_undrivable"
+    assert projected.failures[0].message == tr(
+        "live.filed.register.no_listing.form_undrivable", modelo="303", ejercicio=_FILING_YEAR
+    )
 
     guard_count = events.count("guard-enter")
 

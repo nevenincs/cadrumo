@@ -5583,6 +5583,14 @@
 "live.filed.pull_all.expected_but_not_found.other": "Tu perfil declarado espera una declaración en {count} pares modelo/ejercicio para los que el registro de la AEAT no devolvió ninguna: {pairs}. Comprueba si llegaron a presentarse.",
 "live.filed.pull_all.recapture_divergence.one": "Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count} valor de casilla observado anteriormente: {casillas}. La AEAT puede tener una declaración rectificada.",
 "live.filed.pull_all.recapture_divergence.other": "Volver a capturar el modelo {modelo} {period} {ejercicio} cambió {count} valores de casilla observados anteriormente: {casillas}. La AEAT puede tener una declaración rectificada.",
+"live.filed.register.no_listing.form_message": "El registro de la AEAT respondió a la búsqueda del modelo {modelo}, ejercicio {ejercicio}, con un mensaje que Cadrumo no reconoce, así que no se leyeron sus declaraciones.",
+"live.filed.register.no_listing.form_undrivable": "El formulario del registro de la AEAT dejó de responder durante la búsqueda del modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron sus declaraciones.",
+"live.filed.register.no_listing.incomplete_listing": "El registro de la AEAT mostró solo una parte de la lista del modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron sus declaraciones.",
+"live.filed.register.no_listing.not_asked": "El modelo {modelo}, ejercicio {ejercicio}, no se consultó en esta sincronización. Esto no dice nada sobre si se presentó.",
+"live.filed.register.no_listing.not_readable_with_sign_in": "La AEAT no muestra las declaraciones del modelo {modelo} con este método de inicio de sesión, así que no se leyó el ejercicio {ejercicio}.",
+"live.filed.register.no_listing.rows_shown": "Mostró {shown} de {announced} filas.",
+"live.filed.register.no_listing.session_ended": "La sesión de la AEAT terminó antes de leer el modelo {modelo}, ejercicio {ejercicio}. Vuelve a iniciar sesión y repite la sincronización.",
+"live.filed.register.no_listing.timeout": "El registro de la AEAT no respondió a tiempo para el modelo {modelo}, ejercicio {ejercicio}, así que no se leyeron sus declaraciones.",
 "llm.evidence.off_host_barred": "Rechazado: esta instalación nunca envía documentos del contribuyente fuera de este equipo, así que %{provider} no puede leer este. Elige un modelo que se ejecute en tu equipo.",
 "mcp.cli.credential_reference_help": "la referencia protegida de una clave que la persona emitió con ``config automation``; requiere --profile-id",
 "mcp.cli.description": "Punto de entrada MCP instalado: el servidor stdio, o la puerta que el escritorio inicia con su pipe para servir por HTTP.",
@@ -10941,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "485bc6ff89bd6e220db8e004fb45d713203001f42a9bb255e6d7a3e8864afbc0"
+"source_sha256": "19b5ac5812d1dca6351609bb3069a8fd71380b198acf9f8fb02feedeae1bdbff"
 }

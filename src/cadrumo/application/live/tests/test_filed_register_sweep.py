@@ -18,6 +18,7 @@ from cadrumo.application.live.filed_register_sweep import (
     FiledRegisterAnswerKind,
     FiledRegisterFailureReason,
     FiledRegisterPairAnswer,
+    FiledRegisterSweepResult,
     deal_filed_register_questions,
     filed_register_answer,
     sweep_filed_register,
@@ -147,6 +148,36 @@ async def test_a_form_that_stops_working_leaves_the_rest_not_asked_never_empty()
 
 
 @pytest.mark.asyncio
+async def test_a_form_that_stops_working_hands_its_pairs_to_a_form_that_still_answers() -> None:
+    stopped = _Form(failing=FiledRegisterFailureReason.FORM_UNDRIVABLE)
+    answering = _Form()
+    plan = tuple((modelo, _OPEN - back) for modelo in ("303", "130") for back in range(5))
+
+    result = await sweep_filed_register(plan, forms=(stopped, answering), question_timeout_seconds=5)
+
+    assert len(stopped.asked) == 3
+    assert result.count(FiledRegisterAnswerKind.FAILED) == 3
+    assert result.count(FiledRegisterAnswerKind.NOT_ASKED) == 0
+    assert result.count(FiledRegisterAnswerKind.ROWS) == 7
+    assert sorted(stopped.asked + answering.asked) == sorted(plan)
+
+
+@pytest.mark.asyncio
+async def test_pairs_handed_on_with_no_form_left_stay_not_asked() -> None:
+    forms = (
+        _Form(failing=FiledRegisterFailureReason.FORM_UNDRIVABLE),
+        _Form(failing=FiledRegisterFailureReason.TIMEOUT),
+    )
+    plan = tuple((modelo, _OPEN - back) for modelo in ("303", "130") for back in range(5))
+
+    result = await sweep_filed_register(plan, forms=forms, question_timeout_seconds=5)
+
+    assert [len(form.asked) for form in forms] == [3, 3]
+    assert result.count(FiledRegisterAnswerKind.FAILED) == 6
+    assert result.count(FiledRegisterAnswerKind.NOT_ASKED) == 4
+
+
+@pytest.mark.asyncio
 async def test_a_question_over_its_time_fails_as_a_timeout() -> None:
     form = _Form(delay=0.2)
 
@@ -219,6 +250,69 @@ async def test_several_workers_ask_at_once_and_merge_to_the_single_worker_answer
     assert sum(form.offered_reads for form in workers) == 1
     # Five questions of 0.05 s each: three workers finish in well under their sum.
     assert elapsed < 0.05 * len(alone.asked)
+
+
+def test_the_plan_is_everything_first_and_afterwards_only_what_can_have_changed() -> None:
+    """The incremental rule, with every year read from the clock."""
+    years = tuple(_OPEN - back for back in range(5))
+    answered = tuple((modelo, year) for modelo in ("130", "303", _REFUSED) for year in years)
+    grid = (*answered, ("111", years[-1]))
+    never_synced = FiledRegisterLedger()
+    long_ago, fresh_since = _NOW - timedelta(days=30), _NOW - timedelta(minutes=15)
+
+    first = plan_filed_register_questions(
+        grid, never_synced, today=_TODAY, fresh_since=fresh_since, sign_in_method=_METHOD
+    )
+    assert first == grid
+
+    failed = ("130", years[-1])
+    swept = FiledRegisterSweepResult(
+        answers=tuple(
+            filed_register_answer(
+                modelo,
+                year,
+                FiledRegisterAnswerKind.NOT_READABLE_WITH_SIGN_IN
+                if modelo == _REFUSED
+                else FiledRegisterAnswerKind.FAILED
+                if (modelo, year) == failed
+                else FiledRegisterAnswerKind.ROWS,
+                failure_reason=FiledRegisterFailureReason.FORM_MESSAGE if (modelo, year) == failed else None,
+            )
+            for modelo, year in answered
+        ),
+        offered_modelos=("111", "130", "303", _REFUSED),
+    )
+    ledger = never_synced.with_sweep(swept, asked_at=long_ago, sign_in_method=_METHOD)
+
+    later = plan_filed_register_questions(grid, ledger, today=_TODAY, fresh_since=fresh_since, sign_in_method=_METHOD)
+    open_years = (_TODAY.year, _TODAY.year - 1)
+    assert later == (
+        *(("130", year) for year in open_years),
+        failed,
+        *(("303", year) for year in open_years),
+        ("111", years[-1]),
+    )
+
+    other_sign_in = plan_filed_register_questions(
+        grid, ledger, today=_TODAY, fresh_since=fresh_since, sign_in_method=_OTHER_METHOD
+    )
+    assert set(other_sign_in) - set(later) == {(_REFUSED, year) for year in years}
+
+    everything = plan_filed_register_questions(
+        grid, ledger, today=_TODAY, fresh_since=fresh_since, sign_in_method=_METHOD, full=True
+    )
+    assert everything == grid
+
+    same_sync = plan_filed_register_questions(
+        answered,
+        never_synced.with_sweep(
+            swept.model_copy(update={"answers": swept.answers[1:]}), asked_at=_NOW, sign_in_method=_METHOD
+        ),
+        today=_TODAY,
+        fresh_since=fresh_since,
+        sign_in_method=_METHOD,
+    )
+    assert same_sync == (answered[0], failed)
 
 
 @pytest.mark.asyncio

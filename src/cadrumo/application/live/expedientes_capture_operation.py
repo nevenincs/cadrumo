@@ -19,7 +19,10 @@ from ..auth.operator_scope_ports import OperatorScopePorts
 from ..auth.protocols import BrowserSessionFactoryPort
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES
+from ..operations.capabilities import (
+    RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
+    RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
+)
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
@@ -28,12 +31,18 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .expedientes import PersistedExpedientesSnapshot, capture_expedientes_bulk, capture_expedientes_with_outcome
 from .expedientes_ports import ExpedientesPortsFactory
+from .filed_data_ports import FiledEffectGuard
 from .filed_history_operation import (
     FiledHistoryBrowserResources,
     FiledHistoryBrowserResourcesFactory,
     FiledHistoryProviderPreflight,
 )
-from .live_operation_execution import fenced_persistence_guard, own_provider_browser, publish_live_capture_report
+from .live_operation_execution import (
+    CooperativeStop,
+    fenced_persistence_guard,
+    own_provider_browser,
+    publish_live_capture_report,
+)
 from .live_operation_registration import build_live_operation_definition, require_live_capture_receipt
 from .remote_state_models import ExpedientesBulkCaptureFailureRow, ExpedientesBulkCaptureReport
 from .session import LiveSessionWriteReceipt
@@ -188,11 +197,15 @@ class _CaptureExecutorBase:
 
     @staticmethod
     async def _publish(
-        report: BaseModel, changed: bool, context: OperationExecutorContext, session_receipt: LiveSessionWriteReceipt
+        report: BaseModel,
+        changed: bool,
+        context: OperationExecutorContext,
+        session_receipt: LiveSessionWriteReceipt,
+        fence: FiledEffectGuard | None = None,
     ) -> str:
         effect = OperationEffect.UPDATED if changed else OperationEffect.NONE
         return await publish_live_capture_report(
-            context, report, result_phase=_PHASES[3], effect=session_receipt.combine(effect)
+            context, report, result_phase=_PHASES[3], effect=session_receipt.combine(effect), fence=fence
         )
 
 
@@ -236,13 +249,30 @@ class ExpedientesBulkCaptureExecutor(_CaptureExecutorBase):
 
     async def execute(
         self, request: OperationRequest[ExpedientesBulkCaptureRequest], context: OperationExecutorContext
-    ) -> str:
-        payload = request.payload
+    ) -> str | None:
+        """Capture the bulk snapshot; a cancellation is honoured between two questions to the register."""
         if request.definition_id != EXPEDIENTES_BULK_CAPTURE_DEFINITION_ID:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        bucket_id = _require_profile(payload.profile_id, request.subject_ref, request.definition_id, context)
-        browser_resources = await self._prepare(payload.profile_id, context)
-        session_receipt = LiveSessionWriteReceipt(context.events.effect)
+        bucket_id = _require_profile(request.payload.profile_id, request.subject_ref, request.definition_id, context)
+        browser_resources = await self._prepare(request.payload.profile_id, context)
+        stop = CooperativeStop(context)
+        try:
+            return await self._capture(request.payload, bucket_id, browser_resources, context, stop)
+        except ValueError:
+            if not await stop.acknowledged_refusal():
+                raise
+            return None
+
+    async def _capture(
+        self,
+        payload: ExpedientesBulkCaptureRequest,
+        bucket_id: str,
+        browser_resources: FiledHistoryBrowserResources,
+        context: OperationExecutorContext,
+        stop: CooperativeStop,
+    ) -> str | None:
+        session_receipt = stop.track(LiveSessionWriteReceipt(context.events.effect))
+        fence = stop.fenced(context.cancellation.irreversible_section)
         with browser_resources.activate():
             report = await capture_expedientes_bulk(
                 bucket_id=bucket_id,
@@ -254,12 +284,15 @@ class ExpedientesBulkCaptureExecutor(_CaptureExecutorBase):
                 browser_session_factory=self._browser_session_factory,
                 operator_scope_ports=self._operator_scope_ports,
                 authority_operation=context.authority_operation,
-                effect_guard=fenced_persistence_guard(context, persist_phase=_PHASES[2]),
+                effect_guard=stop.fenced(fenced_persistence_guard(context, persist_phase=_PHASES[2])),
                 on_session_write=session_receipt,
+                cancelled=stop.requested,
             )
         if report.bucket_id != bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-        return await self._publish(report, report.newly_persisted, context, session_receipt)
+        if await stop.acknowledged():
+            return None
+        return await self._publish(report, report.newly_persisted, context, session_receipt, fence)
 
 
 def build_expedientes_single_capture_definition(
@@ -324,7 +357,7 @@ def build_expedientes_bulk_capture_definition(
         executor_type=ExpedientesBulkCaptureExecutor,
         build=build,
         phase_codes=_PHASES,
-        capabilities=RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
     )
 
 

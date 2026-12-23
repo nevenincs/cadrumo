@@ -66,6 +66,10 @@ def filed_capture_lines(
     )
     if isinstance(report, BulkFiledDataCaptureReport):
         lines.append(metric_line("pair_count", len(report.pair_outcomes)))
+        lines.append(metric_line("asked_pair_count", report.asked_pair_count))
+        lines.append(metric_line("remembered_pair_count", report.remembered_pair_count))
+        lines.append(metric_line("held_count", report.held_count))
+        lines.append(metric_line("limit_skipped_count", report.limit_skipped_count))
         lines.extend(
             metric_line(
                 "pair",
@@ -78,6 +82,9 @@ def filed_capture_lines(
                         f"rows={pair.row_count}",
                         f"reached={pair.reached_count}",
                         f"captured={pair.captured_count}",
+                        f"remembered={pair.listing_remembered}",
+                        f"held={pair.held_count}",
+                        f"over_limit={pair.limit_skipped_count}",
                     )
                 ),
             )

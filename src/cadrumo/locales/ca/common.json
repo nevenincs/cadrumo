@@ -5583,6 +5583,14 @@
 "live.filed.pull_all.expected_but_not_found.other": "El teu perfil declarat espera una declaració en {count} parells model/exercici per als quals el registre de l'AEAT no en va retornar cap: {pairs}. Comprova si es van arribar a presentar.",
 "live.filed.pull_all.recapture_divergence.one": "Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat {count} valor de casella observat anteriorment: {casillas}. L'AEAT pot tenir una declaració rectificada.",
 "live.filed.pull_all.recapture_divergence.other": "Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat {count} valors de casella observats anteriorment: {casillas}. L'AEAT pot tenir una declaració rectificada.",
+"live.filed.register.no_listing.form_message": "El registre de l'AEAT va respondre a la cerca del model {modelo}, exercici {ejercicio}, amb un missatge que Cadrumo no reconeix, així que no se'n van llegir les declaracions.",
+"live.filed.register.no_listing.form_undrivable": "El formulari del registre de l'AEAT va deixar de respondre durant la cerca del model {modelo}, exercici {ejercicio}, així que no se'n van llegir les declaracions.",
+"live.filed.register.no_listing.incomplete_listing": "El registre de l'AEAT només va mostrar una part de la llista del model {modelo}, exercici {ejercicio}, així que no se'n van llegir les declaracions.",
+"live.filed.register.no_listing.not_asked": "El model {modelo}, exercici {ejercicio}, no s'ha consultat en aquesta sincronització. Això no diu res sobre si es va presentar.",
+"live.filed.register.no_listing.not_readable_with_sign_in": "L'AEAT no mostra les declaracions del model {modelo} amb aquest mètode d'inici de sessió, així que no s'ha llegit l'exercici {ejercicio}.",
+"live.filed.register.no_listing.rows_shown": "Va mostrar {shown} de {announced} files.",
+"live.filed.register.no_listing.session_ended": "La sessió de l'AEAT va acabar abans de llegir el model {modelo}, exercici {ejercicio}. Torna a iniciar la sessió i repeteix la sincronització.",
+"live.filed.register.no_listing.timeout": "El registre de l'AEAT no va respondre a temps per al model {modelo}, exercici {ejercicio}, així que no se'n van llegir les declaracions.",
 "llm.evidence.off_host_barred": "Rebutjat: aquesta instal·lació mai no envia documents del contribuent fora d'aquest equip, així que %{provider} no pot llegir aquest. Tria un model que s'executi al teu equip.",
 "mcp.cli.credential_reference_help": "la referència protegida d'una clau que la persona ha emès amb ``config automation``; requereix --profile-id",
 "mcp.cli.description": "Punt d'entrada MCP instal·lat: el servidor stdio, o la porta que l'escriptori inicia amb el seu pipe per servir per HTTP.",
@@ -10941,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d6394cbedee63475c0ee9528d901492c68ef4753d4f6f4161e02e6c3cf4b5a5b"
+"source_sha256": "e18e1f7e9dc2feb33c5c25d849e6b4ec0d4755e7891fdf25316a89665d8535ae"
 }

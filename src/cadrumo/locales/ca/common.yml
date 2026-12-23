@@ -7552,6 +7552,27 @@ live:
         other: 'Tornar a capturar el model {modelo} {period} {ejercicio} ha canviat
           {count} valors de casella observats anteriorment: {casillas}. L''AEAT pot
           tenir una declaració rectificada.'
+    register:
+      no_listing:
+        form_message: El registre de l'AEAT va respondre a la cerca del model {modelo},
+          exercici {ejercicio}, amb un missatge que Cadrumo no reconeix, així que
+          no se'n van llegir les declaracions.
+        form_undrivable: El formulari del registre de l'AEAT va deixar de respondre
+          durant la cerca del model {modelo}, exercici {ejercicio}, així que no se'n
+          van llegir les declaracions.
+        incomplete_listing: El registre de l'AEAT només va mostrar una part de la
+          llista del model {modelo}, exercici {ejercicio}, així que no se'n van llegir
+          les declaracions.
+        not_asked: El model {modelo}, exercici {ejercicio}, no s'ha consultat en aquesta
+          sincronització. Això no diu res sobre si es va presentar.
+        not_readable_with_sign_in: L'AEAT no mostra les declaracions del model {modelo}
+          amb aquest mètode d'inici de sessió, així que no s'ha llegit l'exercici
+          {ejercicio}.
+        rows_shown: Va mostrar {shown} de {announced} files.
+        session_ended: La sessió de l'AEAT va acabar abans de llegir el model {modelo},
+          exercici {ejercicio}. Torna a iniciar la sessió i repeteix la sincronització.
+        timeout: El registre de l'AEAT no va respondre a temps per al model {modelo},
+          exercici {ejercicio}, així que no se'n van llegir les declaracions.
 llm:
   evidence:
     off_host_barred: 'Rebutjat: aquesta instal·lació mai no envia documents del contribuent

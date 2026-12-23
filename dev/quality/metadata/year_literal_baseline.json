@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11240,
+  "count": 11239,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -7132,7 +7132,6 @@
     "src/cadrumo/entrypoints/cli/tests/test_app_live_borrador_payload_contract.py: year bound: filing_year=2024",
     "src/cadrumo/entrypoints/cli/tests/test_app_live_borrador_payload_contract.py: year bound: filing_year=2024",
     "src/cadrumo/entrypoints/cli/tests/test_app_live_borrador_payload_contract.py: year bound: filing_year=2024",
-    "src/cadrumo/entrypoints/cli/tests/test_app_live_filed_discover.py: year date: datetime(2026, 8, 7, 11, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_app_live_filed_dry_run_surface.py: year bound: year=2025",
     "src/cadrumo/entrypoints/cli/tests/test_app_live_filed_dry_run_surface.py: year bound: year_from=2025",
     "src/cadrumo/entrypoints/cli/tests/test_app_live_filed_dry_run_surface.py: year bound: year_to=2025",

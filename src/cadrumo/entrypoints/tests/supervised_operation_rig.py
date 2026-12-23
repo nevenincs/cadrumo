@@ -53,6 +53,7 @@ def build_supervised_operation(
     registry: OperationRegistry,
     now: datetime,
     execution_authority: OperationExecutionAuthority | None = None,
+    cleanup_timeout: timedelta = timedelta(minutes=2),
 ) -> SupervisedOperation:
     """Return a supervisor with fixed owner and lease token, journalled under ``tmp_path``."""
     durable_root = tmp_path / "operations"
@@ -71,6 +72,7 @@ def build_supervised_operation(
         clock=lambda: now,
         lease_duration=timedelta(minutes=5),
         execution_authority=execution_authority,
+        cleanup_timeout=cleanup_timeout,
     )
     result_service = OperationResultProjectionService(reader=journal, registry=registry, operands=operands)
     return SupervisedOperation(journal, leases, operands, supervisor, result_service)

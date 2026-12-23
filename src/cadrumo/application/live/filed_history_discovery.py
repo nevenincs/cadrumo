@@ -41,6 +41,7 @@ from .filed_register_ledger import (
     FiledRegisterReading,
     filed_register_sweep_needed,
     read_filed_register,
+    stop_requested,
     store_filed_register_ledger,
 )
 from .filed_register_sweep import FiledRegisterAnswerKind
@@ -221,11 +222,12 @@ async def discover_filed_history(
                 register=register,
                 today=resolved_today,
                 moment=moment,
+                answered_at=now,
                 full=full,
                 cancelled=cancelled,
                 on_answer=on_answer,
             )
-        if register_ledger is not None:
+        if register_ledger is not None and not stop_requested(cancelled):
             await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
         if reading.session_ended:
             raise LiveAeatSessionEndedError()
@@ -724,6 +726,12 @@ class FiledHistoryPairOutcome(BaseModel):
     row_count: int = Field(default=0, ge=0)
     reached_count: int = Field(ge=0)
     captured_count: int = Field(default=0, ge=0)
+    #: The listing is the answer an earlier sync got: the register was not asked for this pair now.
+    listing_remembered: bool = False
+    #: Listed declarations not read because they are already held.
+    held_count: int = Field(default=0, ge=0)
+    #: Listed declarations not read because the run's limit was met.
+    limit_skipped_count: int = Field(default=0, ge=0)
     refused: bool = False
     failure_type: str | None = Field(default=None, min_length=1, max_length=128)
     failure_message: str | None = Field(default=None, min_length=1, max_length=2048)
@@ -738,6 +746,9 @@ class FiledHistoryPairOutcome(BaseModel):
             row_count=self.row_count,
             reached_count=self.reached_count,
             captured_count=self.captured_count,
+            listing_remembered=self.listing_remembered,
+            held_count=self.held_count,
+            limit_skipped_count=self.limit_skipped_count,
         ).require_consistent()
 
     @property
@@ -791,6 +802,26 @@ class FiledHistoryOnboardingRun(BaseModel):
     #: changed, forwarded from the capture that read them before its upsert.
     recapture_notices: tuple[Notice, ...] = ()
     """Per-artefact evidence advisories raised during capture, each keeping its own reason."""
+
+    @property
+    def asked_pair_count(self) -> int:
+        """Return how many pairs the register was asked for in this run."""
+        return sum(1 for pair in self.pairs if pair.walk_attempted)
+
+    @property
+    def remembered_pair_count(self) -> int:
+        """Return how many pairs were read from an earlier sync's answer instead of asked."""
+        return sum(1 for pair in self.pairs if pair.listing_remembered)
+
+    @property
+    def held_count(self) -> int:
+        """Return how many listed declarations were not read because they are already held."""
+        return sum(pair.held_count for pair in self.pairs)
+
+    @property
+    def limit_skipped_count(self) -> int:
+        """Return how many listed declarations were not read because the limit was met."""
+        return sum(pair.limit_skipped_count for pair in self.pairs)
 
     @property
     def refused_pairs(self) -> tuple[FiledHistoryPairOutcome, ...]:

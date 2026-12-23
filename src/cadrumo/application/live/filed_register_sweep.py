@@ -13,6 +13,7 @@ never as a pair with nothing filed.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
 from enum import StrEnum
 from time import monotonic
@@ -21,6 +22,7 @@ from typing import Final, Protocol
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.i18n.render import tr
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from .expedientes_ports import ExpedientesDeclaration
@@ -118,16 +120,32 @@ def filed_register_answer(
     )
 
 
+_NO_LISTING_KEYS: dict[str, str] = {
+    "form_message": "live.filed.register.no_listing.form_message",
+    "form_undrivable": "live.filed.register.no_listing.form_undrivable",
+    "timeout": "live.filed.register.no_listing.timeout",
+    "incomplete_listing": "live.filed.register.no_listing.incomplete_listing",
+    "session_ended": "live.filed.register.no_listing.session_ended",
+    "not_asked": "live.filed.register.no_listing.not_asked",
+    "not_readable_with_sign_in": "live.filed.register.no_listing.not_readable_with_sign_in",
+}
+
+
 def filed_register_failure_text(answer: FiledRegisterPairAnswer) -> tuple[str, str]:
-    """Return the type and the message that report a pair the register gave no listing for.
+    """Return the code and the sentence that report a pair the register gave no listing for.
 
     Such a pair is named as exactly what happened to it (failed, with the
-    reason; not asked; not readable with this sign-in) and never as nothing filed.
+    reason; not asked; not readable with this sign-in) and never as nothing
+    filed. The code is a stable token; the sentence is in the person's language.
     """
     reason = answer.failure_reason.value if answer.failure_reason is not None else answer.kind.value
-    message = f"the register gave no listing for modelo {answer.modelo} ejercicio {answer.ejercicio}: {reason}"
+    no_listing_key = _NO_LISTING_KEYS[reason]
+    message = tr(no_listing_key, modelo=answer.modelo, ejercicio=answer.ejercicio)
     if answer.rendered_count is not None and answer.declared_total is not None:
-        message += f" (rendered {answer.rendered_count} of {answer.declared_total} declared rows)"
+        shown = tr(
+            "live.filed.register.no_listing.rows_shown", shown=answer.rendered_count, announced=answer.declared_total
+        )
+        message = f"{message} {shown}"
     return f"filed_register_{reason}", message
 
 
@@ -175,8 +193,16 @@ class _Sweep:
         cancelled: Callable[[], bool] | None,
         on_answer: Callable[[int, int], Awaitable[None]] | None,
         total: int,
+        workers: int,
     ) -> None:
         self.offered = offered
+        self._workers = workers
+        self._turn = asyncio.Condition()
+        # What a worker whose form stopped answering could not ask, for the forms still answering.
+        self._handed_on: deque[tuple[str, tuple[int, ...]]] = deque()
+        self._waiting = 0
+        self._left = 0
+        self._over = False
         self.question_timeout_seconds = question_timeout_seconds
         self._cancelled = cancelled
         self._on_answer = on_answer
@@ -190,6 +216,27 @@ class _Sweep:
         if self._cancelled is not None and self._cancelled():
             self.was_cancelled = True
         return self.was_cancelled or self.session_ended
+
+    async def take(self) -> tuple[str, tuple[int, ...]] | None:
+        """Wait for a modelo another worker could not ask; ``None`` once no worker can hand one on."""
+        async with self._turn:
+            self._waiting += 1
+            if not self._handed_on and self._waiting + self._left >= self._workers:
+                self._over = True
+                self._turn.notify_all()
+            await self._turn.wait_for(lambda: bool(self._handed_on) or self._over)
+            self._waiting -= 1
+            return self._handed_on.popleft() if self._handed_on else None
+
+    async def leave(self, unasked: Sequence[tuple[str, tuple[int, ...]]] = ()) -> None:
+        """Stop one worker, handing what it could not ask to the workers still asking."""
+        async with self._turn:
+            self._left += 1
+            self._handed_on.extend(unasked)
+            if self._waiting + self._left >= self._workers and (not self._handed_on or not self._waiting):
+                # Whatever is still handed on has nobody left to ask it: it stays not asked.
+                self._over = True
+            self._turn.notify_all()
 
     async def record(self, answer: FiledRegisterPairAnswer) -> None:
         """Keep one answer and report the progress."""
@@ -226,19 +273,34 @@ async def _ask(
 async def _work(
     sweep: _Sweep, form: FiledRegisterQuestionPort, questions: Sequence[tuple[str, tuple[int, ...]]], *, worker: int
 ) -> None:
-    """Ask one worker's questions, modelo by modelo, on its own form."""
+    """Ask one worker's questions, modelo by modelo, on its own form.
+
+    A form that fails several questions in a row has stopped answering: its
+    worker stops and hands what it has not asked to the workers whose forms
+    still answer. With none left, those pairs stay not asked.
+    """
+    own = deque(questions)
     form_failures = 0
-    for modelo, ejercicios in questions:
+    while True:
+        hand = own.popleft() if own else await sweep.take()
+        if hand is None:
+            return
+        modelo, ejercicios = hand
         # A register that names what it offers settles the rest at once; one
         # that names nothing is asked pair by pair.
         settled = FiledRegisterAnswerKind.NOT_OFFERED if sweep.offered and modelo not in sweep.offered else None
-        for ejercicio in ejercicios:
+        for position, ejercicio in enumerate(ejercicios):
             if settled is not None:
                 await sweep.record(filed_register_answer(modelo, ejercicio, settled))
                 continue
-            if sweep.stopped() or form_failures >= _FORM_FAILURES_LIMIT:
+            if sweep.stopped():
                 # Left out of the answers: the merge reports it as not asked.
-                continue
+                await sweep.leave()
+                return
+            if form_failures >= _FORM_FAILURES_LIMIT:
+                log.info("filed register worker stopped worker=%d form_failures=%d", worker, form_failures)
+                await sweep.leave(((modelo, ejercicios[position:]), *own))
+                return
             answer = await _ask(form, modelo, ejercicio, worker=worker, timeout_seconds=sweep.question_timeout_seconds)
             await sweep.record(answer)
             if answer.kind is FiledRegisterAnswerKind.NOT_READABLE_WITH_SIGN_IN:
@@ -283,7 +345,8 @@ async def sweep_filed_register(
     One worker runs per form. Between questions each worker checks ``cancelled``
     and stops when it says so; what was answered stands and the rest is
     reported as not asked. A session the AEAT ends stops every worker the same
-    way. Nothing is stored here.
+    way. A worker whose form stops answering hands its unasked pairs to the
+    others. Nothing is stored here.
 
     Args:
         plan: The ``(modelo, ejercicio)`` pairs to ask, each at most once.
@@ -300,18 +363,23 @@ async def sweep_filed_register(
     began = monotonic()
     offered = await forms[0].offered_modelos()
     log.info("filed register sweep offered modelos=%d seconds=%.2f", len(offered), monotonic() - began)
+    hands = deal_filed_register_questions(pairs, workers=len(forms))
     sweep = _Sweep(
         offered=frozenset(offered),
         question_timeout_seconds=question_timeout_seconds,
         cancelled=cancelled,
         on_answer=on_answer,
         total=len(pairs),
+        workers=sum(1 for hand in hands if hand),
     )
-    hands = deal_filed_register_questions(pairs, workers=len(forms))
-    async with asyncio.TaskGroup() as group:
-        for worker, (form, hand) in enumerate(zip(forms, hands, strict=True)):
-            if hand:
-                group.create_task(_work(sweep, form, hand, worker=worker))
+    try:
+        async with asyncio.TaskGroup() as group:
+            for worker, (form, hand) in enumerate(zip(forms, hands, strict=True)):
+                if hand:
+                    group.create_task(_work(sweep, form, hand, worker=worker))
+    except* Exception as stopped:
+        # A refusal that ends the sweep reaches the caller as itself, as from one form.
+        raise stopped.exceptions[0] from None
     result = FiledRegisterSweepResult(
         answers=tuple(
             sweep.answers.get(pair) or filed_register_answer(pair[0], pair[1], FiledRegisterAnswerKind.NOT_ASKED)

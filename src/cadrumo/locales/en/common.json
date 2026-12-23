@@ -5583,6 +5583,14 @@
 "live.filed.pull_all.expected_but_not_found.other": "Your declared profile expects a filing for {count} modelo/ejercicio pairs where AEAT's register returned none: {pairs}. Check whether these were filed.",
 "live.filed.pull_all.recapture_divergence.one": "Re-capturing modelo {modelo} {period} {ejercicio} changed {count} previously observed casilla value: {casillas}. AEAT may hold a corrected filing.",
 "live.filed.pull_all.recapture_divergence.other": "Re-capturing modelo {modelo} {period} {ejercicio} changed {count} previously observed casilla values: {casillas}. AEAT may hold a corrected filing.",
+"live.filed.register.no_listing.form_message": "The AEAT register answered the search for Modelo {modelo}, ejercicio {ejercicio} with a message Cadrumo does not recognise, so its filings were not read.",
+"live.filed.register.no_listing.form_undrivable": "The AEAT register form stopped responding during the search for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.",
+"live.filed.register.no_listing.incomplete_listing": "The AEAT register showed only part of the list for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.",
+"live.filed.register.no_listing.not_asked": "Modelo {modelo}, ejercicio {ejercicio} was not asked in this sync. This says nothing about whether it was filed.",
+"live.filed.register.no_listing.not_readable_with_sign_in": "The AEAT does not show Modelo {modelo} filings with this sign-in method, so ejercicio {ejercicio} was not read.",
+"live.filed.register.no_listing.rows_shown": "It showed {shown} of {announced} rows.",
+"live.filed.register.no_listing.session_ended": "The AEAT session ended before Modelo {modelo}, ejercicio {ejercicio} was read. Sign in again and repeat the sync.",
+"live.filed.register.no_listing.timeout": "The AEAT register did not answer in time for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.",
 "llm.evidence.off_host_barred": "Refused: this installation never sends taxpayer documents off this computer, so %{provider} cannot read this one. Choose a model that runs on this computer.",
 "mcp.cli.credential_reference_help": "the protected reference of a key the person issued with config automation; requires --profile-id",
 "mcp.cli.description": "Installed MCP entry point: the stdio server, or the door the desktop starts with its pipe to serve over HTTP.",
@@ -10941,5 +10949,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "92e183503c14e3ed93e71660bbdee0a82624451cc1317975304179d66c5b36ca"
+"source_sha256": "2e87cf2327770c75948a498e57da49a83007bb41cc625579c6ca8c8a9458ac2a"
 }

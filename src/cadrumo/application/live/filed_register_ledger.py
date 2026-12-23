@@ -194,6 +194,11 @@ class FiledRegisterReading:
         return self.sweep is not None and self.sweep.session_ended
 
 
+def _fresh_since(moment: datetime, fresh_seconds: int, answered_since: datetime | None) -> datetime:
+    fresh_since = moment - timedelta(seconds=fresh_seconds)
+    return fresh_since if answered_since is None else min(fresh_since, answered_since)
+
+
 def filed_register_sweep_needed(
     grid: Sequence[tuple[str, int]],
     ledger: FiledRegisterLedger,
@@ -201,15 +206,20 @@ def filed_register_sweep_needed(
     today: date,
     moment: datetime,
     fresh_seconds: int = FILED_REGISTER_ANSWER_FRESH_SECONDS,
+    answered_since: datetime | None = None,
     full: bool = False,
 ) -> bool:
-    """Return whether any pair of ``grid`` has to be asked before signing in to find out how."""
+    """Return whether any pair of ``grid`` has to be asked before signing in to find out how.
+
+    ``answered_since`` is when the operation asking began: an answer it got
+    itself, in an earlier stage, is never asked again however long that stage took.
+    """
     return bool(
         plan_filed_register_questions(
             grid,
             ledger,
             today=today,
-            fresh_since=moment - timedelta(seconds=fresh_seconds),
+            fresh_since=_fresh_since(moment, fresh_seconds, answered_since),
             sign_in_method=None,
             full=full,
         )
@@ -224,6 +234,8 @@ async def read_filed_register(
     today: date,
     moment: datetime,
     fresh_seconds: int = FILED_REGISTER_ANSWER_FRESH_SECONDS,
+    answered_since: datetime | None = None,
+    answered_at: Callable[[], datetime] | None = None,
     full: bool = False,
     cancelled: Callable[[], bool] | None = None,
     on_answer: Callable[[int, int], Awaitable[None]] | None = None,
@@ -231,13 +243,15 @@ async def read_filed_register(
     """Ask an open register what this sync still has to ask and return the ledger it leaves.
 
     Nothing is stored here: the caller stores :attr:`FiledRegisterReading.ledger`
-    in its own single persistence pass.
+    in its own single persistence pass. The answers are dated when the sweep
+    ends, read from ``answered_at``, so a long sweep does not age them before
+    the next operation of the same sync reads them.
     """
     plan = plan_filed_register_questions(
         grid,
         ledger,
         today=today,
-        fresh_since=moment - timedelta(seconds=fresh_seconds),
+        fresh_since=_fresh_since(moment, fresh_seconds, answered_since),
         sign_in_method=register.sign_in_method,
         full=full,
     )
@@ -249,9 +263,18 @@ async def read_filed_register(
         on_answer=on_answer,
     )
     return FiledRegisterReading(
-        ledger=ledger.with_sweep(sweep, asked_at=moment, sign_in_method=register.sign_in_method),
+        ledger=ledger.with_sweep(
+            sweep,
+            asked_at=moment if answered_at is None else max(moment, answered_at()),
+            sign_in_method=register.sign_in_method,
+        ),
         sweep=sweep,
     )
+
+
+def stop_requested(cancelled: Callable[[], bool] | None) -> bool:
+    """Return whether the caller asked the sync to stop; nothing is written from then on."""
+    return cancelled is not None and cancelled()
 
 
 async def store_filed_register_ledger(
@@ -275,5 +298,6 @@ __all__ = [
     "filed_register_sweep_needed",
     "plan_filed_register_questions",
     "read_filed_register",
+    "stop_requested",
     "store_filed_register_ledger",
 ]

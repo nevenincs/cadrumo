@@ -160,6 +160,10 @@ class FiledHistoryPairOutcomePayload(OutputSchema):
             capture or finalization failed.
         reached_count: Observations successfully absorbed by the capture loop.
         captured_count: Declaraciones actually persisted from those rows.
+        listing_remembered: Whether the rows are an earlier sync's answer, the
+            register not having been asked for this pair now.
+        held_count: Listed declaraciones not read because they are already held.
+        limit_skipped_count: Listed declaraciones not read because the limit was met.
         refused: Whether the pair produced a walk, capture or finalization failure.
         failure_type: Exception type of the refusal, when refused.
         failure_message: Bounded refusal text, when refused.
@@ -173,6 +177,9 @@ class FiledHistoryPairOutcomePayload(OutputSchema):
     row_count: int
     reached_count: int
     captured_count: int
+    listing_remembered: bool = False
+    held_count: int = 0
+    limit_skipped_count: int = 0
     refused: bool = False
     failure_type: str | None = None
     failure_message: str | None = None

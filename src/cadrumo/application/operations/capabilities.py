@@ -391,12 +391,42 @@ RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES = OperationCapabili
     permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
+# A long remote read that asks between two requests whether it should stop. It
+# stops where no local write is under way and writes nothing afterwards.
+RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES = OperationCapabilities(
+    durability=OperationDurability.RECORDED,
+    cancellation=OperationCancellation.COOPERATIVE,
+    deadline=OperationDeadline.ABSENT,
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
+    baseline=OperationBaselinePolicy.NONE,
+    request_storage=OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
+    sensitive_input=OperationSensitiveInputPolicy.NONE,
+    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    owned_resources=frozenset({OperationOwnedResource.PROCESS}),
+    permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
+    close_policy=OperationClosePolicy.DETACH_ALLOWED,
+)
+RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES = OperationCapabilities(
+    durability=OperationDurability.RECORDED,
+    cancellation=OperationCancellation.COOPERATIVE,
+    deadline=OperationDeadline.ABSENT,
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
+    baseline=OperationBaselinePolicy.NONE,
+    request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
+    sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
+    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    owned_resources=frozenset({OperationOwnedResource.PROCESS}),
+    permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
+    close_policy=OperationClosePolicy.DETACH_ALLOWED,
+)
 
 
 __all__ = [
     "EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES",
     "EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES",
+    "RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_COOPERATIVE_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_UPDATE_CAPABILITIES",
+    "RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES",

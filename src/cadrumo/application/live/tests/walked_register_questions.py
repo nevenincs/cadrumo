@@ -7,10 +7,16 @@ from typing import Any, Protocol
 
 from cadrumo.application.live.errors import LiveAeatSessionEndedError
 from cadrumo.application.live.expedientes_ports import ExpedientesDeclaration
+from cadrumo.application.live.filed_history_discovery import (
+    RegisterReadingAvailability,
+    register_reading_availability,
+)
+from cadrumo.application.live.filed_register_ledger import FiledRegisterLedger, FiledRegisterReading
 from cadrumo.application.live.filed_register_sweep import (
     FiledRegisterAnswerKind,
     FiledRegisterFailureReason,
     FiledRegisterPairAnswer,
+    FiledRegisterSweepResult,
     filed_register_answer,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -72,4 +78,17 @@ def walked_question_forms(register: _Walked) -> tuple[WalkedRegisterQuestions]:
     return (WalkedRegisterQuestions(register),)
 
 
-__all__ = ["TEST_SIGN_IN_METHOD", "WalkedRegisterQuestions", "walked_question_forms"]
+def listed_nothing_availability(*pairs: tuple[str, int]) -> RegisterReadingAvailability:
+    """Return what discovery reads from a register that was asked ``pairs`` and listed nothing for any."""
+    from cadrumo.core.time.clock import now
+
+    sweep = FiledRegisterSweepResult(
+        answers=tuple(
+            filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.ROWS) for modelo, ejercicio in pairs
+        )
+    )
+    ledger = FiledRegisterLedger().with_sweep(sweep, asked_at=now(), sign_in_method=TEST_SIGN_IN_METHOD)
+    return register_reading_availability(pairs, FiledRegisterReading(ledger=ledger, sweep=sweep))
+
+
+__all__ = ["TEST_SIGN_IN_METHOD", "WalkedRegisterQuestions", "listed_nothing_availability", "walked_question_forms"]

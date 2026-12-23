@@ -44,6 +44,7 @@ from .filed_register_ledger import (
     FiledRegisterReading,
     filed_register_sweep_needed,
     read_filed_register,
+    stop_requested,
     store_filed_register_ledger,
 )
 from .filed_register_sweep import FiledRegisterAnswerKind, filed_register_failure_text
@@ -291,9 +292,16 @@ async def capture_expedientes_bulk(
             session, settings=settings, authority_operation=authority_operation
         ) as register:
             reading = await read_filed_register(
-                grid, ledger=ledger, register=register, today=today, moment=moment, full=full, cancelled=cancelled
+                grid,
+                ledger=ledger,
+                register=register,
+                today=today,
+                moment=moment,
+                answered_at=now,
+                full=full,
+                cancelled=cancelled,
             )
-        if ports.register_ledger is not None:
+        if ports.register_ledger is not None and not stop_requested(cancelled):
             await store_filed_register_ledger(ports.register_ledger, reading.ledger, effect_guard=effect_guard)
     for code, year in grid:
         answer = reading.answer(code, year)
@@ -307,7 +315,8 @@ async def capture_expedientes_bulk(
             ExpedientesBulkCaptureFailureRow(modelo=code, year=year, error_type=error_type, message=message),
         )
 
-    if successful_query_count:
+    # A sync asked to stop writes nothing: the snapshot is taken by the next run.
+    if successful_query_count and not stop_requested(cancelled):
         capture = ExpedientesCapture(
             declarations=tuple(declarations_for_snapshot),
             captured_at=now(),
