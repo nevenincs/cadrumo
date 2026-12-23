@@ -1050,9 +1050,14 @@ class RevisionsValidatedOnFirstRead(Mapping[str, CalculationRevision]):
     revision must carry its key as its id and the work unit it was stored
     under, so the work unit known without decoding is the validated one.
     Iterating every value validates every revision, in stored order.
+
+    :meth:`with_revision` gives the revisions with one inserted or replaced,
+    leaving every other still undecoded; each mapping so derived keeps the
+    :attr:`origin` it descends from, whose stored bytes its undecoded
+    revisions are.
     """
 
-    __slots__ = ("_decode", "_lock", "_validated", "_work_units")
+    __slots__ = ("_decode", "_lock", "_origin", "_validated", "_work_units")
 
     def __init__(
         self,
@@ -1060,14 +1065,35 @@ class RevisionsValidatedOnFirstRead(Mapping[str, CalculationRevision]):
         decode: Callable[[str], CalculationRevision],
         *,
         validated: Mapping[str, CalculationRevision] | None = None,
+        origin: RevisionsValidatedOnFirstRead | None = None,
     ) -> None:
         """Know each stored key with its work unit; ``validated`` holds revisions already validated from them."""
         self._work_units = dict(work_units)
         self._decode = decode
         self._lock = RLock()
+        self._origin = self if origin is None else origin
         self._validated: dict[str, CalculationRevision] = {}
         for key, revision in (validated or {}).items():
             self._validated[key] = self._belonging(key, revision)
+
+    @property
+    def origin(self) -> RevisionsValidatedOnFirstRead:
+        """The mapping read from storage that this one descends from, itself when it was read so."""
+        return self._origin
+
+    def work_unit_of(self, key: str) -> str:
+        """The work unit the revision under ``key`` names, decoding nothing."""
+        return self._work_units[key]
+
+    def with_revision(self, revision: CalculationRevision) -> RevisionsValidatedOnFirstRead:
+        """These revisions with ``revision`` inserted or replaced under its id, decoding no other."""
+        key = revision.calculation_revision_id
+        work_units = dict(self._work_units)
+        work_units[key] = revision.work_unit_id
+        with self._lock:
+            validated = dict(self._validated)
+        validated[key] = revision
+        return RevisionsValidatedOnFirstRead(work_units, self._decode, validated=validated, origin=self._origin)
 
     def _belonging(self, key: str, revision: CalculationRevision) -> CalculationRevision:
         if key not in self._work_units or revision.calculation_revision_id != key:

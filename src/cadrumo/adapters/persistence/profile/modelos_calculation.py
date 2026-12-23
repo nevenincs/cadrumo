@@ -282,6 +282,24 @@ class _ValidatedCatalogue:
     """Where each revision lies in the stored payload, with its fingerprint; ``None`` when not split."""
     serialized_as_stored: Set[str]
     """The keys whose stored JSON is exactly what the held revision serializes to under ``inputs.operation``."""
+    fetched: _FetchedRenderingRows | None = None
+    """The rendering rows read with the catalogue for its revisions to be validated from; ``None`` when whole."""
+
+    def reusable_fetched_rows(self, current: Mapping[str, str | None]) -> dict[str, bytes]:
+        """The rows read with this catalogue whose stored row still has the revision it was read at.
+
+        A rendering row is content addressed and create-only, so a row whose
+        revision is unchanged holds the bytes read then.
+        """
+        fetched = self.fetched
+        if fetched is None:
+            return {}
+        read_at = dict(self.inputs.rendering_rows)
+        return {
+            digest: payload
+            for digest, payload in fetched.rows
+            if read_at.get(digest) is not None and current.get(digest) == read_at.get(digest)
+        }
 
     def reusable_rendering_bodies(self, inputs: _ValidationInputs) -> dict[str, SavedRenderingBody]:
         """The verified bodies ``inputs`` may reuse without reading their rows again.
@@ -475,6 +493,10 @@ class _RevisionLayout:
     A revision whose rendering is embedded, absent or of a storage form this
     reader does not know has none; its own read refuses an unknown form.
     """
+    identities: Mapping[str, str]
+    """The calculation revision id each revision's stored JSON names, by stored key; one naming none is left out."""
+    coordinates: Mapping[str, str]
+    """The JSON of the registry coordinate each revision's stored JSON names, by stored key, when it names one."""
 
     @property
     def names_every_work_unit(self) -> bool:
@@ -542,20 +564,23 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
     except UnicodeDecodeError:
         return None
     try:
-        members_start, members_end, spans, work_units, renderings = _located_revisions(text)
+        located = _located_revisions(text)
     except (ValueError, IndexError):
         return None
+    spans = located.spans
     return _SplitCatalogue(
         text=text,
         layout=_RevisionLayout(
-            members_start=members_start,
-            members_end=members_end,
+            members_start=located.members_start,
+            members_end=located.members_end,
             spans=spans,
             fingerprints={
                 key: sha256_hex(text[span.value_start : span.value_end].encode()) for key, span in spans.items()
             },
-            work_units=work_units,
-            renderings=renderings,
+            work_units=located.work_units,
+            renderings=located.renderings,
+            identities=located.identities,
+            coordinates=located.coordinates,
         ),
     )
 
@@ -632,16 +657,28 @@ def _located_envelope_payload(text: str, payload_end: Callable[[int], int]) -> N
         raise _UnexpectedShapeError("expected one envelope with a payload")
 
 
-def _located_revisions(
-    text: str,
-) -> tuple[int, int, dict[str, _MemberSpan], dict[str, str], dict[str, str]]:
-    """The bounds of a stored envelope's revisions object, each revision's span, unit and rendering digest.
+@dataclass(frozen=True, slots=True)
+class _LocatedRevisions:
+    """The bounds of a stored envelope's revisions object and what each revision's JSON names."""
+
+    members_start: int
+    members_end: int
+    spans: dict[str, _MemberSpan]
+    work_units: dict[str, str]
+    renderings: dict[str, str]
+    identities: dict[str, str]
+    coordinates: dict[str, str]
+
+
+def _located_revisions(text: str) -> _LocatedRevisions:
+    """The bounds of a stored envelope's revisions object, each revision's span and what its JSON names.
 
     The envelope must be one object whose single ``payload`` member is an
     object holding only ``revisions``, an object of objects with distinct keys.
     A revision's work unit is the string its stored ``work_unit_id`` holds, read
     as the revision's JSON is read to its end; one holding none is left out,
-    and so is the rendering digest of a revision that refers to no stored body.
+    and so is the rendering digest of a revision that refers to no stored body,
+    the id of one naming none as a string and the coordinate of one naming none.
 
     Raises:
         ValueError: ``text`` is not in that shape or not well-formed JSON where it is read.
@@ -650,6 +687,8 @@ def _located_revisions(
     located: list[tuple[int, int, dict[str, _MemberSpan]]] = []
     work_units: dict[str, str] = {}
     renderings: dict[str, str] = {}
+    identities: dict[str, str] = {}
+    coordinates: dict[str, str] = {}
 
     def revision_end(key: str, value_start: int) -> int:
         if text[value_start] != "{":
@@ -659,6 +698,12 @@ def _located_revisions(
             work_unit_id = revision.get("work_unit_id")
             if isinstance(work_unit_id, str):
                 work_units[key] = work_unit_id
+            revision_id = revision.get("calculation_revision_id")
+            if isinstance(revision_id, str):
+                identities[key] = revision_id
+            coordinate = revision.get("registry_snapshot_ref")
+            if coordinate is not None:
+                coordinates[key] = json.dumps(coordinate)
             with contextlib.suppress(ValueError):
                 digest = saved_rendering_reference_digest(revision.get("rendering_snapshot"))
                 if digest is not None:
@@ -679,7 +724,16 @@ def _located_revisions(
     _located_envelope_payload(text, payload_end)
     if len(located) != 1:
         raise _UnexpectedShapeError("expected one revisions object")
-    return (*located[0], work_units, renderings)
+    members_start, members_end, spans = located[0]
+    return _LocatedRevisions(
+        members_start=members_start,
+        members_end=members_end,
+        spans=spans,
+        work_units=work_units,
+        renderings=renderings,
+        identities=identities,
+        coordinates=coordinates,
+    )
 
 
 def _member_key(text: str, index: int) -> tuple[str, int]:
@@ -807,21 +861,25 @@ class _RevisionsReadOnDemand:
         self._validate = validate
         self._payload = payload
         self._stored = stored
-        self._validated = 0
+        self._validated: set[str] = set()
         self._overrides_seen = False
+        self._lock = Lock()
         for revision in validated:
-            self._count(revision)
+            self._count(revision.calculation_revision_id, revision)
 
     def decode(self, key: str) -> CalculationRevision:
         """Decode and validate the revision stored under ``key``, refusing as a whole read refuses it."""
         revision = self._validate(key)
-        self._count(revision)
+        self._count(key, revision)
         return revision
 
-    def _count(self, revision: CalculationRevision) -> None:
-        self._validated += 1
-        self._overrides_seen = self._overrides_seen or bool(revision.relation_overrides)
-        if self._validated == self._stored and not self._overrides_seen:
+    def _count(self, key: str, revision: CalculationRevision) -> None:
+        # Mappings derived from one read share this decoder, so one key can be decoded more than once.
+        with self._lock:
+            self._validated.add(key)
+            self._overrides_seen = self._overrides_seen or bool(revision.relation_overrides)
+            complete = len(self._validated) == self._stored and not self._overrides_seen
+        if complete:
             _OVERRIDE_FREE_PAYLOADS.remember_override_free(self._payload)
 
 
@@ -1006,6 +1064,102 @@ def _governed_failure_named(
         if failed:
             return {"work_unit_id": revision.work_unit_id, "calculation_revision_id": revision.calculation_revision_id}
     return None
+
+
+def _require_parent(
+    work_unit_id: str,
+    calculation_revision_id: str,
+    coordinate: RegistrySnapshotRef | None,
+    *,
+    work_units: WorkUnitCatalogue,
+) -> None:
+    """Refuse a revision whose parent WorkUnit is not persisted or whose coordinate differs from its parent's.
+
+    ``None`` stands for a stored coordinate that does not read as one, which
+    the revision's own read refuses; only its parent is required here.
+    """
+    work_unit = work_units.get(work_unit_id)
+    named = {"work_unit_id": work_unit_id, "calculation_revision_id": calculation_revision_id}
+    if work_unit is None:
+        raise CalculationRevisionPersistenceError(
+            "calculation revision has no persisted parent WorkUnit",
+            translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
+            context={"reason": "missing_parent_work_unit", **named},
+        )
+    expected = RegistrySnapshotRef(
+        modelo=work_unit.modelo,
+        revision_id=work_unit.revision_id,
+        modelo_year=work_unit.filing_year,
+        period=work_unit.period.registry_token,
+    )
+    if coordinate is not None and coordinate != expected:
+        raise CalculationRevisionPersistenceError(
+            "calculation revision registry coordinate disagrees with its parent WorkUnit",
+            translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
+            context={"reason": "parent_registry_coordinate_mismatch", **named},
+        )
+
+
+def _copy_base(
+    stored_row: _LoadedRow | None, operation: PinnedAuthorityOperation
+) -> tuple[_SplitCatalogue, _ValidatedCatalogue] | None:
+    """The row a write replaces, split by its known layout, when it was read under ``operation``."""
+    if stored_row is None or stored_row.validated.inputs.operation is not operation:
+        return None
+    layout = stored_row.validated.layout
+    if layout is None:
+        return None
+    return _SplitCatalogue(text=stored_row.payload.decode(), layout=layout), stored_row.validated
+
+
+def _carried_keys(
+    catalogue: CalculationRevisionCatalogue,
+    stored_row: _LoadedRow | None,
+    base: tuple[_SplitCatalogue, _ValidatedCatalogue] | None,
+) -> frozenset[str]:
+    """The keys of ``catalogue`` whose revision no one has read, so the write carries its stored bytes over.
+
+    Only a catalogue descending from the very read of the row the write
+    replaces has them: its unread revisions are that row's stored revisions.
+    Any other catalogue has none, and every revision it holds is validated.
+    """
+    revisions = catalogue.revisions
+    if stored_row is None or base is None or not isinstance(revisions, RevisionsValidatedOnFirstRead):
+        return frozenset()
+    read = stored_row.validated.catalogue.revisions
+    if not isinstance(read, RevisionsValidatedOnFirstRead) or read.origin is not revisions.origin:
+        return frozenset()
+    spans = base[0].layout.spans
+    return frozenset(key for key in revisions if revisions.already_validated(key) is None and key in spans)
+
+
+def _require_carried_parents(
+    carried: Collection[str], split: _SplitCatalogue, *, work_units: WorkUnitCatalogue
+) -> None:
+    """Check each carried revision's key, identity and parent from its stored JSON, decoding no revision.
+
+    A stored coordinate that does not read as one is left to the revision's own
+    read, which refuses it.
+
+    Raises:
+        CalculationRevisionPersistenceError: A carried revision is stored under
+            a key that is not its id, or its parent WorkUnit is missing or
+            disagrees with its coordinate.
+    """
+    layout = split.layout
+    for key in carried:
+        if layout.identities.get(key) != key:
+            raise _persistence_refusal(
+                "calculation-revision catalogue payload is invalid",
+                "invalid_payload",
+                named={"work_unit_id": layout.work_units[key], "calculation_revision_id": key},
+            )
+        coordinate_json = layout.coordinates.get(key)
+        coordinate: RegistrySnapshotRef | None = None
+        if coordinate_json is not None:
+            with contextlib.suppress(ValidationError):
+                coordinate = RegistrySnapshotRef.model_validate_json(coordinate_json)
+        _require_parent(layout.work_units[key], key, coordinate, work_units=work_units)
 
 
 class CalculationRevisionCatalogueRepository:
@@ -1394,6 +1548,7 @@ class CalculationRevisionCatalogueRepository:
             except CalculationRevisionPersistenceError:
                 return None
             unverified = tuple(digest for digest in referenced if renderings.body(digest) is None)
+            fetched = self._fetched_rendering_rows_reusing(newest, unverified, current=current)
             reads = _RevisionsReadOnDemand(
                 partial(
                     self._validated_stored_revision,
@@ -1401,7 +1556,7 @@ class CalculationRevisionCatalogueRepository:
                     split=split,
                     inputs=inputs,
                     renderings=renderings,
-                    fetched=self._fetched_rendering_rows(unverified),
+                    fetched=fetched,
                     fetched_digests=frozenset(unverified),
                     rows=current,
                 ),
@@ -1417,6 +1572,7 @@ class CalculationRevisionCatalogueRepository:
                 referenced_digests=None,
                 renderings=renderings,
                 layout=split.layout,
+                fetched=fetched,
                 serialized_as_stored=(
                     frozenset()
                     if newest is None
@@ -1524,6 +1680,21 @@ class CalculationRevisionCatalogueRepository:
             authority=authority,
             catalogue_payload=catalogue_payload,
         )
+
+    def _fetched_rendering_rows_reusing(
+        self,
+        held: _ValidatedCatalogue | None,
+        digests: tuple[str, ...],
+        *,
+        current: Mapping[str, str | None],
+    ) -> _FetchedRenderingRows:
+        """The rows of ``digests``, reading only those ``held`` did not read at the revision each row has now."""
+        reusable = {} if held is None else held.reusable_fetched_rows(current)
+        fetched = self._fetched_rendering_rows(tuple(digest for digest in digests if digest not in reusable))
+        if fetched.unexplained or not reusable:
+            return fetched
+        kept = tuple((digest, reusable[digest]) for digest in digests if digest in reusable)
+        return _FetchedRenderingRows(rows=(*kept, *fetched.rows), unreadable=fetched.unreadable, unexplained=False)
 
     def _fetched_rendering_rows(self, digests: tuple[str, ...]) -> _FetchedRenderingRows:
         """Read the stored row of every rendering digest in one storage access, decoding none.
@@ -1867,33 +2038,12 @@ class CalculationRevisionCatalogueRepository:
 
             work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
         for revision in revisions:
-            work_unit = work_units.get(revision.work_unit_id)
-            if work_unit is None:
-                raise CalculationRevisionPersistenceError(
-                    "calculation revision has no persisted parent WorkUnit",
-                    translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-                    context={
-                        "reason": "missing_parent_work_unit",
-                        "work_unit_id": revision.work_unit_id,
-                        "calculation_revision_id": revision.calculation_revision_id,
-                    },
-                )
-            expected = RegistrySnapshotRef(
-                modelo=work_unit.modelo,
-                revision_id=work_unit.revision_id,
-                modelo_year=work_unit.filing_year,
-                period=work_unit.period.registry_token,
+            _require_parent(
+                revision.work_unit_id,
+                revision.calculation_revision_id,
+                revision.registry_snapshot_ref,
+                work_units=work_units,
             )
-            if revision.registry_snapshot_ref != expected:
-                raise CalculationRevisionPersistenceError(
-                    "calculation revision registry coordinate disagrees with its parent WorkUnit",
-                    translated_message=_CALCULATION_PERSISTENCE_MESSAGE,
-                    context={
-                        "reason": "parent_registry_coordinate_mismatch",
-                        "work_unit_id": revision.work_unit_id,
-                        "calculation_revision_id": revision.calculation_revision_id,
-                    },
-                )
 
     def _calculation_revision_aggregate_context(
         self,
@@ -1988,22 +2138,35 @@ class CalculationRevisionCatalogueRepository:
         ``work_unit_update`` supplies a parent catalogue to validate and write
         in the same batch, including when a presented revision and its work
         unit first appear together.
+
+        A revision of a catalogue read lazily from the row this write replaces
+        that no one has read is carried over as the exact bytes stored for it:
+        its own checks ran when it was written, and run again whenever it is
+        read. Its key, its identity and its parent work unit are checked here
+        from its stored JSON, as for every other revision; the revisions that
+        are read, inserted or replaced are validated whole.
         """
         _catalogue_phase("encode_begin")
+        loaded = self._loaded
+        stored_row = loaded if loaded is not None and loaded.revision_id == expected_revision_id else None
+        base = _copy_base(stored_row, operation)
+        carried = _carried_keys(catalogue, stored_row, base)
+        touched = {key: catalogue.revisions[key] for key in catalogue.revisions if key not in carried}
         work_writes: tuple[SecureObjectWrite, ...] = ()
-        if work_unit_update is None:
-            self._require_parent_coordinates(catalogue.values())
-        else:
-            from .modelos_work_units import WorkUnitCatalogueRepository
+        from .modelos_work_units import WorkUnitCatalogueRepository
 
+        if work_unit_update is None:
+            work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
+        else:
             work_units, work_units_revision_id = work_unit_update
-            self._require_parent_coordinates(catalogue.values(), work_units=work_units)
             work_writes = (
                 WorkUnitCatalogueRepository(objects=self._objects).to_secure_object_write(
                     work_units, expected_revision_id=work_units_revision_id
                 ),
             )
-        loaded = self._loaded
+        self._require_parent_coordinates(touched.values(), work_units=work_units)
+        if base is not None and carried:
+            _require_carried_parents(carried, base[0], work_units=work_units)
         validated = (
             loaded.validated
             if loaded is not None
@@ -2012,23 +2175,32 @@ class CalculationRevisionCatalogueRepository:
             else None
         )
         # A revision this repository just read passed the same governed check under this operation today.
-        for key, revision in catalogue.revisions.items():
+        for key, revision in touched.items():
             if validated is None or validated.catalogue.already_validated(key) is not revision:
                 validate_governed_model(revision, authority=operation)
         catalogue_write = self._catalogue_write(
             catalogue,
             expected_revision_id=expected_revision_id,
             operation=operation,
-            stored=loaded if loaded is not None and loaded.revision_id == expected_revision_id else None,
+            base=base,
+            touched=touched,
         )
-        _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue.values())
+        if not carried or (stored_row is not None and sha256_hex(stored_row.payload) in _OVERRIDE_FREE_PAYLOADS):
+            _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, touched.values())
         renderings: dict[str, CalculationRenderingSnapshot] = {}
-        for revision in catalogue.values():
+        for revision in touched.values():
             rendering = revision.rendering_snapshot
             if rendering is not None:
                 renderings.setdefault(rendering.rendering_digest, rendering)
+        carried_renderings = (
+            frozenset()
+            if base is None
+            else frozenset(base[0].layout.renderings[key] for key in carried if key in base[0].layout.renderings)
+            - renderings.keys()
+        )
         definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-        stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
+        referenced = (*renderings, *carried_renderings)
+        stored = self._objects.peek_many_revision_ids(definition.namespace, referenced) if referenced else {}
         body_writes: list[SecureObjectWrite] = []
         assertions: list[SecureObjectRevisionAssertion] = []
         for digest, rendering in sorted(renderings.items()):
@@ -2047,6 +2219,12 @@ class CalculationRevisionCatalogueRepository:
                     expected_revision_id=stored_revision,
                 )
             )
+        # A carried revision whose body is gone or unreadable refuses when it is read, as it did before this write.
+        assertions.extend(
+            SecureObjectRevisionAssertion(namespace=definition.namespace, object_key=digest, expected_revision_id=row)
+            for digest in sorted(carried_renderings)
+            if (row := stored.get(digest)) is not None
+        )
         _catalogue_phase("encode_end")
         return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
 
@@ -2056,16 +2234,18 @@ class CalculationRevisionCatalogueRepository:
         *,
         expected_revision_id: str | None,
         operation: PinnedAuthorityOperation,
-        stored: _LoadedRow | None,
+        base: tuple[_SplitCatalogue, _ValidatedCatalogue] | None,
+        touched: Mapping[str, CalculationRevision],
     ) -> SecureObjectWrite:
         """The catalogue row's write, its payload assembled one revision at a time.
 
         The envelope is written as the shared mechanic writes it with no
         revision, and each revision's JSON goes where that envelope holds its
         empty catalogue, exactly as the whole envelope would serialize it. A
-        revision of ``stored``, the row this write replaces, whose stored JSON
+        revision of ``base``, the row this write replaces, whose stored JSON
         is known to be its serialization under this operation is copied from
-        that row instead of being serialized again. A catalogue key the
+        that row instead of being serialized again, and so is every revision
+        not in ``touched``, which is carried over as stored. A catalogue key the
         envelope would escape is serialized whole.
         """
         serialization_context = authority_context(operation)
@@ -2083,21 +2263,36 @@ class CalculationRevisionCatalogueRepository:
             )
         members_start = envelope.index(_EMPTY_CATALOGUE_JSON) + len(_EMPTY_CATALOGUE_JSON) - 2
         revision_context = {**serialization_context, **_CATALOGUE_SERIALIZATION_CONTEXT}
-        base = None
-        if (
-            stored is not None
-            and stored.validated.inputs.operation is operation
-            and stored.validated.layout is not None
-        ):
-            base = (_SplitCatalogue(text=stored.payload.decode(), layout=stored.validated.layout), stored.validated)
         parts = [envelope[:members_start]]
         offset = members_start
         spans: dict[str, _MemberSpan] = {}
         fingerprints: dict[str, str] = {}
-        for index, (key, revision) in enumerate(catalogue.revisions.items()):
+        work_units: dict[str, str] = {}
+        renderings: dict[str, str] = {}
+        identities: dict[str, str] = {}
+        coordinates: dict[str, str] = {}
+        for index, key in enumerate(catalogue.revisions):
             separator = "," if index else ""
             member = f'{separator}"{key}":'
-            text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
+            revision = touched.get(key)
+            if revision is None:
+                if base is None:
+                    raise _persistence_refusal("calculation-revision catalogue payload is invalid", "invalid_payload")
+                layout = base[0].layout
+                text, fingerprint = base[0].revision_json(key), layout.fingerprints[key]
+                work_units[key] = layout.work_units[key]
+                for known, held in ((renderings, layout.renderings), (identities, layout.identities)):
+                    if key in held:
+                        known[key] = held[key]
+                if key in layout.coordinates:
+                    coordinates[key] = layout.coordinates[key]
+            else:
+                text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
+                work_units[key] = revision.work_unit_id
+                identities[key] = revision.calculation_revision_id
+                coordinates[key] = revision.registry_snapshot_ref.model_dump_json()
+                if revision.rendering_snapshot is not None:
+                    renderings[key] = revision.rendering_snapshot.rendering_digest
             value_start = offset + len(member)
             spans[key] = _MemberSpan(
                 member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
@@ -2116,15 +2311,13 @@ class CalculationRevisionCatalogueRepository:
                     members_end=offset,
                     spans=spans,
                     fingerprints=fingerprints,
-                    work_units={key: revision.work_unit_id for key, revision in catalogue.revisions.items()},
-                    renderings={
-                        key: revision.rendering_snapshot.rendering_digest
-                        for key, revision in catalogue.revisions.items()
-                        if revision.rendering_snapshot is not None
-                    },
+                    work_units=work_units,
+                    renderings=renderings,
+                    identities=identities,
+                    coordinates=coordinates,
                 ),
                 operation=operation,
-                serialized_from={key: ref(revision) for key, revision in catalogue.revisions.items()},
+                serialized_from={key: ref(revision) for key, revision in touched.items()},
             ),
         )
         return empty.model_copy(update={"payload": payload})

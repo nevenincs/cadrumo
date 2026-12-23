@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from ..calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
-from .calculation_revision import CalculationRevision, CalculationRevisionCatalogue
+from .calculation_revision import CalculationRevision, CalculationRevisionCatalogue, RevisionsValidatedOnFirstRead
 from .errors import ModeloError
 
 if TYPE_CHECKING:
@@ -49,7 +49,17 @@ def upsert_calculation_revision(
             context-bound rectificativa revision.
         authority: The governed-fact authority pinning validation.
     """
-    mapping = dict(catalogue.revisions)
+    stored = catalogue.revisions
+    if (
+        aggregate_context is None
+        and revision.amendment_identity is None
+        and isinstance(stored, RevisionsValidatedOnFirstRead)
+    ):
+        # The other revisions stay as stored, each validated when it is read; the
+        # write copies their stored bytes.
+        validate_governed_model(revision, authority=authority)
+        return catalogue.model_copy(update={"revisions": stored.with_revision(revision)})
+    mapping = dict(stored)
     mapping[revision.calculation_revision_id] = revision
     if aggregate_context is None:
         if revision.amendment_identity is not None:
