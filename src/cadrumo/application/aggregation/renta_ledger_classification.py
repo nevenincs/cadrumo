@@ -59,10 +59,7 @@ from .renta_imputation import (
     received_invoice_reference,
 )
 from .renta_ledger_evidence import (
-    iva_amount_for,
-    purchase_invoice_evidence_payload,
-    recargo_amount_for,
-    taxable_base_for,
+    purchase_figures,
 )
 from .renta_ledger_models import (
     RentaLedgerAggregationIssue,
@@ -376,26 +373,26 @@ def _renta_expense_fact_or_issue(
     authority: GovernedFactSource,
 ) -> RentaDeductibleExpenseFact | RentaLedgerAggregationIssue:
     """Enrich a transaction with invoice evidence and construct its expense fact."""
-    evidence_payload = purchase_invoice_evidence_payload(
+    figures = purchase_figures(
         invoices=invoices,
         bucket_id=bucket_id,
         transaction=transaction,
         authority=authority,
     )
-    if isinstance(evidence_payload, RentaLedgerAggregationIssue):
-        return evidence_payload
+    if isinstance(figures, RentaLedgerAggregationIssue):
+        return figures
     try:
         return RentaDeductibleExpenseFact(
             transaction_id=transaction.transaction_id,
             invoice_id=received_invoice_reference(transaction),
             catalogue_id=_LEDGER_CATALOGUE_ID,
             operation_date=transaction.raw.value_date or transaction.raw.booked_date,
-            invoice_issue_date=evidence_payload.invoice_issue_date,
+            invoice_issue_date=figures.invoice_issue_date,
             posting_date=transaction.raw.booked_date,
             gross_amount=business_fact_amount(eur_amount, proportion),
-            taxable_base=business_fact_amount(taxable_base_for(transaction, evidence_payload), proportion),
-            iva_amount=business_fact_amount(iva_amount_for(transaction, evidence_payload), proportion),
-            recargo_amount=business_fact_amount(recargo_amount_for(transaction, evidence_payload), proportion),
+            taxable_base=business_fact_amount(figures.taxable_base, proportion),
+            iva_amount=business_fact_amount(figures.iva_amount, proportion),
+            recargo_amount=business_fact_amount(figures.recargo_amount, proportion),
             direction=direction,
             category=category,
             activity_key=activity_key,
