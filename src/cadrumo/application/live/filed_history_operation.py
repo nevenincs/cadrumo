@@ -347,13 +347,19 @@ async def _pull_recorded_filed_history(
     )
 
 
-def settled_filed_history_effect(run: FiledHistoryOnboardingRun) -> OperationEffect:
-    """Classify only effects the canonical result proves were committed."""
+def settled_filed_history_effect(run: FiledHistoryOnboardingRun, *, wrote: bool = False) -> OperationEffect:
+    """Classify only effects the canonical result proves were committed.
+
+    ``wrote`` says a fence of the run committed something the result does not
+    count, such as the register's answers. A run with anything refused or failed
+    is then partial, never a clean update.
+    """
     if run.dry_run:
         return OperationEffect.NONE
     failures = bool(run.refused_pairs or run.stage_failures)
     committed = bool(
-        run.sync_run_ref
+        wrote
+        or run.sync_run_ref
         or run.captured_count
         or run.genuinely_empty_pairs
         or run.iva_wallet_status == "reconciled"
@@ -608,10 +614,8 @@ class FiledHistoryOperationExecutor:
         # A stopped pull wrote exactly what its completed fences wrote.
         if await stop.acknowledged():
             return None
-        settled = settled_filed_history_effect(run)
-        if settled is OperationEffect.NONE and stop.wrote:
-            # The register's answers were stored even when no declaration was.
-            settled = OperationEffect.UPDATED
+        # The register's answers were stored even when no declaration was.
+        settled = settled_filed_history_effect(run, wrote=stop.wrote)
         effect = session_receipt.combine(settled)
         await context.events.phase(FILED_HISTORY_PHASE_RESULT)
         await context.events.phase(FILED_HISTORY_PHASE_CLEANUP)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import AsyncGenerator, Callable, Collection, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
@@ -672,11 +673,32 @@ def _onboarding_stage_failures(
         for failure in capture.failures
         if (failure.modelo, failure.year) not in nominated_coordinates
     )
-    stage_failures = capture_stage_failures + tuple(
-        failure for failure in (iva_wallet.failure, notifications.failure) if failure is not None
+    stage_failures = (
+        capture_stage_failures
+        + _unread_declaration_failures(capture)
+        + tuple(failure for failure in (iva_wallet.failure, notifications.failure) if failure is not None)
     )
 
     return stage_failures
+
+
+def _unread_declaration_failures(capture: BulkFiledDataCaptureReport) -> tuple[str, ...]:
+    """Name, by pair and error type, the declarations the register listed and the capture did not keep.
+
+    A pair's own outcome carries only its first failure, so a run that stored
+    part of what a pair lists would otherwise read as that pair answered.
+    """
+    listed = {(pair.modelo, pair.year): pair.row_count for pair in capture.pair_outcomes}
+    unread = Counter(
+        (failure.modelo, failure.year, failure.error_type)
+        for failure in capture.failures
+        if failure.expediente_id is not None
+    )
+    return tuple(
+        f"filed_capture: modelo {modelo} ejercicio {year}: {count} of {listed.get((modelo, year), count)} "
+        f"listed declarations not read: {error_type}"
+        for (modelo, year, error_type), count in unread.items()
+    )
 
 
 __all__ = ["IVA_WALLET_SKIPPED_NO_TARGET", "FiledHistoryWalletTarget", "pull_filed_history"]

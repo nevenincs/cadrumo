@@ -913,7 +913,7 @@ def recapture_divergence_notices(
             continue
         require_observation_envelope_coordinates_current(stored, operation=operation)
         try:
-            snapshot = operation.snapshot(
+            snapshot = operation.reading_snapshot(
                 observation.modelo,
                 filing_year=observation.ejercicio,
                 period=observation.period.registry_token,

@@ -32,6 +32,7 @@ from .....core.export_layout_format import ExportLayoutFormat
 from .....core.external_constants import JSON_MIME_TYPE
 from .....core.hashing import canonical_json_bytes, sha256_hex
 from .....core.i18n.render import tr
+from .....core.logging import get_logger
 from .....core.modelo import Modelo
 from .....core.period import Period
 from .....core.time.clock import now
@@ -86,6 +87,8 @@ from .schema import (
 
 if TYPE_CHECKING:
     from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+
+log = get_logger(__name__)
 
 __all__ = [
     "FiledDeclaracionArtefactSink",
@@ -167,15 +170,31 @@ def registry_snapshot_for_declaration(
     *,
     operation: PinnedAuthorityOperation,
 ) -> RegistrySnapshot:
-    """Return the registry snapshot for a declaration or refuse when none exists."""
+    """Return the registry snapshot a declaration the AEAT holds is read with.
+
+    What the register lists is observed, not claimed for filing, so a year with
+    no edition of its own is read from the nearest edition at the grade that
+    edition reaches for it, and the edition is named in the log.
+    """
     try:
-        return operation.snapshot(
+        snapshot = operation.reading_snapshot(
             declaration.modelo,
             filing_year=declaration.ejercicio,
             period=declaration.period.registry_token,
         )
     except RegistrySnapshotError as exc:
         raise SedeParseError(f"registry has no snapshot for AEAT declaration {declaration.modelo!r}") from exc
+    if snapshot.authored_filing_year != declaration.ejercicio:
+        log.info(
+            "filed declaration read from another year's edition modelo=%s ejercicio=%d edition=%s "
+            "authored_year=%d direction=%s",
+            declaration.modelo,
+            declaration.ejercicio,
+            snapshot.revision.id,
+            snapshot.authored_filing_year,
+            snapshot.revision_projection_direction.value,
+        )
+    return snapshot
 
 
 def read_guard_policy_from_snapshot(snapshot: RegistrySnapshot) -> RemoteStateGuardPolicy:
@@ -514,7 +533,7 @@ def non_numeric_observed_casillas(
     :class:`~adapters.outbound.aeat.sede.schema.ObservedCasillaSkip`.
     """
     period_token = observation.period.registry_token
-    snapshot = operation.snapshot(
+    snapshot = operation.reading_snapshot(
         observation.modelo,
         filing_year=observation.ejercicio,
         period=period_token,
@@ -651,7 +670,7 @@ def registry_observation_from_filed_declaration(
     :class:`~domain.calculations.registry.bindings.RegistryModeloObservation`.
     """
     period_token = observation.period.registry_token
-    snapshot = operation.snapshot(
+    snapshot = operation.reading_snapshot(
         observation.modelo,
         filing_year=observation.ejercicio,
         period=period_token,
@@ -707,7 +726,7 @@ def _m303_compensation_source_metadata(
     operation: PinnedAuthorityOperation,
 ) -> tuple[Literal["derived_registry_formula", "derived_carry_policy"], str]:
     if derivation.basis == "generated":
-        snapshot = operation.snapshot(
+        snapshot = operation.reading_snapshot(
             Modelo("303"),
             filing_year=observation.ejercicio,
             period=observation.period.registry_token,

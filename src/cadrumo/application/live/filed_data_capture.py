@@ -266,6 +266,14 @@ async def _record_filed_declaration_capture_failure(
     """Keep cleanup failures fatal; record ordinary declaration failures and their safe scope."""
     if has_async_cleanup_failure(exc):
         raise exc
+    # Types only: the message of either may hold what the AEAT answered.
+    log.info(
+        "filed declaration read gave up modelo=%s ejercicio=%d error=%s cause=%s",
+        modelo,
+        year,
+        type(exc).__name__,
+        "none" if exc.__cause__ is None else type(exc.__cause__).__name__,
+    )
     failures.append(
         filed_data_capture_failure_row(
             modelo=modelo,

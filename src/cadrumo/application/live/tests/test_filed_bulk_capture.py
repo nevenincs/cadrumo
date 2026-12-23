@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -1231,6 +1232,60 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
     assert not_walked not in run.genuinely_empty_pairs
     assert all(pair.walk_completed and not pair.refused for pair in walked)
     assert run.stage_failures == ()
+
+
+def test_a_pull_names_each_listed_return_it_could_not_read_and_is_never_a_clean_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A return the register listed and the pull did not store is counted, named by pair and logged by type."""
+    from .. import filed_data_capture as capture_module
+    from ..filed_history_operation import settled_filed_history_effect
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    year = _ragged_grid()[1][1]
+    unread, read = _annual_declaration(year, "1"), _annual_declaration(year, "2")
+    register = _AccountingRegister({("100", year): (unread, read)}, fail_capture=unread.expediente_id)
+    signal = (FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,)
+
+    async def discover(**_kwargs: object) -> FiledHistoryDiscoveryReport:
+        return FiledHistoryDiscoveryReport(
+            pairs=(FiledHistoryDiscoveryPair(modelo="100", ejercicio=year, signals=signal),)
+        )
+
+    with (
+        bundled_indexed_authority().operation() as operation,
+        caplog.at_level(logging.INFO, logger=capture_module.__name__),
+    ):
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, _UNREACHED_PORT),
+                browser_session_factory=cast(BrowserSessionFactoryPort, _UNREACHED_PORT),
+                operator_scope_ports=cast(OperatorScopePorts, _UNREACHED_PORT),
+                filed_data_port=cast(FiledDataCapturePort, register),
+                iva_remote_state_port=cast(IvaRemoteStatePort, _UNREACHED_PORT),
+                notifications_ports=cast(NotificationsPorts, _UNREACHED_PORT),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                output_root=tmp_path,
+                iva_wallet_target=_unreached_wallet_target,
+                dry_run=True,
+                discover=discover,
+                operation=operation,
+            )
+        )
+
+    (pair,) = run.pairs
+    assert (pair.row_count, pair.reached_count) == (2, 1)
+    assert pair.refused and pair.failure_type == "RuntimeError"
+    assert f"filed_capture: modelo 100 ejercicio {year}: 1 of 2 listed declarations not read: RuntimeError" in (
+        run.stage_failures
+    )
+    # The same run, had it written, settles as incomplete.
+    written = run.model_copy(update={"dry_run": False})
+    assert settled_filed_history_effect(written) is OperationEffect.NONE
+    assert settled_filed_history_effect(written, wrote=True) is OperationEffect.PARTIAL
+    gave_up = [record.getMessage() for record in caplog.records if "read gave up" in record.getMessage()]
+    assert gave_up == [f"filed declaration read gave up modelo=100 ejercicio={year} error=RuntimeError cause=none"]
+    assert unread.expediente_id not in caplog.text
 
 
 @pytest.mark.parametrize("dry_run", [False, True], ids=["persisted", "preview"])
