@@ -470,7 +470,7 @@ class _RegisterForm:
                 unobserved_ms=0,
                 start_within_ms=_SEARCH_EXCHANGE_START_MS,
             ):
-                return _not_reused(modelo, ejercicio, "search not seen answered")
+                return _not_reused(modelo, ejercicio, f"search not seen answered; last requests {exchanges.recent}")
             assert_declarations_read_landing(page.url, policy=read_policy)
             if await page.locator(_FORM_COMPLAINT_SELECTOR).filter(visible=True).count():
                 return _not_reused(modelo, ejercicio, "form complains")

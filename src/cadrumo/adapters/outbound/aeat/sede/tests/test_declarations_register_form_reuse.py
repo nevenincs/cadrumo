@@ -3,8 +3,8 @@
 Loading the form is what makes a sync slow, so the register keeps it open. The
 risk that buys is a search reading the rows of the one before it. These tests
 run the real walk and the real availability read in a real browser against a
-page that behaves like the ZK form: it posts events to ``zkau`` and changes only
-when, and as, the server answers.
+page that behaves like the ZK form: it posts events to its own application and
+changes only when, and as, the server answers.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ _FORM = """<!doctype html><html><body>
 <script>
   const el = (id) => document.getElementById(id);
   async function post(event) {
-    const reply = await fetch("zkau", {method: "POST", body: JSON.stringify(event)});
+    const reply = await fetch("../events", {method: "POST", body: JSON.stringify(event)});
     if (!reply.ok) return;
     const answer = await reply.json();
     if (answer.close) document.querySelectorAll(".z-combobox-button").forEach((b) => b.remove());

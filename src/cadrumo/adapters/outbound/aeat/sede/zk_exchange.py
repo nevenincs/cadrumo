@@ -1,7 +1,7 @@
 """Observe the server exchanges of a ZK page, so a read waits for the answer and not for a fixed delay.
 
-A ZK control changes the page by posting an event to the application's ``zkau``
-endpoint and applying what comes back. The address never moves, so the page
+A ZK control changes the page by posting an event to its own web application and
+applying what comes back. The address never moves, so the page
 itself cannot say whether what it shows is the answer to the last action or to
 the one before. The exchange can: it started after the action, and it was
 answered.
@@ -10,21 +10,29 @@ answered.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from time import monotonic
 from typing import Final
 from urllib.parse import urlsplit
 
 from ..playwright import Page, Request, Response
 
-_EVENT_ENDPOINT: Final = "/zkau"
+_APPLICATION_SEGMENTS: Final = 2
+_RECENT_REQUESTS: Final = 6
 _POLL_SECONDS: Final = 0.025
 _QUIET_SECONDS: Final = 0.15
 _HTTP_OK: Final = 200
 
 
-def _is_event_post(request: Request) -> bool:
-    """Return whether ``request`` carries ZK events; the client's own files are GETs below the endpoint."""
-    return request.method == "POST" and urlsplit(request.url).path.partition(";")[0].endswith(_EVENT_ENDPOINT)
+def _application(url: str) -> tuple[str, tuple[str, ...]]:
+    """Return the host and the leading path segments that name the web application serving ``url``."""
+    parts = urlsplit(url)
+    return parts.netloc, tuple(parts.path.split("/")[1 : 1 + _APPLICATION_SEGMENTS])
+
+
+def _path(url: str) -> str:
+    """Return the path of ``url`` without its session, query or fragment."""
+    return urlsplit(url).path.partition(";")[0]
 
 
 class ZkExchanges:
@@ -32,6 +40,8 @@ class ZkExchanges:
 
     def __init__(self, page: Page) -> None:
         """Start observing ``page``."""
+        self._page = page
+        self._recent: deque[str] = deque(maxlen=_RECENT_REQUESTS)
         self._open: set[Request] = set()
         self._answered = 0
         self._changed_at = monotonic()
@@ -40,8 +50,14 @@ class ZkExchanges:
         page.on("requestfinished", self._ended)
         page.on("requestfailed", self._ended)
 
+    def _is_event_post(self, request: Request) -> bool:
+        """Return whether ``request`` posts to the application that served the page; its files are GETs."""
+        return request.method == "POST" and _application(request.url) == _application(self._page.url)
+
     def _began(self, request: Request) -> None:
-        if _is_event_post(request):
+        if _application(request.url)[0] == _application(self._page.url)[0]:
+            self._recent.append(f"{request.method} {request.resource_type} {_path(request.url)}")
+        if self._is_event_post(request):
             self._open.add(request)
             self._changed_at = monotonic()
 
@@ -58,6 +74,11 @@ class ZkExchanges:
     def answered(self) -> int:
         """Return how many event posts the server has answered so far."""
         return self._answered
+
+    @property
+    def recent(self) -> tuple[str, ...]:
+        """Return the last requests to the page's host, as method, kind and path only."""
+        return tuple(self._recent)
 
     async def settle(self, *, answered_before: int, start_within_ms: int, finish_within_ms: int) -> bool:
         """Wait until the exchange an action started is over; return whether the server answered one.
