@@ -58,6 +58,12 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return self.catalogue
 
     @override
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        pytest.fail("Selector must read the catalogue directly")
+
+    @override
     def exists(self) -> bool:
         pytest.fail("Selector must read the catalogue directly")
 

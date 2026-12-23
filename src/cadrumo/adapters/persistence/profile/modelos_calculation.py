@@ -1109,15 +1109,80 @@ class CalculationRevisionCatalogueRepository:
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
 
-    def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
-        """Validate one fresh record with one captured parent catalogue for either read door.
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        """Return the one stored revision under ``calculation_revision_id``, validating no other.
 
-        The row is always read and its authorities always captured afresh. Only
-        when every input of the validation is the one this repository last
-        validated -- the same row revision and bytes, the same pinned operation
-        and governed facts, the same day and equal parent authorities -- is that
-        result returned instead of decoding the same bytes again.
+        The row is read and its envelope validated as :meth:`load` reads and
+        validates them; then only this revision is decoded, with every check a
+        read of it from :meth:`load` gives, and only the rendering rows it refers
+        to are read. A revision this repository, or an earlier operation of the
+        same session, validated from the very bytes stored now under the same
+        operation and day is returned as validated. A payload this reader cannot
+        locate every revision in, or whose envelope refuses, is read as
+        :meth:`load` reads it, so it refuses as that read does.
+
+        Raises:
+            :class:`~CalculationRevisionPersistenceError`: As :meth:`load`
+                refuses the row, or as reading this revision from it refuses.
         """
+        record = self._stored_record()
+        if record is None:
+            return None
+        aggregate_context = self._calculation_revision_aggregate_context(operation=operation)
+        payload_digest = sha256_hex(record.payload)
+        engine = self._objects.engine
+        held = self._held_validation(engine)
+        split = _stored_split(
+            record.payload,
+            payload_digest,
+            held=held,
+            written=_SESSION_VALIDATED_CATALOGUES.written(engine, payload_digest),
+        )
+        if split is None or not split.layout.names_every_work_unit:
+            return self.load(operation=operation).get(calculation_revision_id)
+        try:
+            self._validated_catalogue(
+                split.without(frozenset(split.keys)), aggregate_context=aggregate_context, authority=operation
+            )
+        except CalculationRevisionPersistenceError:
+            return self.load(operation=operation).get(calculation_revision_id)
+        if calculation_revision_id not in split.layout.spans:
+            return None
+        stored_digest = split.layout.renderings.get(calculation_revision_id)
+        referenced = () if stored_digest is None else (stored_digest,)
+        current = (
+            self._objects.peek_many_revision_ids(MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE.namespace, referenced)
+            if referenced
+            else {}
+        )
+        inputs = _ValidationInputs(
+            revision_id=record.revision_id,
+            payload_digest=payload_digest,
+            operation=operation,
+            validated_on=today_madrid(),
+            aggregate_context=aggregate_context,
+            rendering_rows=tuple((digest, current.get(digest)) for digest in referenced),
+        )
+        reused, renderings, _unchanged = self._reusable_validations(held, inputs=inputs, split=split, current=current)
+        carried = reused.get(calculation_revision_id)
+        if carried is not None:
+            return carried
+        unverified = tuple(digest for digest in referenced if renderings.body(digest) is None)
+        return self._validated_stored_revision(
+            calculation_revision_id,
+            payload=record.payload,
+            split=split,
+            inputs=inputs,
+            renderings=renderings,
+            fetched=self._fetched_rendering_rows(unverified),
+            fetched_digests=frozenset(unverified),
+            rows=current,
+        )
+
+    def _stored_record(self) -> SecureObjectRecord | None:
+        """Read the catalogue row, refusing a classification or schema version this reader does not accept."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError
 
         _catalogue_phase("load_store_begin")
@@ -1137,6 +1202,18 @@ class CalculationRevisionCatalogueRepository:
                 logger=_LOGGER,
             )
         _catalogue_phase("load_store_end")
+        return record
+
+    def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
+        """Validate one fresh record with one captured parent catalogue for either read door.
+
+        The row is always read and its authorities always captured afresh. Only
+        when every input of the validation is the one this repository last
+        validated -- the same row revision and bytes, the same pinned operation
+        and governed facts, the same day and equal parent authorities -- is that
+        result returned instead of decoding the same bytes again.
+        """
+        record = self._stored_record()
         if record is None:
             self._loaded = None
             return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID

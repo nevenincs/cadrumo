@@ -526,8 +526,8 @@ def _compare_filed_casillas(
 def _compare_with_pending(context: _Context, *, pending: ModeloRecord, historical: bool = False) -> _Comparison:
     entry = context.entry
     kind_matches, kind_notices = _pending_kind_notices(entry, pending)
-    revision = context.ports.calculation_repository.load(operation=context.operation).get(
-        pending.calculation_revision_id
+    revision = context.ports.calculation_repository.load_revision(
+        pending.calculation_revision_id, operation=context.operation
     )
     work_unit = _chain_work_unit(context, pending, historical=historical)
     if revision is None:

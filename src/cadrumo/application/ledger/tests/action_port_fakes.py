@@ -16,7 +16,7 @@ from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
-from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
+from ....domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
 from ....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ....domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
@@ -265,6 +265,12 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
     @override
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         return self._catalogue
+
+    @override
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        return self._catalogue.get(calculation_revision_id)
 
     @override
     def load_revisioned(

@@ -105,6 +105,13 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return self._catalogue
 
     @override
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        """Return one revision of the in-memory calculation catalogue."""
+        return self._catalogue.get(calculation_revision_id)
+
+    @override
     def exists(self) -> bool:
         """Report whether this fake contains at least one calculation revision."""
         return bool(self._catalogue.revisions)

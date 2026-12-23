@@ -154,6 +154,11 @@ class _InMemoryCalculationRevisionRepository:
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         return self._catalogue
 
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        return self._catalogue.get(calculation_revision_id)
+
     def exists(self) -> bool:
         return bool(self._catalogue.revisions)
 

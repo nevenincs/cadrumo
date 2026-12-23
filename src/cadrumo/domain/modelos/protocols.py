@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     # pragma: no cover - typing-only boundary DTO (lives in core, not adapters)
     from ...core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
     from ..calculations.registry.authority import PinnedAuthorityOperation
-    from .calculation_revision import CalculationRevisionCatalogue
+    from .calculation_revision import CalculationRevision, CalculationRevisionCatalogue
     from .filing_record import ModeloRecordCatalogue
     from .participation_index import TransactionRevisionParticipationIndex
     from .verification_report import VerificationReportCatalogue
@@ -62,6 +62,16 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
             The :class:`CalculationRevisionCatalogue` loaded from storage.
 
         ``operation`` pins validation to the caller's registry generation.
+        """
+        ...
+
+    def load_revision(
+        self, calculation_revision_id: str, *, operation: PinnedAuthorityOperation
+    ) -> CalculationRevision | None:
+        """Return the one stored revision under ``calculation_revision_id``, or ``None`` when none is stored.
+
+        Only that revision is validated, refusing as reading it from
+        :meth:`load` refuses; no other revision is decoded.
         """
         ...
 
