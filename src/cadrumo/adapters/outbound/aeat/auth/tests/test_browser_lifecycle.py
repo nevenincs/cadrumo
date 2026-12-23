@@ -16,6 +16,7 @@ from ......application.auth.session_types import (
 )
 from ......core.config import Settings
 from ......core.errors.hierarchy import AeatLoginAssertionError
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...browser.factory import create_browser_session
 from ...browser.profile import Profile
 from ...tests.process_support import playwright_driver_pid, wait_for_process_exit
@@ -390,6 +391,7 @@ async def test_clave_provider_close_waits_for_its_active_work_lease(provider_typ
 async def test_clave_provider_close_intent_bars_public_verify_until_no_context_validation(
     provider_type: type,
     provider_detail: ClaveMovilSessionDetail | ClavePermanenteSessionDetail,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Public verify cannot enter while close owns the provider lifecycle."""
     provider = provider_type(Settings())
@@ -403,7 +405,7 @@ async def test_clave_provider_close_intent_bars_public_verify_until_no_context_v
     )
 
     async with provider._lifecycle.close():
-        verify_task = asyncio.create_task(provider.verify(session))
+        verify_task = asyncio.create_task(provider.verify(session, authority=operation))
         await asyncio.sleep(0)
         assert not verify_task.done()
 

@@ -67,6 +67,7 @@ from .errors import (
     browser_no_action_verdict,
 )
 from .evasion import EvasionStrategy, PlaywrightStealthEvasion
+from .owned_process import OwnedBrowserProcess, hold_browser_process
 from .profile import Profile
 from .site_health_probe import probe_response
 from .site_health_records import (
@@ -83,6 +84,12 @@ _BROWSER_NOT_AVAILABLE_KEY = "adapters.browser.errors.not_available"
 
 #: The words Playwright's launch refusal uses, in either case, when the executable it would start is absent.
 _MISSING_EXECUTABLE_MARKER = "executable doesn't exist"
+
+#: How long a browser may take to close when asked. Its profile is thrown away, so nothing is lost by ending it.
+_GRACEFUL_CLOSE_SECONDS: Final = 2.0
+
+#: How long the close may still take once the browser's process has been ended.
+_ENDED_CLOSE_SECONDS: Final = 3.0
 
 #: How long a closed browser's profile removal waits for Chromium helpers to release their files.
 _PROFILE_RELEASE_BUDGET_SECONDS: Final = 10.0
@@ -146,6 +153,8 @@ class BrowserSession:
         self.profile = profile
         self.evasion_strategy = evasion_strategy or PlaywrightStealthEvasion()
         self._browser: Browser | None = None
+        self._browser_process: OwnedBrowserProcess | None = None
+        self._open_context: BrowserContext | None = None
         self._working_directory: TemporaryDirectory[str] | None = None
         self._lifecycle_lock = asyncio.Lock()
 
@@ -231,9 +240,13 @@ class BrowserSession:
         storage_state: Mapping[str, object] | None,
         view: _ViewContextWatch | None,
     ) -> BrowserContext:
-        """Launch the owned browser and build one context, observed when ``view`` is set."""
+        """Build one context in the owned browser, observed when ``view`` is set.
+
+        The browser is launched for the first context and serves the next one
+        too, once the one before it has closed.
+        """
         async with self._lifecycle_lock:
-            if self._browser is not None:
+            if self._open_context is not None:
                 raise BrowserError(
                     "Browser session already owns a live browser",
                     failure_mode=BrowserFailureMode.SESSION_BUSY,
@@ -252,10 +265,11 @@ class BrowserSession:
             )
             proxy = self._build_proxy_settings()
             try:
-                await await_cancellation_complete(
-                    self._launch_owned_chromium(proxy),
-                    task_name="cadrumo-browser-launch",
-                )
+                if self._browser is None:
+                    await await_cancellation_complete(
+                        self._launch_owned_chromium(proxy),
+                        task_name="cadrumo-browser-launch",
+                    )
                 browser = self._browser
                 if browser is None:
                     raise InternalInvariantError("Chromium launch completed without an owned browser")
@@ -274,6 +288,8 @@ class BrowserSession:
                 if view is not None:
                     # Before any page exists, so the observer hears of every page.
                     view.install(context)
+                self._open_context = context
+                context.on("close", self._forget_context)
                 logger.info("browser context create succeeded profile=%s", self.profile.name)
                 return context
             except asyncio.CancelledError as cancellation:
@@ -320,9 +336,15 @@ class BrowserSession:
             proxy["bypass"] = self.settings.cadrumo_proxy_bypass
         return proxy
 
+    def _forget_context(self, context: BrowserContext) -> None:
+        """Free the session for its next context once ``context`` has closed."""
+        if context is self._open_context:
+            self._open_context = None
+
     async def _launch_owned_chromium(self, proxy: ProxySettings | None) -> None:
         """Retain the browser before deferred launch cancellation can escape."""
         self._browser = await self._launch_chromium(proxy)
+        self._browser_process = await hold_browser_process(self._browser)
 
     async def _launch_chromium(self, proxy: ProxySettings | None) -> Browser:
         """Launch Chromium with the profile's headless/proxy config; raise BrowserError on failure."""
@@ -537,7 +559,20 @@ class BrowserSession:
         async with self._lifecycle_lock:
             await self._close_browser_locked()
 
-    def settle_after_runtime_stop(self) -> None:
+    def end_browser_process(self) -> None:
+        """End the exact browser process this session started, if it is still running."""
+        if self._browser_process is not None and self._browser_process.end():
+            logger.warning("browser process ended because it did not close in time profile=%s", self.profile.name)
+
+    def _forget_browser(self) -> None:
+        """Drop every reference to a browser that has closed."""
+        self._browser = None
+        self._open_context = None
+        if self._browser_process is not None:
+            self._browser_process.release()
+            self._browser_process = None
+
+    async def settle_after_runtime_stop(self) -> None:
         """Release session state after its owning Playwright runtime has stopped.
 
         The runtime owner may need to stop Playwright after a graceful browser
@@ -546,8 +581,8 @@ class BrowserSession:
         temporary profile directory. This method is only for that terminal
         owner path; normal callers should use :meth:`close`.
         """
-        self._browser = None
-        self._cleanup_working_directory()
+        self._forget_browser()
+        await self._cleanup_working_directory_once_released()
 
     async def navigate(self, page: Page, url: str) -> Response | None:
         """Navigate ``page`` to ``url`` and probe the response health.
@@ -698,8 +733,8 @@ class BrowserSession:
         browser = self._browser
         try:
             if browser is not None:
-                await browser.close()
-                self._browser = None
+                await self._close_within_limit(browser)
+                self._forget_browser()
             await self._cleanup_working_directory_once_released()
         except Exception as exc:
             logger.warning(
@@ -719,6 +754,14 @@ class BrowserSession:
                     outcome=NoRecoveryOutcome.SAFETY,
                 ),
             ) from exc
+
+    async def _close_within_limit(self, browser: Browser) -> None:
+        """Ask ``browser`` to close, and end its process when it takes too long."""
+        try:
+            await asyncio.wait_for(browser.close(), timeout=_GRACEFUL_CLOSE_SECONDS)
+        except TimeoutError:
+            self.end_browser_process()
+            await asyncio.wait_for(browser.close(), timeout=_ENDED_CLOSE_SECONDS)
 
     async def _cleanup_working_directory_once_released(self) -> None:
         """Remove this launch's temporary data, waiting for Chromium helpers to let go of it.

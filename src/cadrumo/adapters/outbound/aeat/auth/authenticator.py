@@ -74,7 +74,12 @@ from .authenticator_types import (
     CertificateHealthCheck,
     PersistedSessionInvalidError,
 )
-from .browser_lifecycle import CloseIntentBarrier, close_owned_browser_context, close_owned_browser_session
+from .browser_lifecycle import (
+    CloseIntentBarrier,
+    close_owned_browser_context,
+    close_owned_browser_session,
+    hand_over_browser_session,
+)
 from .certificate import (
     CertificateBundle,
     CertificateError,
@@ -720,6 +725,9 @@ class AeatAuthenticator:
         async with self._lifecycle.close():
             await self._inflight_drained.wait()
             async with self._lock:
+                if hand_over_browser_session(self._browser_session):
+                    self._context = None
+                    self._browser_session = None
                 context_closed = await self._drop_context()
                 browser_session_closed = await self._close_browser_session(self._browser_session)
                 if browser_session_closed:

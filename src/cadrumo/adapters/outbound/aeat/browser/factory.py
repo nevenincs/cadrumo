@@ -29,6 +29,7 @@ this module carries the concrete runtime wiring.
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncGenerator, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
@@ -57,6 +58,9 @@ logger = get_logger(__name__)
 _DIAGNOSTIC_PROFILE_BUCKET_ID: Final = "diagnostic-probe"
 _PLAYWRIGHT_RUNTIME_LABEL: Final = "<playwright-runtime>"
 
+#: How long the Playwright driver may take to stop when asked, and again once its process has been ended.
+_RUNTIME_STOP_SECONDS: Final = 3.0
+
 
 def _log_teardown_failure(
     *,
@@ -70,11 +74,56 @@ def _log_teardown_failure(
     log("%s resource=%s failure=%s", message, resource, type(exc).__name__)
 
 
+def _driver_process(playwright: Playwright) -> asyncio.subprocess.Process | None:
+    """Return the driver process this exact runtime started, or ``None`` when Playwright does not show it.
+
+    Playwright publishes no handle on its driver, so the client behind the
+    runtime's own ``stop`` is asked for the process object it started.
+    """
+    client = getattr(getattr(playwright.stop, "__self__", None), "_client", None)
+    process = getattr(getattr(client, "_transport", None), "_proc", None)
+    return process if isinstance(process, asyncio.subprocess.Process) else None
+
+
+class _RuntimeStop:
+    """Stop one Playwright runtime within a limit.
+
+    The stop runs in one retained task. Playwright waits on a single future
+    for its driver to end, and cancelling that wait would cancel the future
+    and make every later stop fail.
+    """
+
+    def __init__(self, playwright: Playwright) -> None:
+        self._playwright = playwright
+        self._stopping: asyncio.Task[None] | None = None
+
+    async def finish(self) -> None:
+        """Stop the runtime, ending its own driver process when it takes too long."""
+        if self._stopping is None or (self._stopping.done() and not _succeeded(self._stopping)):
+            self._stopping = asyncio.create_task(self._playwright.stop(), name="cadrumo-playwright-stop")
+        stopping = self._stopping
+        done, _pending = await asyncio.wait({stopping}, timeout=_RUNTIME_STOP_SECONDS)
+        if not done:
+            driver = _driver_process(self._playwright)
+            if driver is not None and driver.returncode is None:
+                logger.warning("playwright driver process ended because it did not stop in time")
+                driver.kill()
+            done, _pending = await asyncio.wait({stopping}, timeout=_RUNTIME_STOP_SECONDS)
+        if not done:
+            raise TimeoutError("the Playwright driver did not stop")
+        stopping.result()
+
+
+def _succeeded(task: asyncio.Task[None]) -> bool:
+    return not task.cancelled() and task.exception() is None
+
+
 class _SharedPlaywrightRuntimeOwner:
     """Retain a shared runtime until a stop attempt succeeds."""
 
     def __init__(self, playwright: Playwright) -> None:
         self.playwright = playwright
+        self._runtime_stop = _RuntimeStop(playwright)
         self._close_lock = asyncio.Lock()
         self._stopped = False
 
@@ -84,7 +133,7 @@ class _SharedPlaywrightRuntimeOwner:
             if self._stopped:
                 return
             try:
-                await self.playwright.stop()
+                await self._runtime_stop.finish()
             except Exception as exc:
                 raise BrowserError(
                     "Playwright runtime stop failed",
@@ -115,6 +164,7 @@ class BrowserRuntimeResourceScope:
     def __init__(self) -> None:
         """Start an empty operation cleanup scope."""
         self._owners: list[AsyncCloseable] = []
+        self._closing: set[asyncio.Task[None]] = set()
         self._closed = False
 
     @contextmanager
@@ -132,10 +182,36 @@ class BrowserRuntimeResourceScope:
             raise InternalInvariantError("browser resource scope is closed")
         self._owners.append(owner)
 
+    def close_in_background(self, owner: AsyncCloseable) -> None:
+        """Start closing ``owner`` now, and leave the operation free to go on.
+
+        The owner stays retained, so :meth:`close` finishes the shutdown and
+        reports its failure if it has one.
+        """
+        if self._closed:
+            raise InternalInvariantError("browser resource scope is closed")
+        closing = asyncio.create_task(self._close_early(owner), name="cadrumo-browser-background-close")
+        self._closing.add(closing)
+        closing.add_done_callback(self._closing.discard)
+
+    @staticmethod
+    async def _close_early(owner: AsyncCloseable) -> None:
+        try:
+            await owner.close()
+        except Exception as exc:
+            _log_teardown_failure(
+                message="browser resource scope: early close failed; settlement closes it again",
+                resource=type(owner).__name__,
+                exc=exc,
+                warning=True,
+            )
+
     async def close(self) -> None:
         """Finish all retained browser shutdowns before terminal settlement."""
         if self._closed:
             return
+        if self._closing:
+            await asyncio.wait(set(self._closing))
         await close_async_resources(*reversed(self._owners), task_name="cadrumo-operation-browser-cleanup")
         self._owners.clear()
         self._closed = True
@@ -167,6 +243,8 @@ class DefaultBrowserSession:
                 is stopped.
         """
         self._playwright = playwright
+        self._runtime_stop = _RuntimeStop(playwright)
+        self._scope: BrowserRuntimeResourceScope | None = None
         self.session = session
         self._close_lock = asyncio.Lock()
         self.session_closed = False
@@ -207,6 +285,18 @@ class DefaultBrowserSession:
         """Navigate through :meth:`BrowserSession.navigate`."""
         return await self.session.navigate(page, url)
 
+    def retained_by(self, scope: BrowserRuntimeResourceScope) -> None:
+        """Let ``scope`` retain this session until the operation settles."""
+        scope.own(self)
+        self._scope = scope
+
+    def close_in_background(self) -> bool:
+        """Hand the close over to the operation's scope, and return whether there is one to take it."""
+        if self._scope is None:
+            return False
+        self._scope.close_in_background(self)
+        return True
+
     async def close(self) -> None:
         """Close the session and stop the Playwright runtime.
 
@@ -218,8 +308,16 @@ class DefaultBrowserSession:
         async with self._close_lock:
             if self.session_closed and self._playwright_stopped:
                 return
+            began = time.monotonic()
             session_error = await self._close_browser_session()
+            browser_closed = time.monotonic()
             stop_error = await self._stop_playwright_runtime()
+            logger.info(
+                "browser closed browser_seconds=%.2f driver_seconds=%.2f complete=%s",
+                browser_closed - began,
+                time.monotonic() - browser_closed,
+                self.cleanup_complete,
+            )
             if session_error is not None:
                 if isinstance(session_error, Exception) and self.cleanup_complete:
                     _log_teardown_failure(
@@ -254,7 +352,9 @@ class DefaultBrowserSession:
         if self._playwright_stopped:
             return None
         try:
-            await self._playwright.stop()
+            if not self.session_closed:
+                self.session.end_browser_process()
+            await self._runtime_stop.finish()
         except Exception as exc:  # Playwright stop() exception surface is undocumented
             _log_teardown_failure(
                 message="default_browser_session: playwright stop failed",
@@ -276,7 +376,7 @@ class DefaultBrowserSession:
         try:
             # A stopped Playwright runtime has reaped every browser it owns.
             # Finish the session owner's remaining profile cleanup as well.
-            self.session.settle_after_runtime_stop()
+            await self.session.settle_after_runtime_stop()
         except Exception as exc:
             _log_teardown_failure(
                 message="default_browser_session: browser profile cleanup failed after runtime stop",
@@ -344,7 +444,7 @@ async def create_browser_session(settings: Settings, profile: Profile) -> Defaul
         browser_owner = DefaultBrowserSession(playwright=playwright, session=session)
         scope = _operation_browser_scope.get()
         if scope is not None:
-            scope.own(browser_owner)
+            browser_owner.retained_by(scope)
         return browser_owner
     except BaseException:
         # Playwright.start() spawned a subprocess and opened pipes; any

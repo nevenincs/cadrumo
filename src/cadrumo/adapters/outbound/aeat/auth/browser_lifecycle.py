@@ -21,6 +21,15 @@ class _CleanupCompleteBrowserSession(Protocol):
         ...
 
 
+@runtime_checkable
+class _BackgroundClosingBrowserSession(Protocol):
+    """Optional ability of a browser session to be closed by the operation that owns it."""
+
+    def close_in_background(self) -> bool:
+        """Start the close under the operation's scope, or return ``False`` when there is none."""
+        ...
+
+
 class CloseIntentBarrier:
     """Serialize closers and bar new work while any close intent exists."""
 
@@ -66,6 +75,16 @@ class CloseIntentBarrier:
                     self._no_close_intents.set()
 
 
+def hand_over_browser_session(session: BrowserSessionPort | None) -> bool:
+    """Let the operation's browser scope close ``session``, its contexts with it.
+
+    Returns ``True`` when the scope took the close over: it runs from now on
+    without the caller, and the operation finishes it before it settles.
+    ``False`` leaves the close to the caller.
+    """
+    return isinstance(session, _BackgroundClosingBrowserSession) and session.close_in_background()
+
+
 async def close_owned_browser_context(
     context: BrowserContextPort | None,
     *,
@@ -103,13 +122,14 @@ async def close_owned_browser_session(
 ) -> bool:
     """Close an owned browser session within ``timeout_ms``.
 
-    Returns ``True`` when no session exists or teardown completes. A timeout or
+    Returns ``True`` when no session exists, when the operation's browser scope
+    took the close over, or when teardown completes. A timeout or
     close failure is logged and returns ``False`` so the provider retains the
     session reference and a later
     :meth:`~cadrumo.application.auth.protocols.BrowserSessionPort.close`
     call can retry.
     """
-    if session is None:
+    if session is None or hand_over_browser_session(session):
         return True
     try:
         await asyncio.wait_for(
@@ -136,4 +156,4 @@ async def close_owned_browser_session(
     return True
 
 
-__all__ = ["close_owned_browser_context", "close_owned_browser_session"]
+__all__ = ["close_owned_browser_context", "close_owned_browser_session", "hand_over_browser_session"]
