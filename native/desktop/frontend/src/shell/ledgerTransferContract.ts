@@ -110,6 +110,11 @@ export type LedgerImportDiagnosticProjection = {
 };
 
 /**
+ * Why an import flags a row it writes as a likely duplicate.
+ */
+export type LedgerImportDuplicateRule = "same_date_and_amount";
+
+/**
  * Safe file-level refusal identity without parser context or file contents.
  */
 export type LedgerImportFileRefusal = {
@@ -136,6 +141,26 @@ export type LedgerImportFileRefusal = {
   remedy_words: string | null;
   invalid_row_count: number;
   valid_row_count: number;
+};
+
+/**
+ * One imported row that may repeat a movement: the movement it matched, and
+ * the rule that matched them.
+ *
+ * `row` is the row's one-based position in its file, header rows included.
+ * `matched_row` is the position of the matched row when it is an earlier row
+ * of the same file; without one, `matched_transaction_id` names a movement the
+ * ledger already held. The `same_date_and_amount` rule compares the effective
+ * date and the amount alone, so the two can differ in direction, currency,
+ * account and concept.
+ */
+export type LedgerImportLikelyDuplicateMatch = {
+  file_index: number;
+  row: number;
+  transaction_id: string;
+  matched_transaction_id: string;
+  matched_row: number | null;
+  rule: LedgerImportDuplicateRule;
 };
 
 /**
@@ -221,6 +246,7 @@ export type LedgerImportResultProjection = {
   imported_transaction_refs: BucketTransactionRef[];
   skipped_transaction_refs: BucketTransactionRef[];
   likely_duplicate_transaction_refs: BucketTransactionRef[];
+  likely_duplicate_matches: LedgerImportLikelyDuplicateMatch[];
   validations: LedgerImportValidationProjection[];
   sources: LedgerImportSourceProjection[];
   diagnostics: LedgerImportDiagnosticProjection[];
@@ -229,8 +255,8 @@ export type LedgerImportResultProjection = {
   statement_accounts: LedgerImportStatementAccount[];
   registered_own_account_id: string | null;
   preview_files: LedgerImportPreviewFile[];
-  skipped_rows: LedgerImportSkippedRow[];
-  skipped_row_count: number;
+  zero_amount_rows: LedgerImportSkippedRow[];
+  zero_amount_row_count: number;
   own_account_choices: LedgerImportOwnAccountChoice[];
 };
 

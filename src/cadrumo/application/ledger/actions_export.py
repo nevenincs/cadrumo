@@ -108,8 +108,8 @@ def export_ledger_transactions(
     rates are read under.
 
     ``own_account_labels`` maps each registered own account's identity to its
-    label; the file and the report name a movement's account by that label,
-    never by its identity, and leave it blank for a movement bound to none.
+    name; the file and the report name a movement's account by that name,
+    and leave it blank for a movement bound to none.
 
     ``month_results`` keeps each month's movements as the file writes them. An
     export of every period then reads again only the months written since and

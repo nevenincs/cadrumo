@@ -1015,7 +1015,7 @@ class TransactionCatalogueRepository:
         return StoredImportKeys(
             transaction_ids=frozenset(held),
             fingerprints=frozenset(key for lookup, key in by_fingerprint.items() if found[lookup]),
-            day_keys=frozenset(key for lookup, key in by_day.items() if found[lookup]),
+            day_keys={key: found[lookup][0] for lookup, key in by_day.items() if found[lookup]},
         )
 
     def _require_lookups_built(self, built: str, *, operation: PinnedAuthorityOperation) -> None:

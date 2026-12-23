@@ -118,8 +118,10 @@ export type LedgerListRequest = {
    * classification: business, personal, mixed, not_yet_processed,
    * processed_unclassified, skipped_by_rule, failed_validation,
    * reviewed_excluded (case-insensitive); text: free text matched in the
-   * description; direction: incoming, outgoing, internal_transfer (case-
-   * insensitive); account: an own-account id such as acc-01.
+   * description, together with period and year; direction: incoming, outgoing,
+   * internal_transfer (case-insensitive); account: an own-account id such as
+   * acc-01. A text search, by_group, exclude_llm_rejected and any sort_by
+   * other than date are answered only with period and year.
    */
   filters?: string[];
   group?: string | null;

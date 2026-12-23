@@ -200,6 +200,7 @@ def build_ledger_check_definition(ports: LedgerActionPortsFactory) -> OperationD
         executor_type=LedgerCheckExecutor,
         build=lambda: LedgerCheckExecutor(ports),
         capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

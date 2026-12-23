@@ -604,7 +604,7 @@ def _ledger_key_grammar() -> dict[LedgerReviewFilterKey, str]:
         LedgerReviewFilterKey.CLASSIFICATION: (
             ", ".join(member.value.lower() for member in BusinessClassification) + " (case-insensitive)"
         ),
-        LedgerReviewFilterKey.TEXT: "free text matched in the description",
+        LedgerReviewFilterKey.TEXT: "free text matched in the description, together with period and year",
         LedgerReviewFilterKey.DIRECTION: (
             ", ".join(member.value.lower() for member in TransactionDirection) + " (case-insensitive)"
         ),

@@ -2258,6 +2258,11 @@ errors:
     tui_modelo_lifecycle_action_unavailable: The selected Modelo lifecycle action
       is unavailable.
     unsupported_currency: The currency code provided is not supported.
+  request:
+    decimal_comma: This number has a decimal comma. Write it with a decimal point
+      and no thousands separator, for example 1234.56.
+    decimal_text: This is not a number this field takes. Write digits with an optional
+      decimal point and no thousands separator, for example 1234.56.
   snapshot:
     ambiguous_revision_selection: 'More than one registry revision matches modelo
       %{modelo_id}: %{candidate_ids}.'

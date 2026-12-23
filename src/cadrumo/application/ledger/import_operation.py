@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import ClassVar, Literal, Protocol
 from uuid import UUID
@@ -80,7 +81,12 @@ from .import_ports import (
     ProtectedStatementProvider,
     invalid_row_count,
 )
-from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
+from .models import (
+    LedgerImportDuplicateRule,
+    LedgerImportPreviewRow,
+    LedgerSourceImportCommand,
+    LedgerSourceImportResult,
+)
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
 from .own_account_ports import OwnAccountRepositoryProtocol
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
@@ -435,6 +441,27 @@ class LedgerImportSkippedRow(BaseModel):
     problem: Literal[LedgerImportRowProblem.ZERO_AMOUNT] = LedgerImportRowProblem.ZERO_AMOUNT
 
 
+class LedgerImportLikelyDuplicateMatch(BaseModel):
+    """One imported row that may repeat a movement: the movement it matched, and the rule that matched them.
+
+    ``row`` is the row's one-based position in its file, header rows included.
+    ``matched_row`` is the position of the matched row when it is an earlier
+    row of the same file; without one, ``matched_transaction_id`` names a
+    movement the ledger already held. The ``same_date_and_amount`` rule
+    compares the effective date and the amount alone, so the two can differ in
+    direction, currency, account and concept.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    file_index: NonNegativeInt
+    row: PositiveInt
+    transaction_id: Hex64Str
+    matched_transaction_id: Hex64Str
+    matched_row: PositiveInt | None = None
+    rule: LedgerImportDuplicateRule
+
+
 class LedgerImportOwnAccountChoice(BaseModel):
     """One registered own account an import can name, without its account number."""
 
@@ -476,8 +503,10 @@ class LedgerImportResultProjection(BaseModel):
 
     profile_id: UUID
     rows: NonNegativeInt
+    """The movements the read files hold; a row that moves no money is counted in ``zero_amount_row_count`` alone."""
     imported: NonNegativeInt
     skipped: NonNegativeInt
+    """The movements not imported because the ledger already holds them."""
     likely_duplicates: NonNegativeInt
     dry_run: bool
     verify: bool
@@ -498,6 +527,10 @@ class LedgerImportResultProjection(BaseModel):
         default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
     )
     """The first likely duplicates, of the ``likely_duplicates`` the import counts."""
+    likely_duplicate_matches: tuple[LedgerImportLikelyDuplicateMatch, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS
+    )
+    """What each of those likely duplicates matched and by which rule, in the same order."""
     validations: tuple[LedgerImportValidationProjection, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     sources: tuple[LedgerImportSourceProjection, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     diagnostics: tuple[LedgerImportDiagnosticProjection, ...] = Field(
@@ -510,10 +543,10 @@ class LedgerImportResultProjection(BaseModel):
     """The own account this import added to the register from its statement, when it did."""
     preview_files: tuple[LedgerImportPreviewFile, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_FILES)
     """A dry run's first parsed rows, per file in plan and source order; empty for an import that writes."""
-    skipped_rows: tuple[LedgerImportSkippedRow, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS)
+    zero_amount_rows: tuple[LedgerImportSkippedRow, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_LISTED_ROWS)
     """The first rows a read file prints that move no money, set aside rather than imported, in plan and file order."""
-    skipped_row_count: NonNegativeInt = 0
-    """How many rows the read files set aside for moving no money, of which ``skipped_rows`` names the first."""
+    zero_amount_row_count: NonNegativeInt = 0
+    """How many rows the read files set aside for moving no money, of which ``zero_amount_rows`` names the first."""
     own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
         default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
     )
@@ -545,7 +578,7 @@ class LedgerImportResultProjection(BaseModel):
             raise ValueError("only a ledger import dry run previews its rows")
         if sum(len(item.rows) for item in self.preview_files) > MAX_LEDGER_IMPORT_LISTED_ROWS:
             raise ValueError("ledger import preview exceeds the listed row bound")
-        if self.skipped_row_count < len(self.skipped_rows):
+        if self.zero_amount_row_count < len(self.zero_amount_rows):
             raise ValueError("ledger import counts at least the set-aside rows it names")
         return self
 
@@ -787,12 +820,12 @@ def project_ledger_import_result(
         ),
         statement_accounts=result.statement_accounts,
         registered_own_account_id=result.registered_own_account_id,
-        skipped_rows=tuple(
+        zero_amount_rows=tuple(
             LedgerImportSkippedRow(file_index=item.file_index, row=finding.row)
             for item in result.files
             for finding in item.skipped_rows
         )[:MAX_LEDGER_IMPORT_LISTED_ROWS],
-        skipped_row_count=sum(len(item.skipped_rows) for item in result.files),
+        zero_amount_row_count=sum(len(item.skipped_rows) for item in result.files),
         own_account_choices=result.own_account_choices,
         preview_files=_listed_preview_files(result),
         bucket_id=facts.bucket_id,
@@ -801,9 +834,26 @@ def project_ledger_import_result(
         imported_transaction_refs=facts.imported_transaction_refs,
         skipped_transaction_refs=facts.skipped_transaction_refs,
         likely_duplicate_transaction_refs=facts.likely_duplicate_transaction_refs,
+        likely_duplicate_matches=_listed_duplicate_matches(result),
         validations=facts.validations,
         sources=facts.sources,
         diagnostics=facts.diagnostics,
+    )
+
+
+def _listed_duplicate_matches(execution: LedgerImportExecutionResult) -> tuple[LedgerImportLikelyDuplicateMatch, ...]:
+    """What the first ``MAX_LEDGER_IMPORT_LISTED_ROWS`` likely duplicates matched, in plan and file order."""
+    matches = ((item.file_index, match) for item in execution.files for match in item.result.likely_duplicate_matches)
+    return tuple(
+        LedgerImportLikelyDuplicateMatch(
+            file_index=file_index,
+            row=match.row,
+            transaction_id=match.transaction_id,
+            matched_transaction_id=match.matched_transaction_id,
+            matched_row=match.matched_row,
+            rule=match.rule,
+        )
+        for file_index, match in islice(matches, MAX_LEDGER_IMPORT_LISTED_ROWS)
     )
 
 

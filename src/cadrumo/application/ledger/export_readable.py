@@ -118,7 +118,7 @@ def readable_export_table(
     an invoice the catalogue does not hold names none. ``paid_invoices`` maps
     each movement that is an invoice's payment to the invoices it pays, each
     with every movement that pays it. ``own_account_labels`` names each
-    registered own account by its label, the only way the file names one; a
+    registered own account distinctly, the only way the file names one; a
     movement bound to none has a blank account cell. ``typed`` keeps figures
     as numbers and dates as dates, for a workbook; otherwise both are written
     in ``language``.

@@ -9955,9 +9955,11 @@ operation:
                 parser; import: l''id d''un lot d''importació; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sense distingir majúscules);
-                text: text lliure que es cerca a la descripció; direction: incoming,
-                outgoing, internal_transfer (sense distingir majúscules); account:
-                l''id d''un compte propi, com ara acc-01.'
+                text: text lliure que es cerca a la descripció, juntament amb period
+                i year; direction: incoming, outgoing, internal_transfer (sense distingir
+                majúscules); account: l''id d''un compte propi, com ara acc-01. Una
+                cerca per text, by_group, exclude_llm_rejected i qualsevol sort_by
+                diferent de date només es responen amb period i year.'
           model:
             LedgerSortField:
               summary: 'El conjunt tancat de camps pels quals es pot ordenar un resultat
@@ -10446,9 +10448,10 @@ operation:
                 parser; import: l''id d''un lot d''importació; classification: business,
                 personal, mixed, not_yet_processed, processed_unclassified, skipped_by_rule,
                 failed_validation, reviewed_excluded (sense distingir majúscules);
-                text: text lliure que es cerca a la descripció; direction: incoming,
-                outgoing, internal_transfer (sense distingir majúscules); account:
-                l''id d''un compte propi, com ara acc-01.'
+                text: text lliure que es cerca a la descripció, juntament amb period
+                i year; direction: incoming, outgoing, internal_transfer (sense distingir
+                majúscules); account: l''id d''un compte propi, com ara acc-01. period
+                i year són obligatoris, tret que transaction_prefix indiqui un moviment.'
           model:
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
