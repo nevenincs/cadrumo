@@ -1,4 +1,4 @@
-"""A write after a lazy read carries every revision it does not touch as the bytes stored for it.
+"""A lazily read catalogue reads, and a write after it writes, only what its revisions need.
 
 A store holds revisions of several work units over several rendering bodies. A
 write that inserts one revision after reading none decodes no stored revision;
@@ -7,6 +7,11 @@ what they were, and a later read of every revision yields what was saved. A
 stored revision that no longer validates does not stop such a write and still
 refuses when read, its bytes unchanged; a revision whose parent work unit is
 gone refuses the write as it did when every revision was decoded.
+
+Only a rectificativa is validated against the filing records and the
+justificantes, and only a revision whose stored JSON states an amendment can be
+one: a read of a store holding none reads neither, and a read of a store whose
+revision states one reads both and still refuses that revision when it is read.
 """
 
 from __future__ import annotations
@@ -43,7 +48,9 @@ from .....domain.modelos.calculation_revision_rendering import CalculationRender
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...storage.secure_object_namespaces import MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
+from ..justificante import JustificanteRepository
 from ..modelos_calculation import CalculationRevisionCatalogueRepository, _split_catalogue, _SplitCatalogue
+from ..modelos_filing import ModeloRecordCatalogueRepository
 from ..modelos_work_units import WorkUnitCatalogueRepository
 from .calculation_catalogue_tamper_support import rewrite_stored_revision_catalogue
 from .published_authority_support import published_authority_operation
@@ -269,3 +276,62 @@ def test_a_carried_revision_whose_parent_work_unit_is_gone_refuses_the_write(tmp
     assert context["reason"] == "missing_parent_work_unit"
     assert context["work_unit_id"] == orphaned.work_unit_id
     assert after.text == before.text
+
+
+@pytest.fixture
+def authorities_read(monkeypatch: pytest.MonkeyPatch) -> Iterator[Counter[str]]:
+    """Count each read of the filing catalogue and of the justificantes, reading them as before."""
+    seen: Counter[str] = Counter()
+    load_filings = ModeloRecordCatalogueRepository.load
+    iter_justificantes = JustificanteRepository.iter_justificantes
+
+    def loading(self: ModeloRecordCatalogueRepository, *args: Any, **arguments: Any) -> Any:
+        seen["filing_catalogue"] += 1
+        return load_filings(self, *args, **arguments)
+
+    def iterating(self: JustificanteRepository) -> Any:
+        seen["justificantes"] += 1
+        return iter_justificantes(self)
+
+    monkeypatch.setattr(ModeloRecordCatalogueRepository, "load", loading)
+    monkeypatch.setattr(JustificanteRepository, "iter_justificantes", iterating)
+    yield seen
+
+
+def test_a_read_of_revisions_stating_no_amendment_reads_no_filing_record_or_justificante(
+    tmp_path: Path, authorities_read: Counter[str]
+) -> None:
+    with _seeded_store(tmp_path) as store:
+        catalogue = store.reader().load(operation=store.operation)
+        read = tuple(catalogue.values())
+
+    assert authorities_read == Counter()
+    assert _dumps(read) == _dumps(tuple(store.saved.values()))
+
+
+def test_a_stored_revision_stating_an_amendment_has_the_read_take_the_authorities_and_refuses_when_read(
+    tmp_path: Path, authorities_read: Counter[str]
+) -> None:
+    with _seeded_store(tmp_path) as store:
+        amended_key, intact_key = list(store.saved.revisions)[:2]
+
+        def state_an_amendment(envelope: dict[str, Any]) -> None:
+            envelope["payload"]["revisions"][amended_key]["amendment_identity"] = {
+                "kind": "rectificativa",
+                "amends_filing_record_id": "f" * 64,
+                "m303_rectificativa_motive": None,
+            }
+
+        rewrite_stored_revision_catalogue(store.profile.repository, state_an_amendment)
+        catalogue = store.reader().load(operation=store.operation)
+        intact = catalogue.get(intact_key)
+        with pytest.raises(CalculationRevisionPersistenceError) as refused:
+            catalogue.get(amended_key)
+
+    assert authorities_read == Counter({"filing_catalogue": 1, "justificantes": 1})
+    assert intact == store.saved.get(intact_key)
+    assert refused.value.context == {
+        "reason": "invalid_payload",
+        "work_unit_id": store.saved.revisions[amended_key].work_unit_id,
+        "calculation_revision_id": amended_key,
+    }

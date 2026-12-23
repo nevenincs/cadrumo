@@ -107,6 +107,7 @@ from ....domain.modelos.calculation_revision_rendering import (
     saved_rendering_reference_digest,
 )
 from ....domain.modelos.errors import raise_catalogue_integrity_error
+from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.envelope.governed_fact_codec import (
@@ -497,6 +498,8 @@ class _RevisionLayout:
     """The calculation revision id each revision's stored JSON names, by stored key; one naming none is left out."""
     coordinates: Mapping[str, str]
     """The JSON of the registry coordinate each revision's stored JSON names, by stored key, when it names one."""
+    amended: frozenset[str]
+    """The stored keys whose revision's JSON states an amendment identity; only these can be rectificativas."""
 
     @property
     def names_every_work_unit(self) -> bool:
@@ -581,6 +584,7 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
             renderings=located.renderings,
             identities=located.identities,
             coordinates=located.coordinates,
+            amended=frozenset(located.amended),
         ),
     )
 
@@ -668,6 +672,7 @@ class _LocatedRevisions:
     renderings: dict[str, str]
     identities: dict[str, str]
     coordinates: dict[str, str]
+    amended: set[str]
 
 
 def _located_revisions(text: str) -> _LocatedRevisions:
@@ -689,6 +694,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
     renderings: dict[str, str] = {}
     identities: dict[str, str] = {}
     coordinates: dict[str, str] = {}
+    amended: set[str] = set()
 
     def revision_end(key: str, value_start: int) -> int:
         if text[value_start] != "{":
@@ -704,6 +710,8 @@ def _located_revisions(text: str) -> _LocatedRevisions:
             coordinate = revision.get("registry_snapshot_ref")
             if coordinate is not None:
                 coordinates[key] = json.dumps(coordinate)
+            if revision.get("amendment_identity") is not None:
+                amended.add(key)
             with contextlib.suppress(ValueError):
                 digest = saved_rendering_reference_digest(revision.get("rendering_snapshot"))
                 if digest is not None:
@@ -733,6 +741,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
         renderings=renderings,
         identities=identities,
         coordinates=coordinates,
+        amended=amended,
     )
 
 
@@ -1284,7 +1293,6 @@ class CalculationRevisionCatalogueRepository:
         record = self._stored_record()
         if record is None:
             return None
-        aggregate_context = self._calculation_revision_aggregate_context(operation=operation)
         payload_digest = sha256_hex(record.payload)
         engine = self._objects.engine
         held = self._held_validation(engine)
@@ -1296,6 +1304,9 @@ class CalculationRevisionCatalogueRepository:
         )
         if split is None or not split.layout.names_every_work_unit:
             return self.load(operation=operation).get(calculation_revision_id)
+        aggregate_context = self._calculation_revision_aggregate_context(
+            operation=operation, amended=bool(split.layout.amended)
+        )
         try:
             self._validated_catalogue(
                 split.without(frozenset(split.keys)), aggregate_context=aggregate_context, authority=operation
@@ -1372,12 +1383,14 @@ class CalculationRevisionCatalogueRepository:
             self._loaded = None
             return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
         _catalogue_phase("load_validation_begin")
-        aggregate_context = self._calculation_revision_aggregate_context(operation=operation)
         payload_digest = sha256_hex(record.payload)
         engine = self._objects.engine
         held = self._held_validation(engine)
         written = _SESSION_VALIDATED_CATALOGUES.written(engine, payload_digest)
         split = _stored_split(record.payload, payload_digest, held=held, written=written)
+        aggregate_context = self._calculation_revision_aggregate_context(
+            operation=operation, amended=split is None or bool(split.layout.amended)
+        )
         validated = None
         if split is not None and split.layout.names_every_work_unit:
             validated = self._validated_on_first_read(
@@ -2049,13 +2062,29 @@ class CalculationRevisionCatalogueRepository:
         self,
         *,
         operation: PinnedAuthorityOperation,
+        amended: bool,
     ) -> CalculationRevisionAggregateContext:
-        """Load every persisted authority needed to revalidate rectificativa revisions."""
+        """The persisted authorities a read of the stored revisions validates them against.
+
+        Every revision's parent is checked against the work units. Only a
+        rectificativa is validated against the filing records, the
+        justificantes and the Modelo 303 filing snapshots, and only a revision
+        whose stored JSON states an amendment identity can be one; so these are
+        read only when ``amended`` says the payload may hold such a revision.
+        """
         from .justificante import JustificanteRepository
         from .modelos_filing import ModeloRecordCatalogueRepository
         from .modelos_work_units import WorkUnitCatalogueRepository
 
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
+        if not amended:
+            return CalculationRevisionAggregateContext(
+                work_units=work_units,
+                filing_records=ModeloRecordCatalogue(),
+                justificantes=(),
+                registry_snapshots={},
+                expected_taxpayer_tax_id=self._m303_rectificativa_taxpayer_tax_id,
+            )
         filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(operation=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
         return CalculationRevisionAggregateContext(
@@ -2271,6 +2300,7 @@ class CalculationRevisionCatalogueRepository:
         renderings: dict[str, str] = {}
         identities: dict[str, str] = {}
         coordinates: dict[str, str] = {}
+        amended: set[str] = set()
         for index, key in enumerate(catalogue.revisions):
             separator = "," if index else ""
             member = f'{separator}"{key}":'
@@ -2286,6 +2316,8 @@ class CalculationRevisionCatalogueRepository:
                         known[key] = held[key]
                 if key in layout.coordinates:
                     coordinates[key] = layout.coordinates[key]
+                if key in layout.amended:
+                    amended.add(key)
             else:
                 text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
                 work_units[key] = revision.work_unit_id
@@ -2293,6 +2325,8 @@ class CalculationRevisionCatalogueRepository:
                 coordinates[key] = revision.registry_snapshot_ref.model_dump_json()
                 if revision.rendering_snapshot is not None:
                     renderings[key] = revision.rendering_snapshot.rendering_digest
+                if revision.amendment_identity is not None:
+                    amended.add(key)
             value_start = offset + len(member)
             spans[key] = _MemberSpan(
                 member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
@@ -2315,6 +2349,7 @@ class CalculationRevisionCatalogueRepository:
                     renderings=renderings,
                     identities=identities,
                     coordinates=coordinates,
+                    amended=frozenset(amended),
                 ),
                 operation=operation,
                 serialized_from={key: ref(revision) for key, revision in touched.items()},
