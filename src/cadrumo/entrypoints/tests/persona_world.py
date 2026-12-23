@@ -22,6 +22,7 @@ from ...adapters.persistence.operations.secure_references import operation_secur
 from ...adapters.persistence.operations.typed_financial_operand_custody import (
     OperationTypedFinancialOperandCustodyFilesystemRepository,
 )
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.profile.tests.sealed_profile_world import (
     SealedProfileWorld,
     copied_profile_world,
@@ -238,6 +239,8 @@ def _operations_over(
         profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects,
         bundled_indexed_authority().operation() as operation,
     ):
+        # The host gives the opened profile's store its layout before it admits the first operation.
+        adopt_event_history(str(profile_id))
         registry = _registry()
         journal = OperationJournalRepository(storage_root=root / "operations")
         operands = operation_secure_reference_repository(objects=cast(SecureObjectRepository, objects))

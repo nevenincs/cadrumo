@@ -14,6 +14,7 @@ import pytest
 
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from cadrumo.adapters.persistence.profile.tests.taxpayer_persona_support import seed_modelo_ready_profile
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -198,6 +199,7 @@ def test_m303_calculation_persists_exact_authored_evidence(
 ) -> None:
     period = Period.from_year_and_code(_YEAR, period_code)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         # This synthetic taxpayer's declared activity begins in the selected
         # quarter; the canonical wallet gate can prove no earlier IVA period.
@@ -242,6 +244,7 @@ def test_a_recalculation_replays_the_recorded_filing_answers_without_asking_them
     """The form asks the joint-return answer only until a calculation records it; recalculating replays it."""
     period = Period.from_year_and_code(_YEAR, "1T")
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         upsert_test_profile_facts(
             _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_YEAR}-01-01"),)
@@ -292,6 +295,7 @@ def test_other_modelo_calculates_without_m303_evidence(
     operation: PinnedAuthorityOperation,
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         with bound_test_profile_record(_PROFILE_ID):
             work_unit = _work_unit(operation, modelo="130", period=Period.from_year_and_code(_YEAR, "1T"))
@@ -336,6 +340,7 @@ def test_a_calculation_refused_before_any_write_reports_no_effect(
     was written by then, so the operation must not say records may have changed.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         with bound_test_profile_record(_PROFILE_ID):
             work_unit = _work_unit(operation, modelo="390", period=Period.from_year_and_code(_YEAR, "0A"))
@@ -376,6 +381,7 @@ def test_a_refused_annual_summary_names_where_each_quarter_stands_and_offers_the
     order and offers opening the first quarter, whose own form says what is left.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         upsert_test_profile_facts(
             _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_YEAR}-01-01"),)
@@ -443,6 +449,7 @@ def test_a_first_quarter_with_no_carry_authority_is_refused_with_its_words_and_n
     """
     period = Period.from_year_and_code(_YEAR, "1T")
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         upsert_test_profile_facts(
             _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_YEAR - 1}-01-01"),)
@@ -490,6 +497,7 @@ def _refused_other_modelo_evidence(
 ) -> tuple[M303FilingEvidenceError, _Context, bool]:
     """Calculate another modelo's work with Modelo 303 evidence and return the refusal, the context and any write."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        adopt_event_history(_PROFILE_ID)
         seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
         with bound_test_profile_record(_PROFILE_ID):
             work_unit = _work_unit(operation, modelo=_OTHER_MODELO, period=Period.from_year_and_code(_YEAR, "1T"))

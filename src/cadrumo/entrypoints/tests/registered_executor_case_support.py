@@ -33,6 +33,7 @@ from ...adapters.persistence.operations.typed_financial_operand_custody import (
 )
 from ...adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from ...adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.profile.tests.sealed_profile_world import (
     SealedProfileWorld,
     copied_profile_world,
@@ -617,6 +618,8 @@ def conformance_operation_runtime(
         )
         journal = OperationJournalRepository(storage_root=root / "operations")
         with profile_custody_secure_object_repository(profile_id=profile_id, dek=b"", root=root) as objects:
+            # The host gives the opened profile's store its layout before it admits the first operation.
+            adopt_event_history(str(profile_id))
             authority_scope = bundled_indexed_authority().operation()
             authority_operation = authority_scope.__enter__()
             services = compose_operation_services(
