@@ -75,7 +75,7 @@ def _stdin(monkeypatch: pytest.MonkeyPatch, raw: bytes) -> BytesIO:
 
 
 def test_stdin_builds_the_existing_submission_and_preserves_field_selection(monkeypatch: pytest.MonkeyPatch) -> None:
-    stream = _stdin(monkeypatch, b'{"iva_amount":"0.00","total":"937.14","fx_rate":"0.1234"}')
+    stream = _stdin(monkeypatch, b'{"iva_rate":"21","iva_amount":"0.00","total":"937.14","fx_rate":"0.1234"}')
     captured: list[OperationSubmit] = []
 
     def contract(*_args: object, **_kwargs: object):
@@ -118,8 +118,10 @@ def test_stdin_builds_the_existing_submission_and_preserves_field_selection(monk
     request = InvoiceUpdateRequest.model_validate_json(submission.payload_json)
     assert request.profile_id == _PROFILE
     assert request.invoice_id == _INVOICE_ID[:8]
-    assert request.patch.fields == {"notes", "iva_amount", "total", "declared_fx_rate"}
+    assert request.patch.fields == {"notes", "iva_rate", "iva_amount", "total", "declared_fx_rate"}
     assert request.patch.values.notes == "synthetic"
+    assert request.patch.values.iva_rate is not None
+    assert request.patch.values.iva_rate.decimal == "21"
     assert request.patch.values.iva_amount is not None
     assert request.patch.values.iva_amount.decimal == "0.00"
     assert request.patch.values.total is not None

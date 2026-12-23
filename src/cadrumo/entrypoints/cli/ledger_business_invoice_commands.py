@@ -953,6 +953,7 @@ def invoice_update(
     art_80_tres_obligations_attested: bool | None = None,
     fx_rate: str | None = None,
     taxable_base: str | None = None,
+    iva_rate: str | None = None,
     iva_amount: str | None = None,
     total: str | None = None,
     figures_stdin: bool = False,
@@ -999,6 +1000,7 @@ def invoice_update(
         "art_80_tres_obligations_attested": art_80_tres_obligations_attested,
         "declared_fx_rate": None if fx_rate is None else parse_fraction(fx_rate, label="fx-rate"),
         "taxable_base": parse_optional_decimal_amount(taxable_base, label="taxable-base"),
+        "iva_rate": parse_optional_decimal_amount(iva_rate, label="iva-rate"),
         "iva_amount": parse_optional_decimal_amount(iva_amount, label="iva-amount"),
         "total": parse_optional_decimal_amount(total, label="total"),
     }

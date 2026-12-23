@@ -713,6 +713,7 @@ export type InvoiceUpdateValues = {
    */
   declared_fx_rate?: PublicDecimal | null;
   taxable_base?: PublicDecimal | null;
+  iva_rate?: PublicDecimal | null;
   iva_amount?: PublicDecimal | null;
   total?: PublicDecimal | null;
 };

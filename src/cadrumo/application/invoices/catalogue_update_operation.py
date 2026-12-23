@@ -81,6 +81,7 @@ class InvoiceUpdateValues(BaseModel):
     payment_id: str | None = None
     declared_fx_rate: DeclaredFxRate = None
     taxable_base: PublicDecimal | None = None
+    iva_rate: PublicDecimal | None = None
     iva_amount: PublicDecimal | None = None
     total: PublicDecimal | None = None
 
@@ -91,6 +92,7 @@ _DECIMAL_FIELDS = (
     "retention_amount",
     "declared_fx_rate",
     "taxable_base",
+    "iva_rate",
     "iva_amount",
     "total",
 )

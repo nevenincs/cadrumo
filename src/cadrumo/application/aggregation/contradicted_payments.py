@@ -24,7 +24,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...domain.invoices.linked_payment import payment_groups
 from ...domain.invoices.models import Invoice
-from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE
+from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE, recipient_self_assesses
 from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -36,6 +36,7 @@ from .source_mesh import CalculationSourceDiagnostic
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class MovementsByIdReader(Protocol):
@@ -155,12 +156,18 @@ def _group_figures(
     )
 
 
-def _group_contradicts(invoices: Sequence[Invoice], movements: Sequence[Transaction]) -> bool:
+def _group_contradicts(
+    invoices: Sequence[Invoice], movements: Sequence[Transaction], *, authority: GovernedFactSource
+) -> bool:
     """Whether every movement of a payment group states figures summing to another base or cuota.
 
     The group's invoices and movements are compared together, since one movement
     may pay several invoices and several movements one invoice; each invoice adds
     the link tolerance, for the cent each was rounded to.
+
+    Under inversión del sujeto pasivo the supplier is paid the base alone and the
+    recipient self-assesses the cuota (LIVA art. 84.Uno.2.º), so a movement
+    stating no cuota there agrees with an invoice carrying the self-assessed one.
     """
     figures = _group_figures(invoices, movements) if movements else None
     if figures is None:
@@ -169,9 +176,12 @@ def _group_contradicts(invoices: Sequence[Invoice], movements: Sequence[Transact
     sums = [_stated_sum(invoices[0], movements, stated) for stated, _ in figures]
     if any(cash is None for cash in sums):
         return False
+    (base_paid, cuota_paid), (base_owed, cuota_owed) = sums, (owed for _, owed in figures)
+    if cuota_paid == 0 and all(recipient_self_assesses(invoice, authority=authority) for invoice in invoices):
+        cuota_owed = Decimal(0)
     return any(
-        cash is not None and abs(round_to_cents(cash) - owed) > tolerance
-        for cash, (_, owed) in zip(sums, figures, strict=True)
+        paid is not None and abs(round_to_cents(paid) - owed) > tolerance
+        for paid, owed in ((base_paid, base_owed), (cuota_paid, cuota_owed))
     )
 
 
@@ -196,7 +206,7 @@ def contradicted_payments(
     suspected = [
         group_invoices
         for group_invoices, group_movements in payment_groups(invoices, movements)
-        if _group_contradicts(group_invoices, group_movements)
+        if _group_contradicts(group_invoices, group_movements, authority=operation)
     ]
     if not suspected:
         return ()
@@ -213,7 +223,7 @@ def contradicted_payments(
     return tuple(
         ContradictedPayment.of(group_invoices, group_movements)
         for group_invoices, group_movements in payment_groups([each for group in suspected for each in group], held)
-        if _group_contradicts(group_invoices, group_movements)
+        if _group_contradicts(group_invoices, group_movements, authority=operation)
     )
 
 
