@@ -13,6 +13,7 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
 from ...adapters.outbound.aeat.sede.observation_store import FiledDeclaracionObservationStore
 from ...adapters.outbound.aeat.sede.schema import FiledDeclaracionArtefact, FiledDeclaracionObservation
+from ...adapters.persistence.profile.filed_register_ledger import FiledRegisterLedgerRepository
 from ...adapters.persistence.storage.errors import (
     BlobIntegrityError,
     BlobNotFoundError,
@@ -39,6 +40,12 @@ from ...application.live.borrador_100 import (
     Borrador100SnapshotService,
     derive_borrador_100_snapshot_id,
 )
+from ...application.live.filed_register_ledger import FiledRegisterLedger
+from ...application.live.filed_register_sweep import (
+    FiledRegisterAnswerKind,
+    FiledRegisterSweepResult,
+    filed_register_answer,
+)
 from ...application.live.snapshot_base import SnapshotLifecycleState
 from ...application.persistence_errors import PersistenceDegradationError
 from ...core.authority_grade import RegistryAuthorityGrade
@@ -49,6 +56,7 @@ from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_path
 from ...core.time.clock import wall_now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from ...tests.aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
@@ -311,6 +319,29 @@ def test_a_borrador_below_the_floor_is_read_like_any_other_year(
     assert (borrador.state, borrador.last_brought_at) == (AeatSyncAreaState.CURRENT, valid_at)
     assert borrador.refused_snapshots == ()
     assert _area(result, AeatSyncStatusArea.IVA_WALLET).state is AeatSyncAreaState.CURRENT
+
+
+def test_the_years_offered_are_read_from_the_register_reading_the_profile_keeps(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    floor = operation.supported_filing_years().floor
+    iva_periodic = form_for_role("iva.periodic", authority=operation)
+    sweep = FiledRegisterSweepResult(
+        answers=(
+            filed_register_answer("100", floor - 3, FiledRegisterAnswerKind.ROWS),
+            filed_register_answer(iva_periodic, floor - 2, FiledRegisterAnswerKind.ROWS),
+        )
+    )
+    with isolated_runtime_profile(tmp_path=tmp_path) as runtime:
+        before = _status(operation, runtime.bucket_id, days_later=1).status
+        FiledRegisterLedgerRepository(bucket_id=runtime.bucket_id).store(
+            FiledRegisterLedger().with_sweep(sweep, asked_at=_CAPTURED_AT, sign_in_method="certificate")
+        )
+        after = _status(operation, runtime.bucket_id, days_later=1).status
+
+    assert (before.filed_declaration_years[0], before.iva_wallet_years[0]) == (floor, floor)
+    assert list(after.filed_declaration_years) == list(range(floor - 3, _CAPTURED_AT.year + 1))
+    assert list(after.iva_wallet_years) == list(range(floor - 2, _CAPTURED_AT.year + 1))
 
 
 def _iva_wallet(operation: PinnedAuthorityOperation, bucket_id: str, *, days_later: int):

@@ -45,6 +45,7 @@ from ...core.operations import OperationEffect
 from ...core.time.clock import MADRID_TZ, now
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo, unretained_authority_loads
 from ...domain.calculations.registry.capture_scope import declares_previous_filing_reads, published_capture_scope
+from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..live.borrador_100_import import borrador_import_years
@@ -157,8 +158,8 @@ class AeatSyncStatusPorts:
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None]
     held_notification_documents: Callable[[], frozenset[str]]
     """The certificados whose documents the profile already holds."""
-    filed_register_years: Callable[[], frozenset[int]]
-    """The years the stored register reading holds an answer for."""
+    filed_register_pairs: Callable[[], frozenset[tuple[str, int]]]
+    """The modelo and year pairs the stored register reading holds an answer for."""
     auth_provider: Callable[[], AuthProviderKind | None]
     """The AEAT sign-in method the profile declares, or ``None`` when it declares none."""
     taxpayer_profile: Callable[[date], TaxpayerProfile]
@@ -438,15 +439,21 @@ def _load_aeat_sync_status(
         declares_source_reads=_source_read_declarations(operation),
     )
     support = operation.supported_filing_years()
-    years: tuple[FilingYear, ...] = tuple(sorted(support.years))
     provider = guarded((AeatSyncStatusArea.IDENTITY_CHECKS,), ports.auth_provider, None)
     today = observed_at.astimezone(MADRID_TZ).date()
+    known = (
+        *guarded(filed_areas, ports.filed_register_pairs, frozenset()),
+        *((record.modelo, record.filing_year) for record in filings),
+    )
+    first_asked = filed_history_default_first_year(operation)
     filed_years = _offered_filed_years(
-        (
-            *guarded(filed_areas, ports.filed_register_years, frozenset()),
-            *(record.filing_year for record in filings),
-        ),
-        first_asked_by_default=filed_history_default_first_year(operation),
+        (year for _modelo, year in known), first_asked_by_default=first_asked, this_year=today.year
+    )
+    # The wallet is read from the periodic IVA returns, so its years are the ones known of that modelo.
+    iva_periodic = form_for_role("iva.periodic", authority=operation)
+    wallet_years = _offered_filed_years(
+        (year for modelo, year in known if modelo == iva_periodic),
+        first_asked_by_default=first_asked,
         this_year=today.year,
     )
 
@@ -465,7 +472,7 @@ def _load_aeat_sync_status(
             observed_at=observed_at,
             sources=sources,
             filed_declaration_years=filed_years,
-            iva_wallet_years=years,
+            iva_wallet_years=wallet_years,
             borrador_import_years=borrador_import_years(operation),
             iva_wallet_target=guarded((AeatSyncStatusArea.IVA_WALLET,), wallet_target, None),
             identity_checks=identity_check_availability(provider),

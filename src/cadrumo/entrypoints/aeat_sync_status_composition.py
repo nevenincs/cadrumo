@@ -156,9 +156,9 @@ def compose_aeat_sync_status_ports(
             state=SnapshotLifecycleState.ACTIVE, operation=operation
         )
 
-    def filed_register_years() -> frozenset[int]:
-        ledger = FiledRegisterLedgerRepository(bucket_id=bucket_id).load()
-        return frozenset(stored.answer.ejercicio for stored in ledger.answers)
+    def filed_register_pairs() -> frozenset[tuple[str, int]]:
+        ledger = FiledRegisterLedgerRepository(objects=objects()).load()
+        return frozenset(stored.answer.pair for stored in ledger.answers)
 
     def verify_observations(nif: str):
         service = VerifyService(persistence=verify_persistence(settings, bucket_id))
@@ -183,7 +183,7 @@ def compose_aeat_sync_status_ports(
         held_notification_documents=degrade_storage_failure(
             "aeat_sync_status_notification_documents", held_notification_documents
         ),
-        filed_register_years=degrade_storage_failure("aeat_sync_status_filed_register_years", filed_register_years),
+        filed_register_pairs=degrade_storage_failure("aeat_sync_status_filed_register_pairs", filed_register_pairs),
         auth_provider=degrade_storage_failure("aeat_sync_status_auth_provider", auth_provider),
         taxpayer_profile=degrade_storage_failure("aeat_sync_status_taxpayer_profile", taxpayer_profile),
     )

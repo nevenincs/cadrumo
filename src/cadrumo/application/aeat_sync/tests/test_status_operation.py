@@ -24,6 +24,7 @@ from ....domain.calculations.registry.authority_store import SQLiteAuthorityRead
 from ....domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ....domain.calculations.registry.capture_scope import borrador_import_profile
 from ....domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
+from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import TaxpayerProfile
@@ -185,7 +186,7 @@ def _ports(
     filings: Callable[[], tuple[ModeloRecord, ...]] = lambda: (),
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None] = lambda: None,
     held_notification_documents: Callable[[], frozenset[str]] = frozenset,
-    filed_register_years: Callable[[], frozenset[int]] = frozenset,
+    filed_register_pairs: Callable[[], frozenset[tuple[str, int]]] = frozenset,
     auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
     taxpayer_profile: Callable[[date], TaxpayerProfile] | None = None,
 ) -> AeatSyncStatusPorts:
@@ -203,7 +204,7 @@ def _ports(
         verify_observations=verify_observations,
         latest_expedientes=latest_expedientes,
         held_notification_documents=held_notification_documents,
-        filed_register_years=filed_register_years,
+        filed_register_pairs=filed_register_pairs,
         auth_provider=auth_provider,
         taxpayer_profile=(
             (lambda _today: _taxpayer(operation=operation)) if taxpayer_profile is None else taxpayer_profile
@@ -458,11 +459,13 @@ def test_a_year_the_stored_register_reading_knows_is_offered_although_no_edition
 ) -> None:
     """The years a run may take come from what is held and known, so a year below the first authored one is shown."""
     oldest_known = authority_operation.supported_filing_years().floor - 2
-    ports = _ports(operation=authority_operation, filed_register_years=lambda: frozenset({oldest_known}))
+    ports = _ports(operation=authority_operation, filed_register_pairs=lambda: frozenset({("100", oldest_known)}))
 
     status = _load(ports, authority_operation).status
 
     assert list(status.filed_declaration_years) == list(range(oldest_known, _NOW.year + 1))
+    # Nothing that old is known of the periodic IVA return, so the wallet's years begin where a run begins.
+    assert status.iva_wallet_years[0] == authority_operation.supported_filing_years().floor
     # A year read from another year's edition offers the modelos that edition's capture queries.
     assert status.selection_scope.filed_declaration_modelos
     assert (
@@ -471,6 +474,20 @@ def test_a_year_the_stored_register_reading_knows_is_offered_although_no_edition
             _load(_ports(operation=authority_operation), authority_operation).status.selection_scope
         ).filed_declaration_modelos
     )
+
+
+def test_the_wallet_years_come_from_what_is_known_of_the_periodic_iva_return_and_reach_the_present(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    oldest_known = authority_operation.supported_filing_years().floor - 2
+    iva_periodic = form_for_role("iva.periodic", authority=authority_operation)
+    ports = _ports(
+        operation=authority_operation, filed_register_pairs=lambda: frozenset({(iva_periodic, oldest_known)})
+    )
+
+    status = _load(ports, authority_operation).status
+
+    assert list(status.iva_wallet_years) == list(range(oldest_known, _NOW.year + 1))
 
 
 def test_borrador_import_years_are_the_supported_years_the_import_resolver_reads(
