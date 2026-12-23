@@ -58,6 +58,7 @@ import pytest
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 _TARGET_FUNCTION = "capture_submitted_file_artefact"
+_DOCUMENT_FETCH = "_fetched_document"
 
 
 def _module_path() -> Path:
@@ -157,9 +158,14 @@ class TestSubmittedFileCaptureNeverReadsTheDownloadedPath:
         Mirrors the shape ``capture_row_pdf_artefact`` already uses for the
         cotejo PDF fetch (``context.request.get(...)`` then ``.body()``).
         """
-        function = _find_function(_module_tree(), _TARGET_FUNCTION)
+        tree = _module_tree()
+        function = _find_function(tree, _TARGET_FUNCTION)
         attr_calls = _call_attr_names(function)
-        assert "get" in attr_calls, (
+        # The GET is sent by the module's one document fetch, which both document kinds share.
+        fetches = [
+            sub.func.id for sub in ast.walk(function) if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+        ]
+        assert _DOCUMENT_FETCH in fetches and "get" in _call_attr_names(_find_function(tree, _DOCUMENT_FETCH)), (
             f"{_TARGET_FUNCTION} never calls .get(...); it must re-fetch the "
             "download's URL through the authenticated request context instead of "
             "reading Playwright's own temp download file"

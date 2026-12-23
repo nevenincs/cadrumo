@@ -45,7 +45,13 @@ from .declarations_observations import (
     store_artefact,
     with_derived_303_compensation_available_observation,
 )
-from .errors import JustificanteFetchError, SedeNavigationError, SedeParseError, SedeValidationError
+from .errors import (
+    JustificanteFetchError,
+    SedeFailureMode,
+    SedeNavigationError,
+    SedeParseError,
+    SedeValidationError,
+)
 from .schema import FiledDeclaracionArtefact, FiledDeclaracionObservation, ObservedCasillaValue
 
 if TYPE_CHECKING:
@@ -126,6 +132,9 @@ async def _capture_submitted_file_if_available(
                 read_policy=read_policy,
             )
         except (JustificanteFetchError, SedeNavigationError) as exc:
+            # An ended session is not this file's failure: it stops the capture, and the return is asked again.
+            if exc.failure_mode == SedeFailureMode.SESSION_ENDED.value:
+                raise
             metadata["submitted_file_capture_error"] = str(exc)
         else:
             submitted_artefact = store_artefact(

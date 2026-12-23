@@ -27,23 +27,19 @@ page, a real ``DeclaracionesRegisterSession``, a real bucket, the real form
 drive, the real parse and the real capture loop. Only the network is
 intercepted, and only with synthetic fixtures -- nothing here contacts AEAT.
 
-WHY THE REACHED PAIR YIELDS NO PERSISTED OBSERVATION, and why chasing one would
-be wrong. Per-row capture opens the justificante popup and then fetches the
-cotejo PDF through ``context.request``, an API request context. Route
-interception cannot reach it: a ``**/*`` handler registered on the page OR on
-the browser context is never consulted for ``context.request`` traffic, which
-leaves the browser for the real origin. Measured directly rather than assumed --
-an intercepted ``context.request.get`` against the sede host returned a real 404
-from the real host with the handler never invoked. So driving this far enough to
-persist an observation offline would either need production changes or would
-make genuine AEAT contact, which is precisely what this test exists to avoid.
+WHY THE REACHED PAIR YIELDS NO PERSISTED OBSERVATION. The routed pages are whole
+captured documents with no engine behind them, so pressing a row's Ver opens no
+justificante popup and the capture never learns the address of a document to
+fetch. The routes are registered on the browser context, so a popup or a
+document request would be answered here as well: the browser itself sends the
+document request, and it passes the context's routes like any other.
 
 The reached pair therefore stops at the popup wait and records per-ROW outcomes.
 That is enough, because continuation is read off the SHAPE of the failures: a
 walk-level refusal carries no expediente (no row was ever parsed), while
 anything the second pair produces carries one. The assertion stays written as
-"an observation OR a per-row outcome" so it keeps holding, rather than inverting
-into a false alarm, if the PDF leg ever does become reachable offline.
+"an observation OR a per-row outcome" so it keeps holding if the routed pages
+ever answer a pressed Ver.
 """
 
 from __future__ import annotations

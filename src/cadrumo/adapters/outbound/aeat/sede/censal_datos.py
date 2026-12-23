@@ -61,7 +61,7 @@ from ..playwright import PlaywrightError
 from .adapter_utils import (
     assert_landed_url_readable,
     assert_read_http_for,
-    is_aeat_auth_gate_redirect,
+    is_session_not_accepted_landing,
     redacted_url,
     require_playwright_page,
 )
@@ -94,11 +94,6 @@ _SEDE_HOST = urlsplit(_SEDE_ORIGIN).netloc
 _CENSAL_ORIGIN = EXTERNAL.aeat.domains.www6
 _AEAT_HOST_SUFFIX = EXTERNAL.aeat.domains.host_suffix
 _CENSAL_PATH = EXTERNAL.aeat.sede_paths.censal_datos
-# Landings that mean AEAT did not take the stored session to the consulta.
-_SESSION_NOT_ACCEPTED_PATH_MARKERS: Final[tuple[str, ...]] = (
-    EXTERNAL.aeat.clave_movil.selector_access_path_marker,
-    urlsplit(EXTERNAL.aeat.sede_paths.clave_movil_login).path,
-)
 _REPRESENTATION_DIALOG_MARKER: Final = EXTERNAL.aeat.clave_movil.dialogo_representacion_path_marker
 
 # Landing fragments that mark a censal MODIFICATION surface. Registry-borne
@@ -577,9 +572,7 @@ def refuse_non_consulta_landing(landing_url: str) -> None:
     """
     landing = urlsplit(landing_url)
     context = {"landing_host": landing.netloc, "landing_path": landing.path}
-    if is_aeat_auth_gate_redirect(landing_url) or any(
-        marker in landing.path for marker in _SESSION_NOT_ACCEPTED_PATH_MARKERS
-    ):
+    if is_session_not_accepted_landing(landing_url):
         raise SedeNavigationError(
             "AEAT did not accept the authenticated session for the censal consulta; "
             "it answered with its access selector, login or auth gate. Re-authenticate and retry.",

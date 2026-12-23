@@ -14,6 +14,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.async_api import Route, async_playwright
@@ -27,12 +28,14 @@ from .. import declarations_fetch
 from ..declarations import LISTING_URL, row_locator_for_expediente
 from ..declarations_fetch import (
     COTEJO_PATH_PREFIX,
+    EXTERNAL,
     READ_GUARD_POLICY,
     capture_row_pdf_artefact,
     cotejo_address_in_answer,
     cotejo_document_url,
     origin_of,
 )
+from ..errors import JustificanteFetchError, SedeFailureMode, SedeNavigationError
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -42,6 +45,9 @@ _ORIGIN = origin_of(LISTING_URL)
 _COTEJO = f"{_ORIGIN}{COTEJO_PATH_PREFIX}?COMPLETA=SI&ORIGEN=D&CSV={_CSV}"
 _EXPEDIENTE = f"{_YEAR}30300000001A"
 _BODY = b"%PDF-1.4 synthetic receipt"
+# A redirected request is not offered to the routes, so the other host is one the browser never connects to:
+# this machine, on a port browsers refuse to use.
+_ANOTHER_HOST = "http://127.0.0.1:1"
 
 _PAGE = """<!doctype html><html><body>
 <div class="z-listitem"><div class="z-listcell">%(expediente)s</div>
@@ -66,6 +72,8 @@ class _Register:
     """Answer the page, each press with the next script, and count what the browser asked for."""
 
     scripts: list[str]
+    #: Where the document's address sends the browser instead of answering.
+    document_leaves_to: str | None = None
     presses: int = 0
     pop_up_loads: int = 0
     fetched: list[str] = field(default_factory=list)
@@ -77,6 +85,8 @@ class _Register:
             await route.fulfill(json={"rs": [["script", [self.scripts.pop(0)]]]})
         elif request.url == LISTING_URL:
             await route.fulfill(content_type="text/html", body=_PAGE % {"expediente": _EXPEDIENTE})
+        elif self.document_leaves_to is not None and request.url == cotejo_document_url(_ORIGIN, _CSV):
+            await route.fulfill(status=302, headers={"Location": self.document_leaves_to})
         else:
             self.pop_up_loads += 1
             await route.fulfill(content_type="text/html", body="<html><body>cotejo</body></html>")
@@ -97,8 +107,17 @@ class _Answer:
         return _BODY
 
 
-def _capture(register: _Register, caplog: pytest.LogCaptureFixture, *, through_engine: bool = True) -> tuple[int, str]:
-    """Capture the row's receipt; return how many pages stayed open and where the address was read."""
+def _capture(
+    register: _Register,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    through_engine: bool = True,
+    browser_fetches: bool = False,
+) -> tuple[int, str]:
+    """Capture the row's receipt; return how many pages stayed open and where the address was read.
+
+    With ``browser_fetches`` the document is asked for by the browser itself and answered by the register.
+    """
 
     class _Requests:
         def __init__(self, *_bound: object) -> None:
@@ -146,7 +165,8 @@ def _capture(register: _Register, caplog: pytest.LogCaptureFixture, *, through_e
         override_settings(cadrumo_browser_form_interaction_timeout_ms=3000, cadrumo_browser_ver_click_timeout_ms=3000),
         caplog.at_level(logging.INFO, logger=declarations_fetch.__name__),
     ):
-        patched.setattr(declarations_fetch, "GuardedApiRequests", _Requests)
+        if not browser_fetches:
+            patched.setattr(declarations_fetch, "GuardedApiRequests", _Requests)
         pages = asyncio.run(run())
     fetched = [record.getMessage() for record in caplog.records if "document fetched" in record.getMessage()]
     assert len(fetched) == 1
@@ -213,3 +233,28 @@ def test_without_the_engine_the_pointer_opens_the_pop_up_as_before(caplog: pytes
 )
 def test_an_answer_names_a_document_only_when_it_names_exactly_one(answer: str, address: str | None) -> None:
     assert cotejo_address_in_answer(answer, page_url=LISTING_URL) == address
+
+
+def test_a_document_address_that_sends_the_browser_to_the_sign_in_says_the_session_ended(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sign_in = urlsplit(EXTERNAL.aeat.sede_paths.clave_movil_login).path
+    register = _Register([_opens(_COTEJO)], document_leaves_to=f"{_ANOTHER_HOST}{sign_in}")
+
+    with pytest.raises(SedeNavigationError) as raised:
+        _capture(register, caplog, browser_fetches=True)
+
+    assert raised.value.failure_mode == SedeFailureMode.SESSION_ENDED.value
+    assert _CSV not in str(raised.value.context)
+
+
+def test_a_document_address_that_leaves_for_any_other_host_is_a_failed_fetch(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    register = _Register([_opens(_COTEJO)], document_leaves_to=f"{_ANOTHER_HOST}/elsewhere")
+
+    with pytest.raises(JustificanteFetchError) as raised:
+        _capture(register, caplog, browser_fetches=True)
+
+    assert "elsewhere" not in str(raised.value)
+    assert raised.value.context == {"stage": "document_fetch", "redirects": 1}

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import re
 from contextlib import suppress
+from http import HTTPStatus
 from time import monotonic
 from typing import TYPE_CHECKING, Final, Literal
 from urllib.parse import urljoin, urlsplit
@@ -27,6 +28,7 @@ from .....application.live.expedientes_ports import ExpedientesDeclaration
 from .....core.config import Settings, load_settings
 from .....core.external_constants import BINARY_MIME_TYPE
 from .....core.hashing import sha256_hex
+from .....core.i18n.render import tr
 from .....core.logging import get_logger
 from .....core.time.clock import now
 from .....domain.calculations.registry.remote_state_guard import RemoteStateGuardPolicy
@@ -36,13 +38,14 @@ from .....domain.calculations.registry.remote_state_guard import RemoteStateGuar
 # of a Modelo 100 revision fails loudly if that check is unregistered, so
 # the M100 routing referential-integrity gate runs on this declarations path.
 from .....domain.calculations.registry.schema_base import EvidenceTier
-from ..browser.api_request_guard import GuardedApiRequests
-from ..playwright import BrowserContext, Locator, Page, PlaywrightError
+from ..browser.api_request_guard import FetchedAnswer, GuardedApiRequests
+from ..playwright import BrowserContext, Locator, Page, PlaywrightError, Response
 from .adapter_utils import (
     assert_pdf_response,
     assert_query_browser_action_for,
     assert_read_http_for,
     assert_read_landing,
+    is_session_not_accepted_landing,
     landed_origin,
 )
 from .browser_constants import (
@@ -52,6 +55,7 @@ from .browser_constants import (
 from .declarations_remote import extract_csv_from_url
 from .errors import (
     JustificanteFetchError,
+    SedeFailureMode,
     SedeNavigationError,
     SedeParseError,
 )
@@ -338,6 +342,55 @@ async def _cotejo_address_by_pop_up(
             await cotejo_page.close()
 
 
+async def _fetched_document(
+    context: BrowserContext, url: str, *, read_policy: RemoteStateGuardPolicy, subject: str
+) -> FetchedAnswer:
+    """Fetch one document; say that the session ended where AEAT sent the request to its sign-in.
+
+    The browser does not follow a redirect that leaves the document's origin
+    and reports only that the request failed, so where each redirect of the
+    exchange points is read from the answers the context sees meanwhile.
+
+    Raises:
+        SedeNavigationError: When AEAT answered with its access selector, its
+            login or its auth gate.
+        JustificanteFetchError: When the request got no answer for any other reason.
+    """
+    landings: list[str] = []
+
+    def note_redirect(answer: Response) -> None:
+        redirects = HTTPStatus.MULTIPLE_CHOICES <= answer.status < HTTPStatus.BAD_REQUEST
+        location = answer.headers.get("location") if redirects else None
+        if location is not None:
+            landings.append(urljoin(answer.url, location))
+
+    context.on("response", note_redirect)
+    failure: PlaywrightError | None = None
+    fetched: FetchedAnswer | None = None
+    try:
+        fetched = await GuardedApiRequests(context, (read_policy,)).get(url)
+    except PlaywrightError as exc:
+        failure = exc
+    finally:
+        context.remove_listener("response", note_redirect)
+    ended = next((landing for landing in landings if is_session_not_accepted_landing(landing)), None)
+    if ended is not None:
+        landed = urlsplit(ended)
+        raise SedeNavigationError(
+            f"document fetch for {subject} was sent to AEAT's sign-in; the session has ended",
+            translated_message=tr("adapters.sede.errors.session_expired_nav_failed"),
+            failure_mode=SedeFailureMode.SESSION_ENDED,
+            context={"stage": "document_fetch", "landing_host": landed.netloc, "landing_path": landed.path},
+        ) from failure
+    if fetched is None:
+        # Playwright's own text can quote the address asked for, so only its type travels.
+        raise JustificanteFetchError(
+            f"document fetch for {subject} got no answer ({type(failure).__name__})",
+            context={"stage": "document_fetch", "redirects": len(landings)},
+        ) from failure
+    return fetched
+
+
 async def capture_row_pdf_artefact(
     *,
     context: BrowserContext,
@@ -381,20 +434,19 @@ async def capture_row_pdf_artefact(
     pdf_url = AnyHttpUrl(cotejo_document_url(origin_of(cotejo_url), csv))
     assert_declarations_read_http("GET", str(pdf_url), policy=read_policy)
     began = monotonic()
-    response = await GuardedApiRequests(context, (read_policy,)).get(str(pdf_url))
-    answered_seconds = monotonic() - began
+    response = await _fetched_document(context, str(pdf_url), read_policy=read_policy, subject=f"CSV={csv!r}")
     content_type = response.headers.get("content-type", "")
     body = await response.body()
-    # The request API hands over a finished answer, so the two durations are the
-    # whole exchange and the handing over of its bytes; it shows no first byte.
+    # The browser hands over the answer with its bytes already read, so one
+    # duration covers the whole exchange: opening the fetching page, the
+    # request, the answer and its body. It shows no first byte.
     log.info(
         "declarations register document fetched kind=%s address_from=%s address_seconds=%.2f "
-        "answer_seconds=%.2f body_seconds=%.2f status=%d bytes=%d",
+        "exchange_seconds=%.2f status=%d bytes=%d",
         kind,
         read_from,
         address_seconds,
-        answered_seconds,
-        monotonic() - began - answered_seconds,
+        monotonic() - began,
         response.status,
         len(body),
     )
@@ -478,7 +530,12 @@ async def capture_submitted_file_artefact(
         )
     source_url = AnyHttpUrl(download_url)
     assert_declarations_read_http("GET", str(source_url), policy=read_policy)
-    response = await GuardedApiRequests(context, (read_policy,)).get(str(source_url))
+    response = await _fetched_document(
+        context,
+        str(source_url),
+        read_policy=read_policy,
+        subject=f"submitted file of {declaration.expediente_id!r}",
+    )
     body = await response.body()
     if not body:
         raise JustificanteFetchError(

@@ -129,7 +129,8 @@ async def open_routed_declarations_register(
         try:
             context = await browser.new_context()
             page = await context.new_page()
-            await page.route("**/*", routed.serve)
+            # On the context, so a page the register opens and a document it fetches stay local too.
+            await context.route("**/*", routed.serve)
             settings = {
                 "cadrumo_browser_form_interaction_timeout_ms": 3000,
                 "cadrumo_browser_buscar_settle_ms": 50,

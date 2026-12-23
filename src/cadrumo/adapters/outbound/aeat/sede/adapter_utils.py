@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Coroutine
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol
 from urllib.parse import urlsplit
 
 from .....core.config import Settings
@@ -108,6 +108,24 @@ def is_aeat_auth_gate_redirect(current_url: str) -> bool:
     except ValueError:
         return False
     return EXTERNAL.aeat.sede_paths.auth_gate_4033.casefold() in parsed.path.casefold()
+
+
+# Landings that mean AEAT did not take the stored session to the surface asked for.
+_SESSION_NOT_ACCEPTED_PATH_MARKERS: Final[tuple[str, ...]] = (
+    EXTERNAL.aeat.clave_movil.selector_access_path_marker,
+    urlsplit(EXTERNAL.aeat.sede_paths.clave_movil_login).path,
+)
+
+
+def is_session_not_accepted_landing(landing_url: str) -> bool:
+    """Return whether AEAT answered with its access selector, its login or its auth gate."""
+    if is_aeat_auth_gate_redirect(landing_url):
+        return True
+    try:
+        path = urlsplit(landing_url).path
+    except ValueError:
+        return False
+    return any(marker in path for marker in _SESSION_NOT_ACCEPTED_PATH_MARKERS)
 
 
 class LocateHelper(Protocol):
