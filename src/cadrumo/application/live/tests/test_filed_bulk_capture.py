@@ -17,6 +17,7 @@ import pytest
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 
+from ....core.casilla_value_kind import CasillaValueKind
 from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.operations import OperationEffect
@@ -713,6 +714,9 @@ class _AccountingObservation:
         )
 
 
+_UNREAD_REASON = "synthetic layout refusal"
+
+
 class _AccountingRegister:
     """Control only register rows and remote capture failures for actual orchestration."""
 
@@ -724,10 +728,13 @@ class _AccountingRegister:
         *,
         fail_walk: bool = False,
         fail_capture: str | None = None,
+        unread: frozenset[str] = frozenset(),
     ) -> None:
         self.rows = rows
         self.fail_walk = fail_walk
         self.fail_capture = fail_capture
+        #: Expedientes whose document arrives and whose figures the reader refuses.
+        self.unread = unread
         self.walks: list[tuple[str, int]] = []
         self.captures: list[str] = []
         self.opened = 0
@@ -760,6 +767,9 @@ class _AccountingRegister:
             period=declaration.period,
             expediente_id=declaration.expediente_id,
             presented_at=declaration.presented_at,
+            metadata=(
+                {"submitted_file_extraction_error": _UNREAD_REASON} if declaration.expediente_id in self.unread else {}
+            ),
         )
 
     @asynccontextmanager
@@ -913,6 +923,67 @@ def test_a_second_capture_asks_nothing_again_and_reads_only_what_is_not_held(
     stores = ledger.stores
     capture(full=True, dry_run=True)
     assert ledger.stores == stores
+
+
+def test_a_return_held_without_its_figures_is_reported_by_every_sync_until_its_documents_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bytes in custody and figures read are two facts: the first is not fetched again, the second not forgotten."""
+    from .. import filed_data_capture as capture_module
+    from ..filed_capture_accumulator import FILED_FIGURES_UNREAD_ERROR_TYPE
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    closed = today_madrid().year - 3
+    unread_row, read_row = _annual_declaration(closed, "1"), _annual_declaration(closed, "2")
+    register = _AccountingRegister(
+        {("100", closed): (unread_row, read_row)}, unread=frozenset({unread_row.expediente_id})
+    )
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger())
+
+    def capture() -> BulkFiledDataCaptureReport:
+        with bundled_indexed_authority().operation() as operation:
+            return asyncio.run(
+                capture_filed_data_bulk(
+                    filed_data_port=cast(FiledDataCapturePort, register),
+                    ports=ports,
+                    pairs=(("100", closed),),
+                    output_root=tmp_path,
+                    sync_run_repository=_AccountingRunRepository(),
+                    operation=operation,
+                )
+            )
+
+    def unread_rows(report: BulkFiledDataCaptureReport) -> list[tuple[str | None, str, str]]:
+        return [(row.expediente_id, row.error_type, row.message) for row in report.failures]
+
+    still_unread = [(unread_row.expediente_id, FILED_FIGURES_UNREAD_ERROR_TYPE, _UNREAD_REASON)]
+    first = capture()
+    fetched = [unread_row.expediente_id, read_row.expediente_id]
+    assert register.captures == fetched
+    # Both documents are kept; only the one whose figures were read counts as captured.
+    assert (first.reached_count, first.captured_count, first.calculation_observation_count) == (2, 1, 1)
+    assert unread_rows(first) == still_unread
+    assert len(first.evidence_notices) == 1
+
+    # The next sync asks the AEAT for neither document again and still says which return it cannot read.
+    again = capture()
+    assert register.captures == fetched
+    (pair,) = again.pair_outcomes
+    assert (pair.row_count, pair.held_count, pair.reached_count, pair.captured_count) == (2, 1, 0, 0)
+    assert unread_rows(again) == still_unread
+    assert len(again.evidence_notices) == 1
+
+    # Once the held documents read, the same sync heals the state without a request.
+    def now_reads(observation: object) -> _AccountingObservation:
+        held = cast(_AccountingObservation, observation)
+        figure = SimpleNamespace(casilla_id="0001", value="synthetic", value_kind=CasillaValueKind.TEXT)
+        return replace(held, metadata={}, casillas=(cast(FiledObservedCasillaProtocol, figure),))
+
+    cast(Any, ports.transformation).rereads = now_reads
+    healed = capture()
+    assert register.captures == fetched
+    assert (healed.captured_count, healed.failures, healed.evidence_notices) == (1, (), ())
+    assert (capture().captured_count, capture().failures) == (0, ())
 
 
 def test_a_pair_the_sweep_was_stopped_before_is_reported_as_not_asked_never_as_empty(

@@ -92,6 +92,17 @@ class _InMemoryObservationPersistence:
             for held in self.observations
         )
 
+    def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
+        """Return the manifest last recorded under this key."""
+        return next(
+            (
+                held
+                for held in reversed(self.observations)
+                if (held.modelo, held.ejercicio, held.period, held.expediente_id) == observation_key
+            ),
+            None,
+        )
+
     def persist_artefact(
         self,
         observation_key: tuple[str, int, Period, str],
@@ -147,6 +158,24 @@ class _InMemoryTransformation:
         """Return no skips; no operator projection is under test here."""
         del observation
         return ()
+
+    #: How held documents read when a test says they now can; ``None`` leaves them unreadable.
+    rereads: Callable[[FiledObservationProtocol], FiledObservationProtocol] | None = None
+
+    def reread_held(
+        self,
+        observation: FiledObservationProtocol,
+        *,
+        load_artefact: Callable[[str], bytes],
+    ) -> FiledObservationProtocol:
+        """Read the held documents as the test says they read, refusing while it says nothing."""
+        del load_artefact
+        if self.rereads is None:
+            raise LiveApplicationError(
+                translated_message="application.live.filed_observations.errors.registry_enrollment_failed",
+                context={"operation": "test_reread_held"},
+            )
+        return self.rereads(observation)
 
 
 class _InMemoryCalculationRepository:

@@ -12,7 +12,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -238,6 +238,18 @@ class FiledDeclarationTransformationPort(Protocol):
         """Return non-numeric casillas for the operator skip report."""
         ...
 
+    def reread_held(
+        self,
+        observation: FiledObservationProtocol,
+        *,
+        load_artefact: Callable[[str], bytes],
+    ) -> FiledObservationProtocol:
+        """Read a held observation's figures again from the bytes in custody, asking the AEAT nothing.
+
+        Refuses when the held bytes still yield no figures.
+        """
+        ...
+
 
 class FiledObservationPersistencePort(Protocol):
     """Encrypted custody of captured observation manifests and artefacts."""
@@ -254,6 +266,10 @@ class FiledObservationPersistencePort(Protocol):
 
     def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
         """Return whether the observation of this modelo, year, period and expediente is already held."""
+        ...
+
+    def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
+        """Return the held observation of this modelo, year, period and expediente, or ``None``."""
         ...
 
     def persist_artefact(

@@ -70,6 +70,7 @@ from ....persistence.storage.sql.secure_objects import SecureObjectRepository
 from .declarations_observations import (
     non_numeric_observed_casillas,
     registry_observation_from_filed_declaration,
+    reread_held_filed_declaration,
 )
 from .declarations_remote import extract_csv_from_url
 from .observation_store import FiledDeclaracionObservationStore
@@ -161,6 +162,23 @@ class FiledDeclarationTransformationAdapter(FiledDeclarationTransformationPort):
             ),
         )
 
+    @override
+    def reread_held(
+        self,
+        observation: FiledObservationProtocol,
+        *,
+        load_artefact: Callable[[str], bytes],
+    ) -> FiledObservationProtocol:
+        """Read a held observation's figures again from the documents in custody."""
+        return _call_adapter(
+            "reread_held",
+            lambda: reread_held_filed_declaration(
+                _concrete_observation(observation),
+                load_artefact=load_artefact,
+                operation=self._operation,
+            ),
+        )
+
 
 class FiledObservationStoreAdapter(FiledObservationPersistencePort):
     """Adapt the encrypted Sede observation store to the application port."""
@@ -183,6 +201,11 @@ class FiledObservationStoreAdapter(FiledObservationPersistencePort):
     def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
         """Return whether the observation of this key is already in the encrypted store."""
         return _call_adapter("holds_observation", lambda: self._store.holds_observation(observation_key))
+
+    @override
+    def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
+        """Return the observation of this key from the encrypted store, or ``None``."""
+        return _call_adapter("held_observation", lambda: self._store.held_observation(observation_key))
 
     @override
     def persist_artefact(

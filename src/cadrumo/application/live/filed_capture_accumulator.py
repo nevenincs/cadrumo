@@ -16,6 +16,8 @@ from .filed_observation_persistence import (
     filed_observation_identity_key,
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
+from .remote_state_models import FiledDataCaptureFailureRow
+from .remote_state_outcomes import bounded_context_text
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -25,6 +27,33 @@ FILED_SUBMITTED_FILE_EXTRACTION_NOTICE_CODE = "live.filed.pull.submitted_file_ex
 
 
 _SUBMITTED_FILE_EXTRACTION_ERROR_METADATA_KEY = "submitted_file_extraction_error"
+
+#: The failure type of a return whose document is held and whose figures were not read.
+FILED_FIGURES_UNREAD_ERROR_TYPE = "FiledFiguresUnread"
+
+
+def filed_figures_unread_reason(observation: FiledObservationProtocol) -> str | None:
+    """Return why an observation's figures were not read, or ``None`` when they were.
+
+    Bytes in custody and figures read are two facts: an observation can hold
+    its documents and still carry no figure, with the reader's refusal
+    recorded beside them.
+    """
+    if observation.casillas:
+        return None
+    return observation.metadata.get(_SUBMITTED_FILE_EXTRACTION_ERROR_METADATA_KEY, "").strip() or None
+
+
+def filed_figures_unread_failure(observation: FiledObservationProtocol, *, reason: str) -> FiledDataCaptureFailureRow:
+    """Report one return held without its figures as exactly that."""
+    return FiledDataCaptureFailureRow(
+        modelo=observation.modelo,
+        year=observation.ejercicio,
+        period=observation.period,
+        expediente_id=observation.expediente_id,
+        error_type=FILED_FIGURES_UNREAD_ERROR_TYPE,
+        message=bounded_context_text(reason),
+    )
 
 
 def submitted_file_extraction_notices(observation: FiledObservationProtocol) -> tuple[Notice, ...]:
@@ -105,6 +134,8 @@ class FiledCaptureAccumulator:
     reconciliation_results: list[FilingReconciliationResult] = field(default_factory=list)
     observations_for_calculation: list[FiledObservationProtocol] = field(default_factory=list)
     evidence_notices: list[Notice] = field(default_factory=list)
+    #: Returns whose documents are held and whose figures were not read, one row each.
+    unread_failures: list[FiledDataCaptureFailureRow] = field(default_factory=list)
     #: Recapture-divergence advisories, one per re-captured filing whose casilla
     #: values this sweep changed. Read before each upsert, never after.
     recapture_notices: list[Notice] = field(default_factory=list)
@@ -143,8 +174,14 @@ class FiledCaptureAccumulator:
         bucket_id: str,
         output_root: Path,
         dry_run: bool = False,
+        reports_unread: bool = False,
     ) -> None:
         """Persist one captured observation and fold its artefacts into the run.
+
+        With ``reports_unread`` a return whose documents are held and whose
+        figures were not read is kept, reported in :attr:`unread_failures` and
+        neither counted as captured nor queued for calculation; without it the
+        finalizer refuses that return as it refuses any other without figures.
 
         With ``dry_run`` the divergence read still happens and every write is
         skipped: no observation is persisted, no justificante evidence is
@@ -176,9 +213,12 @@ class FiledCaptureAccumulator:
             # Everything past this point writes. The divergence read above is
             # the preview's whole answer and it has already happened.
             return
+        unread_reason = filed_figures_unread_reason(observation) if reports_unread else None
         manifest_path = ports.observation_persistence.persist_observation(observation, operation=self.operation)
-        self.observation_paths.append(capture_report_path(manifest_path, output_root=output_root))
-        self.observation_ids.append(manifest_path.name)
+        if unread_reason is None:
+            # Only a return whose figures were read counts as captured.
+            self.observation_paths.append(capture_report_path(manifest_path, output_root=output_root))
+            self.observation_ids.append(manifest_path.name)
         self.artefact_refs.extend(
             storage_ref
             for artefact in observation.artefacts
@@ -202,6 +242,10 @@ class FiledCaptureAccumulator:
         # never merged -- because two distinguishable dead ends folded into one
         # notice recreates the collapse the reasons exist to undo.
         self.evidence_notices.extend(enrollment.notices)
+        if unread_reason is not None:
+            # Its documents are kept; there is no figure to enrol.
+            self.unread_failures.append(filed_figures_unread_failure(observation, reason=unread_reason))
+            return
         self.casilla_count += len(observation.casillas)
         self.observations_for_calculation.append(observation)
 

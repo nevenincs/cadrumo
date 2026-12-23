@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal, InvalidOperation
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl
@@ -34,6 +34,7 @@ from .....core.hashing import canonical_json_bytes, sha256_hex
 from .....core.i18n.render import tr
 from .....core.logging import get_logger
 from .....core.modelo import Modelo
+from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
 from .....core.time.clock import now
 from .....domain.calculations.registry.binding_targets import revision_bindings_by_id
@@ -73,6 +74,7 @@ from .....domain.modelos.filing_kind_evidence import (
     submitted_file_marker_reading,
 )
 from ....inbound.declaracion.filed_fichero import (
+    observed_header_facts_from_submitted_file,
     observed_value_kind,
     published_layout_source_payloads,
     read_filed_fichero,
@@ -165,8 +167,32 @@ def store_artefact(
     return artefact_sink(observation_key, artefact, body)
 
 
+class FiledDeclarationIdentity(Protocol):
+    """What names one filed declaration: a register row and a held observation both carry it."""
+
+    @property
+    def modelo(self) -> str:
+        """Return the modelo code."""
+        ...
+
+    @property
+    def ejercicio(self) -> int:
+        """Return the fiscal year."""
+        ...
+
+    @property
+    def period(self) -> Period:
+        """Return the filing period."""
+        ...
+
+    @property
+    def expediente_id(self) -> str:
+        """Return the AEAT expediente identifier."""
+        ...
+
+
 def registry_snapshot_for_declaration(
-    declaration: ExpedientesDeclaration,
+    declaration: FiledDeclarationIdentity,
     *,
     operation: PinnedAuthorityOperation,
 ) -> RegistrySnapshot:
@@ -271,7 +297,7 @@ def observed_filing_kind_marker_from_submitted_file(
 def observed_casillas_from_submitted_file(
     *,
     snapshot: RegistrySnapshot,
-    declaration: ExpedientesDeclaration,
+    declaration: FiledDeclarationIdentity,
     body: bytes,
     artefact: FiledDeclaracionArtefact,
     operation: PinnedAuthorityOperation,
@@ -310,7 +336,7 @@ def observed_casillas_from_submitted_file(
 def submitted_file_layout_refusal(
     *,
     snapshot: RegistrySnapshot,
-    declaration: ExpedientesDeclaration,
+    declaration: FiledDeclarationIdentity,
     artefact: FiledDeclaracionArtefact,
     reason: str,
 ) -> SedeParseError:
@@ -346,6 +372,114 @@ def submitted_file_layout_refusal(
             "reason": reason,
         },
         translated_message=tr("adapters.sede.errors.submitted_file_layout_parse_failed"),
+    )
+
+
+def record_submitted_file_extraction_error(
+    metadata: dict[str, str],
+    error: RegistryValidationError | SedeParseError,
+) -> None:
+    """Persist the adapter's own submitted-file parser refusal verbatim."""
+    metadata["submitted_file_extraction_error"] = str(error)
+
+
+def read_submitted_file(
+    *,
+    snapshot: RegistrySnapshot,
+    declaration: FiledDeclarationIdentity,
+    body: bytes,
+    artefact: FiledDeclaracionArtefact,
+    operation: PinnedAuthorityOperation,
+) -> tuple[
+    tuple[ObservedCasillaValue, ...],
+    tuple[ObservedHeaderFact, ...],
+    SubmittedFileFilingKindMarker | None,
+    dict[str, float],
+]:
+    """Read a submitted file's figures, header facts, filing-kind marker and coverage through its layout."""
+    casillas = observed_casillas_from_submitted_file(
+        snapshot=snapshot,
+        declaration=declaration,
+        body=body,
+        artefact=artefact,
+        operation=operation,
+    )
+    try:
+        coverage = submitted_file_coverage_for_casillas(
+            snapshot=snapshot,
+            body=body,
+            casillas=casillas,
+            operation=operation,
+        )
+    except RegistryValidationError as exc:
+        raise submitted_file_layout_refusal(
+            snapshot=snapshot,
+            declaration=declaration,
+            artefact=artefact,
+            reason=str(exc),
+        ) from exc
+    headers = observed_header_facts_from_submitted_file(snapshot=snapshot, body=body, operation=operation)
+    marker = observed_filing_kind_marker_from_submitted_file(snapshot=snapshot, body=body, operation=operation)
+    return casillas, headers, marker, {"submitted_file": coverage}
+
+
+_UNREAD_METADATA_KEYS = ("submitted_file_extraction_error", "declaration_pdf_extraction_profile_provisional")
+
+
+def reread_held_filed_declaration(
+    observation: FiledDeclaracionObservation,
+    *,
+    load_artefact: Callable[[str], bytes],
+    operation: PinnedAuthorityOperation,
+) -> FiledDeclaracionObservation:
+    """Read a held declaration's figures again from the documents in custody.
+
+    Nothing is asked of the AEAT: the submitted file and the declaration copy
+    are the bytes already held, read with the registry as it is now, so a
+    layout that has since learnt the document's design reads it. Refuses when
+    the held documents still yield no figure.
+    """
+    snapshot = registry_snapshot_for_declaration(observation, operation=operation)
+    metadata = {key: value for key, value in observation.metadata.items() if key not in _UNREAD_METADATA_KEYS}
+    casillas: tuple[ObservedCasillaValue, ...] = ()
+    headers: tuple[ObservedHeaderFact, ...] = ()
+    filing_kind_marker: SubmittedFileFilingKindMarker | None = None
+    extraction_coverage: dict[str, float] = {}
+    held = {artefact.kind: artefact for artefact in observation.artefacts if artefact.storage_ref is not None}
+    submitted = held.get("submitted_file")
+    if submitted is not None and submitted.storage_ref is not None:
+        try:
+            casillas, headers, filing_kind_marker, extraction_coverage = read_submitted_file(
+                snapshot=snapshot,
+                declaration=observation,
+                body=load_artefact(submitted.storage_ref),
+                artefact=submitted,
+                operation=operation,
+            )
+        except (RegistryValidationError, SedeParseError) as exc:
+            record_submitted_file_extraction_error(metadata, exc)
+    copy = held.get("declaration_pdf")
+    if not casillas and copy is not None and copy.storage_ref is not None:
+        casillas = observed_casillas_from_declaration_pdf(
+            snapshot=snapshot, declaration=observation, body=load_artefact(copy.storage_ref), operation=operation
+        )
+        extraction_coverage["declaration_pdf"] = 1.0
+        if declaration_pdf_extraction_profile_provisional(snapshot):
+            metadata["declaration_pdf_extraction_profile_provisional"] = "true"
+    if not casillas:
+        raise SedeParseError(
+            f"held declaration {observation.modelo!r}/{observation.ejercicio}/{observation.period.registry_token!r} "
+            "still yields no figures from the documents in custody",
+        )
+    return observation.model_copy(
+        update={
+            "casillas": casillas,
+            "headers": headers,
+            "filing_kind_marker": filing_kind_marker,
+            "metadata": metadata,
+            "extraction_coverage": extraction_coverage,
+            "registry_snapshot_ref": snapshot.snapshot_ref,
+        }
     )
 
 
@@ -429,7 +563,11 @@ def declaration_pdf_extraction_profile_provisional(snapshot: RegistrySnapshot) -
 
 
 def observed_casillas_from_declaration_pdf(
-    *, snapshot: RegistrySnapshot, declaration: ExpedientesDeclaration, body: bytes, operation: PinnedAuthorityOperation
+    *,
+    snapshot: RegistrySnapshot,
+    declaration: FiledDeclarationIdentity,
+    body: bytes,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ObservedCasillaValue, ...]:
     """Parse a declaration PDF in memory into observed casilla values against a snapshot.
 
@@ -496,7 +634,7 @@ def observed_casillas_from_declaration_pdf(
 def _require_declaration_draft_values(
     draft_values: Mapping[str, str],
     *,
-    declaration: ExpedientesDeclaration,
+    declaration: FiledDeclarationIdentity,
 ) -> None:
     """Refuse a fichero whose printed modelo, year or period is not the declaration's."""
     expected = {

@@ -338,6 +338,11 @@ class FiledDeclaracionObservationStore:
                 self._observations.stored_record(filed_declaracion_observation_object_key(*observation_key)) is not None
             )
 
+    def held_observation(self, observation_key: tuple[str, int, Period, str]) -> FiledDeclaracionObservation | None:
+        """Return the observation stored under this modelo, year, period and expediente, or ``None``."""
+        with self._crypto_scope():
+            return self._observations.load(filed_declaracion_observation_object_key(*observation_key))
+
     def load_observation(self, path: Path) -> FiledDeclaracionObservation:
         """Load and decrypt a :class:`FiledDeclaracionObservation` from the encrypted store.
 

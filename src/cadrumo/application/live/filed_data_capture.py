@@ -46,6 +46,7 @@ from cadrumo_client.contracts.contracts import RefusalError
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.errors.hierarchy import InternalInvariantError
+from ...core.json_contract import Notice
 from ...core.logging import get_logger
 from ...core.period import Period
 from ...core.sync_surface import SyncSurface
@@ -58,8 +59,18 @@ from ..storage.sync_runs.records import (
     sync_run_record_key,
 )
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .errors import LiveAeatSessionEndedError, LiveApplicationInputError, raise_if_aeat_session_ended
-from .filed_capture_accumulator import FiledCaptureAccumulator
+from .errors import (
+    LiveAeatSessionEndedError,
+    LiveApplicationError,
+    LiveApplicationInputError,
+    raise_if_aeat_session_ended,
+)
+from .filed_capture_accumulator import (
+    FiledCaptureAccumulator,
+    filed_figures_unread_failure,
+    filed_figures_unread_reason,
+    submitted_file_extraction_notices,
+)
 from .filed_capture_finalizer import FiledCaptureFailurePolicy, finalize_filed_capture
 from .filed_capture_queries import (
     await_filed_register_walk,
@@ -336,6 +347,7 @@ async def _absorb_filed_declaration_capture(
     output_root: Path,
     dry_run: bool,
     effect_guard: FiledEffectGuard | None,
+    reports_unread: bool = False,
 ) -> None:
     """Persist artefacts under the guard, or absorb the already-read preview."""
     if isinstance(captured, _DeferredFiledDeclarationCapture):
@@ -348,6 +360,18 @@ async def _absorb_filed_declaration_capture(
                 ports=ports,
                 bucket_id=bucket_id,
                 output_root=output_root,
+                reports_unread=reports_unread,
+            )
+        return
+    if effect_guard is not None and not dry_run:
+        # Figures read again from held bytes are a local write like any other.
+        async with effect_guard():
+            accumulator.absorb(
+                captured.observation,
+                ports=ports,
+                bucket_id=bucket_id,
+                output_root=output_root,
+                reports_unread=reports_unread,
             )
         return
     accumulator.absorb(
@@ -356,6 +380,7 @@ async def _absorb_filed_declaration_capture(
         bucket_id=bucket_id,
         output_root=output_root,
         dry_run=dry_run,
+        reports_unread=reports_unread,
     )
 
 
@@ -534,6 +559,56 @@ def _declaration_key(declaration: FiledRegisterDeclarationProtocol) -> tuple[str
     return declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id
 
 
+def _held_unread_observations(
+    rows: Sequence[FiledRegisterDeclarationProtocol],
+    *,
+    ports: FiledObservationPersistencePorts,
+) -> tuple[tuple[FiledObservationProtocol, str], ...]:
+    """Return, with its reason, each listed return whose document is held and whose figures were not read."""
+    unread: list[tuple[FiledObservationProtocol, str]] = []
+    for row in rows:
+        observation = ports.observation_persistence.held_observation(_declaration_key(row))
+        reason = None if observation is None else filed_figures_unread_reason(observation)
+        if observation is not None and reason is not None:
+            unread.append((observation, reason))
+    return tuple(unread)
+
+
+def _reread_held_unread(
+    unread: Sequence[tuple[FiledObservationProtocol, str]],
+    *,
+    ports: FiledObservationPersistencePorts,
+    failures: list[FiledDataCaptureFailureRow],
+    evidence_notices: list[Notice],
+) -> tuple[_ImmediateFiledDeclarationCapture, ...]:
+    """Read held returns' figures again from the bytes in custody, with no request to the AEAT.
+
+    A return read now is stored like one just fetched; one that still cannot
+    be read stays reported, with the reason it was kept with.
+    """
+    read: list[_ImmediateFiledDeclarationCapture] = []
+    for observation, reason in unread:
+        try:
+            again = ports.transformation.reread_held(
+                observation, load_artefact=ports.observation_persistence.load_artefact
+            )
+        except LiveApplicationError as exc:
+            # Types only: the message of either may quote the document.
+            log.info(
+                "filed declaration held unread modelo=%s ejercicio=%d error=%s cause=%s",
+                observation.modelo,
+                observation.ejercicio,
+                type(exc).__name__,
+                "none" if exc.__cause__ is None else type(exc.__cause__).__name__,
+            )
+            failures.append(filed_figures_unread_failure(observation, reason=reason))
+            evidence_notices.extend(submitted_file_extraction_notices(observation))
+            continue
+        log.info("filed declaration read from held documents modelo=%s ejercicio=%d", again.modelo, again.ejercicio)
+        read.append(_ImmediateFiledDeclarationCapture(again))
+    return tuple(read)
+
+
 async def _fetch_pair_declarations(
     query_pairs: Sequence[tuple[str, int]],
     reading: FiledRegisterReading,
@@ -542,6 +617,7 @@ async def _fetch_pair_declarations(
     session_ended: bool = False,
     held: Callable[[tuple[str, int, Period, str]], bool] | None,
     ports: FiledObservationPersistencePorts,
+    evidence_notices: list[Notice],
     limit: int | None,
     dry_run: bool,
     failures: list[FiledDataCaptureFailureRow],
@@ -584,23 +660,28 @@ async def _fetch_pair_declarations(
     for code, year, answer in listed:
         wanted = tuple(row for row in answer.rows if held is None or not held(_declaration_key(row)))
         within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached) or ()
+        # A return held without its figures is neither fetched again nor forgotten.
+        unread = () if held is None else _held_unread_observations(answer.rows, ports=ports)
         pair_outcomes[code, year] = _pair_outcome(
             code,
             year,
             attempted=asked(code, year),
             completed=True,
             row_count=len(answer.rows),
-            held_count=len(answer.rows) - len(wanted),
+            held_count=len(answer.rows) - len(wanted) - len(unread),
             limit_skipped_count=len(wanted) - len(within_limit),
         )
+        reread = _reread_held_unread(unread, ports=ports, failures=failures, evidence_notices=evidence_notices)
         if not within_limit or session_ended or (cancelled is not None and cancelled()):
+            if reread:
+                fetched.append(_FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread]))
             continue
         if opened_register is None:
             raise InternalInvariantError("filed declarations to read but no open register")
         if not capture_announced:
             await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DECLARATION_CAPTURE)
             capture_announced = True
-        pair = _FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[])
+        pair = _FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread])
         await emit_filed_history_progress(
             events, completed=0, total=len(within_limit), unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT
         )
@@ -672,6 +753,7 @@ async def _store_fetched_pairs(
                 output_root=output_root,
                 dry_run=dry_run,
                 effect_guard=effect_guard,
+                reports_unread=True,
             )
         outcome = pair_outcomes[pair.code, pair.year].model_copy(
             update={
@@ -757,6 +839,7 @@ async def _capture_filed_data_query_pairs(
         query_pairs,
         held=held,
         ports=ports,
+        evidence_notices=accumulator.evidence_notices,
         limit=limit,
         dry_run=dry_run,
         failures=failures,
@@ -845,12 +928,12 @@ def _dry_run_bulk_filed_capture_report(
         modelos=tuple(modelos),
         year_from=year_from,
         year_to=year_to,
-        failed_count=len(failures),
+        failed_count=len(failures) + len(accumulator.unread_failures),
         pair_outcomes=tuple(pair_outcomes),
         **accumulator.capture_report_fields(),
         calculation_observation_count=0,
         calculation_observation_keys=(),
-        failures=tuple(failures),
+        failures=(*failures, *accumulator.unread_failures),
         recapture_notices=tuple(accumulator.recapture_notices),
         dry_run=True,
     )
@@ -881,6 +964,7 @@ def _persisted_bulk_filed_capture_report(
         operation=operation,
     )
     calculation_observation_keys = finalization.calculation_observation_keys
+    failures.extend(accumulator.unread_failures)
     failures.extend(finalization.failures)
     sync_run = record_sync_run(
         bucket_id=bucket_id,

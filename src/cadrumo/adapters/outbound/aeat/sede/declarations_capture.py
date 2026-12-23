@@ -26,9 +26,6 @@ from .....domain.modelos.filing_kind_evidence import (
     SubmittedFileFilingKindMarker,
     complementaria_only_source_outcome,
 )
-from ....inbound.declaracion.filed_fichero import (
-    observed_header_facts_from_submitted_file,
-)
 from ..playwright import BrowserContext, Locator, Page, Playwright
 from .declarations_fetch import (
     capture_row_pdf_artefact,
@@ -40,14 +37,12 @@ from .declarations_observations import (
     FiledDeclaracionArtefactSink,
     declaration_pdf_extraction_profile_provisional,
     observed_casillas_from_declaration_pdf,
-    observed_casillas_from_submitted_file,
-    observed_filing_kind_marker_from_submitted_file,
     read_guard_policy_from_snapshot,
+    read_submitted_file,
+    record_submitted_file_extraction_error,
     register_row_artefact,
     registry_snapshot_for_declaration,
     store_artefact,
-    submitted_file_coverage_for_casillas,
-    submitted_file_layout_refusal,
     with_derived_303_compensation_available_observation,
 )
 from .errors import JustificanteFetchError, SedeNavigationError, SedeParseError, SedeValidationError
@@ -57,14 +52,6 @@ if TYPE_CHECKING:
     from .....application.auth.session_types import AeatSession
     from .....domain.calculations.registry.authority import PinnedAuthorityOperation
     from .....domain.calculations.registry.schema import ModeloRevision
-
-
-def _record_submitted_file_extraction_error(
-    metadata: dict[str, str],
-    error: RegistryValidationError | SedeParseError,
-) -> None:
-    """Persist the adapter's own submitted-file parser refusal verbatim."""
-    metadata["submitted_file_extraction_error"] = str(error)
 
 
 async def _capture_declaration_copy_if_available(
@@ -149,39 +136,15 @@ async def _capture_submitted_file_if_available(
             )
             artefacts = (submitted_artefact,)
             try:
-                casillas = observed_casillas_from_submitted_file(
+                casillas, headers, filing_kind_marker, extraction_coverage = read_submitted_file(
                     snapshot=snapshot,
                     declaration=declaration,
                     body=submitted_body,
                     artefact=submitted_artefact,
                     operation=operation,
                 )
-                try:
-                    extraction_coverage["submitted_file"] = submitted_file_coverage_for_casillas(
-                        snapshot=snapshot,
-                        body=submitted_body,
-                        casillas=casillas,
-                        operation=operation,
-                    )
-                except RegistryValidationError as exc:
-                    raise submitted_file_layout_refusal(
-                        snapshot=snapshot,
-                        declaration=declaration,
-                        artefact=submitted_artefact,
-                        reason=str(exc),
-                    ) from exc
-                headers = observed_header_facts_from_submitted_file(
-                    snapshot=snapshot,
-                    body=submitted_body,
-                    operation=operation,
-                )
-                filing_kind_marker = observed_filing_kind_marker_from_submitted_file(
-                    snapshot=snapshot,
-                    body=submitted_body,
-                    operation=operation,
-                )
             except (RegistryValidationError, SedeParseError) as exc:
-                _record_submitted_file_extraction_error(metadata, exc)
+                record_submitted_file_extraction_error(metadata, exc)
     return artefacts, casillas, headers, filing_kind_marker, extraction_coverage
 
 
