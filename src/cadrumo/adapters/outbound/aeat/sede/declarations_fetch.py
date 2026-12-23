@@ -274,11 +274,12 @@ async def _cotejo_address_through_engine(
     address, read_from = None, "none"
     try:
         assert_declarations_read_browser_action("open-cotejo-pdf", policy=read_policy)
-        async with page.expect_response(
-            lambda response: response.request.method == "POST", timeout=get_ver_click_timeout_ms()
-        ) as answered:
+        async with page.expect_request_finished(
+            lambda request: request.method == "POST", timeout=get_ver_click_timeout_ms()
+        ) as posted:
             await button.evaluate("(control) => control.click()", timeout=get_form_interaction_timeout_ms())
-        address = cotejo_address_in_answer(await (await answered.value).text(), page_url=page.url)
+        answer = await (await posted.value).response()
+        address = None if answer is None else cotejo_address_in_answer(await answer.text(), page_url=page.url)
         if address is not None:
             read_from = "answer"
         # The engine opens the window while it applies the answer.

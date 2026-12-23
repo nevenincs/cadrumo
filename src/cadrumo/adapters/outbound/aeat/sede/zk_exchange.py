@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from contextlib import suppress
 from time import monotonic
 from typing import Final
 from urllib.parse import urlsplit
 
-from ..playwright import Page, Request, Response
+from ..playwright import Page, PlaywrightError, Request
 
 _APPLICATION_SEGMENTS: Final = 2
 _RECENT_REQUESTS: Final = 6
@@ -48,9 +49,9 @@ class ZkExchanges:
         self._answered = 0
         self._started = 0
         self._changed_at = monotonic()
+        self._finishing: set[asyncio.Task[None]] = set()
         page.on("request", self._began)
-        page.on("response", self._answer)
-        page.on("requestfinished", self._ended)
+        page.on("requestfinished", self._finished)
         page.on("requestfailed", self._ended)
 
     def _is_event_post(self, request: Request) -> bool:
@@ -65,9 +66,22 @@ class ZkExchanges:
             self._started += 1
             self._changed_at = monotonic()
 
-    def _answer(self, response: Response) -> None:
-        if response.request in self._open and response.status == _HTTP_OK:
-            self._answered += 1
+    def _finished(self, request: Request) -> None:
+        if request in self._open:
+            # The post stays open until its answer's status is known, so nobody sees it closed and uncounted.
+            finishing = asyncio.ensure_future(self._count_answer(request))
+            self._finishing.add(finishing)
+            finishing.add_done_callback(self._finishing.discard)
+
+    async def _count_answer(self, request: Request) -> None:
+        try:
+            # A page closed under the post leaves it unanswered.
+            with suppress(PlaywrightError):
+                answer = await request.response()
+                if answer is not None and answer.status == _HTTP_OK:
+                    self._answered += 1
+        finally:
+            self._ended(request)
 
     def _ended(self, request: Request) -> None:
         if request in self._open:
