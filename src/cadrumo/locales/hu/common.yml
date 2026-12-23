@@ -9590,7 +9590,7 @@ operation:
                       által felsorolt tokenek egyikeként, soha nem százalékként. A
                       külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
                       NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
-                      unit_price és a subtotal része, az iva_category pedig legyen
+                      `unit_price` és a `subtotal` része, az iva_category pedig legyen
                       áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
                       kívül teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: Zárt, JSON-biztos sorbemenet, amelyet a munkavégző keltezett
@@ -9738,7 +9738,7 @@ operation:
                       által felsorolt tokenek egyikeként, soha nem százalékként. A
                       külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
                       NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
-                      unit_price és a subtotal része, az iva_category pedig legyen
+                      `unit_price` és a `subtotal` része, az iva_category pedig legyen
                       áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
                       kívül teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: A tervezet egy sora. A megadott összegek azok, amelyeket
