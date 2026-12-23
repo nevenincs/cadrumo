@@ -9916,8 +9916,8 @@ operation:
                 a year kulccsal együtt; direction: incoming, outgoing, internal_transfer
                 (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
                 például acc-01. A text szerinti keresés, a by_group, az exclude_llm_rejected
-                és a date értéktől eltérő sort_by csak period és year megadásával
-                működik.'
+                és a nem dátum szerinti rendezés (sort_by) csak a period és a year
+                megadásával működik.'
           model:
             LedgerSortField:
               summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
