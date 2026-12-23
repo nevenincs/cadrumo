@@ -198,6 +198,6 @@ def test_a_balance_stopped_at_an_uncalculated_quarter_names_it_in_the_forms_lang
 
     for language, hold in holds.items():
         assert hold is not None, language
-        for code in ("1T", "2T", "3T"):
+        for code in ("2T", "3T"):
             assert period_words(Period.from_year_and_code(TARGET_YEAR, code), language) in hold.words, language
         assert "%{" not in hold.words

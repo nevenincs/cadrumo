@@ -20,7 +20,6 @@ from cadrumo.application.calculations.tests.filing_evidence import general_m303_
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
-from cadrumo.application.modelo.iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
 from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
@@ -202,19 +201,13 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
                 operation=_authority_operation_for_test,
             )
 
-            with (
-                pytest.raises(ModeloIvaWalletReconciliationBlockedError) as exc_info,
-                calculation_ports_for_test(
-                    bucket_id=BUCKET_ID,
-                    work_unit_repository=work_repo,
-                    calculation_repository=calc_repo,
-                    bucket_event_repository=event_repo,
-                ) as _calculation_ports_175,
-            ):
-                seed_m303_period_cuotas(
-                    work_unit.work_unit_id, repercutido=M303_LEDGER_CUOTA, operation=_authority_operation_for_test
-                )
-                calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
+            with calculation_ports_for_test(
+                bucket_id=BUCKET_ID,
+                work_unit_repository=work_repo,
+                calculation_repository=calc_repo,
+                bucket_event_repository=event_repo,
+            ) as _calculation_ports_175:
+                recalculated = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
                     work_unit.work_unit_id,
                     actor="operator",
                     casilla_inputs={},
@@ -224,33 +217,17 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
                     filing_period_date=date(2026, 3, 31),
                     ports=_calculation_ports_175,
                     clock=DECIDED_AT,
-                )
+                ).revision
 
-            assert exc_info.value.context is not None
-            assert exc_info.value.context["divergence"] == "wallet_missing"
-            # The refused calculation writes nothing, so the sticky zero is still
-            # stored; checking the revision it fed refreshes and stores the block.
-            assert (
-                IvaWalletDecisionRepository(operation=operation).load_decision(taxpayer_nif, period(TARGET_YEAR, "1T"))
-                == first_decision
-            )
-            with pytest.raises(ModeloIvaWalletReconciliationBlockedError):
-                require_persisted_iva_compensation_decision_matches_revision(
-                    work_unit,
-                    first_revision,
-                    repository=IvaWalletDecisionRepository(operation=operation),
-                    observation_repository=CalculationObservationRepository(),
-                    history_repository=IvaCompensationHistoryRepository(),
-                    operation=_authority_operation_for_test,
-                )
+            assert recalculated.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("450.00")
             refreshed = IvaWalletDecisionRepository(operation=operation).load_decision(
                 taxpayer_nif,
                 period(TARGET_YEAR, "1T"),
             )
             assert refreshed is not None
-            assert refreshed.divergence == "wallet_missing"
-            assert refreshed.local_recurrence_amount == Decimal("450.00")
-            assert refreshed.blocked is True
+            assert refreshed.reason_identity is IvaCompensationDecisionReason.DECLARED_OPENING_BALANCE
+            assert refreshed.selected_amount == Decimal("450.00")
+            assert refreshed.blocked is False
             assert any(source.source_periods == (period(2025, "4T"),) for source in refreshed.authority_sources)
 
 

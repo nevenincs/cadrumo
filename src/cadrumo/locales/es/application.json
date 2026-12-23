@@ -514,6 +514,7 @@
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "Se ha seleccionado la última observación válida de la cartera de la AEAT; no había recurrencia local disponible para contrastarla.",
 "application.iva_wallet.decision_reason.aeat_wallet_validated": "La última observación válida de la cartera de la AEAT coincide con la recurrencia local para la compensación anterior del Modelo 303.",
 "application.iva_wallet.decision_reason.caller_zero_matches_local_authority": "El cero proporcionado por el llamador coincide con la autoridad local de cero persistida.",
+"application.iva_wallet.decision_reason.declared_opening_balance": "Se traslada el saldo inicial de IVA a compensar que declaraste para el periodo anterior.",
 "application.iva_wallet.decision_reason.filed_history_requires_override": "No hay prueba de la cartera de la AEAT; la recurrencia de tus presentaciones registradas requiere una anulación expresa por tu parte antes de generar el resultado automático.",
 "application.iva_wallet.decision_reason.filed_history_zero": "Tus presentaciones registradas del Modelo 303 establecen una compensación a trasladar de cero.",
 "application.iva_wallet.decision_reason.first_period_zero_activity_start_uncontrasted": "SIN CONTRASTAR: El cero del primer periodo se basa en la fecha de inicio de actividad que indicaste; Cadrumo no puede comprobar esa fecha con la información censal actual de la AEAT.",
@@ -1283,6 +1284,7 @@
 "application.modelo.calc_diagnostic_words.movement_gap.missing_ownership_share": "falta tu porcentaje de titularidad",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_taxable_base": "falta su base imponible",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_usage_ratio": "falta qué proporción de este gasto es de la actividad",
+"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "coincide con una factura sin vincular que ya declara la operación; vincúlalos o descarta la pareja",
 "application.modelo.calc_diagnostic_words.movement_gap.non_arising_category_for_invoice_side": "su categoría de IVA no corresponde a un cobro o a un pago como este",
 "application.modelo.calc_diagnostic_words.movement_gap.non_zero_rate_on_zero_cuota_category": "indica un tipo de IVA y su categoría no lleva cuota",
 "application.modelo.calc_diagnostic_words.movement_gap.partial_or_multi_transaction_purchase_invoice_evidence": "la factura que paga tiene más de un pago",
@@ -1533,6 +1535,7 @@
 "application.modelo.errors.catalogue_text_missing_for_language": "El texto %{text_id} no tiene redacción en el idioma %{language}. Los textos incluidos están incompletos y nada de lo que has introducido lo causa. Elige otro idioma de salida.",
 "application.modelo.errors.computed_casilla_binding_conflict": "Los valores tomados de tus registros tienen como destino casillas calculadas; no se pueden sobrescribir con un valor externo. Casillas afectadas: %{computed}.",
 "application.modelo.errors.cross_period_clean_state_incomplete": "La prueba de estado limpio entre periodos está incompleta para el modelo {modelo} {period} {filing_year}; incidencias pendientes: {finding_count}.",
+"application.modelo.errors.cross_period_source_boxes_missing": "El %{modelo_words} de %{year} suma casillas de las declaraciones presentadas de su ejercicio, y a estas les falta la cifra: %{sources}. Anota esas casillas como se presentaron y vuelve a calcularlo.",
 "application.modelo.errors.cross_period_sources_not_filed": "El %{modelo_words} de %{year} suma las declaraciones presentadas de su ejercicio, y estas aún no constan como presentadas: %{sources}. Cuando lo estén, vuelve a calcularlo.",
 "application.modelo.errors.deductible_iva_evidence_missing": "Los apuntes con IVA deducible de tus registros requieren una factura de compra vinculada. Vincula la factura al apunte y vuelve a ejecutar aeat app modelo work verify: la comprobación no se completa mientras un apunte deducible carezca de factura, por lo que el borrador sigue abierto y recoge el justificante.",
 "application.modelo.errors.detail_row_identity_conflict": "Una fila de detalle que has introducido no coincide con la que dan tus registros para el mismo declarado; corrígela o quítala antes de calcular.",
@@ -2120,6 +2123,7 @@
 "application.modelo.reconcile.unreadable_field.tax_id": "el NIF",
 "application.modelo.reconcile.unreadable_field.text": "el texto del documento",
 "application.modelo.reconcile.unreadable_field.verification_url": "la dirección de verificación",
+"application.modelo.reconciliation_sources.absent_boxes": "%{modelo}, %{period}: casillas sin cifra: %{boxes}",
 "application.modelo.reconciliation_sources.standing.missing": "%{modelo}, %{period}: falta calcularla, comprobarla y registrarla como presentada",
 "application.modelo.reconciliation_sources.standing.unfiled": "%{modelo}, %{period}: está comprobada, pero falta registrarla como presentada",
 "application.modelo.reconciliation_sources.standing.unverified": "%{modelo}, %{period}: está calculada, pero falta comprobarla y registrarla como presentada",
@@ -2863,5 +2867,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d0bda7fdc24036d13c7a7ec5bf5dca82b4eada2489879e2e5121e9eddc359755"
+"source_sha256": "0e4f8eb6d9532631df06d3cb0939c8409dbd079b5b79985c0555ed25ac70209c"
 }

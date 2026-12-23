@@ -1209,6 +1209,8 @@ application:
         amb la recurrència local per a la compensació anterior del Model 303.
       caller_zero_matches_local_authority: El zero proporcionat per qui fa la crida
         coincideix amb l'autoritat local de zero persistida.
+      declared_opening_balance: Es trasllada el saldo inicial d’IVA a compensar que
+        vas declarar per al període anterior.
       filed_history_requires_override: No hi ha prova de la cartera de l'AEAT; la
         recurrència de les teves presentacions registrades requereix una anul·lació
         expressa per part teva abans de generar el resultat automàtic.
@@ -2983,6 +2985,8 @@ application:
         missing_ownership_share: falta el teu percentatge de titularitat
         missing_taxable_base: falta la seva base imposable
         missing_usage_ratio: falta quina proporció d'aquesta despesa és de l'activitat
+        movement_invoice_double_count: coincideix amb una factura sense vincular que
+          ja declara l'operació; vincula'ls o descarta la parella
         non_arising_category_for_invoice_side: la seva categoria d'IVA no correspon
           a un cobrament o a un pagament com aquest
         non_zero_rate_on_zero_cuota_category: indica un tipus d'IVA i la seva categoria
@@ -3372,6 +3376,10 @@ application:
       cross_period_clean_state_incomplete: 'La prova d''estat net entre períodes està
         incompleta per al model {modelo} {period} {filing_year}; incidències pendents:
         {finding_count}.'
+      cross_period_source_boxes_missing: 'El %{modelo_words} de %{year} suma caselles
+        de les declaracions presentades del seu exercici, i a aquestes els falta la
+        xifra: %{sources}. Anota aquestes caselles tal com es van presentar i torna
+        a calcular-lo.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma les declaracions
         presentades del seu exercici, i aquestes encara no consten com a presentades:
         %{sources}. Quan ho estiguin, torna a calcular-lo.'
@@ -4991,6 +4999,7 @@ application:
         text: el text del document
         verification_url: l'adreça de verificació
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: caselles sense xifra: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: falta calcular-la, comprovar-la i registrar-la
           com a presentada'

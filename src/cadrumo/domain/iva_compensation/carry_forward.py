@@ -335,6 +335,11 @@ def build_iva_compensation_carry_forward_report(
     application recorded for that same period, matching Modelo 303's
     prior-balance-before-new-generation shape.
 
+    A balance the person declared is all the credit pending at the end of its
+    period, not credit that period generated. It adds a lot only for what the
+    earlier lots do not already hold, and where it is lower the oldest credit
+    was used in between; stating one balance at two periods counts it once.
+
     ``opening_balance`` is credit already pending before the first state, such
     as the earlier ejercicios' credit a single year's states open with. Being
     the oldest credit it is consumed first, and the amount consumed is reported
@@ -359,12 +364,24 @@ def build_iva_compensation_carry_forward_report(
     opening_remaining = opening_balance if opening_balance is not None else ZERO
     opening_applied = ZERO
     for state in ordered:
+        if state.provenance in OPERATOR_DECLARED_PROVENANCES:
+            excess = (
+                opening_remaining + sum((lot.remaining_amount for lot in working), ZERO) - state.available_end_amount
+            )
+            if excess > ZERO:
+                from_opening = min(opening_remaining, excess)
+                opening_remaining -= from_opening
+                opening_applied += from_opening
+                _allocate_state_application(excess - from_opening, working)
+            elif excess < ZERO:
+                _append_carry_forward_lot(state, working, amount=-excess)
+            continue
         applied = state.applied_amount or ZERO
         from_opening = min(opening_remaining, applied)
         opening_remaining -= from_opening
         opening_applied += from_opening
         unallocated_applied += _allocate_state_application(applied - from_opening, working)
-        _append_state_carry_forward_lot(state, working)
+        _append_carry_forward_lot(state, working, amount=state.generated_amount)
     lots = _materialize_carry_forward_lots(working, as_of_year=as_of_year, operation=operation)
     return IvaCompensationCarryForwardReport(
         as_of_year=as_of_year,
@@ -429,39 +446,26 @@ def _allocate_state_application(
     return remaining_to_allocate
 
 
-def _append_state_carry_forward_lot(
+def _append_carry_forward_lot(
     state: IvaCompensationPeriodState,
     working: list[_WorkingCarryForwardLot],
+    *,
+    amount: Decimal,
 ) -> None:
-    # A filed period contributes a lot equal to the credit it GENERATED this
-    # period. An operator-declared opening balance generated nothing in a
-    # filed period (generated_amount == 0) but declares a prior carry-forward
-    # in available_end_amount; surface that balance as a lot too, so
-    # `iva-wallet balance` reflects it (lot_count > 0) instead of reporting an
-    # empty wallet. The two cases are mutually exclusive (an operator-declared
-    # opening balance never carries generated_amount), so no double-counting.
-    lot_amount = _state_carry_forward_amount(state)
-    if lot_amount <= ZERO:
+    """Add the credit ``state`` contributes to the pending lots, dated in its period."""
+    if amount <= ZERO:
         return
     working.append(
         _WorkingCarryForwardLot(
             taxpayer_nif=state.taxpayer_nif,
             source_filing_year=state.filing_year,
             source_period=state.period,
-            generated_amount=lot_amount,
+            generated_amount=amount,
             applied_amount=ZERO,
-            remaining_amount=lot_amount,
+            remaining_amount=amount,
             source_observation_key=state.source_observation_key,
         ),
     )
-
-
-def _state_carry_forward_amount(state: IvaCompensationPeriodState) -> Decimal:
-    if state.generated_amount > ZERO:
-        return state.generated_amount
-    if state.provenance in OPERATOR_DECLARED_PROVENANCES:
-        return state.available_end_amount
-    return ZERO
 
 
 def _materialize_carry_forward_lots(

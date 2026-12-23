@@ -514,6 +514,7 @@
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "A legutóbbi érvényes AEAT tárcamegfigyelés lett kiválasztva; nem állt rendelkezésre helyi ismétlődés az összevetéshez.",
 "application.iva_wallet.decision_reason.aeat_wallet_validated": "A legutóbbi érvényes AEAT tárcamegfigyelés egyezik a helyi ismétlődéssel a korábbi Modelo 303 compensación tekintetében.",
 "application.iva_wallet.decision_reason.caller_zero_matches_local_authority": "A hívó által megadott nulla egyezik a tárolt helyi nulla-hatósággal.",
+"application.iva_wallet.decision_reason.declared_opening_balance": "A korábbi időszakra megadott kompenzálandó nyitó ÁFA-egyenleged kerül átvitelre.",
 "application.iva_wallet.decision_reason.filed_history_requires_override": "Nincs AEAT tárcabizonyíték; a rögzített benyújtásaidból eredő ismétlődéshez az automatikus eredmény előállítása előtt kifejezett felülbírálatodra van szükség.",
 "application.iva_wallet.decision_reason.filed_history_zero": "A rögzített Modelo 303 benyújtásaid nulla továbbvihető compensación összeget állapítanak meg.",
 "application.iva_wallet.decision_reason.first_period_zero_activity_start_uncontrasted": "NEM ÖSSZEVETVE: Az első időszaki nulla az általad megadott tevékenységkezdési dátumon alapul; a Cadrumo nem tudja ellenőrizni ezt a dátumot az AEAT aktuális censal adataival.",
@@ -1283,6 +1284,7 @@
 "application.modelo.calc_diagnostic_words.movement_gap.missing_ownership_share": "hiányzik a tulajdoni hányadod",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_taxable_base": "hiányzik az adóalapja",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_usage_ratio": "hiányzik, hogy a kiadás mekkora része tartozik a tevékenységhez",
+"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "egyezik egy össze nem kapcsolt számlával, amely már bevallja az ügyletet; kapcsold össze őket, vagy vesd el a párosítást",
 "application.modelo.calc_diagnostic_words.movement_gap.non_arising_category_for_invoice_side": "az IVA-kategóriája nem illik egy ilyen bevételhez vagy kifizetéshez",
 "application.modelo.calc_diagnostic_words.movement_gap.non_zero_rate_on_zero_cuota_category": "IVA-kulcsot ad meg, pedig a kategóriájához nem tartozik IVA-összeg",
 "application.modelo.calc_diagnostic_words.movement_gap.partial_or_multi_transaction_purchase_invoice_evidence": "a kifizetett számlához egynél több kifizetés tartozik",
@@ -1533,6 +1535,7 @@
 "application.modelo.errors.catalogue_text_missing_for_language": "A(z) %{text_id} szövegnek nincs megfogalmazása a(z) %{language} nyelven. A mellékelt szövegek hiányosak, és semmi, amit megadtál, nem okozta. Válassz másik kimeneti nyelvet.",
 "application.modelo.errors.computed_casilla_binding_conflict": "A nyilvántartásaidból vett értékek számított rovatokat céloznak, amelyek nem írhatók felül külső értékkel. Érintett rovatok: %{computed}.",
 "application.modelo.errors.cross_period_clean_state_incomplete": "A keresztidőszaki tiszta állapot igazolása hiányos a Modelo {modelo} ({period} {filing_year}) bevalláshoz; {finding_count} probléma maradt.",
+"application.modelo.errors.cross_period_source_boxes_missing": "A(z) %{modelo_words} (%{year}) az év benyújtott bevallásainak rovatait összesíti, de ezekből hiányzik az összeg: %{sources}. Rögzítsd ezeket a rovatokat a benyújtott értékkel, majd számold újra.",
 "application.modelo.errors.cross_period_sources_not_filed": "A(z) %{modelo_words} (%{year}) az év benyújtott bevallásait összesíti, de ezek még nincsenek benyújtottként rögzítve: %{sources}. Ha már igen, számold újra.",
 "application.modelo.errors.deductible_iva_evidence_missing": "A nyilvántartásaidban szereplő, levonható IVA-t tartalmazó tételekhez kapcsolt beszerzési számla szükséges. Kapcsold a számlát a tételhez, majd futtasd újra a aeat app modelo work verify parancsot: az ellenőrzés nem fejeződik be, amíg egy levonható tételhez nincs számla, így a piszkozat nyitva marad, és átveszi a bizonylatot.",
 "application.modelo.errors.detail_row_identity_conflict": "Egy általad megadott részletező sor nem egyezik a nyilvántartásaid szerinti sorral ugyanarra a nyilatkozóra; javítsd vagy töröld a számítás előtt.",
@@ -2120,6 +2123,7 @@
 "application.modelo.reconcile.unreadable_field.tax_id": "az adóazonosító (NIF)",
 "application.modelo.reconcile.unreadable_field.text": "a dokumentum szövege",
 "application.modelo.reconcile.unreadable_field.verification_url": "az ellenőrzési cím",
+"application.modelo.reconciliation_sources.absent_boxes": "%{modelo}, %{period}: összeg nélküli rovatok: %{boxes}",
 "application.modelo.reconciliation_sources.standing.missing": "%{modelo}, %{period}: még ki kell számolni, ellenőrizni és benyújtottként rögzíteni",
 "application.modelo.reconciliation_sources.standing.unfiled": "%{modelo}, %{period}: ellenőrizve, de még benyújtottként rögzíteni kell",
 "application.modelo.reconciliation_sources.standing.unverified": "%{modelo}, %{period}: kiszámítva, de még ellenőrizni és benyújtottként rögzíteni kell",
@@ -2863,5 +2867,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2819da9c294b5b9bb091dddd60ea07da146809c9b128bb709f9a2a8f5b179ebe"
+"source_sha256": "2741185546fb9765701e5d7542a1606e7fabcf2147f879ac41d06c8a94195f50"
 }

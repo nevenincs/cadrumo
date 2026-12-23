@@ -306,8 +306,9 @@
 "cli.app.ledger.invoice.stream_source_sha256_help": "SHA-256 of the workbook bytes as reported by the preview.",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "Use --figures-stdin or the figure options, one source per correction.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "Read correction figures as decimal strings in one JSON object from redirected standard input.",
-"cli.app.ledger.invoice.update_figures_stdin_refused": "Provide one UTF-8 JSON object of up to 8,192 bytes on redirected standard input. Include at least one decimal string under taxable_base, iva_amount, total, retention_rate, retention_amount, or fx_rate.",
+"cli.app.ledger.invoice.update_figures_stdin_refused": "Provide one UTF-8 JSON object of up to 8,192 bytes on redirected standard input. Include at least one decimal string under taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount, or fx_rate.",
 "cli.app.ledger.invoice.update_help": "Update business invoice details",
+"cli.app.ledger.invoice.update_iva_rate_help": "Corrected IVA rate, as a percentage. On a reverse-charge invoice, the rate you self-assess at. The cuota is recalculated at this rate if omitted.",
 "cli.app.ledger.invoice.update_taxable_base_help": "Corrected taxable base. The cuota is recalculated at the line’s rate if omitted. A changed invoice ID carries the existing links forward. An invoice read by a sealed return requires a rectificativa.",
 "cli.app.ledger.invoice.view_help": "Show one reconciliation catalogue invoice by id or unambiguous prefix.",
 "cli.app.ledger.invoice.wizard_help": "Guided, non-interactive manual entry when extraction is unavailable.",
@@ -2549,5 +2550,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ef48037e82c77ad60ac0839c5cff45e6610109e95463566a076bf7468fb0824e"
+"source_sha256": "fe71025fa09038419326f5f1b43264d736f5682af638299fc01d80a6d1e29928"
 }

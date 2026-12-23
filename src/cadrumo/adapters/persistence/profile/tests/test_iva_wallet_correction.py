@@ -411,5 +411,6 @@ def test_corrected_seed_refreshes_previously_accepted_zero(*, operation: PinnedA
         operation=operation,
     )
     updated = resolve()
-    assert updated is not None and updated.blocked
+    assert updated is not None and not updated.blocked
+    assert updated.selected_amount == Decimal("125")
     assert updated.local_recurrence_amount == Decimal("125")

@@ -1215,6 +1215,8 @@ application:
         303.
       caller_zero_matches_local_authority: El cero proporcionado por el llamador coincide
         con la autoridad local de cero persistida.
+      declared_opening_balance: Se traslada el saldo inicial de IVA a compensar que
+        declaraste para el periodo anterior.
       filed_history_requires_override: No hay prueba de la cartera de la AEAT; la
         recurrencia de tus presentaciones registradas requiere una anulación expresa
         por tu parte antes de generar el resultado automático.
@@ -2982,6 +2984,8 @@ application:
         missing_ownership_share: falta tu porcentaje de titularidad
         missing_taxable_base: falta su base imponible
         missing_usage_ratio: falta qué proporción de este gasto es de la actividad
+        movement_invoice_double_count: coincide con una factura sin vincular que ya
+          declara la operación; vincúlalos o descarta la pareja
         non_arising_category_for_invoice_side: su categoría de IVA no corresponde
           a un cobro o a un pago como este
         non_zero_rate_on_zero_cuota_category: indica un tipo de IVA y su categoría
@@ -3367,6 +3371,9 @@ application:
       cross_period_clean_state_incomplete: 'La prueba de estado limpio entre periodos
         está incompleta para el modelo {modelo} {period} {filing_year}; incidencias
         pendientes: {finding_count}.'
+      cross_period_source_boxes_missing: 'El %{modelo_words} de %{year} suma casillas
+        de las declaraciones presentadas de su ejercicio, y a estas les falta la cifra:
+        %{sources}. Anota esas casillas como se presentaron y vuelve a calcularlo.'
       cross_period_sources_not_filed: 'El %{modelo_words} de %{year} suma las declaraciones
         presentadas de su ejercicio, y estas aún no constan como presentadas: %{sources}.
         Cuando lo estén, vuelve a calcularlo.'
@@ -4994,6 +5001,7 @@ application:
         text: el texto del documento
         verification_url: la dirección de verificación
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: casillas sin cifra: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: falta calcularla, comprobarla y registrarla
           como presentada'

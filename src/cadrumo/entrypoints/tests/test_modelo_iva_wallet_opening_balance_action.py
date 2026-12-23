@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
@@ -34,7 +35,7 @@ from ...domain.calculations.registry.tests.cross_period_seeding import resolved_
 from ..adapter_composition_work_ports import build_work_lifecycle_ports
 from ..cli.common import resolve_cli_precondition_action
 from .modelo_operation_test_support import MODELO_OPERATION_TEST_ACTOR
-from .profile_persistence.iva_wallet_engine_support import TARGET_YEAR
+from .profile_persistence.iva_wallet_engine_support import M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA, TARGET_YEAR
 from .registered_executor_case_support import OperationRuntimeCloseWitness, conformance_operation_runtime
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -49,8 +50,8 @@ _OPENING_BALANCE_COMMAND_KEY = "modelo.iva_wallet.seed"
 _SEED = "modelo.iva-wallet.seed"
 
 
-def _follow_the_served_door(driver, registry, resolved, *, profile_id: UUID):
-    """Record the opening balance the refusal's served action names, declaring a zero balance."""
+def _follow_the_served_door(driver, registry, resolved, *, profile_id: UUID, amount: str):
+    """Record the opening balance the refusal's served action names."""
     assert isinstance(resolved, OperationResultProjectionSuccessV1), resolved
     verdict = resolved.projection.precondition_verdict()
     assert verdict is not None
@@ -62,7 +63,7 @@ def _follow_the_served_door(driver, registry, resolved, *, profile_id: UUID):
         {
             "profile_id": profile_id,
             "period": {"filing_year": bound["filing_year"], "code": bound["period"]},
-            "amount": "0.00",
+            "amount": amount,
         },
     )
     _submitted, observed = asyncio.run(
@@ -71,8 +72,9 @@ def _follow_the_served_door(driver, registry, resolved, *, profile_id: UUID):
     return observed.projection
 
 
+@pytest.mark.parametrize("amount", ["0.00", "150.00"])
 def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_consumer(
-    tmp_path: Path, *, operation: PinnedAuthorityOperation
+    tmp_path: Path, amount: str, *, operation: PinnedAuthorityOperation
 ) -> None:
     with conformance_operation_runtime(tmp_path / "runtime", cleanup=OperationRuntimeCloseWitness()) as (
         driver,
@@ -119,13 +121,18 @@ def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_c
         )
         # Follow the served door exactly: the seed command with the arguments the
         # refusal bound, and the filer's own amount, then calculate again.
-        followed = _follow_the_served_door(driver, registry, resolved, profile_id=profile_id)
+        followed = _follow_the_served_door(driver, registry, resolved, profile_id=profile_id, amount=amount)
         _resubmitted, recalculated = asyncio.run(
             driver.run(definition_id=_CALCULATE, subject_ref=unit.work_unit_id, payload=payload)
         )
 
+        calculated = CalculationRevisionCatalogueRepository().load(operation=operation)
+
     assert followed.terminal_condition is OperationTerminalCondition.SUCCEEDED, followed
     assert recalculated.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED, recalculated.projection
+    # The one statement is enough: the figure declared is the figure carried.
+    (revision,) = calculated.revisions.values()
+    assert revision.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal(amount)
     projection = observed.projection
     assert projection.terminal_condition is OperationTerminalCondition.REFUSED
     assert projection.refusal_ref == "REFUSED_MODELO_IVA_WALLET_RECONCILIATION_BLOCKED"

@@ -656,8 +656,12 @@ cli:
           decimals en un objecte JSON des de l’entrada estàndard redirigida.
         update_figures_stdin_refused: Proporciona un objecte JSON UTF-8 de fins a
           8192 bytes a l’entrada estàndard redirigida. Inclou almenys una cadena decimal
-          a taxable_base, iva_amount, total, retention_rate, retention_amount o fx_rate.
+          a taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount
+          o fx_rate.
         update_help: Actualitza les dades d'una factura de negoci
+        update_iva_rate_help: Tipus d’IVA corregit, en tant per cent. En una factura
+          amb inversió del subjecte passiu, el tipus de l’autoliquidació. Si s’omet
+          la quota, es recalcula a aquest tipus.
         update_taxable_base_help: Base imposable corregida. Si s’omet la quota, es
           recalcula al tipus de la línia. Si canvia l’identificador de la factura,
           es conserven els vincles. Una factura llegida per una declaració tancada

@@ -32,7 +32,10 @@ from ...domain.calculations.registry.governed_fact_scope import GovernedFactSour
 from ...domain.calculations.registry.ids import LegalRefId, SourceRefId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.deadlines.models import TaxpayerProfile
-from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
+from ...domain.iva_compensation.reconciliation import (
+    IvaCompensationDecisionReason,
+    IvaCompensationReconciliationDecision,
+)
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
@@ -1355,7 +1358,16 @@ __all__ = [
 
 
 def _wallet_decision_has_supported_authority(decision: object) -> bool:
-    """Require both selected and source authority for an admitted carry decision."""
+    """Require both selected and source authority for an admitted carry decision.
+
+    The opening balance the person declared is their explicit statement of the
+    carry, as an override is, so either one admits it.
+    """
+    if (
+        isinstance(decision, IvaCompensationReconciliationDecision)
+        and decision.reason_identity is IvaCompensationDecisionReason.DECLARED_OPENING_BALANCE
+    ):
+        return True
     selected_authority = str(getattr(decision, "selected_authority", ""))
     source_kinds = {str(getattr(source, "source_kind", "")) for source in getattr(decision, "authority_sources", ())}
     return selected_authority in {"aeat_wallet", "taxpayer_override"} and bool(

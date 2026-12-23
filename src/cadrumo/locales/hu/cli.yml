@@ -648,9 +648,12 @@ cli:
           egy JSON-objektumból az átirányított szabványos bemenetről.
         update_figures_stdin_refused: Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású
           JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`,
-          `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate`
-          mezők legalább egyike tartalmazzon decimális karakterláncot.
+          `iva_rate`, `iva_amount`, `total`, `retention_rate`, `retention_amount`
+          vagy `fx_rate` mezők legalább egyike tartalmazzon decimális karakterláncot.
         update_help: Üzleti számla adatainak frissítése.
+        update_iva_rate_help: Javított áfakulcs, százalékban. Fordított adózású számlánál
+          az önadózás kulcsa. Ha az áfa összege nincs megadva, a rendszer ezzel a
+          kulccsal számolja újra.
         update_taxable_base_help: Javított adóalap. Ha az áfa összege nincs megadva,
           a rendszer a tétel kulcsával számolja újra. A számla azonosítójának változásakor
           a kapcsolatok megmaradnak. A lezárt bevallásban figyelembe vett számlához

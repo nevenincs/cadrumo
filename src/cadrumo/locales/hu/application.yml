@@ -1199,6 +1199,8 @@ application:
         helyi ismétlődéssel a korábbi Modelo 303 compensación tekintetében.
       caller_zero_matches_local_authority: A hívó által megadott nulla egyezik a tárolt
         helyi nulla-hatósággal.
+      declared_opening_balance: A korábbi időszakra megadott kompenzálandó nyitó ÁFA-egyenleged
+        kerül átvitelre.
       filed_history_requires_override: Nincs AEAT tárcabizonyíték; a rögzített benyújtásaidból
         eredő ismétlődéshez az automatikus eredmény előállítása előtt kifejezett felülbírálatodra
         van szükség.
@@ -2949,6 +2951,8 @@ application:
         missing_ownership_share: hiányzik a tulajdoni hányadod
         missing_taxable_base: hiányzik az adóalapja
         missing_usage_ratio: hiányzik, hogy a kiadás mekkora része tartozik a tevékenységhez
+        movement_invoice_double_count: egyezik egy össze nem kapcsolt számlával, amely
+          már bevallja az ügyletet; kapcsold össze őket, vagy vesd el a párosítást
         non_arising_category_for_invoice_side: az IVA-kategóriája nem illik egy ilyen
           bevételhez vagy kifizetéshez
         non_zero_rate_on_zero_cuota_category: IVA-kulcsot ad meg, pedig a kategóriájához
@@ -3329,6 +3333,9 @@ application:
       cross_period_clean_state_incomplete: A keresztidőszaki tiszta állapot igazolása
         hiányos a Modelo {modelo} ({period} {filing_year}) bevalláshoz; {finding_count}
         probléma maradt.
+      cross_period_source_boxes_missing: 'A(z) %{modelo_words} (%{year}) az év benyújtott
+        bevallásainak rovatait összesíti, de ezekből hiányzik az összeg: %{sources}.
+        Rögzítsd ezeket a rovatokat a benyújtott értékkel, majd számold újra.'
       cross_period_sources_not_filed: 'A(z) %{modelo_words} (%{year}) az év benyújtott
         bevallásait összesíti, de ezek még nincsenek benyújtottként rögzítve: %{sources}.
         Ha már igen, számold újra.'
@@ -4944,6 +4951,7 @@ application:
         text: a dokumentum szövege
         verification_url: az ellenőrzési cím
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: összeg nélküli rovatok: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: még ki kell számolni, ellenőrizni és benyújtottként
           rögzíteni'

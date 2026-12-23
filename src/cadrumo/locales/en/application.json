@@ -514,6 +514,7 @@
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "The latest valid AEAT wallet observation was selected; no local recurrence was available to cross-check it against.",
 "application.iva_wallet.decision_reason.aeat_wallet_validated": "The latest valid AEAT wallet observation matches the local recurrence for the previous Modelo 303 compensación.",
 "application.iva_wallet.decision_reason.caller_zero_matches_local_authority": "The caller-supplied zero matches the persisted local zero authority.",
+"application.iva_wallet.decision_reason.declared_opening_balance": "The opening IVA balance you declared for the earlier period is carried forward.",
 "application.iva_wallet.decision_reason.filed_history_requires_override": "There is no AEAT wallet evidence; the recurrence from your recorded filings needs an express override from you before the automatic result is produced.",
 "application.iva_wallet.decision_reason.filed_history_zero": "Your recorded filings for Modelo 303 establish a zero compensación to carry forward.",
 "application.iva_wallet.decision_reason.first_period_zero_activity_start_uncontrasted": "NOT CROSS-CHECKED: The first-period zero rests on the activity start date you entered; Cadrumo cannot check that date against current AEAT census information.",
@@ -1283,6 +1284,7 @@
 "application.modelo.calc_diagnostic_words.movement_gap.missing_ownership_share": "your ownership share is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_taxable_base": "its taxable base is missing",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_usage_ratio": "the share of this expense that belongs to the activity is missing",
+"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "it matches an unlinked invoice that already declares the operation; link the two or dismiss the pair",
 "application.modelo.calc_diagnostic_words.movement_gap.non_arising_category_for_invoice_side": "its IVA category does not fit a receipt or a payment like this one",
 "application.modelo.calc_diagnostic_words.movement_gap.non_zero_rate_on_zero_cuota_category": "it states an IVA rate and its category carries no IVA amount",
 "application.modelo.calc_diagnostic_words.movement_gap.partial_or_multi_transaction_purchase_invoice_evidence": "the invoice it pays has more than one payment",
@@ -1533,6 +1535,7 @@
 "application.modelo.errors.catalogue_text_missing_for_language": "The text %{text_id} has no wording in the language %{language}. The bundled texts are incomplete, and nothing you entered caused it. Choose another output language.",
 "application.modelo.errors.computed_casilla_binding_conflict": "Values taken from your records target calculated boxes and cannot be overridden by an external value. Affected boxes: %{computed}.",
 "application.modelo.errors.cross_period_clean_state_incomplete": "Cross-period clean-state proof is incomplete for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.",
+"application.modelo.errors.cross_period_source_boxes_missing": "%{modelo_words} %{year} adds up boxes of the filed declarations of its year, and these have no figure for them: %{sources}. Record those boxes as they were filed, then calculate it again.",
 "application.modelo.errors.cross_period_sources_not_filed": "%{modelo_words} %{year} adds up the filed declarations of its year, and these are not recorded as filed yet: %{sources}. Once they are, calculate it again.",
 "application.modelo.errors.deductible_iva_evidence_missing": "Deductible IVA entries in your records require a linked purchase invoice. Link the invoice to the entry, then run aeat app modelo work verify again: the check refuses to complete while a deductible entry has no invoice, so the draft is still open and picks the document up.",
 "application.modelo.errors.detail_row_identity_conflict": "A detail row you entered does not match the row your records give for the same declarant; correct or remove it before calculating.",
@@ -2120,6 +2123,7 @@
 "application.modelo.reconcile.unreadable_field.tax_id": "the NIF",
 "application.modelo.reconcile.unreadable_field.text": "the document's text",
 "application.modelo.reconcile.unreadable_field.verification_url": "the verification address",
+"application.modelo.reconciliation_sources.absent_boxes": "%{modelo}, %{period}: boxes with no figure: %{boxes}",
 "application.modelo.reconciliation_sources.standing.missing": "%{modelo}, %{period}: still to calculate, check and record as filed",
 "application.modelo.reconciliation_sources.standing.unfiled": "%{modelo}, %{period}: checked, but still to record as filed",
 "application.modelo.reconciliation_sources.standing.unverified": "%{modelo}, %{period}: calculated, but still to check and record as filed",
@@ -2863,5 +2867,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f38033902b1626330bee4bf29962f94a25309f766f4ccb088f8a10233a34dbc4"
+"source_sha256": "e434a1e9aa3a26a41d0b5c5c9e9a876719312ddaab2a8848d4306c4a9d4bed24"
 }

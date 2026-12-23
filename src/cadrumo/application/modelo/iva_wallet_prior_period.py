@@ -26,9 +26,12 @@ from ...domain.iva.refund_eligibility import (
 )
 from ...domain.iva_compensation.carry_forward import OPERATOR_DECLARED_PROVENANCES, IvaCompensationPeriodState
 from ...domain.iva_compensation.reconciliation import (
+    DECLARED_OPENING_BALANCE_LOCATOR_PREFIX,
     LOCAL_CALCULATION_SOURCE_KIND,
     IvaCompensationDecisionReason,
     IvaCompensationReconciliationDecision,
+    is_declared_opening_balance_source,
+    local_recurrence_authority_source,
 )
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
@@ -49,7 +52,6 @@ _M303_AVAILABLE_COMPENSATION_CASILLA_ID = M303_COMPENSATION_AVAILABLE_CASILLA
 #: How a carry read from the IVA compensation history names its period. That
 #: history yields a carry only for an opening balance the person declared or
 #: corrected, so a source so named is that declared balance.
-_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX: Final = f"iva-compensation-history:{Modelo('303').value}:"
 
 
 class _PriorPeriodCarryEvidence(NamedTuple):
@@ -282,7 +284,7 @@ def _operator_declared_carry_evidence(
             source_period_outside_support=outside_support,
             resolved_at=state.presented_at,
             source_locator=(
-                f"{_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX}{source_period.filing_year}:{source_period.registry_token}"
+                f"{DECLARED_OPENING_BALANCE_LOCATOR_PREFIX}{source_period.filing_year}:{source_period.registry_token}"
             ),
         ),
         prior_period_observation_found=True,
@@ -301,8 +303,7 @@ def declared_opening_balance_carried(
     if decision.blocked or decision.selected_authority != "local_recurrence" or decision.selected_amount is None:
         return None
     declared = any(
-        source.source_kind == "local_recurrence"
-        and source.source_locator.startswith(_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX)
+        is_declared_opening_balance_source(source)
         and source.source_periods == (source_period,)
         and source.amount == decision.selected_amount
         for source in decision.authority_sources
@@ -497,6 +498,7 @@ def _carry_waits_for_statement(evidence: _PriorPeriodCarryEvidence) -> bool:
     return (
         recurrence is not None
         and recurrence.source_kind != LOCAL_CALCULATION_SOURCE_KIND
+        and not is_declared_opening_balance_source(local_recurrence_authority_source(recurrence))
         and recurrence.amount != Decimal("0")
     )
 

@@ -1150,6 +1150,8 @@ application:
         local recurrence for the previous Modelo 303 compensación.
       caller_zero_matches_local_authority: The caller-supplied zero matches the persisted
         local zero authority.
+      declared_opening_balance: The opening IVA balance you declared for the earlier
+        period is carried forward.
       filed_history_requires_override: There is no AEAT wallet evidence; the recurrence
         from your recorded filings needs an express override from you before the automatic
         result is produced.
@@ -2851,6 +2853,8 @@ application:
         missing_taxable_base: its taxable base is missing
         missing_usage_ratio: the share of this expense that belongs to the activity
           is missing
+        movement_invoice_double_count: it matches an unlinked invoice that already
+          declares the operation; link the two or dismiss the pair
         non_arising_category_for_invoice_side: its IVA category does not fit a receipt
           or a payment like this one
         non_zero_rate_on_zero_cuota_category: it states an IVA rate and its category
@@ -3225,6 +3229,9 @@ application:
         boxes and cannot be overridden by an external value. Affected boxes: %{computed}.'
       cross_period_clean_state_incomplete: 'Cross-period clean-state proof is incomplete
         for modelo {modelo} {period} {filing_year}; open issues: {finding_count}.'
+      cross_period_source_boxes_missing: '%{modelo_words} %{year} adds up boxes of
+        the filed declarations of its year, and these have no figure for them: %{sources}.
+        Record those boxes as they were filed, then calculate it again.'
       cross_period_sources_not_filed: '%{modelo_words} %{year} adds up the filed declarations
         of its year, and these are not recorded as filed yet: %{sources}. Once they
         are, calculate it again.'
@@ -4764,6 +4771,7 @@ application:
         text: the document's text
         verification_url: the verification address
     reconciliation_sources:
+      absent_boxes: '%{modelo}, %{period}: boxes with no figure: %{boxes}'
       standing:
         missing: '%{modelo}, %{period}: still to calculate, check and record as filed'
         unfiled: '%{modelo}, %{period}: checked, but still to record as filed'

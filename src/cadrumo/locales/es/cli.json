@@ -306,8 +306,9 @@
 "cli.app.ledger.invoice.stream_source_sha256_help": "SHA-256 de los bytes del libro que indica la vista previa.",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "Usa --figures-stdin o las opciones de cifras. Elige una sola fuente por corrección.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "Lee las cifras de la corrección como cadenas decimales en un objeto JSON desde la entrada estándar redirigida.",
-"cli.app.ledger.invoice.update_figures_stdin_refused": "Proporciona un objeto JSON UTF-8 de hasta 8192 bytes en la entrada estándar redirigida. Incluye al menos una cadena decimal en taxable_base, iva_amount, total, retention_rate, retention_amount o fx_rate.",
+"cli.app.ledger.invoice.update_figures_stdin_refused": "Proporciona un objeto JSON UTF-8 de hasta 8192 bytes en la entrada estándar redirigida. Incluye al menos una cadena decimal en taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount o fx_rate.",
 "cli.app.ledger.invoice.update_help": "Actualiza los datos de una factura de negocio",
+"cli.app.ledger.invoice.update_iva_rate_help": "Tipo de IVA corregido, en tanto por ciento. En una factura con inversión del sujeto pasivo, el tipo de la autoliquidación. Si se omite la cuota, se recalcula a este tipo.",
 "cli.app.ledger.invoice.update_taxable_base_help": "Base imponible corregida. Si se omite la cuota, se recalcula al tipo de la línea. Si cambia el identificador de la factura, se conservan los vínculos. Una factura leída por una declaración cerrada requiere una rectificativa.",
 "cli.app.ledger.invoice.view_help": "Muestra una factura del catálogo de conciliación por identificador o prefijo no ambiguo.",
 "cli.app.ledger.invoice.wizard_help": "Entrada manual guiada y no interactiva cuando la extracción no está disponible.",
@@ -2549,5 +2550,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c672449ea763ce5ee304dbb9dbf62494a3b298fc332b31172a40c590e936f49a"
+"source_sha256": "affd25671d9698d68e781f1f33143d78a9596f45ab22fef330549e161d8e34a9"
 }

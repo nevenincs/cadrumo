@@ -514,6 +514,7 @@
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "S'ha seleccionat l'última observació vàlida de la cartera de l'AEAT; no hi havia recurrència local disponible per contrastar-la.",
 "application.iva_wallet.decision_reason.aeat_wallet_validated": "L'última observació vàlida de la cartera de l'AEAT coincideix amb la recurrència local per a la compensació anterior del Model 303.",
 "application.iva_wallet.decision_reason.caller_zero_matches_local_authority": "El zero proporcionat per qui fa la crida coincideix amb l'autoritat local de zero persistida.",
+"application.iva_wallet.decision_reason.declared_opening_balance": "Es trasllada el saldo inicial d’IVA a compensar que vas declarar per al període anterior.",
 "application.iva_wallet.decision_reason.filed_history_requires_override": "No hi ha prova de la cartera de l'AEAT; la recurrència de les teves presentacions registrades requereix una anul·lació expressa per part teva abans de generar el resultat automàtic.",
 "application.iva_wallet.decision_reason.filed_history_zero": "Les teves presentacions registrades del Model 303 estableixen una compensació a traslladar de zero.",
 "application.iva_wallet.decision_reason.first_period_zero_activity_start_uncontrasted": "SENSE CONTRASTAR: El zero del primer període es basa en la data d'inici d'activitat que has indicat; Cadrumo no pot comprovar aquesta data amb la informació censal actual de l'AEAT.",
@@ -1283,6 +1284,7 @@
 "application.modelo.calc_diagnostic_words.movement_gap.missing_ownership_share": "falta el teu percentatge de titularitat",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_taxable_base": "falta la seva base imposable",
 "application.modelo.calc_diagnostic_words.movement_gap.missing_usage_ratio": "falta quina proporció d'aquesta despesa és de l'activitat",
+"application.modelo.calc_diagnostic_words.movement_gap.movement_invoice_double_count": "coincideix amb una factura sense vincular que ja declara l'operació; vincula'ls o descarta la parella",
 "application.modelo.calc_diagnostic_words.movement_gap.non_arising_category_for_invoice_side": "la seva categoria d'IVA no correspon a un cobrament o a un pagament com aquest",
 "application.modelo.calc_diagnostic_words.movement_gap.non_zero_rate_on_zero_cuota_category": "indica un tipus d'IVA i la seva categoria no porta quota",
 "application.modelo.calc_diagnostic_words.movement_gap.partial_or_multi_transaction_purchase_invoice_evidence": "la factura que paga té més d'un pagament",
@@ -1533,6 +1535,7 @@
 "application.modelo.errors.catalogue_text_missing_for_language": "El text %{text_id} no té redacció en l'idioma %{language}. Els textos inclosos són incomplets i res del que has introduït ho causa. Tria un altre idioma de sortida.",
 "application.modelo.errors.computed_casilla_binding_conflict": "Els valors presos dels teus registres apunten a caselles calculades i no es poden sobreescriure amb un valor extern. Caselles afectades: %{computed}.",
 "application.modelo.errors.cross_period_clean_state_incomplete": "La prova d'estat net entre períodes està incompleta per al model {modelo} {period} {filing_year}; incidències pendents: {finding_count}.",
+"application.modelo.errors.cross_period_source_boxes_missing": "El %{modelo_words} de %{year} suma caselles de les declaracions presentades del seu exercici, i a aquestes els falta la xifra: %{sources}. Anota aquestes caselles tal com es van presentar i torna a calcular-lo.",
 "application.modelo.errors.cross_period_sources_not_filed": "El %{modelo_words} de %{year} suma les declaracions presentades del seu exercici, i aquestes encara no consten com a presentades: %{sources}. Quan ho estiguin, torna a calcular-lo.",
 "application.modelo.errors.deductible_iva_evidence_missing": "Els apunts amb IVA deduïble dels teus registres requereixen una factura de compra vinculada. Vincula la factura a l'apunt i torna a executar aeat app modelo work verify: la comprovació no es completa mentre un apunt deduïble no tingui factura, de manera que l'esborrany continua obert i recull el justificant.",
 "application.modelo.errors.detail_row_identity_conflict": "Una fila de detall que has introduït no coincideix amb la que donen els teus registres per al mateix declarat; corregeix-la o treu-la abans de calcular.",
@@ -2120,6 +2123,7 @@
 "application.modelo.reconcile.unreadable_field.tax_id": "el NIF",
 "application.modelo.reconcile.unreadable_field.text": "el text del document",
 "application.modelo.reconcile.unreadable_field.verification_url": "l'adreça de verificació",
+"application.modelo.reconciliation_sources.absent_boxes": "%{modelo}, %{period}: caselles sense xifra: %{boxes}",
 "application.modelo.reconciliation_sources.standing.missing": "%{modelo}, %{period}: falta calcular-la, comprovar-la i registrar-la com a presentada",
 "application.modelo.reconciliation_sources.standing.unfiled": "%{modelo}, %{period}: està comprovada, però falta registrar-la com a presentada",
 "application.modelo.reconciliation_sources.standing.unverified": "%{modelo}, %{period}: està calculada, però falta comprovar-la i registrar-la com a presentada",
@@ -2863,5 +2867,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "38466d18e143ed05ab586097ce581bfd1553295857fbd799ae114510956f261f"
+"source_sha256": "914137cca26eba3c69566ce774699c1027f18b02417cefb9b672511de7db1e7c"
 }

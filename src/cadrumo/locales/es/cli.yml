@@ -659,8 +659,12 @@ cli:
           en un objeto JSON desde la entrada estándar redirigida.
         update_figures_stdin_refused: Proporciona un objeto JSON UTF-8 de hasta 8192
           bytes en la entrada estándar redirigida. Incluye al menos una cadena decimal
-          en taxable_base, iva_amount, total, retention_rate, retention_amount o fx_rate.
+          en taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount
+          o fx_rate.
         update_help: Actualiza los datos de una factura de negocio
+        update_iva_rate_help: Tipo de IVA corregido, en tanto por ciento. En una factura
+          con inversión del sujeto pasivo, el tipo de la autoliquidación. Si se omite
+          la cuota, se recalcula a este tipo.
         update_taxable_base_help: Base imponible corregida. Si se omite la cuota,
           se recalcula al tipo de la línea. Si cambia el identificador de la factura,
           se conservan los vínculos. Una factura leída por una declaración cerrada

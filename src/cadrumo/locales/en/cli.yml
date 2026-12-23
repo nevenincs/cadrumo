@@ -622,9 +622,12 @@ cli:
           JSON object from redirected standard input.
         update_figures_stdin_refused: Provide one UTF-8 JSON object of up to 8,192
           bytes on redirected standard input. Include at least one decimal string
-          under taxable_base, iva_amount, total, retention_rate, retention_amount,
+          under taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount,
           or fx_rate.
         update_help: Update business invoice details
+        update_iva_rate_help: Corrected IVA rate, as a percentage. On a reverse-charge
+          invoice, the rate you self-assess at. The cuota is recalculated at this
+          rate if omitted.
         update_taxable_base_help: Corrected taxable base. The cuota is recalculated
           at the line’s rate if omitted. A changed invoice ID carries the existing
           links forward. An invoice read by a sealed return requires a rectificativa.

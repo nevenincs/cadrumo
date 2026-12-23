@@ -133,6 +133,18 @@ class _Quarters:
     def work_unit(self, filing_year: int, quarter: str) -> WorkUnit:
         return self._work_units[filing_year, quarter]
 
+    def hold(self, filing_year: int, quarter: str) -> WorkUnit:
+        """Create the quarter's declaration without calculating it."""
+        month, day = _QUARTER_END[quarter]
+        work_unit = create_modelo_303_work_unit(
+            snapshot_303(filing_year=filing_year, period=quarter),
+            work_unit_repository=self._repositories[0],
+            clock=datetime(filing_year, month, day, 18, 0, tzinfo=UTC),
+            operation=self._operation,
+        )
+        self._work_units[filing_year, quarter] = work_unit
+        return work_unit
+
     def calculate(
         self,
         filing_year: int,
@@ -149,13 +161,7 @@ class _Quarters:
         clock = datetime(filing_year, month, day, 18, 0, tzinfo=UTC)
         work_unit = self._work_units.get((filing_year, quarter))
         if work_unit is None:
-            work_unit = create_modelo_303_work_unit(
-                snapshot_303(filing_year=filing_year, period=quarter),
-                work_unit_repository=work_repo,
-                clock=clock,
-                operation=self._operation,
-            )
-            self._work_units[filing_year, quarter] = work_unit
+            work_unit = self.hold(filing_year, quarter)
         else:
             self._recalculations += 1
             clock += timedelta(minutes=self._recalculations)
@@ -579,25 +585,16 @@ def test_a_recorded_balance_names_the_first_uncalculated_quarter_until_it_reache
 
         no_declaration = _refusal(quarters, filing_year + 1, "1T", operation)
         no_declaration_words = _words(no_declaration)
-        own_refusal = _refusal(quarters, filing_year, "2T", operation)
+        second_quarter = quarters.hold(filing_year, "2T")
         uncalculated = _refusal(quarters, filing_year + 1, "1T", operation)
-        second_quarter = quarters.work_unit(filing_year, "2T")
         stored = IvaWalletDecisionRepository(operation=operation).list_decisions()
 
-        record_iva_compensation_override_for_bucket(
-            bucket_id=BUCKET_ID,
-            period=period(filing_year, "2T"),
-            amount=_RECORDED_BALANCE,
-            reason="1T left 180.00 to offset",
-            evidence_locator="1T justificante",
-            ports=_wallet_ports(),
-            operation=operation,
-        )
-        stated = _refusal(quarters, filing_year + 1, "1T", operation)
-        for quarter in ("2T", "3T"):
+        carried = [
             quarters.calculate(
                 filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO, operation=operation
-            )
+            ).casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA]
+            for quarter in ("2T", "3T")
+        ]
         only_the_last_left = _refusal(quarters, filing_year + 1, "1T", operation)
         quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO, operation=operation)
         reached = quarters.calculate(
@@ -607,34 +604,24 @@ def test_a_recorded_balance_names_the_first_uncalculated_quarter_until_it_reache
     # No figure and no decision is recorded by any refusal.
     assert stored == ()
 
-    # 2T has no declaration yet: it is created first, and its carry stated.
-    assert no_declaration.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_carry_unstated")
+    # 2T has no declaration yet: it is created first. Its carry is the balance already recorded.
+    assert no_declaration.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_uncalculated")
     step = no_declaration.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationCreateWorkStepV1)
     assert (step.filing_year, step.period_code) == (filing_year, "2T")
-    for named in (period(filing_year, "1T"), period(filing_year, "2T"), period(filing_year, "4T")):
+    for named in (period(filing_year, "2T"), period(filing_year, "4T")):
         assert period_words(named) in no_declaration_words
     assert "%{" not in no_declaration_words
 
-    # Its own calculation is still held for the express override, as before.
-    assert own_refusal.precondition_failure.scenario_id.endswith(".iva_wallet.local_recurrence_requires_override")
-
-    # With a declaration, that declaration is the door; the override names 2T and the recorded amount.
-    door = uncalculated.operation_next_step(OutputLanguage.ES)
-    assert isinstance(door, OperationOpenWorkStepV1)
-    assert door.work_unit_id == second_quarter.work_unit_id
-    verdict = uncalculated.precondition_failure.verdict
-    assert verdict.action is not None
-    assert verdict.action.action_id == "operator.modelo.iva_wallet.override"
-    assert _bound(uncalculated) == {"filing_year": filing_year, "period": "2T", "amount": _RECORDED_BALANCE}
-    assert set(verdict.missing_argument_names) == {"evidence_locator", "reason"}
-
-    # Once stated, 2T only waits to be calculated.
-    assert stated.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_uncalculated")
-    calculate = stated.operation_next_step(OutputLanguage.ES)
+    # With a declaration, 2T only waits to be calculated: the balance is not asked for again.
+    assert uncalculated.precondition_failure.scenario_id.endswith(".iva_wallet.earlier_period_uncalculated")
+    calculate = uncalculated.operation_next_step(OutputLanguage.ES)
     assert isinstance(calculate, OperationCalculateWorkStepV1)
     assert calculate.work_unit_id == second_quarter.work_unit_id
-    assert _bound(stated) == {"work_unit_id": second_quarter.work_unit_id}
+    assert _bound(uncalculated) == {"work_unit_id": second_quarter.work_unit_id}
+
+    # 2T reads the one statement, and what it leaves is not counted again in 3T.
+    assert carried == [_RECORDED_BALANCE, Decimal("0")]
 
     # 2T pays 304.50 and uses the 180.00; 3T leaves 325.50, so 4T is the one left.
     last = only_the_last_left.operation_next_step(OutputLanguage.ES)
