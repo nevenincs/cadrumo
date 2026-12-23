@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Final
@@ -92,26 +92,49 @@ class MonthDelta:
     linked: bool
 
 
-def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry]) -> bytes:
+@dataclass(slots=True)
+class _MonthRows:
+    """One month's rows by transaction id: each row's stored cell and its income and expense.
+
+    A row read from the stored month keeps the cell it was stored with, so
+    rewriting a month to add or drop some rows writes every other row back as
+    it was read rather than rebuilding it from its amounts.
+    """
+
+    cells: dict[str, list[str | int]] = field(default_factory=dict)
+    amounts: dict[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
+
+    def put(self, transaction_id: str, entry: MonthEntry) -> None:
+        """Hold ``entry`` as the row ``transaction_id``."""
+        self.cells[transaction_id] = [
+            str(entry.income),
+            str(entry.expense),
+            int(entry.unconverted),
+            entry.fingerprint,
+            int(entry.linked),
+        ]
+        self.amounts[transaction_id] = (entry.income, entry.expense)
+
+    def pop(self, transaction_id: str) -> bool | None:
+        """Drop the row ``transaction_id``, returning whether it named an invoice, or ``None`` when not held."""
+        cell = self.cells.pop(transaction_id, None)
+        if cell is None:
+            return None
+        del self.amounts[transaction_id]
+        return bool(cell[4])
+
+
+def _encode_month(bucket_id: str, month: str, rows: _MonthRows) -> bytes:
     return json.dumps(
         {
             "bucket_id": bucket_id,
             "month": month,
             "field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION,
             # The month's sums, so a summary reads them without one Decimal per row.
-            "income": str(sum((entry.income for entry in entries.values()), _ZERO)),
-            "expense": str(sum((entry.expense for entry in entries.values()), _ZERO)),
-            "unconverted": sum(int(entry.unconverted) for entry in entries.values()),
-            "entries": {
-                transaction_id: [
-                    str(entry.income),
-                    str(entry.expense),
-                    int(entry.unconverted),
-                    entry.fingerprint,
-                    int(entry.linked),
-                ]
-                for transaction_id, entry in sorted(entries.items())
-            },
+            "income": str(sum((income for income, _expense in rows.amounts.values()), _ZERO)),
+            "expense": str(sum((expense for _income, expense in rows.amounts.values()), _ZERO)),
+            "unconverted": sum(int(cell[2]) for cell in rows.cells.values()),
+            "entries": dict(sorted(rows.cells.items())),
         },
         separators=(",", ":"),
     ).encode("utf-8")
@@ -124,7 +147,7 @@ def _malformed() -> LedgerStorageError:
     )
 
 
-def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, MonthEntry]:
+def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> _MonthRows:
     try:
         document = json.loads(payload)
     except ValueError as exc:
@@ -136,7 +159,7 @@ def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, Mo
         or not isinstance(document.get("entries"), dict)
     ):
         raise _malformed()
-    entries: dict[str, MonthEntry] = {}
+    rows = _MonthRows()
     for transaction_id, raw in document["entries"].items():
         if not isinstance(raw, list) or len(raw) != 5:
             raise _malformed()
@@ -146,12 +169,11 @@ def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, Mo
         if not isinstance(fingerprint, str) or linked not in (0, 1):
             raise _malformed()
         try:
-            entries[transaction_id] = MonthEntry(
-                Decimal(income), Decimal(expense), bool(unconverted), fingerprint, bool(linked)
-            )
+            rows.amounts[transaction_id] = (Decimal(income), Decimal(expense))
         except InvalidOperation as exc:
             raise _malformed() from exc
-    return entries
+        rows.cells[transaction_id] = raw
+    return rows
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,7 +215,7 @@ def _refuse_legacy(_object_keys: tuple[str, ...]) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _StoredMonth:
-    entries: dict[str, MonthEntry]
+    rows: _MonthRows
     revision_id: str
 
 
@@ -276,15 +298,15 @@ class LedgerMonthTotalsStore:
         linked = any(entry.linked for entries in arriving.values() for entry in entries.values())
         for month in touched:
             before = stored.get(month)
-            entries = {} if before is None else dict(before.entries)
+            rows = _MonthRows() if before is None else before.rows
             for transaction_id in leaving:
-                left = entries.pop(transaction_id, None)
-                linked = linked or (left is not None and left.linked)
-            entries.update(arriving.get(month, {}))
+                linked = rows.pop(transaction_id) or linked
+            for transaction_id, entry in arriving.get(month, {}).items():
+                rows.put(transaction_id, entry)
             writes.append(
                 self._month_write(
                     month,
-                    entries,
+                    rows,
                     written_at=written_at,
                     expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID if before is None else before.revision_id,
                 )
@@ -299,10 +321,10 @@ class LedgerMonthTotalsStore:
         Every month object of the bucket already stored is rewritten, emptied
         when no row is filed in it any longer.
         """
-        months: dict[str, dict[str, MonthEntry]] = {month: {} for month in self._stored_months()}
+        months: dict[str, _MonthRows] = {month: _MonthRows() for month in self._stored_months()}
         for transaction in transactions:
-            months.setdefault(month_of(transaction_filing_date(transaction)), {})[transaction.transaction_id] = (
-                month_entry(transaction)
+            months.setdefault(month_of(transaction_filing_date(transaction)), _MonthRows()).put(
+                transaction.transaction_id, month_entry(transaction)
             )
         # Each object is replaced only as it was read, so a writer that moved
         # one meanwhile refuses this rebuild instead of being overwritten.
@@ -310,11 +332,11 @@ class LedgerMonthTotalsStore:
         writes = [
             self._month_write(
                 month,
-                entries,
+                rows,
                 written_at=written_at,
                 expected_revision_id=stored[month].revision_id if month in stored else ABSENT_SECURE_OBJECT_REVISION_ID,
             )
-            for month, entries in sorted(months.items())
+            for month, rows in sorted(months.items())
         ]
         held = self._load((held_object_key(self._bucket_id),)).get(held_object_key(self._bucket_id))
         writes.append(
@@ -330,14 +352,14 @@ class LedgerMonthTotalsStore:
     def _month_write(
         self,
         month: str,
-        entries: Mapping[str, MonthEntry],
+        rows: _MonthRows,
         *,
         written_at: datetime,
         expected_revision_id: str | None = None,
     ) -> SecureObjectWrite:
         return self._write(
             month_object_key(self._bucket_id, month),
-            _encode_month(self._bucket_id, month, entries),
+            _encode_month(self._bucket_id, month, rows),
             written_at=written_at,
             expected_revision_id=expected_revision_id,
         )

@@ -43,6 +43,7 @@ from .....domain.transactions.ledger_walk import every_transaction
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
+from .. import ledger_month_totals
 from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
@@ -185,6 +186,40 @@ def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
     whole = transactions.month_totals(operation=authority_operation)
     assert whole is not None
     assert whole.row_count == _SEEDED - 3
+
+
+def test_a_row_added_to_a_month_leaves_the_month_s_stored_rows_as_they_were_read(
+    secure_objects: SecureObjectRepository,
+    authority_operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the added row is turned into a month entry; the month's other rows are written back as stored."""
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions, operation=authority_operation)
+    added = actions_manual.transaction_from_command(
+        _command(_SEEDED, booked=date(_year(), 1, 2)), occurred_at=_occurred(), operation=authority_operation
+    )
+    built = 0
+    constructor = ledger_month_totals.MonthEntry.__init__
+
+    def counted(
+        entry: ledger_month_totals.MonthEntry,
+        income: Decimal,
+        expense: Decimal,
+        unconverted: bool,
+        fingerprint: str,
+        linked: bool,
+    ) -> None:
+        nonlocal built
+        built += 1
+        constructor(entry, income, expense, unconverted, fingerprint, linked)
+
+    monkeypatch.setattr(ledger_month_totals.MonthEntry, "__init__", counted)
+    transactions.insert_with_secure_object_writes((added,), (), operation=authority_operation)
+    monkeypatch.undo()
+
+    assert built == 1, "the month's stored rows were rebuilt as entries"
+    _assert_objects_are_the_recomputation(transactions, operation=authority_operation)
 
 
 def test_the_month_objects_store_no_amount_in_plain(
