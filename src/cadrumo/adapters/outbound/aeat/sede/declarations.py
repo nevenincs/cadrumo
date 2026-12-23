@@ -152,7 +152,7 @@ _MESSAGE_CLOSE_CONTROLS: Final = (
 )
 _MESSAGE_CLOSE_MS: Final = 1500
 # What the register says of a modelo it does not show to this way of signing in.
-_SIGN_IN_REFUSAL_WORDS: Final = "tipo de autenticacion no valido"
+_SIGN_IN_REFUSAL_WORDS: Final = "de autenticacion no valido para esta consulta"
 # Times one sweep may load a form again after its first load, once the form is
 # proven undrivable. A message is never such a proof: it is read and closed.
 _SWEEP_RELOADS_LIMIT: Final = 2

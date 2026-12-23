@@ -348,6 +348,40 @@ async def test_a_later_sync_asks_only_open_years_failures_and_pairs_never_answer
 
 
 @pytest.mark.asyncio
+async def test_a_pair_that_failed_in_this_run_is_not_asked_a_second_time_by_its_next_stage() -> None:
+    grid = (("303", _OPEN), ("303", _CLOSED))
+    began = _NOW - timedelta(minutes=2)
+    first_stage = await read_filed_register(
+        grid,
+        ledger=FiledRegisterLedger(),
+        register=_Opened(_Form(failing=FiledRegisterFailureReason.FORM_MESSAGE)),
+        today=_TODAY,
+        moment=began,
+        answered_at=lambda: _NOW - timedelta(minutes=1),
+    )
+    assert _kinds(first_stage.sweep.answers if first_stage.sweep else ()) == dict.fromkeys(
+        grid, FiledRegisterAnswerKind.FAILED
+    )
+
+    def needed(answered_since: datetime | None) -> bool:
+        return filed_register_sweep_needed(
+            grid, first_stage.ledger, today=_TODAY, moment=_NOW, answered_since=answered_since
+        )
+
+    # The next stage of the same run reads the failures; it does not ask again.
+    assert needed(began) is False
+    next_stage = _Opened(_Form())
+    reading = await read_filed_register(
+        grid, ledger=first_stage.ledger, register=next_stage, today=_TODAY, moment=_NOW, answered_since=began
+    )
+    assert next_stage.question_forms[0].asked == []
+    assert reading.answer("303", _CLOSED).failure_reason is FiledRegisterFailureReason.FORM_MESSAGE
+    # Another run, minutes later, asks a failed pair again.
+    assert needed(None) is True
+    assert needed(_NOW) is True
+
+
+@pytest.mark.asyncio
 async def test_a_refused_modelo_is_asked_again_only_under_another_sign_in_or_a_full_sync() -> None:
     grid = ((_REFUSED, _OPEN), (_REFUSED, _CLOSED))
     earlier = _NOW - timedelta(days=30)

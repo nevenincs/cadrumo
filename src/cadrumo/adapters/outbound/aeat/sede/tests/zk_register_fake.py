@@ -18,7 +18,11 @@ from ......core.config import override_settings
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 YEAR = filing_year_envelope().horizon
-SIGN_IN_REFUSAL = "Tipo de autenticación no válido para esta consulta"
+#: The register names the way of signing in with a word of its own before the part that never changes.
+SIGN_IN_REFUSAL = (
+    "Error de acceso modelo y ejercicio. Error al validar la autentificación: "
+    "Medio de autenticación no válido para esta consulta."
+)
 EMPTY = "No se han encontrado resultados para la consulta realizada."
 
 FORM = """<!doctype html><html><body>

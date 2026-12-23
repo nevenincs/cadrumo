@@ -132,6 +132,7 @@ def plan_filed_register_questions(
     fresh_since: datetime,
     sign_in_method: str | None,
     full: bool = False,
+    run_began: datetime | None = None,
 ) -> tuple[tuple[str, int], ...]:
     """Return the pairs of ``grid`` this sync has to ask, in grid order.
 
@@ -143,7 +144,9 @@ def plan_filed_register_questions(
     An answer newer than ``fresh_since`` is never asked again, so the operations
     of one sync share the first one's sweep. ``sign_in_method`` is ``None`` when
     it is not known yet: a refused modelo then counts as still to ask unless a
-    sync decided on it after ``fresh_since``.
+    sync decided on it after ``fresh_since``. ``run_began`` is when the operation
+    asking began: a pair that failed since then failed in this very run, and is
+    reported as failed instead of being asked a second time.
     """
     pairs = tuple(dict.fromkeys(grid))
     if full:
@@ -154,8 +157,11 @@ def plan_filed_register_questions(
     plan: list[tuple[str, int]] = []
     for pair in pairs:
         known = stored.get(pair)
-        if known is None or known.answer.kind is FiledRegisterAnswerKind.FAILED:
+        if known is None:
             plan.append(pair)
+        elif known.answer.kind is FiledRegisterAnswerKind.FAILED:
+            if run_began is None or known.asked_at < run_began:
+                plan.append(pair)
         elif known.answer.kind is FiledRegisterAnswerKind.NOT_READABLE_WITH_SIGN_IN:
             if (not decided_lately) if sign_in_method is None else known.sign_in_method != sign_in_method:
                 plan.append(pair)
@@ -222,6 +228,7 @@ def filed_register_sweep_needed(
             fresh_since=_fresh_since(moment, fresh_seconds, answered_since),
             sign_in_method=None,
             full=full,
+            run_began=answered_since,
         )
     )
 
@@ -254,6 +261,7 @@ async def read_filed_register(
         fresh_since=_fresh_since(moment, fresh_seconds, answered_since),
         sign_in_method=register.sign_in_method,
         full=full,
+        run_began=answered_since,
     )
     sweep = await sweep_filed_register(
         plan,
