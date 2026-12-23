@@ -176,7 +176,7 @@ def _persist_invoice_add(
     with validating_governed_facts(authority_operation):
         require_unused_issuer_number(invoice=invoice, ports=ports)
         created = create_catalogue_invoice(invoice=invoice, ports=ports, actor=actor)
-    return created, InvoiceDocumentIndex.read(ports.documents)
+    return created, InvoiceDocumentIndex.read(ports.documents, (created.invoice.invoice_id,))
 
 
 async def _commit_invoice_add(

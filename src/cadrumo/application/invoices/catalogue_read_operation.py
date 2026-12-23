@@ -504,7 +504,7 @@ def _capture_invoice_page(
             if len(chosen) == limit:
                 more = more or index < len(pairs) - 1
                 break
-    documents = InvoiceDocumentIndex.read(ports.documents) if chosen else InvoiceDocumentIndex({})
+    documents = InvoiceDocumentIndex.read(ports.documents, [invoice.invoice_id for invoice in chosen])
     groups = _payment_group_reads(chosen, ports, movements, profile=profile, operation=authority)
     return InvoiceListResult(
         profile_id=payload.profile_id,
@@ -558,7 +558,7 @@ def _capture_invoice_view(
         outcome = InvoiceViewSuccess(
             invoice=CatalogueInvoiceSnapshot.from_invoice(
                 invoice,
-                documents=InvoiceDocumentIndex.read(ports.documents),
+                documents=InvoiceDocumentIndex.read(ports.documents, (invoice_id,)),
                 transactions=groups.movements[invoice_id],
                 sharing=groups.sharing,
                 authority=authority,

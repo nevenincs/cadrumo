@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable
 from datetime import date
 from decimal import Decimal
 
@@ -141,8 +141,9 @@ class _InMemoryRateProvider:
 class _InMemoryDocumentManifests:
     """A profile whose attachment custody holds no document."""
 
-    def iter_manifests(self) -> Iterator[Attachment]:
-        return iter(())
+    def manifests_linked_to(self, invoice_ids: Collection[str]) -> tuple[Attachment, ...]:
+        del invoice_ids
+        return ()
 
 
 def in_memory_catalogue_creation_ports() -> CatalogueCreationPorts:

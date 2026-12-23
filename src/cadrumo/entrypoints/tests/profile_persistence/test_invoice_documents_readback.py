@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Generator, Iterator
+from collections.abc import Collection, Generator
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -225,9 +225,9 @@ class _CountingManifests:
         self.store = store
         self.reads = 0
 
-    def iter_manifests(self) -> Iterator[Attachment]:
+    def manifests_linked_to(self, invoice_ids: Collection[str]) -> tuple[Attachment, ...]:
         self.reads += 1
-        return self.store.iter_manifests()
+        return self.store.manifests_linked_to(invoice_ids)
 
 
 def test_the_list_reads_the_document_manifests_once_for_every_invoice(

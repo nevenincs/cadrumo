@@ -166,7 +166,7 @@ def assert_invoice_evidence_confirmation_persisted(
         total_discrepancy=printed_total_discrepancy(draft=prepared.preparation.draft, invoice=stored),
         establishment=prepared.preparation.establishment,
     )
-    documents = InvoiceDocumentIndex.read(ports.invoice_confirmation_ports.attachment_store)
+    documents = InvoiceDocumentIndex.read(ports.catalogue_creation_ports.documents, (stored.invoice_id,))
     assert tuple(document.attachment_id for document in result.confirmation.invoice.documents) == (
         prepared.preparation.attachment_id,
     )

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from types import MappingProxyType
@@ -191,9 +191,13 @@ class InvoiceDocumentIndex:
         )
 
     @classmethod
-    def read(cls, reader: InvoiceDocumentManifestReader) -> Self:
-        """Read the profile's manifests once and index them."""
-        return cls.from_manifests(reader.iter_manifests())
+    def read(cls, reader: InvoiceDocumentManifestReader, invoice_ids: Collection[str]) -> Self:
+        """Read by key the manifests recording ``invoice_ids`` and index them for those invoices alone."""
+        wanted = frozenset(invoice_ids)
+        if not wanted:
+            return cls({})
+        gathered = cls.from_manifests(reader.manifests_linked_to(wanted))._documents
+        return cls({invoice_id: documents for invoice_id, documents in gathered.items() if invoice_id in wanted})
 
     def of(self, invoice_id: str) -> tuple[InvoiceDocumentSnapshot, ...]:
         """The documents kept for ``invoice_id``; empty when the records hold none."""

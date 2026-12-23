@@ -144,8 +144,8 @@ class TransactionCatalogueReader(Protocol):
 class InvoiceDocumentManifestReader(Protocol):
     """Read the profile's attachment manifests, which hold which document belongs to which invoice."""
 
-    def iter_manifests(self) -> Iterator[Attachment]:
-        """Iterate every stored attachment manifest of the composed profile."""
+    def manifests_linked_to(self, invoice_ids: Collection[str]) -> tuple[Attachment, ...]:
+        """Return, in attachment-id order, the stored manifests recording any of ``invoice_ids``, read by key."""
         ...
 
 

@@ -28,6 +28,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import Connection, select
 
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.hashing import HEX_ALPHABET, sha256_hex
@@ -35,13 +36,15 @@ from ....core.identity.bucket import BucketId
 from ....core.logging import get_logger
 from ....core.secure_object_write import (
     ABSENT_SECURE_OBJECT_REVISION_ID,
+    SecureObjectRoute,
     SecureObjectWrite,
 )
 from ....core.time.clock import now
 from ....core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from ....domain.attachments.errors import AttachmentNotFoundError, AttachmentPersistenceError, AttachmentValidationError
 from ....domain.attachments.models import Attachment, is_link_only_mime_type
-from .crypto.encrypted_columns import HashedLookup
+from ..profile.store_upgrade import ProfileStoreNeedsUpgradeError
+from .crypto.encrypted_columns import HashedLookup, secure_object_key_digest
 from .envelope.contract import Envelope
 from .errors import SecureObjectRevisionConflictError
 from .namespace_registry import secure_object_namespace_logical_path
@@ -53,7 +56,9 @@ from .secure_object_namespaces import (
 from .secure_object_namespaces import (
     ATTACHMENT_MANIFEST_NAMESPACE as ATTACHMENT_MANIFEST_STORAGE_NAMESPACE,
 )
+from .sql.secure_object_writes import replace_object_routes, replace_routes_of_objects, routed_lookups_held
 from .sql.secure_objects import SecureObjectRepository
+from .sql.tables import secure_objects_table
 
 _LOGGER = get_logger(__name__)
 
@@ -65,7 +70,54 @@ _ATTACHMENT_BLOB_NAMESPACE = ATTACHMENT_BLOB_STORAGE_NAMESPACE.namespace
 _ATTACHMENT_MANIFEST_NAMESPACE = ATTACHMENT_MANIFEST_STORAGE_NAMESPACE.namespace
 #: Manifests per keyed read, under SQLite's bound-variable ceiling.
 _MANIFEST_READ_CHUNK = 500
+#: Manifests one routed page reads for an invoice.
+_INVOICE_DOCUMENT_PAGE = 64
+#: The lookup recording that every stored manifest carries its invoice lookups.
+_INVOICE_DOCUMENTS_BUILT_LOOKUP = "attachment-invoice-documents-built"
 _ATTACHMENT_ERROR_CONTEXT = {"surface": "attachment_store"}
+
+
+def _invoice_document_lookup(invoice_id: str) -> str:
+    """Return the lookup text the manifests of the documents kept for ``invoice_id`` are found by."""
+    return f"attachment-of-invoice:{invoice_id}"
+
+
+def _invoice_document_routes(attachment: Attachment) -> tuple[SecureObjectRoute, ...]:
+    """Return a manifest's keyed lookups, one for each invoice it records.
+
+    The value handed back is the invoice id, never the attachment id: that is
+    the content digest, which no plaintext column may carry.
+    """
+    return tuple(
+        SecureObjectRoute(lookup_key=_invoice_document_lookup(invoice_id), value=invoice_id)
+        for invoice_id in attachment.linked_invoice_ids
+    )
+
+
+def _mark_invoice_documents_built(session: Connection) -> None:
+    replace_object_routes(
+        session,
+        namespace=_ATTACHMENT_MANIFEST_NAMESPACE,
+        object_key_digest=secure_object_key_digest(_INVOICE_DOCUMENTS_BUILT_LOOKUP),
+        routes=(SecureObjectRoute(lookup_key=_INVOICE_DOCUMENTS_BUILT_LOOKUP, value="built"),),
+    )
+
+
+def _mark_built_when_first(attachment_id: str) -> Callable[[Connection], None]:
+    """Record that every manifest carries its lookups when the one being written is the only one stored."""
+    written = secure_object_key_digest(attachment_id)
+
+    def mark(session: Connection) -> None:
+        if routed_lookups_held(session, _ATTACHMENT_MANIFEST_NAMESPACE, (_INVOICE_DOCUMENTS_BUILT_LOOKUP,)):
+            return
+        other = select(secure_objects_table.c.id).where(
+            secure_objects_table.c.namespace == _ATTACHMENT_MANIFEST_NAMESPACE,
+            secure_objects_table.c.object_key != written,
+        )
+        if session.execute(other.limit(1)).first() is None:
+            _mark_invoice_documents_built(session)
+
+    return mark
 
 
 def _attachment_validation_error(message: str, *, violation: str) -> AttachmentValidationError:
@@ -436,8 +488,13 @@ class AttachmentStore(BaseModel):
             if merged == stored:
                 return
             write = self._manifest_write(merged, revision)
+            mark = _mark_built_when_first(merged.attachment_id)
             try:
-                self._write(lambda prepared=write: self._objects_repo().apply_batch((prepared,)))
+                self._write(
+                    lambda prepared=write, routing=mark: self._objects_repo().apply_batch(
+                        (prepared,), update_routing=routing
+                    )
+                )
             except SecureObjectRevisionConflictError:
                 if attempt == 3:
                     raise
@@ -494,6 +551,7 @@ class AttachmentStore(BaseModel):
             written_at=envelope.written_at,
             payload=json.dumps(envelope_dict).encode(UTF_8_ENCODING),
             expected_revision_id=revision,
+            routes=_invoice_document_routes(attachment),
         )
 
     def load_manifest(self, attachment_id: str) -> Attachment:
@@ -556,6 +614,108 @@ class AttachmentStore(BaseModel):
                 self._assert_manifest_bucket(envelope.payload, boundary="load")
                 found[envelope.payload.attachment_id] = envelope.payload
         return found
+
+    def manifests_linked_to(self, invoice_ids: Collection[str]) -> tuple[Attachment, ...]:
+        """Return, in attachment-id order, the manifests recording any of ``invoice_ids``, read by key.
+
+        Only those manifests are decrypted, each bound to its row and to this
+        store's profile and checked to reference bytes the store holds, as
+        :meth:`iter_manifests` checks every manifest; one keyed read says which
+        of the invoices have documents at all.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: Manifests stored before manifests
+                carried their invoice lookups have not been given theirs.
+        """
+        objects = self._objects_repo()
+        lookups = {_invoice_document_lookup(invoice_id): invoice_id for invoice_id in invoice_ids}
+        found = objects.routed_values_many(_ATTACHMENT_MANIFEST_NAMESPACE, (_INVOICE_DOCUMENTS_BUILT_LOOKUP, *lookups))
+        if not found[_INVOICE_DOCUMENTS_BUILT_LOOKUP] and self._holds_manifests():
+            raise ProfileStoreNeedsUpgradeError(store="attachments")
+        manifests: dict[str, Attachment] = {}
+        for lookup in lookups:
+            if not found[lookup]:
+                continue
+            before: int | None = None
+            while True:
+                page = objects.page_routed_records(
+                    _ATTACHMENT_MANIFEST_NAMESPACE,
+                    lookup,
+                    before_route_id=before,
+                    limit=_INVOICE_DOCUMENT_PAGE,
+                    # rationale: manifest sensitivity is FINANCIAL regardless of modelo; see module docstring.
+                    expected_class=_ATTACHMENT_MANIFEST_SENSITIVITY,
+                    max_supported_version=_ATTACHMENT_MANIFEST_VERSION,
+                )
+                for _route_id, record in page:
+                    envelope = _decode_manifest_envelope(record.payload)
+                    _assert_manifest_bound_to_row(envelope.payload, row_object_key=record.object_key)
+                    self._assert_manifest_bucket(envelope.payload, boundary="load")
+                    manifests[envelope.payload.attachment_id] = envelope.payload
+                if len(page) < _INVOICE_DOCUMENT_PAGE:
+                    break
+                before = page[-1][0]
+        if manifests:
+            present = objects.exists_many(
+                _ATTACHMENT_BLOB_NAMESPACE, (attachment.sha256 for attachment in manifests.values())
+            )
+            if any(attachment.sha256 not in present for attachment in manifests.values()):
+                raise _attachment_validation_error(
+                    "attachment manifest references bytes that are not stored",
+                    violation="manifest_blob_missing",
+                )
+        return tuple(manifests[attachment_id] for attachment_id in sorted(manifests))
+
+    def adopt_invoice_document_routes(self) -> None:
+        """Give every stored manifest its invoice lookups, once; a store holding them costs one keyed read.
+
+        The lookups are written in one transaction that commits only while
+        every manifest is still the revision that was read, so a manifest
+        written meanwhile, which carries its own lookups, is never given stale
+        ones; a run refused that way is resumed by the next opening.
+        """
+        objects = self._objects_repo()
+        built = objects.routed_values_many(_ATTACHMENT_MANIFEST_NAMESPACE, (_INVOICE_DOCUMENTS_BUILT_LOOKUP,))
+        if built[_INVOICE_DOCUMENTS_BUILT_LOOKUP]:
+            return
+        read: dict[bytes, tuple[str, tuple[SecureObjectRoute, ...]]] = {}
+        for record in objects.list_records(
+            _ATTACHMENT_MANIFEST_NAMESPACE,
+            # rationale: manifest sensitivity is FINANCIAL regardless of modelo; see module docstring.
+            expected_class=_ATTACHMENT_MANIFEST_SENSITIVITY,
+            max_supported_version=_ATTACHMENT_MANIFEST_VERSION,
+        ):
+            envelope = _decode_manifest_envelope(record.payload)
+            _assert_manifest_bound_to_row(envelope.payload, row_object_key=record.object_key)
+            self._assert_manifest_bucket(envelope.payload, boundary="iterate")
+            read[bytes(record.object_key)] = (record.revision_id, _invoice_document_routes(envelope.payload))
+
+        def write_routes(session: Connection) -> None:
+            stored = session.execute(
+                select(secure_objects_table.c.object_key, secure_objects_table.c.revision_id).where(
+                    secure_objects_table.c.namespace == _ATTACHMENT_MANIFEST_NAMESPACE
+                )
+            )
+            if {bytes(key): revision for key, revision in stored} != {
+                key: revision for key, (revision, _routes) in read.items()
+            }:
+                raise SecureObjectRevisionConflictError(
+                    translated_message="errors.fail.fail_storage_secure_object_revision_conflict"
+                )
+            replace_routes_of_objects(
+                session, {(_ATTACHMENT_MANIFEST_NAMESPACE, key): routes for key, (_revision, routes) in read.items()}
+            )
+            _mark_invoice_documents_built(session)
+
+        objects.rebuild_routing(_ATTACHMENT_MANIFEST_NAMESPACE, write_routes)
+        _LOGGER.info("stored attachment manifests given their invoice lookups entries=%d", len(read))
+
+    def _holds_manifests(self) -> bool:
+        with self._objects_repo().guarded_session_scope() as session:
+            held = select(secure_objects_table.c.id).where(
+                secure_objects_table.c.namespace == _ATTACHMENT_MANIFEST_NAMESPACE
+            )
+            return session.execute(held.limit(1)).first() is not None
 
     def iter_manifests(self) -> Iterator[Attachment]:
         """Iterate over every :class:`Attachment` manifest in sorted attachment-id order.

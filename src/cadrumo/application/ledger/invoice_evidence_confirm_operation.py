@@ -265,7 +265,11 @@ class LedgerEvidenceConfirmExecutor:
                     evidence_ports=ports.evidence_ports,
                 )
                 await context.events.effect(OperationEffect.UPDATED)
-                documents = await asyncio.to_thread(InvoiceDocumentIndex.read, ports.catalogue_creation_ports.documents)
+                documents = await asyncio.to_thread(
+                    InvoiceDocumentIndex.read,
+                    ports.catalogue_creation_ports.documents,
+                    (confirmation.invoice.invoice_id,),
+                )
             result = LedgerEvidenceConfirmProjection(
                 profile_id=payload.profile_id,
                 evidence_id=payload.evidence_id,

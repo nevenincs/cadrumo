@@ -299,7 +299,9 @@ class _InvoiceIntakeRun:
         return InvoiceWizardProjection(
             profile_id=self.payload.profile_id,
             invoice=CatalogueInvoiceSnapshot.from_invoice(
-                outcome.invoice, documents=InvoiceDocumentIndex.read(creation.documents), authority=operation
+                outcome.invoice,
+                documents=InvoiceDocumentIndex.read(creation.documents, (outcome.invoice.invoice_id,)),
+                authority=operation,
             ),
             already_existed=outcome.already_existed,
             euro_value_pending=outcome.invoice.euro_value_pending,

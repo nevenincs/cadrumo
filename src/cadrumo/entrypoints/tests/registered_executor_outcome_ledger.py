@@ -551,8 +551,8 @@ def assert_ledger_check_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
-def _stored_documents(ctx: ExecutorOutcome) -> InvoiceDocumentIndex:
-    return InvoiceDocumentIndex.read(AttachmentStore(bucket_id=str(ctx.profile_id)))
+def _stored_documents(ctx: ExecutorOutcome, invoice_id: str) -> InvoiceDocumentIndex:
+    return InvoiceDocumentIndex.read(AttachmentStore(bucket_id=str(ctx.profile_id)), (invoice_id,))
 
 
 def _stored_movements(ctx: ExecutorOutcome, *, operation: PinnedAuthorityOperation) -> Mapping[str, Transaction]:
@@ -575,7 +575,7 @@ def assert_ledger_invoice_add_outcome(ctx: ExecutorOutcome) -> None:
     assert invoice.invoice_number == "CONFORMANCE-INVOICE-2025-ADD"
     assert invoice.grand_total == Decimal("121.00")
     assert created.invoice == CatalogueInvoiceSnapshot.from_invoice(
-        invoice, documents=_stored_documents(ctx), authority=ctx.operation
+        invoice, documents=_stored_documents(ctx, invoice.invoice_id), authority=ctx.operation
     )
 
 
@@ -609,7 +609,7 @@ def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     assert tuple(inventory.items) == tuple(
         CatalogueInvoiceSnapshot.from_invoice(
             invoice,
-            documents=_stored_documents(ctx),
+            documents=_stored_documents(ctx, invoice.invoice_id),
             transactions=_stored_movements(ctx, operation=ctx.operation),
             authority=ctx.operation,
         )
@@ -631,7 +631,7 @@ def assert_invoice_view_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.invoice_catalogue_before is not None
     assert selection.outcome.invoice == CatalogueInvoiceSnapshot.from_invoice(
         ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id],
-        documents=_stored_documents(ctx),
+        documents=_stored_documents(ctx, ctx.payload.invoice_id),
         transactions=_stored_movements(ctx, operation=ctx.operation),
         authority=ctx.operation,
     )
@@ -648,7 +648,7 @@ def assert_invoice_remove_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.invoice_catalogue_before is not None
     removed_invoice = ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id]
     assert removal.invoice == CatalogueInvoiceSnapshot.from_invoice(
-        removed_invoice, documents=_stored_documents(ctx), authority=ctx.operation
+        removed_invoice, documents=_stored_documents(ctx, removed_invoice.invoice_id), authority=ctx.operation
     )
     expected_catalogue = InvoiceCatalogue(
         invoices={

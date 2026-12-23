@@ -159,7 +159,7 @@ def _prepare_wizard(context: ConformanceFamilyContext) -> ConformancePreparation
             Decimal("52.50"),
             Decimal("302.50"),
         )
-        documents = InvoiceDocumentIndex.read(AttachmentStore(bucket_id=bucket_id))
+        documents = InvoiceDocumentIndex.read(AttachmentStore(bucket_id=bucket_id), (invoice.invoice_id,))
         assert wizard.result.invoice == CatalogueInvoiceSnapshot.from_invoice(
             invoice, documents=documents, authority=context.operation
         )

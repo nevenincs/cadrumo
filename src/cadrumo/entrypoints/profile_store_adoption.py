@@ -34,6 +34,7 @@ def adopt_active_profile_store(*, operation: PinnedAuthorityOperation) -> None:
     from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.verify_observations import VerifyObservationRepository
+    from ..adapters.persistence.storage.attachment import AttachmentStore
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
     from ..adapters.persistence.workflow import adopt_workflow_run_routes
 
@@ -55,6 +56,9 @@ def adopt_active_profile_store(*, operation: PinnedAuthorityOperation) -> None:
     )
     ExtractionDraftRepository(bucket_id=bucket_id, settings=None).adopt_stored_layout()
     ConfirmationRecordRepository(bucket_id=bucket_id, settings=None).adopt_stored_layout()
+    AttachmentStore(
+        objects=secure_object_repository_for_active_bucket(), bucket_id=bucket_id
+    ).adopt_invoice_document_routes()
     _log.debug("profile store adoption checked")
 
 
