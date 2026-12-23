@@ -889,8 +889,8 @@ def _result(
     recovery: tuple[str, tuple[str, ...]] | None = None
     if detail is not None:
         reply["error_detail"] = detail
-        reply["document"] = document_with_refusal_words(document, detail)
         recovery = stopped_operation_recovery(detail)
+        reply["document"] = document_with_refusal_words(document, detail, recovery[1] if recovery else ())
     if recovery is not None:
         reply["recovery_action_id"], operation_ids = recovery
         if operation_ids:

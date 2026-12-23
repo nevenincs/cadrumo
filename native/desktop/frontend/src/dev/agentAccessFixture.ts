@@ -1,5 +1,5 @@
+import type { AgentAccessHost } from "../shell/agentAccess";
 import type {
-  AgentAccessPort,
   AgentClientConfigurations,
   AgentKey,
   AgentKeyExpiry,
@@ -54,6 +54,9 @@ function madeUpKey(keyId: string): string {
   return `cadrumo-api-v2.${keyId}.${secret}`;
 }
 
+/** The port another program holds on the scenario host's computer. */
+export const TAKEN_PORT = 23999;
+
 export type AgentAccessFixtureSeed = {
   door?: Partial<DoorSwitch>;
   keys?: "some" | "none";
@@ -75,7 +78,7 @@ export function agentAccessFixture({
   profile: () => string;
   seed?: AgentAccessFixtureSeed;
   now?: () => Date;
-}): AgentAccessPort {
+}): AgentAccessHost {
   const iso = (days: number) =>
     new Date(now().getTime() + days * DAY).toISOString();
   let door: DoorSwitch = {
@@ -86,6 +89,7 @@ export function agentAccessFixture({
     revision: 0,
     ...seed.door,
   };
+  const observers = new Set<() => void>();
   const keys = new Map<string, { summary: AgentKey; key: string }>();
   const keep = (summary: AgentKey) =>
     keys.set(summary.key_id, { summary, key: madeUpKey(summary.key_id) });
@@ -196,7 +200,22 @@ export function agentAccessFixture({
         port: change.port,
         revision: door.revision + 1,
       };
+      observers.forEach((changed) => changed());
       return { kind: "completed", result: { ...door } };
+    },
+    async doorListening() {
+      return {
+        state: !door.on
+          ? "closed"
+          : door.port === TAKEN_PORT
+            ? "port_in_use"
+            : "listening",
+        port: door.on ? door.port : null,
+      };
+    },
+    async observeDoorListening(changed) {
+      observers.add(changed);
+      return () => observers.delete(changed);
     },
     async switchDoorOffAttached() {
       say("doorSwitchOffAttached");

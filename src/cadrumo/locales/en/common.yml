@@ -1828,7 +1828,12 @@ desktop:
     signed_out_switch_off: Stop outside connections
     status_network: On. Applications on this computer and on your network can connect
       with a key.
+    status_not_listening: 'On, but no application can connect: Cadrumo couldn''t open
+      port {port}. Choose another port under Advanced.'
     status_off: Off. No application outside Cadrumo can connect.
+    status_port_in_use: 'On, but no application can connect: another program, or another
+      Cadrumo, is using port {port}. Choose another port under Advanced, or close
+      the other program.'
     status_this_computer: On. Applications on this computer can connect with a key.
     switch: Let applications outside Cadrumo connect
     title: External applications
@@ -7476,6 +7481,7 @@ mcp:
       one this agent session served, so this session is over and nothing of either
       profile is reachable through it. Ask the person to start a new agent session
       in Cadrumo
+    refusal_recovered_by: 'What carries this out: %{operations}.'
     result_kept_briefly: 'this read''s result is kept only for a short while after
       it settles: read it from this reply, or again with `result` by its operation_id
       soon after; later, run the read again, which changes nothing'

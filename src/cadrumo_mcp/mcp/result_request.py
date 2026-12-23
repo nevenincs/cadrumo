@@ -23,6 +23,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from .operation_contract_cache import OperationContractCache
 from .protocol_contract import parse_model
+from .served_words import McpNotice, notice
 
 _RUNTIME_SUPPLIED = ("terminal_revision", "definition_contract_digest", "result_schema")
 
@@ -131,15 +132,25 @@ def is_stale_revision_page(page: ProjectionPage) -> bool:
     return isinstance(document, dict) and is_stale_revision(document)
 
 
-def document_with_refusal_words(document: dict[str, JsonValue], detail: JsonValue) -> dict[str, JsonValue]:
+def document_with_refusal_words(
+    document: dict[str, JsonValue], detail: JsonValue, operation_ids: tuple[str, ...]
+) -> dict[str, JsonValue]:
     """Return a stopped operation's document carrying the sentence its detail recorded, in its language.
 
     The document alone says only that the operation was not successful, so a
-    caller that reads no further learns why from it too.
+    caller that reads no further learns why from it too. The recorded sentence
+    is the one a person reads, which names no operation; the document's adds
+    the ``operation_ids`` that carry out the recovery.
     """
-    if not isinstance(detail, dict) or not isinstance(detail.get("refusal_words"), str):
+    if not isinstance(detail, dict):
         return document
-    return {**document, **{name: detail[name] for name in ("refusal_words", "refusal_words_language")}}
+    words, language = detail.get("refusal_words"), detail.get("refusal_words_language")
+    if not isinstance(words, str) or not isinstance(language, str):
+        return document
+    if operation_ids:
+        recovered_by = notice(McpNotice.REFUSAL_RECOVERED_BY, language, operations=", ".join(operation_ids))
+        words = f"{words} {recovered_by}"
+    return {**document, "refusal_words": words, "refusal_words_language": language}
 
 
 def stopped_operation_detail(

@@ -1890,7 +1890,12 @@ desktop:
     signed_out_switch_off: Atura les connexions externes
     status_network: Activat. Les aplicacions d'aquest ordinador i de la teva xarxa
       s'hi poden connectar amb una clau.
+    status_not_listening: 'Activat, però cap aplicació no s''hi pot connectar: Cadrumo
+      no ha pogut obrir el port {port}. Tria un altre port a Opcions avançades.'
     status_off: Desactivat. Cap aplicació aliena a Cadrumo no s'hi pot connectar.
+    status_port_in_use: 'Activat, però cap aplicació no s''hi pot connectar: un altre
+      programa, o un altre Cadrumo, fa servir el port {port}. Tria un altre port a
+      Opcions avançades o tanca l''altre programa.'
     status_this_computer: Activat. Les aplicacions d'aquest ordinador s'hi poden connectar
       amb una clau.
     switch: Permet que s'hi connectin aplicacions fora de Cadrumo
@@ -7647,6 +7652,7 @@ mcp:
       diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha
       acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana
       a la persona que iniciï una sessió nova de l'agent a Cadrumo
+    refusal_recovered_by: 'Ho duu a terme: %{operations}.'
     result_kept_briefly: 'el resultat d''aquesta lectura es desa només un temps breu
       després d''assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo
       amb `result` pel seu operation_id poc després; més tard, torna a executar la

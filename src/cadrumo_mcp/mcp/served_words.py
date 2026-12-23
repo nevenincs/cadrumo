@@ -41,6 +41,7 @@ class McpNotice(StrEnum):
     RESULT_NO_LONGER_HELD = "result_no_longer_held"
     FIELD_REQUIRED = "field_required"
     FIELD_UNKNOWN = "field_unknown"
+    REFUSAL_RECOVERED_BY = "refusal_recovered_by"
     DEFINITION_ID_NAMES_OPERATION = "definition_id_names_operation"
     SUBJECT_PAYLOAD_MISSING = "subject_payload_missing"
     SUBJECT_REF_REQUIRED = "subject_ref_required"

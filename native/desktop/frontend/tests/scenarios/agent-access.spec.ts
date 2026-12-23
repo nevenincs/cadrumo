@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { TAKEN_PORT } from "../../src/dev/agentAccessFixture";
 import { label } from "../support/strings";
 
 // The external-applications section of the settings: one switch, a plain line
@@ -115,6 +116,35 @@ test("where applications connect from is under Advanced, closed until opened", a
   await expect(
     section(page).getByText(label("desktop.external_apps.status_off")),
   ).toBeVisible();
+});
+
+test("a port another program holds is said where the switch says it is on, until a free one is chosen", async ({
+  page,
+}) => {
+  await open(page);
+  await section(page)
+    .locator('[data-settings-item="external-apps:advanced"]')
+    .click();
+  const port = section(page).getByLabel(label("desktop.external_apps.port"), {
+    exact: true,
+  });
+  const save = section(page).locator(
+    '[data-settings-item="external-apps:advanced-save"]',
+  );
+  const taken = section(page).getByText(
+    label("desktop.external_apps.status_port_in_use", {
+      port: String(TAKEN_PORT),
+    }),
+  );
+  await port.fill(String(TAKEN_PORT));
+  await save.click();
+  await expect(taken).toBeVisible();
+  await port.fill(String(TAKEN_PORT + 1));
+  await save.click();
+  await expect(
+    section(page).getByText(label("desktop.external_apps.status_network")),
+  ).toBeVisible();
+  await expect(taken).toHaveCount(0);
 });
 
 test("the keys are found by name", async ({ page }) => {

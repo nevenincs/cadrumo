@@ -1894,7 +1894,12 @@ desktop:
     signed_out_switch_off: Detener las conexiones externas
     status_network: Activado. Las aplicaciones de este ordenador y de tu red pueden
       conectarse con una clave.
+    status_not_listening: 'Activado, pero ninguna aplicación puede conectarse: Cadrumo
+      no ha podido abrir el puerto {port}. Elige otro puerto en Opciones avanzadas.'
     status_off: Desactivado. Ninguna aplicación ajena a Cadrumo puede conectarse.
+    status_port_in_use: 'Activado, pero ninguna aplicación puede conectarse: otro
+      programa, u otro Cadrumo, está usando el puerto {port}. Elige otro puerto en
+      Opciones avanzadas o cierra el otro programa.'
     status_this_computer: Activado. Las aplicaciones de este ordenador pueden conectarse
       con una clave.
     switch: Permitir que se conecten aplicaciones fuera de Cadrumo
@@ -7656,6 +7661,7 @@ mcp:
       del que atendía esta sesión del agente, así que esta sesión ha terminado y no
       se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele
       a la persona que inicie una nueva sesión del agente en Cadrumo
+    refusal_recovered_by: 'Lo lleva a cabo: %{operations}.'
     result_kept_briefly: 'el resultado de esta lectura se guarda solo un tiempo breve
       después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con `result`
       por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que

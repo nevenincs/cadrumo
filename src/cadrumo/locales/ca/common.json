@@ -1102,7 +1102,9 @@
 "desktop.external_apps.signed_out_off": "Les connexions externes estan aturades.",
 "desktop.external_apps.signed_out_switch_off": "Atura les connexions externes",
 "desktop.external_apps.status_network": "Activat. Les aplicacions d'aquest ordinador i de la teva xarxa s'hi poden connectar amb una clau.",
+"desktop.external_apps.status_not_listening": "Activat, però cap aplicació no s'hi pot connectar: Cadrumo no ha pogut obrir el port {port}. Tria un altre port a Opcions avançades.",
 "desktop.external_apps.status_off": "Desactivat. Cap aplicació aliena a Cadrumo no s'hi pot connectar.",
+"desktop.external_apps.status_port_in_use": "Activat, però cap aplicació no s'hi pot connectar: un altre programa, o un altre Cadrumo, fa servir el port {port}. Tria un altre port a Opcions avançades o tanca l'altre programa.",
 "desktop.external_apps.status_this_computer": "Activat. Les aplicacions d'aquest ordinador s'hi poden connectar amb una clau.",
 "desktop.external_apps.switch": "Permet que s'hi connectin aplicacions fora de Cadrumo",
 "desktop.external_apps.title": "Aplicacions externes",
@@ -5618,6 +5620,7 @@
 "mcp.notice.person_act_remedy": "Només la persona que ha iniciat la sessió ho pot fer, a l'aplicació d'escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar qui pot accedir a aquest perfil, actuar a la Sede de l'AEAT en directe, triar fitxers a l'escriptori, escriure l'arxiu del perfil i acabar el perfil. Demana a la persona que ho faci allà, i no demanis mai una contrasenya, una clau ni cap altre secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no ha pogut autoritzar aquesta connexió d'eina dins de la seva sessió principal. Això no vol dir que la persona hagi tancat la sessió. Demana-li que reiniciï l'agent; si persisteix, revisa els registres de Cadrumo. No demanis credencials.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciat ara la sessió en un altre perfil diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana a la persona que iniciï una sessió nova de l'agent a Cadrumo",
+"mcp.notice.refusal_recovered_by": "Ho duu a terme: %{operations}.",
 "mcp.notice.result_kept_briefly": "el resultat d'aquesta lectura es desa només un temps breu després d'assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo amb `result` pel seu operation_id poc després; més tard, torna a executar la lectura, que no canvia res",
 "mcp.notice.result_no_longer_held": "Aquesta operació no es conserva: o no es coneix aquí, o era una lectura el resultat de la qual es desa només un temps breu després d'assentar-se i ja s'ha oblidat; torna a executar la lectura per veure'l, que no canvia res",
 "mcp.notice.settling": "L'operació s'està assentant i encara no se'n coneix el resultat. No l'enviïs de nou: torna a usar observe fins que sigui terminal i després llegeix-la amb result.",
@@ -10937,5 +10940,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a8aca855c2e6387f546874ed88426ee2c022e54278df64f9af25ad943c278636"
+"source_sha256": "28c368b43aa6176e2172f496c59365b52638bcca2df2cd59885e7437e34df4e2"
 }

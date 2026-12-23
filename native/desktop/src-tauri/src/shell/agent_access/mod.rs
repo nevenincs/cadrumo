@@ -19,7 +19,7 @@ pub(crate) mod wire;
 use super::relay::{self, Failure, Result, protocol};
 use super::user_profile::ProfileHost;
 use crate::agent::person::{HeldPerson, PersonEvent};
-use crate::external_agents::{ExternalAgents, SwitchedOff};
+use crate::external_agents::{ExternalAgents, Listening, SwitchedOff};
 use cadrumo_application::runtime_client::connection::SecretReply;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
@@ -279,7 +279,8 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         agent_key_remove,
         door_switch_read,
         door_switch_set,
-        door_switch_off_attached
+        door_switch_off_attached,
+        door_listening
     ]
 }
 
@@ -409,6 +410,12 @@ pub async fn door_switch_off_attached(
     let agents = agents.inner().clone();
     let switched = super::blocking(move || Ok(agents.switch_off())).await?;
     switched_off(switched)
+}
+
+/// Whether this application's door holds its port, as the door last said.
+#[tauri::command]
+pub fn door_listening(agents: State<'_, Arc<ExternalAgents>>) -> Listening {
+    agents.listening()
 }
 
 /// The outcome of a switch-off on the attach. A record that does not read as

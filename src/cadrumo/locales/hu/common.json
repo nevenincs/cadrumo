@@ -1102,7 +1102,9 @@
 "desktop.external_apps.signed_out_off": "A külső kapcsolatok le vannak állítva.",
 "desktop.external_apps.signed_out_switch_off": "Külső kapcsolatok leállítása",
 "desktop.external_apps.status_network": "Bekapcsolva. Az ezen a számítógépen és a hálózatodon futó alkalmazások kulccsal csatlakozhatnak.",
+"desktop.external_apps.status_not_listening": "Bekapcsolva, de egyetlen alkalmazás sem tud csatlakozni: a Cadrumo nem tudta megnyitni a(z) {port} portot. Válassz másik portot a Speciális részben.",
 "desktop.external_apps.status_off": "Kikapcsolva. Cadrumón kívüli alkalmazás nem tud csatlakozni.",
+"desktop.external_apps.status_port_in_use": "Bekapcsolva, de egyetlen alkalmazás sem tud csatlakozni: egy másik program vagy egy másik Cadrumo használja a(z) {port} portot. Válassz másik portot a Speciális részben, vagy zárd be a másik programot.",
 "desktop.external_apps.status_this_computer": "Bekapcsolva. Az ezen a számítógépen futó alkalmazások kulccsal csatlakozhatnak.",
 "desktop.external_apps.switch": "Cadrumón kívüli alkalmazások csatlakozásának engedélyezése",
 "desktop.external_apps.title": "Külső alkalmazások",
@@ -5618,6 +5620,7 @@
 "mcp.notice.person_act_remedy": "Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása, annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett műveletek, a fájlok kiválasztása az asztali alkalmazásban, a profilarchívum megírása és a profil véglegesítése. Kérd meg a felhasználót, hogy ott tegye meg, és soha ne kérj jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.privilege_expansion_remedy": "A Cadrumo nem tudta engedélyezni ezt az eszközkapcsolatot a szülő munkameneten belül. Ez nem jelenti azt, hogy a felhasználó ki van jelentkezve. Kérd meg, hogy indítsa újra az ügynököt; ha ez továbbra is fennáll, nézd meg a Cadrumo naplóit. Ne kérj hitelesítő adatokat.",
 "mcp.notice.profile_changed_remedy": "A felhasználó most másik profilba jelentkezett be, mint amelyet ez az ügynökmunkamenet kiszolgált, ezért ez a munkamenet véget ért, és rajta keresztül egyik profilból sem érhető el semmi. Kérd meg a felhasználót, hogy indítson új ügynökmunkamenetet a Cadrumóban",
+"mcp.notice.refusal_recovered_by": "Ezt ez végzi el: %{operations}.",
 "mcp.notice.result_kept_briefly": "ennek a lekérdezésnek az eredményét csak rövid ideig őrizzük, miután rendeződött: olvasd ki ebből a válaszból, vagy kérd le újra a result-tal az operation_id alapján röviddel utána; később futtasd újra a lekérdezést, ami semmit sem változtat",
 "mcp.notice.result_no_longer_held": "Ezt a műveletet nem őrizzük: vagy itt ismeretlen, vagy olyan lekérdezés volt, amelynek eredményét csak rövid ideig őrizzük, miután rendeződött, és azóta elfelejtettük; futtasd újra a lekérdezést, hogy lásd az eredményét; ez semmit sem változtat",
 "mcp.notice.settling": "A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra: figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.",
@@ -10937,5 +10940,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b867823db39ecc18047d61399b121f35deb20de8e85647faecacff38a6acd1f5"
+"source_sha256": "a693ffeab07f154fc0ee173adf6addc6fd93d76e166a047b01d9e612e443854a"
 }
