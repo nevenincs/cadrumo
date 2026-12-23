@@ -270,9 +270,16 @@ class TransactionCatalogueReadAdapter(TransactionCatalogueReader):
 
 
 def build_invoice_catalogue_read_ports(
-    *, bucket_id: str, objects: SecureObjectRepository | None = None
+    *,
+    bucket_id: str,
+    objects: SecureObjectRepository | None = None,
+    transaction_repository: TransactionCatalogueRepository | None = None,
 ) -> InvoiceCatalogueReadPorts:
     """Bind both encrypted catalogue repositories to one profile bucket.
+
+    ``transaction_repository`` is the caller's ledger repository of the same
+    bucket and store, so a row it already decoded is served again while its
+    stored revision is unchanged; ``None`` opens one for these ports.
 
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
@@ -284,7 +291,9 @@ def build_invoice_catalogue_read_ports(
             repository=InvoiceCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects),
         ),
         transaction_reader=TransactionCatalogueReadAdapter(
-            repository=TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects),
+            repository=transaction_repository
+            if transaction_repository is not None
+            else TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects),
         ),
     )
 

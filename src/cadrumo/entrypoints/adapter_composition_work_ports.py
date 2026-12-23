@@ -264,6 +264,8 @@ def build_calculation_action_ports(
         bucket_id=normalized_bucket_id,
         objects=objects,
     )
+    # One ledger repository serves the calculation and its invoice reads, so a row decoded once is not decoded again.
+    transaction_repository = TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects)
     # The calculation journals its own request and result there; no readiness input is.
     journal_only = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
 
@@ -277,10 +279,7 @@ def build_calculation_action_ports(
         calculation_repository=calculation_binding.calculation_repository(),
         verification_repository=calculation_binding.verification_repository(),
         bucket_event_repository=bucket_event_repository,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=normalized_bucket_id,
-            objects=objects,
-        ),
+        transaction_repository=transaction_repository,
         activity_asset_history_repository=ActividadAssetHistoryRepository(
             bucket_id=normalized_bucket_id,
             objects=objects,
@@ -289,7 +288,7 @@ def build_calculation_action_ports(
         profile_read_ports=build_pinned_profile_read_ports(bucket_id=normalized_bucket_id, operation=operation),
         invoice_repository=invoice_repository,
         invoice_catalogue_read_ports=build_invoice_catalogue_read_ports(
-            bucket_id=normalized_bucket_id, objects=objects
+            bucket_id=normalized_bucket_id, objects=objects, transaction_repository=transaction_repository
         ),
         invoice_source_ports=_calculation_invoice_source_ports(
             bucket_id=normalized_bucket_id,

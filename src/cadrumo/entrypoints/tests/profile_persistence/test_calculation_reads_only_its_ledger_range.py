@@ -374,3 +374,27 @@ def test_a_ledger_write_between_the_checks_has_the_calculation_check_the_ledger_
 
     assert computed == [_PERIOD, _PERIOD]
     assert late.transaction_id in result.revision.source_transaction_ids
+
+
+def test_the_calculation_invoice_reads_serve_the_rows_its_ledger_reads_decoded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    """The invoice fingerprint reads movements through the calculation's own ledger repository, so none decodes twice."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        _seed_first_quarter(profile.repository, operation=operation)
+        ports = build_calculation_action_ports(bucket_id=_BUCKET_ID, operation=operation)
+        ids = tuple(sorted(transaction.transaction_id for transaction in _IN_YEAR))
+        by_ledger = ports.transaction_repository.load_by_ids(ids, operation=operation)
+        decode: Callable[..., Any] = TransactionCatalogueRepository._decode_targeted_row
+        decoded: list[bytes] = []
+
+        def counting(self: TransactionCatalogueRepository, payload: bytes, **kwargs: Any) -> Any:
+            decoded.append(payload)
+            return decode(self, payload, **kwargs)
+
+        monkeypatch.setattr(TransactionCatalogueRepository, "_decode_targeted_row", counting)
+        by_invoice_reads = ports.invoice_catalogue_read_ports.transaction_reader.load_by_ids(ids, operation=operation)
+
+    assert decoded == []
+    assert by_invoice_reads == by_ledger
+    assert tuple(by_invoice_reads.transactions) == ids
