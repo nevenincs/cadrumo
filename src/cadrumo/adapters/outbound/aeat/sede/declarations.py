@@ -54,6 +54,7 @@ from .browser_constants import (
     navigation_timeout_ms,
 )
 from .declarations_diagnostics import (
+    click_obstacle,
     declarations_page_shape_context,
     declarations_page_shape_context_from_page,
 )
@@ -126,8 +127,8 @@ _OPEN_EXCHANGE_START_MS: Final = 150
 _SELECT_EXCHANGE_START_MS: Final = 300
 # A search always posts, and giving one up costs a whole reload of the form.
 _SEARCH_EXCHANGE_START_MS: Final = 2000
-# Modelos in a row, from the first, whose years cannot be read before the form
-# itself is taken to be undrivable.
+# Modelos in a row whose years cannot be read before the form itself is taken
+# to be undrivable.
 _UNREAD_MODELOS_LIMIT: Final = 3
 # ZK's own message window and field complaint. A search that raises one was not
 # carried out, and leaves the previous rows on the page.
@@ -584,7 +585,8 @@ async def read_register_availability(
         len(read),
     )
     items.extend(FiledDeclarationAvailability(modelo=modelo) for modelo in offered if modelo not in read)
-    years_read = 0
+    any_read = False
+    unread_in_a_row = 0
     for position, modelo in enumerate(read, start=1):
         item = await _read_modelo_availability(
             form,
@@ -593,13 +595,24 @@ async def read_register_availability(
             search_timeout_seconds=search_timeout_ms / 1000,
         )
         items.append(item)
-        years_read += item.years_read
-        if not years_read and position >= min(_UNREAD_MODELOS_LIMIT, len(read)):
+        any_read = any_read or item.years_read
+        unread_in_a_row = 0 if item.years_read else unread_in_a_row + 1
+        if not any_read and position >= min(_UNREAD_MODELOS_LIMIT, len(read)):
             raise SedeNavigationError(
                 f"declaraciones register gave the years of none of the first {position} modelo(s) read",
                 translated_message=tr("adapters.sede.errors.parse_failed"),
                 failure_mode=SedeFailureMode.EXTERNAL_SHAPE_CHANGED,
             )
+        if unread_in_a_row >= _UNREAD_MODELOS_LIMIT:
+            # The form stopped working part way. What it answered stands, and
+            # the modelos it never came to are reported as not read.
+            log.warning(
+                "discover_filed_declaration_availability: form stopped answering after %d of %d modelo(s)",
+                position,
+                len(read),
+            )
+            items.extend(FiledDeclarationAvailability(modelo=left, years_read=False) for left in read[position:])
+            break
         if on_modelo_read is not None:
             await on_modelo_read(position, len(read))
     return FiledDeclarationAvailabilityReport(items=tuple(items), discovered_at=now())
@@ -623,7 +636,10 @@ async def _read_modelo_availability(
             exc.__class__.__name__,
         )
         # The form may have been left half driven; the next modelo needs a whole one.
-        await form.offered_modelos()
+        try:
+            await form.offered_modelos()
+        except (SedeNavigationError, SedeParseError) as again:
+            _raise_if_session_ended(again)
         return FiledDeclarationAvailability(modelo=modelo, years_read=False)
     if ejercicios is None:
         log.info("discover_filed_declaration_availability: modelo option vanished between reads modelo=%s", modelo)
@@ -1013,6 +1029,7 @@ async def _press_buscar(
             )
         )
     except PlaywrightError as exc:
+        log.info("declarations register click failed control='Buscar' obstacle=%s", click_obstacle(exc))
         raise SedeNavigationError(
             f"clicking Buscar failed: {exc}",
             translated_message="adapters.sede.errors.playwright_buscar_click_failed",
@@ -1141,6 +1158,7 @@ async def _open_combobox(
         assert_declarations_read_browser_action(f"select-{label_text.split()[0].lower()}", policy=read_policy)
         await button.click(timeout=get_form_interaction_timeout_ms())
     except PlaywrightError as exc:
+        log.info("declarations register click failed control=%r obstacle=%s", label_text, click_obstacle(exc))
         raise SedeNavigationError(
             f"opening combobox after label {label_text!r} failed: {exc}",
             translated_message="adapters.sede.errors.playwright_combobox_open_failed",
@@ -1228,6 +1246,7 @@ async def select_combobox_value(
         assert_declarations_read_browser_action(f"select-option-{option_match}", policy=read_policy)
         await target.click(timeout=get_form_interaction_timeout_ms())
     except PlaywrightError as exc:
+        log.info("declarations register click failed control=%r obstacle=%s", option_match, click_obstacle(exc))
         raise SedeNavigationError(
             f"selecting option {option_match!r} for {label_text!r} failed: {exc}",
             translated_message="adapters.sede.errors.playwright_combobox_select_failed",

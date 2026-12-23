@@ -16,12 +16,14 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, Route, async_playwright
 
 from ......core.config import override_settings
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..declarations import DeclaracionesRegisterSession, read_register_availability
+from ..declarations_diagnostics import click_obstacle
 from ..errors import SedeNavigationError
 from .declarations_register_test_support import offline_aeat_session
 
@@ -234,6 +236,19 @@ def test_a_modelo_whose_years_cannot_be_read_is_named_and_does_not_spoil_the_nex
     assert report.answered_pairs == (("303", _YEAR, 2),)
 
 
+def test_a_form_that_stops_working_part_way_keeps_what_it_answered() -> None:
+    broken = ("036", "100", "111")
+    register = _Register(_FILED, modelos=("303", *broken, "190"), years=(_YEAR,), yearless=broken)
+
+    report = _read_all(register)
+
+    assert report.answered_pairs == (("303", _YEAR, 2),)
+    assert [(item.modelo, item.years_read) for item in report.items] == [
+        ("303", True),
+        *((modelo, False) for modelo in (*broken, "190")),
+    ]
+
+
 def test_a_form_that_gives_no_years_at_all_fails_the_read() -> None:
     register = _Register(_FILED, modelos=("036", "100", "111", "303"), yearless=("036", "100", "111", "303"))
 
@@ -241,3 +256,17 @@ def test_a_form_that_gives_no_years_at_all_fails_the_read() -> None:
         _read_all(register)
 
     assert register.form_loads < len(register.modelos) + 1
+
+
+def test_a_blocked_click_is_explained_by_what_covers_it_and_never_by_its_text() -> None:
+    async def blocked() -> str:
+        async with _browser_page(_Register({})) as page:
+            await page.set_content(
+                '<button>Buscar</button><div id="notice" class="modal show" title="PERSON NAME" '
+                'style="position:fixed;inset:0">PERSON NAME</div>'
+            )
+            with pytest.raises(PlaywrightError) as refused:
+                await page.get_by_role("button").click(timeout=500)
+            return click_obstacle(refused.value)
+
+    assert asyncio.run(blocked()) == "covered by div id='notice' class='modal show'"

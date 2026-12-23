@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from .....core.hashing import sha256_hex
@@ -13,6 +14,38 @@ from .declarations_listbox import NO_RESULTS_TEXT, has_class
 # The page header has buttons of its own, and one is captioned with the signed-in
 # person's name. Only the register's captions are recorded; the rest are counted.
 _REGISTER_BUTTON_CAPTIONS: Final = frozenset({"Buscar", "Limpiar", "Dar de baja", "Ver"})
+
+_INTERCEPTOR: Final = re.compile(r"<(?P<tag>[\w-]+)(?P<attributes>[^>]*)>[^\n]*intercepts pointer events")
+_NAMING_ATTRIBUTE: Final = re.compile(r'(?<![\w-])(id|class)="([^"]*)"')
+_UNREADY_STATES: Final = (
+    "not visible",
+    "not stable",
+    "not enabled",
+    "outside of the viewport",
+    "detached from the DOM",
+)
+
+
+def click_obstacle(error: PlaywrightError) -> str:
+    """Return what kept a click from landing, naming a covering element by tag, id and class only.
+
+    The browser's own message can quote the element's text, which may be the
+    signed-in person's.
+    """
+    message = str(error)
+    covering = [
+        " ".join(
+            (
+                found["tag"],
+                *(f"{name}={value!r}" for name, value in _NAMING_ATTRIBUTE.findall(found["attributes"])),
+            )
+        )
+        for found in _INTERCEPTOR.finditer(message)
+    ]
+    if covering:
+        return f"covered by {bounded_text(covering[-1])}"
+    states = [state for state in _UNREADY_STATES if state in message]
+    return ", ".join(states) or "control not found"
 
 
 async def declarations_page_shape_context_from_page(
@@ -86,6 +119,7 @@ def declarations_page_shape_context(
 
 
 __all__ = [
+    "click_obstacle",
     "declarations_page_shape_context",
     "declarations_page_shape_context_from_page",
 ]
