@@ -404,6 +404,9 @@ def evaluate_import_rows(
         try:
             transaction = _imported_transaction(
                 {
+                    # Derived from this raw row and own account above; the model
+                    # still checks it against them instead of deriving it again.
+                    "transaction_id": transaction_id,
                     "raw": raw,
                     "own_account_id": parsed.own_account_id,
                     "direction": parsed.direction,
@@ -933,6 +936,13 @@ def import_ledger_transactions(
                     if transaction.import_fingerprint is not None
                 )
             ),
+            # Each imported row was stamped above with the fingerprint derived
+            # from the raw movement, direction and own account it was built from.
+            derived_import_fingerprints={
+                transaction.transaction_id: transaction.import_fingerprint
+                for transaction in imported_transactions
+                if transaction.import_fingerprint is not None
+            },
             operation=operation,
         ),
     )

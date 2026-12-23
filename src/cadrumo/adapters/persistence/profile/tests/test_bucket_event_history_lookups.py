@@ -11,11 +11,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy import func, select
 
+from .....domain.buckets import event as event_module
+from .....domain.buckets.errors import BucketEventValidationError
 from .....domain.buckets.event import (
     BucketEvent,
     BucketEventHistoryCatalogue,
@@ -144,6 +147,44 @@ def test_appended_events_are_found_by_the_object_anchored_and_the_transaction_na
         assert _found(repository, objects=frozenset({"c" * 64})) == ()
         both = _found(repository, objects=frozenset({_ROW_A}), named=frozenset({_ROW_A}))
         assert [event.event_id for event in both] == [naming_a.event_id, on_a[1].event_id, on_a[0].event_id]
+
+
+def test_an_append_derives_each_event_id_once_and_stores_events_a_read_validates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        _objects, repository = _adopted_repository()
+        events = tuple(_row_event(profile.bucket_id, _ROW_A, minutes) for minutes in range(3))
+        derivations: list[str] = []
+        derive = event_module.derive_bucket_event_id
+
+        def counting(**fields: Any) -> str:
+            derivations.append(str(fields["payload"]))
+            return derive(**fields)
+
+        monkeypatch.setattr(event_module, "derive_bucket_event_id", counting)
+        repository.append_events(events)
+        assert len(derivations) == len(events), "the append checks each event's id once"
+
+        monkeypatch.setattr(event_module, "derive_bucket_event_id", derive)
+        assert _ids(_found(repository, objects=frozenset({_ROW_A}))) == _ids(events)
+
+
+def test_an_append_refuses_an_event_whose_id_is_not_its_derivation(tmp_path: Path) -> None:
+    """TEETH: an event changed after it was built cannot be written under its old id."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        objects, repository = _adopted_repository()
+        built = _row_event(profile.bucket_id, _ROW_A, 1)
+        forged = built.model_copy(update={"payload": {"step": "tampered"}})
+        stored_before = _stored_objects(objects)
+
+        with pytest.raises(BucketEventValidationError) as refused:
+            repository.append_write((built, forged))
+
+        context = refused.value.context
+        assert context is not None
+        assert context["event_id_matches_derivation"] is False
+        assert _stored_objects(objects) == stored_before
 
 
 def test_pages_serve_every_event_once_newest_first_while_others_are_appended(tmp_path: Path) -> None:

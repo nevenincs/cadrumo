@@ -122,25 +122,27 @@ def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
     return tuple(dict.fromkeys(references))
 
 
-def transaction_row_routes(bucket_id: str, transaction: Transaction) -> tuple[SecureObjectRoute, ...]:
+def transaction_row_routes(
+    bucket_id: str, transaction: Transaction, *, derived_import_fingerprint: str | None = None
+) -> tuple[SecureObjectRoute, ...]:
     """Return the keyed lookups of one transaction row.
 
     The row is found by the invoice it cites, the evidence it holds, every
     fingerprint a re-import of its movement would carry, its day and amount,
     the amount it moves in its flow and currency, the split or merge group it
     belongs to, and the lease, property or position it is linked to, each
-    without any row being decrypted.
+    without any row being decrypted. ``derived_import_fingerprint`` is the
+    fingerprint a caller derived from this row's raw movement, direction and
+    own account; without it the fingerprint is derived here.
     """
     from ....core.secure_object_write import SecureObjectRoute
 
     link = ledger_link_of(transaction)
+    fingerprints = existing_transaction_import_fingerprints(transaction, derived=derived_import_fingerprint)
     lookups = (
         *(() if transaction.invoice_id is None else (invoice_citation_lookup(bucket_id, transaction.invoice_id),)),
         *(evidence_reference_lookup(bucket_id, reference) for reference in held_evidence_references(transaction)),
-        *(
-            import_fingerprint_lookup(bucket_id, fingerprint)
-            for fingerprint in sorted(existing_transaction_import_fingerprints(transaction))
-        ),
+        *(import_fingerprint_lookup(bucket_id, fingerprint) for fingerprint in sorted(fingerprints)),
         movement_day_lookup(bucket_id, derive_movement_day_key(transaction.raw)),
         movement_amount_lookup(bucket_id, movement_amount_key(transaction)),
         *(
@@ -160,10 +162,12 @@ def transaction_row_write(
     written_at: datetime,
     payload: bytes,
     expected_revision_id: str | None = None,
+    derived_import_fingerprint: str | None = None,
 ) -> SecureObjectWrite:
     """The encrypted-row write of ``transaction``, optionally guarded on its expected revision.
 
-    The row carries the keyed lookups of :func:`transaction_row_routes`.
+    The row carries the keyed lookups of :func:`transaction_row_routes`, given
+    ``derived_import_fingerprint`` when the caller derived it from this row.
     """
     from ....core.secure_object_write import SecureObjectWrite
 
@@ -175,7 +179,7 @@ def transaction_row_write(
         written_at=written_at,
         payload=payload,
         expected_revision_id=expected_revision_id,
-        routes=transaction_row_routes(bucket_id, transaction),
+        routes=transaction_row_routes(bucket_id, transaction, derived_import_fingerprint=derived_import_fingerprint),
     )
 
 

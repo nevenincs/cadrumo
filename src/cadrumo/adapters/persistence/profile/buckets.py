@@ -362,7 +362,10 @@ class BucketEventHistoryRepository:
             verify_bucket_event_id(event)
             self._require_same_record(appended.get(event.event_id), event)
             appended[event.event_id] = event
-        segment = BucketEventHistorySegment(segment_id=event_segment_id(appended), events=appended)
+        # Every event's id was verified just above, and validating the segment
+        # would run each event's id check again; the segment's own invariant is
+        # still checked when the envelope below wraps it.
+        segment = BucketEventHistorySegment.model_construct(segment_id=event_segment_id(appended), events=appended)
         object_key = event_segment_object_key(segment.segment_id)
         stored = self._objects.load(
             _NAMESPACE,

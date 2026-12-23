@@ -593,6 +593,7 @@ class TransactionCatalogueRepository:
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
         absent_import_fingerprints: tuple[str, ...] = (),
+        derived_import_fingerprints: Mapping[str, str] | None = None,
         operation: PinnedAuthorityOperation,
     ) -> None:
         """Add new transactions and related secure objects in one transaction, without reading the ledger.
@@ -603,6 +604,9 @@ class TransactionCatalogueRepository:
         ``absent_provider_transaction_ids``, or a stored row a re-import would
         recognise by one of ``absent_import_fingerprints`` refuses the whole
         batch as a conflict before anything is written.
+        ``derived_import_fingerprints`` names, by transaction id, the re-import
+        fingerprint the caller derived from a row's raw movement, direction and
+        own account; a row it does not name has its fingerprint derived here.
 
         Raises:
             LedgerPersistenceConflictError: When a row, a named provider id or
@@ -625,6 +629,11 @@ class TransactionCatalogueRepository:
                 written_at=transaction.modified_at,
                 payload=self._serialise_transaction(transaction, operation=operation, validate=True),
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
+                derived_import_fingerprint=(
+                    None
+                    if derived_import_fingerprints is None
+                    else derived_import_fingerprints.get(transaction.transaction_id)
+                ),
             )
             for transaction in transactions
         )

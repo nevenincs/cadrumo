@@ -8,6 +8,7 @@ that an import planned against keys that went stale meanwhile adds nothing.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -17,14 +18,18 @@ from sqlalchemy import delete
 
 from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from .....application.ledger.actions_import import (
+    evaluate_import_rows,
     import_ledger_transactions,
     import_row_keys,
     stored_import_keys_of_batch,
 )
+from .....application.ledger.import_ports import LedgerImportInvalidRowsError
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.import_fingerprints import (
+    StoredImportKeys,
+    derive_import_fingerprint,
     derive_movement_day_key,
     existing_transaction_import_fingerprints,
 )
@@ -34,6 +39,7 @@ from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.sql.tables import secure_object_route_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..store_upgrade import ProfileStoreNeedsUpgradeError
+from ..transaction_row_writes import transaction_row_routes
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_persistence_support import BUCKET_ID, parsed_import_transaction, repositories
 from .test_transaction_date_index import dated_transaction
@@ -152,3 +158,29 @@ def test_each_distinct_lookup_text_is_digested_once_and_as_compute_would() -> No
     assert set(digests) == {"a", "b"}
     assert digests["a"] == HashedLookup.compute("a")
     assert digests["a"] != digests["b"]
+
+
+def test_a_row_routed_by_the_fingerprint_its_caller_derived_carries_the_routes_derived_here() -> None:
+    stamped = _rows()[0].model_copy(update={"import_fingerprint": "f" * 64})
+    for row in (*_rows(), stamped):
+        derived = derive_import_fingerprint(row.raw, direction=row.direction, own_account_id=row.own_account_id)
+
+        assert transaction_row_routes(BUCKET_ID, row, derived_import_fingerprint=derived) == transaction_row_routes(
+            BUCKET_ID, row
+        )
+
+
+def test_an_import_row_whose_carried_id_is_not_its_derivation_is_refused() -> None:
+    """TEETH: the row model still checks the id the import derived once and carried to it."""
+    parsed = parsed_import_transaction()
+    (keys,) = import_row_keys((parsed,))
+    nothing = StoredImportKeys(transaction_ids=frozenset(), fingerprints=frozenset(), day_keys=frozenset())
+    evaluate_import_rows(bucket_id=BUCKET_ID, stored=nothing, parsed_rows=(parsed,), row_keys=(keys,))
+
+    with pytest.raises(LedgerImportInvalidRowsError):
+        evaluate_import_rows(
+            bucket_id=BUCKET_ID,
+            stored=nothing,
+            parsed_rows=(parsed,),
+            row_keys=(replace(keys, transaction_id="0" * 64),),
+        )

@@ -96,7 +96,7 @@ def derive_movement_day_key(raw: RawTransaction) -> str:
     return f"{effective_value_date.isoformat()}:{canonical_decimal_string(raw.amount)}"
 
 
-def existing_transaction_import_fingerprints(transaction: Transaction) -> frozenset[str]:
+def existing_transaction_import_fingerprints(transaction: Transaction, *, derived: str | None = None) -> frozenset[str]:
     """Return every canonical re-import fingerprint for a stored transaction.
 
     Imported rows carry their parse-boundary, direction-qualified fingerprint
@@ -104,7 +104,9 @@ def existing_transaction_import_fingerprints(transaction: Transaction) -> frozen
     current raw payload is projected once with the stored direction as a
     deterministic fallback. Preview diagnostics and the persisting import path
     must use this exact projection: a directionless fallback would incorrectly
-    collapse otherwise distinct incoming and outgoing movements.
+    collapse otherwise distinct incoming and outgoing movements. ``derived``
+    is that projection when the caller already derived it from this row's raw
+    movement, direction and own account.
     """
     fingerprints = {
         derive_import_fingerprint(
@@ -112,6 +114,8 @@ def existing_transaction_import_fingerprints(transaction: Transaction) -> frozen
             direction=transaction.direction,
             own_account_id=transaction.own_account_id,
         )
+        if derived is None
+        else derived
     }
     if transaction.import_fingerprint is not None and transaction.import_fingerprint:
         fingerprints.add(transaction.import_fingerprint)

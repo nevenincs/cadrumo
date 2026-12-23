@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import override
 
 from ....core.secure_object_write import SecureObjectWrite
@@ -88,6 +88,7 @@ class InMemoryKeyedRowWrites(InMemoryLedgerReads):
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
         absent_import_fingerprints: tuple[str, ...] = (),
+        derived_import_fingerprints: Mapping[str, str] | None = None,
         operation: PinnedAuthorityOperation,
     ) -> None:
         """Add the rows, refusing the whole batch as the encrypted store does when one is already held."""
