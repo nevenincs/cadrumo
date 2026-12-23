@@ -358,7 +358,7 @@ def test_sede_view_declares_its_own_unbounded_cancellable_policy() -> None:
     assert capabilities.deadline is OperationDeadline.ABSENT
     assert capabilities.cancellation is OperationCancellation.COOPERATIVE
     assert capabilities.close_policy is OperationClosePolicy.REQUEST_CANCEL
-    assert capabilities.replay is OperationReplayPolicy.NONE
+    assert capabilities.replay is OperationReplayPolicy.IDEMPOTENT_SUBMIT
     assert capabilities.owned_resources == frozenset({OperationOwnedResource.PROCESS})
     assert operation_is_persons_act(SEDE_VIEW_DEFINITION_ID, ephemeral_secret_required=False)
 

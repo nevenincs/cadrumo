@@ -58,8 +58,12 @@ from ...application.live.filed_history_events import (
     FILED_HISTORY_PAIR_PROGRESS_UNIT,
     FILED_HISTORY_PAIR_REFUSAL_CODE,
     FILED_HISTORY_PHASE_DISCOVERY,
+    FILED_HISTORY_PHASE_FINALIZATION,
     FILED_HISTORY_PHASE_IVA_WALLET,
     FILED_HISTORY_PHASE_NOTIFICATIONS,
+    FILED_HISTORY_PHASE_PAIR_WALK,
+    FILED_HISTORY_PHASE_PROVENANCE,
+    FILED_HISTORY_PHASE_REGISTER_ACCESS,
 )
 from ...application.live.filed_history_operation import (
     FILED_HISTORY_OPERATION_DEFINITION_ID,
@@ -120,6 +124,7 @@ from ...core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from ...core.period import Period
 from ...core.register_scoping_signal import RegisterScopingSignal
 from ...domain.deadlines.models import TaxpayerProfile
@@ -370,17 +375,23 @@ def _unserved_wallet_target(day: date) -> None:
 
 
 _COMPOSITION_TODAY = date(2026, 3, 15)
+#: Every year is calculable, so a discovered pair is asked of the register; the
+#: application-only register refuses each question, which the sweep reports as a form that stopped answering.
+_REGISTER_REFUSAL = "filed_register_form_undrivable"
 
 
-def _run_composition(
-    *pairs: FiledHistoryDiscoveryPair,
+def _pull_composition(
+    discovery: FiledHistoryDiscoveryPort,
+    *,
     tmp_path: Path,
     dry_run: bool = False,
     profile: TaxpayerProfile | None = None,
+    today: date | None = None,
     iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
-):
+) -> FiledHistoryOnboardingRun:
+    """Run the canonical pull as its executor does: under the active profile, with the sync-run repository."""
     composition = _test_filed_history_composition(tmp_path)
-    with bundled_indexed_authority().operation() as operation:
+    with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
         return asyncio.run(
             pull_filed_history(
                 certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
@@ -390,23 +401,41 @@ def _run_composition(
                 notifications_ports=composition.notifications_ports,
                 ports=composition.ports,
                 filed_data_port=composition.filed_data_port,
-                output_root=tmp_path,
+                output_root=tmp_path / "filed",
                 iva_wallet_target=iva_wallet_target,
                 profile=profile,
-                today=_COMPOSITION_TODAY,
+                today=today,
                 dry_run=dry_run,
-                discover=_composition_discovery(*pairs),
+                discover=discovery,
+                sync_run_repository=SyncRunRecordRepository(),
                 operation=operation,
             ),
         )
+
+
+def _run_composition(
+    *pairs: FiledHistoryDiscoveryPair,
+    tmp_path: Path,
+    dry_run: bool = False,
+    profile: TaxpayerProfile | None = None,
+    iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
+) -> FiledHistoryOnboardingRun:
+    return _pull_composition(
+        _composition_discovery(*pairs),
+        tmp_path=tmp_path,
+        dry_run=dry_run,
+        profile=profile,
+        today=_COMPOSITION_TODAY,
+        iva_wallet_target=iva_wallet_target,
+    )
 
 
 def test_canonical_composition_preserves_every_discovered_pair_and_refusal(tmp_path: Path) -> None:
     run = _run_composition(_composition_pair("100"), _composition_pair("303"), tmp_path=tmp_path)
 
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [("100", 2000), ("303", 2000)]
-    assert all(pair.refused for pair in run.pairs)
-    assert all(pair.failure_type == "LiveApplicationInputError" for pair in run.pairs)
+    assert all(pair.refused and pair.walk_attempted and not pair.walk_completed for pair in run.pairs)
+    assert all(pair.failure_type == _REGISTER_REFUSAL for pair in run.pairs)
     assert run.evidence_notices == ()
 
 
@@ -432,32 +461,15 @@ def test_canonical_composition_preserves_the_discovery_scoping_signal(tmp_path: 
         _composition_pair("303"),
         scoping_signal=RegisterScopingSignal.LIKELY_UNIVERSAL,
     )
-    composition = _test_filed_history_composition(tmp_path)
-
-    with bundled_indexed_authority().operation() as operation:
-        run = asyncio.run(
-            pull_filed_history(
-                certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
-                browser_session_factory=composition.browser_session_factory,
-                operator_scope_ports=composition.operator_scope_ports,
-                iva_remote_state_port=composition.iva_remote_state_port,
-                notifications_ports=composition.notifications_ports,
-                ports=composition.ports,
-                filed_data_port=composition.filed_data_port,
-                output_root=tmp_path,
-                iva_wallet_target=_unserved_wallet_target,
-                discover=discovery,
-                operation=operation,
-            )
-        )
+    run = _pull_composition(discovery, tmp_path=tmp_path)
 
     assert run.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
 
 
 def test_canonical_composition_dry_run_preserves_scope_without_provenance(tmp_path: Path) -> None:
     pairs = (_composition_pair("100"), _composition_pair("303"))
-    normal = _run_composition(*pairs, tmp_path=tmp_path)
-    preview = _run_composition(*pairs, tmp_path=tmp_path, dry_run=True)
+    normal = _run_composition(*pairs, tmp_path=tmp_path / "normal")
+    preview = _run_composition(*pairs, tmp_path=tmp_path / "preview", dry_run=True)
 
     assert [(pair.modelo, pair.ejercicio) for pair in preview.pairs] == [
         (pair.modelo, pair.ejercicio) for pair in normal.pairs
@@ -549,7 +561,7 @@ def test_supervisor_refuses_a_foreign_payload_profile_before_capture(tmp_path: P
         assert not discovery_entered.is_set()
 
 
-def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_path: Path) -> None:
+def test_supervisor_records_ordered_safe_progress_and_truthful_partial_effect(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile, ExitStack() as stack:
         authority_operation = stack.enter_context(bundled_indexed_authority().operation())
         discovery_entered = asyncio.Event()
@@ -626,7 +638,8 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
             snapshot = await start_task
             assert snapshot.lifecycle is OperationLifecycle.TERMINAL
             assert snapshot.phase_code == FILED_HISTORY_PHASE_SETTLEMENT
-            assert snapshot.effect is OperationEffect.NONE
+            assert snapshot.terminal_condition is OperationTerminalCondition.SUCCEEDED
+            assert snapshot.effect is OperationEffect.PARTIAL
             assert snapshot.execution_deadline is None
             assert snapshot.cleanup_deadline is None
             events = (await supervisor.replay(operation_id, 0, limit=100)).events
@@ -638,13 +651,25 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
 
     assert snapshot.identity.definition_id == FILED_HISTORY_OPERATION_DEFINITION_ID
     assert result is not None
-    assert result.sync_run_ref is None
+    # The pair is asked of the register and refused there; the sweep still
+    # records its provenance, which is the one write the partial effect names.
+    assert [(pair.modelo, pair.refused, pair.failure_type) for pair in result.pairs] == [
+        ("100", True, _REGISTER_REFUSAL)
+    ]
+    assert result.reached_count == 0 and result.captured_count == 0
+    assert result.sync_run_ref is not None
     assert snapshot.events[-1].code == "operation.terminal"
     assert [event.phase_code for event in events if event.kind is OperationEventKind.PHASE] == [
         FILED_HISTORY_PHASE_PREFLIGHT,
         FILED_HISTORY_PHASE_EXECUTION,
         FILED_HISTORY_PHASE_DISCOVERY,
+        FILED_HISTORY_PHASE_REGISTER_ACCESS,
+        FILED_HISTORY_PHASE_PAIR_WALK,
+        FILED_HISTORY_PHASE_FINALIZATION,
+        FILED_HISTORY_PHASE_PROVENANCE,
         FILED_HISTORY_PHASE_IVA_WALLET,
+        FILED_HISTORY_PHASE_NOTIFICATIONS,
+        AEAT_SIGN_IN_PHASE_CODE,
         FILED_HISTORY_PHASE_NOTIFICATIONS,
         FILED_HISTORY_PHASE_RESULT,
         FILED_HISTORY_PHASE_CLEANUP,
@@ -662,7 +687,7 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
     ]
     assert [event.effect for event in events if event.kind is OperationEventKind.EFFECT] == [
         OperationEffect.UNKNOWN,
-        OperationEffect.NONE,
+        OperationEffect.PARTIAL,
     ]
     assert discovery.profile is taxpayer
     assert wallet_days == [request.payload.today]
@@ -1366,7 +1391,7 @@ def test_canonical_composition_plans_only_the_nominated_pairs(tmp_path: Path) ->
     run = _run_composition(first, second, tmp_path=tmp_path, dry_run=True)
 
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [("100", 2000), ("303", 2001)]
-    assert len(run.refused_pairs) == 2 and all(pair.failure_type == "LiveApplicationInputError" for pair in run.pairs)
+    assert len(run.refused_pairs) == 2 and all(pair.failure_type == _REGISTER_REFUSAL for pair in run.pairs)
     assert all(pair.signals == (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,) for pair in run.pairs)
     # No rectangular planner runs, so the two unnominated coordinates add no stage failure.
     assert run.stage_failures == ()
