@@ -40,6 +40,7 @@ from ...core.period import Period
 from ...domain.buckets.event import BUCKET_EVENT_PAYLOAD_VALUE_MAX_LENGTH
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState, iva_compensation_period_sort_key
 from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ...domain.modelos.calculation_revision import (
@@ -453,9 +454,10 @@ def record_iva_compensation_override_for_bucket(
     :class:`~cadrumo.domain.iva_compensation.reconciliation.IvaCompensationReconciliationDecision`
     with the ``taxpayer_override`` source.
 
-    The Modelo 303 reconciliation refuses to AUTO-apply a seeded or local-recurrence
-    prior-compensation balance when no live AEAT wallet evidence is available; the
-    decision is blocked pending an explicit taxpayer override. This is the
+    The Modelo 303 reconciliation carries an opening balance the taxpayer declared
+    as stated, and refuses to AUTO-apply any other local-recurrence balance when no
+    live AEAT wallet evidence is available; that decision is blocked pending an
+    explicit taxpayer override. This is the
     operator-facing recorder of that override. It:
 
     - resolves the bucket's taxpayer NIF (refusing when absent, like seed/correct);
@@ -538,6 +540,7 @@ def record_iva_compensation_override_for_bucket(
         Modelo("303").value,
         filing_year=period.filing_year,
         period=period.registry_token,
+        grade=RegistryAuthorityGrade.CALCULATION,
     )
     override = IvaCompensationOverride(
         amount=amount,

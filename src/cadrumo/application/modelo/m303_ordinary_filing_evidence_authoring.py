@@ -21,6 +21,7 @@ from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.m303_orden_resolution import resolve_m303_regimen_simplificado_snapshot
 from ...domain.calculations.registry.schedules import applicable_filing_schedules
+from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.filing_evidence import FilingEvidenceReference
 from ...domain.iva.regimen_simplificado_rows import RegimenSimplificadoFilingRows
 from ...domain.modelos.calculation_revision_m303_evidence import M303Exonerado390FilingEvidence
@@ -117,7 +118,12 @@ def author_ordinary_m303_filing_instance_evidence(
     """
     _require_ordinary_work_coordinate(work_unit=work_unit, request=request, operation=operation)
     _require_period_scoped_attestation(request, operation=operation)
-    registry_snapshot = operation.snapshot("303", filing_year=request.filing_year, period=request.period.registry_token)
+    registry_snapshot = operation.snapshot(
+        "303",
+        filing_year=request.filing_year,
+        period=request.period.registry_token,
+        grade=RegistryAuthorityGrade.CALCULATION,
+    )
     if registry_snapshot.revision.id != work_unit.revision_id:
         raise M303FilingEvidenceError(
             "ordinary M303 evidence authority revision is stale for this work unit",

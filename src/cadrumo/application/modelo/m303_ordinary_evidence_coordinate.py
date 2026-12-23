@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from ...core.filing_producer_key import FilingProducerKey
 from ...core.period import Period
+from ...domain.calculations.registry.schema_references import RegistryAuthorityGrade
 from ...domain.iva.m303_settlement import M303_LIQUIDATION_CADENCES
 
 if TYPE_CHECKING:
@@ -36,12 +37,14 @@ def ordinary_m303_evidence_coordinate_supported(
 ) -> bool:
     """Return whether this settlement period's selected record design declares every ordinary evidence field.
 
-    A coordinate outside the registry's supported envelope raises the
-    authority's own refusal from ``snapshot`` rather than reporting ``False``.
+    The question belongs to the calculation, so a year projected from another
+    edition is answered from the edition it is calculated with.
     """
     if period.filing_year != filing_year or period.kind not in M303_LIQUIDATION_CADENCES:
         return False
-    snapshot = operation.snapshot("303", filing_year=filing_year, period=period.registry_token)
+    snapshot = operation.snapshot(
+        "303", filing_year=filing_year, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
+    )
     declared = {
         field.producer_key
         for layout in snapshot.revision.export_layouts
