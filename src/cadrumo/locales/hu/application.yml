@@ -1193,34 +1193,34 @@ application:
           katalógusban.
     stated_vocabulary:
       invoice_class:
-        ordinaria: Teljes adattartalmú számla
+        ordinaria: Teljes számla
         rectificativa: Helyesbítő számla
         simplificada: Egyszerűsített számla
       issuer_increase_election:
         autoliquidacion_rectificativa: Helyesbítő bevallást nyújtasz be az eredeti
-          időszakra, pótlékkal és késedelmi kamattal (LIVA 89.Cinco. cikk)
+          időszakra, pótlékkal és késedelmi kamattal (LIVA 89. cikk (5) bekezdés)
         incluir_en_el_periodo: A növekedést a helyesbítés időszakának bevallásában
           szerepelteted; csak a 80. cikk szerinti ok vagy jogi tévedés esetén (LIVA
-          89.Cinco. cikk)
+          89. cikk (5) bekezdés)
       issuer_minoracion_election:
         procedimiento_120_3_lgt: Az eredeti bevallás helyesbítését az AEAT-tól kéred
           (LGT 120.3. cikk); a csökkenést itt egyik bevallás sem tartalmazza
         regularizacion_en_autoliquidacion: A csökkenést a helyesbítés időszakának
           vagy egy éven belüli későbbi időszaknak a bevallásában szerepelteted, és
-          a többletet visszafizeted a vevőnek (LIVA 89.Cinco. cikk)
+          a többletet visszafizeted a vevőnek (LIVA 89. cikk (5) bekezdés)
       rectification_cause:
         art_80_cuatro: Az áthárított áfa részben vagy egészben behajthatatlan (LIVA
-          80.Cuatro. cikk)
+          80. cikk (4) bekezdés)
         art_80_dos: Az ügylet részben vagy egészben hatályát vesztette, vagy megváltozott
-          az ára (LIVA 80.Dos. cikk)
+          az ára (LIVA 80. cikk (2) bekezdés)
         art_80_seis: Az ár az adófizetési kötelezettség keletkezésekor ideiglenes
-          volt, és mára ismertté vált (LIVA 80.Seis. cikk)
+          volt, és mára ismertté vált (LIVA 80. cikk (6) bekezdés)
         art_80_tres: A vevő ellen az adófizetési kötelezettség keletkezése után fizetésképtelenségi
-          eljárás (concurso) indult (LIVA 80.Tres. cikk)
-        art_80_uno_1: Újrahasználható csomagolóeszközök visszaadása (LIVA 80.Uno.1.
-          cikk)
-        art_80_uno_2: Az ügylet után adott kedvezmények és engedmények (LIVA 80.Uno.2.
-          cikk)
+          eljárás indult (LIVA 80. cikk (3) bekezdés)
+        art_80_uno_1: Újrahasználható csomagolóeszközök visszaadása (LIVA 80. cikk
+          (1) bekezdés 1. pont)
+        art_80_uno_2: Az ügylet után adott kedvezmények és engedmények (LIVA 80. cikk
+          (1) bekezdés 2. pont)
         error_fundado_de_derecho: Az áthárított áfát jogi tévedés miatt rosszul állapították
           meg (LIVA 89. cikk)
         otra_modificacion: Az adóalap és az áfa bármely egyéb módosítása
