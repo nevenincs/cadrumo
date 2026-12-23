@@ -575,15 +575,15 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
         ),
     )
     cadrumo_clave_movil_timeout_ms: int = Field(
-        default=120_000,
+        default=300_000,
         ge=1_000,
-        le=120_000,
+        le=300_000,
         description=(
-            "Maximum time (milliseconds) the Cl@ve Móvil provider waits for "
-            "AEAT browser-side authentication completion "
-            "before aborting. Production runs must fail fast enough for an "
-            "operator to retry deliberately rather than leaving a pending "
-            "request dangling."
+            "Maximum time (milliseconds) the Cl@ve Móvil provider waits for the "
+            "person to approve the request on their phone. AEAT keeps a request "
+            "valid for at most five minutes, so the default waits that long: an "
+            "approval AEAT still honours is never abandoned. The person can cancel "
+            "the operation to stop waiting sooner."
         ),
     )
     aeat_clave_sede_access_url_template: str = Field(

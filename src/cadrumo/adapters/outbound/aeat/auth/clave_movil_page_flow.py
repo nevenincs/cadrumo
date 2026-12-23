@@ -594,6 +594,26 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         surface = self._clave_surface()
         return surface.dialogo_representacion_path_marker in path and surface.selector_access_path_marker not in path
 
+    def _has_left_challenge(self, url: str) -> bool:
+        """Return whether AEAT moved the browser past the selector and the phone challenge.
+
+        Only the path counts: the challenge page names later steps in its query.
+        """
+        try:
+            path = urlsplit(url).path
+        except ValueError:
+            return False
+        surface = self._clave_surface()
+        return bool(path) and not any(
+            marker in path
+            for marker in (
+                surface.selector_access_path_marker,
+                surface.obtener_clave_movil_path_marker,
+                surface.cancelar_clave_movil_path_marker,
+                surface.autentica_dni_nie_contraste_path,
+            )
+        )
+
     @staticmethod
     def _exception_already_has_diagnostic(exc: Exception) -> bool:
         """Return whether an auth exception already carries a diagnostic id."""
@@ -611,25 +631,29 @@ class ClaveMovilPageFlowMixin(abc.ABC):
         dispatcher. Only the authenticated user's own-name continuation
         is allowed here; representative/third-party action remains
         fail-closed because it would require represented-taxpayer data.
+
+        ``timeout_ms`` bounds the wait for the person. Once AEAT leaves the
+        challenge page the approval has been given, so what remains is page
+        loading and gets a navigation budget of its own: an approval given late
+        in the window is not lost to a slow landing. The page is always read
+        once more after the budget runs out, because a step that outlasted it
+        may be the one that landed.
         """
         deadline = time.perf_counter() + timeout_ms / 1000
-        while time.perf_counter() < deadline:
-            current = getattr(page, "url", "") or ""
-            surface = self._clave_surface()
+        challenge_left = False
+        while True:
+            expired = time.perf_counter() >= deadline
             await self._raise_if_pending_request_error(page, authority=authority)
-            if await self._observe_clave_page(page, target_path) is ClaveMovilPageState.AUTHENTICATED:
+            state = await self._observe_clave_page(page, target_path)
+            if state is ClaveMovilPageState.AUTHENTICATED:
                 return
-            # Only match the representation dispatcher when it is the URL PATH,
-            # not the `ref=` query parameter (which contains it URL-
-            # encoded on the push-waiting page).
-            try:
-                current_path = urlsplit(current).path
-            except ValueError:
-                current_path = ""
-            if (
-                surface.dialogo_representacion_path_marker in current_path
-                and surface.selector_access_path_marker not in current
-            ):
+            if not challenge_left and self._has_left_challenge(getattr(page, "url", "") or ""):
+                challenge_left = True
+                deadline = max(deadline, time.perf_counter() + self._navigation_timeout_ms / 1000)
+                expired = False
+            if expired:
+                break
+            if self._is_authenticated_representation_landing(getattr(page, "url", "") or ""):
                 await self._continue_own_name_representation(page)
             await asyncio.sleep(0.5)
         log.warning(
