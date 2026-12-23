@@ -11,7 +11,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import partial
 from threading import RLock
-from typing import Annotated, Final, Literal, Self, TypeGuard
+from typing import Annotated, Any, Final, Literal, Self, TypeGuard
 from weakref import ReferenceType, ref
 
 from pydantic import (
@@ -389,23 +389,42 @@ class _MemberSchemas:
 _SNAPSHOT_FIELDS = _SnapshotFieldValidators()
 
 
+def _is_definitions(schema: CoreSchema) -> TypeGuard[core_schema.DefinitionsSchema]:
+    return schema["type"] == "definitions"
+
+
+def _is_function_after(schema: CoreSchema) -> TypeGuard[core_schema.AfterValidatorFunctionSchema]:
+    return schema["type"] == "function-after"
+
+
+def _is_model(schema: CoreSchema) -> TypeGuard[core_schema.ModelSchema]:
+    return schema["type"] == "model"
+
+
+def _is_model_fields(schema: CoreSchema) -> TypeGuard[core_schema.ModelFieldsSchema]:
+    return schema["type"] == "model-fields"
+
+
 def _member_schemas(schema: CoreSchema) -> _MemberSchemas | None:
     """Each field's own validation schema within the snapshot model's schema, or ``None`` if not separable."""
-    definitions = schema["definitions"] if schema["type"] == "definitions" else []
-    node: CoreSchema = schema["schema"] if schema["type"] == "definitions" else schema
-    # Only validators that run after the model are separable: they see the validated fields, never the input.
-    while node["type"] == "function-after":
+    definitions: list[CoreSchema] = []
+    node: CoreSchema = schema
+    if _is_definitions(node):
+        definitions = list(node["definitions"])
         node = node["schema"]
-    if node["type"] != "model":
+    # Only validators that run after the model are separable: they see the validated fields, never the input.
+    while _is_function_after(node):
+        node = node["schema"]
+    if not _is_model(node):
         return None
     fields_schema = node["schema"]
-    if fields_schema["type"] != "model-fields" or len(fields_schema.get("computed_fields") or ()) > 0:
+    if not _is_model_fields(fields_schema) or len(fields_schema.get("computed_fields") or ()) > 0:
         return None
     members: dict[str, CoreSchema] = {}
     for name, member in fields_schema["fields"].items():
         if member.get("validation_alias") is not None:
             return None
-        members[name] = core_schema.definitions_schema(member["schema"], list(definitions))
+        members[name] = core_schema.definitions_schema(member["schema"], definitions)
     return _MemberSchemas(fields=members, config=node.get("config"))
 
 
@@ -614,7 +633,7 @@ class VerifiedRegistryMemo:
     ) -> tuple[RegistrySnapshot, dict[str, _VerifiedMember]] | None:
         """The snapshot built from held and freshly validated members, or ``None`` to validate it whole."""
         members: dict[str, _VerifiedMember] = {}
-        values: dict[str, object] = {}
+        values: dict[str, Any] = {}
         for name, member in saved.items():
             with self._lock:
                 held = self._members.get((id(selected), name, hashes[name], revision_ids))

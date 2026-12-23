@@ -450,7 +450,8 @@ class PublicWalkMemo:
                     reference = ref(authority, partial(self._release, key))
                 except TypeError:
                     return
-                held = (reference, {})
+                walks: dict[int, _PublicWalk] = {}
+                held = (reference, walks)
                 self.owners[key] = held
             held[1].setdefault(id(value), _PublicWalk(value=value))
 

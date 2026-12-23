@@ -831,8 +831,8 @@ def _read_ports(bucket_id: str, operation: Any) -> Any:
             profile_decode_context=operation.profile_decode_context(),
         ),
         # An annual summary's form names the declarations it sums that are not there yet, as the window reads it.
-        reconciliation_sources=lambda unit, snapshot: calculation_reconciliation_source_needs(
-            unit, snapshot, ports=ports
+        reconciliation_sources=lambda unit, snapshot, calculations: calculation_reconciliation_source_needs(
+            unit, snapshot, ports=ports, calculation_catalogue=calculations
         ),
         # The captured filings show which carries the application holds no source for, so the form's baseline
         # offers a stated figure for exactly those, as the registered read and renewal admit it.
