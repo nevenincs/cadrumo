@@ -25,7 +25,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
@@ -483,15 +483,17 @@ def _preflight_ledger_tax_readiness(
     censo_ratio_mismatch_detail = None
     missing_home_office_afectacion_detail = None
     invoices = tuple(invoice_reader.load(operation=operation).values())
+    home_office = HomeOfficeRatioScreen(operation)
+    uses_home_office_ratio = _catalogue_uses_home_office_usage_ratio(
+        period=period, transactions=transactions, screen=home_office
+    )
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
         bucket_profile_record(bucket_id, operation=operation)
-        if invoices
-        or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions, authority=operation)
-        or _catalogue_has_issued_rows(transactions)
+        if invoices or uses_home_office_ratio or _catalogue_has_issued_rows(transactions)
         else None
     )
-    if _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions, authority=operation):
+    if uses_home_office_ratio:
         if raw_afectacion_ratio is None and profile_record is not None:
             raw_afectacion_ratio = raw_afectacion_ratio_for_record(profile_record)
         censo_ratio_mismatch_detail = _censo_ratio_mismatch_detail(
@@ -518,6 +520,7 @@ def _preflight_ledger_tax_readiness(
         operation=operation,
         censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
         missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+        home_office=home_office,
     )
 
 
@@ -556,6 +559,7 @@ def preflight_transaction_catalogue(
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
+    home_office: HomeOfficeRatioScreen | None = None,
 ) -> LedgerPreflightReport:
     """Report missing ledger facts without mutating the transaction catalogue.
 
@@ -583,6 +587,8 @@ def preflight_transaction_catalogue(
             afectación proportion resolves at all. When supplied, active
             HOME_OFFICE ratio rows surface it, so a row that will deduct nothing
             says so instead of passing as though the expense were absent.
+        home_office: The call's home-office ratio screen, when the caller
+            already screened the catalogue with one; otherwise one is made.
 
     Returns a :class:`LedgerPreflightReport`.
     """
@@ -611,6 +617,7 @@ def preflight_transaction_catalogue(
         one_stop_shop_unregistered_on=one_stop_shop_unregistered_on,
         censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
         missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+        home_office=home_office,
     )
     issues = [issue for _transaction, found in checked for issue in found]
     issues.extend(invoice_side_preflight_issues(invoice_side, cash_accounting_enrolled=cash_accounting_enrolled))
@@ -632,6 +639,7 @@ def period_row_issues(
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
+    home_office: HomeOfficeRatioScreen | None = None,
 ) -> tuple[tuple[Transaction, tuple[LedgerPreflightIssue, ...]], ...]:
     """Return each active row of ``transactions`` filed in ``period`` with the issues found on it, in report order.
 
@@ -640,13 +648,15 @@ def period_row_issues(
     payment. A row that names no invoice and is named by none reads neither
     ``linked_invoices`` nor ``paid_transaction_ids``, so what is found on it
     depends on nothing but the row, the period, the authority and the
-    one-stop-shop registration.
+    one-stop-shop registration. ``home_office`` is the call's screen when the
+    caller holds one; otherwise one is made for these rows.
     """
     unregistered_on = (
         one_stop_shop_unregistered_on
         if one_stop_shop_unregistered_on is not None
         else profile_one_stop_shop_unregistered_on(None)
     )
+    screen = home_office if home_office is not None else HomeOfficeRatioScreen(operation)
     return tuple(
         (
             transaction,
@@ -659,6 +669,7 @@ def period_row_issues(
                 linked_invoices=linked_invoices,
                 paid_by_invoice=transaction.transaction_id in paid_transaction_ids,
                 one_stop_shop_unregistered_on=unregistered_on,
+                home_office=screen,
             ),
         )
         for transaction in _period_transactions(period=period, transactions=transactions)
@@ -823,17 +834,22 @@ def _period_transactions(*, period: Period, transactions: TransactionCatalogue) 
         return ()
     return tuple(
         sorted(
-            (
-                transaction
-                for transaction in transactions.values()
-                if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
-                and period.contains(transaction.raw.value_date or transaction.raw.booked_date)
-            ),
+            _filed_in_period(period=period, transactions=transactions),
             key=lambda transaction: (
                 transaction.raw.value_date or transaction.raw.booked_date,
                 transaction.transaction_id,
             ),
         )
+    )
+
+
+def _filed_in_period(*, period: Period, transactions: TransactionCatalogue) -> Iterator[Transaction]:
+    """Yield the active rows of ``transactions`` filed in ``period``, a period with a date span, in catalogue order."""
+    return (
+        transaction
+        for transaction in transactions.values()
+        if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
+        and period.contains(transaction.raw.value_date or transaction.raw.booked_date)
     )
 
 
@@ -932,40 +948,61 @@ def _is_home_office_usage_ratio_id(value: str | None, *, authority: GovernedFact
     return family_for(category, authority=authority) in HOME_OFFICE_FAMILIES
 
 
-def _transaction_takes_home_office_ratio(transaction: Transaction, *, authority: GovernedFactSource) -> bool:
-    """Return whether a home-office usage ratio would actually apply to this row.
+class HomeOfficeRatioScreen:
+    """One call's home-office usage-ratio screen, answering each distinct id once.
 
-    Screens the row's CATEGORY, because that is the field the expense
-    aggregation keys the override on -- ``usage_ratios.get(fact.category, ...)``
-    in the Renta first-slice resolver. ``usage_ratio_id`` does not select the
-    ratio at all.
-
-    Screening the id alone let a real over-claim through. The operator may
-    persist a censo-divergent ratio deliberately (the write is advisory by
-    design, to model a planned change of afectación), and the refusal that is
-    meant to catch it at filing time sat on the wrong field: classify utility
-    bills into a home-office category, leave ``--usage-ratio-id`` unset -- the
-    CLI default -- and the aggregation still applies the override while this
-    screen sees nothing. LIRPF art. 30.2.5.b caps the suministros deduction at
-    30% of the afectación proportion; the divergent override deducted the full
-    amount, unrefused at every step.
-
-    The id remains part of the test rather than being replaced by it. A row
-    naming a home-office ratio is an operator declaration of intent, and the
-    screen gates only a non-blocking advisory, so a superset that occasionally
-    speaks up where nothing applies is the safe direction to be wrong in.
+    The answer for an id depends only on the id and the authority's spending
+    catalogue, so a period whose rows repeat a handful of category ids asks the
+    catalogue once per id rather than twice per row. It lives for one call.
     """
-    if _is_home_office_usage_ratio_id(transaction.usage_ratio_id, authority=authority):
-        return True
-    return _is_home_office_usage_ratio_id(transaction.category_id, authority=authority)
+
+    __slots__ = ("_answers", "_authority")
+
+    def __init__(self, authority: GovernedFactSource) -> None:
+        """Bind the screen to the call's authority."""
+        self._authority = authority
+        self._answers: dict[str | None, bool] = {}
+
+    def _is_home_office_id(self, value: str | None) -> bool:
+        answers = self._answers
+        found = answers.get(value)
+        if found is None:
+            found = _is_home_office_usage_ratio_id(value, authority=self._authority)
+            answers[value] = found
+        return found
+
+    def takes(self, transaction: Transaction) -> bool:
+        """Return whether a home-office usage ratio would actually apply to this row.
+
+        Screens the row's CATEGORY, because that is the field the expense
+        aggregation keys the override on -- ``usage_ratios.get(fact.category, ...)``
+        in the Renta first-slice resolver. ``usage_ratio_id`` does not select the
+        ratio at all.
+
+        Screening the id alone let a real over-claim through. The operator may
+        persist a censo-divergent ratio deliberately (the write is advisory by
+        design, to model a planned change of afectación), and the refusal that is
+        meant to catch it at filing time sat on the wrong field: classify utility
+        bills into a home-office category, leave ``--usage-ratio-id`` unset -- the
+        CLI default -- and the aggregation still applies the override while this
+        screen sees nothing. LIRPF art. 30.2.5.b caps the suministros deduction at
+        30% of the afectación proportion; the divergent override deducted the full
+        amount, unrefused at every step.
+
+        The id remains part of the test rather than being replaced by it. A row
+        naming a home-office ratio is an operator declaration of intent, and the
+        screen gates only a non-blocking advisory, so a superset that occasionally
+        speaks up where nothing applies is the safe direction to be wrong in.
+        """
+        return self._is_home_office_id(transaction.usage_ratio_id) or self._is_home_office_id(transaction.category_id)
 
 
 def _catalogue_uses_home_office_usage_ratio(
-    *, period: Period, transactions: TransactionCatalogue, authority: GovernedFactSource
+    *, period: Period, transactions: TransactionCatalogue, screen: HomeOfficeRatioScreen
 ) -> bool:
-    return any(
-        _transaction_takes_home_office_ratio(transaction, authority=authority)
-        for transaction in _period_transactions(period=period, transactions=transactions)
+    """Whether any active row filed in ``period`` takes a home-office ratio; the order of rows is immaterial."""
+    return period.has_date_span() and any(
+        screen.takes(transaction) for transaction in _filed_in_period(period=period, transactions=transactions)
     )
 
 
@@ -1087,9 +1124,9 @@ def _home_office_preflight_issues(
     *,
     censo_ratio_mismatch_detail: str | None,
     missing_home_office_afectacion_detail: str | None,
-    authority: GovernedFactSource,
+    home_office: HomeOfficeRatioScreen,
 ) -> tuple[LedgerPreflightIssue, ...]:
-    if not _transaction_takes_home_office_ratio(transaction, authority=authority):
+    if not home_office.takes(transaction):
         return ()
     issues: list[LedgerPreflightIssue] = []
     # Same screen as the catalogue-level gate above: the detail is computed
@@ -1187,13 +1224,15 @@ def issues_for_transaction(
     linked_invoices: InvoiceLookup,
     paid_by_invoice: bool = False,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
+    home_office: HomeOfficeRatioScreen | None = None,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Return the preflight issues found on one transaction for a period.
 
     A movement an invoice names is that invoice's payment: the invoice carries
     the IVA, so the movement's own IVA facts and their currency are not asked for.
     ``linked_invoices`` finds the invoice the movement is linked to, whose kind
-    decides whether the document it holds makes it a purchase.
+    decides whether the document it holds makes it a purchase. ``home_office``
+    is the call's home-office ratio screen; omitted, one is made for this row.
     """
     if transaction.direction not in {
         TransactionDirection.INCOMING,
@@ -1234,7 +1273,7 @@ def issues_for_transaction(
             transaction,
             censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
             missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
-            authority=operation,
+            home_office=home_office if home_office is not None else HomeOfficeRatioScreen(operation),
         ),
     )
     if not paid_by_invoice:
@@ -1589,6 +1628,7 @@ def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> s
 __all__ = [
     "CALCULATION_NON_HOLDING_PREFLIGHT_REASONS",
     "OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE",
+    "HomeOfficeRatioScreen",
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",
     "LedgerPreflightReport",
