@@ -1125,7 +1125,10 @@ def test_a_stored_body_is_cut_at_the_stored_bytes_of_each_snapshot_member() -> N
     }
     assert dict(saved.members) == {"period": '"1T"', "legal": legal_json}
     assert json.loads(saved.text) == {"period": "1T", "legal": legal}
-    assert dict(saved.digests) == {}
+    # A member equal to one an earlier read left held is found by its characters and carries its digest.
+    assert all(
+        digest == hashlib.sha256(saved.members[name].encode()).hexdigest() for name, digest in saved.digests.items()
+    )
 
 
 @pytest.mark.parametrize(
