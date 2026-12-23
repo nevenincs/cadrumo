@@ -2,36 +2,36 @@
 
 from __future__ import annotations
 
-import importlib
 import multiprocessing
 import os
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
+
+from .published_authority_support import published_authority_operation
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
-_HOLDERS = (
-    ("cadrumo.adapters.persistence.profile.tests.published_authority_support", "published_authority_operation"),
-    ("test_support.authority_operation", "pinned_operation_for_tests"),
-)
+_HOLDERS = {
+    "published_authority_operation": published_authority_operation,
+    "pinned_operation_for_tests": pinned_operation_for_tests,
+}
 
 
-def _hold_the_lease_and_exit(stderr_path: str, module: str, holder: str) -> None:
+def _hold_the_lease_and_exit(stderr_path: str, holder: str) -> None:
     """Take the process lease as a fixture producer does, then let the interpreter end."""
     descriptor = os.open(stderr_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
     os.dup2(descriptor, 2)
     os.close(descriptor)
-    getattr(importlib.import_module(module), holder)()
+    _HOLDERS[holder]()
 
 
-@pytest.mark.parametrize(("module", "holder"), _HOLDERS)
-def test_a_lease_no_session_released_is_released_at_exit_in_its_own_context(
-    tmp_path: Path, module: str, holder: str
-) -> None:
+@pytest.mark.parametrize("holder", sorted(_HOLDERS))
+def test_a_lease_no_session_released_is_released_at_exit_in_its_own_context(tmp_path: Path, holder: str) -> None:
     stderr_path = tmp_path / "stderr.txt"
     child = multiprocessing.get_context("spawn").Process(
-        target=_hold_the_lease_and_exit, args=(str(stderr_path), module, holder)
+        target=_hold_the_lease_and_exit, args=(str(stderr_path), holder)
     )
     child.start()
     child.join(timeout=600)
