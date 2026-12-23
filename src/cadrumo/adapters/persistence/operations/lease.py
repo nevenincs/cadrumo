@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal, override
+from typing import Final, Literal, override
 
 from pydantic import BaseModel, model_validator
 
@@ -23,6 +23,7 @@ from ....application.operations.persistence.leases import (
     OperationOwnerLease,
 )
 from ....core.errors.hierarchy import pydantic_validation_boundary
+from ....core.external_constants import UTF_8_ENCODING
 from ....core.link_safety import is_link_like
 from ....core.locks import exclusive_file_lock
 from ....core.models import STRICT_FROZEN_CONFIG
@@ -62,6 +63,42 @@ class _OperationLeaseRecord(BaseModel):
     def started_at(self) -> datetime:
         """Provide the ordering field required by the journal substrate."""
         return self.recorded_at
+
+
+def _smallest_held_record_bytes() -> int:
+    """Return the size of the shortest record that holds a lease, written as the journal substrate writes records.
+
+    Identifiers are fixed-width and the timestamps here take their shortest
+    serialized form, so every record that holds a lease is at least this long,
+    while one that holds none is hundreds of bytes shorter.
+    """
+    instant = datetime.min.replace(tzinfo=UTC)
+    identifier = "0" * 64
+    record = _OperationLeaseRecord(
+        scope_ref=identifier,
+        operation_id=identifier,
+        recorded_at=instant,
+        lease=OperationOwnerLease(
+            operation_id=identifier,
+            scope_ref=identifier,
+            owner_id=identifier,
+            token=identifier,
+            acquired_at=instant,
+            expires_at=instant + timedelta(seconds=1),
+        ),
+    )
+    return len(record.model_dump_json(indent=2).encode(UTF_8_ENCODING)) + len("\n")
+
+
+_SMALLEST_HELD_RECORD_BYTES: Final = _smallest_held_record_bytes()
+
+
+def _listed_size(entry: os.DirEntry[str]) -> int | None:
+    """Return the size the directory listing reports for ``entry``, or ``None`` when it reports none."""
+    try:
+        return entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return None
 
 
 def _records_released_lease(path: Path) -> bool:
@@ -138,10 +175,12 @@ class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
         """Return every lease a scope record still holds, while the caller owns :attr:`lock_target`.
 
         A released scope keeps its record with no lease and is not returned.
-        Released records far outnumber held ones, so one is recognised by its
-        decoded ``lease`` member alone; every other record is read and
-        validated in full, and an unreadable one refuses the whole listing,
-        as a single read does.
+        Every scope ever leased keeps a record, so released ones far outnumber
+        held ones: a record the listing reports shorter than any record that
+        holds a lease is not opened, which keeps the cost to the records that
+        may hold one. Of those, one decoding to a null ``lease`` member is
+        released; every other is read and validated in full, and an
+        unreadable one refuses the whole listing, as a single read does.
         """
         if not self._validate_existing_root():
             return ()
@@ -149,11 +188,13 @@ class OperationLeaseStorage(JournalRepositoryBase[_OperationLeaseRecord]):
         with os.scandir(self.root) as entries:
             # The listing reports links itself; a link is never read here, only refused by the full read.
             names = sorted(
-                (entry.name, entry.is_symlink() or entry.is_junction())
+                (entry.name, entry.is_symlink() or entry.is_junction(), _listed_size(entry))
                 for entry in entries
                 if entry.name.endswith(_LEASE_SUFFIX)
             )
-        for name, linked in names:
+        for name, linked, size in names:
+            if not linked and size is not None and size < _SMALLEST_HELD_RECORD_BYTES:
+                continue
             if not linked and _records_released_lease(self.root / name):
                 continue
             record = self._record_unlocked(name.removesuffix(_LEASE_SUFFIX))

@@ -488,3 +488,43 @@ def test_journal_refuses_absent_expired_and_stale_durable_leases_without_byte_mu
         with pytest.raises(RepositoryError, match=r"durable operation lease|supplied evidence time|conflict scope"):
             asyncio.run(journal.commit(successor, expected_revision=0, lease=supplied_lease))
         assert path.read_bytes() == original_bytes
+
+
+def test_held_opens_only_the_records_that_may_still_hold_a_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every scope ever leased keeps a record; listing the held ones opens a handful, not the history."""
+    repository = OperationLeaseFilesystemRepository(storage_root=tmp_path)
+    held: list[OperationOwnerLease] = []
+    for index in range(300):
+        lease = _lease(
+            operation_id=f"{index:064x}",
+            scope_ref=operation_conflict_scope_reference(
+                definition_id="test.operation", subject_ref=f"subject:{index}"
+            ),
+        )
+        assert (
+            asyncio.run(repository.acquire(lease, observed_at=_STARTED)).disposition
+            is OperationLeaseDisposition.ACQUIRED
+        )
+        if index % 25 == 0:
+            held.append(lease)
+            continue
+        assert (
+            asyncio.run(repository.release(lease, observed_at=_STARTED + timedelta(seconds=1))).disposition
+            is OperationLeaseDisposition.RELEASED
+        )
+    opened: list[str] = []
+    read_bytes = Path.read_bytes
+
+    def counted(path: Path) -> bytes:
+        opened.append(path.name)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", counted)
+
+    listed = asyncio.run(repository.held())
+
+    assert sorted(listed, key=lambda lease: lease.operation_id) == held
+    # A record that may hold a lease is recognised, then read in full: two opens at most for each held one.
+    assert len([name for name in opened if name.endswith(".lease.json")]) <= 2 * len(held)
