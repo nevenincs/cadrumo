@@ -31,12 +31,14 @@ class _SettlementProgress:
     listing_ms: int | None = None
     examined: int = 0
     released: int = 0
+    skipped: int = 0
 
     def fields(self) -> dict[str, DiagnosticValue]:
         return {
             "item_count": self.released,
             "lease_count": self.listed,
             "examined_count": self.examined,
+            "skipped_count": self.skipped,
             "listing_ms": self.listing_ms,
             "elapsed_ms": round((time.monotonic() - self.started) * 1000),
         }
@@ -50,10 +52,12 @@ def settle_earlier_boot_operations(root: Path) -> int | None:
     lease held now has a dead owner. Without this pass that owner's
     unfinished operation held its subject until its lease expired, and its
     lease names no instant a person could wait for. Each lease is settled on
-    its own: an unreadable record is logged by operation and left to ordinary
-    reconciliation. The budget bounds the listing and every step, not only
-    the gaps between leases. Returns how many leases were released, or
-    ``None`` when the pass could not list them or ran out of budget.
+    its own. A record this build cannot read, or reads only by ignoring
+    members a newer build wrote, is never written: its lease is kept, holding
+    its subject, and it is logged by operation and counted as skipped. The
+    budget bounds the listing and every step, not only the gaps between
+    leases. Returns how many leases were released, or ``None`` when the pass
+    could not list them or ran out of budget.
     """
     progress = _SettlementProgress(started=time.monotonic())
     loop = asyncio.new_event_loop()
@@ -90,6 +94,7 @@ async def _settle(root: Path, progress: _SettlementProgress) -> None:
                 ):
                     progress.released += 1
             except (RepositoryError, ValueError) as error:
+                progress.skipped += 1
                 _LOGGER.warning(
                     "earlier boot operation left unsettled operation=%s error=%s",
                     lease.operation_id,

@@ -7,16 +7,23 @@ from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Protocol, cast
 
 from playwright.async_api import Route, async_playwright
 
 from ......application.auth.session_types import AeatSession, CertificateSessionDetail
+from ......application.live.filed_register_sweep import (
+    FiledRegisterAnswerKind,
+    FiledRegisterFailureReason,
+    FiledRegisterPairAnswer,
+    filed_register_answer,
+)
 from ......core.config import override_settings
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......tests.inventory import FIXTURES_DIR
 from ..declarations import DeclaracionesRegisterSession
+from ..errors import SedeNavigationError, SedeParseError
 
 _FIXTURE_ROOT = FIXTURES_DIR / "aeat-sede"
 _TOTAL_REGISTROS_RE = re.compile(r"de (\d+) en total")
@@ -61,7 +68,9 @@ def truncation_failures_naming_their_cause[FailureT: _BulkFailure](failures: Seq
     from anything the parser computed, so the row is cross-checked against the
     page it came from and neither number is hardcoded by callers.
     """
-    truncation_failures = [failure for failure in failures if failure.error_type == "SedeParseError"]
+    truncation_failures = [
+        failure for failure in failures if failure.error_type in {"SedeParseError", "filed_register_incomplete_listing"}
+    ]
     assert truncation_failures, f"no truncation refusal was absorbed into a failure row: {failures}"
     truncated_page = aeat_sede_fixture("declaraciones-register-form-paginated-synthetic")
     declared_total = declared_register_total(truncated_page)
@@ -150,11 +159,6 @@ class RoutedFiledDataCapturePort:
         del operation
         yield _RoutedFiledDataRegister(self._register, walk_timeout_ms=self._walk_timeout_ms)
 
-    async def discover_availability(self, *, operation: str, **_kwargs: object):
-        """Reject discovery because these tests inject deterministic discovery facts."""
-        del operation
-        raise AssertionError("routed capture tests inject discovery instead of reading register options")
-
     async def capture_source_observations(self, *args: object, **kwargs: object):
         """Reject source capture because it is outside these register-sweep proofs."""
         del args, kwargs
@@ -164,6 +168,45 @@ class RoutedFiledDataCapturePort:
         """Reject staged source capture outside these register-sweep proofs."""
         del args, kwargs
         raise AssertionError("routed capture tests do not exercise staged source capture")
+
+
+class _RoutedQuestions:
+    """Answer a sweep's questions by walking the routed register.
+
+    The routed pages are whole captured documents, one per load, so a question
+    is answered by the walk that loads the next one rather than by a form that
+    answers in place.
+    """
+
+    def __init__(self, register: DeclaracionesRegisterSession) -> None:
+        self._register = register
+
+    async def offered_modelos(self) -> tuple[str, ...]:
+        """Name no offered modelo, so every planned pair is asked."""
+        return ()
+
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        """Walk one pair and classify what the page said."""
+        try:
+            rows = await self._register.walk(modelo=modelo, ejercicio=ejercicio)
+        except SedeParseError as exc:
+            context = exc.context or {}
+            return filed_register_answer(
+                modelo,
+                ejercicio,
+                FiledRegisterAnswerKind.FAILED,
+                failure_reason=FiledRegisterFailureReason.INCOMPLETE_LISTING,
+                rendered_count=cast(int, context["rendered_count"]),
+                declared_total=cast(int, context["declared_total"]),
+            )
+        except SedeNavigationError:
+            return filed_register_answer(
+                modelo,
+                ejercicio,
+                FiledRegisterAnswerKind.FAILED,
+                failure_reason=FiledRegisterFailureReason.FORM_UNDRIVABLE,
+            )
+        return filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.ROWS, rows=rows)
 
 
 class _RoutedFiledDataRegister:
@@ -178,6 +221,16 @@ class _RoutedFiledDataRegister:
     def walk_timeout_ms(self) -> int:
         """Return the deterministic timeout for the routed page."""
         return self._walk_timeout_ms
+
+    @property
+    def sign_in_method(self) -> str:
+        """Return the routed session's sign-in method."""
+        return self._register.sign_in_method
+
+    @property
+    def question_forms(self):
+        """Return one form that answers a sweep by walking the routed pages."""
+        return (_RoutedQuestions(self._register),)
 
     async def walk(self, *, modelo: str, ejercicio: int):
         """Delegate one register walk."""

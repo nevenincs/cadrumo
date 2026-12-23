@@ -26,7 +26,6 @@ from ..filed_data_ports import (
     FiledArtefactSink,
     FiledDataCapturePort,
     FiledDataRegisterPort,
-    FiledDeclarationAvailabilityReportProtocol,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
@@ -56,6 +55,9 @@ if TYPE_CHECKING:
     )
 
 
+from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
+
+
 @dataclass(frozen=True, slots=True)
 class _InMemoryObservationArtefact:
     """Persisted artefact view returned by the in-memory custody fake."""
@@ -82,6 +84,13 @@ class _InMemoryObservationPersistence:
         """Record one manifest and return a deterministic logical path."""
         self.observations.append(observation)
         return Path(f"memory-observations/{len(self.observations)}/manifest.json")
+
+    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
+        """Return whether a manifest with this key was recorded."""
+        return any(
+            (held.modelo, held.ejercicio, held.period, held.expediente_id) == observation_key
+            for held in self.observations
+        )
 
     def persist_artefact(
         self,
@@ -457,6 +466,12 @@ class _UnavailableFiledDataRegister:
         """Return the deterministic timeout used by application-only tests."""
         return 1
 
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         """Raise the application boundary refusal for every requested pair."""
         raise LiveApplicationError(
@@ -492,15 +507,6 @@ class UnavailableFiledDataCapturePort:
         """Yield the per-pair refusal register used by composition tests."""
         del operation
         yield _UnavailableFiledDataRegister()
-
-    async def discover_availability(
-        self, *, operation: str, **_kwargs: object
-    ) -> FiledDeclarationAvailabilityReportProtocol:
-        """Refuse direct register discovery in this in-memory bundle."""
-        del operation
-        raise LiveApplicationError(
-            translated_message="application.live.filed_observations.errors.registry_enrollment_failed",
-        )
 
     async def capture_source_observations(
         self,

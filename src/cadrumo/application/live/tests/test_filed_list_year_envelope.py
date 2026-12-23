@@ -26,6 +26,7 @@ from ..filed_data_ports import (
 )
 from ..filed_observation_ports import FiledObservationProtocol
 from .filed_observation_test_support import UnavailableFiledDataCapturePort, in_memory_filed_observation_test_bundle
+from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -36,6 +37,12 @@ class _EmptyRegister:
     @property
     def walk_timeout_ms(self) -> int:
         return 1
+
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
 
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         del modelo, ejercicio

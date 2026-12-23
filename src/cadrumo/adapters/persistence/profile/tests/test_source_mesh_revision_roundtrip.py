@@ -313,7 +313,7 @@ def test_changed_closed_rows_are_refused_at_encrypted_load(
         secure_objects._engine, row_statement=_calculation_row_statement(), mutate=mutate
     )
     with pytest.raises(CalculationRevisionPersistenceError) as failure:
-        repository.load(operation=operation)
+        _read_every_revision(repository.load(operation=operation))
     assert "opaque-closed-collection-canary" not in str(failure.value)
     assert "opaque-closed-collection-canary" not in delivered_text(caplog)
 
@@ -439,7 +439,7 @@ def test_row_casilla_secure_contract_refuses_missing_or_duplicate_coordinates(
     )
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        repository.load(operation=operation)
+        _read_every_revision(repository.load(operation=operation))
 
 
 @pytest.mark.parametrize("mutate", [_drop_row_identities, _orphan_row_identity, _duplicate_row_identity])
@@ -469,7 +469,7 @@ def test_row_source_identity_corruption_is_value_free(
     )
 
     with pytest.raises(CalculationRevisionPersistenceError) as exc_info:
-        repository.load(operation=operation)
+        _read_every_revision(repository.load(operation=operation))
 
     exc = exc_info.value
     assert exc.__cause__ is None
@@ -570,7 +570,7 @@ def test_legacy_source_provenance_without_required_identity_is_rejected_at_encry
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
+        _read_every_revision(CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation))
 
 
 def test_source_provenance_blank_source_ref_payload_rejected_at_load(
@@ -603,7 +603,7 @@ def test_source_provenance_blank_source_ref_payload_rejected_at_load(
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
+        _read_every_revision(CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation))
 
 
 def test_source_provenance_dropped_dependency_treatment_breaks_content_identity(
@@ -634,4 +634,9 @@ def test_source_provenance_dropped_dependency_treatment_breaks_content_identity(
     rewrite_stored_revision_catalogue(secure_objects, tamper)
 
     with pytest.raises(CalculationRevisionPersistenceError):
-        CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
+        _read_every_revision(CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation))
+
+
+def _read_every_revision(catalogue: CalculationRevisionCatalogue) -> tuple[CalculationRevision, ...]:
+    """Read every revision of ``catalogue``; a stored revision that does not validate refuses when it is read."""
+    return tuple(catalogue.revisions.values())

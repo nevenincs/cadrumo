@@ -40,7 +40,8 @@ from .test_result_page_tool import ObservedClient, auth_registry, observed_opera
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
-_EXPIRES_AT = datetime(2026, 9, 29, 10, 20, 17, tzinfo=UTC)
+# The date is the day the test runs; only the time of day is fixed.
+_EXPIRES_AT = datetime.now(UTC).replace(hour=10, minute=20, second=17, microsecond=0)
 _APPROVAL = OperationOutsideApprovalV1(
     notice_code="auth.clave-movil.approval-pending", display_code="YLL", expires_at=_EXPIRES_AT
 )
@@ -126,7 +127,7 @@ def _assert_told(reply: dict[str, Any]) -> None:
     assert projection["outside_approval"] == {
         "notice_code": "auth.clave-movil.approval-pending",
         "display_code": "YLL",
-        "expires_at": "2026-09-29T10:20:17Z",
+        "expires_at": _EXPIRES_AT.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     assert projection["pending_interaction"] == {"disposition": "none"}
     told = reply[TELL_PERSON_MEMBER]

@@ -48,10 +48,7 @@ per module by that module's own proof, and only against the AEAT
 behaviour observed so far.
 
 Public surface: :class:`FiledDeclaracionArtefact`,
-:class:`ObservedCasillaValue`, :class:`FiledDeclaracionObservation`,
-:class:`FiledDeclarationAvailability`,
-:class:`FiledDeclarationAvailabilityReport`,
-:class:`FiledRegisterAnswer`.
+:class:`ObservedCasillaValue`, :class:`FiledDeclaracionObservation`.
 """
 
 from __future__ import annotations
@@ -60,20 +57,18 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import AnyHttpUrl, BaseModel, Field, NonNegativeInt, field_validator, model_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, NonNegativeInt, model_validator
 
 from .....core.casilla_id import CasillaId
 from .....core.casilla_value_kind import CasillaValueKind
 from .....core.decimal.coercion import coerce_decimal_strict
 from .....core.errors.hierarchy import pydantic_validation_boundary
-from .....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
-from .....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST, FilingYear
+from .....core.filing_year import FilingYear
 from .....core.identity.aeat_expediente import AeatExpedienteId
 from .....core.identity.digest import ContentDigest
 from .....core.models import STRICT_FROZEN_CONFIG
 from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
-from .....core.time.utc import UtcInstant
 from .....core.unit_proportion import UnitFraction
 from .....domain.calculations.registry.form_codes import form_for_role
 from .....domain.calculations.registry.governed_fact_boundary import (
@@ -262,105 +257,6 @@ def create_iva_compensation_wallet_observation(
     return load_governed_model(IvaCompensationWalletObservation, payload, authority=selected)
 
 
-class FiledRegisterAnswer(BaseModel):
-    """What the register answered when searched for one year of a modelo.
-
-    Attributes:
-        ejercicio: The year searched.
-        declaration_count: Declarations the register listed; zero when it answered
-            that there are none, and ``None`` when the search gave no answer.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    ejercicio: FilingYear
-    declaration_count: NonNegativeInt | None
-
-
-class FiledDeclarationAvailability(BaseModel):
-    """The ejercicios the declaraciones register OFFERS for one modelo.
-
-    Read from the register form's own combobox option lists, so this record
-    states what AEAT's UI put in front of the session — nothing more. Whether
-    those lists are scoped to the authenticated NIF or are a static universal
-    catalogue the form renders for every taxpayer is UNCONFIRMED; a reader must
-    not upgrade ``ejercicios`` into "the years this taxpayer filed", and an
-    ejercicio ABSENT from the tuple is not evidence that nothing was filed for
-    it. Provenance is pinned on the enclosing
-    :class:`FiledDeclarationAvailabilityReport`.
-
-    Attributes:
-        modelo: Modelo code as carried by the combobox option, e.g. ``"303"``.
-            Parsed off the leading ``"<modelo> -"`` segment of the option text.
-        ejercicios: Every ejercicio the register offered for ``modelo``,
-            newest-first so a caller walking the tuple reaches recent filings
-            before historical ones. Empty for a modelo whose years were not read.
-        answers: What the register answered for each of those years it was
-            searched for. A year without an entry was not searched.
-        years_read: ``False`` when the years were asked for and could not be read,
-            so nothing is known about this modelo.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    modelo: str = Field(min_length=1, max_length=16)
-    ejercicios: tuple[int, ...] = ()
-    answers: tuple[FiledRegisterAnswer, ...] = ()
-    years_read: bool = True
-    mode: Literal["read"] = "read"
-
-    @field_validator("ejercicios")
-    @classmethod
-    @pydantic_validation_boundary
-    def _ejercicios_in_range(cls, value: tuple[int, ...]) -> tuple[int, ...]:
-        """Reject an ejercicio outside the range every other record in this module accepts."""
-        for ejercicio in value:
-            if not FOUR_DIGIT_YEAR_FIRST <= ejercicio <= FOUR_DIGIT_YEAR_LAST:
-                error = SedeValidationError(f"ejercicio is not written with four digits: {ejercicio!r}")
-                raise ValueError(str(error)) from error
-        return value
-
-
-class FiledDeclarationAvailabilityReport(BaseModel):
-    """What the declaraciones register offered across every modelo it listed.
-
-    The report is tagged
-    :attr:`~core.filed_history_discovery_signal.FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS` and the tag
-    is a pinned :class:`~typing.Literal`, not a caller-supplied field, so this
-    record can never be passed off as the taxpayer-specific
-    :attr:`~core.filed_history_discovery_signal.FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY` signal. It
-    is read-only evidence of an offered option set and persists nothing.
-
-    Attributes:
-        items: One :class:`FiledDeclarationAvailability` per modelo option the
-            register listed, in the order the combobox rendered them.
-        discovered_at: When the option sets were read.
-        signal: Pinned provenance. Always
-            :attr:`~core.filed_history_discovery_signal.FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS`.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    items: tuple[FiledDeclarationAvailability, ...] = ()
-    discovered_at: UtcInstant
-    signal: Literal[FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS] = (
-        FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS
-    )
-    mode: Literal["read"] = "read"
-
-    @property
-    def offered_pairs(self) -> tuple[tuple[str, int], ...]:
-        """Return every offered ``(modelo, ejercicio)`` pair, in report order."""
-        return tuple((item.modelo, ejercicio) for item in self.items for ejercicio in item.ejercicios)
-
-    @property
-    def answered_pairs(self) -> tuple[tuple[str, int, int | None], ...]:
-        """Return each searched ``(modelo, ejercicio)`` with its declaration count, ``None`` when unanswered."""
-        return tuple(
-            (item.modelo, answer.ejercicio, answer.declaration_count) for item in self.items for answer in item.answers
-        )
-
-
 class FiledDeclaracionObservation(BaseModel):
     """Normalized read-only observation of one filed AEAT declaration.
 
@@ -413,9 +309,6 @@ class FiledDeclaracionObservation(BaseModel):
 __all__ = [
     "FiledDeclaracionArtefact",
     "FiledDeclaracionObservation",
-    "FiledDeclarationAvailability",
-    "FiledDeclarationAvailabilityReport",
-    "FiledRegisterAnswer",
     "IvaCompensationWalletObservation",
     "IvaCompensationWalletRow",
     "ObservedCasillaValue",

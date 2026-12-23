@@ -207,6 +207,7 @@ declarations_browser_action_patterns = [
   "select-ejercicio",
   "select-option-*",
   "buscar-declaraciones-presentadas",
+  "close-register-message",
   "open-cotejo-pdf",
   "download-filed-data-file",
 ]

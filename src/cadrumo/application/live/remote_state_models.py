@@ -154,14 +154,25 @@ class FiledCapturePairOutcome(BaseModel):
     row_count: int = Field(ge=0)
     reached_count: int = Field(ge=0)
     captured_count: int = Field(ge=0)
+    #: The listing is the answer an earlier sync got: the register was not asked for this pair now.
+    listing_remembered: bool = False
+    #: Listed declarations not read because they are already held.
+    held_count: int = Field(default=0, ge=0)
+    #: Listed declarations not read because the run's limit was met.
+    limit_skipped_count: int = Field(default=0, ge=0)
 
     def require_consistent(self) -> None:
         """Refuse counters that cannot follow from the recorded walk facts."""
-        if self.walk_completed and not self.walk_attempted:
-            raise ValueError("a completed filed register walk must have been attempted")
-        if not self.walk_completed and (self.row_count or self.reached_count or self.captured_count):
+        if self.walk_attempted and self.listing_remembered:
+            raise ValueError("a filed register listing is either asked for now or remembered")
+        if self.walk_completed and not (self.walk_attempted or self.listing_remembered):
+            raise ValueError("a completed filed register walk must have been attempted or remembered")
+        if self.listing_remembered and not self.walk_completed:
+            raise ValueError("a remembered filed register listing is a complete one")
+        unread = self.held_count + self.limit_skipped_count
+        if not self.walk_completed and (self.row_count or self.reached_count or self.captured_count or unread):
             raise ValueError("an incomplete filed register walk cannot report row or capture counts")
-        if self.reached_count > self.row_count or self.captured_count > self.reached_count:
+        if self.reached_count + unread > self.row_count or self.captured_count > self.reached_count:
             raise ValueError("filed pair capture counts exceed the rows actually reached")
 
 
@@ -183,6 +194,26 @@ class BulkFiledDataCaptureReport(FiledCaptureEvidenceTally):
     #: True when the sweep ran as a preview: it read AEAT and computed the
     #: recapture advisories above, and wrote nothing.
     dry_run: bool = False
+
+    @property
+    def asked_pair_count(self) -> int:
+        """Return how many pairs the register was asked for in this run."""
+        return sum(1 for pair in self.pair_outcomes if pair.walk_attempted)
+
+    @property
+    def remembered_pair_count(self) -> int:
+        """Return how many pairs were read from an earlier sync's answer instead of asked."""
+        return sum(1 for pair in self.pair_outcomes if pair.listing_remembered)
+
+    @property
+    def held_count(self) -> int:
+        """Return how many listed declarations were not read because they are already held."""
+        return sum(pair.held_count for pair in self.pair_outcomes)
+
+    @property
+    def limit_skipped_count(self) -> int:
+        """Return how many listed declarations were not read because the limit was met."""
+        return sum(pair.limit_skipped_count for pair in self.pair_outcomes)
 
     def require_consistent(self) -> None:
         """Require exact pair identities and totals independent of calculation-key deduplication."""

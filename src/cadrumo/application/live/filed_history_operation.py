@@ -80,6 +80,7 @@ from .filed_history_pull import FiledHistoryWalletTarget, pull_filed_history
 from .filed_observation_ports import FiledObservationPersistencePorts
 from .iva_remote_state_ports import IvaRemoteStatePort
 from .iva_wallet_target import resolve_iva_wallet_target
+from .live_operation_execution import CooperativeStop
 from .live_operation_registration import build_live_operation_definition
 from .notification_ports import NotificationsPorts
 from .session import LiveSessionWriteReceipt, SessionWriteReporter
@@ -175,6 +176,8 @@ class FiledHistoryOperationRequest(BaseModel):
     year_to: FilingYear | None = None
     limit: int | None = Field(default=None, ge=1)
     dry_run: bool = False
+    #: Ask the register for every pair and read every receipt again, whatever is remembered or held.
+    full: bool = False
 
     @model_validator(mode="after")
     def _valid_range(self) -> FiledHistoryOperationRequest:
@@ -255,6 +258,7 @@ class FiledHistoryPull(Protocol):
         /,
         *,
         operation: PinnedAuthorityOperation,
+        cancelled: Callable[[], bool] | None = None,
     ) -> Awaitable[FiledHistoryOnboardingRun]:
         """Run every filed-history stage."""
         ...
@@ -314,6 +318,7 @@ async def _pull_recorded_filed_history(
     iva_wallet_target: FiledHistoryWalletTarget,
     *,
     operation: PinnedAuthorityOperation,
+    cancelled: Callable[[], bool] | None = None,
 ) -> FiledHistoryOnboardingRun:
     """Delegate every domain stage and write to the existing composition."""
     return await pull_filed_history(
@@ -332,10 +337,12 @@ async def _pull_recorded_filed_history(
         year_to=payload.year_to,
         limit=payload.limit,
         dry_run=payload.dry_run,
+        full=payload.full,
         sync_run_repository=repository,
         events=events,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
+        cancelled=cancelled,
         operation=operation,
     )
 
@@ -358,6 +365,7 @@ def settled_filed_history_effect(run: FiledHistoryOnboardingRun) -> OperationEff
 async def _settlement_reference(
     run: FiledHistoryOnboardingRun,
     context: OperationExecutorContext,
+    fence: FiledEffectGuard,
 ) -> str:
     """Persist the full settled result and return its content reference.
 
@@ -368,7 +376,7 @@ async def _settlement_reference(
     (``sync_run_ref``) is preserved -- it travels as a field on
     :class:`FiledHistoryPublicResultV1`, not as the top-level reference.
     """
-    async with context.cancellation.irreversible_section():
+    async with fence():
         return await context.operands.put(run, written_at=now())
 
 
@@ -420,6 +428,9 @@ class FiledHistoryPairOutcomePublicV1(BaseModel):
     row_count: NonNegativeInt
     reached_count: NonNegativeInt
     captured_count: NonNegativeInt
+    listing_remembered: bool = False
+    held_count: NonNegativeInt = 0
+    limit_skipped_count: NonNegativeInt = 0
     refused: bool
     failure_type: str | None = Field(default=None, min_length=1, max_length=128)
     failure_message: str | None = Field(default=None, min_length=1, max_length=2048)
@@ -436,6 +447,9 @@ def _project_pair_outcome(pair: FiledHistoryPairOutcome) -> FiledHistoryPairOutc
         row_count=pair.row_count,
         reached_count=pair.reached_count,
         captured_count=pair.captured_count,
+        listing_remembered=pair.listing_remembered,
+        held_count=pair.held_count,
+        limit_skipped_count=pair.limit_skipped_count,
         refused=pair.refused,
         failure_type=pair.failure_type,
         failure_message=pair.failure_message,
@@ -526,7 +540,25 @@ class FiledHistoryOperationExecutor:
         request: OperationRequest[FiledHistoryOperationRequest],
         context: OperationExecutorContext,
     ) -> str | None:
-        """Execute this public contract operation."""
+        """Execute this public contract operation.
+
+        A cancellation is honoured between two requests to the AEAT: the pull
+        stops there, writes nothing more and settles as cancelled.
+        """
+        stop = CooperativeStop(context, writes=not request.payload.dry_run)
+        try:
+            return await self._execute(request, context, stop)
+        except ValueError:
+            if not await stop.acknowledged_refusal():
+                raise
+            return None
+
+    async def _execute(
+        self,
+        request: OperationRequest[FiledHistoryOperationRequest],
+        context: OperationExecutorContext,
+        stop: CooperativeStop,
+    ) -> str | None:
         profile_id = canonical_profile_bucket_id(request.payload.profile_id)
         if require_active_bucket_id() != profile_id or request.subject_ref != profile_operation_subject(profile_id):
             raise ValueError("filed-history operation subject must identify the active profile")
@@ -544,8 +576,9 @@ class FiledHistoryOperationExecutor:
         composition = self._composition_factory(output_root, operation=context.authority_operation)
         browser_resources = self._browser_resources_factory()
         context.cleanup.own(browser_resources, family=OperationOwnedResource.PROCESS)
-        session_receipt = LiveSessionWriteReceipt(context.events.effect)
+        session_receipt = stop.track(LiveSessionWriteReceipt(context.events.effect))
         authority_operation = context.authority_operation
+        fence = stop.fenced(context.cancellation.irreversible_section)
 
         def wallet_target(day: date) -> Period | None:
             return self._wallet_target_resolver(authority_operation, day)
@@ -566,16 +599,25 @@ class FiledHistoryOperationExecutor:
                 composition.certificate_secret_backend_factory,
                 composition.browser_session_factory,
                 composition.operator_scope_ports,
-                context.cancellation.irreversible_section,
+                fence,
                 session_receipt,
                 wallet_target,
                 operation=authority_operation,
+                cancelled=stop.requested,
             )
+        # A stopped pull wrote exactly what its completed fences wrote.
+        if await stop.acknowledged():
+            return None
+        settled = settled_filed_history_effect(run)
+        if settled is OperationEffect.NONE and stop.wrote:
+            # The register's answers were stored even when no declaration was.
+            settled = OperationEffect.UPDATED
+        effect = session_receipt.combine(settled)
         await context.events.phase(FILED_HISTORY_PHASE_RESULT)
         await context.events.phase(FILED_HISTORY_PHASE_CLEANUP)
-        await context.events.effect(session_receipt.combine(settled_filed_history_effect(run)))
+        await context.events.effect(effect)
         await context.events.phase(FILED_HISTORY_PHASE_SETTLEMENT)
-        return await _settlement_reference(run, context)
+        return await _settlement_reference(run, context, fence)
 
 
 def build_filed_history_operation_definition(
@@ -615,7 +657,7 @@ def build_filed_history_operation_definition(
         ),
         capabilities=OperationCapabilities(
             durability=OperationDurability.RECORDED,
-            cancellation=OperationCancellation.UNSUPPORTED,
+            cancellation=OperationCancellation.COOPERATIVE,
             deadline=OperationDeadline.ABSENT,
             replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
             baseline=OperationBaselinePolicy.NONE,

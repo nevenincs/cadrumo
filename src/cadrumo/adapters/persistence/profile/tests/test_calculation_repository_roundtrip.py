@@ -496,7 +496,7 @@ def test_a_warm_read_refuses_altered_embedded_rendering_bytes(tmp_path: Path, ta
 
         _rewrite_stored_catalogue(profile, tamper_embedded)
         with validating_governed_facts(operation), pytest.raises(CalculationRevisionPersistenceError) as refused:
-            repo.load_revisioned(operation=operation)
+            _read_every_revision(repo.load_revisioned(operation=operation)[0])
 
     assert _names_the_stored_revision(refused.value.context, "invalid_payload")
 
@@ -529,7 +529,7 @@ def test_a_warm_read_refuses_an_altered_rendering_reference(tmp_path: Path, tamp
 
         _rewrite_stored_catalogue(profile, tamper_reference)
         with validating_governed_facts(operation), pytest.raises(CalculationRevisionPersistenceError) as refused:
-            repo.load_revisioned(operation=operation)
+            _read_every_revision(repo.load_revisioned(operation=operation)[0])
 
     assert _names_the_stored_revision(refused.value.context, reason)
 
@@ -585,7 +585,7 @@ def test_guarded_reads_join_each_fresh_parent_catalogue_once(tmp_path: Path, mon
         assert len(parent_reads) == 2
         WorkUnitCatalogueRepository(objects=profile.repository).save(build_work_unit_catalogue(()))
         with pytest.raises(CalculationRevisionPersistenceError) as raised:
-            repo.load_revisioned(operation=operation)
+            _read_every_revision(repo.load_revisioned(operation=operation)[0])
         assert _names_the_stored_revision(raised.value.context, "missing_parent_work_unit")
         assert len(parent_reads) == 3
 
@@ -627,7 +627,11 @@ def test_guarded_read_observes_another_repository_replacing_the_catalogue(tmp_pa
 
 
 def _count_validations(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
-    """Record each full decode of stored catalogue bytes while still performing it."""
+    """Record each decode of stored catalogue bytes while still performing it.
+
+    A load decodes the envelope around the revisions, and each revision is
+    decoded alone the first time it is read.
+    """
     validated: list[bytes] = []
     original = CalculationRevisionCatalogueRepository._validated_catalogue
 
@@ -690,7 +694,8 @@ def test_a_write_between_two_actions_is_read_by_the_later_action(
     assert submitted == original
     assert seen == replacement
     assert seen_revision_id != submitted_revision_id
-    assert len(validated) == 2
+    # Each action decodes the envelope of the row it reads and, when compared, its one revision.
+    assert len(validated) == 4
 
 
 def test_a_closed_session_never_serves_its_decoded_catalogue_to_the_next_session(
@@ -708,7 +713,8 @@ def test_a_closed_session_never_serves_its_decoded_catalogue_to_the_next_session
             )
             assert loaded == original
 
-    assert len(validated) == 2
+    # Each session decodes the envelope and the one revision it compares, the second holding nothing of the first.
+    assert len(validated) == 4
 
 
 def test_a_saved_row_or_another_madrid_day_decodes_the_stored_bytes_again(
@@ -732,12 +738,16 @@ def test_a_saved_row_or_another_madrid_day_decodes_the_stored_bytes_again(
         assert replaced == replacement
         assert replaced_revision_id != warm_revision_id
 
+        # The comparison decoded the replaced row's one revision.
+        assert len(validated) == 3
+
         later = modelos_calculation.today_madrid() + timedelta(days=1)
         monkeypatch.setattr(modelos_calculation, "today_madrid", lambda: later)
         assert repo.load_revisioned(operation=operation)[0] == replacement
-        assert len(validated) == 3
+        # Another day decodes the envelope and, as it is compared, the revision again.
+        assert len(validated) == 5
         assert repo.load_revisioned(operation=operation)[0] == replacement
-        assert len(validated) == 3
+        assert len(validated) == 5
 
 
 @pytest.mark.parametrize("revisioned", (False, True))
@@ -849,9 +859,17 @@ def _write_envelope(profile: TestRuntimeProfile, record: SecureObjectRecord, env
 
 
 def _load_catalogue(*, revisioned: bool) -> None:
+    """Load the stored catalogue and read every revision it holds."""
     reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
     with bundled_indexed_authority().operation() as operation:
-        reader.load_revisioned(operation=operation) if revisioned else reader.load(operation=operation)
+        _read_every_revision(
+            reader.load_revisioned(operation=operation)[0] if revisioned else reader.load(operation=operation)
+        )
+
+
+def _read_every_revision(catalogue: CalculationRevisionCatalogue) -> tuple[CalculationRevision, ...]:
+    """Read every revision of ``catalogue``; a stored revision that does not validate refuses when it is read."""
+    return tuple(catalogue.revisions.values())
 
 
 def test_calculation_revision_catalogue_dropped_observations_surfaces_at_load(
@@ -882,7 +900,7 @@ def test_calculation_revision_catalogue_dropped_observations_surfaces_at_load(
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
+            _read_every_revision(CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation))
 
 
 def test_calculation_revision_catalogue_dropped_filing_evidence_refuses_at_load(
@@ -897,7 +915,7 @@ def test_calculation_revision_catalogue_dropped_filing_evidence_refuses_at_load(
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
+            _read_every_revision(CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation))
 
 
 def test_calculation_revision_catalogue_dropped_registry_snapshot_ref_refuses_at_load(
@@ -912,7 +930,7 @@ def test_calculation_revision_catalogue_dropped_registry_snapshot_ref_refuses_at
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
+            _read_every_revision(CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation))
 
 
 @pytest.mark.parametrize("revisioned", (False, True))
@@ -1095,4 +1113,4 @@ def test_calculation_revision_refuses_ambiguous_lifecycle_instants_at_encrypted_
         _write_envelope(profile, record, envelope)
 
         with pytest.raises(CalculationRevisionPersistenceError):
-            CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
+            _read_every_revision(CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation))

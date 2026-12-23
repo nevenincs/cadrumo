@@ -29,6 +29,7 @@ from ..models import (
     OperationDefinitionId,
     OperationId,
     OperationIdentity,
+    OperationReference,
     OperationRevision,
     OperationTerminalReceipt,
 )
@@ -365,6 +366,19 @@ class OperationRecoveryInventoryDisposition(StrEnum):
 type OperationInventoryLimit = Annotated[int, Field(ge=1, le=128)]
 
 
+class OperationUnreadCoordinates(BaseModel):
+    """What a record that cannot be read still names of itself, without trusting the rest of it.
+
+    ``subject_ref`` is absent when only the definition could be told, so no
+    subject can be shown to differ from it.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    definition_id: OperationDefinitionId
+    subject_ref: OperationReference | None
+
+
 class OperationRecoveryInventoryEntry(BaseModel):
     """Credential-free inventory classification of one journal filename."""
 
@@ -374,12 +388,23 @@ class OperationRecoveryInventoryEntry(BaseModel):
     disposition: OperationRecoveryInventoryDisposition
     #: The definition the record was opened for, read with its classification; absent exactly when it is refused.
     definition_id: OperationDefinitionId | None
+    #: The subject the record was opened for, read with its definition; absent when it is refused.
+    subject_ref: OperationReference | None = None
+    #: Read only by ignoring members this build does not know: this build never writes such a record back.
+    foreign: bool = False
+    #: For a refused record, what it still names of itself, when anything.
+    unread_coordinates: OperationUnreadCoordinates | None = None
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _definition_named_unless_refused(self) -> OperationRecoveryInventoryEntry:
-        if (self.definition_id is None) != (self.disposition is OperationRecoveryInventoryDisposition.REFUSED):
+        refused = self.disposition is OperationRecoveryInventoryDisposition.REFUSED
+        if (self.definition_id is None) != refused:
             raise ValueError("an operation inventory entry names its definition exactly when its record was read")
+        if refused and (self.subject_ref is not None or self.foreign):
+            raise ValueError("a refused operation inventory entry names no read subject and is not a foreign reading")
+        if self.unread_coordinates is not None and not refused:
+            raise ValueError("only a refused operation inventory entry carries what its unread record names")
         return self
 
 
@@ -645,5 +670,6 @@ __all__ = [
     "OperationRecoveryInventoryPage",
     "OperationRecoveryInventoryReader",
     "OperationSecureReferenceStore",
+    "OperationUnreadCoordinates",
     "serialize_operation_operand",
 ]

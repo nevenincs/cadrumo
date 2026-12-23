@@ -1,4 +1,4 @@
-"""Live test for :func:`cadrumo.adapters.outbound.aeat.sede.walk_declarations_register`.
+"""Live test for the filed-declarations register read of :mod:`cadrumo.adapters.outbound.aeat.sede.declarations`.
 
 Drives the *Consultar declaraciones presentadas* form against
 the real AEAT sede with a Cl@ve-móvil session. It is deselected when:
@@ -32,7 +32,7 @@ from ......application.live.expedientes_ports import ExpedientesDeclaration
 from ......core.aeat_csv import is_aeat_csv
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......tests.live_gate import requires_live_enabled
-from ..declarations import open_declarations_register, walk_declarations_register
+from ..declarations import open_declarations_register
 from ..declarations_remote import extract_csv_from_url
 from ..errors import SedeError
 from ..schema import FiledDeclaracionArtefact, FiledDeclaracionObservation
@@ -92,11 +92,9 @@ async def test_walk_modelo_100_returns_at_least_one_declaration() -> None:
     requires_live_enabled()
     session = await _load_active_clave_session()
     try:
-        declarations = await walk_declarations_register(
-            session,
-            modelo="100",
-            ejercicio=_EJERCICIO,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            async with open_declarations_register(session, operation=authority_operation) as register:
+                declarations = await register.walk(modelo="100", ejercicio=_EJERCICIO)
     except SedeError as exc:
         pytest.fail(f"live walk failed after live opt-in: {exc}")
 
@@ -127,11 +125,9 @@ async def test_register_session_capture_observation_returns_pdf_bytes() -> None:
     requires_live_enabled()
     session = await _load_active_clave_session()
     try:
-        declarations = await walk_declarations_register(
-            session,
-            modelo="100",
-            ejercicio=_EJERCICIO,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            async with open_declarations_register(session, operation=authority_operation) as register:
+                declarations = await register.walk(modelo="100", ejercicio=_EJERCICIO)
     except SedeError as exc:
         pytest.fail(f"live walk failed after live opt-in: {exc}")
 

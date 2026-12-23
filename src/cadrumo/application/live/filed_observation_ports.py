@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from ...domain.modelos.protocols import ModeloRecordCatalogueRepositoryProtocol
     from ..calculations.observations_repository import ObservationEnvelopePayload, ObservationSourceKind
     from ..modelo.filing_chain_reconciliation import AeatRegisterEntry, FilingReconciliationResult
+    from .filed_register_ledger import FiledRegisterLedgerPort
 
 
 class FiledObservationArtefactProtocol(Protocol):
@@ -251,6 +252,10 @@ class FiledObservationPersistencePort(Protocol):
         """
         ...
 
+    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
+        """Return whether the observation of this modelo, year, period and expediente is already held."""
+        ...
+
     def persist_artefact(
         self,
         observation_key: tuple[str, int, Period, str],
@@ -349,6 +354,8 @@ class FiledObservationPersistencePorts:
     filing_repository: ModeloRecordCatalogueRepositoryProtocol
     bucket_event_repository: BucketEventHistoryRepositoryProtocol
     filing_reconciliation: FiledFilingReconciliationPort
+    #: The remembered answers of the AEAT register; without it every sweep asks everything.
+    register_ledger: FiledRegisterLedgerPort | None = None
 
 
 __all__ = [

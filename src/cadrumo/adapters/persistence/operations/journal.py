@@ -10,11 +10,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Final, override
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
 from ....application.journal_repository import JournalBusyError, JournalRepositoryBase
 from ....application.operations.event_replay import OperationEventCursor
-from ....application.operations.models import OperationDefinitionId, OperationId, OperationRevision
+from ....application.operations.models import (
+    OperationDefinitionId,
+    OperationId,
+    OperationReference,
+    OperationRevision,
+)
 from ....application.operations.persistence.idempotency import OperationIdempotencyClaim
 from ....application.operations.persistence.journal import (
     OperationEventStream,
@@ -29,6 +34,7 @@ from ....application.operations.persistence.journal import (
     OperationRecoveryInventoryDisposition,
     OperationRecoveryInventoryEntry,
     OperationRecoveryInventoryPage,
+    OperationUnreadCoordinates,
 )
 from ....application.operations.persistence.leases import OperationOwnerLease
 from ....application.operations.persistence.replay import (
@@ -120,6 +126,53 @@ def _with_current_failure_codes(value: object) -> object:
     return value
 
 
+def _foreign_reading(raw: str, cause: BaseException | None) -> tuple[OperationJournalRecord, str] | None:
+    """Read a record a newer build wrote, ignoring the members this build does not know, and name them.
+
+    Only a record whose every validation failure is an unknown member is read
+    so; the rest of it is validated in full. ``None`` for any other failure.
+    The reading drops what it ignores, so it is never written back.
+    """
+    if not isinstance(cause, ValidationError):
+        return None
+    failures = cause.errors(include_url=False, include_input=False, include_context=False)
+    if not failures or any(failure["type"] != "extra_forbidden" for failure in failures):
+        return None
+    try:
+        document: object = json.loads(raw)
+    except ValueError:
+        return None
+    ignored = sorted({tuple(failure["loc"]) for failure in failures}, key=str)
+    if not all(_drop_member(document, location) for location in ignored):
+        return None
+    try:
+        record = _parse_journal_record(json.dumps(document))
+    except (ValidationError, ValueError):
+        return None
+    return record, ";".join(".".join(str(part) for part in location) for location in ignored)[:512]
+
+
+def _drop_member(document: object, location: tuple[int | str, ...]) -> bool:
+    """Remove the member ``location`` names; a step that names no member is a union branch's label, passed over."""
+    if not location:
+        return False
+    *steps, member = location
+    current = document
+    for step in steps:
+        if isinstance(current, dict) and step in current:
+            current = current[step]
+            continue
+        if isinstance(current, list) and isinstance(step, int) and 0 <= step < len(current):
+            current = current[step]
+            continue
+        if not isinstance(step, str):
+            return False
+    if isinstance(current, dict) and isinstance(member, str) and member in current:
+        del current[member]
+        return True
+    return False
+
+
 class OperationReplayRequest(BaseModel):
     """Strict adapter-local replay inputs before filesystem access."""
 
@@ -154,6 +207,33 @@ class _RecordDefinition(BaseModel):
     snapshot: _RecordSnapshotIdentity
 
 
+class _RecordSubjectIdentity(BaseModel):
+    """Which operation a record holds, and the definition and subject it was opened for."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    operation_id: OperationId
+    definition_id: OperationDefinitionId
+    subject_ref: OperationReference
+
+
+class _RecordSubjectSnapshot(BaseModel):
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    identity: _RecordSubjectIdentity
+
+
+class _RecordCoordinates(BaseModel):
+    """What an unreadable record still names of itself: its identity, the one member it never changes."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    snapshot: _RecordSubjectSnapshot
+
+
+_DEFINITION_ID: Final = TypeAdapter[OperationDefinitionId](OperationDefinitionId)
+
+
 class _OperationInventoryRequest(BaseModel):
     """Validate bounded inventory coordinates before touching the filesystem."""
 
@@ -166,9 +246,13 @@ class _OperationInventoryRequest(BaseModel):
 _UNSETTLED_INDEX_DIRNAME: Final = "unsettled-operations"
 
 
+_DEFINITION_INDEX_PREFIX: Final = "definition-"
+# The suffix keeps an identifier ending in ".json" from reading as a journal record.
+_DEFINITION_INDEX_SUFFIX: Final = ".index"
+
+
 def _definition_index_dirname(definition_id: OperationDefinitionId) -> str:
-    # The suffix keeps an identifier ending in ".json" from reading as a journal record.
-    return f"definition-{definition_id}.index"
+    return f"{_DEFINITION_INDEX_PREFIX}{definition_id}{_DEFINITION_INDEX_SUFFIX}"
 
 
 # Records are captured a bounded batch at a time, so an inventory never holds
@@ -375,6 +459,10 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         found settled or absent and dropped from it, and never omits one (see
         :meth:`_unsettled_candidates_unlocked`). A settled record is not read
         here; whoever reads it later meets its own refusal.
+
+        A record a newer build wrote, which fails validation only for members
+        this build does not know, is classified from the rest of it and
+        marked foreign, so recovery knows its lifecycle and what it holds.
         """
         if not self._validate_existing_root():
             return ()
@@ -386,6 +474,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 self._unsettled_index,
                 named,
                 belongs=lambda entry: entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL,
+                tolerate_foreign=True,
             )
 
     def _named_entries_unlocked(
@@ -394,6 +483,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         named: Sequence[OperationId],
         *,
         belongs: Callable[[OperationRecoveryInventoryEntry], bool],
+        tolerate_foreign: bool = False,
     ) -> tuple[OperationRecoveryInventoryEntry, ...]:
         """Classify the named records that belong in ``index``, dropping every other name from it.
 
@@ -401,7 +491,11 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         named and never wrote, or of one removed since.
         """
         present = tuple(operation_id for operation_id in named if os.path.lexists(self.path_for(operation_id)))
-        entries = tuple(entry for entry in self._recovery_inventory_entries(present) if belongs(entry))
+        entries = tuple(
+            entry
+            for entry in self._recovery_inventory_entries(present, tolerate_foreign=tolerate_foreign)
+            if belongs(entry)
+        )
         for operation_id in frozenset(named).difference(entry.operation_id for entry in entries):
             index.discard_unlocked(operation_id)
         return entries
@@ -537,7 +631,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         unpublished: until every record is readable, each inventory repeats
         this scan and refuses the same way.
         """
-        entries = self._recovery_inventory_entries(self._listed_operation_ids_unlocked())
+        entries = self._recovery_inventory_entries(self._listed_operation_ids_unlocked(), tolerate_foreign=True)
         unsettled = tuple(
             entry for entry in entries if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL
         )
@@ -622,7 +716,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         return operation_ids
 
     def _recovery_inventory_entries(
-        self, operation_ids: Sequence[OperationId]
+        self, operation_ids: Sequence[OperationId], *, tolerate_foreign: bool = False
     ) -> tuple[OperationRecoveryInventoryEntry, ...]:
         """Classify records in order while the caller holds the journal exclusion.
 
@@ -636,7 +730,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             batch = operation_ids[start : start + _INVENTORY_CAPTURE_BATCH]
             captured = self._capture_payloads(batch)
             entries.extend(
-                self._recovery_inventory_entry(operation_id, payload)
+                self._recovery_inventory_entry(operation_id, payload, tolerate_foreign=tolerate_foreign)
                 for operation_id, payload in zip(batch, captured, strict=True)
             )
         return tuple(entries)
@@ -665,17 +759,30 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             return list(pool.map(capture, operation_ids))
 
     def _recovery_inventory_entry(
-        self, operation_id: OperationId, captured: str | RepositoryError
+        self, operation_id: OperationId, captured: str | RepositoryError, *, tolerate_foreign: bool
     ) -> OperationRecoveryInventoryEntry:
         """Classify one present journal row from its captured text while refusing an inventory race."""
+        foreign = False
         try:
             if isinstance(captured, RepositoryError):
                 raise captured
-            record = self._decode_payload(operation_id, self._purged_payload_unlocked(operation_id, captured))
+            payload = self._purged_payload_unlocked(operation_id, captured)
+            try:
+                record = self._decode_payload(operation_id, payload)
+            except RepositoryError as error:
+                reading = _foreign_reading(payload, error.__cause__) if tolerate_foreign else None
+                if reading is None or reading[0].operation_id != operation_id:
+                    raise
+                record, foreign = reading[0], True
+                _log.warning(
+                    "operation journal record read ignoring members this build does not know operation=%s members=%s",
+                    operation_id,
+                    reading[1],
+                )
         except RepositoryError as error:
             if not self._validate_existing_root() or self.is_absent(operation_id):
                 raise RepositoryError("operation journal inventory changed during read") from None
-            return self._refused_entry(operation_id, error)
+            return self._refused_entry(operation_id, error, self._unread_coordinates_unlocked(operation_id, captured))
         return OperationRecoveryInventoryEntry(
             operation_id=operation_id,
             disposition=(
@@ -684,10 +791,62 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
                 else OperationRecoveryInventoryDisposition.NONTERMINAL
             ),
             definition_id=record.snapshot.identity.definition_id,
+            subject_ref=record.snapshot.identity.subject_ref,
+            foreign=foreign,
         )
 
+    def _unread_coordinates_unlocked(
+        self, operation_id: OperationId, captured: str | RepositoryError
+    ) -> OperationUnreadCoordinates | None:
+        """What an unreadable record still names of itself, trusting nothing else in it.
+
+        Its identity is the one member no advance changes. When the text does
+        not yield it, a definition index that names the record still tells its
+        definition, from directory names alone; then no subject is known.
+        """
+        if isinstance(captured, str):
+            try:
+                identity = _RecordCoordinates.model_validate_json(captured).snapshot.identity
+            except ValidationError:
+                pass
+            else:
+                if identity.operation_id != operation_id:
+                    return None
+                return OperationUnreadCoordinates(
+                    definition_id=identity.definition_id, subject_ref=identity.subject_ref
+                )
+            try:
+                opened = _RecordDefinition.model_validate_json(captured).snapshot.identity
+            except ValidationError:
+                pass
+            else:
+                if opened.operation_id != operation_id:
+                    return None
+                return OperationUnreadCoordinates(definition_id=opened.definition_id, subject_ref=None)
+        definition_id = self._indexed_definition_unlocked(operation_id)
+        return (
+            None if definition_id is None else OperationUnreadCoordinates(definition_id=definition_id, subject_ref=None)
+        )
+
+    def _indexed_definition_unlocked(self, operation_id: OperationId) -> OperationDefinitionId | None:
+        """The one definition whose name index names ``operation_id``, or ``None`` when not exactly one does."""
+        try:
+            indexes = scan_directory(self.root, pattern=f"{_DEFINITION_INDEX_PREFIX}*{_DEFINITION_INDEX_SUFFIX}")
+            naming = tuple(index for index in indexes if os.path.lexists(index / f"{operation_id}.json"))
+        except OSError:
+            return None
+        if len(naming) != 1:
+            return None
+        name = naming[0].name.removeprefix(_DEFINITION_INDEX_PREFIX).removesuffix(_DEFINITION_INDEX_SUFFIX)
+        try:
+            return _DEFINITION_ID.validate_python(name)
+        except ValidationError:
+            return None
+
     @staticmethod
-    def _refused_entry(operation_id: OperationId, error: RepositoryError) -> OperationRecoveryInventoryEntry:
+    def _refused_entry(
+        operation_id: OperationId, error: RepositoryError, coordinates: OperationUnreadCoordinates | None = None
+    ) -> OperationRecoveryInventoryEntry:
         """Report one record that cannot be read, in the log and as its inventory entry."""
         _log.warning(
             "operation journal record unreadable operation=%s reason=%s", operation_id, _unreadable_reason(error)
@@ -696,6 +855,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             operation_id=operation_id,
             disposition=OperationRecoveryInventoryDisposition.REFUSED,
             definition_id=None,
+            unread_coordinates=coordinates,
         )
 
     @override

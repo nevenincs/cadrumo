@@ -23,7 +23,6 @@ from cadrumo.application.live.filed_data_ports import (
     FiledArtefactSink,
     FiledDataCapturePort,
     FiledDataRegisterPort,
-    FiledDeclarationAvailabilityReportProtocol,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
@@ -60,6 +59,11 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 
+from ...application.live.tests.walked_register_questions import (
+    TEST_SIGN_IN_METHOD,
+    WalkedRegisterQuestions,
+    walked_question_forms,
+)
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from .supervised_operation_rig import (
     ProcessResourceScope,
@@ -131,6 +135,12 @@ class _SyntheticRegister:
         self._is_guarded = is_guarded
         self.remote_capture_count = 0
 
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
+
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         assert (modelo, ejercicio) == ("100", _FILING_YEAR)
         return (self._declaration,)
@@ -171,12 +181,6 @@ class _SyntheticFiledPort:
         assert effect_guard is not None and on_session_write is not None
         self.opened_operations.append(operation)
         yield self._register
-
-    async def discover_availability(
-        self, *, operation: str, **_kwargs: object
-    ) -> FiledDeclarationAvailabilityReportProtocol:
-        del operation
-        raise AssertionError("single-pair capture must not discover register options")
 
     async def capture_source_observations(
         self,

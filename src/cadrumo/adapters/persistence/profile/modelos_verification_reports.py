@@ -159,7 +159,7 @@ class VerificationReportCatalogueRepository:
             {
                 report.calculation_revision_id
                 for report in catalogue.values()
-                if revisions.get(report.calculation_revision_id) is None
+                if report.calculation_revision_id not in revisions
             },
         )
         if not unresolved:

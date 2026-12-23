@@ -89,6 +89,15 @@ class CadrumoTimeoutSettings(BaseSettings):
             "all later modelos from returning typed failures."
         ),
     )
+    cadrumo_live_filed_register_sweep_workers: int = Field(
+        default=1,
+        ge=1,
+        le=8,
+        description=(
+            "How many pages of the AEAT filed-declaration register one sweep asks on at once. "
+            "Every page shares the one signed-in browser session."
+        ),
+    )
     cadrumo_live_iva_cancellation_drain_ms: int = Field(
         default=250,
         ge=0,

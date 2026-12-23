@@ -180,6 +180,11 @@ class FiledObservationStoreAdapter(FiledObservationPersistencePort):
         )
 
     @override
+    def holds_observation(self, observation_key: tuple[str, int, Period, str]) -> bool:
+        """Return whether the observation of this key is already in the encrypted store."""
+        return _call_adapter("holds_observation", lambda: self._store.holds_observation(observation_key))
+
+    @override
     def persist_artefact(
         self,
         observation_key: tuple[str, int, Period, str],

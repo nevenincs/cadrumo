@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal, Never, cast, override
 
 import pytest
@@ -119,11 +120,13 @@ class _Query:
         self.failure = failure
         self.local = local
         self.calls = 0
+        self.browsers: list[object] = []
 
-    async def fetch(self, session: AeatSession, *, settings: Settings) -> NotificationsSnapshot:
+    async def fetch(self, session: AeatSession, *, settings: Settings, browser: object = None) -> NotificationsSnapshot:
         del settings
         assert session.identity_nif == "12345678Z"
         self.calls += 1
+        self.browsers.append(browser)
         if not self.local:
             raise self.failure
         return NotificationsSnapshot(rows=(), captured_at=_NOW, source_url="https://test.invalid/notifications")
@@ -343,3 +346,36 @@ async def test_iva_wallet_is_skipped_without_asking_aeat_when_no_target_is_serve
     assert stage.failure is None and stage.divergence is None and not stage.blocked
     assert port.captures == 0 and guard.entries == 0
     assert events.logged == []
+
+
+@pytest.mark.asyncio
+async def test_the_notifications_stage_reads_with_the_session_and_browser_it_is_lent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lent session is not proven again: the read goes straight to the query, in the lent browser."""
+
+    async def proven_again(**_kwargs: object) -> Never:
+        raise AssertionError("the session the pull already verified was proven again")
+
+    monkeypatch.setattr(notifications, "active_verified_session", proven_again)
+    query = _Query(OSError("synthetic remote failure"), local=False)
+    lent = SimpleNamespace(session=_session(), settings=Settings())
+
+    def repository(bucket_id: str) -> Never:
+        raise AssertionError(f"nothing is stored for {bucket_id} when the read failed")
+
+    with (
+        bundled_indexed_authority().operation() as operation,
+        override_settings(cadrumo_active_profile=_PROFILE_ID),
+    ):
+        result = await capture_filed_history_notifications(
+            certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, object()),
+            browser_session_factory=cast(BrowserSessionFactoryPort, object()),
+            operator_scope_ports=cast(OperatorScopePorts, object()),
+            notifications_ports=NotificationsPorts(snapshot_query=query, snapshot_repository_factory=repository),
+            operation=operation,
+            signed_in=lent,
+        )
+
+    assert query.browsers == [lent]
+    assert result.status == "failed"

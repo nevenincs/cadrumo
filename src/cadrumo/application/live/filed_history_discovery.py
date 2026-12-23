@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Protocol
 
@@ -26,6 +27,7 @@ from ..calculations.ports import ObservedCasillaValueProtocol
 from ..storage.sync_runs.records import (
     SyncRunRecordReference,
 )
+from .errors import LiveAeatSessionEndedError
 from .filed_capture_queries import filed_capture_modelos
 from .filed_data_ports import (
     FiledDataCapturePort,
@@ -33,6 +35,16 @@ from .filed_data_ports import (
     FiledEffectGuard,
 )
 from .filed_observation_ports import FiledObservationProtocol
+from .filed_register_ledger import (
+    FiledRegisterLedger,
+    FiledRegisterLedgerPort,
+    FiledRegisterReading,
+    filed_register_sweep_needed,
+    read_filed_register,
+    stop_requested,
+    store_filed_register_ledger,
+)
+from .filed_register_sweep import FiledRegisterAnswerKind
 from .remote_state_models import (
     FiledCapturePairOutcome,
 )
@@ -71,6 +83,56 @@ def resolve_discovery_profile(operation: PinnedAuthorityOperation) -> TaxpayerPr
         return None
 
 
+@dataclass(frozen=True, slots=True)
+class _ReadModeloAvailability:
+    modelo: str
+    ejercicios: tuple[int, ...]
+    years_read: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class RegisterReadingAvailability:
+    """What one register reading says is offered and held, in the shape the discovery report reads.
+
+    A pair is offered unless the register said it is not or was never asked. A
+    pair with a listing is answered with its count; a pair that failed, was not
+    asked or is not readable with this sign-in is answered with no count, so it
+    is reported as unanswered and never as nothing filed.
+    """
+
+    items: tuple[_ReadModeloAvailability, ...]
+    answered_pairs: tuple[tuple[str, int, int | None], ...]
+
+    @property
+    def offered_pairs(self) -> tuple[tuple[str, int], ...]:
+        """Return the offered ``(modelo, ejercicio)`` pairs."""
+        return tuple((item.modelo, ejercicio) for item in self.items for ejercicio in item.ejercicios)
+
+
+def register_reading_availability(
+    grid: Sequence[tuple[str, int]], reading: FiledRegisterReading
+) -> RegisterReadingAvailability:
+    """Project the pairs of ``grid`` out of one register reading."""
+    unknown = {FiledRegisterAnswerKind.NOT_OFFERED, FiledRegisterAnswerKind.NOT_ASKED}
+    offered: dict[str, list[int]] = {modelo: [] for modelo in reading.ledger.offered_modelos}
+    answered: list[tuple[str, int, int | None]] = []
+    for modelo, ejercicio in grid:
+        answer = reading.answer(modelo, ejercicio)
+        if answer.kind not in unknown:
+            offered.setdefault(modelo, []).append(ejercicio)
+        if answer.kind is FiledRegisterAnswerKind.ROWS:
+            answered.append((modelo, ejercicio, len(answer.rows)))
+        elif answer.kind is not FiledRegisterAnswerKind.NOT_OFFERED:
+            answered.append((modelo, ejercicio, None))
+    return RegisterReadingAvailability(
+        items=tuple(
+            _ReadModeloAvailability(modelo=modelo, ejercicios=tuple(sorted(set(years), reverse=True)))
+            for modelo, years in offered.items()
+        ),
+        answered_pairs=tuple(answered),
+    )
+
+
 async def discover_filed_history(
     *,
     filed_data_port: FiledDataCapturePort,
@@ -81,74 +143,95 @@ async def discover_filed_history(
     on_session_write: SessionWriteReporter | None = None,
     year_from: int | None = None,
     year_to: int | None = None,
-    search_register: bool = False,
-    on_modelo_read: Callable[[int, int], Awaitable[None]] | None = None,
+    register_ledger: FiledRegisterLedgerPort | None = None,
+    full: bool = False,
+    cancelled: Callable[[], bool] | None = None,
+    on_answer: Callable[[int, int], Awaitable[None]] | None = None,
 ) -> FiledHistoryDiscoveryReport:
-    """Discover what history to walk and, with ``search_register``, what the AEAT holds.
+    """Discover what history to walk and what the AEAT register holds, from one register sweep.
 
-    Reads the register's offered option lists through the SAME verified-session
-    bring-up every filed-capture path uses, so a missing or unverified auth
-    session refuses here exactly as it does on the capture path rather than with
-    a discovery-specific error nobody has seen before.
+    The pairs looked at are every modelo whose registry declares the register
+    read, for every year in range. Each is read from ``register_ledger`` when
+    its answer is remembered and still good, and asked in one sweep otherwise;
+    the register is opened, through the same verified-session bring-up every
+    filed-capture path uses, only when something has to be asked. The sweep's
+    answers are stored in the ledger in one pass after the last question, so the
+    operations that follow in the same sync read them instead of asking again.
 
     The register offers every taxpayer the same modelos and years, so its lists
-    alone do not say what this one filed. With ``search_register`` each offered
-    pair Cadrumo can read is also searched, and the report names the pairs that
-    have a declaration. Nothing is persisted either way.
+    alone do not say what this one filed; only a listing does. A pair that
+    failed, was not asked, or is not readable with this sign-in is named as
+    unanswered and never as one with no declaration.
 
-    Only modelos whose registry declares the register read are looked at. The
-    rest of what the register offers is named in
-    :attr:`FiledHistoryDiscoveryReport.offered_modelos_not_read`.
-
-    ``profile`` is optional so the register-options read can be exercised on its
-    own, but omitting it means the report carries NO taxpayer-specific
-    denominator — see
-    :attr:`FiledHistoryDiscoveryReport.carries_a_taxpayer_specific_denominator`,
+    ``profile`` is optional so the register read can be exercised on its own,
+    but omitting it means the report carries NO taxpayer-specific denominator —
+    see :attr:`FiledHistoryDiscoveryReport.carries_a_taxpayer_specific_denominator`,
     which is the flag a caller must check before making any coverage claim.
 
     Args:
-        filed_data_port: Filed-data capability used to discover register availability.
+        filed_data_port: Filed-data capability that opens the register.
         profile: The taxpayer's declared :class:`TaxpayerProfile`, supplying the load-bearing
             :attr:`~core.filed_history_discovery_signal.FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY`
-            signal. ``None`` yields a register-options-only report.
+            signal. ``None`` yields a register-only report.
         today: Reference date for applicability and the year span's upper bound.
             Defaults to the Madrid civil date the rest of the CLI resolves
             filing dates against.
         operation: Caller-held generation-pinned registry authority for both
             profile-derived coverage signals.
-        effect_guard: Optional authorization fence around provider session publication.
+        effect_guard: Optional authorization fence around provider session
+            publication and the ledger write.
         on_session_write: Record any provider session write in the operation receipt.
-        year_from: First filing year to look at; every offered year when omitted.
+        year_from: First filing year to look at; the first supported filing year when omitted.
         year_to: Last filing year to look at. A year that has not begun is never
             looked at, because nothing can have been filed for it.
-        search_register: Search the register for every offered pair in range.
-        on_modelo_read: Told how many of the modelos to read have been read.
+        register_ledger: The remembered register answers; without it every pair
+            is asked and nothing is kept.
+        full: Ask every pair whatever is remembered.
+        cancelled: Whether the caller wants the sweep to stop between questions.
+        on_answer: Told how many pairs are settled of how many asked.
 
     Returns:
         The union :class:`FiledHistoryDiscoveryReport`.
 
     Raises:
-        SedeNavigationError: When the session carries no persisted browser state,
-            propagated unchanged from the shared register bring-up.
+        LiveAeatSessionEndedError: When the AEAT ended the session during the
+            sweep, after what it had answered was stored.
     """
-    from ...core.time.clock import today_madrid
+    from ...core.time.clock import now, today_madrid
 
     resolved_today = today or today_madrid()
     last_year = resolved_today.year if year_to is None else min(year_to, resolved_today.year)
-
-    def in_range(ejercicio: int) -> bool:
-        return (year_from is None or year_from <= ejercicio) and ejercicio <= last_year
-
+    first_year = operation.supported_filing_years().floor if year_from is None else year_from
     readable = readable_register_modelos(operation)
-    availability = await filed_data_port.discover_availability(
-        operation="live-expedientes-read",
-        effect_guard=effect_guard,
-        on_session_write=on_session_write,
-        authority_operation=operation,
-        modelos=readable,
-        ask=(lambda _modelo, ejercicio: in_range(ejercicio)) if search_register else None,
-        on_modelo_read=on_modelo_read,
+    grid = tuple(
+        (modelo, ejercicio) for modelo in sorted(readable) for ejercicio in range(last_year, first_year - 1, -1)
     )
+    ledger = register_ledger.load() if register_ledger is not None else FiledRegisterLedger()
+    moment = now()
+    reading = FiledRegisterReading(ledger=ledger)
+    if filed_register_sweep_needed(grid, ledger, today=resolved_today, moment=moment, full=full):
+        async with filed_data_port.open_register(
+            operation="live-expedientes-read",
+            authority_operation=operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        ) as register:
+            reading = await read_filed_register(
+                grid,
+                ledger=ledger,
+                register=register,
+                today=resolved_today,
+                moment=moment,
+                answered_at=now,
+                full=full,
+                cancelled=cancelled,
+                on_answer=on_answer,
+            )
+        if register_ledger is not None and not stop_requested(cancelled):
+            await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
+        if reading.session_ended:
+            raise LiveAeatSessionEndedError()
+    availability = register_reading_availability(grid, reading)
     expected = (
         expected_filed_declaration_grid(profile, today=resolved_today, operation=operation)
         if profile is not None
@@ -164,20 +247,17 @@ async def discover_filed_history(
         availability=availability,
         scoping_signal=scoping_signal,
     )
-    # A form whose years could not be read was not searched at all. Its years in
-    # range are named as unanswered, because silence would read as nothing filed.
-    first_year = operation.supported_filing_years().floor if year_from is None else year_from
-    unread = tuple(
-        FiledHistoryUnansweredPair(modelo=modelo, ejercicio=ejercicio)
-        for modelo in sorted({item.modelo for item in availability.items if not item.years_read})
-        for ejercicio in range(last_year, first_year - 1, -1)
-    )
     return report.model_copy(
         update={
-            "unanswered": (*report.unanswered, *unread) if search_register else report.unanswered,
-            "pairs": tuple(pair for pair in report.pairs if in_range(pair.ejercicio)),
+            "pairs": tuple(pair for pair in report.pairs if first_year <= pair.ejercicio <= last_year),
+            # A pair the sweep never reached was not searched for.
+            "searched_count": sum(
+                reading.answer(modelo, ejercicio).kind
+                not in {FiledRegisterAnswerKind.NOT_OFFERED, FiledRegisterAnswerKind.NOT_ASKED}
+                for modelo, ejercicio in grid
+            ),
             "offered_modelos_not_read": tuple(
-                sorted({item.modelo for item in availability.items if item.modelo not in readable})
+                sorted(modelo for modelo in reading.ledger.offered_modelos if modelo not in readable)
             ),
         }
     )
@@ -646,6 +726,12 @@ class FiledHistoryPairOutcome(BaseModel):
     row_count: int = Field(default=0, ge=0)
     reached_count: int = Field(ge=0)
     captured_count: int = Field(default=0, ge=0)
+    #: The listing is the answer an earlier sync got: the register was not asked for this pair now.
+    listing_remembered: bool = False
+    #: Listed declarations not read because they are already held.
+    held_count: int = Field(default=0, ge=0)
+    #: Listed declarations not read because the run's limit was met.
+    limit_skipped_count: int = Field(default=0, ge=0)
     refused: bool = False
     failure_type: str | None = Field(default=None, min_length=1, max_length=128)
     failure_message: str | None = Field(default=None, min_length=1, max_length=2048)
@@ -660,6 +746,9 @@ class FiledHistoryPairOutcome(BaseModel):
             row_count=self.row_count,
             reached_count=self.reached_count,
             captured_count=self.captured_count,
+            listing_remembered=self.listing_remembered,
+            held_count=self.held_count,
+            limit_skipped_count=self.limit_skipped_count,
         ).require_consistent()
 
     @property
@@ -713,6 +802,26 @@ class FiledHistoryOnboardingRun(BaseModel):
     #: changed, forwarded from the capture that read them before its upsert.
     recapture_notices: tuple[Notice, ...] = ()
     """Per-artefact evidence advisories raised during capture, each keeping its own reason."""
+
+    @property
+    def asked_pair_count(self) -> int:
+        """Return how many pairs the register was asked for in this run."""
+        return sum(1 for pair in self.pairs if pair.walk_attempted)
+
+    @property
+    def remembered_pair_count(self) -> int:
+        """Return how many pairs were read from an earlier sync's answer instead of asked."""
+        return sum(1 for pair in self.pairs if pair.listing_remembered)
+
+    @property
+    def held_count(self) -> int:
+        """Return how many listed declarations were not read because they are already held."""
+        return sum(pair.held_count for pair in self.pairs)
+
+    @property
+    def limit_skipped_count(self) -> int:
+        """Return how many listed declarations were not read because the limit was met."""
+        return sum(pair.limit_skipped_count for pair in self.pairs)
 
     @property
     def refused_pairs(self) -> tuple[FiledHistoryPairOutcome, ...]:

@@ -452,8 +452,8 @@ def test_an_ended_aeat_session_during_the_notifications_query_settles_as_its_own
     """The composed Sede query lifts an ended session to its own refusal; other navigation failures stay generic."""
     from .. import live_state_composition
 
-    async def failing_query(session: object, *, settings: object) -> object:
-        del session, settings
+    async def failing_query(session: object, *, settings: object, context: object = None) -> object:
+        del session, settings, context
         raise SedeNavigationError(
             "notifications query did not load",
             failure_mode=failure_mode,

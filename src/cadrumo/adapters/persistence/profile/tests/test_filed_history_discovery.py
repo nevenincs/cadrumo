@@ -18,11 +18,13 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Callable, Collection
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast, override
 
 import pytest
@@ -36,6 +38,8 @@ from cadrumo.adapters.outbound.aeat.sede.schema import (
 from cadrumo.adapters.persistence.profile.tests.filed_capture_history_support import (
     registry_snapshot,
 )
+from cadrumo.application.live.expedientes_ports import ExpedientesDeclaration
+from cadrumo.application.live.filed_data_ports import FiledDataRegisterPort
 from cadrumo.application.live.filed_history_discovery import (
     ExpectedFiledDeclarationGrid,
     FiledHistoryDiscoveryPair,
@@ -47,7 +51,14 @@ from cadrumo.application.live.filed_history_discovery import (
     filed_history_discovery_report,
     recapture_divergence_notices,
 )
+from cadrumo.application.live.filed_register_sweep import (
+    FiledRegisterAnswerKind,
+    FiledRegisterFailureReason,
+    FiledRegisterPairAnswer,
+    filed_register_answer,
+)
 from cadrumo.application.live.tests.filed_observation_test_support import UnavailableFiledDataCapturePort
+from cadrumo.application.live.tests.walked_register_questions import TEST_SIGN_IN_METHOD
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.casilla_value_kind import CasillaValueKind
 from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
@@ -468,72 +479,121 @@ def test_an_offered_modelo_the_profile_excludes_reads_as_likely_universal() -> N
     assert reading is RegisterScopingSignal.LIKELY_UNIVERSAL
 
 
+class _ScriptedForm:
+    """A register form that offers ``offered`` and answers each pair from ``answers``."""
+
+    def __init__(self, offered: tuple[str, ...], answers: dict[tuple[str, int], FiledRegisterPairAnswer]) -> None:
+        self._offered = offered
+        self._answers = answers
+        self.asked: list[tuple[str, int]] = []
+
+    async def offered_modelos(self) -> tuple[str, ...]:
+        return self._offered
+
+    async def answer(self, *, modelo: str, ejercicio: int) -> FiledRegisterPairAnswer:
+        self.asked.append((modelo, ejercicio))
+        return self._answers.get(
+            (modelo, ejercicio), filed_register_answer(modelo, ejercicio, FiledRegisterAnswerKind.ROWS)
+        )
+
+
+class _ScriptedRegisterPort(UnavailableFiledDataCapturePort):
+    """Open a register whose one form is scripted, without a session or a browser."""
+
+    def __init__(self, form: _ScriptedForm) -> None:
+        self.form = form
+        self.operations: list[str] = []
+
+    @override
+    @asynccontextmanager
+    async def open_register(self, *, operation: str, **_kwargs: object) -> AsyncGenerator[FiledDataRegisterPort]:
+        self.operations.append(operation)
+        yield cast(
+            FiledDataRegisterPort,
+            SimpleNamespace(walk_timeout_ms=1000, sign_in_method=TEST_SIGN_IN_METHOD, question_forms=(self.form,)),
+        )
+
+
+def _quarterly_rows(modelo: str, year: int) -> tuple[ExpedientesDeclaration, ...]:
+    return tuple(
+        ExpedientesDeclaration(
+            modelo=modelo,
+            ejercicio=year,
+            period=Period.from_year_and_code(year, f"{quarter}T"),
+            expediente_id=f"1234567890123456789{quarter}",
+            estado="ALTA",
+            presented_at=datetime(year, 12, quarter, 10, 0, tzinfo=UTC),
+        )
+        for quarter in range(1, 5)
+    )
+
+
 def test_discovery_classifies_the_live_offered_options_at_its_owning_boundary() -> None:
     profile = _autonomo()
     excluded = next(iter(sorted(_confidently_excluded(profile))))
-    availability = _availability((excluded, (2025,)))
-
-    class _DiscoveryPort(UnavailableFiledDataCapturePort):
-        @override
-        async def discover_availability(self, *, operation: str, **_kwargs: object) -> _AvailabilityReport:
-            assert operation == "live-expedientes-read"
-            return availability
+    port = _ScriptedRegisterPort(_ScriptedForm((excluded,), {}))
 
     with bundled_indexed_authority().operation() as operation:
         report = asyncio.run(
-            discover_filed_history(filed_data_port=_DiscoveryPort(), profile=profile, today=_TODAY, operation=operation)
+            discover_filed_history(filed_data_port=port, profile=profile, today=_TODAY, operation=operation)
         )
 
+    assert port.operations == ["live-expedientes-read"]
     assert report.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
 
 
 def test_discovery_reports_what_the_register_holds_and_asks_only_what_can_be_read() -> None:
     """An offered pair is not a filed one: only the register's own answers make a pair filed."""
-    asked: dict[tuple[str, int], bool] = {}
     this_year = _TODAY.year
-
-    class _SearchedPort(UnavailableFiledDataCapturePort):
-        @override
-        async def discover_availability(self, *, operation: str, **kwargs: object) -> _AvailabilityReport:
-            del operation
-            modelos = cast(Collection[str], kwargs["modelos"])
-            ask = cast(Callable[[str, int], bool], kwargs["ask"])
-            assert "303" in modelos and "005" not in modelos
-            asked.update({("303", year): ask("303", year) for year in range(this_year - 3, this_year + 2)})
-            return _AvailabilityReport(
-                items=(
-                    _Availability(modelo="005", ejercicios=()),
-                    _Availability(modelo="130", ejercicios=(), years_read=False),
-                    _Availability(modelo="303", ejercicios=tuple(range(this_year + 1, this_year - 4, -1))),
-                ),
-                discovered_at=datetime(2026, 8, 7, 10, 0, tzinfo=UTC),
-                answered_pairs=(("303", this_year, None), ("303", this_year - 1, 4), ("303", this_year - 2, 0)),
-            )
+    form = _ScriptedForm(
+        ("005", "130", "303"),
+        {
+            ("303", this_year): filed_register_answer(
+                "303",
+                this_year,
+                FiledRegisterAnswerKind.FAILED,
+                failure_reason=FiledRegisterFailureReason.FORM_MESSAGE,
+            ),
+            ("303", this_year - 1): filed_register_answer(
+                "303", this_year - 1, FiledRegisterAnswerKind.ROWS, rows=_quarterly_rows("303", this_year - 1)
+            ),
+            ("130", this_year): filed_register_answer(
+                "130", this_year, FiledRegisterAnswerKind.NOT_READABLE_WITH_SIGN_IN
+            ),
+        },
+    )
 
     with bundled_indexed_authority().operation() as operation:
         report = asyncio.run(
             discover_filed_history(
-                filed_data_port=_SearchedPort(),
+                filed_data_port=_ScriptedRegisterPort(form),
                 today=_TODAY,
                 operation=operation,
                 year_from=this_year - 2,
-                search_register=True,
+                year_to=this_year + 1,
             )
         )
 
-    assert [year for (_modelo, year), wanted in asked.items() if wanted] == [this_year - 2, this_year - 1, this_year]
+    # A year that has not begun is not asked for, an unoffered modelo is not asked at all,
+    # and a sign-in refusal settles its modelo with one question.
+    assert sorted(form.asked) == [
+        ("130", this_year),
+        ("303", this_year - 2),
+        ("303", this_year - 1),
+        ("303", this_year),
+    ]
     assert [(filing.modelo, filing.ejercicio, filing.declaration_count) for filing in report.filed] == [
         ("303", this_year - 1, 4)
     ]
-    assert report.searched_count == 3
-    assert [(pair.modelo, pair.ejercicio) for pair in report.unanswered] == [
+    assert report.searched_count == 6
+    assert {(pair.modelo, pair.ejercicio) for pair in report.unanswered} == {
         ("303", this_year),
         ("130", this_year),
         ("130", this_year - 1),
         ("130", this_year - 2),
-    ]
+    }
     assert report.offered_modelos_not_read == ("005",)
-    assert report.walk_pairs == (("303", this_year), ("303", this_year - 1), ("303", this_year - 2))
+    assert {("303", this_year), ("303", this_year - 1), ("303", this_year - 2)} <= set(report.walk_pairs)
 
 
 def test_an_offered_set_avoiding_every_excluded_modelo_reads_as_likely_nif_scoped() -> None:

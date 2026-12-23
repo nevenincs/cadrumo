@@ -7391,6 +7391,24 @@ live:
         other: 'Re-capturing modelo {modelo} {period} {ejercicio} changed {count}
           previously observed casilla values: {casillas}. AEAT may hold a corrected
           filing.'
+    register:
+      no_listing:
+        form_message: The AEAT register answered the search for Modelo {modelo}, ejercicio
+          {ejercicio} with a message that was not recognised, so its filings were
+          not read.
+        form_undrivable: The AEAT register form stopped responding during the search
+          for Modelo {modelo}, ejercicio {ejercicio}, so its filings were not read.
+        incomplete_listing: The AEAT register showed only part of the list for Modelo
+          {modelo}, ejercicio {ejercicio}, so its filings were not read.
+        not_asked: Modelo {modelo}, ejercicio {ejercicio} was not asked in this sync.
+          This says nothing about whether it was filed.
+        not_readable_with_sign_in: The AEAT does not show Modelo {modelo} filings
+          with this sign-in method, so ejercicio {ejercicio} was not read.
+        rows_shown: It showed {shown} of {announced} rows.
+        session_ended: The AEAT session ended before Modelo {modelo}, ejercicio {ejercicio}
+          was read. Sign in again and repeat the sync.
+        timeout: The AEAT register did not answer in time for Modelo {modelo}, ejercicio
+          {ejercicio}, so its filings were not read.
 llm:
   evidence:
     off_host_barred: 'Refused: this installation never sends taxpayer documents off

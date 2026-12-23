@@ -7,6 +7,7 @@ import asyncio
 import importlib
 import inspect
 import textwrap
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -29,7 +30,6 @@ from cadrumo.entrypoints.live_state_composition import compose_notifications_por
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope, DisclosureCategory
 
-from ...adapters.outbound.aeat.sede.schema import FiledDeclarationAvailability, FiledDeclarationAvailabilityReport
 from ...adapters.outbound.aeat.sede.tests.declarations_register_test_support import (
     RoutedFiledDataCapturePort,
     aeat_sede_fixture,
@@ -58,8 +58,12 @@ from ...application.live.filed_history_events import (
     FILED_HISTORY_PAIR_PROGRESS_UNIT,
     FILED_HISTORY_PAIR_REFUSAL_CODE,
     FILED_HISTORY_PHASE_DISCOVERY,
+    FILED_HISTORY_PHASE_FINALIZATION,
     FILED_HISTORY_PHASE_IVA_WALLET,
     FILED_HISTORY_PHASE_NOTIFICATIONS,
+    FILED_HISTORY_PHASE_PAIR_WALK,
+    FILED_HISTORY_PHASE_PROVENANCE,
+    FILED_HISTORY_PHASE_REGISTER_ACCESS,
 )
 from ...application.live.filed_history_operation import (
     FILED_HISTORY_OPERATION_DEFINITION_ID,
@@ -83,11 +87,13 @@ from ...application.live.filed_history_pull import (
     pull_filed_history,
 )
 from ...application.live.filed_observation_ports import FiledObservationPersistencePorts
+from ...application.live.filed_register_ledger import FiledRegisterLedgerPort
 from ...application.live.iva_remote_state_ports import IvaRemoteStatePort
 from ...application.live.iva_wallet_target import next_iva_wallet_target
 from ...application.live.notification_ports import NotificationsPorts
 from ...application.live.session import SessionWriteReporter
 from ...application.live.tests.filed_observation_test_support import in_memory_filed_observation_test_bundle
+from ...application.live.tests.walked_register_questions import listed_nothing_availability
 from ...application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...application.operations.capabilities import OperationOwnedResource
 from ...application.operations.errors import OperationUnsettledError
@@ -118,6 +124,7 @@ from ...core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from ...core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from ...core.period import Period
 from ...core.register_scoping_signal import RegisterScopingSignal
 from ...domain.deadlines.models import TaxpayerProfile
@@ -188,8 +195,11 @@ class _DeterministicFiledHistoryDiscovery:
         operation: PinnedAuthorityOperation,
         year_from: int | None = None,
         year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        full: bool = False,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport:
-        del year_from, year_to
+        del year_from, year_to, register_ledger, full, cancelled
         del filed_data_port
         assert effect_guard is not None and on_session_write is not None
         self.profile = profile
@@ -200,20 +210,14 @@ class _DeterministicFiledHistoryDiscovery:
             await self._release.wait()
         return filed_history_discovery_report(
             expected=ExpectedFiledDeclarationGrid(),
-            availability=FiledDeclarationAvailabilityReport(
-                items=(
-                    FiledDeclarationAvailability(
-                        modelo=self._modelo,
-                        ejercicios=(self._ejercicio,),
-                    ),
-                ),
-                discovered_at=_NOW,
-            ),
+            availability=listed_nothing_availability((self._modelo, self._ejercicio)),
         )
 
 
 def _local_pull(
     discover: FiledHistoryDiscoveryPort,
+    *,
+    forward_stop: bool = True,
 ) -> FiledHistoryPull:
     """Bind the canonical composition to deterministic discovery/register inputs."""
 
@@ -234,9 +238,11 @@ def _local_pull(
         iva_wallet_target: FiledHistoryWalletTarget,
         *,
         operation: PinnedAuthorityOperation,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryOnboardingRun:
         with bundled_indexed_authority().operation() as operation:
             return await pull_filed_history(
+                cancelled=cancelled if forward_stop else None,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 browser_session_factory=browser_session_factory,
                 operator_scope_ports=operator_scope_ports,
@@ -290,7 +296,9 @@ def _routed_pull(discover: FiledHistoryDiscoveryPort):
         iva_wallet_target: FiledHistoryWalletTarget,
         *,
         operation: PinnedAuthorityOperation,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryOnboardingRun:
+        del cancelled
         del filed_data_port
         async with open_routed_declarations_register((document,), ver_click_timeout_ms=1500) as (register, routed):
             with bundled_indexed_authority().operation() as operation:
@@ -337,8 +345,11 @@ def _composition_discovery(
         operation: PinnedAuthorityOperation,
         year_from: int | None = None,
         year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        full: bool = False,
+        cancelled: Callable[[], bool] | None = None,
     ) -> FiledHistoryDiscoveryReport:
-        del year_from, year_to
+        del year_from, year_to, register_ledger, full, cancelled
         del filed_data_port, profile, today, effect_guard, on_session_write
         return FiledHistoryDiscoveryReport(
             pairs=pairs,
@@ -364,17 +375,23 @@ def _unserved_wallet_target(day: date) -> None:
 
 
 _COMPOSITION_TODAY = date(2026, 3, 15)
+#: Every year is calculable, so a discovered pair is asked of the register; the
+#: application-only register refuses each question, which the sweep reports as a form that stopped answering.
+_REGISTER_REFUSAL = "filed_register_form_undrivable"
 
 
-def _run_composition(
-    *pairs: FiledHistoryDiscoveryPair,
+def _pull_composition(
+    discovery: FiledHistoryDiscoveryPort,
+    *,
     tmp_path: Path,
     dry_run: bool = False,
     profile: TaxpayerProfile | None = None,
+    today: date | None = None,
     iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
-):
+) -> FiledHistoryOnboardingRun:
+    """Run the canonical pull as its executor does: under the active profile, with the sync-run repository."""
     composition = _test_filed_history_composition(tmp_path)
-    with bundled_indexed_authority().operation() as operation:
+    with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
         return asyncio.run(
             pull_filed_history(
                 certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
@@ -384,23 +401,41 @@ def _run_composition(
                 notifications_ports=composition.notifications_ports,
                 ports=composition.ports,
                 filed_data_port=composition.filed_data_port,
-                output_root=tmp_path,
+                output_root=tmp_path / "filed",
                 iva_wallet_target=iva_wallet_target,
                 profile=profile,
-                today=_COMPOSITION_TODAY,
+                today=today,
                 dry_run=dry_run,
-                discover=_composition_discovery(*pairs),
+                discover=discovery,
+                sync_run_repository=SyncRunRecordRepository(),
                 operation=operation,
             ),
         )
+
+
+def _run_composition(
+    *pairs: FiledHistoryDiscoveryPair,
+    tmp_path: Path,
+    dry_run: bool = False,
+    profile: TaxpayerProfile | None = None,
+    iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
+) -> FiledHistoryOnboardingRun:
+    return _pull_composition(
+        _composition_discovery(*pairs),
+        tmp_path=tmp_path,
+        dry_run=dry_run,
+        profile=profile,
+        today=_COMPOSITION_TODAY,
+        iva_wallet_target=iva_wallet_target,
+    )
 
 
 def test_canonical_composition_preserves_every_discovered_pair_and_refusal(tmp_path: Path) -> None:
     run = _run_composition(_composition_pair("100"), _composition_pair("303"), tmp_path=tmp_path)
 
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [("100", 2000), ("303", 2000)]
-    assert all(pair.refused for pair in run.pairs)
-    assert all(pair.failure_type == "LiveApplicationInputError" for pair in run.pairs)
+    assert all(pair.refused and pair.walk_attempted and not pair.walk_completed for pair in run.pairs)
+    assert all(pair.failure_type == _REGISTER_REFUSAL for pair in run.pairs)
     assert run.evidence_notices == ()
 
 
@@ -426,32 +461,15 @@ def test_canonical_composition_preserves_the_discovery_scoping_signal(tmp_path: 
         _composition_pair("303"),
         scoping_signal=RegisterScopingSignal.LIKELY_UNIVERSAL,
     )
-    composition = _test_filed_history_composition(tmp_path)
-
-    with bundled_indexed_authority().operation() as operation:
-        run = asyncio.run(
-            pull_filed_history(
-                certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
-                browser_session_factory=composition.browser_session_factory,
-                operator_scope_ports=composition.operator_scope_ports,
-                iva_remote_state_port=composition.iva_remote_state_port,
-                notifications_ports=composition.notifications_ports,
-                ports=composition.ports,
-                filed_data_port=composition.filed_data_port,
-                output_root=tmp_path,
-                iva_wallet_target=_unserved_wallet_target,
-                discover=discovery,
-                operation=operation,
-            )
-        )
+    run = _pull_composition(discovery, tmp_path=tmp_path)
 
     assert run.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
 
 
 def test_canonical_composition_dry_run_preserves_scope_without_provenance(tmp_path: Path) -> None:
     pairs = (_composition_pair("100"), _composition_pair("303"))
-    normal = _run_composition(*pairs, tmp_path=tmp_path)
-    preview = _run_composition(*pairs, tmp_path=tmp_path, dry_run=True)
+    normal = _run_composition(*pairs, tmp_path=tmp_path / "normal")
+    preview = _run_composition(*pairs, tmp_path=tmp_path / "preview", dry_run=True)
 
     assert [(pair.modelo, pair.ejercicio) for pair in preview.pairs] == [
         (pair.modelo, pair.ejercicio) for pair in normal.pairs
@@ -487,7 +505,7 @@ def test_canonical_composition_empty_discovery_short_circuits_truthfully(tmp_pat
     assert run.stage_failures == ("discovery: no modelo/ejercicio pair to walk",)
 
 
-def test_definition_declares_recorded_non_stoppable_execution(tmp_path: Path) -> None:
+def test_definition_declares_recorded_cooperatively_stoppable_execution(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path):
         definition = build_filed_history_operation_definition(
             sync_run_repository_factory=SyncRunRecordRepository,
@@ -500,7 +518,7 @@ def test_definition_declares_recorded_non_stoppable_execution(tmp_path: Path) ->
     assert definition.definition_id == FILED_HISTORY_OPERATION_DEFINITION_ID
     assert definition.request_type is FiledHistoryOperationRequest
     assert definition.capabilities.durability is OperationDurability.RECORDED
-    assert definition.capabilities.cancellation is OperationCancellation.UNSUPPORTED
+    assert definition.capabilities.cancellation is OperationCancellation.COOPERATIVE
     assert definition.capabilities.deadline is OperationDeadline.ABSENT
     assert definition.capabilities.owned_resources == frozenset({OperationOwnedResource.PROCESS})
 
@@ -543,7 +561,7 @@ def test_supervisor_refuses_a_foreign_payload_profile_before_capture(tmp_path: P
         assert not discovery_entered.is_set()
 
 
-def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_path: Path) -> None:
+def test_supervisor_records_ordered_safe_progress_and_truthful_partial_effect(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile, ExitStack() as stack:
         authority_operation = stack.enter_context(bundled_indexed_authority().operation())
         discovery_entered = asyncio.Event()
@@ -615,14 +633,13 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
                     FILED_HISTORY_PHASE_EXECUTION,
                     FILED_HISTORY_PHASE_DISCOVERY,
                 ]
-                with pytest.raises(ValueError, match="operation does not support cancellation"):
-                    await supervisor.request_cancel(operation_id)
             finally:
                 release_discovery.set()
             snapshot = await start_task
             assert snapshot.lifecycle is OperationLifecycle.TERMINAL
             assert snapshot.phase_code == FILED_HISTORY_PHASE_SETTLEMENT
-            assert snapshot.effect is OperationEffect.NONE
+            assert snapshot.terminal_condition is OperationTerminalCondition.SUCCEEDED
+            assert snapshot.effect is OperationEffect.PARTIAL
             assert snapshot.execution_deadline is None
             assert snapshot.cleanup_deadline is None
             events = (await supervisor.replay(operation_id, 0, limit=100)).events
@@ -634,13 +651,25 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
 
     assert snapshot.identity.definition_id == FILED_HISTORY_OPERATION_DEFINITION_ID
     assert result is not None
-    assert result.sync_run_ref is None
+    # The pair is asked of the register and refused there; the sweep still
+    # records its provenance, which is the one write the partial effect names.
+    assert [(pair.modelo, pair.refused, pair.failure_type) for pair in result.pairs] == [
+        ("100", True, _REGISTER_REFUSAL)
+    ]
+    assert result.reached_count == 0 and result.captured_count == 0
+    assert result.sync_run_ref is not None
     assert snapshot.events[-1].code == "operation.terminal"
     assert [event.phase_code for event in events if event.kind is OperationEventKind.PHASE] == [
         FILED_HISTORY_PHASE_PREFLIGHT,
         FILED_HISTORY_PHASE_EXECUTION,
         FILED_HISTORY_PHASE_DISCOVERY,
+        FILED_HISTORY_PHASE_REGISTER_ACCESS,
+        FILED_HISTORY_PHASE_PAIR_WALK,
+        FILED_HISTORY_PHASE_FINALIZATION,
+        FILED_HISTORY_PHASE_PROVENANCE,
         FILED_HISTORY_PHASE_IVA_WALLET,
+        FILED_HISTORY_PHASE_NOTIFICATIONS,
+        AEAT_SIGN_IN_PHASE_CODE,
         FILED_HISTORY_PHASE_NOTIFICATIONS,
         FILED_HISTORY_PHASE_RESULT,
         FILED_HISTORY_PHASE_CLEANUP,
@@ -658,11 +687,84 @@ def test_supervisor_records_ordered_safe_progress_and_truthful_zero_effect(tmp_p
     ]
     assert [event.effect for event in events if event.kind is OperationEventKind.EFFECT] == [
         OperationEffect.UNKNOWN,
-        OperationEffect.NONE,
+        OperationEffect.PARTIAL,
     ]
     assert discovery.profile is taxpayer
     assert wallet_days == [request.payload.today]
     assert result.iva_wallet_status == IVA_WALLET_SKIPPED_NO_TARGET
+
+
+@pytest.mark.parametrize("forward_stop", [True, False], ids=["seen_between_requests", "met_at_a_write_fence"])
+def test_supervisor_stops_a_pull_asked_to_cancel_and_starts_nothing_more(tmp_path: Path, forward_stop: bool) -> None:
+    """A cancellation settles as cancelled with no later stage, no write and no result.
+
+    It is taken between two requests; one that is only met when a write is about
+    to begin is refused there, before anything is written, and settles the same.
+    """
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile, ExitStack() as stack:
+        authority_operation = stack.enter_context(bundled_indexed_authority().operation())
+        discovery_entered = asyncio.Event()
+        release_discovery = asyncio.Event()
+        definition = build_filed_history_operation_definition(
+            sync_run_repository_factory=SyncRunRecordRepository,
+            composition_factory=_test_filed_history_composition,
+            browser_resources_factory=BrowserRuntimeResourceScope,
+            pull=_local_pull(
+                _DeterministicFiledHistoryDiscovery(entered=discovery_entered, release=release_discovery),
+                forward_stop=forward_stop,
+            ),
+            profile_resolver=lambda _operation: None,
+            provider_preflight=lambda _profile_id, _operation: None,
+        )
+        _, _, _, supervisor, _ = build_supervised_operation(
+            tmp_path=tmp_path,
+            objects=profile.repository,
+            authority=authority_operation,
+            registry=_registered_filed_history_definition(definition),
+            now=_NOW,
+        )
+        request = OperationRequest(
+            definition_id=definition.definition_id,
+            subject_ref=profile_operation_subject(profile.bucket_id),
+            payload=FiledHistoryOperationRequest(
+                profile_id=UUID(profile.bucket_id), output_root=tmp_path / "filed", today=_NOW.date()
+            ),
+        )
+
+        async def run():
+            operation_id = await supervisor.submit(request, operation_id="4" * 64)
+            start_task = asyncio.create_task(run_to_terminal(supervisor, operation_id))
+            entered = asyncio.create_task(discovery_entered.wait())
+            await asyncio.wait({entered, start_task}, timeout=10, return_when=asyncio.FIRST_COMPLETED)
+            if not discovery_entered.is_set():
+                entered.cancel()
+                if start_task.done():
+                    await start_task
+                raise AssertionError("filed-history pull did not reach deterministic discovery")
+            try:
+                await supervisor.request_cancel(operation_id)
+            finally:
+                release_discovery.set()
+            snapshot = await asyncio.wait_for(start_task, timeout=30)
+            return snapshot, (await supervisor.replay(operation_id, 0, limit=100)).events
+
+        snapshot, events = asyncio.run(run())
+
+    assert snapshot.lifecycle is OperationLifecycle.TERMINAL
+    assert snapshot.terminal_receipt is not None
+    assert snapshot.terminal_receipt.condition is OperationTerminalCondition.CANCELLED
+    assert snapshot.terminal_receipt.result_ref is None
+    effects = [event.effect for event in events if event.kind is OperationEventKind.EFFECT]
+    assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE], (effects, snapshot.effect)
+    assert snapshot.effect is OperationEffect.NONE
+    phases = [event.phase_code for event in events if event.kind is OperationEventKind.PHASE]
+    assert phases[:3] == [FILED_HISTORY_PHASE_PREFLIGHT, FILED_HISTORY_PHASE_EXECUTION, FILED_HISTORY_PHASE_DISCOVERY]
+    assert not {
+        FILED_HISTORY_PHASE_IVA_WALLET,
+        FILED_HISTORY_PHASE_NOTIFICATIONS,
+        FILED_HISTORY_PHASE_RESULT,
+        FILED_HISTORY_PHASE_SETTLEMENT,
+    } & set(phases)
 
 
 @pytest.mark.parametrize("names_root", [True, False], ids=["named_root", "configured_default_root"])
@@ -780,6 +882,7 @@ def test_supervisor_receipt_joins_the_exact_encrypted_child_after_settlement(tmp
             lease_token_factory=lambda: "6" * 64,
             clock=lambda: _NOW,
             lease_duration=timedelta(minutes=5),
+            cleanup_timeout=timedelta(minutes=2),
         )
         request = OperationRequest(
             definition_id=definition.definition_id,
@@ -902,6 +1005,7 @@ def test_frontend_projects_the_public_result_without_the_private_type(tmp_path: 
             lease_token_factory=lambda: "9" * 64,
             clock=lambda: _NOW,
             lease_duration=timedelta(minutes=5),
+            cleanup_timeout=timedelta(minutes=2),
         )
         request = OperationRequest(
             definition_id=definition.definition_id,
@@ -1048,6 +1152,7 @@ def test_public_registration_uses_a_strict_profile_bound_request_schema(tmp_path
         "year_to",
         "limit",
         "dry_run",
+        "full",
     )
     assert "TaxpayerProfile" not in request_schema.get("$defs", {})
 
@@ -1208,7 +1313,9 @@ def test_supervisor_retains_filed_provider_cleanup_before_terminal_settlement(
             iva_wallet_target: FiledHistoryWalletTarget,
             *,
             operation: PinnedAuthorityOperation,
+            cancelled: Callable[[], bool] | None = None,
         ) -> FiledHistoryOnboardingRun:
+            del cancelled
             try:
                 if attached_primary:
                     try:
@@ -1284,7 +1391,7 @@ def test_canonical_composition_plans_only_the_nominated_pairs(tmp_path: Path) ->
     run = _run_composition(first, second, tmp_path=tmp_path, dry_run=True)
 
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == [("100", 2000), ("303", 2001)]
-    assert len(run.refused_pairs) == 2 and all(pair.failure_type == "LiveApplicationInputError" for pair in run.pairs)
+    assert len(run.refused_pairs) == 2 and all(pair.failure_type == _REGISTER_REFUSAL for pair in run.pairs)
     assert all(pair.signals == (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,) for pair in run.pairs)
     # No rectangular planner runs, so the two unnominated coordinates add no stage failure.
     assert run.stage_failures == ()

@@ -49,6 +49,11 @@ from ...application.live.filed_single_capture_operation import (
     build_filed_single_capture_registration,
 )
 from ...application.live.session import SessionWriteReporter
+from ...application.live.tests.walked_register_questions import (
+    TEST_SIGN_IN_METHOD,
+    WalkedRegisterQuestions,
+    walked_question_forms,
+)
 from ...application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from ...application.modelo.reconciliation_import_operation import ModeloReconciliationImportProjection
 from ...application.modelo.reconciliation_pull_operation import (
@@ -135,6 +140,12 @@ class _Register:
     def __init__(self, declaration: _Declaration, observation: FiledDeclaracionObservation) -> None:
         self._declaration = declaration
         self._observation = observation
+
+    sign_in_method = TEST_SIGN_IN_METHOD
+
+    @property
+    def question_forms(self) -> tuple[WalkedRegisterQuestions]:
+        return walked_question_forms(self)
 
     async def walk(self, *, modelo: str, ejercicio: int) -> tuple[FiledRegisterDeclarationProtocol, ...]:
         assert (modelo, ejercicio) == (self._declaration.modelo, self._declaration.ejercicio)

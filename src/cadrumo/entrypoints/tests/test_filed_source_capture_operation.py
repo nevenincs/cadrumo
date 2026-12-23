@@ -160,10 +160,6 @@ class _SyntheticSourcePort:
         del operation
         raise AssertionError("source capture must use the registry dependency port")
 
-    async def discover_availability(self, *, operation: str, **_kwargs: object):
-        del operation
-        raise AssertionError("source capture must not discover register options")
-
 
 class _SyntheticReceiptParser:
     def __init__(self, receipt: Justificante) -> None:

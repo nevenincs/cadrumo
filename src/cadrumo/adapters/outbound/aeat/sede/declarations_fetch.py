@@ -14,6 +14,7 @@ fetch path that forgets the guard.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
@@ -242,21 +243,28 @@ async def capture_row_pdf_artefact(
             f"clicking PDF artefact for {declaration.expediente_id!r} failed: {exc}",
         ) from exc
 
+    # The pop-up is needed only for the address it lands on: the bytes are
+    # fetched over the context, so it is closed before the next one opens.
     try:
-        await cotejo_page.wait_for_load_state(PLAYWRIGHT_WAIT_DOMCONTENTLOADED, timeout=navigation_timeout_ms())
-    except PlaywrightError as exc:
-        raise SedeNavigationError(
-            f"PDF artefact page did not settle for {declaration.expediente_id!r}: {exc}",
-        ) from exc
+        try:
+            await cotejo_page.wait_for_load_state(PLAYWRIGHT_WAIT_DOMCONTENTLOADED, timeout=navigation_timeout_ms())
+        except PlaywrightError as exc:
+            raise SedeNavigationError(
+                f"PDF artefact page did not settle for {declaration.expediente_id!r}: {exc}",
+            ) from exc
 
-    cotejo_url = cotejo_page.url
-    # This module already refused an off-cotejo landing here, which was the
-    # right instinct in the wrong shape: a substring test over the whole URL,
-    # with no authority check and no answer for an unreadable landing. Routed
-    # through the package landing rule it becomes a PATH allow-list, gains the
-    # policy's host and write-token refusals, and refuses a popup that opened
-    # with no readable URL instead of tolerating it.
-    assert_cotejo_read_landing(cotejo_url, policy=read_policy)
+        cotejo_url = cotejo_page.url
+        # This module already refused an off-cotejo landing here, which was the
+        # right instinct in the wrong shape: a substring test over the whole URL,
+        # with no authority check and no answer for an unreadable landing. Routed
+        # through the package landing rule it becomes a PATH allow-list, gains the
+        # policy's host and write-token refusals, and refuses a popup that opened
+        # with no readable URL instead of tolerating it.
+        assert_cotejo_read_landing(cotejo_url, policy=read_policy)
+
+    finally:
+        with suppress(PlaywrightError):
+            await cotejo_page.close()
 
     csv = extract_csv_from_url(cotejo_url)
     pdf_url = AnyHttpUrl(cotejo_document_url(origin_of(cotejo_url), csv))

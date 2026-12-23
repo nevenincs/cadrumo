@@ -15,12 +15,12 @@ import {
   useDoorOff,
   useExternalApplications,
   type DoorOffState,
-  type AgentAccessHost,
   type AgentAccessNotice,
   type AgentAccessRead,
   type DoorChoice,
   type ShownKey,
 } from "../../shell/agentAccess";
+import type { Host } from "../../shell/host";
 import type { UserProfilePort } from "../../shell/userProfile";
 import type {
   AgentClientConfigurations,
@@ -1049,7 +1049,7 @@ export function ExternalApplicationsSettings({
   locale,
   onCopy,
 }: {
-  port: AgentAccessHost;
+  port: NonNullable<Host["agentAccess"]>;
   profiles: UserProfilePort;
   reader: string;
   locale: string;
@@ -1130,7 +1130,11 @@ export function DoorOffSignedOut({
 }
 
 /** The section with nobody signed in, connected to the host. */
-export function DoorOffSettings({ port }: { port: AgentAccessHost }) {
+export function DoorOffSettings({
+  port,
+}: {
+  port: NonNullable<Host["agentAccess"]>;
+}) {
   const { state, switchOff } = useDoorOff(port);
   return <DoorOffSignedOut state={state} onSwitchOff={switchOff} />;
 }
