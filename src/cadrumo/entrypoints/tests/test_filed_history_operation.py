@@ -7,7 +7,7 @@ import asyncio
 import importlib
 import inspect
 import textwrap
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -17,6 +17,10 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import BaseModel
 
+from cadrumo.adapters.outbound.aeat.auth.clave_movil_support import (
+    ClaveMovilApprovalNotReceivedError,
+    ClaveMovilFailureMode,
+)
 from cadrumo.adapters.outbound.aeat.browser.factory import BrowserRuntimeResourceScope, default_browser_session_factory
 from cadrumo.adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
@@ -103,6 +107,7 @@ from ...application.operations.frontend_requests import (
 )
 from ...application.operations.models import OperationRequest, OperationTerminalReceipt
 from ...application.operations.owner import OperationEventEmitter
+from ...application.operations.persistence.events import OperationEvent
 from ...application.operations.persistence.journal import OperationPersistedSnapshot, OperationSecureReferenceStore
 from ...application.operations.projection_services import OperationResultProjectionService
 from ...application.operations.registry import (
@@ -755,7 +760,8 @@ def test_supervisor_stops_a_pull_asked_to_cancel_and_starts_nothing_more(tmp_pat
     assert snapshot.terminal_receipt.condition is OperationTerminalCondition.CANCELLED
     assert snapshot.terminal_receipt.result_ref is None
     effects = [event.effect for event in events if event.kind is OperationEventKind.EFFECT]
-    assert effects == [OperationEffect.UNKNOWN, OperationEffect.NONE], (effects, snapshot.effect)
+    # Nothing was written, so no write fence declared the effect unknown.
+    assert effects == [OperationEffect.NONE], (effects, snapshot.effect)
     assert snapshot.effect is OperationEffect.NONE
     phases = [event.phase_code for event in events if event.kind is OperationEventKind.PHASE]
     assert phases[:3] == [FILED_HISTORY_PHASE_PREFLIGHT, FILED_HISTORY_PHASE_EXECUTION, FILED_HISTORY_PHASE_DISCOVERY]
@@ -765,6 +771,156 @@ def test_supervisor_stops_a_pull_asked_to_cancel_and_starts_nothing_more(tmp_pat
         FILED_HISTORY_PHASE_RESULT,
         FILED_HISTORY_PHASE_SETTLEMENT,
     } & set(phases)
+
+
+def _approval_never_received() -> ClaveMovilApprovalNotReceivedError:
+    """Return the refusal a Cl@ve sign-in raises when the phone approval never arrives."""
+    return ClaveMovilApprovalNotReceivedError(
+        "synthetic approval never received",
+        translated_message="adapters.auth.clave_movil.errors.approval_timeout",
+        failure_mode=ClaveMovilFailureMode.AUTH_COMPLETION_TIMEOUT,
+    )
+
+
+type _DiscoveryStage = Callable[[FiledEffectGuard, SessionWriteReporter, list[str]], Awaitable[None]]
+
+
+async def _refuse_at_sign_in(effect_guard: FiledEffectGuard, on_session_write: SessionWriteReporter, writes: list[str]):
+    del effect_guard, on_session_write, writes
+    raise _approval_never_received()
+
+
+async def _write_then_refuse(effect_guard: FiledEffectGuard, on_session_write: SessionWriteReporter, writes: list[str]):
+    del on_session_write
+    async with effect_guard():
+        writes.append("register-answers")
+    raise _approval_never_received()
+
+
+async def _publish_session_then_fail_a_write(
+    effect_guard: FiledEffectGuard, on_session_write: SessionWriteReporter, writes: list[str]
+):
+    # The order a guarded sign-in publishes a refreshed session in.
+    async with effect_guard():
+        await on_session_write(OperationEffect.UNKNOWN)
+        writes.append("session")
+        await on_session_write(OperationEffect.UPDATED)
+    async with effect_guard():
+        raise OSError("synthetic local write failure")
+
+
+class _StagedDiscovery:
+    """Stop the pull in discovery, where it signs in and first keeps the register's answers."""
+
+    def __init__(self, stage: _DiscoveryStage) -> None:
+        self._stage = stage
+        self.writes: list[str] = []
+
+    async def __call__(
+        self,
+        *,
+        filed_data_port,
+        profile: TaxpayerProfile | None = None,
+        today: date | None = None,
+        effect_guard: FiledEffectGuard | None = None,
+        on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
+        year_from: int | None = None,
+        year_to: int | None = None,
+        register_ledger: FiledRegisterLedgerPort | None = None,
+        full: bool = False,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> FiledHistoryDiscoveryReport:
+        del filed_data_port, profile, today, operation, year_from, year_to, register_ledger, full, cancelled
+        assert effect_guard is not None and on_session_write is not None
+        await self._stage(effect_guard, on_session_write, self.writes)
+        raise AssertionError("a staged discovery always stops the pull")
+
+
+def _settle_staged_pull(
+    tmp_path: Path, discovery: _StagedDiscovery
+) -> tuple[OperationPersistedSnapshot, list[OperationEffect]]:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile, ExitStack() as stack:
+        authority_operation = stack.enter_context(bundled_indexed_authority().operation())
+        definition = build_filed_history_operation_definition(
+            sync_run_repository_factory=SyncRunRecordRepository,
+            composition_factory=_test_filed_history_composition,
+            browser_resources_factory=BrowserRuntimeResourceScope,
+            pull=_local_pull(discovery),
+            profile_resolver=lambda _operation: None,
+            provider_preflight=lambda _profile_id, _operation: None,
+        )
+        _, _, _, supervisor, _ = build_supervised_operation(
+            tmp_path=tmp_path,
+            objects=profile.repository,
+            authority=authority_operation,
+            registry=_registered_filed_history_definition(definition),
+            now=_NOW,
+        )
+        request = OperationRequest(
+            definition_id=definition.definition_id,
+            subject_ref=profile_operation_subject(profile.bucket_id),
+            payload=FiledHistoryOperationRequest(
+                profile_id=UUID(profile.bucket_id), output_root=tmp_path / "filed", today=_NOW.date()
+            ),
+        )
+
+        async def run() -> tuple[OperationPersistedSnapshot, tuple[OperationEvent, ...]]:
+            operation_id = await supervisor.submit(request, operation_id="6" * 64)
+            snapshot = await run_to_terminal(supervisor, operation_id)
+            return snapshot, (await supervisor.replay(operation_id, 0, limit=100)).events
+
+        snapshot, events = asyncio.run(run())
+    return snapshot, [event.effect for event in events if event.kind is OperationEventKind.EFFECT]
+
+
+def test_supervisor_settles_a_pull_refused_at_sign_in_with_no_effect(tmp_path: Path) -> None:
+    """A sign-in the phone never approved ends the pull before any local write: nothing changed."""
+    discovery = _StagedDiscovery(_refuse_at_sign_in)
+
+    snapshot, effects = _settle_staged_pull(tmp_path, discovery)
+
+    assert snapshot.terminal_condition is OperationTerminalCondition.REFUSED
+    assert snapshot.effect is OperationEffect.NONE
+    assert snapshot.terminal_receipt is not None
+    assert snapshot.terminal_receipt.effect is OperationEffect.NONE
+    assert effects == []
+    assert discovery.writes == []
+
+
+def test_supervisor_keeps_an_unknown_effect_for_a_pull_refused_after_a_write_began(tmp_path: Path) -> None:
+    """Once a write fence was entered, a later refusal cannot prove what the pull left behind."""
+    discovery = _StagedDiscovery(_write_then_refuse)
+
+    snapshot, effects = _settle_staged_pull(tmp_path, discovery)
+
+    assert snapshot.terminal_condition is OperationTerminalCondition.REFUSED
+    assert snapshot.effect is OperationEffect.UNKNOWN
+    assert snapshot.terminal_receipt is not None
+    assert snapshot.terminal_receipt.effect is OperationEffect.UNKNOWN
+    assert effects == [OperationEffect.UNKNOWN]
+    assert discovery.writes == ["register-answers"]
+
+
+def test_supervisor_keeps_an_unknown_effect_for_a_write_failing_after_a_session_was_published(
+    tmp_path: Path,
+) -> None:
+    """A published session's update does not stand for a later write that failed part way."""
+    discovery = _StagedDiscovery(_publish_session_then_fail_a_write)
+
+    snapshot, effects = _settle_staged_pull(tmp_path, discovery)
+
+    assert snapshot.terminal_condition is OperationTerminalCondition.FAILED
+    assert snapshot.effect is OperationEffect.UNKNOWN
+    assert snapshot.terminal_receipt is not None
+    assert snapshot.terminal_receipt.effect is OperationEffect.UNKNOWN
+    assert effects == [
+        OperationEffect.UNKNOWN,
+        OperationEffect.UNKNOWN,
+        OperationEffect.UPDATED,
+        OperationEffect.UNKNOWN,
+    ]
+    assert discovery.writes == ["session"]
 
 
 @pytest.mark.parametrize("names_root", [True, False], ids=["named_root", "configured_default_root"])
@@ -1217,7 +1373,7 @@ async def _assert_cleanup_failure_settles_terminal(owner, settlement):
     terminal = await asyncio.wait_for(settlement, timeout=10)
     assert terminal.lifecycle is OperationLifecycle.TERMINAL
     assert terminal.terminal_condition is OperationTerminalCondition.FAILED
-    assert terminal.effect is OperationEffect.UNKNOWN
+    assert terminal.effect is OperationEffect.NONE
     assert terminal.terminal_receipt is not None
     assert owner.calls == 3
     assert owner.released is True
@@ -1231,7 +1387,7 @@ async def _assert_persistent_cleanup_failure_retains_operation(owner, settlement
     assert retained.resources == (owner,)
     pending = await supervisor.inspect(operation_id)
     assert pending.lifecycle is OperationLifecycle.RUNNING
-    assert pending.effect is OperationEffect.UNKNOWN
+    assert pending.effect is OperationEffect.NONE
     assert pending.terminal_receipt is None
     assert owner.calls == 3
     assert owner.released is False
@@ -1250,7 +1406,7 @@ async def _assert_provider_cleanup_in_flight(
     assert settlement.done() is False
     in_flight = await supervisor.inspect(operation_id)
     assert in_flight.lifecycle is OperationLifecycle.RUNNING
-    assert in_flight.effect is OperationEffect.UNKNOWN
+    assert in_flight.effect is OperationEffect.NONE
     assert in_flight.terminal_receipt is None
     assert len(failures) == 1
     if attached_primary:

@@ -352,11 +352,10 @@ class FiledDiscoverExecutor:
         resources = await own_provider_browser(
             context, self._browser_resources_factory, acquire_phase=_DISCOVER_PHASES[1]
         )
-        # The sweep's answers are kept, so an interruption is never read as no change.
-        session_receipt = await track_capture_session(context, may_write=True)
         stop = CooperativeStop(context)
-        stop.track(session_receipt)
-        local = LocalEffectTracker(stop.fenced(context.cancellation.irreversible_section))
+        session_receipt = stop.track(LiveSessionWriteReceipt(context.events.effect))
+        # The sweep's answers are kept: storing them declares the effect unknown as it begins.
+        local = LocalEffectTracker(stop.write_fence())
 
         try:
             report = await self._discover(

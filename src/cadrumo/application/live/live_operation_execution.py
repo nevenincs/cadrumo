@@ -141,6 +141,27 @@ class CooperativeStop:
 
         return fence
 
+    def write_fence(self) -> FiledEffectGuard:
+        """Return the fence each local write enters: a fresh irreversible section that marks the effect unknown first.
+
+        Nothing is declared until a write begins, so a run that ends before its
+        first write settles with no effect; the diagnostic a refused sign-in
+        keeps is custody of that attempt, not an effect, and enters no fence.
+        The declaration is repeated after a
+        completed session write reported its update, so a later interrupted
+        write is never settled as that update.
+        """
+        context = self._context
+
+        @asynccontextmanager
+        async def guard() -> AsyncGenerator[None]:
+            async with context.cancellation.irreversible_section():
+                if self._writes and context.effect is not OperationEffect.UNKNOWN:
+                    await context.events.effect(OperationEffect.UNKNOWN)
+                yield
+
+        return self.fenced(guard)
+
     async def acknowledged(self) -> bool:
         """Acknowledge a waiting cancellation with the effect of the fences completed; ``False`` when none waits."""
         if not self.requested():

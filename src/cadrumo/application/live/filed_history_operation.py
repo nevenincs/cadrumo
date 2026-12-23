@@ -574,17 +574,15 @@ class FiledHistoryOperationExecutor:
         self._provider_preflight(request.payload.profile_id, context.authority_operation)
         profile = self._profile_resolver(context.authority_operation)
         await context.events.phase(FILED_HISTORY_PHASE_EXECUTION)
-        # The delegated service contains several atomic secure writes. Until it
-        # returns its typed accounting, an unexpected interruption cannot prove
-        # whether none or some of those writes committed.
-        if not request.payload.dry_run:
-            await context.events.effect(OperationEffect.UNKNOWN)
         composition = self._composition_factory(output_root, operation=context.authority_operation)
         browser_resources = self._browser_resources_factory()
         context.cleanup.own(browser_resources, family=OperationOwnedResource.PROCESS)
         session_receipt = stop.track(LiveSessionWriteReceipt(context.events.effect))
         authority_operation = context.authority_operation
         fence = stop.fenced(context.cancellation.irreversible_section)
+        # The delegated service makes several atomic secure writes; each declares
+        # the effect unknown as it begins, until the typed accounting settles it.
+        write_fence = stop.write_fence()
 
         def wallet_target(day: date) -> Period | None:
             return self._wallet_target_resolver(authority_operation, day)
@@ -605,7 +603,7 @@ class FiledHistoryOperationExecutor:
                 composition.certificate_secret_backend_factory,
                 composition.browser_session_factory,
                 composition.operator_scope_ports,
-                fence,
+                write_fence,
                 session_receipt,
                 wallet_target,
                 operation=authority_operation,

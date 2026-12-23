@@ -15,6 +15,10 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel
 
+from cadrumo.adapters.outbound.aeat.auth.clave_movil_support import (
+    ClaveMovilApprovalNotReceivedError,
+    ClaveMovilFailureMode,
+)
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.live.filed_data_ports import (
     FiledDataCapturePort,
@@ -52,6 +56,7 @@ from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from cadrumo.core.operations import (
     OperationEffect,
+    OperationEventKind,
     OperationFrontendProjection,
     OperationLifecycle,
     OperationTerminalCondition,
@@ -74,6 +79,7 @@ from .supervised_operation_rig import (
     assert_foreign_profile_refused,
     build_supervised_operation,
     operation_access_context,
+    run_to_terminal,
     settle_and_project,
 )
 
@@ -224,6 +230,40 @@ class _SyntheticFiledDataPort:
         # The listing opens the register first; discovery opens it second.
         opened = self.register if len(self.register_authorities) == 1 else self.discovered
         yield cast(FiledDataRegisterPort, opened)
+
+
+class _ApprovalNeverReceived:
+    """Open no register: the Cl@ve sign-in it needs is refused because the phone never approved it."""
+
+    async def __aenter__(self) -> FiledDataRegisterPort:
+        raise ClaveMovilApprovalNotReceivedError(
+            "synthetic approval never received",
+            translated_message="adapters.auth.clave_movil.errors.approval_timeout",
+            failure_mode=ClaveMovilFailureMode.AUTH_COMPLETION_TIMEOUT,
+        )
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        del exc_info
+
+
+class _RefusedSignInPort:
+    """A provider whose every register opening is refused at sign-in."""
+
+    def __init__(self) -> None:
+        self.openings = 0
+
+    def open_register(
+        self,
+        *,
+        operation: str,
+        authority_operation: PinnedAuthorityOperation | None = None,
+        effect_guard: FiledEffectGuard | None = None,
+        on_session_write: SessionWriteReporter | None = None,
+    ) -> _ApprovalNeverReceived:
+        del operation, authority_operation
+        assert effect_guard is not None and on_session_write is not None
+        self.openings += 1
+        return _ApprovalNeverReceived()
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,3 +522,47 @@ def test_supervisor_records_filed_list_and_discover_for_exact_external_client_pr
     assert all(resource.activation_entries == 1 for resource in resources)
     assert all(resource.closed and resource.close_calls == 1 for resource in resources)
     assert all(resource.activation_depth == 0 for resource in resources)
+
+
+def test_supervisor_settles_a_discovery_refused_at_sign_in_with_no_effect(tmp_path: Path) -> None:
+    """A sign-in the phone never approved ends discovery before it keeps any answer: nothing changed."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile, bundled_indexed_authority().operation() as authority:
+        profile_id = UUID(profile.bucket_id)
+        refusing_port = _RefusedSignInPort()
+        ledger = _MemoryLedger()
+        composition = _Composition(
+            filed_data_port=cast(FiledDataCapturePort, refusing_port),
+            ports=cast(FiledObservationPersistencePorts, cast(object, SimpleNamespace(register_ledger=ledger))),
+        )
+        definition = build_filed_discover_definition(
+            composition_factory=lambda *, operation: cast(FiledReadComposition, composition),
+            browser_resources_factory=ProcessResourceScope,
+            provider_preflight=lambda _profile_id, _authority: None,
+            profile_resolver=lambda _authority: None,
+        )
+        registry = OperationRegistry(
+            definitions=(definition,), public_registrations=(build_filed_discover_registration(definition),)
+        )
+        _, _, _, supervisor, _ = build_supervised_operation(
+            tmp_path=tmp_path, objects=profile.repository, authority=authority, registry=registry, now=_NOW
+        )
+        request = OperationRequest(
+            definition_id=FILED_DISCOVER_DEFINITION_ID,
+            subject_ref=profile_operation_subject(profile.bucket_id),
+            payload=FiledDiscoverRequest(profile_id=profile_id, year_from=_FILING_YEAR - 1, year_to=_FILING_YEAR),
+        )
+
+        async def run():
+            operation_id = await supervisor.submit(request, operation_id="5" * 64)
+            terminal = await run_to_terminal(supervisor, operation_id)
+            return terminal, (await supervisor.replay(operation_id, 0, limit=100)).events
+
+        terminal, events = asyncio.run(run())
+
+    assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+    assert terminal.effect is OperationEffect.NONE
+    assert terminal.terminal_receipt is not None
+    assert terminal.terminal_receipt.effect is OperationEffect.NONE
+    assert [event.effect for event in events if event.kind is OperationEventKind.EFFECT] == []
+    assert refusing_port.openings == 1
+    assert ledger.stores == 0
