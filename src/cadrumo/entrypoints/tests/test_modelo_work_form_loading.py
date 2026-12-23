@@ -242,18 +242,19 @@ def _assert_the_override_survives_recalculation(form: ModeloWorkForm) -> None:
     assert form.calculation_revision_id is not None
 
 
-def test_only_the_registry_declared_target_of_the_projection_offers_it(tmp_path: Path) -> None:
-    """The annual return of the year the projection was authored for offers the estimate; nothing else does.
+def test_the_annual_returns_that_print_the_mapped_boxes_offer_the_projection(tmp_path: Path) -> None:
+    """The annual return of the year the projection was authored for offers the estimate, and so does an earlier one.
 
-    The quarterly declaration the estimate is built from, and the annual return of a
-    year whose revision the projection declaration was not authored against, do not.
+    No year is refused for its year: the earlier year reads the projection declaration from
+    its nearest edition, and its form prints the mapped boxes with the same meaning, so it
+    offers the estimate too. The quarterly declaration the estimate is built from does not.
     """
     with seeded_operator_work(tmp_path / "annual", modelo="100", filing_year=2025, period_code="0A") as work:
         assert _load(work, None).form.projectable is True
     with seeded_operator_work(tmp_path / "quarter", modelo="130", filing_year=2025, period_code="1T") as work:
         assert _load(work, None).form.projectable is False
     with seeded_operator_work(tmp_path / "earlier", modelo="100", filing_year=2024, period_code="0A") as work:
-        assert _load(work, None).form.projectable is False
+        assert _load(work, None).form.projectable is True
 
 
 def test_each_box_says_where_its_edit_is_submitted(tmp_path: Path) -> None:
