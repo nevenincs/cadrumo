@@ -3979,8 +3979,8 @@ application:
         nem felelt meg az ellenőrzésnek.
       m303_filing_evidence_joint_return_unanswered: 'Hiányzik a válaszod arra, hogy
         ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás
-        kiszámításakor az ordinary_m303_filing_evidence.joint_return_elected mezőben:
-        true, ha igen, false, ha nem.'
+        kiszámításakor az `ordinary_m303_filing_evidence.joint_return_elected` mezőben:
+        `true`, ha igen, `false`, ha nem.'
       m349_operator_rows_required: Ennek az időszaknak a főkönyvében Közösségen belüli
         ügyletek vannak a Modelo 349 partnersorai nélkül; add hozzá őket a számítás
         előtt.

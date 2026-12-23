@@ -4022,8 +4022,8 @@ application:
         model 303 no ha superat la validació.
       m303_filing_evidence_joint_return_unanswered: 'Falta la teva resposta sobre
         si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa.
-        Dona-la en calcular la declaració, a ordinary_m303_filing_evidence.joint_return_elected:
-        true si ho és, false si no ho és.'
+        Dona-la en calcular la declaració, a `ordinary_m303_filing_evidence.joint_return_elected`:
+        `true` si ho és, `false` si no ho és.'
       m349_operator_rows_required: El llibre d'aquest període té operacions intracomunitàries
         sense les seves files d'operador del Model 349; afegeix-les abans de calcular.
       m390_attestation_attachment_digest_differs: El document adjunt a l'atestació

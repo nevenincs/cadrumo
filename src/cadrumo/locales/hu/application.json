@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "A Modelo 210 %{official_tipo_renta_code} hivatalos tipo-renta kódjához a %{expected_tipo_renta} képletérték szükséges; kapott érték: %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "A(z) %{filing_year}. év %{period} időszaka az év utolsó időszaka, és a Modelo 303 ebben kérdezi meg, hogy mentesülsz-e a Modelo 390 alól. Hiányzik a megerősítésed, hogy nem mentesülsz: rögzítsd az időszak lezárulta után, majd számolj újra. Ha mentesülsz, ez az időszak itt még nem számítható ki.",
 "application.modelo.errors.m303_filing_evidence_invalid": "A Modelo 303 bevallási példányának bizonyítéka nem felelt meg az ellenőrzésnek.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Hiányzik a válaszod arra, hogy ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás kiszámításakor az ordinary_m303_filing_evidence.joint_return_elected mezőben: true, ha igen, false, ha nem.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Hiányzik a válaszod arra, hogy ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás kiszámításakor az `ordinary_m303_filing_evidence.joint_return_elected` mezőben: `true`, ha igen, `false`, ha nem.",
 "application.modelo.errors.m349_operator_rows_required": "Ennek az időszaknak a főkönyvében Közösségen belüli ügyletek vannak a Modelo 349 partnersorai nélkül; add hozzá őket a számítás előtt.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "A 390-es modell alkalmazhatósági nyilatkozatához csatolt dokumentumot a tartalma kivonatától eltérő érték azonosítja. Csatold újra a dokumentumot, hogy a saját kivonata azonosítsa.",
 "application.modelo.errors.m390_attestation_period_year_differs": "A 390-es modell alkalmazhatósági nyilatkozatának időszaka a(z) %{period_year}. évhez tartozik, de a nyilatkozat a(z) %{filing_year}. bevallási évre szól. Használj a bevallási év időszakát.",
@@ -2897,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "76c6067fd2f79e8c309ad5bc8859e74ab52b93f339424df31fcf3b971c42f8cd"
+"source_sha256": "9b518208ae1c498de729241a7171221eaa5658136888cbb303c20498daac3ffb"
 }

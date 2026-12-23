@@ -3849,8 +3849,8 @@ application:
       m303_filing_evidence_invalid: Modelo 303 filing-instance evidence failed validation.
       m303_filing_evidence_joint_return_unanswered: 'Your answer to whether this is
         a joint Modelo 303 return is missing, and it is never assumed. Give it when
-        you calculate the return, in ordinary_m303_filing_evidence.joint_return_elected:
-        true if it is, false if it is not.'
+        you calculate the return, in `ordinary_m303_filing_evidence.joint_return_elected`:
+        `true` if it is, `false` if it is not.'
       m349_operator_rows_required: This period's ledger has intra-community operations
         without their Modelo 349 operator rows; add them before calculating.
       m390_attestation_attachment_digest_differs: The document attached to the Modelo

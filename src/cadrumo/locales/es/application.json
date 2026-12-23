@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El código oficial de tipo de renta %{official_tipo_renta_code} del Modelo 210 requiere el valor de fórmula %{expected_tipo_renta}; se recibió %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El período %{period} de %{filing_year} es el último del año y en él el Modelo 303 pregunta si estás exonerado del Modelo 390. Falta tu confirmación de que no lo estás: regístrala una vez cerrado el período y vuelve a calcular. Si estás exonerado, este período todavía no se puede calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "La evidencia de la instancia de declaración del modelo 303 no superó la validación.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta tu respuesta a si esta es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala al calcular la declaración, en ordinary_m303_filing_evidence.joint_return_elected: true si lo es, false si no lo es.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta tu respuesta a si esta es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala al calcular la declaración, en `ordinary_m303_filing_evidence.joint_return_elected`: `true` si lo es, `false` si no lo es.",
 "application.modelo.errors.m349_operator_rows_required": "El libro de este periodo tiene operaciones intracomunitarias sin sus filas de operador del Modelo 349; añádelas antes de calcular.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "El documento adjunto a la atestación de aplicabilidad del Modelo 390 se identifica con un valor distinto del resumen de su contenido. Adjunta el documento de nuevo para que se identifique con su propio resumen.",
 "application.modelo.errors.m390_attestation_period_year_differs": "El periodo de la atestación de aplicabilidad del Modelo 390 pertenece al año %{period_year}, pero la atestación es del ejercicio de presentación %{filing_year}. Usa un periodo de ese ejercicio.",
@@ -2897,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "da8188308318fc5c374466086aedfe93cb61c7a38df84cb121cd6b9bc3925f38"
+"source_sha256": "ee6eb70f3447cd4d8fddbee0c682a8e01c7b463e08aee6ddc29244b53738775b"
 }

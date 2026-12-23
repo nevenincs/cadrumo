@@ -4019,8 +4019,8 @@ application:
         modelo 303 no superó la validación.
       m303_filing_evidence_joint_return_unanswered: 'Falta tu respuesta a si esta
         es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala
-        al calcular la declaración, en ordinary_m303_filing_evidence.joint_return_elected:
-        true si lo es, false si no lo es.'
+        al calcular la declaración, en `ordinary_m303_filing_evidence.joint_return_elected`:
+        `true` si lo es, `false` si no lo es.'
       m349_operator_rows_required: El libro de este periodo tiene operaciones intracomunitarias
         sin sus filas de operador del Modelo 349; añádelas antes de calcular.
       m390_attestation_attachment_digest_differs: El documento adjunto a la atestación

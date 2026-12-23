@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "El codi oficial de tipus de renda %{official_tipo_renta_code} del Model 210 requereix el valor de fórmula %{expected_tipo_renta}; s'ha rebut %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "El període %{period} de %{filing_year} és l'últim de l'any i en ell el Model 303 pregunta si estàs exonerat del Model 390. Falta la teva confirmació que no ho estàs: registra-la un cop tancat el període i torna a calcular. Si estàs exonerat, aquest període encara no es pot calcular aquí.",
 "application.modelo.errors.m303_filing_evidence_invalid": "L'evidència de la instància de declaració del model 303 no ha superat la validació.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta la teva resposta sobre si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa. Dona-la en calcular la declaració, a ordinary_m303_filing_evidence.joint_return_elected: true si ho és, false si no ho és.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Falta la teva resposta sobre si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa. Dona-la en calcular la declaració, a `ordinary_m303_filing_evidence.joint_return_elected`: `true` si ho és, `false` si no ho és.",
 "application.modelo.errors.m349_operator_rows_required": "El llibre d'aquest període té operacions intracomunitàries sense les seves files d'operador del Model 349; afegeix-les abans de calcular.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "El document adjunt a l'atestació d'aplicabilitat del Modelo 390 s'identifica amb un valor diferent del resum del seu contingut. Adjunta el document de nou perquè s'identifiqui amb el seu propi resum.",
 "application.modelo.errors.m390_attestation_period_year_differs": "El període de l'atestació d'aplicabilitat del Modelo 390 pertany a l'any %{period_year}, però l'atestació és de l'exercici de presentació %{filing_year}. Usa un període d'aquest exercici.",
@@ -2897,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "967a359427c38e3518b777c6740d0c183d3182e5e79498f35bd9073635f535ea"
+"source_sha256": "7024ce5fb6175f1e934693d907f825eda09afc71a376f634cef9e4fecd5367de"
 }

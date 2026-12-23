@@ -1767,7 +1767,7 @@
 "application.modelo.errors.m210_official_tipo_renta_selection_mismatch": "Modelo 210 official tipo-renta code %{official_tipo_renta_code} requires formula token %{expected_tipo_renta}; received %{tipo_renta}.",
 "application.modelo.errors.m303_filing_evidence_exonerado_390_missing": "Period %{period} of %{filing_year} is the last of the year, and in it the Modelo 303 asks whether you are exempt from the Modelo 390. Your confirmation that you are not exempt is missing: record it once the period has closed, then calculate again. If you are exempt, this period cannot be calculated here yet.",
 "application.modelo.errors.m303_filing_evidence_invalid": "Modelo 303 filing-instance evidence failed validation.",
-"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Your answer to whether this is a joint Modelo 303 return is missing, and it is never assumed. Give it when you calculate the return, in ordinary_m303_filing_evidence.joint_return_elected: true if it is, false if it is not.",
+"application.modelo.errors.m303_filing_evidence_joint_return_unanswered": "Your answer to whether this is a joint Modelo 303 return is missing, and it is never assumed. Give it when you calculate the return, in `ordinary_m303_filing_evidence.joint_return_elected`: `true` if it is, `false` if it is not.",
 "application.modelo.errors.m349_operator_rows_required": "This period's ledger has intra-community operations without their Modelo 349 operator rows; add them before calculating.",
 "application.modelo.errors.m390_attestation_attachment_digest_differs": "The document attached to the Modelo 390 applicability attestation is identified by a value that differs from the digest of its content. Attach the document again so that it is identified by its own digest.",
 "application.modelo.errors.m390_attestation_period_year_differs": "The period of the Modelo 390 applicability attestation belongs to the year %{period_year}, but the attestation is for the filing year %{filing_year}. Use a period of the filing year.",
@@ -2897,5 +2897,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "43a80d1ccfbed9667e78b62aa492b4d3b1fa6f81644c88f2af10abb46a88da97"
+"source_sha256": "7fd0a92d96d951dfe8e60048f18a8b89331c5a4d9cdbf48fa0d33edfe82d3997"
 }
