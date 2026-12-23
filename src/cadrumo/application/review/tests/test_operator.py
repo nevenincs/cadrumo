@@ -11,6 +11,10 @@ from ....core.config import Settings, override_settings
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.invoices.tests.payment_matching_support import build_movement
+from ....domain.transactions.models import TransactionCatalogue
+from .. import operator as operator_module
+from ..aggregator import ReviewQueue
 from ..enums import ReviewSeverity, ReviewState
 from ..errors import ReviewItemNotFoundError, UnknownReviewKindError
 from ..models import FindingReviewItem
@@ -18,6 +22,7 @@ from ..operator import (
     ACCEPTED_KINDS,
     ReviewQueueRow,
     project_review_item,
+    project_review_queue,
     resolve_internal_kinds,
     row_matches,
     to_row,
@@ -188,3 +193,29 @@ def test_queue_row_refuses_a_naive_or_non_utc_instant(instant: datetime) -> None
     """
     with pytest.raises(ValidationError):
         ReviewQueueRow.model_validate(_row_fields(since=instant))
+
+
+def test_the_queue_renders_each_summary_key_once_and_serves_the_rows_each_item_renders_alone(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket_id = "45454545-4545-4545-8545-454545454545"
+    movements = tuple(build_movement(f"pending-{index}", amount=f"{10 + index}.00") for index in range(5))
+    ports = draft_review_ports(transactions=TransactionCatalogue.from_transactions(movements, authority=operation))
+    settings = Settings()
+    rendered_keys: list[str] = []
+
+    def counted(key: str) -> str:
+        rendered_keys.append(key)
+        return tr(key)
+
+    with override_settings(cadrumo_active_profile=bucket_id):
+        items = ReviewQueue.collect(settings, bucket_id=bucket_id, ports=ports, operation=operation)
+        # Each row rendered on its own, before the render is counted, is the expected result.
+        expected = tuple(to_row(item, state=ReviewState.PENDING, bucket_id=bucket_id) for item in items)
+        monkeypatch.setattr(operator_module, "tr", counted)
+        report = project_review_queue(bucket_id=bucket_id, operation=operation, settings=settings, ports=ports)
+
+    assert len(items) == len(movements)
+    assert report.rows == expected
+    assert sorted(rendered_keys) == sorted({item.summary for item in items})
+    assert len(rendered_keys) < len(items)

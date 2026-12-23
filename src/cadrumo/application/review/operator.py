@@ -140,10 +140,12 @@ def project_review_queue(
     )
     accepted_kinds = frozenset(kind.strip() for kind in kinds if kind.strip())
     accepted_source_kinds = frozenset(kind.strip() for kind in source_kinds if kind.strip())
+    # Every row of a kind renders the same summary key, so each key is rendered once for the whole queue.
+    rendered: dict[str, str] = {}
     rows = tuple(
         row
         for item in items
-        for row in (to_row(item, state=state, bucket_id=bucket_id),)
+        for row in (to_row(item, state=state, bucket_id=bucket_id, rendered=rendered),)
         if row_matches(row, accepted_kinds, accepted_source_kinds)
     )
     return ReviewQueueReport(rows=rows)
@@ -208,8 +210,18 @@ def row_matches(
     return kind_matches and source_matches
 
 
-def to_row(item: ReviewItem, *, state: ReviewState, bucket_id: str) -> ReviewQueueRow:
-    """Convert a review item into a review queue row."""
+def to_row(
+    item: ReviewItem, *, state: ReviewState, bucket_id: str, rendered: dict[str, str] | None = None
+) -> ReviewQueueRow:
+    """Convert a review item into a review queue row.
+
+    ``rendered`` holds the summaries already rendered in this output language
+    by summary key; a row whose key is in it is not rendered again.
+    """
+    memo = {} if rendered is None else rendered
+    summary = memo.get(item.summary)
+    if summary is None:
+        summary = memo[item.summary] = _render_summary(item.summary)
     if isinstance(item, TransactionReviewItem):
         return ReviewQueueRow(
             item_id=item.item_id,
@@ -222,11 +234,11 @@ def to_row(item: ReviewItem, *, state: ReviewState, bucket_id: str) -> ReviewQue
             severity=item.severity,
             state=state,
             blocking=item.severity in {ReviewSeverity.CRITICAL, ReviewSeverity.HIGH},
-            reason=_render_summary(item.summary),
+            reason=summary,
             current_owner_surface="app ledger",
             canonical_next_command=item.drill_command,
             since=item.since,
-            summary=_render_summary(item.summary),
+            summary=summary,
         )
     if isinstance(item, InvoiceReviewItem):
         source_kind = (
@@ -245,15 +257,15 @@ def to_row(item: ReviewItem, *, state: ReviewState, bucket_id: str) -> ReviewQue
             severity=item.severity,
             state=state,
             blocking=item.severity in {ReviewSeverity.CRITICAL, ReviewSeverity.HIGH},
-            reason=_render_summary(item.summary),
+            reason=summary,
             current_owner_surface="app modelo",
             canonical_next_command=item.drill_command,
             since=item.since,
-            summary=_render_summary(item.summary),
+            summary=summary,
         )
     else:
         legal_refs = item.source.references_rules if item.source is not None else ()
-        reason = _explained_reason(item)
+        reason = _explained_reason(item, summary)
         return ReviewQueueRow(
             item_id=item.item_id,
             kind="modelo_finding",
@@ -276,12 +288,12 @@ def to_row(item: ReviewItem, *, state: ReviewState, bucket_id: str) -> ReviewQue
             current_owner_surface="app modelo",
             canonical_next_command=item.drill_command,
             since=item.since,
-            summary=_render_summary(item.summary),
+            summary=summary,
             legal_refs=tuple(legal_refs),
         )
 
 
-def _explained_reason(item: FindingReviewItem) -> str:
+def _explained_reason(item: FindingReviewItem, rendered: str) -> str:
     """Return the row's reason, naming what moved when an approval aged out.
 
     This projection is where an abstract catalogue key becomes words, so it is
@@ -291,7 +303,6 @@ def _explained_reason(item: FindingReviewItem) -> str:
     approval is stale has to go looking for which of eight upstream things
     changed; the vocabulary to say so already existed and had no caller.
     """
-    rendered = _render_summary(item.summary)
     if not item.stale_reasons:
         return rendered
     explained = "; ".join(describe_stale_reason(reason) for reason in item.stale_reasons)

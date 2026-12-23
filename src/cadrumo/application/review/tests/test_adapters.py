@@ -345,6 +345,49 @@ def test_invoices_pending_reads_what_the_linked_movement_pays(
     assert [item.severity for item in invoices_pending(ports=ports, operation=operation)] == severities
 
 
+@pytest.mark.parametrize("count", [1, 6])
+def test_invoices_pending_reads_every_linked_movement_in_one_keyed_round_however_many_invoices(
+    count: int, operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Odd invoices are paid in full by their movement and want nothing; even ones are paid in part."""
+    movements = tuple(
+        build_movement(f"cobro-{index}", amount="121.00" if index % 2 else "50.00", direction="INCOMING")
+        for index in range(count)
+    )
+    invoices = tuple(
+        _invoice(
+            invoice_number=f"INV-ROUND-{index}",
+            payment_status=PaymentStatus.PENDING,
+            linked_transaction_ids=(movement.transaction_id,),
+        )
+        for index, movement in enumerate(movements)
+    )
+    ports = draft_review_ports(
+        invoices=build_invoice_catalogue(invoices),
+        transactions=TransactionCatalogue.from_transactions(movements, authority=operation),
+    )
+    repository = ports.transaction_repository
+    reads: list[str] = []
+    for name in ("load_by_ids", "transaction_ids_citing_invoices"):
+        real = getattr(repository, name)
+
+        def counted(*args: object, _name: str = name, _real: object = real, **kwargs: object) -> object:
+            reads.append(_name)
+            assert callable(_real)
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(repository, name, counted)
+
+    items = invoices_pending(ports=ports, operation=operation)
+
+    assert sorted(item.item_id for item in items) == sorted(
+        invoice.invoice_id for index, invoice in enumerate(invoices) if not index % 2
+    )
+    assert {item.severity for item in items} <= {ReviewSeverity.NORMAL}
+    # The unsettled invoices' movements in one keyed read, the sharers' (none here) in a second.
+    assert sorted(reads) == ["load_by_ids", "load_by_ids", "transaction_ids_citing_invoices"]
+
+
 def test_invoices_pending_emits_invoice_review_item(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     catalogue = build_invoice_catalogue((_invoice(),))
     items = invoices_pending(ports=draft_review_ports(invoices=catalogue), operation=operation)
