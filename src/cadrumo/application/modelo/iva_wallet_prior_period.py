@@ -91,7 +91,7 @@ class CataloguePriorModeloCalculations:
     """:class:`PriorModeloCalculations` over the bucket's work and calculation catalogues.
 
     The calculation catalogue is read once, and only when a prior period has a
-    work unit to look up.
+    work unit to look up; only that unit's revisions are read from it.
     """
 
     def __init__(
@@ -100,7 +100,7 @@ class CataloguePriorModeloCalculations:
         """Read ``work_units`` as loaded and the calculation catalogue through ``calculations`` on demand."""
         self._work_units = work_units
         self._calculations = calculations
-        self._revisions: dict[str, tuple[CalculationRevision, ...]] | None = None
+        self._catalogue: CalculationRevisionCatalogue | None = None
 
     def latest_revision(self, modelo: str, period: Period) -> CalculationRevision | None:
         """Return the newest live calculation revision of ``modelo`` for ``period``, or ``None``."""
@@ -111,11 +111,13 @@ class CataloguePriorModeloCalculations:
         )
         if not unit_ids:
             return None
-        revisions = self._revisions_by_work_unit()
+        if self._catalogue is None:
+            self._catalogue = self._calculations()
+        catalogue = self._catalogue
         live = tuple(
             revision
             for unit_id in unit_ids
-            for revision in revisions.get(unit_id, ())
+            for revision in catalogue.for_work_unit(unit_id)
             if revision.state not in _DEAD_REVISION_STATES
         )
         if not live:
@@ -129,14 +131,6 @@ class CataloguePriorModeloCalculations:
             for unit in sorted(self._work_units.values(), key=lambda unit: (unit.created_at, unit.work_unit_id))
             if unit.modelo == modelo and unit.state is not WorkUnitState.DESCARTADO
         }
-
-    def _revisions_by_work_unit(self) -> dict[str, tuple[CalculationRevision, ...]]:
-        if self._revisions is None:
-            grouped: dict[str, list[CalculationRevision]] = {}
-            for revision in self._calculations().values():
-                grouped.setdefault(revision.work_unit_id, []).append(revision)
-            self._revisions = {unit_id: tuple(revisions) for unit_id, revisions in grouped.items()}
-        return self._revisions
 
 
 _NO_PRIOR_PERIOD_OBSERVATION: Final = _PriorPeriodCarryEvidence(

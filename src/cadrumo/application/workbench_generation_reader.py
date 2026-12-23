@@ -898,7 +898,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         if declarations is None:
             return None
         current_ids = {unit.current_calculation_revision_id for unit in work_units.values()}
-        current_revisions = {key: value for key, value in revisions.revisions.items() if key in current_ids}
+        current_revisions = {key: revisions.revisions[key] for key in revisions.revisions if key in current_ids}
         with _capture_phase("declaration_summaries") as measured:
             measured["item_count"] = len(declarations.declarations)
             return declarations.model_copy(

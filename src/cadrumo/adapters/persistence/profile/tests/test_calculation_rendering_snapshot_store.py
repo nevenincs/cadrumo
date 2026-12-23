@@ -137,12 +137,31 @@ def _naming(profile: TestRuntimeProfile, digest: str) -> dict[str, str]:
 
 
 def _fresh_load(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
-    return CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
+    """A new reader's catalogue with every revision read, so each is validated as it would be on its own read."""
+    return _read_whole(CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation))
 
 
-def _refusal(profile: TestRuntimeProfile, operation: PinnedAuthorityOperation) -> dict[str, object]:
+def _read_whole(catalogue: CalculationRevisionCatalogue) -> CalculationRevisionCatalogue:
+    """``catalogue`` after reading each of its revisions, which validates every one not validated yet."""
+    tuple(catalogue.values())
+    return catalogue
+
+
+def _refusal(
+    profile: TestRuntimeProfile, operation: PinnedAuthorityOperation, *, rendered_by: str | None = None
+) -> dict[str, object]:
+    """How reading the catalogue refuses: reading every revision, or only those whose rendering is ``rendered_by``."""
+    stored = json.loads(_stored_catalogue_record(profile).payload)["payload"]["revisions"]
+    keys = [
+        key
+        for key, revision in stored.items()
+        if rendered_by is None or (revision.get("rendering_snapshot") or {}).get("rendering_digest") == rendered_by
+    ]
+    assert keys
+    catalogue = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
     with pytest.raises(CalculationRevisionPersistenceError) as refused:
-        _fresh_load(profile, operation)
+        for key in keys:
+            catalogue.get(key)
     assert refused.value.__context__ is None
     assert refused.value.context is not None
     return dict(refused.value.context)
@@ -241,7 +260,7 @@ def test_a_warm_reader_refuses_once_a_referenced_row_is_gone(tmp_path: Path) -> 
         assert profile.repository.delete(_SNAPSHOTS.namespace, digests[1])
         named = _naming(profile, digests[1])
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader.load_revisioned(operation=operation)
+            _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert refused.value.context == {"reason": "rendering_snapshot_missing", **named}
 
@@ -278,9 +297,13 @@ def test_a_rendering_row_moved_under_another_digest_refuses(tmp_path: Path) -> N
             ns=_SNAPSHOTS.namespace,
             key=_key(moved),
         )
-        assert _refusal(profile, operation) == {
+        assert _refusal(profile, operation, rendered_by=displaced) == {
             "reason": "rendering_snapshot_unreadable",
             **_naming(profile, displaced),
+        }
+        assert _refusal(profile, operation, rendered_by=moved) == {
+            "reason": "rendering_snapshot_missing",
+            **_naming(profile, moved),
         }
 
 
@@ -668,10 +691,10 @@ def test_a_changed_catalogue_reuses_the_bodies_its_reader_verified(
     with _converted_fixture(tmp_path) as (profile, operation, digests):
         with _decoded_bodies(monkeypatch) as cold:
             reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-            warm, _revision_id = reader.load_revisioned(operation=operation)
+            warm = _read_whole(reader.load_revisioned(operation=operation)[0])
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         with _decoded_bodies(monkeypatch) as reread:
-            changed, _changed_revision_id = reader.load_revisioned(operation=operation)
+            changed = _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert len(cold) == len(digests)
     assert reread == []
@@ -688,7 +711,7 @@ def test_readers_arriving_together_validate_the_catalogue_once(tmp_path: Path, m
         def read() -> None:
             together.wait(timeout=30)
             repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-            loaded.append(repository.load_revisioned(operation=operation)[0])
+            loaded.append(_read_whole(repository.load_revisioned(operation=operation)[0]))
 
         with _decoded_bodies(monkeypatch) as decoded:
             threads = [threading.Thread(target=copy_context().run, args=(read,)) for _ in range(readers)]
@@ -705,12 +728,12 @@ def test_readers_arriving_together_validate_the_catalogue_once(tmp_path: Path, m
 def test_a_changed_catalogue_still_refuses_a_verified_row_that_is_gone(tmp_path: Path) -> None:
     with _converted_fixture(tmp_path) as (profile, operation, digests):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        reader.load_revisioned(operation=operation)
+        _read_whole(reader.load_revisioned(operation=operation)[0])
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         assert profile.repository.delete(_SNAPSHOTS.namespace, digests[1])
         named = _naming(profile, digests[1])
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader.load_revisioned(operation=operation)
+            _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert refused.value.context == {"reason": "rendering_snapshot_missing", **named}
 
@@ -735,12 +758,13 @@ def test_a_changed_catalogue_validates_only_the_revisions_whose_json_changed(
 ) -> None:
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        warm, _revision_id = reader.load_revisioned(operation=operation)
+        warm = _read_whole(reader.load_revisioned(operation=operation)[0])
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         with _validated_payloads(monkeypatch) as validated:
-            unchanged, _unchanged_revision_id = reader.load_revisioned(operation=operation)
+            unchanged = _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert len(warm) > 1
+    # Only the envelope around the revisions is validated again.
     assert [payload["payload"]["revisions"] for payload in validated] == [{}]
     assert unchanged == warm
 
@@ -751,7 +775,7 @@ def test_a_work_unit_written_between_reads_leaves_the_unchanged_revisions_valida
     caplog.set_level(logging.INFO, logger=CalculationRevisionCatalogueRepository.__module__)
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        warm, _revision_id = reader.load_revisioned(operation=operation)
+        warm = _read_whole(reader.load_revisioned(operation=operation)[0])
         assert all(revision.amendment_identity is None for revision in warm.values())
         # Every calculation and every edit writes its work unit, which the validation's authorities include.
         work_units = WorkUnitCatalogueRepository(objects=profile.repository)
@@ -760,7 +784,7 @@ def test_a_work_unit_written_between_reads_leaves_the_unchanged_revisions_valida
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         caplog.clear()
         with _validated_payloads(monkeypatch) as validated:
-            unchanged, _unchanged_revision_id = reader.load_revisioned(operation=operation)
+            unchanged = _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert len(warm) > 1
     assert [payload["payload"]["revisions"] for payload in validated] == [{}]
@@ -788,7 +812,7 @@ def test_a_changed_revision_is_validated_again_and_refused_when_invalid(tmp_path
 
         _rewrite_stored_catalogue(profile, break_one_revision)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader.load_revisioned(operation=operation)
+            _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert refused.value.context == {"reason": "invalid_payload", **broken}
 
@@ -805,7 +829,7 @@ def test_unchanged_revisions_under_swapped_keys_still_break_the_catalogue_key_in
 
         _rewrite_stored_catalogue(profile, swap_two_keys)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader.load_revisioned(operation=operation)
+            _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert refused.value.context == {"reason": "invalid_payload"}
 
@@ -816,19 +840,23 @@ def test_a_row_rewritten_in_other_formatting_validates_every_revision_again(
     """Only the very bytes a revision was validated from are reused: equal JSON in other bytes is decoded again."""
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        warm, _revision_id = reader.load_revisioned(operation=operation)
+        warm = _read_whole(reader.load_revisioned(operation=operation)[0])
         _rewrite_stored_catalogue(profile, lambda _stored: None, compact=False)
         with _validated_payloads(monkeypatch) as validated:
-            again, _again_revision_id = reader.load_revisioned(operation=operation)
+            again = _read_whole(reader.load_revisioned(operation=operation)[0])
 
-    assert [set(payload["payload"]["revisions"]) for payload in validated] == [set(warm.revisions)]
+    # The envelope, then each revision as it is read.
+    assert [set(payload["payload"]["revisions"]) for payload in validated] == [
+        set(),
+        *({key} for key in warm.revisions),
+    ]
     assert again == warm
 
 
 def test_reused_revisions_are_not_validated_again_when_merged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with _converted_fixture(tmp_path) as (profile, operation, _digests_stored):
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        warm, _revision_id = reader.load_revisioned(operation=operation)
+        warm = _read_whole(reader.load_revisioned(operation=operation)[0])
         _rewrite_stored_catalogue(profile, lambda _stored: None)
         derived: list[str] = []
         derive = calculation_revision.derive_calculation_revision_id_from_revision
@@ -839,7 +867,7 @@ def test_reused_revisions_are_not_validated_again_when_merged(tmp_path: Path, mo
 
         monkeypatch.setattr(calculation_revision, "derive_calculation_revision_id_from_revision", recording)
         governed = _governed_validations(monkeypatch)
-        unchanged, _unchanged_revision_id = reader.load_revisioned(operation=operation)
+        unchanged = _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert unchanged == warm
     assert all(a is b for a, b in zip(unchanged.values(), warm.values(), strict=True))
@@ -986,9 +1014,9 @@ def test_a_write_tells_the_next_reader_which_revisions_it_left_unchanged(
         monkeypatch.setattr(modelos_calculation, "_split_catalogue", recording)
         with _validated_payloads(monkeypatch) as validated:
             reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-            seen, _seen_revision_id = reader.load_revisioned(operation=operation)
+            seen = _read_whole(reader.load_revisioned(operation=operation)[0])
 
-    assert [set(payload["payload"]["revisions"]) for payload in validated] == [{added.calculation_revision_id}]
+    assert [set(payload["payload"]["revisions"]) for payload in validated] == [set(), {added.calculation_revision_id}]
     assert splits == []
     assert seen == _with_revision(loaded, added)
 
@@ -1014,7 +1042,7 @@ def test_a_revision_altered_after_a_write_is_validated_again_and_refused(tmp_pat
 
         _rewrite_stored_catalogue(profile, break_one_unchanged_revision)
         with pytest.raises(CalculationRevisionPersistenceError) as refused:
-            reader.load_revisioned(operation=operation)
+            _read_whole(reader.load_revisioned(operation=operation)[0])
 
     assert broken["calculation_revision_id"] != added.calculation_revision_id
     assert refused.value.context == {"reason": "invalid_payload", **broken}
