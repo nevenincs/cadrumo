@@ -80,28 +80,29 @@ def _unsupported_filed_capture_failure_row(
     )
 
 
-def _filed_capture_revisions_for_year(
-    revisions: Sequence[ModeloRevision],
+def _covering_filed_capture_revisions(
+    modelo: str,
     *,
     year: int,
     operation: PinnedAuthorityOperation,
-) -> tuple[ModeloRevision, ...]:
-    """Return this modelo's revisions that cover the requested filing year, keyed into the declared span."""
-    keyed_year = operation.supported_filing_years().projection_coordinate(year)
-    return tuple(revision for revision in revisions if revision.period_selector.includes_year(keyed_year))
-
-
-def _registered_modelo_revisions(
-    modelo: str,
-    *,
-    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRevision, ...] | None:
-    """Load the explicitly enumerated revisions for one registry modelo."""
+    """Load this modelo's revisions that cover the filing year; ``None`` for a modelo the registry does not hold.
+
+    The modelo's directory says which revisions cover the year, keyed into the
+    declared span, so only those are hydrated.
+    """
+    keyed_year = operation.supported_filing_years().projection_coordinate(year)
     try:
-        revisions = operation.revisions(modelo)
+        directory = operation.modelo_directory(modelo)
+        if not directory.revisions:
+            return None
+        return tuple(
+            operation.revision(modelo, metadata.id)
+            for metadata in directory.revisions
+            if metadata.period_selector.includes_year(keyed_year)
+        )
     except (RegistrySnapshotError, ValueError):
         return None
-    return revisions or None
 
 
 def filed_capture_unsupported_reason(
@@ -111,10 +112,9 @@ def filed_capture_unsupported_reason(
     operation: PinnedAuthorityOperation,
 ) -> str | None:
     """Explain why the registry does not authorize this register query."""
-    revisions = _registered_modelo_revisions(modelo, operation=operation)
+    revisions = _covering_filed_capture_revisions(modelo, year=year, operation=operation)
     if revisions is None:
         return f"registry has no modelo definition for {modelo!r}"
-    revisions = _filed_capture_revisions_for_year(revisions, year=year, operation=operation)
     if not revisions:
         return f"registry has no revision for modelo {modelo!r} filing year {year}"
     if declares_filed_declarations_read_surface(revisions):
@@ -192,16 +192,25 @@ def plan_filed_capture_pair_queries(
     Keeps the given order and plans nothing beyond the given pairs, so a caller
     holding a ragged grid is not widened to its bounding rectangle.
     """
+    support = operation.supported_filing_years()
+    # Which modelos the register is read for is the registry's answer for a year, asked once for each
+    # year of the plan; a year outside the authored span has the answer of the bound it is read from.
+    read_in = {
+        year: frozenset(filed_capture_modelos((support.projection_coordinate(year),), operation=operation))
+        for year in {year for _code, year in pairs}
+    }
     query_pairs: list[tuple[str, int]] = []
     failures: list[FiledDataCaptureFailureRow] = []
     for code, year in pairs:
-        unsupported_reason = filed_capture_unsupported_reason(modelo=code, year=year, operation=operation)
-        if unsupported_reason is not None:
-            failures.append(
-                _unsupported_filed_capture_failure_row(modelo=code, year=year, reason=unsupported_reason),
-            )
+        if code in read_in[year]:
+            query_pairs.append((code, year))
             continue
-        query_pairs.append((code, year))
+        # Only a pair that is not planned hydrates anything, to say why.
+        unsupported_reason = filed_capture_unsupported_reason(modelo=code, year=year, operation=operation)
+        if unsupported_reason is None:
+            query_pairs.append((code, year))
+            continue
+        failures.append(_unsupported_filed_capture_failure_row(modelo=code, year=year, reason=unsupported_reason))
     return query_pairs, failures
 
 
