@@ -69,9 +69,6 @@ _SCRIPT = """
         .join("") + `</div>`).join("");
     }
   }
-  const filled = el("DESKTOP1-pp").innerHTML;
-  el("DESKTOP1-pp").innerHTML = "";
-  setTimeout(() => { el("DESKTOP1-pp").innerHTML = filled; }, 300);
   document.addEventListener("click", (click) => {
     const toggle = click.target.closest(".z-combobox-button");
     if (toggle) {
