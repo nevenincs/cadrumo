@@ -320,31 +320,30 @@ def test_a_side_with_no_euro_value_is_not_compared() -> None:
     assert not _contradicted(_received("E-5", base=Decimal("5.00"), paid_by=()), unconverted_movement)
 
 
-def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_a_double_count(
+def test_an_unlinked_movement_with_figures_that_pairs_an_invoice_is_left_out_and_the_invoice_counts_alone(
     operation: PinnedAuthorityOperation,
 ) -> None:
     figured = _movement("figured", figures=True)
     invoice = _received("R-9", base=Decimal("1000.00"))
 
-    findings = _side((invoice,), (figured,), authority=operation).source.findings
+    side = _side((invoice,), (figured,), authority=operation)
 
-    assert (
-        InvoiceIvaFinding(
-            reason=InvoiceIvaFindingReason.MOVEMENT_DOUBLE_COUNT,
-            invoice_id=invoice.invoice_id,
-            transaction_id=figured.transaction_id,
-        )
-        in findings
-    )
+    (counted,) = side.double_counted
+    assert (counted.transaction_id, counted.invoice_id) == (figured.transaction_id, invoice.invoice_id)
+    assert figured.transaction_id not in side.unpaid_window.transactions
+    assert side.source.findings == ()
+    (observation,) = side.source.observations
+    assert observation.ledger_id == f"invoice:{invoice.invoice_id}:0"
 
 
 def test_an_unlinked_movement_without_figures_is_no_double_count(operation: PinnedAuthorityOperation) -> None:
     bare = _movement("bare")
     invoice = _received("R-10", base=Decimal("1000.00"))
 
-    findings = _side((invoice,), (bare,), authority=operation).source.findings
+    side = _side((invoice,), (bare,), authority=operation)
 
-    assert all(finding.reason is not InvoiceIvaFindingReason.MOVEMENT_DOUBLE_COUNT for finding in findings)
+    assert side.double_counted == ()
+    assert bare.transaction_id in side.unpaid_window.transactions
 
 
 @pytest.mark.parametrize(

@@ -235,6 +235,8 @@ CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueR
         LedgerPreflightIssueReason.INCONSISTENT_AMOUNTS,
         # Neither record says which figure is right: both are left out and named.
         LedgerPreflightIssueReason.LINKED_MOVEMENT_CONTRADICTS_INVOICE,
+        # The invoice declares the operation, so the movement is left out and named.
+        LedgerPreflightIssueReason.MOVEMENT_INVOICE_DOUBLE_COUNT,
         LedgerPreflightIssueReason.UNCATEGORISED_IVA_MOVEMENT,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
         LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
@@ -785,7 +787,7 @@ def invoice_side_preflight_issues(
         _invoice_issue(
             LedgerPreflightIssueReason(finding.reason.value),
             invoice=by_id.get(finding.invoice_id) if finding.invoice_id is not None else None,
-            transaction_id=finding.transaction_id,
+            transaction_id=None,
             missing_facts=_missing_facts_of(finding),
             rectification_refusal=_rectification_refusal_of(finding),
             modification=finding.rectification_modification,
@@ -800,6 +802,14 @@ def invoice_side_preflight_issues(
         )
         for payment in invoice_side.contradicted
         for invoice in payment.invoices
+    )
+    issues.extend(
+        _invoice_issue(
+            LedgerPreflightIssueReason.MOVEMENT_INVOICE_DOUBLE_COUNT,
+            invoice=by_id.get(counted.invoice_id),
+            transaction_id=counted.transaction_id,
+        )
+        for counted in invoice_side.double_counted
     )
     return tuple(issues)
 

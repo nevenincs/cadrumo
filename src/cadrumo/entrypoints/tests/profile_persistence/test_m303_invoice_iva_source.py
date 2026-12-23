@@ -904,3 +904,47 @@ def test_a_movement_contradicting_its_invoice_leaves_both_out_and_the_quarter_is
         if item.fact is not None and str(item.reason) == "ledger_movement_incomplete"
     ]
     assert sorted(named, key=str) == [("contradicts_linked_invoice", None), (None, "2025-001")]
+
+
+def test_an_unlinked_movement_matching_an_invoice_is_left_out_and_the_quarter_reaches_the_oracle(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """The invoice declares the sale, so the movement stating the same figures holds nothing and is named."""
+    quarter = _seed_linked_quarter(secure_objects, operation=operation)
+    transaction_id = quarter.movement_by_invoice["2025-001"]
+    stored = quarter.invoices.load(operation=operation)
+    invoice = next(row for row in stored.values() if row.invoice_number == "2025-001")
+    unlinked = invoice.model_copy(update={"linked_transaction_ids": ()})
+    quarter.invoices.save(
+        InvoiceCatalogue.model_validate({"invoices": {**stored.invoices, invoice.invoice_id: unlinked}}),
+        operation=operation,
+    )
+    quarter.transactions.save(
+        TransactionCatalogue.from_transactions(
+            [
+                row.model_copy(
+                    update={
+                        "invoice_id": None,
+                        "taxable_base": invoice.base_total,
+                        "iva_rate": Decimal("0.21"),
+                        "iva_amount": invoice.iva_total,
+                    }
+                )
+                if row.transaction_id == transaction_id
+                else row
+                for row in every_transaction(quarter.transactions, operation=operation).values()
+            ],
+            authority=operation,
+        ),
+        operation=operation,
+    )
+
+    revision = _calculate(quarter, operation=operation).revision
+
+    assert {box: Decimal(str(revision.casilla_values[_box(box)])) for box in _ORACLE} == _ORACLE
+    (issue,) = (row for row in revision.source_issues if row.source_ref == f"transaction:{transaction_id}")
+    assert issue.reason == "ledger_movement_incomplete"
+    assert issue.fact is not None
+    assert dict(issue.fact.values)["movement_gap"] == "movement_invoice_double_count"
+    issues = _readiness(quarter, operation=operation).issues
+    assert "movement_invoice_double_count" in {row.reason.value for row in issues}

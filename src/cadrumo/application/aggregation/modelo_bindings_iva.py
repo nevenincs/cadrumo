@@ -50,6 +50,7 @@ from .invoice_devengo import (
 )
 from .invoice_iva_source import (
     cash_accounting_enrolled,
+    double_counted_movement_diagnostics,
     invoice_iva_finding_diagnostics,
     period_invoice_iva_findings,
 )
@@ -622,6 +623,7 @@ class LedgerIvaAggregationSourceResolver:
                 source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
             )
+            + double_counted_movement_diagnostics(aggregation.double_counted_movements, resolver_id=self.resolver_id)
         )
 
     def _unrouted_diagnostics(
