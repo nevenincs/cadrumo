@@ -10940,7 +10940,8 @@ operation:
           name: Veure un justificant de presentació
       notifications:
         capture:
-          description: Llegeix les teves notificacions de l'AEAT.
+          description: Llegeix les teves notificacions de l'AEAT i descarrega el PDF
+            de cadascuna ja llegida.
           name: Llegir notificacions
         document:
           capture:
@@ -10967,6 +10968,10 @@ operation:
               PageLimit:
                 summary: Quants snapshots de notificacions retornar com a màxim, d'1
                   a 500. Si no ho indiques, es retornen 50.
+        messages:
+          description: Mostra els teus missatges de l'AEAT amb les seves dates i si
+            el PDF de cadascun està desat aquí.
+          name: Missatges de l'AEAT
         show:
           description: Mostra una lectura desada de les teves notificacions.
           name: Veure notificacions desades

@@ -6544,7 +6544,7 @@
 "operation.definition.live.justificante.list.request.model.PageLimit.summary": "How many active justificante receipts to return at most, from 1 to 500. Without it, 50 are returned.",
 "operation.definition.live.justificante.show.description": "Show one stored filing receipt.",
 "operation.definition.live.justificante.show.name": "View a filing receipt",
-"operation.definition.live.notifications.capture.description": "Read your AEAT notifications.",
+"operation.definition.live.notifications.capture.description": "Read your AEAT notifications and download the PDF of each one already read.",
 "operation.definition.live.notifications.capture.name": "Read notifications",
 "operation.definition.live.notifications.document.capture.description": "Read the document of a notification you have already opened.",
 "operation.definition.live.notifications.document.capture.name": "Read a notification document",
@@ -6558,6 +6558,8 @@
 "operation.definition.live.notifications.list.name": "Stored notifications",
 "operation.definition.live.notifications.list.request.model.PageCursor.summary": "The cursor the previous page returned, to read the snapshots after it. Leave it out to start from the newest snapshot.",
 "operation.definition.live.notifications.list.request.model.PageLimit.summary": "How many notification snapshots to return at most, from 1 to 500. Without it, 50 are returned.",
+"operation.definition.live.notifications.messages.description": "List your AEAT messages with their dates and whether each PDF is stored here.",
+"operation.definition.live.notifications.messages.name": "AEAT messages",
 "operation.definition.live.notifications.show.description": "Show one stored reading of your notifications.",
 "operation.definition.live.notifications.show.name": "View stored notifications",
 "operation.definition.live.sede.view.description": "Open the AEAT Sede for this profile.",
@@ -10960,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "53d88ebb987f353af5c01840c1f010455f92aea3374f348e36fa7c9938e48ebe"
+"source_sha256": "d38316969693b383effe00fc0ad0b59a34ad78e7bffc00347e54c7add220cd26"
 }

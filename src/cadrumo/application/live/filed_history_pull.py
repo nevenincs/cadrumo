@@ -61,7 +61,7 @@ from .filed_history_events import (
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
 from .filed_register_ledger import FiledRegisterLedger, FiledRegisterLedgerPort, stop_requested
-from .notification_ports import LiveSignedInBrowser, NotificationsPorts
+from .notification_ports import LiveSignedInBrowser, NotificationDocumentsPull, NotificationsPorts
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -418,9 +418,9 @@ async def capture_filed_history_notifications(
     """
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
     try:
-        from .notifications import capture_notifications
+        from .notifications import capture_notifications_with_outcome
 
-        snapshot = await capture_notifications(
+        outcome = await capture_notifications_with_outcome(
             bucket_id=require_active_bucket_id(),
             ports=notifications_ports,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -429,6 +429,7 @@ async def capture_filed_history_notifications(
             effect_guard=tracker.enter if tracker is not None else None,
             on_session_write=on_session_write,
             authority_operation=operation,
+            operation="live-filed-read",
             signed_in=signed_in,
         )
     except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
@@ -445,8 +446,16 @@ async def capture_filed_history_notifications(
         )
     return _FiledHistoryNotificationsStage(
         status="captured",
-        row_count=len(snapshot.rows),
+        row_count=len(outcome.snapshot.rows),
+        failure=_documents_failure(outcome.documents),
     )
+
+
+def _documents_failure(documents: NotificationDocumentsPull) -> str | None:
+    """Name the read messages whose PDF AEAT did not serve this time."""
+    if not documents.failed:
+        return None
+    return f"notificaciones: PDF not downloaded: {', '.join(documents.failed)}"
 
 
 async def pull_filed_history(

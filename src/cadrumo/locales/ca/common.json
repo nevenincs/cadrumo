@@ -6544,7 +6544,7 @@
 "operation.definition.live.justificante.list.request.model.PageLimit.summary": "Quants justificants actius retornar com a màxim, d'1 a 500. Si no ho indiques, es retornen 50.",
 "operation.definition.live.justificante.show.description": "Mostra un justificant de presentació desat.",
 "operation.definition.live.justificante.show.name": "Veure un justificant de presentació",
-"operation.definition.live.notifications.capture.description": "Llegeix les teves notificacions de l'AEAT.",
+"operation.definition.live.notifications.capture.description": "Llegeix les teves notificacions de l'AEAT i descarrega el PDF de cadascuna ja llegida.",
 "operation.definition.live.notifications.capture.name": "Llegir notificacions",
 "operation.definition.live.notifications.document.capture.description": "Llegeix el document d'una notificació que ja has obert.",
 "operation.definition.live.notifications.document.capture.name": "Llegir el document d'una notificació",
@@ -6558,6 +6558,8 @@
 "operation.definition.live.notifications.list.name": "Notificacions desades",
 "operation.definition.live.notifications.list.request.model.PageCursor.summary": "El cursor que va retornar la pàgina anterior, per llegir els snapshots que hi van després. Omet-lo per començar pel snapshot més recent.",
 "operation.definition.live.notifications.list.request.model.PageLimit.summary": "Quants snapshots de notificacions retornar com a màxim, d'1 a 500. Si no ho indiques, es retornen 50.",
+"operation.definition.live.notifications.messages.description": "Mostra els teus missatges de l'AEAT amb les seves dates i si el PDF de cadascun està desat aquí.",
+"operation.definition.live.notifications.messages.name": "Missatges de l'AEAT",
 "operation.definition.live.notifications.show.description": "Mostra una lectura desada de les teves notificacions.",
 "operation.definition.live.notifications.show.name": "Veure notificacions desades",
 "operation.definition.live.sede.view.description": "Obre la Seu de l'AEAT per a aquest perfil.",
@@ -10960,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d24c71ab5b7234f753247ef3f2bf9856426c277aea5b246230ba18647f785944"
+"source_sha256": "9db14e25269e883f09a2a944c86429ec66ca23fc13514d26f9da47819f7dda87"
 }

@@ -16,6 +16,7 @@ from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesyst
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.live.notification_ports import (
+    NotificationDocumentsProtocol,
     NotificationSnapshotQueryProtocol,
     NotificationsPorts,
     NotificationsSnapshot,
@@ -175,6 +176,7 @@ def _ports_factory(repository: _SnapshotRepository):
         return NotificationsPorts(
             snapshot_query=cast(NotificationSnapshotQueryProtocol, _NeverQuery()),
             snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
+            documents=cast(NotificationDocumentsProtocol, object()),
         )
 
     return build

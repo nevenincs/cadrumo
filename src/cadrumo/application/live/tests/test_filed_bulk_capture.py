@@ -65,7 +65,7 @@ from ..filed_observation_ports import (
 )
 from ..filed_register_ledger import FiledRegisterLedger
 from ..iva_remote_state_ports import IvaRemoteStatePort
-from ..notification_ports import NotificationSnapshotQueryProtocol, NotificationsPorts
+from ..notification_ports import NotificationDocumentsProtocol, NotificationSnapshotQueryProtocol, NotificationsPorts
 from ..remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -1471,6 +1471,7 @@ def test_a_pull_lends_the_open_register_session_and_browser_to_the_notifications
                 notifications_ports=NotificationsPorts(
                     snapshot_query=cast(NotificationSnapshotQueryProtocol, Query()),
                     snapshot_repository_factory=repository,
+                    documents=cast(NotificationDocumentsProtocol, _UNREACHED_PORT),
                 ),
                 ports=replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger()),
                 output_root=tmp_path,
