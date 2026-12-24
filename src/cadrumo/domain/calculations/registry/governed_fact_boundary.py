@@ -30,7 +30,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import Field, dataclass, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
 from functools import partial, wraps
@@ -56,7 +56,7 @@ from weakref import ReferenceType, ref
 from pydantic import BaseModel
 
 from ....core.errors.hierarchy import InternalInvariantError
-from ....core.time.clock import today_madrid
+from ....core.time.clock import MADRID_TZ, now
 from .governed_fact_editions import answer_per_edition, governed_fact_edition_span
 
 if TYPE_CHECKING:
@@ -819,6 +819,7 @@ class GovernedValidationMemo:
         self._authority = require_explicit_authority(authority, subject="GovernedValidationMemo")
         self._answers: dict[tuple[object, ...], object] = {}
         self._span_cache: dict[tuple[tuple[str, ...], date], date | None] = {}
+        self._civil_day: tuple[datetime, datetime, date] | None = None
 
     @property
     def authority(self) -> GovernedFactSource:
@@ -826,7 +827,20 @@ class GovernedValidationMemo:
         return self._authority
 
     def _today(self) -> date:
-        return today_madrid()
+        # Every question of a pass asks the Madrid civil date; the instants that
+        # open and close the date last asked answer most of them without a
+        # time-zone conversion, and any instant outside them asks afresh.
+        instant = now()
+        held = self._civil_day
+        if held is not None and held[0] <= instant < held[1]:
+            return held[2]
+        day = instant.astimezone(MADRID_TZ).date()
+        self._civil_day = (
+            datetime.combine(day, time(), MADRID_TZ).astimezone(UTC),
+            datetime.combine(day + timedelta(days=1), time(), MADRID_TZ).astimezone(UTC),
+            day,
+        )
+        return day
 
     def _span_first(self, facts: tuple[str, ...], coordinate: date) -> date | None:
         span_key = (facts, coordinate)

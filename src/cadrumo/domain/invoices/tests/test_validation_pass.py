@@ -7,12 +7,12 @@ what any authority resolves.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 
 import pytest
 
-from ....core.time.clock import frozen_clock
+from ....core.time.clock import MADRID_TZ, frozen_clock
 from ...calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ...calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ...calculations.registry.schema_references import TemporalSupportEnvelope
@@ -123,6 +123,25 @@ def test_a_pass_straddling_midnight_asks_again() -> None:
             answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
 
     assert len(counter.calls) == 2
+
+
+def test_a_pass_reuses_an_answer_for_exactly_one_madrid_day() -> None:
+    counter = _Counter()
+    authority = _Authority()
+    opens = datetime.combine(_ON, time(), MADRID_TZ).astimezone(UTC)
+    closes = datetime.combine(_ON + timedelta(days=1), time(), MADRID_TZ).astimezone(UTC)
+    with invoice_validation_pass(authority) as memo:
+        for instant in (closes - timedelta(microseconds=1), opens, opens + timedelta(hours=12)):
+            with frozen_clock(instant):
+                answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
+        with frozen_clock(opens - timedelta(microseconds=1)):
+            answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
+        with frozen_clock(closes - timedelta(hours=1)):
+            answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
+        with frozen_clock(closes):
+            answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
+
+    assert len(counter.calls) == 3
 
 
 def test_a_refusal_is_raised_afresh_every_time() -> None:
