@@ -704,6 +704,7 @@
 "application.ledger.errors.transaction_id_prefix_no_match": "cap transacció coincideix amb el prefix d'id %{prefix}",
 "application.ledger.errors.transaction_id_prefix_non_hex": "el prefix d'id de transacció %{prefix} conté caràcters no hexadecimals",
 "application.ledger.errors.transaction_id_prefix_too_long": "el prefix d'id de transacció %{prefix} té més de %{max_length} caràcters",
+"application.ledger.errors.transaction_id_superseded": "l'id de transacció %{prefix} es va substituir en editar la transacció; ara el seu id és %{transaction_id}, fes servir aquest",
 "application.ledger.errors.transaction_not_found": "transacció no trobada: %{transaction_id}",
 "application.ledger.evidence.errors.document_already_confirmed": "Aquest document ja va generar la factura %{stored_invoice_id}, i aquesta confirmació difereix en: %{divergent_fields}. Corregeix o elimina la factura emmagatzemada en lloc de confirmar dues vegades el mateix document.",
 "application.ledger.evidence.label_reading.no_model_selected.one": "No has triat cap model per llegir, així que %{count} camp que les etiquetes no cobrien queda buit: %{fields}. Tria un model i torna a llegir el document, o emplena'l tu.",
@@ -2909,5 +2910,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2fb8f0437d0239a5e5297a55367787fdcc4fb2c1d2d9bc3ad7b38258206136d4"
+"source_sha256": "a46f20c32e6b00fad6f79b7a06c8f4ebd6e6c1b0251a1ea5e7f07cdfd3c3a940"
 }

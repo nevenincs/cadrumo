@@ -23,7 +23,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.transactions.enums import TransactionDirection
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ...domain.transactions.irpf_categories import require_ledger_irpf_category
 from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -75,6 +75,8 @@ _UPDATE_INPUT_REFUSALS = (
     RegistryValidationError,
     LedgerWriteRefusedBeforeWriteError,
 )
+# An id that names no movement of the ledger, or one an edit replaced, is told in words that say which.
+_UPDATE_PREPARATION_REFUSALS = (*_UPDATE_INPUT_REFUSALS, TransactionIdPrefixError)
 
 
 class LedgerUpdateExecutor:
@@ -212,7 +214,7 @@ async def _commit_update(
                 operation=operation,
                 ports_factory=ports_factory,
             )
-        except _UPDATE_INPUT_REFUSALS as exc:
+        except _UPDATE_PREPARATION_REFUSALS as exc:
             return await _refuse_invalid_update(payload, exc, context=context, after_unknown_effect=False)
         if patch.own_account_id is not None:
             own_accounts = await asyncio.to_thread(own_account_repository_factory(bucket_id=bucket_id).load)

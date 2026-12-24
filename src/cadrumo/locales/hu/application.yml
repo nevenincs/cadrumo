@@ -1575,6 +1575,9 @@ application:
         hexadecimális karaktereket tartalmaz
       transaction_id_prefix_too_long: a(z) %{prefix} tranzakcióazonosító-előtag hosszabb
         mint %{max_length} karakter
+      transaction_id_superseded: a(z) %{prefix} tranzakcióazonosítót a tranzakció
+        szerkesztésekor új váltotta fel; a tranzakció azonosítója most %{transaction_id},
+        ezt használd
       transaction_not_found: 'tranzakció nem található: %{transaction_id}'
     evidence:
       errors:

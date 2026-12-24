@@ -704,6 +704,7 @@
 "application.ledger.errors.transaction_id_prefix_no_match": "no transaction matches id prefix %{prefix}",
 "application.ledger.errors.transaction_id_prefix_non_hex": "transaction id prefix %{prefix} contains non-hex characters",
 "application.ledger.errors.transaction_id_prefix_too_long": "transaction id prefix %{prefix} is longer than %{max_length} characters",
+"application.ledger.errors.transaction_id_superseded": "transaction id %{prefix} was replaced when the transaction was edited; its id is now %{transaction_id}, use that one",
 "application.ledger.errors.transaction_not_found": "transaction not found: %{transaction_id}",
 "application.ledger.evidence.errors.document_already_confirmed": "This document already produced invoice %{stored_invoice_id}, and this confirmation differs on: %{divergent_fields}. Correct or remove the stored invoice instead of confirming the same document twice.",
 "application.ledger.evidence.label_reading.no_model_selected.one": "No model is picked to read with, so the %{count} field the labels did not cover stays empty: %{fields}. Pick a model, then read the document again, or fill it in yourself.",
@@ -2909,5 +2910,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c86dd74a7a5c89e24eec4c8ff67933f14d7f50ba9eae9467da209fd563c49dd5"
+"source_sha256": "af83ffea4f020fc06a9cdd32f9dad60f4a8b81da277396821676119679724ea5"
 }

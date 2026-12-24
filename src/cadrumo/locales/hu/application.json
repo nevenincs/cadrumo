@@ -704,6 +704,7 @@
 "application.ledger.errors.transaction_id_prefix_no_match": "egyetlen tranzakció sem egyezik a(z) %{prefix} azonosító-előtaggal",
 "application.ledger.errors.transaction_id_prefix_non_hex": "a(z) %{prefix} tranzakcióazonosító-előtag nem hexadecimális karaktereket tartalmaz",
 "application.ledger.errors.transaction_id_prefix_too_long": "a(z) %{prefix} tranzakcióazonosító-előtag hosszabb mint %{max_length} karakter",
+"application.ledger.errors.transaction_id_superseded": "a(z) %{prefix} tranzakcióazonosítót a tranzakció szerkesztésekor új váltotta fel; a tranzakció azonosítója most %{transaction_id}, ezt használd",
 "application.ledger.errors.transaction_not_found": "tranzakció nem található: %{transaction_id}",
 "application.ledger.evidence.errors.document_already_confirmed": "Ez a dokumentum már létrehozta a(z) %{stored_invoice_id} számlát, és ez a megerősítés a következőkben tér el: %{divergent_fields}. Javítsd vagy töröld a tárolt számlát ahelyett, hogy ugyanazt a dokumentumot kétszer erősítenéd meg.",
 "application.ledger.evidence.label_reading.no_model_selected.one": "Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék által nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt, majd olvasd be újra a dokumentumot, vagy töltsd ki magad.",
@@ -2909,5 +2910,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b5f3460c1ebff94fd009e8d1cbf853e744bf7969f98f5f88090cbb3014257395"
+"source_sha256": "51ac6fb41dce88112688edbe4662f908d18b82aff137b2ed2d1d1194c710e58a"
 }

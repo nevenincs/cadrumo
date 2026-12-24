@@ -1516,6 +1516,8 @@ application:
         characters
       transaction_id_prefix_too_long: transaction id prefix %{prefix} is longer than
         %{max_length} characters
+      transaction_id_superseded: transaction id %{prefix} was replaced when the transaction
+        was edited; its id is now %{transaction_id}, use that one
       transaction_not_found: 'transaction not found: %{transaction_id}'
     evidence:
       errors:

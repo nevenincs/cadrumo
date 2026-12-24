@@ -1593,6 +1593,8 @@ application:
         caracteres no hexadecimales
       transaction_id_prefix_too_long: el prefijo de id de transacción %{prefix} tiene
         más de %{max_length} caracteres
+      transaction_id_superseded: el id de transacción %{prefix} se sustituyó al editar
+        la transacción; su id es ahora %{transaction_id}, usa ese
       transaction_not_found: 'transacción no encontrada: %{transaction_id}'
     evidence:
       errors:
