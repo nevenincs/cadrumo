@@ -7,6 +7,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..aggregation.iva_transaction import IvaTransactionAdmissions
 
 if TYPE_CHECKING:
     from ...core.period import Period
@@ -33,11 +34,13 @@ class MemoizedTransactionCatalogueRepository:
         "_invoice_sides",
         "_partition_catalogues",
         "_repository",
+        "iva_admissions",
     )
 
     def __init__(self, repository: TransactionCatalogueRepositoryProtocol) -> None:
         """Wrap the repository and start with every catalogue view uncached."""
         self._repository = repository
+        self.iva_admissions = IvaTransactionAdmissions()
         self._date_range_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
         self._id_catalogues: dict[tuple[str, ...], TransactionCatalogue] = {}
         self._partition_catalogues: dict[tuple[date, date], LedgerDatePartition] = {}
@@ -78,6 +81,7 @@ class MemoizedTransactionCatalogueRepository:
         self._dated_catalogues.clear()
         self._dated_ids.clear()
         self._invoice_sides.clear()
+        self.iva_admissions.forget()
 
     @property
     def bucket_id(self) -> str:

@@ -26,6 +26,7 @@ from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ....domain.transactions.tests.in_memory_ledger_reads import InMemoryLedgerReads
 from ...aggregation.invoice_iva_source import PeriodInvoiceIvaSide, period_invoice_iva_side
+from ...aggregation.iva_transaction import classify_iva_transaction, iva_admissions_of, iva_transaction_gate_issue
 from ..calculation_shared_reads import CalculationSharedReads
 from ..invoice_catalogue_cache import MemoizedInvoiceCatalogueReader
 from ..transaction_catalogue_cache import MemoizedTransactionCatalogueRepository
@@ -462,3 +463,48 @@ def test_a_phase_that_fails_keeps_nothing_for_the_next(
     )
 
     assert memoized_transaction_ids(side.unpaid_window) == {january.transaction_id}
+
+
+def test_a_movement_is_admitted_for_iva_once_for_the_check_and_the_calculation_of_one_operation(
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
+) -> None:
+    january = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
+    repository.save(memoized_catalogue(january, authority=operation), operation=operation)
+    store = _Store(repository)
+    store.reads.admit()
+    admissions = iva_admissions_of(store.reads.transactions)
+    assert admissions is not None
+    period = _quarter("1T")
+
+    alone = classify_iva_transaction(january, resolved_period=period, operation=operation)
+    checked = iva_transaction_gate_issue(january, resolved_period=period, operation=operation, admissions=admissions)
+    kept = admissions.admission(january, resolved_period=period, operation=operation)
+    calculated = classify_iva_transaction(january, resolved_period=period, operation=operation, admissions=admissions)
+
+    assert admissions.admission(january, resolved_period=period, operation=operation) is kept
+    assert calculated == alone
+    assert checked == iva_transaction_gate_issue(january, resolved_period=period, operation=operation)
+    assert iva_admissions_of(repository) is None
+
+
+def test_a_kept_iva_admission_serves_only_the_movement_and_period_it_was_made_for_and_no_later_store_state(
+    repository: _InMemoryTransactionCatalogueRepository, operation: PinnedAuthorityOperation
+) -> None:
+    january = memoized_transaction("provider-row-1", date(_YEAR, 1, 15))
+    read_again = january.model_copy()
+    store = _Store(repository)
+    store.reads.admit()
+    admissions = iva_admissions_of(store.reads.transactions)
+    assert admissions is not None
+    first = admissions.admission(january, resolved_period=_quarter("1T"), operation=operation)
+
+    other_period = admissions.admission(january, resolved_period=_quarter("2T"), operation=operation)
+    other_read = admissions.admission(read_again, resolved_period=_quarter("1T"), operation=operation)
+    store.epoch += 1
+    store.reads.admit()
+    after_a_write = admissions.admission(read_again, resolved_period=_quarter("1T"), operation=operation)
+
+    assert other_period is not first
+    assert other_read is not first
+    assert after_a_write is not other_read
+    assert after_a_write == other_read
