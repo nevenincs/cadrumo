@@ -5,7 +5,9 @@ the session authority, the profile worker and the person's CLI receipt are real.
 native login the runtime observes, the keychain holding the proof and the
 runtime's wall clock are ports held by the test. What every answer is held to
 is the production registry's own description of the operation, which is what
-the runtime serves a finite, person-reviewed attended lease. With no held human
+the runtime serves a finite, person-reviewed attended lease. The adapter shows
+that description in words and with the session's own profile left to it; both
+are undone before the comparison and checked by themselves. With no held human
 session discovery is refused like every call but status, with the remedy that
 sends the agent to the person.
 """
@@ -23,10 +25,11 @@ import pytest
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
 from cadrumo.application.operations.person_acts import operation_is_persons_act
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
+from cadrumo.application.operations.request_schema_wording import request_description_key, text_free_json_schema
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_PATCH_OPERATION_DEFINITION_ID
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
-from cadrumo.core.i18n.render import output_language
+from cadrumo.core.i18n.render import lookup_translation, output_language
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
@@ -58,10 +61,29 @@ def _adapter() -> RuntimeMcpAdapter:
     return RuntimeMcpAdapter(profile_id=None, client=None, requests_attendance=True)
 
 
-def _described(reply: dict[str, Any]) -> OperationPublicDefinitionDescriptionV1:
-    """Read a ``describe`` reply's description as the typed description it is the public value of."""
+def _assert_describes(reply: dict[str, Any], definition_id: str) -> None:
+    """Hold a ``describe`` reply to the registry's description, but for its words and the profile the session fills in.
+
+    The registered schema carries no prose and requires ``profile_id``. With
+    the words taken out and that one requirement put back, the reply must
+    again be the typed description, whose own validator checks the schema
+    against the contract's fingerprint.
+    """
     assert reply["outcome"] == "described", reply
-    return OperationPublicDefinitionDescriptionV1.model_validate_json(json.dumps(reply["description"]))
+    registered = _registry().describe_public_definition(definition_id)
+    shown = reply["description"]["request_json_schema"]
+    language = output_language()
+    assert shown["description"] == lookup_translation(
+        request_description_key(definition_id, "summary"), locale=language
+    )
+    assert shown["properties"]["profile_id"]["description"].endswith(notice(McpNotice.SESSION_PROFILE_NOTE, language))
+
+    required = registered.request_json_schema["required"]
+    assert isinstance(required, list) and "profile_id" in required
+    assert shown.get("required", []) == [name for name in required if name != "profile_id"]
+    restored = {**text_free_json_schema(shown), "required": required}
+    described = {**reply["description"], "request_json_schema": restored}
+    assert OperationPublicDefinitionDescriptionV1.model_validate_json(json.dumps(described)) == registered
 
 
 def _persons_act(definition_id: str) -> bool:
@@ -149,13 +171,13 @@ async def test_under_a_session_the_runtime_answers_with_the_registrys_descriptio
     assert listed == sorted(item for item in scope.operations if item.startswith("auth.") and not _persons_act(item))
     assert len(listed) < len([item for item in scope.operations if item.startswith("auth.")])
     for name, definition_id in (("read", _READ), ("patch", _PATCH)):
-        assert _described(under[name]) == _registry().describe_public_definition(definition_id)
+        _assert_describes(under[name], definition_id)
     assert under["patch"]["payload_vocabulary"] == {
         "path": "values[].question_id",
         "saved_answers_source": {"definition_id": "user-profile.view", "page_kind": "questions"},
         "next_cursor": 0,
     }
-    assert _described(under["patch_page"]) == _registry().describe_public_definition(_PATCH)
+    _assert_describes(under["patch_page"], _PATCH)
     vocabulary_page = under["patch_page"]["payload_vocabulary"]
     assert 0 < len(vocabulary_page["questions"]) <= 2
     assert vocabulary_page["saved_answers_source"] == under["patch"]["payload_vocabulary"]["saved_answers_source"]
