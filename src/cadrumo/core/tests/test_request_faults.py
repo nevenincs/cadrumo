@@ -13,7 +13,14 @@ from ..errors.error_codes import build_error_envelope
 from ..i18n.render import tr
 from ..models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ..period import Period, PeriodError
-from ..request_faults import MAX_REQUEST_FAULTS, RequestFault, registered_error_fault, request_faults
+from ..request_faults import (
+    FIELD_OF_ANOTHER_OPERATION,
+    MAX_REQUEST_FAULTS,
+    FieldsOfAnotherOperationError,
+    RequestFault,
+    registered_error_fault,
+    request_faults,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -222,3 +229,28 @@ def test_a_point_that_may_separate_thousands_is_refused_with_the_forms_that_read
     for language in ("en", "es", "ca", "hu"):
         words = tr("errors.request.decimal_thousands", locale=language)
         assert "1234.5" in words and "1234.50" in words
+
+
+class _Shared(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    @model_validator(mode="after")
+    def _takes_no_field_of_another_operation(self) -> _Shared:
+        raise FieldsOfAnotherOperationError(
+            "synthetic.list", {"first": ("synthetic.one", "synthetic.two"), "second": ("synthetic.two",)}
+        )
+
+
+class _Enclosing(BaseModel):
+    payload: _Shared
+
+
+def test_each_field_of_another_operation_is_a_fault_of_its_own_naming_the_operations_that_take_it() -> None:
+    with pytest.raises(ValidationError) as refused:
+        _Enclosing.model_validate({"payload": {}})
+    first, second = request_faults(refused.value)
+
+    assert (first.location, second.location) == (("payload", "first"), ("payload", "second"))
+    assert first.type == second.type == FIELD_OF_ANOTHER_OPERATION
+    assert all(word in first.message for word in ("first", "synthetic.list", "synthetic.one, synthetic.two"))
+    assert "second" in second.message and "synthetic.one" not in second.message

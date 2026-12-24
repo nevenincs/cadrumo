@@ -2468,6 +2468,8 @@ errors:
       es pot llegir de dues maneres. Escriu un import amb un o dos decimals després
       del punt, per exemple 1234.5 o 1234.50, i els milers sense punt, per exemple
       1234.
+    field_of_another_operation: '%{operation} no admet %{field}, que correspon a %{owners}.
+      Omet %{field} i torna a enviar la sol·licitud.'
   snapshot:
     ambiguous_revision_selection: 'Més d''una revisió del registre coincideix amb
       el model %{modelo_id}: %{candidate_ids}.'

@@ -1084,6 +1084,7 @@
 "errors.request.decimal_comma": "This number has a decimal comma. Write it with a decimal point and no thousands separator, for example 1234.56.",
 "errors.request.decimal_text": "This is not a number this field takes. Write digits with an optional decimal point and no thousands separator, for example 1234.56.",
 "errors.request.decimal_thousands": "The point in this number could separate thousands, so it could be read two ways. Write an amount with one or two decimals after the point, for example 1234.5 or 1234.50, and thousands without a point, for example 1234.",
+"errors.request.field_of_another_operation": "%{operation} does not take %{field}, which belongs to %{owners}. Leave %{field} out and send the request again.",
 "errors.snapshot.ambiguous_revision_selection": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of date, to select one of them.",
 "errors.snapshot.filing_year_projected": "Modelo %{modelo_id} has no %{filing_year} edition yet. Period %{period} is worked out with the rules of %{authored_filing_year}, which can be calculated and previewed but not checked for filing or exported as a file for AEAT.",
@@ -1133,5 +1134,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8e5192f5e9169d7c3ae0be6bd4b382d429fc4f60122302b23d0ae7034f28c01a"
+"source_sha256": "a8a97cce749005add67c0968f95b6c5bf3384f4455b572a2e12973f2b28fb811"
 }
