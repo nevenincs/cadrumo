@@ -125,6 +125,7 @@ from .revision_contracts import (
     RegistryRevisionDeclaration,
     validate_revision_predecessors,
 )
+from .revision_selection_use import RevisionSelectionUse
 from .schema_base import (
     CHAIN_FAMILY,
     GOVERNANCE_STAMP,
@@ -1066,7 +1067,7 @@ class RegistrySnapshot(RegistryModel):
     # Accepts normal period codes and declared event-period names; upstream
     # PeriodSelector + ModeloScheduleDefinition constrain the token set.
     period: RegistrySelectorPeriodCode
-    selected_for: RevisionSelectionUseField
+    selected_for: RevisionSelectionUseField = RevisionSelectionUse.OPERATION
     legal: Annotated[Mapping[LegalRefId, LegalReference], FROZEN_MAPPING]
     sources: Annotated[Mapping[SourceRefId, SourceReference], FROZEN_MAPPING]
     extraction_profiles: Annotated[Mapping[ExtractionProfileId, ExtractionProfileDefinition], FROZEN_MAPPING]

@@ -168,7 +168,7 @@ def _selected_for_an_operation(value: object) -> bool:
 RevisionSelectionUseField = Annotated[
     RevisionSelectionUse,
     BeforeValidator(coerce_enum_member(RevisionSelectionUse)),
-    Field(default=RevisionSelectionUse.OPERATION, exclude_if=_selected_for_an_operation),
+    Field(exclude_if=_selected_for_an_operation),
 ]
 """What a stored edition was selected for, left out of a dump while it is an operation."""
 
@@ -186,7 +186,7 @@ class RegistrySnapshotRef(RegistryModel):
     revision_id: RevisionId
     modelo_year: FilingYear
     period: RegistryPeriodCode
-    selected_for: RevisionSelectionUseField
+    selected_for: RevisionSelectionUseField = RevisionSelectionUse.OPERATION
 
 
 def _validate_period_selector_year_choice(years: tuple[int, ...], year_from: int | None) -> None:
