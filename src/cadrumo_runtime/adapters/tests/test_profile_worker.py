@@ -652,12 +652,58 @@ def _browser_role(pid: int, executable: Path, selected_executable: Path) -> str 
     return None
 
 
-async def _hold_browser_job(
-    owner: _WindowsBrowserFixture, tmp_path: Path, admission: _WindowsBrowserAdmission, rights: int
-) -> None:
+async def _hold_settled_browser_members(
+    owner: _WindowsBrowserFixture, admission: _WindowsBrowserAdmission, rights: int, selected_executable: Path
+) -> bool:
+    """Hold every process of the Job, or hold none of them and answer false when one ended meanwhile.
+
+    A launched browser starts helpers that end by themselves, so only two equal
+    observations around the held handles name the processes to be retired.
+    """
+    import psutil
+    import pywintypes
     import win32api
     import win32event
     import win32process
+
+    members = await _windows_job_members(owner)
+    assert admission.worker_pid in members and admission.runtime_pid not in members
+    added = [pid for pid in members if pid not in owner.handles]
+    browser_roles: set[str] = set()
+    settled = False
+    try:
+        for pid, created in members.items():
+            if pid not in owner.handles:
+                owner.handles[pid] = win32api.OpenProcess(rights, False, pid)
+            handle = owner.handles[pid]
+            if win32process.GetProcessTimes(handle)["CreationTime"].isoformat() != created:
+                return False
+            executable = Path(win32process.GetModuleFileNameEx(handle, 0)).resolve(strict=True)
+            role = _browser_role(pid, executable, selected_executable)
+            if role is not None:
+                browser_roles.add(role)
+        # A second exact-Job observation ties the held, live objects and their
+        # native creation times to the owner rather than trusting reused PIDs.
+        settled = (
+            await _windows_job_members(owner) == members
+            and all(win32event.WaitForSingleObject(owner.handles[pid], 0) == win32event.WAIT_TIMEOUT for pid in members)
+            and browser_roles == {"browser", "renderer"}
+        )
+        return settled
+    except (pywintypes.error, psutil.NoSuchProcess):
+        # An ending process refuses these reads; one that keeps refusing them runs into the caller's deadline.
+        return False
+    finally:
+        if not settled:
+            for pid in added:
+                if (held := owner.handles.pop(pid, None)) is not None:
+                    win32api.CloseHandle(held)
+
+
+async def _hold_browser_job(
+    owner: _WindowsBrowserFixture, tmp_path: Path, admission: _WindowsBrowserAdmission, rights: int
+) -> None:
+    import win32event
 
     # The owner acknowledges custody first; this explicit test barrier then
     # allows its already-contained worker to create real browser descendants.
@@ -666,24 +712,10 @@ async def _hold_browser_job(
     assert browser.worker_pid == admission.worker_pid and browser.title == "synthetic containment"
     selected_executable = browser.executable.resolve(strict=True)
     assert selected_executable.is_file()
-    members = await _windows_job_members(owner)
-    assert admission.worker_pid in members and admission.runtime_pid not in members
-    browser_roles: set[str] = set()
-    for pid, created in members.items():
-        if pid not in owner.handles:
-            owner.handles[pid] = win32api.OpenProcess(rights, False, pid)
-        handle = owner.handles[pid]
-        assert win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
-        assert win32process.GetProcessTimes(handle)["CreationTime"].isoformat() == created
-        executable = Path(win32process.GetModuleFileNameEx(handle, 0)).resolve(strict=True)
-        role = _browser_role(pid, executable, selected_executable)
-        if role is not None:
-            browser_roles.add(role)
-        assert win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
-    assert browser_roles == {"browser", "renderer"}
-    # A second exact-Job observation ties the held, live objects and their
-    # native creation times to the owner rather than trusting reused PIDs.
-    assert await _windows_job_members(owner) == members
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
+    while not await _hold_settled_browser_members(owner, admission, rights, selected_executable):
+        assert time.monotonic() < deadline, "the browser's processes never held still for one whole observation"
+        await asyncio.sleep(0.05)
     for handle in owner.handles.values():
         assert win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
 

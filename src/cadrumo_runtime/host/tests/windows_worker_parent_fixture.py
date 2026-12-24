@@ -17,6 +17,10 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from threading import Event, Thread, Timer
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cadrumo_runtime.adapters.profile_worker import ProfileWorkerProcess
 
 # Publish this expendable parent's native incarnation before its heavy imports.
 if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "host-browser-owner":
@@ -57,6 +61,52 @@ class _BlockingRelease:
         if not self.released:
             await asyncio.to_thread(self.release)
             self.released = True
+
+
+def _live_member_rows(worker: ProfileWorkerProcess) -> list[dict[str, int | str]]:
+    """Name every live process of the worker's Job with its native creation time.
+
+    A browser starts helpers that end by themselves, so a listed process may be
+    gone when it is opened: it is no longer a member, and is left out.
+    """
+    import pywintypes
+    import win32api
+    import win32event
+    import win32job
+    import win32process
+
+    scope = worker._scope
+    assert isinstance(scope, WindowsProcessScope)
+    job = scope._job
+    assert job is not None
+    rows: list[dict[str, int | str]] = []
+    for pid in scope.active_process_ids():
+        try:
+            handle = win32api.OpenProcess(0x1000 | 0x100000, False, pid)
+        except pywintypes.error as error:
+            if error.winerror == 87:
+                # ERROR_INVALID_PARAMETER: no process has this PID any more.
+                continue
+            raise
+        primary: BaseException | None = None
+        try:
+            created = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
+            if win32job.IsProcessInJob(handle, job) and (
+                win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
+            ):
+                rows.append({"pid": pid, "created": created})
+        except BaseException as error:
+            primary = error
+            raise
+        finally:
+            asyncio.run(
+                close_async_resources(
+                    _BlockingRelease(partial(win32api.CloseHandle, handle)),
+                    task_name="windows-member-query-close",
+                    primary_error=primary,
+                )
+            )
+    return rows
 
 
 def _own_worker_id() -> str:
@@ -163,8 +213,6 @@ def _admitted_browser_owner(directory: Path) -> None:
     if sys.platform != "win32":
         raise RuntimeError("requires Windows")
     import win32api
-    import win32event
-    import win32job
     import win32process
 
     print(
@@ -218,30 +266,7 @@ def _admitted_browser_owner(directory: Path) -> None:
                 if (directory / "windows-worker-browser-failure.json").exists():
                     raise RuntimeError("owned browser failed; see type-only diagnostic")
                 if command == "members\n":
-                    assert isinstance(worker._scope, WindowsProcessScope)
-                    job = worker._scope._job
-                    assert job is not None
-                    rows: list[dict[str, int | str]] = []
-                    for pid in worker._scope.active_process_ids():
-                        handle = win32api.OpenProcess(0x1000 | 0x100000, False, pid)
-                        query_primary: BaseException | None = None
-                        try:
-                            assert win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
-                            assert win32job.IsProcessInJob(handle, job)
-                            created = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
-                            rows.append({"pid": pid, "created": created})
-                        except BaseException as error:
-                            query_primary = error
-                            raise
-                        finally:
-                            asyncio.run(
-                                close_async_resources(
-                                    _BlockingRelease(partial(win32api.CloseHandle, handle)),
-                                    task_name="windows-member-query-close",
-                                    primary_error=query_primary,
-                                )
-                            )
-                    print(json.dumps(rows), flush=True)
+                    print(json.dumps(_live_member_rows(worker)), flush=True)
                 elif command == "stop\n":
                     break
                 else:
@@ -268,10 +293,6 @@ def _host_browser_owner(directory: Path) -> None:
     from uuid import UUID, uuid4
 
     import pytest
-    import win32api
-    import win32event
-    import win32job
-    import win32process
 
     from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import administration_subject
     from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
@@ -279,7 +300,7 @@ def _host_browser_owner(directory: Path) -> None:
     from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
     from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
     from cadrumo_client.contracts.contracts import ClientHello
-    from cadrumo_client.contracts.profile_access import ProfileLogin, ProfileStatus
+    from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin, ProfileStatus
     from cadrumo_client.transport.framing import VerifiedConnection
     from cadrumo_client.transport.installation import installation
     from cadrumo_client.transport.transport_cleanup import TransportCleanup
@@ -404,7 +425,9 @@ def _host_browser_owner(directory: Path) -> None:
                 )
                 assert not any(proof)
                 denial_code = (
-                    admitted.status.denial.value
+                    admitted.code.value
+                    if isinstance(admitted, AccessRefusal)
+                    else admitted.status.denial.value
                     if isinstance(admitted, ProfileStatus) and admitted.status.denial is not None
                     else None
                 )
@@ -439,30 +462,7 @@ def _host_browser_owner(directory: Path) -> None:
                     if (directory / "windows-worker-browser-failure.json").exists():
                         raise RuntimeError("owned browser failed; see type-only diagnostic")
                     if command == "members\n":
-                        assert isinstance(worker._scope, WindowsProcessScope)
-                        job = worker._scope._job
-                        assert job is not None
-                        rows: list[dict[str, int | str]] = []
-                        for pid in worker._scope.active_process_ids():
-                            handle = win32api.OpenProcess(0x1000 | 0x100000, False, pid)
-                            query_primary: BaseException | None = None
-                            try:
-                                assert win32event.WaitForSingleObject(handle, 0) == win32event.WAIT_TIMEOUT
-                                assert win32job.IsProcessInJob(handle, job)
-                                created = win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
-                                rows.append({"pid": pid, "created": created})
-                            except BaseException as error:
-                                query_primary = error
-                                raise
-                            finally:
-                                asyncio.run(
-                                    close_async_resources(
-                                        _BlockingRelease(partial(win32api.CloseHandle, handle)),
-                                        task_name="windows-host-member-query-close",
-                                        primary_error=query_primary,
-                                    )
-                                )
-                        print(json.dumps(rows), flush=True)
+                        print(json.dumps(_live_member_rows(worker)), flush=True)
                     elif command == "stop\n":
                         break
                     else:
