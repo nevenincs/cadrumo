@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
-from typing import Final, Self, overload
+from typing import Final, Self, cast, overload
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -74,7 +74,7 @@ def _require_nested(value: object, path: tuple[str | int, ...]) -> None:
         for name in type(value).model_fields:
             _require_nested(getattr(value, name), (*path, name))
     elif isinstance(value, tuple):
-        for index, item in enumerate(value):
+        for index, item in enumerate(cast("tuple[object, ...]", value)):
             _require_nested(item, (*path, index))
 
 

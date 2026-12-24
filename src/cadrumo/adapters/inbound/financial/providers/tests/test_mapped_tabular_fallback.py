@@ -15,6 +15,7 @@ import pytest
 
 from ......core.field_role import FieldRole
 from ......core.tabular import NormalizedTable
+from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......domain.transactions.enums import TransactionDirection
 from ......tests.inventory import FIXTURES_DIR
 from ..base import InvalidFinancialSourceError
@@ -299,7 +300,8 @@ def test_mapped_row_with_a_blank_memo_is_described_by_its_partner_and_says_so(tm
 
 def _amounts_export(tmp_path: Path, *amounts: str) -> Path:
     path = tmp_path / "movements.csv"
-    rows = [f"2026-04-{day:02d};Synthetic payee {day};{amount};EUR" for day, amount in enumerate(amounts, start=1)]
+    year = filing_year_envelope().horizon
+    rows = [f"{year}-04-{day:02d};Synthetic payee {day};{amount};EUR" for day, amount in enumerate(amounts, start=1)]
     path.write_text("\n".join(["Quand;Qui;Combien;Devise", *rows]) + "\n", encoding="utf-8")
     return path
 

@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from ....core.external_constants import OutputLanguage
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.errors import TransactionIdPrefixError
 from ....domain.transactions.ledger_walk import every_transaction
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -131,7 +132,7 @@ class _Single:
     names: str = "transaction_id"
 
 
-_STAMP = "2024-04-10T09:30:00+00:00"
+_STAMP = f"{filing_year_envelope().horizon}-04-10T09:30:00+00:00"
 _SINGLE = {
     "classify": _Single(
         classify_operation.build_ledger_classify_definition,
