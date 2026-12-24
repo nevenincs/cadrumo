@@ -72,12 +72,15 @@ class LedgerIvaFact(StrEnum):
     IVA_AMOUNT_SUM = "iva_amount_sum"
     BASE_AMOUNT_SUM = "base_amount_sum"
     RECARGO_AMOUNT_SUM = "recargo_amount_sum"
+    BUSINESS_SHARE_BASE_AMOUNT_SUM = "business_share_base_amount_sum"
+    """The part of each matched base that belongs to the activity, by the row's own business share."""
 
 
 LedgerIvaFactValue = Literal[
     LedgerIvaFact.IVA_AMOUNT_SUM,
     LedgerIvaFact.BASE_AMOUNT_SUM,
     LedgerIvaFact.RECARGO_AMOUNT_SUM,
+    LedgerIvaFact.BUSINESS_SHARE_BASE_AMOUNT_SUM,
 ]
 """Every IVA fact, for a selector that can total any of them."""
 

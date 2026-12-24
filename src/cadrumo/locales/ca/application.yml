@@ -2171,6 +2171,11 @@ application:
           no en les teves dades.
         what_to_do: No has de canviar res als teus registres. Avisa'ns abans de refiar-te
           de les xifres.
+      exempt_purchase_under_another_category:
+        what: Una compra d'un tipus que sol estar exempt d'IVA està registrada amb
+          una altra categoria d'IVA, així que no compta entre les compres exemptes.
+        what_to_do: Revisa la categoria d'IVA d'aquest moviment. Si la compra estava
+          exempta, canvia la categoria i torna a calcular; si no, no cal canviar res.
       filed_before_grade_cap:
         what: Vas registrar aquesta declaració abans de les comprovacions actuals
           de les seves xifres, i una de les seves caselles té una xifra que aquestes
@@ -2211,6 +2216,13 @@ application:
           faltava en un cobrament, i podria ser una comissió o un descompte.
         what_to_do: Revisa la retenció amb la factura o el certificat del teu client
           als teus registres, corregeix el registre si és diferent i torna a calcular.
+      insurance_premium_declared:
+        what: Una compra d'assegurança compta entre les compres exemptes només per
+          la seva prima, sense els impostos ni els recàrrecs del rebut.
+        what_to_do: Comprova que la base imposable registrada en aquesta compra sigui
+          només la prima. Si inclou l'impost sobre l'assegurança o els recàrrecs,
+          registra el rebut com una factura amb aquests imports en una línia a part
+          no subjecta a IVA, vincula-la al pagament i torna a calcular.
       inventory_book_claimed_purchase:
         what: Una compra d'existències es deixa fora de les teves despeses, perquè
           el teu inventari la declara com a compra d'existències.
@@ -2540,6 +2552,12 @@ application:
           el període a aquesta pregunta del teu perfil: aleshores no es presenta declaració.
           Si vas pagar alguna cosa, registra la factura rebuda i el seu pagament.
           Després, torna a calcular.'
+      zero_rate_purchase_without_box:
+        what: Una compra amb IVA al 0 % no té casella en aquesta declaració, perquè
+          les instruccions oficials de la seva edició només esmenten les compres exemptes.
+        what_to_do: Revisa la categoria d'IVA d'aquesta compra. Si estava exempta,
+          registra-la com a exempta i torna a calcular; si portava el 0 %, no cal
+          canviar res.
     calc_diagnostic_fact:
       accrual_class_outside_table: '{element}: la seva classe, «{table_class}», no
         és a la taula d''amortització de la teva modalitat d''estimació directa, així
@@ -2679,6 +2697,9 @@ application:
       disposal_zero_result: '{element}: la seva venda el {date}, amb {transmission_value}
         de valor de transmissió i {net_value} de valor net, no dona ni guany ni pèrdua,
         així que cap casella no la recull.'
+      exempt_purchase_under_another_category: El pagament del {row_date}, «{row_description}»,
+        {row_amount}, és d'un tipus que sol estar exempt d'IVA, però està registrat
+        amb una altra categoria d'IVA.
       expense_items_unplaced: 'Factures rebudes sense un moviment que les classifiqui:
         {invoices}. Moviments que no es poden imputar a cap exercici: {movements}.
         Aquesta xifra queda sense resoldre en lloc de comptar com a zero. Obre cadascun
@@ -2692,6 +2713,8 @@ application:
       instalment_free_gap: '{element}: no hi ha dotació registrada de {start} a {end}.
         El seu mètode deixa l''import a la teva elecció, de manera que no suma res
         a la casella {box}.'
+      insurance_premium_declared: El pagament de l'assegurança del {row_date}, «{row_description}»,
+        {row_amount}, compta per la seva base imposable, que ha de ser només la prima.
       inventory_book_missing: Falta el llibre d'existències de {year} de la teva activitat
         en estimació directa, així que no se'n coneixen les existències. A Llibre
         › Actius › Existències, afegeix el llibre d'existències de {year} i fixa'n
@@ -2982,6 +3005,8 @@ application:
         teu perfil indica que no hi va haver pagaments subjectes a retenció.'
       withholding_period_unstated_empty: 'Model {modelo}, del {start} al {end}: no
         consta cap retenció i «{field}» del teu perfil no inclou aquest període.'
+      zero_rate_purchase_without_box: La compra del {row_date}, amb una base imposable
+        de {row_amount} al 0 % d'IVA, no és a cap casella d'aquesta declaració.
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: cognoms i nom

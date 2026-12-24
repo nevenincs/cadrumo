@@ -159,6 +159,11 @@ def _project_deduction_fact_kinds(value: object) -> object:
     return tuple(require_iva_deduction_fact_kind(item, authority=authority) for item in value)
 
 
+def _is_whole_share(value: object) -> bool:
+    """Leave the share out of a dump while the operation is wholly the activity's, as every earlier dump did."""
+    return value == Decimal("1")
+
+
 class IvaLedgerObservation(BaseModel):
     """One factual ledger line tagged with the IVA classification triple.
 
@@ -189,6 +194,13 @@ class IvaLedgerObservation(BaseModel):
     rate_kind: IvaRateKind
     flow_direction: IvaFlowDirection
     base_amount: Decimal
+    business_share: UnitProportion = Field(default=Decimal("1"), exclude_if=_is_whole_share)
+    """The part of the operation used in the activity, as a fraction; ``1`` for one used wholly in it.
+
+    ``base_amount`` stays whole, because the deducible bases are declared
+    unreduced. A box that takes only the activity's part of a base reads this
+    share through the ``business_share_base_amount_sum`` fact.
+    """
     iva_amount: Decimal
     applied_rate: UnitProportion | None = None
     """The numeric IVA rate this line was charged at, as a fraction, when known.
@@ -982,6 +994,8 @@ def _iva_aggregate(matched: Sequence[IvaLedgerObservation], selector: LedgerIvaP
         return sum((observation.iva_amount for observation in matched), Decimal("0"))
     if selector.fact == "recargo_amount_sum":
         return sum((observation.recargo_amount for observation in matched), Decimal("0"))
+    if selector.fact == "business_share_base_amount_sum":
+        return sum((observation.base_amount * observation.business_share for observation in matched), Decimal("0"))
     return sum((observation.base_amount for observation in matched), Decimal("0"))
 
 
@@ -994,7 +1008,8 @@ def resolve_ledger_iva_aggregation_binding_values(
     Filters observations by the three classification axes (category in
     selector.categories, rate_kind in selector.rate_kinds, flow_direction
     matches selector.flow_direction) and aggregates the matched lines'
-    iva_amount, recargo_amount, or base_amount per the declared fact.
+    iva_amount, recargo_amount, base_amount, or the activity's share of the
+    base, per the declared fact.
     Delegates the filter/aggregate skeleton to
     :func:`resolve_ledger_family_binding_values`, shared by every ledger
     family resolver; the per-selector ``categories`` / ``rate_kinds`` sets
@@ -1099,7 +1114,6 @@ def _settlement_invoice_side(observation: IvaLedgerObservation, *, authority: Go
     return None
 
 
-# The IVA facts excluded from the quantity screen. There are NONE:
 # ``base_amount_sum``, ``iva_amount_sum`` and ``recargo_amount_sum`` are three
 # INDEPENDENT quantities carried on one line -- the taxable base, the cuota
 # charged on it, and the recargo de equivalencia surcharged alongside. No one of
@@ -1107,11 +1121,16 @@ def _settlement_invoice_side(observation: IvaLedgerObservation, *, authority: Go
 #
 # Contrast the renta side, where three income measures ARE alternatives
 # (:data:`_RENTA_INCOME_ALTERNATIVE_MEASURE_FACTS`) and screening all three
-# would fire on every revision. The emptiness here is a measured property of
-# this family, not an unfilled placeholder, and
-# ``test_ledger_quantity_screen_partition`` asserts it so the claim is checked
-# rather than left as an absence a later author could fill in unnoticed.
-IVA_ALTERNATIVE_MEASURE_FACTS: Mapping[str, str] = dict[str, str]()
+# would fire on every revision. The activity's share of a base is the one
+# alternative measure here: a box that draws it draws that base.
+IVA_ALTERNATIVE_MEASURE_FACTS: Mapping[str, str] = {
+    "business_share_base_amount_sum": (
+        "the part of the taxable base used in the activity; a binding drawing it draws the row's base_amount_sum"
+    ),
+}
+
+#: The independent quantity each alternative measure is a reading of.
+_IVA_MEASURED_QUANTITY: Mapping[str, str] = {"business_share_base_amount_sum": "base_amount_sum"}
 
 #: DERIVED as the complement, exactly as the renta side derives its own, so the
 #: two sets cannot drift apart.
@@ -1233,20 +1252,25 @@ def unrouted_ledger_iva_quantities(
         source_kind=BindingSourceKind.LEDGER_IVA_AGGREGATION,
         provider_model=LedgerIvaProvider,
         build_matcher=iva_build_matcher,
-        read_fact=lambda selector: selector.fact,
+        read_fact=_drawn_quantity,
         independent_facts=IVA_INDEPENDENT_QUANTITY_FACTS,
         readers=_IVA_INDEPENDENT_QUANTITY_READERS,
     )
 
 
+def _drawn_quantity(selector: LedgerIvaProvider) -> str:
+    """Return the independent quantity ``selector`` draws, whichever measure of it the box takes."""
+    return _IVA_MEASURED_QUANTITY.get(selector.fact, selector.fact)
+
+
 def _base_iva_selectors(revision: ModeloRevision) -> tuple[LedgerIvaProvider, ...]:
-    """Return the revision's ``base_amount_sum`` IVA selectors in source order."""
+    """Return the revision's IVA selectors that draw a base, in source order."""
     selectors = [
         provider_member(binding, LedgerIvaProvider)
         for binding in revision.bindings
         if binding.source == BindingSourceKind.LEDGER_IVA_AGGREGATION
     ]
-    return tuple(selector for selector in selectors if selector.fact == "base_amount_sum")
+    return tuple(selector for selector in selectors if _drawn_quantity(selector) == "base_amount_sum")
 
 
 def _iva_reachability_probe_for_category(

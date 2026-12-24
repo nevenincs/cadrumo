@@ -69,6 +69,7 @@ source_refs = [
     "aeat-modelo-390-procedure",
     "boe-modelo-390-2009-form",
     "boe-modelo-390-2022-printed-calculations",
+    "aeat-modelo-390-instructions-2023",
 ]
 casilla_ids = [
     "iva.anual.repercutido.general",
@@ -151,6 +152,7 @@ casilla_ids = [
     "iva.anual.aic.servicios.super_reduced.base",
     "iva.anual.aic.servicios.reduced.base",
     "iva.anual.aic.servicios.general.base",
+    "iva.anual.especificas.adquisiciones-interiores-exentas",
 ]
 formulas = [
     "modelo-390-iva-anual-total-bases-cuotas-iva",
@@ -242,6 +244,7 @@ bindings = [
     "modelo-390-iva-aic-servicios-super-reduced-blind-base",
     "modelo-390-iva-aic-servicios-reduced-blind-base",
     "modelo-390-iva-aic-servicios-general-blind-base",
+    "modelo-390-especificas-adquisiciones-interiores-exentas-base",
 ]
 dependency_classifications = ["modelo-390-dep-303"]
 workbook_parity_refs = ["modelo-390-dr"]

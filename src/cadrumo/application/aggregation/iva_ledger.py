@@ -101,6 +101,7 @@ from ..prorrata_register.service import require_prorrata_register_coordinates_cu
 from . import shared_issue_reasons
 from .contradicted_payments import ContradictedPayment
 from .errors import AggregationValidationError
+from .exempt_category_purchase import ExemptCategoryPurchase, exempt_category_purchase
 from .invoice_iva_source import (
     DoubleCountedMovement,
     InvoiceIvaFinding,
@@ -558,6 +559,8 @@ class IvaLedgerAggregation(BaseModel):
     # Contributing rows whose recorded operation date is later than the money:
     # the shape of a pago anticipado, which art. 75.Dos dates at the collection.
     operation_after_movement_ledger_ids: tuple[str, ...] = ()
+    # Purchases without cuota that their spending category or their own article reads as exempt.
+    exempt_category_purchases: tuple[ExemptCategoryPurchase, ...] = ()
     # Invoices whose lines are among ``observations``: the invoice is the IVA
     # source (LIVA art. 75, art. 97), and the movements paying it contribute none.
     invoice_ids: tuple[str, ...] = ()
@@ -733,6 +736,10 @@ def aggregate_iva_ledger_observations_from_repositories(
         update={
             "observations": (*result.observations, *invoice_side.source.observations),
             "out_of_window_summary": out_of_window_summary,
+            "exempt_category_purchases": (
+                *result.exempt_category_purchases,
+                *invoice_side.exempt_category_purchases(period=period, operation=operation),
+            ),
             "invoice_ids": invoice_side.source.screen.invoice_ids,
             "invoice_findings": invoice_side.source.findings,
             "contradicted_payments": invoice_side.contradicted,
@@ -922,6 +929,7 @@ class _IvaLedgerCollection:
     unclassified_output_ledger_ids: list[str] = field(default_factory=list[str])
     movement_dated_ledger_ids: list[str] = field(default_factory=list[str])
     operation_after_movement_ledger_ids: list[str] = field(default_factory=list[str])
+    exempt_category_purchases: list[ExemptCategoryPurchase] = field(default_factory=list[ExemptCategoryPurchase])
 
 
 def _gate_leaves_output_unclassified(transaction: Transaction, gate_issue: IvaLedgerAggregationIssue) -> bool:
@@ -979,6 +987,14 @@ def _collect_iva_transaction(
     if outcome.prorrata_reference is not None:
         collected.prorrata_references.append(outcome.prorrata_reference)
     collected.observations.extend(outcome.observations)
+    exempt_purchase = exempt_category_purchase(
+        transaction,
+        record_ref=f"transaction:{transaction.transaction_id}",
+        year=resolved_period.filing_year,
+        operation=operation,
+    )
+    if exempt_purchase is not None and resolved_period.contains(exempt_purchase.operation_date):
+        collected.exempt_category_purchases.append(exempt_purchase)
     if outcome.observations:
         if transaction.operation_date is None:
             collected.movement_dated_ledger_ids.append(transaction.transaction_id)
@@ -1055,6 +1071,7 @@ def aggregate_iva_ledger_observations(
         unclassified_output_ledger_ids=tuple(collected.unclassified_output_ledger_ids),
         movement_dated_ledger_ids=tuple(collected.movement_dated_ledger_ids),
         operation_after_movement_ledger_ids=tuple(collected.operation_after_movement_ledger_ids),
+        exempt_category_purchases=tuple(collected.exempt_category_purchases),
     )
     _validate_investment_asset_authority(
         result.observations,

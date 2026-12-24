@@ -45,6 +45,7 @@ from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..invoices.source_observations import is_rectificativa
 from .contradicted_payments import ContradictedPayment, LeftOutRecords, contradicted_payments
+from .exempt_category_purchase import ExemptCategoryPurchase, exempt_category_purchase
 from .invoice_devengo import invoice_devengo_in_period
 from .movements_left_out import MovementGap, left_out_movement_diagnostic
 from .named_movement import NamedMovement
@@ -421,6 +422,28 @@ class PeriodInvoiceIvaSide:
     contradicted: tuple[ContradictedPayment, ...]
     #: Unlinked movements whose operation an invoice of the period already declares: the invoice counts alone.
     double_counted: tuple[DoubleCountedMovement, ...] = ()
+
+    def exempt_category_purchases(
+        self, *, period: Period, operation: PinnedAuthorityOperation
+    ) -> tuple[ExemptCategoryPurchase, ...]:
+        """The usually exempt purchases the period's received invoices declare for the movements paying them."""
+        left_out = LeftOutRecords.of(self.contradicted).invoice_ids
+        found = (
+            exempt_category_purchase(
+                movement,
+                record_ref=f"invoice:{invoice.invoice_id}",
+                year=period.filing_year,
+                operation=operation,
+            )
+            for invoice in self.payments.source_invoices
+            if invoice.kind is InvoiceKind.RECEIVED
+            and invoice.invoice_id not in left_out
+            and not invoice.iva_total
+            and invoice_devengo_in_period(invoice, period=period, operation=operation)
+            for transaction_id in invoice.linked_transaction_ids
+            if (movement := self.payments.linked_movements.get(transaction_id)) is not None
+        )
+        return tuple(purchase for purchase in found if purchase is not None)
 
 
 def period_invoice_iva_side(

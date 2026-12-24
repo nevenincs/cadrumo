@@ -1252,7 +1252,7 @@ application:
         összeget állapítanak meg.
       first_period_zero_activity_start_uncontrasted: 'NEM ÖSSZEVETVE: Az első időszaki
         nulla az általad megadott tevékenységkezdési dátumon alapul; a Cadrumo nem
-        tudja ellenőrizni ezt a dátumot az AEAT aktuális censal adataival.'
+        tudja ellenőrizni ezt a dátumot az AEAT aktuális adózói nyilvántartási adataival.'
       first_period_zero_aeat_wallet: Az AEAT tárca megerősíti, hogy a korábbi compensación
         nulla az első rögzített IVA időszakban.
       first_period_zero_local_recurrence: Egy kezdeti helyi nulla megállapítja, hogy
@@ -1648,10 +1648,11 @@ application:
       anomaly_non_declarable_recargo_equivalencia_sale: A recargo de equivalencia
         kategória a pótlékot fizető vevőé. Ha egy eladáson te számítottad fel a pótlékot,
         add meg az eladás pótlékösszegeként.
-      censo_ratio_mismatch: 'A lakásra, ahol dolgozol, tárolt arány eltér a cenzusodban
-        szereplőtől: %{shares}. Frissítsd a lakás adatait a profilodban, vagy töröld
-        ezt az arányt számolás előtt.'
-      censo_ratio_share: '%{category}: tárolt %{stored}, a cenzus szerint %{censo}'
+      censo_ratio_mismatch: 'A lakásra, ahol dolgozol, tárolt arány eltér az adózói
+        nyilvántartásodban szereplőtől: %{shares}. Frissítsd a lakás adatait a profilodban,
+        vagy töröld ezt az arányt számolás előtt.'
+      censo_ratio_share: '%{category}: tárolt %{stored}, az adózói nyilvántartás szerint
+        %{censo}'
       censo_ratio_unapplied: Van tárolt arányod ahhoz a lakáshoz, ahol dolgozol, de
         a profilodban még nincsenek meg a lakás adatai, amelyekkel ellenőrizni lehetne.
         Add meg a profilodban a lakás és az iroda alapterületét, vagy töröld ezt az
@@ -2139,6 +2140,13 @@ application:
         what: A Cadrumo hibát talált a nyilatkozat felépítésében, nem az adataidban.
         what_to_do: A nyilvántartásaidban nincs mit változtatnod. Jelezd a hibát,
           mielőtt a számokra támaszkodnál.
+      exempt_purchase_under_another_category:
+        what: Egy olyan fajtájú beszerzés, amely általában IVA-szempontból adómentes,
+          másik IVA-kategóriában van rögzítve, ezért nem számít az adómentes beszerzések
+          közé.
+        what_to_do: Ellenőrizd ennek a tételnek az IVA-kategóriáját. Ha a beszerzés
+          adómentes volt, módosítsd a kategóriát, és számolj újra; ha nem, nincs mit
+          módosítani.
       filed_before_grade_cap:
         what: Ezt a bevallást a számadatok jelenlegi ellenőrzései előtt rögzítetted,
           és az egyik mezője olyan összeget tartalmaz, amelyet ezek az ellenőrzések
@@ -2178,6 +2186,13 @@ application:
           banki költség vagy engedmény is magyarázhat.
         what_to_do: Ellenőrizd a levonást az ügyfeled számlájával vagy igazolásával
           a nyilvántartásodban, javítsd a tételt, ha eltér, majd számolj újra.
+      insurance_premium_declared:
+        what: A biztosítás beszerzése az adómentes beszerzések között csak a biztosítási
+          díjjal számít, a bizonylaton szereplő adók és pótdíjak nélkül.
+        what_to_do: Ellenőrizd, hogy az adott beszerzésnél rögzített adóalap csak
+          a biztosítási díj-e. Ha a biztosítási adót vagy a pótdíjakat is tartalmazza,
+          rögzítsd a bizonylatot számlaként úgy, hogy ezek külön, IVA hatálya alá
+          nem tartozó sorban szerepeljenek, kapcsold a fizetéshez, és számolj újra.
       inventory_book_claimed_purchase:
         what: Egy készletbeszerzés kimarad a költségeid közül, mert a készletnyilvántartásod
           készletbeszerzésként vallja be.
@@ -2506,6 +2521,13 @@ application:
           az időszakot ehhez a profilkérdéshez: ilyenkor nem kell bevallást benyújtani.
           Ha fizettél valamit, rögzítsd a kapott számlát és a kifizetését. Ezután
           számolj újra.'
+      zero_rate_purchase_without_box:
+        what: A 0 % IVA-t tartalmazó beszerzésnek nincs rovata ebben a bevallásban,
+          mert az adott kiadás hivatalos útmutatója csak az adómentes beszerzéseket
+          nevezi meg.
+        what_to_do: Ellenőrizd ennek a beszerzésnek az IVA-kategóriáját. Ha adómentes
+          volt, rögzítsd adómentesként, és számolj újra; ha valóban 0 % volt rajta,
+          nincs mit módosítani.
     calc_diagnostic_fact:
       accrual_class_outside_table: '{element}: az osztálya („{table_class}”) nem szerepel
         a közvetlen becslésed módozatának értékcsökkenési táblázatában, ezért a leírása
@@ -2643,6 +2665,9 @@ application:
       disposal_zero_result: '{element}: a(z) {date} napi eladás {transmission_value}
         átruházási értékkel és {net_value} nettó értékkel sem nyereséget, sem veszteséget
         nem eredményez, ezért egyik mezőbe sem kerül.'
+      exempt_purchase_under_another_category: A(z) {row_date} napi fizetés („{row_description}”,
+        {row_amount}) olyan fajtájú, amely általában IVA-szempontból adómentes, de
+        másik IVA-kategóriában van rögzítve.
       expense_items_unplaced: 'Kapott számlák, amelyeket egyetlen tétel sem sorol
         be: {invoices}. Egyetlen adóévhez sem rendelhető tételek: {movements}. Ez
         az összeg nyitva marad, nem számít nullának. Nyisd meg mindegyiket a megjegyzéséből,
@@ -2655,6 +2680,8 @@ application:
         ezért add meg újra az összegeit.
       instalment_free_gap: '{element}: {start} és {end} között nincs rögzített értékcsökkenési
         leírás. A módszere rád bízza az összeget, ezért semmit sem ad a(z) {box} mezőhöz.'
+      insurance_premium_declared: A(z) {row_date} napi biztosítási fizetés („{row_description}”,
+        {row_amount}) az adóalapjával számít, amely csak a biztosítási díj lehet.
       inventory_book_missing: A közvetlen becsléses tevékenységednek nincs {year}.
         évi készletnyilvántartása, így a készlete nem ismert. A Napló › Eszközök ›
         Készlet részen vedd fel a {year}. évi készletnyilvántartást, és rögzítsd a
@@ -2948,6 +2975,8 @@ application:
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} és {end} között:
         nincs rögzítve forrásadó-levonás, és a profilod „{field}” mezője nem tartalmazza
         ezt az időszakot.'
+      zero_rate_purchase_without_box: A(z) {row_date} napi beszerzés ({row_amount}
+        adóalap, 0 % IVA) ennek a bevallásnak egyetlen rovatában sem szerepel.
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: vezetéknév és keresztnév
@@ -3771,7 +3800,8 @@ application:
           sem vallható be
         anomaly_non_declarable_recargo_equivalencia: recargo de equivalencia terheli,
           amely ezen a nyomtatványon nem vallható be
-        censo_ratio_mismatch: a használati aránya eltér a cenzusodban szereplőtől
+        censo_ratio_mismatch: a használati aránya eltér az adózói nyilvántartásodban
+          szereplőtől
         domestic_identification_on_intra_community_transaction: Közösségen belüli
           ügylet, de a partnert Spanyolországban azonosították
         eu_member_state_on_export_transaction: exportügylet, de a partner az EU-ban
@@ -4083,8 +4113,8 @@ application:
         Ha elérhető a korábbi összeg tanúsítása, add meg az éppen számolt bevalláson.
         Ezután számolj újra. Semmi nem lett mentve.'
       profile_activity_tipo_not_censal: A profilodban szereplő %{tipo} tevékenységtípus
-        nem érvényes nyilvántartási (censo) tevékenységtípus. Javítsd a tevékenység
-        típusát a profilodban, és számolj újra.
+        nem szerepel az adózói nyilvántartás (censo) tevékenységtípusai között. Javítsd
+        a tevékenység típusát a profilodban, és számolj újra.
       profile_descendant_birth_date_invalid: A profilodban szereplő %{number}. leszármazott
         születési dátuma nem érvényes dátum (év-hónap-nap). Javítsd a profilodban,
         és számolj újra.
@@ -5380,7 +5410,7 @@ application:
         profile_arrendamiento_remove: Töröld a bérleti szerződést
         profile_ascendiente: Nézd át a felmenőidet
         profile_ascendiente_edit: Egészítsd ki a felmenőd adatait
-        profile_censo_pull: Olvasd be a nyilvántartási adataidat az AEAT-tól
+        profile_censo_pull: Olvasd be az adózói nyilvántartási adataidat az AEAT-tól
         profile_complete_setup: Fejezd be a profilod beállítását
         profile_create: Hozz létre egy profilt
         profile_descendiente: Nézd át a leszármazottaidat
@@ -5829,23 +5859,24 @@ application:
       ascendant_value_invalid: A(z) %{row}. felmenő olyan értéket ad meg, amelyet
         a bevallás nem fogad el; ellenőrizd a jövedelme összegét, a fogyatékossága
         fokát és az igen-nem válaszát.
-      censal_read_identity_absent: A nyilvántartási olvasás nem tartalmazott adóazonosítót,
-        ezért nem erősíthető meg, hogy ehhez a profilhoz tartozik.
+      censal_read_identity_absent: Az adózói nyilvántartási olvasás nem tartalmazott
+        adóazonosítót, ezért nem erősíthető meg, hogy ehhez a profilhoz tartozik.
       censal_read_identity_cleared: Ennek a profilnak az adóazonosítója ki lett ürítve,
-        ezért nem erősíthető meg, hogy a nyilvántartási olvasás hozzá tartozik. Állítsd
-        vissza az adóazonosítót, majd futtasd újra a lekérdezést.
-      censal_read_identity_mismatch: A nyilvántartási olvasás egy másik adózóhoz tartozik,
-        nem ehhez a profilhoz; nem került alkalmazásra.
+        ezért nem erősíthető meg, hogy az adózói nyilvántartási olvasás hozzá tartozik.
+        Állítsd vissza az adóazonosítót, majd futtasd újra a lekérdezést.
+      censal_read_identity_mismatch: Az adózói nyilvántartási olvasás egy másik adózóhoz
+        tartozik, nem ehhez a profilhoz; nem került alkalmazásra.
       censal_read_identity_profile_malformed: Ennek a profilnak az adóazonosítója
-        nem érvényes spanyol adóazonosító, ezért nem erősíthető meg, hogy a nyilvántartási
-        olvasás hozzá tartozik. Javítsd az adóazonosítót, majd futtasd újra a lekérdezést.
-      censal_read_identity_read_malformed: A nyilvántartási olvasás adóazonosítója
+        nem érvényes spanyol adóazonosító, ezért nem erősíthető meg, hogy az adózói
+        nyilvántartási olvasás hozzá tartozik. Javítsd az adóazonosítót, majd futtasd
+        újra a lekérdezést.
+      censal_read_identity_read_malformed: Az adózói nyilvántartási olvasás adóazonosítója
         nem érvényes spanyol adóazonosító, ezért nem erősíthető meg, hogy ehhez a
         profilhoz tartozik.
       censal_read_identity_unset: 'Rögzítsd az adóazonosítódat, mielőtt lekérdezed
-        a nyilvántartásodat: ennek a profilnak még nincs, ezért a lekérdezés nem tudja
-        megerősíteni, hogy az AEAT által visszaadott rekord a tiéd. Futtasd az aeat
-        config profile edit parancsot a megadásához.'
+        az adózói nyilvántartásodat: ennek a profilnak még nincs, ezért a lekérdezés
+        nem tudja megerősíteni, hogy az AEAT által visszaadott rekord a tiéd. Futtasd
+        az aeat config profile edit parancsot a megadásához.'
       custody_profile_already_present: Ez a tároló már tartalmazza az archívumban
         lévő profilt. A kapszula visszaállításkor megtartja az azonosságát, ezért
         a biztonsági mentés csak olyan tárolóba állítható vissza, amely még nem tartalmazza,

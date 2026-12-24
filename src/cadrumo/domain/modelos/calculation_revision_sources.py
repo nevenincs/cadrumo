@@ -219,6 +219,12 @@ class CalculationNoteSentence(StrEnum):
     """Movements no ejercicio takes hold the box, and the note names one of them by date, description and amount."""
     LEDGER_MOVEMENT_LEFT_OUT = "ledger_movement_left_out"
     """One movement left out because it is incomplete, by its date, description and amount and what it lacks."""
+    ZERO_RATE_PURCHASE_WITHOUT_BOX = "zero_rate_purchase_without_box"
+    """A 0 % purchase whose edition's instructions name exempt purchases only, by its date and amount."""
+    INSURANCE_PREMIUM_DECLARED = "insurance_premium_declared"
+    """An insurance purchase counted by its premium alone, by its date, description and amount."""
+    EXEMPT_PURCHASE_UNDER_ANOTHER_CATEGORY = "exempt_purchase_under_another_category"
+    """A usually exempt purchase recorded under another IVA category, named the same way."""
     LEDGER_INVOICE_LEFT_OUT = "ledger_invoice_left_out"
     """One invoice left out beside the movement that contradicts it, by its number, counterparty, date and total."""
     INVOICE_NOT_SUBJECT_CUSTOMER_ABROAD = "invoice_not_subject_customer_abroad"
@@ -513,6 +519,9 @@ DISAGREEMENT_REASONS: Final[frozenset[str]] = frozenset({"credit_source_disagree
 CalculationSourceIssueReason = Literal[
     "unrouted_observation",
     "unrouted_declarable_quantity",
+    "zero_rate_purchase_without_box",
+    "insurance_premium_declared",
+    "exempt_purchase_under_another_category",
     "iva_selected_scope_evidence_failure",
     "iva_deduction_withheld_without_invoice",
     "iva_movement_uncategorised",
@@ -671,6 +680,11 @@ class CalculationSourceIssue(BaseModel):
     period that holds no retención while the profile does not state that it paid
     nothing subject to one: its figures are zero, and it withholds checking,
     exporting and filing until the profile states the period.
+    ``zero_rate_purchase_without_box`` is a 0 % purchase in an edition whose
+    box names exempt purchases only, ``insurance_premium_declared`` an insurance
+    purchase counted by its premium alone, and
+    ``exempt_purchase_under_another_category`` a usually exempt purchase recorded
+    under another IVA category; none withholds anything.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the

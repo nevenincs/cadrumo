@@ -465,6 +465,7 @@ def test_modelo_390_declares_iva_aggregation_bindings_for_annual_resumen(revisio
         "modelo-390-volumen-oss-no-sujetas-localizacion-base",
         "modelo-390-volumen-exentas-sin-derecho-deduccion-base",
         "modelo-390-volumen-regimen-general-base",
+        "modelo-390-especificas-adquisiciones-interiores-exentas-base",
         # AIC (adquisiciones intracomunitarias) rate-specific box layer -- see
         # civa.anual.aic.bienes.tipo-0.base__civa.anual.aic.servicios.tipo-21.cuota.toml.
         "modelo-390-iva-aic-bienes-tipo-0-base",

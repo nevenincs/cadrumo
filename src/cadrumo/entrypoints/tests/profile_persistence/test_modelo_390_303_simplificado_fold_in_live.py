@@ -612,12 +612,12 @@ def test_m390_persists_exact_ten_value_handoff_from_one_filed_current_m303_4t_re
 def test_m390_encrypted_calculation_catalogue_refuses_a_corrupted_populated_handoff(
     secure_objects: SecureObjectRepository, corruption: str, *, operation: PinnedAuthorityOperation
 ) -> None:
-    """Deleting or changing persisted non-default handoff data fails on real load.
+    """Deleting or changing persisted non-default handoff data is refused when the revision is read.
 
     This is the persistence-boundary anti-tautology proof for the immutable
     annual-summary carrier: the calculation catalogue is saved through the
     production encrypted SQLite repository, then one encrypted JSON payload is
-    changed under its actual AEAD binding.  The next repository load must not
+    changed under its actual AEAD binding.  Reading the revision again must not
     silently accept the altered typed handoff.
     """
     _store_ready_profile(secure_objects)
@@ -668,7 +668,7 @@ def test_m390_encrypted_calculation_catalogue_refuses_a_corrupted_populated_hand
     with pytest.raises(
         CalculationRevisionPersistenceError, match=r"^calculation-revision catalogue payload is invalid$"
     ):
-        calculations.load(operation=operation)
+        _ = calculations.load(operation=operation).revisions[target.calculation_revision_id]
 
 
 def test_m390_refuses_a_source_when_current_calculation_pointer_diverges_from_filed(

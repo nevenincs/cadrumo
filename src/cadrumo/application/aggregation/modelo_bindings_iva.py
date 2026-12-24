@@ -45,6 +45,11 @@ from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProt
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPersistenceError, InvoiceCatalogueReadPorts
 from .contradicted_payments import contradicted_payment_diagnostics
+from .exempt_purchase_notes import (
+    exempt_purchase_diagnostics,
+    exempt_purchase_selectors,
+    iva_observation_record_ref,
+)
 from .invoice_devengo import (
     devengo_proxy_attribution_diagnostics,
 )
@@ -659,6 +664,13 @@ class LedgerIvaAggregationSourceResolver:
                 resolver_id=self.resolver_id,
             )
             + double_counted_movement_diagnostics(aggregation.double_counted_movements, resolver_id=self.resolver_id)
+            + exempt_purchase_diagnostics(
+                context.revision,
+                aggregation.observations,
+                aggregation.exempt_category_purchases,
+                resolver_id=self.resolver_id,
+                operation=context.operation,
+            )
         )
 
     def _unrouted_diagnostics(
@@ -669,6 +681,18 @@ class LedgerIvaAggregationSourceResolver:
         unroutable_categories: Sequence[IvaCategory],
     ) -> tuple[CalculationSourceDiagnostic, ...]:
         """Report the amounts and categories that no binding consumes."""
+        rows = _unrouted_iva_quantity_rows(unrouted_quantities)
+        # On a return with a box for exempt purchases, one it leaves out is a 0 % purchase the edition does not name.
+        without_box = (
+            tuple(
+                row
+                for row in rows
+                if row.fact == LedgerIvaFact.BASE_AMOUNT_SUM
+                and _is_purchase_the_periodic_return_leaves_out(row.observation, operation=context.operation)
+            )
+            if exempt_purchase_selectors(context.revision)
+            else ()
+        )
         return (
             source_diagnostics_for(
                 unconsumed,
@@ -684,11 +708,28 @@ class LedgerIvaAggregationSourceResolver:
                 ),
             )
             + source_diagnostics_for(
-                _unrouted_iva_quantity_rows(unrouted_quantities),
+                without_box,
+                reason="zero_rate_purchase_without_box",
+                source_kind="ledger_iva_aggregation",
+                resolver_id=self.resolver_id,
+                source_ref=lambda row: iva_observation_record_ref(row.observation),
+                message=lambda row: (
+                    f"purchase {row.observation.ledger_id!r} of {row.amount} EUR bears IVA at 0 %, and the "
+                    f"instructions of revision {context.revision.id!r} name exempt purchases only"
+                ),
+                fact=lambda row: CalculationNoteFact.of(
+                    CalculationNoteSentence.ZERO_RATE_PURCHASE_WITHOUT_BOX,
+                    rows=(row.observation.ledger_id,),
+                    row_date=row.observation.transaction_date.isoformat(),
+                    row_amount=row.amount,
+                ),
+            )
+            + source_diagnostics_for(
+                tuple(row for row in rows if row not in without_box),
                 reason="unrouted_declarable_quantity",
                 source_kind="ledger_iva_aggregation",
                 resolver_id=self.resolver_id,
-                source_ref=lambda row: _observation_source_ref(row.observation),
+                source_ref=lambda row: iva_observation_record_ref(row.observation),
                 message=lambda row: (
                     f"IVA row {row.observation.ledger_id!r} carries {row.amount} EUR of {row.fact!r} in "
                     f"category {row.observation.category.value!r}, which no ledger_iva_aggregation binding "
@@ -737,7 +778,7 @@ class LedgerIvaAggregationSourceResolver:
                     contributor_source_kind="ledger_iva_aggregation",
                     contributor_binding_source=BindingSourceKind.LEDGER_IVA_AGGREGATION,
                     lineage_role=CalculationSourceLineageRole.PRIMARY,
-                    source_ref=_observation_source_ref(observation),
+                    source_ref=iva_observation_record_ref(observation),
                     parent_source_ref=None,
                     terminal_origin=TerminalOriginClass.LEDGER_AGGREGATE,
                 ),
@@ -767,19 +808,12 @@ def _observations_by_record(observations: Iterable[IvaLedgerObservation]) -> tup
     """The first observation of each record, in observation order."""
     first: dict[str, IvaLedgerObservation] = {}
     for observation in observations:
-        first.setdefault(_observation_source_ref(observation), observation)
+        first.setdefault(iva_observation_record_ref(observation), observation)
     return tuple(first.values())
 
 
 def _is_invoice_observation(observation: IvaLedgerObservation) -> bool:
     return observation.ledger_id.startswith("invoice:")
-
-
-def _observation_source_ref(observation: IvaLedgerObservation) -> str:
-    """Name the record an observation came from: its invoice, or the movement that carries its own facts."""
-    if _is_invoice_observation(observation):
-        return "invoice:" + observation.ledger_id.split(":", 2)[1]
-    return f"transaction:{observation.ledger_id}"
 
 
 def _present_unroutable_iva_categories(
@@ -859,7 +893,7 @@ def _prorrata_only_exempt_output_provenance(
     if exempt_output is None or aggregation.prorrata_apportionment is not None:
         return ()
     rows = {
-        _observation_source_ref(observation)
+        iva_observation_record_ref(observation)
         for observation in aggregation.observations
         if exempt_output.accounts_for(observation)
     }

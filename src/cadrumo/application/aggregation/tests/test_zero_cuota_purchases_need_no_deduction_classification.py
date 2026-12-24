@@ -338,23 +338,30 @@ def test_the_observation_contract_admits_the_unclassified_cuota_less_row(
             )
 
 
-@pytest.mark.parametrize(("modelo", "period"), [("303", "1T"), ("390", "0A")])
-def test_neither_row_reaches_a_declared_box_on_either_form(
+@pytest.mark.parametrize(
+    ("modelo", "period", "declared"),
+    [
+        pytest.param("303", "1T", {}, id="periodic"),
+        pytest.param(
+            "390",
+            "0A",
+            {"modelo-390-especificas-adquisiciones-interiores-exentas-base": _PREMIUM},
+            id="annual",
+        ),
+    ],
+)
+def test_the_exempt_premium_alone_is_declared_and_only_on_the_annual_summary(
     modelo: str,
     period: str,
+    declared: dict[str, Decimal],
     *,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Measured scope of what the fix does and does not reach.
+    """Modelo 303 has no box for a purchase bearing no cuota; Modelo 390 has box [230] for the exempt one.
 
-    Both rows now project an observation, and on neither Modelo 303 nor Modelo 390
-    does any ``ledger_iva_aggregation`` binding draw their base. For Modelo 303
-    that is the form: it declares no box for an exempt or non-subject acquisition,
-    so the base belongs on the IRPF expense side alone and the aggregation's
-    unrouted-quantity advisory carries it. For Modelo 390 box [230]
-    ("Adquisiciones interiores exentas") the box exists and no binding fills it,
-    which is a distinct open gap this asserts rather than hides -- an advisory the
-    operator sees, never a silent zero.
+    The RETA quota is outside the tax altogether (LIVA art. 7), so neither form
+    declares it. The premium is exempt under art. 20.Uno.16.º, which the annual
+    summary's "Adquisiciones interiores exentas" takes.
     """
     from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -369,7 +376,7 @@ def test_neither_row_reaches_a_declared_box_on_either_form(
 
     assert len(observations) == 2
     drawn = {
-        binding_id: value
+        str(binding_id): value
         for binding_id, value in resolve_iva_ledger_binding_values(
             revision,
             observations,
@@ -378,4 +385,4 @@ def test_neither_row_reaches_a_declared_box_on_either_form(
         if value != Decimal("0")
     }
 
-    assert drawn == {}, f"a zero-cuota acquisition reached a declared box on modelo {modelo}: {drawn}"
+    assert drawn == declared

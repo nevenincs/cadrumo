@@ -553,6 +553,8 @@
         "cadrumo.application.aggregation.currency_predicates",
         "cadrumo.application.aggregation.errors",
         "cadrumo.application.aggregation.evidence_advisory",
+        "cadrumo.application.aggregation.exempt_category_purchase",
+        "cadrumo.application.aggregation.exempt_purchase_notes",
         "cadrumo.application.aggregation.foreign_assets",
         "cadrumo.application.aggregation.grouping",
         "cadrumo.application.aggregation.impatriado_income_bindings",

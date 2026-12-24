@@ -91,6 +91,7 @@ from .renta_income_diagnostics import invoice_enters_window
 
 #: Not an invoice attribute: the digest of the movement facts the IVA screen reads.
 _PAYING_MOVEMENTS_FIELD: Final = "paying_movements"
+_PAYING_MOVEMENT_SHARES_FIELD: Final = "paying_movement_shares"
 
 # Append-only and versioned for the reasons the ledger field sets are: widening a
 # set in place would report every stored draft as drifted at once.
@@ -141,6 +142,9 @@ _INVOICE_FIELDS_V5: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V4, _PAYING_MOVEM
 # The stated dispatch can change the distance sale's place under LIVA art. 73.
 _INVOICE_FIELDS_V6: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V5, "dispatch_member_state")
 
+# An exempt purchase is declared by the business share its payments state.
+_INVOICE_FIELDS_V7: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V6, _PAYING_MOVEMENT_SHARES_FIELD)
+
 # Version 3 widens the scope, not the fields.
 _INVOICE_FIELD_SETS: Final[Mapping[int, tuple[str, ...]]] = {
     1: _INVOICE_FIELDS_V1,
@@ -149,10 +153,11 @@ _INVOICE_FIELD_SETS: Final[Mapping[int, tuple[str, ...]]] = {
     4: _INVOICE_FIELDS_V4,
     5: _INVOICE_FIELDS_V5,
     6: _INVOICE_FIELDS_V6,
+    7: _INVOICE_FIELDS_V7,
 }
 
 #: The version every new fingerprint is captured under.
-CURRENT_INVOICE_FIELD_SET_VERSION: Final = 6
+CURRENT_INVOICE_FIELD_SET_VERSION: Final = 7
 
 #: The first version whose scope holds the invoices renta income reads with no row.
 #: An older snapshot keeps its narrower scope and digests, so it stays readable, and verify
@@ -252,8 +257,9 @@ def fingerprint_scope_is_narrower(
     """Whether this stored fingerprint leaves out invoices or facts the draft's figures may rest on.
 
     OSS nets corrections under any criterion; renta reads them, and invoices with no row, only under accrual.
-    The IVA screen reads the paying movements' facts from version 5, and version 6
-    also holds the dispatch state that can change a distance sale's place.
+    The IVA screen reads the paying movements' facts from version 5. Version 6
+    also holds the dispatch state that can change a distance sale's place, and
+    version 7 the business share an exempt purchase is declared by.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
@@ -441,6 +447,21 @@ def _canonical_paying_movements(movements: Iterable[Transaction]) -> list[str]:
     return sorted(canonical_json_bytes(_canonical_paying_movement(movement)).decode("utf-8") for movement in movements)
 
 
+def _canonical_paying_movement_shares(movements: Iterable[Transaction]) -> list[str]:
+    """What each payment paid and how much of it is the activity's, which weigh an exempt purchase."""
+    return sorted(
+        canonical_json_bytes(
+            {
+                "transaction_id": movement.transaction_id,
+                "amount": _canonical(movement.raw.amount),
+                "business_classification": _canonical(movement.business_classification),
+                "business_pct": _canonical(movement.business_pct),
+            }
+        ).decode("utf-8")
+        for movement in movements
+    )
+
+
 def _canonical_field(invoice: Invoice, name: str, *, authority: GovernedFactSource) -> object:
     if name == "lines":
         return sorted(canonical_json_bytes(_canonical_line(line)).decode("utf-8") for line in invoice.lines)
@@ -478,10 +499,15 @@ def invoice_row_fingerprint(
             f"invoice fingerprint field-set version {field_set_version} is unknown to this build; "
             f"known versions are {sorted(_INVOICE_FIELD_SETS)}",
         )
+    movements = tuple(paying_movements)
+    of_the_payments = {
+        _PAYING_MOVEMENTS_FIELD: _canonical_paying_movements,
+        _PAYING_MOVEMENT_SHARES_FIELD: _canonical_paying_movement_shares,
+    }
     payload = {
         name: (
-            _canonical_paying_movements(paying_movements)
-            if name == _PAYING_MOVEMENTS_FIELD
+            of_the_payments[name](movements)
+            if name in of_the_payments
             else _canonical_field(invoice, name, authority=authority)
         )
         for name in fields

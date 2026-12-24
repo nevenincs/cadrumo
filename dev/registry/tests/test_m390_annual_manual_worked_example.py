@@ -193,6 +193,10 @@ from .ledger_iva_aggregation_support import ledger_iva_aggregation_deduction_pro
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
 
+_CASILLA_ADQUISICIONES_EXENTAS: CasillaId = validated_casilla_id(
+    "iva.anual.especificas.adquisiciones-interiores-exentas",
+    surface="_CASILLA_ADQUISICIONES_EXENTAS",
+)
 _CASILLA_DEVENGADA: CasillaId = validated_casilla_id(
     "iva.anual.cuota-devengada-total",
     surface="_CASILLA_DEVENGADA",
@@ -275,6 +279,20 @@ def _dg_soportado(ledger_id: str, *, day_month: tuple[int, int], base: Decimal, 
             IvaDeductionFactKind.from_registry("domestic_current"),
             source_locator=f"manual-iva-{_MANUAL_EXERCISE}:{ledger_id}",
         ),
+    }
+
+
+def _exempt_soportado(ledger_id: str, *, day_month: tuple[int, int], base: Decimal):
+    month, day = day_month
+    return {
+        "ledger_id": ledger_id,
+        "transaction_date": date(_MANUAL_EXERCISE, month, day),
+        "category": IvaCategory("domestic_exempt"),
+        "rate_kind": IvaRateKind("exempt"),
+        "applied_rate": Decimal("0"),
+        "flow_direction": IvaFlowDirection.from_registry("soportado"),
+        "base_amount": base,
+        "iva_amount": Decimal("0"),
     }
 
 
@@ -362,6 +380,7 @@ def _annual_observations(*, include_recargo: bool) -> tuple[IvaLedgerObservation
         _aic("3t-aic", day_month=(8, 20), base=Decimal("12000.00"), iva=Decimal("2520.00")),
         _dg_soportado("3t-soportado-general", day_month=(9, 5), base=Decimal("1200.00"), iva=Decimal("252.00")),
         _import_soportado("3t-importacion", day_month=(8, 10), base=Decimal("6000.00"), iva=Decimal("1260.00")),
+        _exempt_soportado("3t-seguro-operacion-40", day_month=(9, 10), base=Decimal("500.00")),
         # 4T (pag. 301-302). No AIC and no import_third_country this quarter.
         _dg_repercutido(
             "4t-devengado-general",
@@ -433,6 +452,17 @@ def test_m390_annual_manual_worked_example_devengada_deducible_resultado() -> No
     assert result.values[_CASILLA_DEVENGADA] == Decimal("88416.00")
     assert result.values[_CASILLA_DEDUCIBLE] == Decimal("68202.00")
     assert result.values[_CASILLA_RESULTADO] == Decimal("20214.00")
+
+
+def test_m390_annual_manual_worked_example_adquisiciones_interiores_exentas() -> None:
+    """Box [230] = 500, the one purchase the manual calls exempt.
+
+    Operation (40), 3T: "la empresa de seguros que aseguro la operacion del
+    punto (33) le factura 500 euros ... la operacion esta exenta del impuesto".
+    Among "Operaciones especificas" the manual lists "adquisiciones interiores
+    exentas" first.
+    """
+    assert _calculate(include_recargo=True).values[_CASILLA_ADQUISICIONES_EXENTAS] == Decimal("500.00")
 
 
 def test_m390_box_34_excludes_recargo_while_box_47_includes_it() -> None:

@@ -1301,8 +1301,9 @@ cli:
         modelo_help: Adónyomtatvány kódja (pl. 303, 130, 100).
         override_help: Ideiglenes érték egy rovatforráshoz KEY=VALUE szintaxissal
           (ismételhető).
-        period_help: 'Időszakkód: 0A éves, 1T-4T negyedévek, 01-12 hónapok; nyilvántartási
-          nyomtatványokhoz (036) használd: alta, modificacion vagy baja.'
+        period_help: 'Időszakkód: 0A éves, 1T-4T negyedévek, 01-12 hónapok; adózói
+          nyilvántartási nyomtatványokhoz (036) használd: alta, modificacion vagy
+          baja.'
         readiness:
           actividades_prorrata: arányosítási nyilvántartás tevékenységei
           activo_extranjero: külföldi eszköz
@@ -1361,7 +1362,7 @@ cli:
         number_help: Mezők szűrése nyomtatott mezőszám vagy kanonikus azonosító alapján
           (pl. 0596).
         period_help: 'Időszakkód a hivatalos nyomtatvány változatának kiválasztásához:
-          0A éves, 1T-4T negyedévek, 01-12 hónapok; nyilvántartási nyomtatványokhoz
+          0A éves, 1T-4T negyedévek, 01-12 hónapok; adózói nyilvántartási nyomtatványokhoz
           (036): alta, modificacion vagy baja.'
         required_help: Csak a nyomtatvány által kötelezőként jelölt mezők megjelenítése.
       compare:
@@ -1410,7 +1411,7 @@ cli:
           határidején belül, vagy hagyd el az --as-of kapcsolót.
         period_error: 'Hiba a nyomtatványdefiníciókban: %{message}'
         period_help: 'Időszakkód a hivatalos nyomtatvány változatának kiválasztásához:
-          0A éves, 1T-4T negyedévek, 01-12 hónapok; nyilvántartási nyomtatványokhoz
+          0A éves, 1T-4T negyedévek, 01-12 hónapok; adózói nyilvántartási nyomtatványokhoz
           (036): alta, modificacion vagy baja.'
         period_token_invalid: 'A --period "%{period}" nem érvényes időszaktokent a
           Modelo %{modelo} bevalláshoz. Érvényes tokenek: %{tokens}.'
@@ -1537,12 +1538,12 @@ cli:
           listázása.
         modelo_help: Adónyomtatvány kódja (pl. 303, 130, 100).
         period_help: 'Időszakkód a hivatalos nyomtatvány változatának kiválasztásához:
-          0A éves, 1T-4T negyedévek, 01-12 hónapok; nyilvántartási nyomtatványokhoz
+          0A éves, 1T-4T negyedévek, 01-12 hónapok; adózói nyilvántartási nyomtatványokhoz
           (036): alta, modificacion vagy baja.'
       history:
         modelo_help: Nyomtatványkód (pl. 100, 303).
         period_help: 'Opcionális időszakszűrő időszakkóddal: 0A éves, 1T-4T negyedévek,
-          01-12 hónapok; nyilvántartási nyomtatványokhoz (036): alta, modificacion
+          01-12 hónapok; adózói nyilvántartási nyomtatványokhoz (036): alta, modificacion
           vagy baja.'
         year_help: Opcionális benyújtási év szűrő.
       history_help: Egy nyomtatvány kronológiai életciklus-auditjának megjelenítése.
@@ -1623,9 +1624,9 @@ cli:
         help: A rendszerben regisztrált összes hivatalos adónyomtatvány listázása.
         year_help: A nyomtatványkatalógus szűrése egyetlen adóévre.
       m036:
-        alta_help: Rögzítsd az M036 alta nyilatkozatot (kezdeti adónyilvántartási
+        alta_help: Rögzítsd az M036 alta nyilatkozatot (kezdeti adózói nyilvántartási
           regisztráció), amelyet a sede portálon nyújtottak be.
-        baja_help: Rögzítsd az M036 baja nyilatkozatot (adónyilvántartási megszüntetés),
+        baja_help: Rögzítsd az M036 baja nyilatkozatot (adózói nyilvántartási megszüntetés),
           amelyet a sede portálon nyújtottak be.
         declaration_id_help: A megtekintendő nyilatkozat azonosítója (vagy annak egyértelmű
           előtagja).
@@ -1635,7 +1636,7 @@ cli:
           bad_declared_on: --declared-on ISO dátum kell legyen (ÉÉÉÉ-HH-NN); kapott
             {value}.
           declaration_not_found: 'Egyetlen M036 nyilatkozat sem egyezik ezzel: {value!r}.
-            Futtasd a ''aeat app modelo m036 list'' parancsot a rögzített nyilatkozatok
+            Futtasd az ''aeat app modelo m036 list'' parancsot a rögzített nyilatkozatok
             megtekintéséhez.'
         group_help: M036 nyilatkozat rögzítése, amelyet a sede portálon nyújtottál
           be (alta / modificacion / baja). A helyi alkalmazás soha nem nyújt be; az
@@ -1644,7 +1645,7 @@ cli:
           opcionális azonosítója.
         list_empty: Még nincs rögzített M036 nyilatkozat.
         list_help: Az aktív profilban rögzített M036 nyilatkozatok listázása.
-        modificacion_help: Rögzítsd az M036 modificacion nyilatkozatot (adónyilvántartási
+        modificacion_help: Rögzítsd az M036 modificacion nyilatkozatot (adózói nyilvántartási
           frissítés), amelyet a sede portálon nyújtottak be.
         note_help: Opcionális saját megjegyzés (legfeljebb 512 karakter).
         view_help: Egy rögzített M036 nyilatkozat megtekintése azonosító (vagy egyértelmű
@@ -1699,7 +1700,7 @@ cli:
       readiness:
         modelo_help: Nyomtatványkód (pl. 303).
         period_help: 'Időszakkód a hivatalos nyomtatvány változatának kiválasztásához:
-          0A éves, 1T-4T negyedévek, 01-12 hónapok; nyilvántartási nyomtatványokhoz
+          0A éves, 1T-4T negyedévek, 01-12 hónapok; adózói nyilvántartási nyomtatványokhoz
           (036): alta, modificacion vagy baja.'
         revision_help: A hivatalos nyomtatvány változatának azonosítója (a nyomtatványdefiníciókból).
         sources_still_missing: A nyilvántartásaid megfeleltek az időszak ellenőrzéseinek,
@@ -1773,8 +1774,8 @@ cli:
         no_active_profile: Nincs aktív profil beállítva, ezért nem lehetett ellenőrizni
           a profiltól függő együtthatókat (pl. otthoni iroda használati arányát).
         period_help: 'Az időszak-token a nyomtatvány változatának feloldásához: 0A
-          éves, 1T-4T negyedévek, 01-12 hónapok; a Modelo 036 nyomtatványhoz használd:
-          alta, modificacion vagy baja.'
+          éves, 1T-4T negyedévek, 01-12 hónapok; adózói nyilvántartási nyomtatványokhoz
+          (036): alta, modificacion vagy baja.'
         section_ledger: könyvelési_naplóból_származó
         section_optional: opcionális_kézi_mezők
         section_profile: profilból_származó
@@ -2235,7 +2236,8 @@ cli:
         payment_election_help: 'Válaszd ki, hogyan fizetik a pozitív Modelo 303 eredményt:
           átutalással vagy csoportos beszedéssel.'
         period_help: 'A bevallás időszakkódja: 0A éves, 1T-4T negyedévek, 01-12 hónapok;
-          censo-nyomtatványokhoz (036) használd az alta, modificacion vagy baja értéket.'
+          adózói nyilvántartási nyomtatványokhoz (036) használd az alta, modificacion
+          vagy baja értéket.'
         period_token_invalid: 'A --period "%{token}" nem érvényes időszaktokent a
           Modelo %{modelo} bevalláshoz. A --year és a --period külön kompozálódnak:
           add meg a --year %{year} értéket a benyújtási évhez, és az egyik deklarált
@@ -2490,15 +2492,15 @@ cli:
         és exportál; soha nem nyújt be az AEAT-hoz'
   censo_auth:
     certificate: Tanúsítványfájl útvonala (üresen a mentett érték marad)
-    configure_help: Állítsa be vagy szerkessze a mentett AEAT-hitelesítést a népszámlálási
-      adatok lekérése előtt (interaktív terminál).
+    configure_help: Állítsd be vagy szerkeszd a mentett AEAT-hitelesítést az adózói
+      nyilvántartási adatok lekérése előtt (interaktív terminál).
     console_required: 'A hitelesítés szerkesztéséhez interaktív terminál szükséges:
       {command}. Feltételek: {requirements}.'
     field: '{field} (üresen a mentett érték marad)'
     field_failed: '{field} nem menthető. Ellenőrizd a formátumát, és próbáld újra;
       a korábban mentett mezők megmaradnak.'
     method: Hitelesítési mód
-    offer: Beállítja az AEAT-hitelesítést a szinkronizálás előtt?
+    offer: Beállítod az AEAT-hitelesítést a szinkronizálás előtt?
     password: Jelszó (üresen a mentett érték marad)
     required: 'Az AEAT-szinkronizálás feltételei: {requirements}. A hitelesítés itt
       állítható be vagy szerkeszthető: {command}.'
@@ -2549,8 +2551,8 @@ cli:
         configure_help: Aktív meghatalmazotti beállítás konfigurálása.
         help: Meghatalmazotti beállítás kezelése.
         scope:
-          censo: Nyilvántartási nyilatkozatok (bejegyzés, módosítás, törlés) (Modelo
-            036).
+          censo: Adózói nyilvántartási bejelentések (bejegyzés, módosítás, törlés)
+            (Modelo 036).
           exped: Akták és eljárások.
           generalnt: Általános adóügyi eljárások.
           inform: Tájékoztató jellegű nyilatkozatok (Modelo 347, 349 és 720).
@@ -3070,51 +3072,52 @@ cli:
         view_help: Megjeleníti az aktív profil minden szolgáltatási képességének feloldott
           állapotát.
       censo:
-        apply_help: 'A beolvasott censal adatok rögzítése az aktív profilban (alapértelmezés:
-          csak előnézet).'
+        apply_help: 'A beolvasott adózói nyilvántartási adatok rögzítése az aktív
+          profilban (alapértelmezés: csak előnézet).'
         divergencia_leaf_artefact_value: AEAT-érték
         divergencia_leaf_axis: mező
         divergencia_leaf_source: eredet
         file_option_help: A Sede-ről letöltött Certificado de Situación Censal PDF
           elérési útja (G313 eljárás).
-        help: Censal dokumentumok beolvasása az aktív profilhoz.
+        help: Adózói nyilvántartási dokumentumok beolvasása az aktív profilhoz.
         import_help: Beolvas egy letöltött Certificado de Situación Censal dokumentumot,
-          és előnézi vagy rögzíti a censal adatokat.
+          és előnézi vagy rögzíti az adózói nyilvántartási adatokat.
         non_official_notice: A tanúsítványból származó adatokat te adtad meg, az AEAT
-          sosem ellenőrizte őket; a censal nyilvántartás nem hivatalos szinten marad.
+          sosem ellenőrizte őket; az adózói nyilvántartás nem hivatalos szinten marad.
         pull_apply_help: Egyszer olvas, majd alkalmazás előtt megnyitja a pontos ellenőrzött
           javaslatot.
         pull_cleared_notice:
-          one: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
-            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
-            nem módosítja a hatóság nyilvántartását.'
-          other: 'A népesség-nyilvántartó hatóság továbbra is tartalmaz értéket {count},
-            általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett törlés
-            nem módosítja a hatóság nyilvántartását.'
+          one: 'Az adózói nyilvántartást vezető hatóság továbbra is tartalmaz értéket
+            {count} általad törölt mezőhöz: {axes}. Üresen maradt; az itt végzett
+            törlés nem módosítja a hatóság nyilvántartását.'
+          other: 'Az adózói nyilvántartást vezető hatóság továbbra is tartalmaz értéket
+            {count} általad törölt mezőhöz: {axes}. Üresen maradtak; az itt végzett
+            törlés nem módosítja a hatóság nyilvántartását.'
         pull_divergences_notice:
-          one: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
-            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
-            minden eltérést neked kell rendezned.'
-          other: 'A népesség-nyilvántartó hatóság {count} mezőnél eltérő értéket jelez
-            az általad megadott válaszhoz képest: {axes}. A válaszod változatlan marad;
-            minden eltérést neked kell rendezned.'
-        pull_help: Előnézetet ad az AEAT nyilvántartási személyazonosságáról és címéről,
-          vagy a kanonikus folytatható művelettel ellenőriz és alkalmaz egy pontos
-          javaslatot.
+          one: 'Az adózói nyilvántartást vezető hatóság {count} mezőnél eltérő értéket
+            jelez az általad megadott válaszhoz képest: {axes}. A válaszod változatlan
+            marad; az eltérést neked kell rendezned.'
+          other: 'Az adózói nyilvántartást vezető hatóság {count} mezőnél eltérő értéket
+            jelez az általad megadott válaszhoz képest: {axes}. A válaszod változatlan
+            marad; minden eltérést neked kell rendezned.'
+        pull_help: Előnézetet ad az AEAT adózói nyilvántartási személyazonosságáról
+          és címéről, vagy a kanonikus folytatható művelettel ellenőriz és alkalmaz
+          egy pontos javaslatot.
         pull_preview_notice: 'Csak előnézet: a profilba semmi nem került.'
-        pull_verified_tier_notice: Ezeket a tényeket közvetlenül a népesség-nyilvántartó
-          hatóságtól olvastuk, ezért a censo felvétele ellenőrzöttnek számít.
+        pull_verified_tier_notice: Ezeket a tényeket közvetlenül az adózói nyilvántartást
+          vezető hatóságtól olvastuk, ezért az adózói nyilvántartás felvétele ellenőrzöttnek
+          számít.
         pull_withheld_notice:
           one: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
-            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
-            írja ki őket.'
+            össze az adózói nyilvántartást vezető hatóság adataival; ez az eszköz
+            nem írja ki.'
           other: 'A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd
-            össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem
-            írja ki őket.'
-        show_help: A teljes mentett nyilvántartási pillanatkép megjelenítése AEAT-kapcsolat
-          nélkül.
-        show_unreadable_notice: Az ebben a profilban mentett nyilvántartási adatok
-          nem olvashatók, ezért nem jelennek meg. Olvasd be őket újra az AEAT-ból;
+            össze őket az adózói nyilvántartást vezető hatóság adataival; ez az eszköz
+            nem írja ki őket.'
+        show_help: A teljes mentett adózói nyilvántartási pillanatkép megjelenítése
+          AEAT-kapcsolat nélkül.
+        show_unreadable_notice: Az ebben a profilban mentett adózói nyilvántartási
+          adatok nem olvashatók, ezért nem jelennek meg. Olvasd be őket újra az AEAT-ból;
           az új példány lép a helyükre.
       complete_setup:
         already_complete: A profil már készként volt nyilvántartva; semmi nem került
@@ -4818,7 +4821,7 @@ cli:
         marad.
       bienes_extranjero_unset: A profilodban még nem szerepel, hogy a külföldön lévő
         vagyonod és jogaid meghaladják-e a bejelentési értékhatárt.
-      censo_enrolment_unverified: A nyilvántartásba vételt még nem ellenőrizték
+      censo_enrolment_unverified: Az adózói nyilvántartásba vételt még nem ellenőrizték
       criterio_caja_unset: A profilodban még nem szerepel, hogy a pénzforgalmi áfaelszámolás
         különös szabályait alkalmazod-e.
       deadline_windows_unavailable: A nyilvántartásban ennek a tartománynak egy részére
@@ -4858,10 +4861,11 @@ cli:
       oss_unset: A profilodban még nem szerepel, hogy be vagy-e jelentkezve az egyablakos
         áfaszabályozásba.
       pago_fraccionado_art_40_3_unset: A profilodban még nem szerepel, hogy a társaság
-        a cégbejelentésében (declaración censal) élt-e az LIS 40.3. cikkely szerinti
-        választással (részletfizetés az első 3, 9 vagy 11 hónap adóalapja után). A
-        cikkely küszöbértéke alatt ettől a választástól függ, hogy a Modelo 202 egyes
-        részletei után keletkezik-e befizetés, és így be kell-e nyújtanod.
+        az adózói nyilvántartási bejelentésében (declaración censal) élt-e az LIS
+        40.3. cikkely szerinti választással (részletfizetés az első 3, 9 vagy 11 hónap
+        adóalapja után). A cikkely küszöbértéke alatt ettől a választástól függ, hogy
+        a Modelo 202 egyes részletei után keletkezik-e befizetés, és így be kell-e
+        nyújtanod.
       patrimonio_umbral_unset: A profilodban még nem szerepel, hogy az Impuesto sobre
         el Patrimonio szerinti adód fizetendő-e, vagy hogy a vagyonod és jogaid meghaladják-e
         a 2 000 000 eurót.

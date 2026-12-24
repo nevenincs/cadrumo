@@ -35,8 +35,6 @@ from ...domain.calculations.registry.prorrata_register_catalogue import (
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.categories.proportionality import IvaMixedUseRule, IvaMixedUseShare
-from ...domain.categories.registry import resolve_category_profile
-from ...domain.categories.spending_category_catalogue import require_spending_category
 from ...domain.iva.classification import territorial_scope_alias
 from ...domain.iva.errors import ProrrataInputError
 from ...domain.iva.establishment import (
@@ -63,6 +61,7 @@ from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .business_proportion import business_proportion
 from .currency_predicates import effective_eur_taxable_base, lacks_eur_tax_substrate
+from .exempt_category_purchase import stated_category_profile
 from .iva_ledger import (
     AnnualDeducibleTotalsByRegime,
     IvaLedgerAggregation,
@@ -526,17 +525,8 @@ def _category_iva_mixed_use_rule(
     operation: PinnedAuthorityOperation,
 ) -> IvaMixedUseRule | None:
     """Return the IVA treatment the row's category declares, or ``None``."""
-    if transaction.category_id is None:
-        return None
-    try:
-        category = require_spending_category(
-            transaction.category_id,
-            effective_date=date(year, 12, 31),
-            authority=operation,
-        )
-    except RegistryValidationError:
-        return None
-    return resolve_category_profile(category, year, operation=operation).proportionality.iva_mixed_use
+    profile = stated_category_profile(transaction, year=year, operation=operation)
+    return None if profile is None else profile.proportionality.iva_mixed_use
 
 
 _VEHICLE_USE_TREATMENT_FACT_ID: Final = "liva-art-95-vehicle-use-treatment"
