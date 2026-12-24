@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from ..application.ledger.read_ports import LedgerReadPortsFactory
     from ..application.ledger.rule_repository import LedgerClassificationRuleRepositoryFactory
     from ..application.live.notification_documents import NotificationDocumentService
+    from ..application.live.notification_openings import NotificationOpeningPorts
     from ..application.live.notification_ports import NotificationsPorts
     from ..application.live.sede_view_ports import SedeViewStreamOpener
     from ..application.live.verify import VerifySurface
@@ -330,6 +331,13 @@ def notification_ports(settings: Settings) -> NotificationsPorts:
     from .live_state_composition import compose_notifications_ports
 
     return compose_notifications_ports(settings=settings)
+
+
+def notification_opening_ports(settings: Settings) -> NotificationOpeningPorts:
+    """Compose the ports of opening an unread message under the resolved settings."""
+    from .live_state_composition import compose_notification_opening_ports
+
+    return compose_notification_opening_ports(settings=settings)
 
 
 def notification_document_service(settings: Settings) -> NotificationDocumentService:

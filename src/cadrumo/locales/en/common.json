@@ -6594,6 +6594,7 @@
 "operation.definition.live.notifications.messages.name": "AEAT messages",
 "operation.definition.live.notifications.open-message.description": "Open one waiting AEAT message after accepting its legal notice, and store its PDF.",
 "operation.definition.live.notifications.open-message.name": "Open an AEAT message",
+"operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.live.notifications.show.description": "Show one stored reading of your notifications.",
 "operation.definition.live.notifications.show.name": "View stored notifications",
 "operation.definition.live.sede.view.description": "Open the AEAT Sede for this profile.",
@@ -10996,5 +10997,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b1603c8ad1541d3d5e49b46098f3c51c98a08f35881ebe2e6be86be4f3fb4551"
+"source_sha256": "5cd92ef78212319db3d757c1b17a6fe155d7904bc5d027d2ce8695e71ea4d09c"
 }

@@ -11043,6 +11043,17 @@ operation:
           description: Obre un missatge pendent de l'AEAT després d'acceptar-ne l'avís
             legal i desa'n el PDF.
           name: Obrir un missatge de l'AEAT
+          request:
+            model:
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         show:
           description: Mostra una lectura desada de les teves notificacions.
           name: Veure notificacions desades

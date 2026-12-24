@@ -1334,14 +1334,14 @@ desktop:
           nyílt meg.'
         unknown: 'A Cadrumóból próbáltad megnyitni: {when}. Nem tudni, hogy megnyílt-e.'
       state:
-        maybe_opened: Lehet, hogy már kézbesítettnek számít. Tölts le az AEAT-től,
-          hogy ellenőrizd.
+        maybe_opened: Lehet, hogy már kézbesítettnek számít. Töltsd le az üzeneteidet
+          az AEAT-től, hogy ellenőrizd.
         not_read: Nincs elolvasva az AEAT-nél.
-        notified: 'Kézbesítve olvasás nélkül: {date}.'
+        notified: 'Kézbesítve olvasás nélkül: {date}'
         opened: Megnyitva az AEAT-nél.
         read: Elolvasva az AEAT-nél.
         unstated: Az AEAT nem közli, hogy elolvasták-e.
-        waiting: 'Megnyitásra vár. Legkorábban ekkor számít kézbesítettnek: {date}.'
+        waiting: 'Megnyitásra vár. Legkorábban ekkor számít kézbesítettnek: {date}'
         waiting_undated: Megnyitásra vár.
       'yes': Igen
     part:
@@ -10997,6 +10997,17 @@ operation:
           description: Megnyit egy várakozó AEAT-üzenetet a jogi tájékoztató elfogadása
             után, és tárolja a PDF-jét.
           name: AEAT-üzenet megnyitása
+          request:
+            model:
+              OutputLanguage:
+                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
+                  zárt felsorolás.
+
+
+                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         show:
           description: Megmutatja az értesítéseid egy tárolt beolvasását.
           name: Tárolt értesítések megtekintése

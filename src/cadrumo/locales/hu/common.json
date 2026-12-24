@@ -659,13 +659,13 @@
 "desktop.aeat_sync.messages.opening.opened": "A Cadrumóból nyitottad meg: {when}.",
 "desktop.aeat_sync.messages.opening.page_not_recognised": "A Cadrumóból próbáltad megnyitni: {when}. Semmi sem nyílt meg.",
 "desktop.aeat_sync.messages.opening.unknown": "A Cadrumóból próbáltad megnyitni: {when}. Nem tudni, hogy megnyílt-e.",
-"desktop.aeat_sync.messages.state.maybe_opened": "Lehet, hogy már kézbesítettnek számít. Tölts le az AEAT-től, hogy ellenőrizd.",
+"desktop.aeat_sync.messages.state.maybe_opened": "Lehet, hogy már kézbesítettnek számít. Töltsd le az üzeneteidet az AEAT-től, hogy ellenőrizd.",
 "desktop.aeat_sync.messages.state.not_read": "Nincs elolvasva az AEAT-nél.",
-"desktop.aeat_sync.messages.state.notified": "Kézbesítve olvasás nélkül: {date}.",
+"desktop.aeat_sync.messages.state.notified": "Kézbesítve olvasás nélkül: {date}",
 "desktop.aeat_sync.messages.state.opened": "Megnyitva az AEAT-nél.",
 "desktop.aeat_sync.messages.state.read": "Elolvasva az AEAT-nél.",
 "desktop.aeat_sync.messages.state.unstated": "Az AEAT nem közli, hogy elolvasták-e.",
-"desktop.aeat_sync.messages.state.waiting": "Megnyitásra vár. Legkorábban ekkor számít kézbesítettnek: {date}.",
+"desktop.aeat_sync.messages.state.waiting": "Megnyitásra vár. Legkorábban ekkor számít kézbesítettnek: {date}",
 "desktop.aeat_sync.messages.state.waiting_undated": "Megnyitásra vár.",
 "desktop.aeat_sync.messages.yes": "Igen",
 "desktop.aeat_sync.part.document": "Dokumentum",
@@ -6594,6 +6594,7 @@
 "operation.definition.live.notifications.messages.name": "AEAT-üzenetek",
 "operation.definition.live.notifications.open-message.description": "Megnyit egy várakozó AEAT-üzenetet a jogi tájékoztató elfogadása után, és tárolja a PDF-jét.",
 "operation.definition.live.notifications.open-message.name": "AEAT-üzenet megnyitása",
+"operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.live.notifications.show.description": "Megmutatja az értesítéseid egy tárolt beolvasását.",
 "operation.definition.live.notifications.show.name": "Tárolt értesítések megtekintése",
 "operation.definition.live.sede.view.description": "Megnyitja az AEAT Sede felületét ehhez a profilhoz.",
@@ -10996,5 +10997,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c3dfe7a2fc2d55ec2ec0842e850715c4727d372f7ec0ad42627453556ef5c90a"
+"source_sha256": "23730f23f197fabb41627cccc3968ba0fd9ec65c8e9a38a804bfa5002f44ef18"
 }

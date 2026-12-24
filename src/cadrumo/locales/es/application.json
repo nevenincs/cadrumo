@@ -876,7 +876,7 @@
 "application.live.notifications.errors.document_prefix_ambiguous": "Ese prefijo de certificado corresponde a varios documentos guardados. Indica el identificador completo.",
 "application.live.notifications.errors.document_row_mismatch": "Ese documento pertenece a otra notificación y no se guardó.",
 "application.live.notifications.errors.message_document_altered": "El documento guardado de ese mensaje ya no coincide con su huella, así que no se muestra su texto.",
-"application.live.notifications.errors.message_not_openable": "Ese mensaje no se puede abrir desde Cadrumo: ya no está pendiente de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes para ver cómo está.",
+"application.live.notifications.errors.message_not_openable": "Ese mensaje no se puede abrir aquí: ya no está pendiente de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes para ver cómo está.",
 "application.live.notifications.errors.message_page_missing": "La página {page} no existe: el documento tiene {page_count}.",
 "application.live.notifications.errors.notice_outdated": "El aviso legal que aceptaste ha cambiado. Lee el actual y acéptalo de nuevo.",
 "application.live.notifications.errors.opening_not_found": "No hay ninguna aceptación guardada para ese mensaje.",
@@ -2915,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6ffec3609e2553044a7d7baaa696ce30e4c0845931b4349904673f6c360a5f78"
+"source_sha256": "056b5ca604181241a07503cfc0be9122e143d91ac73e86207a8b520ac9c4d931"
 }

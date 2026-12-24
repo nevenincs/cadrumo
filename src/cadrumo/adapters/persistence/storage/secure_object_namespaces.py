@@ -800,6 +800,16 @@ LIVE_NOTIFICATION_DOCUMENT_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
+LIVE_NOTIFICATION_OPENING_NAMESPACE = SecureObjectNamespaceDefinition(
+    key="live_notification_opening",
+    namespace="cadrumo.application.live.notification_opening",
+    owner="cadrumo.application.live",
+    sensitivity=SensitivityClass.FINANCIAL,
+    schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
+    object_key_grammar="notification-opening:{bucket_id}:{certificado_id}",
+    scope=StorageNamespaceScope.BUCKET_LOCAL,
+    custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
+)
 LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE = SecureObjectNamespaceDefinition(
     key="live_justificante_capture_snapshot",
     namespace="cadrumo.application.live.justificante_capture_snapshot",

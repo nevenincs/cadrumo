@@ -7,7 +7,9 @@ from decimal import Decimal
 from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ...adapters.persistence.profile.verify_observations import VerifyObservationRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from ...application.live.notification_openings import ACCESS_NOTICE_VERSION
 from ...application.live.verify import VerifyService, VerifySurface
+from ...core.external_constants import OutputLanguage
 from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ...core.period import Period
@@ -159,6 +161,25 @@ def _live_notifications_document_capture(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "certificado_id": "2699101808461"})
 
 
+def _live_notifications_message(ctx: PayloadContext) -> PayloadResult:
+    (row,) = seeded_notifications_snapshot(ctx.profile_id).rows
+    return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "certificado_id": row.certificado_id})
+
+
+def _live_notifications_open_message(ctx: PayloadContext) -> PayloadResult:
+    (row,) = seeded_notifications_snapshot(ctx.profile_id).rows
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "certificado_id": row.certificado_id,
+            "notice_version": ACCESS_NOTICE_VERSION,
+            "language": OutputLanguage.ES,
+            "accepted": True,
+        },
+    )
+
+
 def _live_verify_remote(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "nif": "12345678Z"})
 
@@ -276,6 +297,8 @@ LIVE_BUILDERS: dict[str, PayloadBuilder] = {
     "live.notifications.document.history": _live_notifications_document_history,
     "live.notifications.capture": _live_profile_only,
     "live.notifications.document.capture": _live_notifications_document_capture,
+    "live.notifications.message.read": _live_notifications_message,
+    "live.notifications.open-message": _live_notifications_open_message,
     "live.verify.nif-iva": _live_verify_remote,
     "live.verify.tgvi": _live_verify_remote,
     "live.sync.status": _live_profile_only,

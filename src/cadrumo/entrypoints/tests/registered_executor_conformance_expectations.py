@@ -367,6 +367,15 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             expected_refusal_ref="REFUSED_AUTH_LOGIN_PRECONDITION",
         ),
         RegisteredExecutorConformanceCase(
+            # The page of an unread message is not known yet, so nothing is openable
+            # and the act refuses before it checks a provider.
+            "live.notifications.open-message",
+            OperationTerminalCondition.REFUSED,
+            OperationEffect.NONE,
+            ("notification-open.preflight",),
+            expected_refusal_ref="REFUSED_APPLICATION_LIVE_INPUT",
+        ),
+        RegisteredExecutorConformanceCase(
             "live.verify.nif-iva",
             OperationTerminalCondition.REFUSED,
             OperationEffect.NONE,
@@ -444,6 +453,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,
             ("notification-messages.read", "notification-messages.result"),
+        ),
+        RegisteredExecutorConformanceCase(
+            "live.notifications.message.read",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.NONE,
+            ("notification-message-read.read", "notification-message-read.result"),
         ),
         RegisteredExecutorConformanceCase(
             "live.notifications.document.view",

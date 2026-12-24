@@ -1965,9 +1965,9 @@ application:
           guardó.
         message_document_altered: El documento guardado de ese mensaje ya no coincide
           con su huella, así que no se muestra su texto.
-        message_not_openable: 'Ese mensaje no se puede abrir desde Cadrumo: ya no
-          está pendiente de abrir, o un intento anterior pudo abrirlo. Actualiza la
-          lista de mensajes para ver cómo está.'
+        message_not_openable: 'Ese mensaje no se puede abrir aquí: ya no está pendiente
+          de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes
+          para ver cómo está.'
         message_page_missing: 'La página {page} no existe: el documento tiene {page_count}.'
         notice_outdated: El aviso legal que aceptaste ha cambiado. Lee el actual y
           acéptalo de nuevo.

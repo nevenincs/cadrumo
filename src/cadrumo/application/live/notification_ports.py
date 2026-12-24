@@ -49,15 +49,15 @@ class RemoteNotification(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     certificado_id: AeatCertificadoId
-    tipo: str = Field(max_length=64)
-    concepto: str = Field(default="", max_length=256)
+    tipo: str = Field(max_length=256)
+    concepto: str = Field(default="", max_length=4000)
     titular_nif: str = Field(max_length=32)
     titular_nombre: str = Field(max_length=256)
     destinatario_nif: str = Field(max_length=32)
     destinatario_nombre: str = Field(max_length=256)
     fecha_emision: date
     fecha_notificacion: date | None = None
-    modo_notificacion: str | None = Field(default=None, max_length=64)
+    modo_notificacion: str | None = Field(default=None, max_length=256)
     leida: bool | None = None
     source_url: str = Field(min_length=1)
     mode: Literal["read"] = "read"

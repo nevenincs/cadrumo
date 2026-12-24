@@ -1959,9 +1959,9 @@ application:
           s'ha desat.
         message_document_altered: El document desat d'aquest missatge ja no coincideix
           amb la seva empremta, així que no se'n mostra el text.
-        message_not_openable: 'Aquest missatge no es pot obrir des de Cadrumo: ja
-          no està pendent d''obrir, o un intent anterior el va poder obrir. Actualitza
-          la llista de missatges per veure com està.'
+        message_not_openable: 'Aquest missatge no es pot obrir aquí: ja no està pendent
+          d''obrir, o un intent anterior el va poder obrir. Actualitza la llista de
+          missatges per veure com està.'
         message_page_missing: 'La pàgina {page} no existeix: el document en té {page_count}.'
         notice_outdated: L'avís legal que vas acceptar ha canviat. Llegeix l'actual
           i accepta'l de nou.

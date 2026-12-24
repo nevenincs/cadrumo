@@ -1933,9 +1933,9 @@ application:
           nem került tárolásra.
         message_document_altered: Az üzenet tárolt dokumentuma már nem egyezik az
           ujjlenyomatával, ezért a szövege nem jelenik meg.
-        message_not_openable: 'Ezt az üzenetet nem lehet a Cadrumóból megnyitni: már
-          nem vár megnyitásra, vagy egy korábbi kísérlet megnyithatta. Frissítsd az
-          üzenetek listáját, hogy lásd, hogyan áll.'
+        message_not_openable: 'Ezt az üzenetet itt nem lehet megnyitni: már nem vár
+          megnyitásra, vagy egy korábbi kísérlet megnyithatta. Frissítsd az üzenetek
+          listáját, hogy lásd, hogyan áll.'
         message_page_missing: 'A(z) {page}. oldal nem létezik: a dokumentum {page_count}
           oldalas.'
         notice_outdated: Az elfogadott jogi tájékoztató megváltozott. Olvasd el a

@@ -1864,8 +1864,8 @@ application:
           was not stored.
         message_document_altered: The stored document of that message no longer matches
           its digest, so its text is not shown.
-        message_not_openable: 'That message cannot be opened from Cadrumo: it is no
-          longer waiting to be opened, or an earlier attempt may have opened it. Refresh
+        message_not_openable: 'That message cannot be opened here: it is no longer
+          waiting to be opened, or an earlier attempt may have opened it. Refresh
           the message list to see where it stands.'
         message_page_missing: 'Page {page} does not exist: the document has {page_count}.'
         notice_outdated: The legal notice you accepted has changed. Read the current

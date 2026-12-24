@@ -876,7 +876,7 @@
 "application.live.notifications.errors.document_prefix_ambiguous": "Aquest prefix de certificat correspon a diversos documents desats. Indica l'identificador complet.",
 "application.live.notifications.errors.document_row_mismatch": "Aquest document pertany a una altra notificació i no s'ha desat.",
 "application.live.notifications.errors.message_document_altered": "El document desat d'aquest missatge ja no coincideix amb la seva empremta, així que no se'n mostra el text.",
-"application.live.notifications.errors.message_not_openable": "Aquest missatge no es pot obrir des de Cadrumo: ja no està pendent d'obrir, o un intent anterior el va poder obrir. Actualitza la llista de missatges per veure com està.",
+"application.live.notifications.errors.message_not_openable": "Aquest missatge no es pot obrir aquí: ja no està pendent d'obrir, o un intent anterior el va poder obrir. Actualitza la llista de missatges per veure com està.",
 "application.live.notifications.errors.message_page_missing": "La pàgina {page} no existeix: el document en té {page_count}.",
 "application.live.notifications.errors.notice_outdated": "L'avís legal que vas acceptar ha canviat. Llegeix l'actual i accepta'l de nou.",
 "application.live.notifications.errors.opening_not_found": "No hi ha cap acceptació desada per a aquest missatge.",
@@ -2915,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6c3d1aa7f341dc2353bc3913d539c01721cb57932294073c07db004c8b49eb4d"
+"source_sha256": "351a24a2a95e09f65455f5f6232f7d873a7910e78c508fb45dbbbce6a534efac"
 }

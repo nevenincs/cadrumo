@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator, Callable, Generator
-from contextlib import asynccontextmanager, contextmanager, nullcontext
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +48,7 @@ from ..adapters.outbound.aeat.sede.iva_compensation_wallet import (
     PRE303_PRESENTATION_SERVICE_URL,
     fetch_iva_compensation_wallet,
 )
+from ..adapters.outbound.aeat.sede.notification_opening import UNREAD_MESSAGE_PAGE, open_unread_message_page
 from ..adapters.outbound.aeat.sede.notifications import (
     NotificationDocument,
     assert_notification_content_readable,
@@ -72,6 +73,7 @@ from ..adapters.persistence.profile.justificante import JustificanteRepository
 from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ..adapters.persistence.profile.notification_documents import notification_document_repository
+from ..adapters.persistence.profile.notification_openings import notification_opening_repository
 from ..adapters.persistence.profile.snapshots import SecureSnapshotRepository
 from ..adapters.persistence.storage.attachment import AttachmentStore
 from ..adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
@@ -106,6 +108,7 @@ from ..application.live.filed_observation_ports import (
 )
 from ..application.live.iva_remote_state_ports import IvaRemoteStatePort
 from ..application.live.notification_documents import NotificationDocumentRecord, NotificationDocumentService
+from ..application.live.notification_openings import NotificationAccessPage, NotificationOpeningPorts
 from ..application.live.notification_ports import (
     LiveSignedInBrowser,
     NotificationSnapshotQueryProtocol,
@@ -276,6 +279,29 @@ def compose_notifications_ports(*, settings: Settings) -> NotificationsPorts:
             bucket_id=bucket_id,
         ),
         documents=compose_notification_document_service(settings=settings),
+    )
+
+
+class _SedeNotificationAccessPages:
+    """Open an unread message's page at the Sede with nothing pressed."""
+
+    @property
+    def available(self) -> bool:
+        """Whether the page of an unread message is known."""
+        return UNREAD_MESSAGE_PAGE is not None
+
+    def open_page(
+        self, session: AeatSession, row: RemoteNotification, *, settings: Settings
+    ) -> AbstractAsyncContextManager[NotificationAccessPage | None]:
+        """Open the page in a browser of its own."""
+        return open_unread_message_page(session, row.certificado_id, settings=settings)
+
+
+def compose_notification_opening_ports(*, settings: Settings) -> NotificationOpeningPorts:
+    """Compose the stored acceptances and the Sede page they are given for."""
+    return NotificationOpeningPorts(
+        repository_factory=lambda bucket_id: notification_opening_repository(bucket_id, settings),
+        pages=_SedeNotificationAccessPages(),
     )
 
 

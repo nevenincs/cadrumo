@@ -876,7 +876,7 @@
 "application.live.notifications.errors.document_prefix_ambiguous": "That certificado prefix matches several stored documents. Give the full id.",
 "application.live.notifications.errors.document_row_mismatch": "That document belongs to a different notification and was not stored.",
 "application.live.notifications.errors.message_document_altered": "The stored document of that message no longer matches its digest, so its text is not shown.",
-"application.live.notifications.errors.message_not_openable": "That message cannot be opened from Cadrumo: it is no longer waiting to be opened, or an earlier attempt may have opened it. Refresh the message list to see where it stands.",
+"application.live.notifications.errors.message_not_openable": "That message cannot be opened here: it is no longer waiting to be opened, or an earlier attempt may have opened it. Refresh the message list to see where it stands.",
 "application.live.notifications.errors.message_page_missing": "Page {page} does not exist: the document has {page_count}.",
 "application.live.notifications.errors.notice_outdated": "The legal notice you accepted has changed. Read the current one and accept it again.",
 "application.live.notifications.errors.opening_not_found": "No acceptance is stored for that message.",
@@ -2915,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "80a98b0172781de924bf707dc81808c4a80c45fde39eca5c258e0671db92f3e6"
+"source_sha256": "0c3349bb3074f6172df59e4288f838d2b189fe56c85b11b75c90c9c1edf444b1"
 }

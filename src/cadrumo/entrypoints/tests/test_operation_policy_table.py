@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.application.live.notification_open_operation import NOTIFICATION_OPEN_DEFINITION_ID
 from cadrumo.application.operations.contract_manifest import (
     ManifestOperationRegistry,
     OperationGroupBuild,
@@ -227,9 +228,10 @@ def test_the_secret_and_sede_view_operations_are_the_persons_acts() -> None:
         assert table[definition_id] is not OperationPolicyRow.OPEN, definition_id
 
 
-def test_the_sede_view_is_the_desktop_persons_act() -> None:
-    """The person drives the Sede view in the desktop window alone, so no command-line peer takes it."""
-    assert operation_policy_table(_registry())[SEDE_VIEW_DEFINITION_ID] is OperationPolicyRow.DESKTOP_PERSONS_ACT
+@pytest.mark.parametrize("definition_id", (SEDE_VIEW_DEFINITION_ID, NOTIFICATION_OPEN_DEFINITION_ID))
+def test_what_only_the_person_may_do_at_the_agency_is_a_desktop_act(definition_id: str) -> None:
+    """The Sede view, and opening a message that notifies the person, are taken in the desktop window alone."""
+    assert operation_policy_table(_registry())[definition_id] is OperationPolicyRow.DESKTOP_PERSONS_ACT
 
 
 @pytest.mark.parametrize("peer", [PeerClass.DESKTOP_APPLICATION, PeerClass.LOCAL_CLIENT])

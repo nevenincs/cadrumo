@@ -164,15 +164,15 @@ class RemoteNotification(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     certificado_id: AeatCertificadoId
-    tipo: str = Field(max_length=64)
-    concepto: str = Field(default="", max_length=256)
+    tipo: str = Field(max_length=256)
+    concepto: str = Field(default="", max_length=4000)
     titular_nif: str = Field(max_length=32)
     titular_nombre: str = Field(max_length=256)
     destinatario_nif: str = Field(max_length=32)
     destinatario_nombre: str = Field(max_length=256)
     fecha_emision: date
     fecha_notificacion: date | None = None
-    modo_notificacion: str | None = Field(default=None, max_length=64)
+    modo_notificacion: str | None = Field(default=None, max_length=256)
     leida: bool | None = None
     source_url: AnyHttpUrl
     mode: Literal["read"] = "read"
@@ -437,8 +437,9 @@ def _build_remote_notification(
             leida=leida,
             source_url=AnyHttpUrl(source_url),
         )
-    except Exception as exc:  # pragma: no cover — schema drift guard
-        log.debug("notifications: skipped row id=%r: %s", certificado_id, exc, exc_info=True)
+    except Exception as exc:
+        # The count the AEAT states still includes this message, so the listing shows that one is missing.
+        log.warning("notifications: a listed message could not be read exc_type=%s", type(exc).__name__)
         return None
 
 

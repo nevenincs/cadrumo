@@ -10687,6 +10687,16 @@ operation:
           description: Open one waiting AEAT message after accepting its legal notice,
             and store its PDF.
           name: Open an AEAT message
+          request:
+            model:
+              OutputLanguage:
+                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
+
+
+                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
+                  Adding a new operator-facing language requires landing the catalogue
+                  first and then extending this enum so the loader-side gates remain
+                  in sync.'
         show:
           description: Show one stored reading of your notifications.
           name: View stored notifications
