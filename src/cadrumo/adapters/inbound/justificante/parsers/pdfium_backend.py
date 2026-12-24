@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pypdfium2
 
+from .....core.pdfium_turn import PDFIUM_TURN
 from .....domain.justificante.errors import JustificanteParseError
 from ...pdf.redaction import INPUT_PDF_SOURCE_LABEL
 
@@ -29,26 +30,27 @@ def extract_text_pdfium_bytes(pdf_bytes: bytes, *, source_label: str = "in-memor
     Raises:
         JustificanteParseError: If PDFium cannot open the document or no page carries text.
     """
-    try:
-        document = pypdfium2.PdfDocument(pdf_bytes)
-    except pypdfium2.PdfiumError as exc:
-        raise JustificanteParseError(f"PDFium could not open {source_label}: {type(exc).__name__}") from exc
-    try:
-        pages: list[str] = []
-        for index in range(len(document)):
-            page = document[index]
-            try:
-                text_page = page.get_textpage()
+    with PDFIUM_TURN:
+        try:
+            document = pypdfium2.PdfDocument(pdf_bytes)
+        except pypdfium2.PdfiumError as exc:
+            raise JustificanteParseError(f"PDFium could not open {source_label}: {type(exc).__name__}") from exc
+        try:
+            pages: list[str] = []
+            for index in range(len(document)):
+                page = document[index]
                 try:
-                    pages.append(text_page.get_text_range().replace("\r\n", "\n").replace("\r", "\n").strip())
+                    text_page = page.get_textpage()
+                    try:
+                        pages.append(text_page.get_text_range().replace("\r\n", "\n").replace("\r", "\n").strip())
+                    finally:
+                        text_page.close()
                 finally:
-                    text_page.close()
-            finally:
-                page.close()
-    except pypdfium2.PdfiumError as exc:
-        raise JustificanteParseError(f"PDFium could not read {source_label}: {type(exc).__name__}") from exc
-    finally:
-        document.close()
+                    page.close()
+        except pypdfium2.PdfiumError as exc:
+            raise JustificanteParseError(f"PDFium could not read {source_label}: {type(exc).__name__}") from exc
+        finally:
+            document.close()
     if not any(pages):
         raise JustificanteParseError(f"no text extracted from {source_label}; PDF may be scan-only or XFA")
     return "\n".join(pages)

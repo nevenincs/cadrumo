@@ -33,6 +33,7 @@ from ....application.modelo.calculation_summary_pdf_ports import (
     CalculationSummaryPdfUnreadableError,
 )
 from ....core.hashing import canonical_json_bytes, sha256_hex
+from ....core.pdfium_turn import PDFIUM_TURN
 
 _FONT_RESOURCE: Final[str] = "/Font"
 _FONT_PROGRAM_KEYS: Final[tuple[str, ...]] = ("/FontFile2", "/FontFile3", "/FontFile")
@@ -97,20 +98,21 @@ def _product_metadata(pdf: pikepdf.Pdf) -> Mapping[str, str] | None:
 
 
 def _page_text(payload: bytes) -> str:
-    document = pypdfium2.PdfDocument(payload)
-    try:
-        texts: list[str] = []
-        for index in range(len(document)):
-            page = document[index]
-            text_page = page.get_textpage()
-            try:
-                texts.append(text_page.get_text_range())
-            finally:
-                text_page.close()
-                page.close()
-        return "\n".join(texts)
-    finally:
-        document.close()
+    with PDFIUM_TURN:
+        document = pypdfium2.PdfDocument(payload)
+        try:
+            texts: list[str] = []
+            for index in range(len(document)):
+                page = document[index]
+                text_page = page.get_textpage()
+                try:
+                    texts.append(text_page.get_text_range())
+                finally:
+                    text_page.close()
+                    page.close()
+            return "\n".join(texts)
+        finally:
+            document.close()
 
 
 def read_calculation_summary_pdf(payload: bytes, /) -> CalculationSummaryPdfContents:
