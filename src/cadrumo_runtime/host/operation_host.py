@@ -823,6 +823,9 @@ class ProfileWorkerOperationHost:
             # A result is read only from a terminal settlement, which has no review left to answer; the
             # bearer reserved at submission is dead weight unless an operation ended without being reviewed.
             services.discard_review_actor(operation_id)
+        # The person has their answer: with nothing else running, what the heap gained is kept out of later passes.
+        if self._warm_heap is not None and self.in_flight_operation_count() == 0:
+            self._warm_heap.freeze_grown()
 
     def forget_settled_ephemeral(self) -> None:
         """Forget pending private projections: the worker outlives its last session, its reads do not."""

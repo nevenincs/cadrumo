@@ -17,14 +17,27 @@ Collecting before a freeze walks every object not yet frozen: the whole warm
 heap took a third of a second, inside a person's first read. A worker idle
 before any sign-in therefore freezes the public heap it holds then; the
 admission's freeze afterwards walks only what was created since.
+
+The first reads and writes of a session load more that lives as long: registry
+content read when first needed and what the session keeps for reuse. A frozen
+heap that grew this way is walked whole again by every full pass, with every
+thread of the process stopped meanwhile. Such a pass is recognised by its
+length, and its owner freezes what it left alive at the next moment nothing
+runs, so the heap is frozen again only when it grew, not after every act.
 """
 
 from __future__ import annotations
 
 import gc
 from threading import Lock
+from time import perf_counter
+from typing import Final
 
 __all__ = ["WarmHeapFreeze"]
+
+# A full pass shorter than this is not worth freezing its survivors for.
+_LONG_FULL_PASS_SECONDS: Final = 0.05
+_OLDEST_GENERATION: Final = 2
 
 
 class WarmHeapFreeze:
@@ -40,6 +53,9 @@ class WarmHeapFreeze:
         self._frozen = False
         self._public = False
         self._epoch = 0
+        self._watching = False
+        self._pass_started = 0.0
+        self._grown = False
 
     @property
     def frozen(self) -> bool:
@@ -59,8 +75,7 @@ class WarmHeapFreeze:
         with self._lock:
             if self._frozen or epoch != self._epoch:
                 return
-            gc.collect()
-            gc.freeze()
+            self._freeze_all()
             self._frozen = True
 
     def freeze_public(self) -> None:
@@ -73,9 +88,22 @@ class WarmHeapFreeze:
         with self._lock:
             if self._frozen or self._public:
                 return
-            gc.collect()
-            gc.freeze()
+            self._freeze_all()
             self._public = True
+
+    def freeze_grown(self) -> None:
+        """Freeze what a long full pass left alive since the last freeze, while the heap is held frozen.
+
+        Called when nothing runs, so what is frozen is what the process keeps
+        and not an act's working objects. The young generations are collected
+        first; the old one was walked by the pass that showed the growth.
+        """
+        with self._lock:
+            if not self._grown or not (self._frozen or self._public):
+                return
+            gc.collect(_OLDEST_GENERATION - 1)
+            gc.freeze()
+            self._grown = False
 
     def release(self) -> None:
         """End the epoch and return every frozen object to the collector.
@@ -88,3 +116,24 @@ class WarmHeapFreeze:
                 return
             gc.unfreeze()
             self._frozen = self._public = False
+            self._grown = False
+            if self._watching:
+                gc.callbacks.remove(self._full_pass)
+                self._watching = False
+
+    def _freeze_all(self) -> None:
+        gc.collect()
+        gc.freeze()
+        if not self._watching:
+            gc.callbacks.append(self._full_pass)
+            self._watching = True
+        self._grown = False
+
+    def _full_pass(self, phase: str, info: dict[str, int]) -> None:
+        """Note a full pass of the collector that stopped the process for long."""
+        if info["generation"] != _OLDEST_GENERATION:
+            return
+        if phase == "start":
+            self._pass_started = perf_counter()
+        elif perf_counter() - self._pass_started >= _LONG_FULL_PASS_SECONDS:
+            self._grown = True

@@ -78,6 +78,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 
 from .second_process_frames import SecondProcessClosedError, read_frame, read_message, text, write_frame, write_message
+from .warm_heap import WarmHeapFreeze
 
 _LOGGER = get_logger(__name__)
 
@@ -295,6 +296,7 @@ def serve_second_process(
     registries: list[OperationRegistry] = []
     declined = _Declined()
     memory = WorkbenchCaptureMemoryOwner(refreshes=False)
+    heap = WarmHeapFreeze()
 
     callers: dict[OperationIdentity, OperationExecutionCaller] = {}
 
@@ -329,6 +331,8 @@ def serve_second_process(
                 fixed_clock_instant=fixed_clock_instant,
             )
         registry = registries[0]
+        # No key has been lent yet, so what is frozen here is public; the worker waits for no one meanwhile.
+        heap.freeze_public()
         loop = asyncio.new_event_loop()
         scope.callback(loop.close)
         try:
@@ -339,6 +343,9 @@ def serve_second_process(
                     return_key_session_loan()
                     # What reads kept under the key ends with it, as the worker's own memory does.
                     memory.close()
+                    # What a session's reads left frozen is returned to the collector with the key.
+                    heap.release()
+                    heap.freeze_public()
                     continue
                 key = read_frame(requests, maximum=64)
                 declined.for_good = False
@@ -364,6 +371,8 @@ def serve_second_process(
                     phases, no_effect, payload = result
                     write_message(answers, {"kind": "answer", "phases": phases, "no_effect": no_effect})
                     write_frame(answers, payload)
+                # The answer is with the worker and no read runs here until its next one.
+                heap.freeze_grown()
         except SecondProcessClosedError:
             return 0
 
