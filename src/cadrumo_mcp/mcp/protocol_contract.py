@@ -249,6 +249,8 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, _ToolSchema, ToolHints], ...]] = (
         _schema(
             {"definition_id": _TEXT},
             {
+                "operator_input": _FLAG,
+                "vocabulary": _FLAG,
                 "vocabulary_limit": {"type": "integer", "minimum": 0, "maximum": 20},
                 "vocabulary_cursor": {"type": "integer", "minimum": 0},
             },

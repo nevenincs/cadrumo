@@ -7773,14 +7773,16 @@ mcp:
         com a cursor per a la finestra següent'
       title: Cercar al corpus legal inclòs
     describe:
-      description: 'Llegeix el contracte i l''esquema d''entrada actuals d''una operació
-        registrada. El subject_reference del contracte indica quin és el subjecte
-        de l''operació: el perfil admès, el camp del payload que anomena el seu payload_path,
-        un literal fix, o la unitat de treball que posseeix el registre desat que
-        anomena el seu payload_path. Un contracte que declara un transient_financial_operand
-        es descriu amb operator_input_json_schema, l''entrada tipada que ``execute``
-        envia per a ell. Un contracte el payload del qual anomena valors que el seu
-        esquema no pot enumerar es descriu amb payload_vocabulary: per a user-profile.patch,
+      description: 'Llegeix el contracte i l''esquema de sol·licitud actuals d''una
+        operació registrada. El subject_reference del contracte indica quin és el
+        subjecte de l''operació: el perfil admès, el camp del payload que anomena
+        el seu payload_path, un literal fix, o la unitat de treball que posseeix el
+        registre desat que anomena el seu payload_path. on_request anomena els arguments
+        que afegirien alguna cosa per a aquesta operació. operator_input=true afegeix
+        operator_input_json_schema, per a un contracte que declara un transient_financial_operand:
+        l''entrada tipada que ``execute`` envia en lloc del que descriu l''esquema
+        de sol·licitud. vocabulary=true afegeix payload_vocabulary, per a un payload
+        que anomena valors que el seu esquema no pot enumerar: per a user-profile.patch,
         usa user-profile.view page_kind=questions per a les respostes desades, question_id,
         ``prompts`` i ``choices``. Per a una operació la sol·licitud de la qual té
         un camp iva_category (alta i vista prèvia de factura, classificar, actualització
@@ -7789,11 +7791,10 @@ mcp:
         on és el camp; els tokens es paginen amb vocabulary_limit i vocabulary_cursor.
         accepted_values enumera tots els valors que admeten la classe de factura,
         les dades de la rectificació, les opcions de l''emissor i el tipus de cada
-        línia, amb el seu significat i les rutes que els porten. La descripció per
-        defecte omet el catàleg per mantenir petit l''esquema. Per a pàgines de vocabulari
-        opcionals defineix vocabulary_limit (1–20) i després vocabulary_cursor amb
-        next_cursor; les pàgines estan limitades en bytes. Mantén logical_generation
-        sense canvis entre pàgines'
+        línia, amb el seu significat i les rutes que els porten. Per a pàgines de
+        tokens o preguntes defineix vocabulary_limit (1–20), que no necessita vocabulary=true,
+        i després vocabulary_cursor amb next_cursor; les pàgines estan limitades en
+        bytes. Mantén logical_generation sense canvis entre pàgines'
       title: Descriure una operació
     execute:
       description: 'Envia una operació registrada amb l''autoritat actual del perfil.

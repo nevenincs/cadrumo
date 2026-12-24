@@ -76,7 +76,7 @@ from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, search_operations
-from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, payload_vocabulary
+from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, names_vocabulary, payload_vocabulary
 from .protocol_contract import (
     parse_model,
     public_value,
@@ -243,6 +243,8 @@ def _describe(client: FrontendClient, binding: _Binding, args: dict[str, Any], d
     reply = described_reply(
         description,
         language=binding.language,
+        operator_input=args.get("operator_input", False),
+        vocabulary=args.get("vocabulary", False),
         vocabulary_limit=args.get("vocabulary_limit", 0),
         vocabulary_cursor=args.get("vocabulary_cursor", 0),
     )
@@ -290,6 +292,8 @@ def described_reply(
     description: OperationPublicDefinitionDescriptionV1,
     *,
     language: str,
+    operator_input: bool = False,
+    vocabulary: bool = False,
     vocabulary_limit: int = 0,
     vocabulary_cursor: int = 0,
 ) -> dict[str, Any]:
@@ -297,26 +301,35 @@ def described_reply(
 
     The typed operator input of a financial operand and the vocabulary a
     payload names come from the published authority and the installed
-    package, so they are the same with a session and without one.
+    package, so they are the same with a session and without one. Each is
+    long, so it is served to a call that asks for it, and ``on_request`` names
+    what this operation has and the call did not ask for.
     """
     reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
     # The fingerprinted schema carries no prose; its words are served in the reader's language.
     reply["description"]["request_json_schema"] = worded_request_schema(
         description.contract.definition_id, _caller_filled_schema(description.request_json_schema), language=language
     )
-    if description.contract.transient_financial_operand is not None:
+    contract, schema = description.contract, description.request_json_schema
+    # A call that asks for a page of the vocabulary asks for the vocabulary.
+    asked = {
+        "operator_input": operator_input,
+        "vocabulary": vocabulary or vocabulary_limit > 0 or vocabulary_cursor > 0,
+    }
+    held = {
+        "operator_input": contract.transient_financial_operand is not None,
+        "vocabulary": names_vocabulary(contract.definition_id, schema),
+    }
+    if held["operator_input"] and asked["operator_input"]:
         reply["operator_input_json_schema"] = worded_json_schema(
             _operator_input_json_schema(), prefix=OPERATOR_INPUT_WORDING_PREFIX, language=language
         )
-    vocabulary = payload_vocabulary(
-        description.contract.definition_id,
-        description.request_json_schema,
-        language=language,
-        limit=vocabulary_limit,
-        cursor=vocabulary_cursor,
-    )
-    if vocabulary is not None:
-        reply[PAYLOAD_VOCABULARY_MEMBER] = vocabulary
+    if held["vocabulary"] and asked["vocabulary"]:
+        reply[PAYLOAD_VOCABULARY_MEMBER] = payload_vocabulary(
+            contract.definition_id, schema, language=language, limit=vocabulary_limit, cursor=vocabulary_cursor
+        )
+    if on_request := [name for name in held if held[name] and not asked[name]]:
+        reply["on_request"] = on_request
     return reply
 
 

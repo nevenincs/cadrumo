@@ -7779,25 +7779,26 @@ mcp:
         como cursor para la ventana siguiente'
       title: Buscar en el corpus legal incluido
     describe:
-      description: 'Lee el contrato y el esquema de entrada actuales de una operación
+      description: 'Lee el contrato y el esquema de solicitud actuales de una operación
         registrada. El subject_reference del contrato indica cuál es el sujeto de
         la operación: el perfil admitido, el campo del payload que nombra su payload_path,
         un literal fijo, o la unidad de trabajo que posee el registro almacenado que
-        nombra su payload_path. Un contrato que declara un transient_financial_operand
-        se describe con operator_input_json_schema, la entrada tipada que ``execute``
-        envía para él. Un contrato cuyo payload nombra valores que su esquema no puede
-        enumerar se describe con payload_vocabulary: para user-profile.patch, usa
-        user-profile.view page_kind=questions para las respuestas guardadas, question_id,
-        ``prompts`` y ``choices``. Para una operación cuya solicitud tiene un campo
-        iva_category (alta y vista previa de factura, clasificar, actualización por
-        lotes), payload_vocabulary también enumera los tokens de categoría de IVA
-        con su significado en iva_categories, además de iva_category_paths, que indica
-        dónde está el campo; los tokens se paginan con vocabulary_limit y vocabulary_cursor.
-        accepted_values enumera todos los valores que admiten la clase de factura,
-        los datos de la rectificación, las opciones del emisor y el tipo de cada línea,
-        con su significado y las rutas que los llevan. La descripción por defecto
-        omite el catálogo para mantener pequeño el esquema. Para páginas de vocabulario
-        opcionales define vocabulary_limit (1–20) y luego vocabulary_cursor con next_cursor;
+        nombra su payload_path. on_request nombra los argumentos que añadirían algo
+        para esta operación. operator_input=true añade operator_input_json_schema,
+        para un contrato que declara un transient_financial_operand: la entrada tipada
+        que ``execute`` envía en lugar de lo que describe el esquema de solicitud.
+        vocabulary=true añade payload_vocabulary, para un payload que nombra valores
+        que su esquema no puede enumerar: para user-profile.patch, usa user-profile.view
+        page_kind=questions para las respuestas guardadas, question_id, ``prompts``
+        y ``choices``. Para una operación cuya solicitud tiene un campo iva_category
+        (alta y vista previa de factura, clasificar, actualización por lotes), payload_vocabulary
+        también enumera los tokens de categoría de IVA con su significado en iva_categories,
+        además de iva_category_paths, que indica dónde está el campo; los tokens se
+        paginan con vocabulary_limit y vocabulary_cursor. accepted_values enumera
+        todos los valores que admiten la clase de factura, los datos de la rectificación,
+        las opciones del emisor y el tipo de cada línea, con su significado y las
+        rutas que los llevan. Para páginas de tokens o preguntas define vocabulary_limit
+        (1–20), que no necesita vocabulary=true, y luego vocabulary_cursor con next_cursor;
         las páginas están limitadas en bytes. Mantén logical_generation sin cambios
         entre páginas'
       title: Describir una operación

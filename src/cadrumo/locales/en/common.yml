@@ -7591,24 +7591,25 @@ mcp:
         for the next window'
       title: Search the bundled legal corpus
     describe:
-      description: 'Read one current registered operation contract and input schema.
+      description: 'Read one current registered operation contract and request schema.
         The contract''s subject_reference says what the operation''s subject is: the
         admitted profile, the payload field its payload_path names, a fixed literal,
-        or the work unit that owns the stored record its payload_path names. A contract
-        that declares a transient_financial_operand is described with operator_input_json_schema,
-        the typed input execute submits for it. A contract whose payload names values
-        its schema cannot enumerate is described with payload_vocabulary: for user-profile.patch,
-        use user-profile.view page_kind=questions for saved answers, question_id,
-        prompts and choices. For an operation whose request has an iva_category field
-        (invoice add and preview, classify, update batch), payload_vocabulary also
-        lists the IVA category tokens with their meanings as iva_categories, plus
-        iva_category_paths naming where the field sits; the tokens come in pages set
-        by vocabulary_limit and vocabulary_cursor. accepted_values lists every value
-        an invoice''s class, rectification facts, issuer elections and line rate accept,
-        each with its meaning, beside the paths that take it. The default description
-        omits the catalogue to keep the schema small. For optional vocabulary pages
-        set vocabulary_limit (1–20), then vocabulary_cursor to next_cursor; pages
-        are byte-bounded. Keep logical_generation unchanged across pages'
+        or the work unit that owns the stored record its payload_path names. on_request
+        names the arguments that would add something for this operation. operator_input=true
+        adds operator_input_json_schema, for a contract that declares a transient_financial_operand:
+        the typed input execute submits instead of what the request schema describes.
+        vocabulary=true adds payload_vocabulary, for a payload that names values its
+        schema cannot enumerate: for user-profile.patch, use user-profile.view page_kind=questions
+        for saved answers, question_id, prompts and choices. For an operation whose
+        request has an iva_category field (invoice add and preview, classify, update
+        batch), payload_vocabulary also lists the IVA category tokens with their meanings
+        as iva_categories, plus iva_category_paths naming where the field sits; the
+        tokens come in pages set by vocabulary_limit and vocabulary_cursor. accepted_values
+        lists every value an invoice''s class, rectification facts, issuer elections
+        and line rate accept, each with its meaning, beside the paths that take it.
+        For pages of tokens or questions set vocabulary_limit (1–20), which needs
+        no vocabulary=true, then vocabulary_cursor to next_cursor; pages are byte-bounded.
+        Keep logical_generation unchanged across pages'
       title: Describe an operation
     execute:
       description: 'Submit one registered operation under current profile authority.
