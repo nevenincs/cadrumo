@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import NonNegativeInt, PositiveInt
+from pydantic import NonNegativeInt, PositiveInt, field_validator
 
 from ...application.ledger.import_stream_operation import LedgerImportStreamProjection
 from ...application.ledger.models import (
@@ -22,6 +22,7 @@ from ...application.ledger.models import (
     DiagnosticSeverity,
     LedgerImportDuplicateRule,
 )
+from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import SnapshotId
 from ...core.identity.transaction_ids import TransactionId
@@ -61,6 +62,15 @@ class LedgerImportLikelyDuplicateMatchPayload(OutputSchema):
     matched_transaction_id: TransactionId
     matched_row: PositiveInt | None = None
     rule: LedgerImportDuplicateRule
+
+    @field_validator("rule", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _coerce_rule(cls, value: object) -> object:
+        """Hydrate the closed rule token from the import result's JSON rendering, which the strict base does not."""
+        if isinstance(value, str) and not isinstance(value, LedgerImportDuplicateRule):
+            return LedgerImportDuplicateRule(value)
+        return value
 
 
 class LedgerImportValidationPayload(OutputSchema):
