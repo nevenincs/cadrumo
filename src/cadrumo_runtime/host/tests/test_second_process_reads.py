@@ -47,7 +47,7 @@ _BUDGET_SECONDS = 120.0
 _STATEMENT_YEAR = filing_year_envelope().horizon - 1
 
 
-def _start(client: FrontendClient, definition_id: str, payload: dict[str, Any], *, settle_wait_ms: int = 0) -> str:
+def _start(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> str:
     """Submit and start one operation, and return its id without waiting for its end."""
     deadline = time.monotonic() + _BUDGET_SECONDS
     contract = client.contract(definition_id, deadline=deadline)
@@ -61,7 +61,6 @@ def _start(client: FrontendClient, definition_id: str, payload: dict[str, Any], 
             definition_id=definition_id,
             subject_ref=subject,
             payload_json=json.dumps(payload),
-            settle_wait_ms=settle_wait_ms,
         ),
         deadline=deadline,
     )
@@ -97,7 +96,7 @@ def _settled(client: FrontendClient, operation_id: str) -> OperationPublicProjec
 
 def _run(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
     """Run one operation to its end and return its result document, or ``None`` when it stores none to read."""
-    operation_id = _start(client, definition_id, payload, settle_wait_ms=10_000)
+    operation_id = _start(client, definition_id, payload)
     projection = _settled(client, operation_id)
     assert projection.terminal_condition is not None
     assert projection.terminal_condition.value == "succeeded"

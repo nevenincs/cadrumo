@@ -483,7 +483,7 @@ def _run_of(
     """
     if not isinstance(submission, OperationSubmit) or not args.get("start", True) or contract.interaction_kinds:
         return None
-    return operation_run(submission, settle_wait_ms=0)
+    return operation_run(submission)
 
 
 def _submit_runtime(

@@ -43,7 +43,7 @@ class ProfileConnectionOperationRunMixin:
         *,
         release_guard: ExitStack,
     ) -> tuple[OperationRan, datetime | None]:
-        """Submit, start, wait briefly for settlement and observe, holding the last fence through the reply.
+        """Submit, start and observe, holding the last fence through the reply.
 
         Each step's fence is released before the next worker exchange, whose
         authorization callbacks need the same profile guard. Once the submission
@@ -92,16 +92,13 @@ class ProfileConnectionOperationRunMixin:
             session_id=request.session_id,
             operation_id=operation_id,
         )
-        with self._settlement_waits.watching(connection.profile_id, operation_id) as settled:
-            try:
-                with ExitStack() as start_guard:
-                    self._operation_reply(connection, host, context, channel, start, release_guard=start_guard)
-            except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as refused:
-                # A never-started fresh admission is retired if its receipt is withheld now.
-                expires_at = authorize_operation_release(host, connection, release, release_guard, fresh_admission)
-                return unstarted(refused), expires_at
-            if request.settle_wait_ms:
-                settled.wait(request.settle_wait_ms / 1000)
+        try:
+            with ExitStack() as start_guard:
+                self._operation_reply(connection, host, context, channel, start, release_guard=start_guard)
+        except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as refused:
+            # A never-started fresh admission is retired if its receipt is withheld now.
+            expires_at = authorize_operation_release(host, connection, release, release_guard, fresh_admission)
+            return unstarted(refused), expires_at
         observe = OperationObserve(
             request_id=request.request_id,
             profile_id=request.profile_id,

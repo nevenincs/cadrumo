@@ -46,7 +46,7 @@ def _fits_one_frame(request: OperationSubmit | OperationRun) -> bool:
         raise RefusalError(RefusalCode.INVALID_FRAME) from None
 
 
-def operation_run(submission: OperationSubmit, *, settle_wait_ms: int, page_limit: int = 1) -> OperationRun | None:
+def operation_run(submission: OperationSubmit, *, page_limit: int = 1) -> OperationRun | None:
     """The run that submits, starts and observes ``submission`` in one exchange, or None when it cannot.
 
     A run is one document, so a submission too large for one frame keeps the
@@ -61,7 +61,6 @@ def operation_run(submission: OperationSubmit, *, settle_wait_ms: int, page_limi
         payload_json=submission.payload_json,
         idempotency_key=submission.idempotency_key,
         omit_failure_detail=submission.omit_failure_detail,
-        settle_wait_ms=settle_wait_ms,
         page_limit=page_limit,
     )
     return run if _fits_one_frame(run) else None

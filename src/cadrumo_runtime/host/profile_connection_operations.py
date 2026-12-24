@@ -610,7 +610,6 @@ class ProfileConnectionOperationMixin:
     ) -> None:
         """Cue each connection of this profile still observing one of the operations its worker reported."""
         log_operation_cue_timing("fanout_start", operation_ids, settled=settled)
-        self._settlement_waits.settled(profile_id, settled)
         cue_attempt_count = 0
         if records_changed:
             with self._guard:
