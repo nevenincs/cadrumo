@@ -7659,8 +7659,6 @@ mcp:
       que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix
       els registres que escriu aquesta operació per veure què va fer. Per executar-la
       de nou, envia una idempotency_key nova.
-    key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
-      que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
       credencials, així que no pot usar el magatzem protegit de credencials i no es
       pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la
@@ -7694,6 +7692,8 @@ mcp:
       o era una lectura el resultat de la qual es desa només un temps breu després
       d''assentar-se i ja s''ha oblidat; torna a executar la lectura per veure''l,
       que no canvia res'
+    session_profile_note: 'Omet-lo: aquesta sessió pertany a un sol perfil, que ja
+      està emplenat.'
     settling: 'L''operació s''està assentant i encara no se''n coneix el resultat.
       No l''enviïs de nou: torna a usar observe fins que sigui terminal i després
       llegeix-la amb result.'

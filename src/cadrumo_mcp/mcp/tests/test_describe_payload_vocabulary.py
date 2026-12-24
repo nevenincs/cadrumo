@@ -72,7 +72,7 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 
 from .. import payload_vocabulary as vocabulary_module
 from .. import runtime_adapter as runtime_adapter_module
-from ..admitted_operations import _Binding, _with_key_profile, described_reply
+from ..admitted_operations import _Binding, _with_session_profile, described_reply
 from ..operation_contract_cache import OperationContractCache
 from ..payload_vocabulary import payload_vocabulary
 from ..protocol_contract import mcp_tool_catalogue
@@ -145,11 +145,11 @@ async def test_default_description_keeps_the_patch_schema_visible_without_dumpin
     assert "enum" not in question_id
     schema = patch["description"]["request_json_schema"]
     assert "values" in schema["properties"]
-    # A key belongs to one profile, so its session is never asked for the profile's id.
+    # A session belongs to one profile, so it is never asked for the profile's id.
     assert {"expected_revision", "expected_content_digest"} <= set(schema["required"])
     assert "profile_id" not in schema["required"]
     # The call was served under English settings, and a profile that stores no language takes them.
-    assert schema["properties"]["profile_id"]["description"].endswith(notice(McpNotice.KEY_PROFILE_NOTE, "en"))
+    assert schema["properties"]["profile_id"]["description"].endswith(notice(McpNotice.SESSION_PROFILE_NOTE, "en"))
 
 
 @pytest.mark.anyio
@@ -166,14 +166,14 @@ async def test_a_key_session_is_shown_the_profile_read_without_a_required_profil
     assert "profile_id" in shown["properties"]
 
 
-@pytest.mark.parametrize("admission", [McpAdmission.KEY, McpAdmission.DOOR])
-def test_a_key_session_fills_only_a_missing_profile_id_from_its_key(admission: McpAdmission) -> None:
+@pytest.mark.parametrize("admission", list(McpAdmission))
+def test_a_session_fills_only_a_missing_profile_id_with_its_own_profile(admission: McpAdmission) -> None:
     profile_id, other, key_id = uuid4(), uuid4(), uuid4()
     description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
     binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], admission, lambda: "en")
     call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
 
-    filled = _with_key_profile(binding, description, call)
+    filled = _with_session_profile(binding, description, call)
     named = {**call, "payload": {"page_kind": "questions", "profile_id": str(other)}}
     # The id embedded in the key names the key, not its profile; given as one, it is not mistaken for it.
     keyed = {**call, "payload": {"page_kind": "questions", "profile_id": str(key_id)}}
@@ -181,8 +181,8 @@ def test_a_key_session_fills_only_a_missing_profile_id_from_its_key(admission: M
     assert filled["payload"] == {"page_kind": "questions", "profile_id": str(profile_id)}
     assert call["payload"] == {"page_kind": "questions"}
     # A different profile is passed on as given, for the runtime to refuse as profile_mismatch.
-    assert _with_key_profile(binding, description, named) == named
-    assert _with_key_profile(binding, description, keyed) == keyed
+    assert _with_session_profile(binding, description, named) == named
+    assert _with_session_profile(binding, description, keyed) == keyed
 
 
 @pytest.mark.anyio
@@ -223,17 +223,6 @@ async def test_a_key_session_status_names_its_profile_and_nothing_of_the_key(
     shown = json.dumps(reply)
     assert str(key_id) not in shown
     assert not {"key", "key_id", "credential_reference", "secret"} & set(reply)
-
-
-def test_an_attended_session_is_not_given_a_profile_id() -> None:
-    profile_id = uuid4()
-    description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
-    binding = _Binding(
-        profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], McpAdmission.ATTENDED, lambda: "en"
-    )
-    call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
-
-    assert _with_key_profile(binding, description, call) is call
 
 
 @pytest.mark.anyio

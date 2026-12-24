@@ -7667,8 +7667,6 @@ mcp:
       que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada.
       Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla
       de nuevo, envía una idempotency_key nueva.
-    key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
-      que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin
       credenciales, así que no puede usar el almacén protegido de credenciales y no
       se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie
@@ -7702,6 +7700,8 @@ mcp:
       era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse
       y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia
       nada'
+    session_profile_note: 'Omítelo: esta sesión pertenece a un solo perfil, que ya
+      está rellenado.'
     settling: 'La operación se está asentando y todavía no se conoce su resultado.
       No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego
       léela con ``result``.'

@@ -523,24 +523,21 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
         for item in map(operation_search_tool_registry().describe_public_definition, _PERMITTED_IDS)
     }
     for row in operations:
-        # The fields a call must give, as describe shows them to this key's session: the key fills profile_id.
+        # The fields a call must give, as describe shows them to this session, which fills profile_id itself.
         required = registered[str(row["definition_id"])]["required"]
         assert isinstance(required, list) and "profile_id" in required
         assert row["required"] == [name for name in required if name != "profile_id"]
 
 
-@pytest.mark.parametrize(
-    ("admission", "names_profile"),
-    [(McpAdmission.ATTENDED, True), (McpAdmission.KEY, False), (McpAdmission.DOOR, False)],
-)
-def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmission, names_profile: bool) -> None:
+@pytest.mark.parametrize("admission", list(McpAdmission))
+def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmission) -> None:
     description = operation_search_tool_registry().describe_public_definition(LEDGER_ATTACH_OPERATION_DEFINITION_ID)
     required = description.request_json_schema["required"]
-    assert isinstance(required, list) and len(required) > 1
+    assert isinstance(required, list) and "profile_id" in required and len(required) > 1
 
     row = operation_summary(description, admission=admission, language="en")
 
-    assert row["required"] == [name for name in required if names_profile or name != "profile_id"]
+    assert row["required"] == [name for name in required if name != "profile_id"]
 
 
 class _WideScopeClient(AdmittedClient):

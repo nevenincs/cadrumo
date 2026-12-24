@@ -27,10 +27,11 @@ from .protocol_contract import SEARCH_PAGE_DEFAULT, refusal_code
 from .runtime_admission import McpAdmission, require_exact_admitted_status
 from .surfaces import McpSurface
 
-KEY_PROFILE_FIELD: Final = "profile_id"
-"""The request field a key's session fills with the key's own profile when the agent leaves it out."""
+SESSION_PROFILE_FIELD: Final = "profile_id"
+"""The request field a session fills with its own profile when the agent leaves it out."""
 
-_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
+_ONE_PROFILE_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR, McpAdmission.ATTENDED})
+"""The admissions that bind a connection to exactly one profile for as long as its session lasts."""
 
 # An operation outside the connection's surface or the session's scope is simply not offered, and
 # neither is a person's own act, which the runtime describes to no agent.
@@ -259,20 +260,21 @@ def _described(
         raise
 
 
-def fills_key_profile(admission: McpAdmission, description: OperationPublicDefinitionDescriptionV1) -> bool:
-    """Whether a payload of this operation, on a session so admitted, takes its profile from the key.
+def fills_session_profile(admission: McpAdmission, description: OperationPublicDefinitionDescriptionV1) -> bool:
+    """Whether a payload of this operation, on a session so admitted, takes its profile from the session.
 
-    A key belongs to exactly one profile, so its session fills the request's
-    own ``profile_id`` when the agent leaves it out. A different profile stays
-    the runtime's to refuse. Typed operator input is not the registered
+    A key belongs to exactly one profile, and an attended connection is bound
+    to the profile its person approved it for, so the session fills the
+    request's own ``profile_id`` when the agent leaves it out. A different
+    profile stays the runtime's to refuse. Typed operator input is not the registered
     request, so it is left as given.
     """
     properties = description.request_json_schema.get("properties")
     return (
-        admission in _KEY_ADMISSIONS
+        admission in _ONE_PROFILE_ADMISSIONS
         and description.contract.transient_financial_operand is None
         and isinstance(properties, dict)
-        and KEY_PROFILE_FIELD in properties
+        and SESSION_PROFILE_FIELD in properties
     )
 
 
@@ -299,9 +301,9 @@ def operation_summary(
     row["interaction_kinds"] = sorted(kind.value for kind in contract.interaction_kinds)
     row["ephemeral_secret_required"] = contract.ephemeral_secret_required
     required = description.request_json_schema.get("required")
-    filled = fills_key_profile(admission, description)
+    filled = fills_session_profile(admission, description)
     row["required"] = (
-        [name for name in required if isinstance(name, str) and not (filled and name == KEY_PROFILE_FIELD)]
+        [name for name in required if isinstance(name, str) and not (filled and name == SESSION_PROFILE_FIELD)]
         if isinstance(required, list)
         else []
     )

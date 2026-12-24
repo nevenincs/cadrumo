@@ -5630,7 +5630,6 @@
 "mcp.notice.formulas_detail": "Les files són resums sense l'expressió: llegeix-la amb ``query=casilla``, ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``",
 "mcp.notice.idempotency_key_spent": "Aquesta idempotency_key ja s'ha utilitzat en l'operació {operation_id}, així que ara no s'ha executat res: el resultat és el registre d'aquesta operació, encara que hagi canviat alguna cosa des de llavors. Per executar-la de nou, envia una idempotency_key nova.",
 "mcp.notice.idempotency_key_spent_unreadable": "Aquesta idempotency_key ja anomena l'operació %{operation_id}, que aquí ja no es pot iniciar ni llegir, com passa amb les que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix els registres que escriu aquesta operació per veure què va fer. Per executar-la de nou, envia una idempotency_key nova.",
-"mcp.notice.key_profile_note": "Omet-lo: la clau d'aquesta sessió pertany a un sol perfil, que ja està emplenat.",
 "mcp.notice.keychain_remedy": "Aquest servidor s'executa en un inici de sessió de Windows sense credencials, així que no pot usar el magatzem protegit de credencials i no es pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la sessió a l'escriptori i que executi Cadrumo i aquest agent des d'aquest inici de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.modelo_not_in_support": "el model %{modelo} no és a la matriu de capacitats",
 "mcp.notice.outside_approval_waiting": "Digues-ho ara mateix a la persona, abans de fer res més: «%{prompt}» El termini s'acaba a les %{until}, hora local d'aquest ordinador. Després, torna a observar l'operació",
@@ -5640,6 +5639,7 @@
 "mcp.notice.refusal_recovered_by": "Ho duu a terme: %{operations}.",
 "mcp.notice.result_kept_briefly": "el resultat d'aquesta lectura es desa només un temps breu després d'assentar-se: llegeix-lo en aquesta resposta, o torna a demanar-lo amb `result` pel seu operation_id poc després; més tard, torna a executar la lectura, que no canvia res",
 "mcp.notice.result_no_longer_held": "Aquesta operació no es conserva: o no es coneix aquí, o era una lectura el resultat de la qual es desa només un temps breu després d'assentar-se i ja s'ha oblidat; torna a executar la lectura per veure'l, que no canvia res",
+"mcp.notice.session_profile_note": "Omet-lo: aquesta sessió pertany a un sol perfil, que ja està emplenat.",
 "mcp.notice.settling": "L'operació s'està assentant i encara no se'n coneix el resultat. No l'enviïs de nou: torna a usar observe fins que sigui terminal i després llegeix-la amb result.",
 "mcp.notice.sign_in_remedy": "Ningú ha iniciat la sessió a Cadrumo per a aquest perfil, i cap clau que la persona ha configurat admet aquest servidor. Demana a la persona que iniciï la sessió a Cadrumo i torna a cridar. No pots iniciar la sessió, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.subject_fixed": "el subjecte fix %{literal}",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d24c71ab5b7234f753247ef3f2bf9856426c277aea5b246230ba18647f785944"
+"source_sha256": "221157f0f5d63911d78b77966c0ee1c8515a587ff8c6c63eb6cc20f9802c304d"
 }

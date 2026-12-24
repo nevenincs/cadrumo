@@ -7487,8 +7487,6 @@ mcp:
       %{operation_id}, which can no longer be started or read here, as happens with
       one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records
       that operation writes to see what it did. To run it again, send a new idempotency_key.
-    key_profile_note: 'Leave it out: this session''s key belongs to one profile, which
-      is filled in.'
     keychain_remedy: This server runs in a Windows logon without credentials, so it
       cannot use the protected credential store and no sign-in can be followed from
       it. Ask the person to sign in at the desktop and run Cadrumo and this agent
@@ -7517,6 +7515,8 @@ mcp:
     result_no_longer_held: 'This operation is not held: either it is unknown here,
       or it was a read whose result is kept only for a short while after it settles
       and has since been forgotten; run the read again to see it, which changes nothing'
+    session_profile_note: 'Leave it out: this session belongs to one profile, which
+      is filled in.'
     settling: 'The operation is settling and its outcome is not known yet. Do not
       submit it again: observe it again until it is terminal, then read it with result.'
     sign_in_remedy: Nobody is signed in to Cadrumo for this profile, and no key the

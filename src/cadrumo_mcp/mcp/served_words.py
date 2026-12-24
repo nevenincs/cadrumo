@@ -36,7 +36,7 @@ class McpNotice(StrEnum):
     SETTLING = "settling"
     OUTSIDE_APPROVAL_WAITING = "outside_approval_waiting"
     EFFECT_UNKNOWN = "effect_unknown"
-    KEY_PROFILE_NOTE = "key_profile_note"
+    SESSION_PROFILE_NOTE = "session_profile_note"
     FAULTS_COVER = "faults_cover"
     RESULT_KEPT_BRIEFLY = "result_kept_briefly"
     RESULT_NO_LONGER_HELD = "result_no_longer_held"

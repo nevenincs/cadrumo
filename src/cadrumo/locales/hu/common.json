@@ -5630,7 +5630,6 @@
 "mcp.notice.formulas_detail": "A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``, ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period`` értékekkel olvasd",
 "mcp.notice.idempotency_key_spent": "Ezt az idempotency_key-t már felhasználták a(z) {operation_id} műveletnél, ezért most semmi sem futott le: az eredmény annak a műveletnek a rekordja, még akkor is, ha azóta valami megváltozott. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
 "mcp.notice.idempotency_key_spent_unreadable": "Ez az idempotency_key már a(z) %{operation_id} műveletet nevezi meg, amely itt már nem indítható el és nem olvasható, ahogy a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett. Ha újra le akarod futtatni, küldj új idempotency_key-t.",
-"mcp.notice.key_profile_note": "Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz tartozik, amely ki van töltve.",
 "mcp.notice.keychain_remedy": "Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen be az asztalon, és onnan, az asztali bejelentkezésből futtassa a Cadrumót és ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.modelo_not_in_support": "a(z) %{modelo} modell nincs a képességmátrixban",
 "mcp.notice.outside_approval_waiting": "Szólj most azonnal a felhasználónak, mielőtt bármi mást tennél: „%{prompt}” A határidő: %{until}, a számítógép helyi ideje szerint. Utána figyeld meg újra a műveletet",
@@ -5640,6 +5639,7 @@
 "mcp.notice.refusal_recovered_by": "Ezt ez végzi el: %{operations}.",
 "mcp.notice.result_kept_briefly": "ennek a lekérdezésnek az eredményét csak rövid ideig őrizzük, miután rendeződött: olvasd ki ebből a válaszból, vagy kérd le újra a result-tal az operation_id alapján röviddel utána; később futtasd újra a lekérdezést, ami semmit sem változtat",
 "mcp.notice.result_no_longer_held": "Ezt a műveletet nem őrizzük: vagy itt ismeretlen, vagy olyan lekérdezés volt, amelynek eredményét csak rövid ideig őrizzük, miután rendeződött, és azóta elfelejtettük; futtasd újra a lekérdezést, hogy lásd az eredményét; ez semmit sem változtat",
+"mcp.notice.session_profile_note": "Hagyd el: ez a munkamenet egyetlen profilhoz tartozik, amely ki van töltve.",
 "mcp.notice.settling": "A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra: figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.",
 "mcp.notice.sign_in_remedy": "Senki sem jelentkezett be a Cadrumóba ehhez a profilhoz, és a felhasználó által beállított egyetlen kulcs sem engedi be ezt a kiszolgálót. Kérd meg a felhasználót, hogy jelentkezzen be a Cadrumóba, majd hívj újra. Te nem tudsz bejelentkezni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.subject_fixed": "a fix tárgy: %{literal}",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4cb6c78c5e532dfeb2f8ad5f146b8d9ae80685d918f14939cd8acf1b477868ad"
+"source_sha256": "6d7827e2da12b24d60f65dd6aa0bb965968b9449908f6d2fa0bf4f510bb61e1f"
 }

@@ -7642,8 +7642,6 @@ mcp:
       a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem
       futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett.
       Ha újra le akarod futtatni, küldj új idempotency_key-t.
-    key_profile_note: 'Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz
-      tartozik, amely ki van töltve.'
     keychain_remedy: Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben
       fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem
       követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen
@@ -7677,6 +7675,8 @@ mcp:
       olyan lekérdezés volt, amelynek eredményét csak rövid ideig őrizzük, miután
       rendeződött, és azóta elfelejtettük; futtasd újra a lekérdezést, hogy lásd az
       eredményét; ez semmit sem változtat'
+    session_profile_note: 'Hagyd el: ez a munkamenet egyetlen profilhoz tartozik,
+      amely ki van töltve.'
     settling: 'A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra:
       figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.'
     sign_in_remedy: Senki sem jelentkezett be a Cadrumóba ehhez a profilhoz, és a

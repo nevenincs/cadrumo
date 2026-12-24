@@ -5630,7 +5630,6 @@
 "mcp.notice.formulas_detail": "Las filas son resúmenes sin la expresión: léela con ``query=casilla``, ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``",
 "mcp.notice.idempotency_key_spent": "Esta idempotency_key ya se usó en la operación {operation_id}, así que ahora no se ha ejecutado nada: el resultado es el registro de esa operación, aunque algo haya cambiado desde entonces. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
 "mcp.notice.idempotency_key_spent_unreadable": "Esta idempotency_key ya nombra la operación %{operation_id}, que aquí ya no se puede iniciar ni leer, como ocurre con las que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada. Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla de nuevo, envía una idempotency_key nueva.",
-"mcp.notice.key_profile_note": "Omítelo: la clave de esta sesión pertenece a un solo perfil, que ya está rellenado.",
 "mcp.notice.keychain_remedy": "Este servidor se ejecuta en un inicio de sesión de Windows sin credenciales, así que no puede usar el almacén protegido de credenciales y no se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie sesión en el escritorio y que ejecute Cadrumo y este agente desde ese inicio de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.modelo_not_in_support": "el modelo %{modelo} no está en la matriz de capacidades",
 "mcp.notice.outside_approval_waiting": "Díselo ahora mismo a la persona, antes de hacer nada más: «%{prompt}» El plazo termina a las %{until}, hora local de este equipo. Después, vuelve a observar la operación",
@@ -5640,6 +5639,7 @@
 "mcp.notice.refusal_recovered_by": "Lo lleva a cabo: %{operations}.",
 "mcp.notice.result_kept_briefly": "el resultado de esta lectura se guarda solo un tiempo breve después de asentarse: léelo en esta respuesta, o vuelve a pedirlo con `result` por su operation_id poco después; más tarde, vuelve a ejecutar la lectura, que no cambia nada",
 "mcp.notice.result_no_longer_held": "Esta operación no se conserva: o no se conoce aquí, o era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia nada",
+"mcp.notice.session_profile_note": "Omítelo: esta sesión pertenece a un solo perfil, que ya está rellenado.",
 "mcp.notice.settling": "La operación se está asentando y todavía no se conoce su resultado. No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego léela con ``result``.",
 "mcp.notice.sign_in_remedy": "Nadie ha iniciado sesión en Cadrumo para este perfil, y ninguna clave que la persona configuró admite este servidor. Pídele a la persona que inicie sesión en Cadrumo y vuelve a llamar. No puedes iniciar sesión, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.subject_fixed": "el sujeto fijo %{literal}",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7e913f6b664075d1674c6ab8e341f6b941e7ff362ac41f0fb9a2d50b88a2bdfb"
+"source_sha256": "2c5765cab67a503835aeceda0a0a258d838582ac2e6aaaf79bcf063e72884a96"
 }

@@ -5630,7 +5630,6 @@
 "mcp.notice.formulas_detail": "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and the same modelo, filing_year and period",
 "mcp.notice.idempotency_key_spent": "This idempotency_key was already spent on operation {operation_id}, so nothing ran now: the result is that operation's record, even if something has changed since. To run it again, send a new idempotency_key.",
 "mcp.notice.idempotency_key_spent_unreadable": "This idempotency_key already names operation %{operation_id}, which can no longer be started or read here, as happens with one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records that operation writes to see what it did. To run it again, send a new idempotency_key.",
-"mcp.notice.key_profile_note": "Leave it out: this session's key belongs to one profile, which is filled in.",
 "mcp.notice.keychain_remedy": "This server runs in a Windows logon without credentials, so it cannot use the protected credential store and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any other secret",
 "mcp.notice.modelo_not_in_support": "modelo %{modelo} is not in the support matrix",
 "mcp.notice.outside_approval_waiting": "Tell the person right now, before doing anything else: \"%{prompt}\" The time runs out at %{until}, local time on this computer. Then observe the operation again",
@@ -5640,6 +5639,7 @@
 "mcp.notice.refusal_recovered_by": "What carries this out: %{operations}.",
 "mcp.notice.result_kept_briefly": "this read's result is kept only for a short while after it settles: read it from this reply, or again with `result` by its operation_id soon after; later, run the read again, which changes nothing",
 "mcp.notice.result_no_longer_held": "This operation is not held: either it is unknown here, or it was a read whose result is kept only for a short while after it settles and has since been forgotten; run the read again to see it, which changes nothing",
+"mcp.notice.session_profile_note": "Leave it out: this session belongs to one profile, which is filled in.",
 "mcp.notice.settling": "The operation is settling and its outcome is not known yet. Do not submit it again: observe it again until it is terminal, then read it with result.",
 "mcp.notice.sign_in_remedy": "Nobody is signed in to Cadrumo for this profile, and no key the person configured admits this server. Ask the person to sign in to Cadrumo, then call again. You cannot sign in, and you never ask for a password, a key or any other secret",
 "mcp.notice.subject_fixed": "the fixed subject %{literal}",
@@ -10960,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "53d88ebb987f353af5c01840c1f010455f92aea3374f348e36fa7c9938e48ebe"
+"source_sha256": "9ae1d4fce1d5ee1cc6924793517097234defe83e01c396683a36f632504a1ee8"
 }
