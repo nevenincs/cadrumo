@@ -484,8 +484,13 @@ def test_app_ledger_import_reimport_review_round_trips_state(tmp_path: Path) -> 
     assert repeated_payload["imported"] == 0
     assert repeated_payload["skipped"] == 2
 
-    review = invoke(["--format", "json", "app", "ledger", "review"])
-    assert review.exit_code == 0
+    unbound = invoke(["--format", "json", "app", "ledger", "review"])
+    assert unbound.exit_code != 0
+    assert "REFUSED_LEDGER_SELECTION_NEEDS_PERIOD" in unbound.output
+
+    period = ("--filter", "period=2T", "--filter", "year=2026")
+    review = invoke(["--format", "json", "app", "ledger", "review", *period])
+    assert review.exit_code == 0, review.output
     payload = unwrap_cli_result(review)
     rows_by_description = {row["description"]: row for row in payload["rows"]}
     assert set(rows_by_description) == {"Invoice 1", "Subscription"}
