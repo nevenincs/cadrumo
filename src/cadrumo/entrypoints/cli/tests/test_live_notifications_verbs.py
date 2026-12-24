@@ -68,6 +68,7 @@ def test_notification_snapshot_payloads_refuse_malformed_identity_time_url_and_c
             documents_already_held=0,
             documents_not_read=0,
             documents_failed=[],
+            listed_at_aeat=0,
         )
 
 
