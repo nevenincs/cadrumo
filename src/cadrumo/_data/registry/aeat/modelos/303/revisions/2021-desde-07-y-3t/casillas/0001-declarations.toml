@@ -1,0 +1,74 @@
+# The boxes the design gains in July 2021, when the one-stop-shop rules for
+# distance sales came into force. Box 61 stays beside them until 2022.
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "120"
+number = "120"
+section = ["iva", "resultado"]
+semantic_role = "dr303_120"
+continuidad_id = "dr303-120"
+legal_refs = ["ley-37-1992:art-69", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "122"
+number = "122"
+section = ["iva", "resultado"]
+semantic_role = "dr303_122"
+continuidad_id = "dr303-122"
+legal_refs = ["ley-37-1992:art-84", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "123"
+number = "123"
+section = ["iva", "resultado"]
+semantic_role = "dr303_123"
+continuidad_id = "dr303-123"
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-70", "ley-37-1992:art-163-duovicies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "124"
+number = "124"
+section = ["iva", "resultado"]
+semantic_role = "dr303_124"
+continuidad_id = "dr303-124"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "125"
+number = "125"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_125"
+continuidad_id = "m303-exonerado-390-125"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"] }
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "126"
+number = "126"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_126"
+continuidad_id = "m303-exonerado-390-126"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"] }
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "127"
+number = "127"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_127"
+continuidad_id = "m303-exonerado-390-127"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"] }
+
+[[revisions."2021-desde-07-y-3t".casillas]]
+id = "128"
+number = "128"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_128"
+continuidad_id = "m303-exonerado-390-128"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"] }

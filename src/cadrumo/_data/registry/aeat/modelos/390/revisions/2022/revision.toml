@@ -155,8 +155,1476 @@ selector = {revision = "2021", id = "modelo-390-extractor"}
 sequence_removals = {source_refs = [0]}
 
 [[revisions."2022".family_overrides]]
+family = "application_links"
+selector = {revision = "2021", id = "modelo-390-export"}
+sequence_additions = {legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71"], source_refs = ["aeat-dr-390-2022", "aeat-modelo-390-procedure", "boe-modelo-390-2009-form"]}
+sequence_removals = {legal_refs = [0], source_refs = [0, 1]}
+
+[[revisions."2022".family_overrides]]
 family = "workbook_parity_refs"
 selector = {revision = "2021", id = "modelo-390-dr"}
 fields = {fixture_id = "modelo-390-2022-record-design-layout", formula_coverage = "record_design_layout", workbook_source = "aeat-dr-390-2022"}
 sequence_additions = {source_refs = ["aeat-dr-390-2022"]}
 sequence_removals = {source_refs = [0]}
+
+# Edition 2021 declares these boxes; this one adds how it fills them.
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.bienes.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-bienes-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.bienes.tipo-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-bienes-tipo-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.bienes.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-bienes-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.bienes.tipo-10.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-bienes-tipo-10-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.bienes.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-bienes-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-10.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-10-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.aic.servicios.tipo-21.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-aic-servicios-tipo-21-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.autorepercutido.interior.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-autorepercutido-interior-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.autorepercutido.interior.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-autorepercutido-interior-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-21.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-21-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.total.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-corrientes-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.total.cuota" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-corrientes-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-10.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-10-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.tipo-21.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-inversion-tipo-21-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.total.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-inversion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-inversion.total.cuota" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-inversion-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-10.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-10-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.tipo-21.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-servicios-tipo-21-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.total.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-servicios-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-servicios.total.cuota" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-aic-servicios-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.compensaciones-reagp.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-prev-303-compensaciones-reagp" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.rectificacion.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-rectificacion-deducciones-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.rectificacion.cuota" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-rectificacion-deducciones-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.interiores-inversion.total.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-interiores-inversion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.interiores-inversion.total.cuota" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-interiores-inversion-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.importaciones-corrientes.total.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-soportado-importaciones-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.importaciones-inversion.total.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-soportado-importaciones-bienes-inversion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.importaciones-inversion.total.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-soportado-importaciones-bienes-inversion-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-10.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-10-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.deducible.aic-corrientes.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-deducible-aic-corrientes-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.iva-importacion-diferimiento" }
+fields = { input_kind = "bound", binding = "modelo-390-prev-303-iva-importacion-aduana" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.territorio.resultado-atribuible-comun" }
+fields = { input_kind = "computed", formula = "modelo-390-territorial-allocation" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.territorio.resultado-anual-atribuible-comun" }
+fields = { input_kind = "computed", formula = "modelo-390-territorial-settlement" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.cuota-resultante-no-agricola" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-74-cuota-resultante-no-agricola" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.cuota-resultante-agricola" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-75-cuota-resultante-agricola" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.aic-bienes-cuota-devengada" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-76-aic" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.inversion-sujeto-pasivo" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-77-inversion-sujeto-pasivo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.entrega-activos-fijos" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-78-entregas-activos" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.reconciliacion.devengada-simplificado-303" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-79-total-cuota-resultante" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.iva-soportado-activos-fijos" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-80-activos-fijos" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.regularizacion-bienes-inversion" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-81-regularizacion-inversion" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.suma-deducciones" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-82-suma-deducciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regimen-simplificado.resultado" }
+fields = { input_kind = "bound", binding = "modelo-390-m303-simplificado-83-resultado" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regularizacion-cuotas-art-80-cinco-5" }
+fields = { input_kind = "bound", binding = "modelo-390-prev-303-regularizacion-cuotas-art-80-cinco-5" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.suma-resultados" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-suma-resultados" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.compensacion-cuotas-ejercicio-anterior" }
+fields = { input_kind = "bound", binding = "modelo-390-prev-303-compensacion-ejercicio-anterior" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.resultado-liquidacion" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-resultado-liquidacion" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.regimen-general" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-regimen-general-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.exentas-sin-derecho-deduccion" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-exentas-sin-derecho-deduccion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.no-sujetas-reglas-localizacion" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-no-sujetas-reglas-localizacion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.oss-no-sujetas-localizacion" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-oss-no-sujetas-localizacion-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.total" }
+fields = { input_kind = "computed", formula = "modelo-390-annual-volume" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.soportado.interiores.base" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-deducible-interiores-corrientes-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.soportado.importaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-soportado-importaciones-cuota", number = "iva.anual.soportado.importaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regularizacion-prorrata-definitiva" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-regularizacion-anual" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.regularizacion-bienes-inversion" }
+fields = { input_kind = "bound", binding = "modelo-390-bienes-inversion-regularizacion-casilla-63" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.total-bases-cuotas-iva" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-total-bases-cuotas-iva" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.total-bases-iva" }
+fields = { input_kind = "computed", formula = "modelo-390-iva-anual-total-bases-iva" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.recargo.tipo-5-2.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-recargo-equivalencia-tipo-5-2-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.recargo.tipo-1-4.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-recargo-equivalencia-tipo-1-4-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.recargo.tipo-0-5.cuota" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-recargo-equivalencia-tipo-0-5-cuota" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.tipo-21.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-repercutido-tipo-21-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.tipo-10.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-repercutido-tipo-10-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.repercutido.tipo-4.base" }
+fields = { input_kind = "bound", binding = "modelo-390-iva-repercutido-tipo-4-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.sector-diferenciado-1.suma-deducciones" }
+fields = { input_kind = "computed", formula = "modelo-390-deduction-group-1" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.sector-diferenciado-2.suma-deducciones" }
+fields = { input_kind = "computed", formula = "modelo-390-deduction-group-2" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.sector-diferenciado-3.suma-deducciones" }
+fields = { input_kind = "computed", formula = "modelo-390-deduction-group-3" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.entregas-intracomunitarias" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-entregas-intracomunitarias-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.volumen.exportaciones-exentas" }
+fields = { input_kind = "bound", binding = "modelo-390-volumen-exportaciones-exentas-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-1.codigo-cnae" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-1-codigo-cnae" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-1.importe-operaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-1-importe-operaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-1.importe-con-derecho" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-1-importe-con-derecho" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-1.tipo" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-1-tipo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-1.porcentaje" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-1-porcentaje" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-2.codigo-cnae" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-2-codigo-cnae" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-2.importe-operaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-2-importe-operaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-2.importe-con-derecho" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-2-importe-con-derecho" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-2.tipo" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-2-tipo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-2.porcentaje" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-2-porcentaje" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-3.codigo-cnae" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-3-codigo-cnae" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-3.importe-operaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-3-importe-operaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-3.importe-con-derecho" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-3-importe-con-derecho" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-3.tipo" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-3-tipo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-3.porcentaje" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-3-porcentaje" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-4.codigo-cnae" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-4-codigo-cnae" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-4.importe-operaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-4-importe-operaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-4.importe-con-derecho" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-4-importe-con-derecho" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-4.tipo" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-4-tipo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-4.porcentaje" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-4-porcentaje" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-5.codigo-cnae" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-5-codigo-cnae" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-5.importe-operaciones" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-5-importe-operaciones" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-5.importe-con-derecho" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-5-importe-con-derecho" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-5.tipo" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-5-tipo" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.prorrata.actividad-5.porcentaje" }
+fields = { input_kind = "bound", binding = "modelo-390-prorrata-actividad-5-porcentaje" }
+removed_fields = []
+
+# A three-character activity code replaces the one-digit key, which moves every later field
+# of page 1; each field cites the design of this edition.
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-1a" }
+
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-2a" }
+
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-3a" }
+
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-4a" }
+
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-5a" }
+
+[[revisions."2022".family_removals]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-principal" }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.indicador-de-pagina-complementaria" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.prorratas-1-actividad-desarrollada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.prorratas-2-actividad-desarrollada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.prorratas-3-actividad-desarrollada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.prorratas-4-actividad-desarrollada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_7.prorratas-5-actividad-desarrollada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.indicador-de-pagina-complementaria" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-epigrafe-i-a-e" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-1" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-1" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-2" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-2" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-3" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-3" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-4" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-4" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-5" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-5" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-6" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-6" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-7" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-7" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-c-cuota-devengada-operaciones-corrientes" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-lorca" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-d-cuota-soportadas-operaciones-corrientes" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-e-indice-corrector" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-f-resultado" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-g-porcentaje-cuota-minima" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-h-devolucion-cuotas-soportadas-otros-paises" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-i-cuota-minima" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-cuota-derivada-regimen-simplificado-j1" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-epigrafe-i-a-e" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-1" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-1" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-2" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-2" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-3" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-3" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-4" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-4" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-5" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-5" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-6" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-6" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-7" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-7" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-c-cuota-devengada-operaciones-corrientes" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-lorca" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-d-cuota-soportadas-operaciones-corrientes" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-e-indice-corrector" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-f-resultado" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-g-porcentaje-cuota-minima" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-h-devolucion-cuotas-soportadas-otros-paises" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-i-cuota-minima" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-cuota-derivada-regimen-simplificado-j2" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-codigo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-volumen-ingresos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-indice-cuota" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-soportada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-derivada-regimen-simplif" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-codigo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-volumen-ingresos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-indice-cuota" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-soportada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-derivada-regimen-simplif" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-codigo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-volumen-ingresos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-indice-cuota" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-soportada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-derivada-regimen-simplif" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-codigo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-volumen-ingresos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-indice-cuota" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-soportada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-derivada-regimen-simplif" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-codigo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-volumen-ingresos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-indice-cuota" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-soportada" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-derivada-regimen-simpl" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-no-agric-ganad-y-forest" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-agric-ganad-y-forest" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-en-adquisiciones-intracomunitarias" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-iva-devengado-por-inversion-del-sujeto-pasivo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-iva-devengado-en-entregas-de-activos-fijos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-iva-soportado-en-adquisicion-de-activos-fijos" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-regularizacion-de-bienes-de-inversion" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-suma-de-deducciones" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_5.operaciones-reg-simplificado-resultado-regimen-simplificado" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-registro-de-devolucion-mensual" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-regimen-especial-del-grupo-de-entidades" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-numero-de-grupo" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-dominante" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-dependiente" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-tipo-regimen-especial-aplicable-art-163-sexies-cinco-si-o-no" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.sujeto-pasivo-nif-entidad-dominante" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.devengo-sustitutiva" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.devengo-sustitutiva-por-rectificacion-de-cuotas" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-principal" }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-principal" }
+fields = { provider = { offset = 191 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-1a" }
+fields = { provider = { offset = 195 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-1o" }
+fields = { provider = { offset = 238 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-2a" }
+fields = { provider = { offset = 242 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-2o" }
+fields = { provider = { offset = 285 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-3a" }
+fields = { provider = { offset = 289 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-3o" }
+fields = { provider = { offset = 332 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-4a" }
+fields = { provider = { offset = 336 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-4o" }
+fields = { provider = { offset = 379 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-5a" }
+fields = { provider = { offset = 383 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-5o" }
+fields = { provider = { offset = 426 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-d-declaracion-anual-operac-con-terceras-personas" }
+fields = { provider = { offset = 430 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-declaracion-conjunta-nif" }
+fields = { provider = { offset = 431 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.datos-estadisticos-declaracion-conjunta-razon-social" }
+fields = { provider = { offset = 440 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-nif" }
+fields = { provider = { offset = 477 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-apellidos-y-nombre-razon-social" }
+fields = { provider = { offset = 486 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-calle-pza-avda" }
+fields = { provider = { offset = 566 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-nombre-de-la-via-publica" }
+fields = { provider = { offset = 568 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-numero" }
+fields = { provider = { offset = 585 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-esc" }
+fields = { provider = { offset = 590 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-piso" }
+fields = { provider = { offset = 592 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-prta" }
+fields = { provider = { offset = 594 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-telefono" }
+fields = { provider = { offset = 596 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-municipio" }
+fields = { provider = { offset = 605 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-provincia" }
+fields = { provider = { offset = 625 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-codigo-postal" }
+fields = { provider = { offset = 640 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-1-nombre-y-apellidos" }
+fields = { provider = { offset = 645 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-1-nif" }
+fields = { provider = { offset = 725 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-1-fecha-poder-ddmmaaaa" }
+fields = { provider = { offset = 734 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-1-notaria" }
+fields = { provider = { offset = 742 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-2-nombre-y-apellidos" }
+fields = { provider = { offset = 754 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-2-nif" }
+fields = { provider = { offset = 834 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-2-fecha-poder-ddmmaaaa" }
+fields = { provider = { offset = 843 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-2-notaria" }
+fields = { provider = { offset = 851 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-3-nombre-y-apellidos" }
+fields = { provider = { offset = 863 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-3-nif" }
+fields = { provider = { offset = 943 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-3-fecha-poder-ddmmaaaa" }
+fields = { provider = { offset = 952 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2022".family_overrides]]
+family = "bindings"
+selector = { revision = "2021", id = "modelo-390.page_1.representante-personas-juridicas-represent-3-notaria" }
+fields = { provider = { offset = 960 } }
+sequence_additions = { source_refs = ["aeat-dr-390-2022"] }
+sequence_removals = { source_refs = [0] }

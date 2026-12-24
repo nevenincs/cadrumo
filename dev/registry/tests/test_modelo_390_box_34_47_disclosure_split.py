@@ -141,8 +141,9 @@ def test_box_34_and_box_47_are_distinct_casillas_in_every_revision() -> None:
         box_34 = casillas[_CASILLA_BOX_34]
         box_47 = casillas[_CASILLA_BOX_47]
 
-        assert box_34.form_number == "34", revision_id
-        assert box_47.form_number == "47", revision_id
+        # An edition whose identifier already is the printed box states no separate form number.
+        assert (box_34.form_number or box_34.number) == "34", revision_id
+        assert (box_47.form_number or box_47.number) == "47", revision_id
         assert box_34.id != box_47.id, revision_id
 
 

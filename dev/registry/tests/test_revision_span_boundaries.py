@@ -157,8 +157,8 @@ import pytest
 from cadrumo.core.directory_scan import DirectoryEntryKind, scan_directory
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
+    operated_revisions,
     split_exercise_revisions,
 )
 from cadrumo.domain.calculations.registry.tests.revision_span_declaration_support import (
@@ -828,7 +828,7 @@ def test_the_added_boxes_attach_to_the_epoch_that_introduced_them() -> None:
     # The mid-year split is the authored revision pair serving the 08/2T and 09/3T periods of one
     # exercise; the transition into it starts from the exercise authored just before.
     early, _late = split_exercise_revisions("303", early_period="2T", late_period="3T")
-    authored = authored_revisions("303")
+    authored = operated_revisions("303")
     split_year = early.valid_from.year
     previous_year = authored[authored.index(early) - 1].valid_from.year
     window = [path for path in ordered if min(design_coverage_years(path)) >= previous_year]

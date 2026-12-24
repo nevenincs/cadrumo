@@ -22,7 +22,7 @@ from cadrumo.domain.calculations.registry.export import clasificar_casillas_ofic
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.static_inspection import RegistryRevisionInspection
 from cadrumo.domain.calculations.registry.temporal import RevisionSelectionMetadata, select_revision
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions
 
 from ..analysis.m303_semantic_census import census_m303_semantic_map, resolve_semantic_home
 from ..compiler.loader import load_registry_tree
@@ -69,7 +69,7 @@ def _epoch(revision: RevisionSelectionMetadata, anchor_count: int, period: str, 
 # Authored Modelo 303 revisions, oldest first: the printed anchor counts are pinned per edition by ordinal,
 # so a later edition appends without renumbering. The exercise that splits in two designs has a mapping
 # for each half.
-_AUTHORED = authored_revisions(_MODELO)
+_AUTHORED = operated_revisions(_MODELO)
 _EPOCHS = (
     _epoch(_AUTHORED[1], 406, "4T"),
     _epoch(_AUTHORED[2], 406, "2T", "-early"),

@@ -1672,6 +1672,8 @@ modelo:
           year:
             heading: Tax year
         column:
+          actividad-desarrollada:
+            heading: Activity carried out
           fecha-poder-ddmmaaaa:
             heading: Date of power of attorney
           nif:
@@ -1684,6 +1686,10 @@ modelo:
             heading: Reduction for activity in municipalities hit by the DANA storm
           reducciones-total:
             heading: Reductions (total)
+          regularizacion-de-inversiones:
+            heading: Capital goods adjustment
+          suma-de-deducciones:
+            heading: Total deductions
         page:
           pag-1:
             heading: Page 1
@@ -1718,10 +1724,30 @@ modelo:
             heading: Activity 1
           actividad-2:
             heading: Activity 2
+          adqui-intra-bienes-corrientes:
+            heading: Intra-Community acquisitions of current goods
+          adqui-intra-bienes-inversion:
+            heading: Intra-Community acquisitions of capital goods
+          adqui-intra-servicios:
+            heading: Intra-Community acquisitions of services
+          adquis-intracomunit-bienes:
+            heading: Intra-Community acquisitions of goods
+          adquis-intracomunit-servicios:
+            heading: Intra-Community acquisitions of services
+          bienes-corrientes:
+            heading: Current goods
+          bienes-inversion:
+            heading: Capital goods
+          bienes-y-servic:
+            heading: Goods and services
           compensac-reg-especial-agric-ganad-pesca:
             heading: Special farming, livestock and fishing regime compensation
           cuotas-deducibles-en-virtud-de-resolucion-aa4c5d:
             heading: Tax deductible under a final ruling at rates no longer in force
+          import-bienes-corrientes:
+            heading: Imports of current goods
+          importacion-bienes-inversion:
+            heading: Imports of capital goods
           importes-de-las-adquisiciones-de-bienes-r-d3ef1e:
             heading: Acquisitions under the special cash-accounting regime
           importes-de-las-entregas-de-bienes-regime-fa8564:
@@ -1738,10 +1764,30 @@ modelo:
             heading: Adjustment of bases and tax
           modificac-bases-y-cuotas-intragrupo:
             heading: Adjustment of intra-group bases and tax
+          oper-inter-bienes-de-inversion:
+            heading: 'Domestic transactions: capital goods'
+          oper-inter-corrientes-bienes-y-servic:
+            heading: 'Domestic current transactions: goods and services'
+          oper-intra-bienes-de-inversion:
+            heading: 'Intra-group transactions: capital goods'
+          oper-intragrupo-corrientes:
+            heading: Current intra-group transactions
+          operaciones-intragrupo:
+            heading: Intra-group transactions
+          recargo-de-equivalencia:
+            heading: Equivalence surcharge
           rectificacion-de-deducciones:
             heading: Correction of deductions
           rectificacion-de-deducciones-intragrupo:
             heading: Correction of intra-group deductions
+          reg-espec-agencias-viajes:
+            heading: Special scheme for travel agencies
+          reg-espec-bienes-usados:
+            heading: Special scheme for second-hand goods
+          reg-ordin:
+            heading: Ordinary regime
+          regimen-especial-criterio-caja:
+            heading: Special cash accounting scheme
           represent-1:
             heading: Representative 1
           represent-2:
@@ -1801,12 +1847,54 @@ modelo:
             heading: Taxpayer
           10-volumen-de-operaciones:
             heading: Turnover
+          11-oper-especificas:
+            heading: 11. Specific transactions
           12-prorratas:
             heading: Pro rata
+          13-reg-deducc-diferenc:
+            heading: 13. Separate deduction regimes
+          13-reg-deducc-diferenc-1:
+            heading: 13. Separate deduction regimes. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: intra-Community
+              acquisitions'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: imports'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: domestic
+              transactions'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Separate deduction regimes. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: intra-Community
+              acquisitions'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: imports'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: domestic
+              transactions'
+          13-reg-deducc-diferenc-3:
+            heading: 13. Separate deduction regimes. 3
+          13-reg-deducc-diferenc-3-iva-ded-adquisic-92440f:
+            heading: '13. Separate deduction regimes. 3. Deductible VAT: intra-Community
+              acquisitions'
+          13-reg-deducc-diferenc-3-iva-ded-importaciones:
+            heading: '13. Separate deduction regimes. 3. Deductible VAT: imports'
+          13-reg-deducc-diferenc-3-iva-ded-operac-i-5ea9dc:
+            heading: '13. Separate deduction regimes. 3. Deductible VAT: domestic
+              transactions'
           2-devengo:
             heading: Accrual
           3-datos-estadisticos:
             heading: Statistical data
+          3-datos-estadisticos-a:
+            heading: 3. Statistical data. A
+          3-datos-estadisticos-a-actividades:
+            heading: '3. Statistical data. A: Activities'
+          3-datos-estadisticos-b:
+            heading: 3. Statistical data. B
+          3-datos-estadisticos-c:
+            heading: 3. Statistical data. C
           4-representante-personas-fisicas-comunid-bienes:
             heading: Representative · Individuals and joint ownerships
           4-representante-personas-juridicas:
@@ -1861,6 +1949,10 @@ modelo:
             heading: Simplified regime · Activity 1
           6-operaciones-reg-simplificado-actividad-2:
             heading: Simplified regime · Activity 2
+          7-resultado-liquidacion-anual:
+            heading: 7. Annual assessment result
+          8-tributacion-razon-de-territorio:
+            heading: 8. Taxation by territory
           9-resultado-de-las-liquidaciones:
             heading: Results of the returns
           general:

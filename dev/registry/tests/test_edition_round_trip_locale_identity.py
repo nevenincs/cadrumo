@@ -23,7 +23,11 @@ from cadrumo.domain.calculations.registry.modelo_localization import (
     casilla_occurrence_locale_key,
 )
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, open_ended_revision
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    authored_revisions,
+    open_ended_revision,
+    operated_revisions,
+)
 
 from ..compiler.loader import load_modelo_directory
 from ..edition_round_trip import localization_differences
@@ -40,7 +44,7 @@ _ORIGIN, _BEFORE_COMPACTION, _EDITION = (str(revision.id) for revision in author
 #: A real row of a real modelo whose own and lineage keys carry no help while a
 #: sibling edition's occurrence key does, with every label resolving the same.
 _HELP_MODELO = "303"
-_HELP_EDITION = str(authored_revisions(_HELP_MODELO)[0].id)
+_HELP_EDITION = str(operated_revisions(_HELP_MODELO)[0].id)
 _HELP_SIBLING = str(open_ended_revision(_HELP_MODELO).id)
 _HELP_ROW = "23"
 

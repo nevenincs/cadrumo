@@ -7,9 +7,8 @@ while carrying nothing that could be filed.
 
 GRADE IS THE POPULATION, AND READING IT IS THE WHOLE MEASUREMENT. Roughly a third of
 the revisions in the tree are ``applicability`` grade: they exist to answer whether a
-taxpayer has an obligation for a period, not how to file it. Modelo 390's 2021 revision
-says so in its own reviewer note -- "filing layout authority is not claimed" -- and
-carries ten casillas and no records on purpose. Counting export records without reading
+taxpayer has an obligation for a period, or to read a return filed then, not how to file
+it. Some of them carry records and some carry none, on purpose. Counting export records without reading
 ``authority_grade`` reports twenty revisions as gaps when six are a different question
 and fourteen are not gaps at all.
 

@@ -39,6 +39,7 @@ from cadrumo.domain.calculations.registry.schema_base import RegistrySourceKind
 from cadrumo.domain.calculations.registry.schema_surfaces import CasillaDefinition
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
+    operated_revisions,
     revision_before_first_declaring,
 )
 
@@ -88,7 +89,10 @@ def _rate_rows(revision: ModeloRevision) -> dict[str, CasillaDefinition]:
 
 
 def _editions_declaring_the_block(definition: ModeloDefinition) -> tuple[ModeloRevision, ...]:
-    editions = tuple(revision for revision in ordered_revisions(definition) if _rate_rows(revision))
+    operated = {str(edition.id) for edition in operated_revisions("390")}
+    editions = tuple(
+        revision for revision in ordered_revisions(definition) if str(revision.id) in operated and _rate_rows(revision)
+    )
     assert editions, "no edition of modelo 390 declares a recargo rate row"
     return editions
 

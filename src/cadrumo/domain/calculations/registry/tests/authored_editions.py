@@ -55,6 +55,21 @@ def authored_revisions(modelo_id: str) -> tuple[RevisionSelectionMetadata, ...]:
         return tuple(sorted(operation.modelo_directory(modelo_id).revisions, key=lambda revision: revision.valid_from))
 
 
+def operated_revisions(modelo_id: str) -> tuple[RevisionSelectionMetadata, ...]:
+    """Return the authored revisions a supported year can be prepared with, oldest first.
+
+    An edition that ended before the support floor is authored so that a return
+    filed then can be read. No calculation selects it, so a test about how
+    returns are prepared does not count it.
+    """
+    floor = filing_year_envelope().floor
+    return tuple(
+        revision
+        for revision in authored_revisions(modelo_id)
+        if revision.valid_to is None or revision.valid_to.year >= floor
+    )
+
+
 def newest_authored_editions(modelo_id: str, count: int) -> tuple[int, ...]:
     """Return the first exercises of the ``count`` newest authored revisions, oldest first."""
     revisions = authored_revisions(modelo_id)
@@ -369,7 +384,7 @@ def split_exercise_revisions(
     caller names the last period the early design serves and the first the late
     design serves.
     """
-    revisions = authored_revisions(modelo_id)
+    revisions = operated_revisions(modelo_id)
     split = [
         (earlier, later)
         for earlier, later in pairwise(revisions)

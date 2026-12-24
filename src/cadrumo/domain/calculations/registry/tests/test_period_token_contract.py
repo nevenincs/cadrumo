@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from ..binding_temporal import SameFilingYearPeriods
 from ..bindings_previous_filing import PreviousFilingProvider
 from ..schema_references import PeriodSelector, RegistrySnapshotRef
-from .authored_editions import authored_revisions, filing_year_envelope
+from .authored_editions import authored_revisions, filing_year_envelope, operated_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -43,7 +43,7 @@ def test_registry_period_boundaries_refuse_unknown_or_display_tokens(invalid_per
     with pytest.raises(ValidationError):
         RegistrySnapshotRef(
             modelo="303",
-            revision_id=str(authored_revisions("303")[-1].id),
+            revision_id=str(operated_revisions("303")[-1].id),
             modelo_year=_YEAR,
             period=invalid_period,
         )

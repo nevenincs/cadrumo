@@ -3,9 +3,8 @@
 The expected direction of each year comes from the authored editions the
 published registry holds, not from the resolver under test: a year an edition
 authors is not projected, a year after the newest edition projects forward and a
-year before the oldest edition projects backward. The support envelope
-reaches no year below Modelo 100's oldest edition, so the backward direction has
-no population to exercise here.
+year before the oldest supported edition projects backward, also when an edition
+of that year exists to read the returns filed in it.
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
 from ....domain.calculations.registry.tests.authored_editions import (
     authored_revisions,
+    filing_year_envelope,
     projected_exercise,
     revision_selected_for,
     supported_authored_exercises,
@@ -62,6 +62,23 @@ def test_a_year_after_the_newest_edition_is_served_as_projected_forward(operatio
     assert newest.valid_to is not None
     assert projection.authored_filing_year == newest.valid_to.year
     assert projection.reachable_grade is not RegistryAuthorityGrade.FILING
+
+
+@pytest.mark.parametrize(("modelo", "period"), [("303", "4T"), ("390", _ANNUAL)])
+def test_a_year_whose_edition_only_reads_filed_returns_is_served_as_projected_backward(
+    operation: PinnedAuthorityOperation, modelo: str, period: str
+) -> None:
+    floor = filing_year_envelope().floor
+    year = floor - 1
+    assert operation.filed_document_snapshot(modelo, filing_year=year, period=period).authored_filing_year == year
+
+    projection = built_form(operation, modelo, year, period).year_projection
+
+    assert projection.direction is TemporalProjectionDirection.BACKWARD
+    assert projection.authored_filing_year == floor
+    assert projection.reachable_grade is RegistryAuthorityGrade.CALCULATION
+    assert projection.words is not None
+    assert str(floor) in projection.words
 
 
 def test_annual_planning_form_places_the_projected_evidence_as_a_working_figure(

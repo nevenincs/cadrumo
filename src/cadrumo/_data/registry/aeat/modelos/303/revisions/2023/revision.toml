@@ -147,6 +147,11 @@ removed_fields = ["input_kind", "formula"]
 
 
 
+[[revisions.2023.casilla_overrides]]
+selector = { revision = "2022", id = "17" }
+fields = { constraints = { source_refs = ["aeat-dr-303-2022"] } }
+removed_fields = []
+
 [[revisions.2023.family_overrides]]
 family = "formulas"
 selector = {revision = "2022", id = "modelo-303-compensacion-aplicada-periodo"}
@@ -1849,64 +1854,6 @@ source_refs = ["boe-modelo-303-2023-form-pdf", "aeat-dr-303-2023"]
 [[revisions.2023.family_overrides.fields.source_citations]]
 source_ref = "boe-modelo-303-2023-form-pdf"
 required_text = ["Total volumen de operaciones", "121 Ley IVA", "97 + 98 - 79 - 99"]
-[[revisions.2023.casilla_positions]]
-id = "109"
-position = 196
-
-[[revisions.2023.casilla_positions]]
-id = "iva.repercutido.reducido.transitorio"
-position = 197
-
-[[revisions.2023.casilla_positions]]
-id = "recargo.super-reducido"
-position = 198
-
-[[revisions.2023.casilla_positions]]
-id = "recargo.reducido.transitorio"
-position = 199
-
-[[revisions.2023.family_positions]]
-family = "formulas"
-id = "modelo-303-dr303-155-projection"
-position = 24
-
-[[revisions.2023.family_positions]]
-family = "formulas"
-id = "modelo-303-dr303-18-projection"
-position = 25
-
-
-
-[[revisions.2023.family_positions]]
-family = "verification_expectations"
-id = "modelo-303-reconcile-when-present"
-position = 2
-
-[[revisions.2023.family_positions]]
-family = 'bindings'
-id = 'modelo-303-recargo-equivalencia-super-reducido-cuota'
-position = 10
-
-[[revisions.2023.family_positions]]
-family = 'bindings'
-id = 'modelo-303-casilla-122-inversion-sujeto-pasivo-base'
-position = 49
-
-# Replace the inherited disclosure owner with this edition's own source-scoped owner.
-[[revisions."2023".family_removals]]
-family = "constructs"
-selector = {revision = "2022", id = "modelo-303-printed-disclosure-arithmetic-2022"}
-
-# The 2022 Tipo % rate formulas retire in this edition, and their owner with them.
-[[revisions."2023".family_removals]]
-family = "constructs"
-selector = {revision = "2022", id = "modelo-303-tipo-rates-2022"}
-
-[[revisions."2023".casilla_overrides]]
-selector = { revision = "2022", id = "17" }
-fields = { constraints = { source_refs = ["aeat-dr-303-2022"] } }
-removed_fields = []
-
 [[revisions.2023.family_overrides]]
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-iva-modificacion-bases-cuotas-base"}
@@ -1949,21 +1896,6 @@ sequence_additions = {source_refs = ["aeat-dr-303-2023"]}
 sequence_removals = {source_refs = [0]}
 sequence_order = {source_refs = [2, 0, 1]}
 
-[[revisions."2023".family_removals]]
-family = "formulas"
-selector = {revision = "2022", id = "modelo-303-dr303-02-rate"}
-
-[[revisions."2023".family_removals]]
-family = "formulas"
-selector = {revision = "2022", id = "modelo-303-dr303-05-rate"}
-
-[[revisions."2023".family_removals]]
-family = "formulas"
-selector = {revision = "2022", id = "modelo-303-dr303-08-rate"}
-
-# From this edition the 5 per cent supplies have rows [153]-[155] of their own,
-# so rows [01]-[03] carry the 4 per cent operations alone and [02] is the
-# design's constant again.
 [[revisions.2023.family_overrides]]
 family = "formulas"
 selector = {revision = "2022", id = "modelo-303-iva-devengado-super-reducido-base"}
@@ -1974,29 +1906,94 @@ family = "formulas"
 selector = {revision = "2022", id = "modelo-303-iva-cuota-devengada-super-reducido"}
 sequence_removals = {"expression.args" = [1]}
 
-[[revisions."2023".casilla_removals]]
-selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad" }
+[[revisions.2023.casilla_positions]]
+id = "109"
+position = 196
 
-[[revisions."2023".casilla_removals]]
-selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad.base" }
+[[revisions.2023.casilla_positions]]
+id = "iva.repercutido.reducido.transitorio"
+position = 197
 
-[[revisions."2023".family_removals]]
+[[revisions.2023.casilla_positions]]
+id = "recargo.super-reducido"
+position = 198
+
+[[revisions.2023.casilla_positions]]
+id = "recargo.reducido.transitorio"
+position = 199
+
+[[revisions.2023.family_positions]]
+family = "formulas"
+id = "modelo-303-dr303-155-projection"
+position = 24
+
+[[revisions.2023.family_positions]]
+family = "formulas"
+id = "modelo-303-dr303-18-projection"
+position = 25
+
+
+
+[[revisions.2023.family_positions]]
+family = "verification_expectations"
+id = "modelo-303-reconcile-when-present"
+position = 2
+
+[[revisions.2023.family_positions]]
+family = "bindings"
+id = "modelo-303-recargo-equivalencia-super-reducido-cuota"
+position = 10
+[[revisions.2023.family_positions]]
+family = "bindings"
+id = "modelo-303-iva-autorepercutido-intracomunitaria-devengado-base"
+position = 50
+[[revisions.2023.family_removals]]
+family = "constructs"
+selector = {revision = "2022", id = "modelo-303-printed-disclosure-arithmetic-2022"}
+
+# The 2022 Tipo % rate formulas retire in this edition, and their owner with them.
+[[revisions.2023.family_removals]]
+family = "constructs"
+selector = {revision = "2022", id = "modelo-303-tipo-rates-2022"}
+
+[[revisions.2023.family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-02-rate"}
+
+[[revisions.2023.family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-05-rate"}
+
+[[revisions.2023.family_removals]]
+family = "formulas"
+selector = {revision = "2022", id = "modelo-303-dr303-08-rate"}
+
+# From this edition the 5 per cent supplies have rows [153]-[155] of their own,
+# so rows [01]-[03] carry the 4 per cent operations alone and [02] is the
+# design's constant again.
+[[revisions.2023.family_removals]]
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-5-base"}
 
-[[revisions."2023".family_removals]]
+[[revisions.2023.family_removals]]
 family = "bindings"
 selector = {revision = "2022", id = "modelo-303-iva-repercutido-reducido-5-cuota"}
 
-[[revisions."2023".family_removals]]
+[[revisions.2023.family_removals]]
 family = "parameters"
 selector = {revision = "2022", id = "m303-dr303-02-tipo-porcentaje-electricidad"}
 
-[[revisions."2023".casilla_removals]]
+[[revisions.2023.family_removals]]
+family = "verification_expectations"
+selector = {revision = "2022", id = "modelo-303-tipo-reconcile-when-present"}
+[[revisions.2023.casilla_removals]]
+selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad" }
+
+[[revisions.2023.casilla_removals]]
+selector = { revision = "2022", id = "iva.repercutido.reducido.transitorio-electricidad.base" }
+
+[[revisions.2023.casilla_removals]]
 selector = { revision = "2022", id = "iva.tipo-02.operador" }
 
 # The Tipo % boxes return to operator entry in this design, so the expectation
 # that reconciles their computed rates is dropped.
-[[revisions."2023".family_removals]]
-family = "verification_expectations"
-selector = {revision = "2022", id = "modelo-303-tipo-reconcile-when-present"}

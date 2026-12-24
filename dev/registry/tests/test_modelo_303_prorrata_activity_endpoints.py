@@ -23,8 +23,8 @@ from cadrumo.domain.calculations.registry.formula_initial_values import initial_
 from cadrumo.domain.calculations.registry.m303_prorrata_activity_projection import project_m303_prorrata_activity_rows
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     open_ended_revision,
+    operated_revisions,
     split_exercise_revisions,
 )
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
@@ -45,7 +45,7 @@ _EXERCISE = _NEWEST.valid_from.year
 # revision of the exercise whose first months split off.
 _SPLIT_EARLY_REVISION, _ = split_exercise_revisions("303", early_period="1T", late_period="2T")
 _DESIGN_REVISIONS = tuple(
-    revision for revision in authored_revisions("303")[1:] if revision.id != _SPLIT_EARLY_REVISION.id
+    revision for revision in operated_revisions("303")[1:] if revision.id != _SPLIT_EARLY_REVISION.id
 )
 # The official design each of those revisions is filed on, with the number of activity slots it prints.
 _DESIGN_SOURCES = (

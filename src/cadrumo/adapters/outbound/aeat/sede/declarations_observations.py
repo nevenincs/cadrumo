@@ -101,6 +101,7 @@ __all__ = [
     "observed_casillas_from_submitted_file",
     "observed_filing_kind_marker_from_submitted_file",
     "read_guard_policy_from_snapshot",
+    "register_read_guard_policy",
     "register_row_artefact",
     "registry_observation_from_filed_declaration",
     "registry_snapshot_for_declaration",
@@ -198,22 +199,24 @@ def registry_snapshot_for_declaration(
 ) -> RegistrySnapshot:
     """Return the registry snapshot a declaration the AEAT holds is read with.
 
-    What the register lists is observed, not claimed for filing, so a year with
-    no edition of its own is read from the nearest edition at the grade that
-    edition reaches for it, and the edition is named in the log.
+    What the register lists is observed, not claimed for filing. A return is
+    read in the design of its own year and period where that edition carries a
+    file layout, and otherwise from the nearest edition at the grade that
+    edition reaches for it. The edition is named in the log, and the stored
+    observation names it in its registry reference.
     """
     try:
-        snapshot = operation.reading_snapshot(
+        snapshot = operation.filed_document_snapshot(
             declaration.modelo,
             filing_year=declaration.ejercicio,
             period=declaration.period.registry_token,
         )
     except RegistrySnapshotError as exc:
         raise SedeParseError(f"registry has no snapshot for AEAT declaration {declaration.modelo!r}") from exc
-    if snapshot.authored_filing_year != declaration.ejercicio:
+    supported_year = operation.supported_filing_years().clamp_coordinate(declaration.ejercicio)
+    if declaration.ejercicio != supported_year or snapshot.authored_filing_year != declaration.ejercicio:
         log.info(
-            "filed declaration read from another year's edition modelo=%s ejercicio=%d edition=%s "
-            "authored_year=%d direction=%s",
+            "filed declaration edition modelo=%s ejercicio=%d edition=%s authored_year=%d direction=%s",
             declaration.modelo,
             declaration.ejercicio,
             snapshot.revision.id,
@@ -221,6 +224,26 @@ def registry_snapshot_for_declaration(
             snapshot.revision_projection_direction.value,
         )
     return snapshot
+
+
+def register_read_guard_policy(
+    declaration: FiledDeclarationIdentity,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> RemoteStateGuardPolicy:
+    """Derive the guard policy the register is read under for ``declaration``.
+
+    The register is a page of the portal as it stands today, whatever year the
+    return belongs to, so its policy comes from the edition the registry reads
+    that year with and not from the design the return was written in.
+    """
+    return read_guard_policy_from_snapshot(
+        operation.reading_snapshot(
+            declaration.modelo,
+            filing_year=declaration.ejercicio,
+            period=declaration.period.registry_token,
+        )
+    )
 
 
 def read_guard_policy_from_snapshot(snapshot: RegistrySnapshot) -> RemoteStateGuardPolicy:
@@ -671,7 +694,7 @@ def non_numeric_observed_casillas(
     :class:`~adapters.outbound.aeat.sede.schema.ObservedCasillaSkip`.
     """
     period_token = observation.period.registry_token
-    snapshot = operation.reading_snapshot(
+    snapshot = operation.filed_document_snapshot(
         observation.modelo,
         filing_year=observation.ejercicio,
         period=period_token,
@@ -808,7 +831,7 @@ def registry_observation_from_filed_declaration(
     :class:`~domain.calculations.registry.bindings.RegistryModeloObservation`.
     """
     period_token = observation.period.registry_token
-    snapshot = operation.reading_snapshot(
+    snapshot = operation.filed_document_snapshot(
         observation.modelo,
         filing_year=observation.ejercicio,
         period=period_token,

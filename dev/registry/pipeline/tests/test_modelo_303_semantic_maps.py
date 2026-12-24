@@ -51,6 +51,7 @@ from ..export_field_derivation import (
     OFFICIAL_LITERAL_RE,
     QUOTED_NUMERIC_BOOLEAN_ENUMERATION_RE,
     QUOTED_NUMERIC_ENUMERATION_RE,
+    QUOTED_NUMERIC_LABELLED_ENUMERATION_RE,
     TRAILING_NOTE_REFERENCE_RE,
 )
 from ..export_field_note_references import split_official_note_references
@@ -110,14 +111,20 @@ _AnchorAttribute = Literal["casilla_id", "computed_key", "producer_key", "kind",
 #: activity markers are structural, so an epoch that moved one would be
 #: reporting a re-layout rather than a re-vocabulary.
 _SHARED_ANCHOR_FACTS: Final[tuple[tuple[str, str, _AnchorAttribute, object], ...]] = (
-    ("DP30303", "20", "casilla_id", "iva.compensacion-pendiente-periodos-anteriores"),
-    ("DP30303", "22", "casilla_id", "iva.compensacion-pendiente-periodos-posteriores"),
     ("DP30301", "5", "literal", ""),
     ("DP30301", "5", "computed_key", None),
-    ("DP30304", "5", "literal", ""),
-    ("DP30304", "5", "computed_key", None),
     ("DP30302", "5", "computed_key", ExportComputedKey.CONTINUATION_PAGE_MARKER),
     ("DP30305", "5", "computed_key", ExportComputedKey.CONTINUATION_PAGE_MARKER),
+)
+
+#: Where the designs from the support floor on print the two carried-forward
+#: boxes, and the empty page marker of DP30304. The designs before it lay both
+#: out differently, so an epoch states its own row instead of assuming these.
+_SETTLED_ANCHOR_FACTS: Final[tuple[tuple[str, str, _AnchorAttribute, object], ...]] = (
+    ("DP30303", "20", "casilla_id", "iva.compensacion-pendiente-periodos-anteriores"),
+    ("DP30303", "22", "casilla_id", "iva.compensacion-pendiente-periodos-posteriores"),
+    ("DP30304", "5", "literal", ""),
+    ("DP30304", "5", "computed_key", None),
 )
 
 
@@ -156,6 +163,7 @@ class _EpochSurfaceExpectation:
     #: slot-for-slot or cohort-for-cohort swap is not.
     introduced_homes: tuple[tuple[str, str, str], ...]
     retired_homes: tuple[tuple[str, str, str], ...]
+    relocated_anchor_facts: tuple[tuple[str, str, _AnchorAttribute, object], ...] = _SETTLED_ANCHOR_FACTS
 
 
 #: The simplified-regime facts the 2024-late orden adds, as
@@ -237,9 +245,57 @@ _DESIGN_EPOCHS: Final[tuple[str, ...]] = _discovered_design_epochs()
 #: in the oldest-first discovery order, so the table names no year.
 _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
     _DESIGN_EPOCHS[0]: _EpochSurfaceExpectation(
+        # The first half of the earliest authored exercise, and the root of the
+        # chain. It still prints box 61 and box 85, and its DP30304 carries the
+        # page marker the next design leaves empty.
+        no_activity_marker_ordinal="31",
+        amendment_evidence=(("DP30303", "29", "computed_key", ExportComputedKey.M303_COMPLEMENTARIA_MARKER),),
+        general_rate_allowed_values=None,
+        predecessor=None,
+        introduced_homes=(),
+        retired_homes=(),
+        relocated_anchor_facts=(
+            ("DP30303", "22", "casilla_id", "iva.compensacion-pendiente-periodos-anteriores"),
+            ("DP30303", "24", "casilla_id", "iva.compensacion-pendiente-periodos-posteriores"),
+            ("DP30304", "5", "computed_key", ExportComputedKey.CONTINUATION_PAGE_MARKER),
+        ),
+    ),
+    _DESIGN_EPOCHS[1]: _EpochSurfaceExpectation(
+        # The second half of that exercise. The one-stop-shop rules replace box
+        # 85 with 120 to 128, and the refund account gains the foreign-bank
+        # details and the SEPA marker.
+        no_activity_marker_ordinal="31",
+        amendment_evidence=(("DP30303", "29", "computed_key", ExportComputedKey.M303_COMPLEMENTARIA_MARKER),),
+        general_rate_allowed_values=None,
+        predecessor=_DESIGN_EPOCHS[0],
+        introduced_homes=(
+            ("DP30303", "8", "casilla:120"),
+            ("DP30303", "10", "casilla:122"),
+            ("DP30303", "11", "casilla:123"),
+            ("DP30303", "12", "casilla:124"),
+            ("DP30303", "35", "producer:selected_account.bank_name"),
+            ("DP30303", "36", "producer:selected_account.bank_address"),
+            ("DP30303", "37", "producer:selected_account.bank_city"),
+            ("DP30303", "38", "producer:selected_account.bank_country_code"),
+            ("DP30303", "39", "computed:sepa_marca"),
+            ("DP30304", "5", "literal:''@DP30304"),
+            ("DP30304", "30", "casilla:125"),
+            ("DP30304", "31", "casilla:126"),
+            ("DP30304", "32", "casilla:127"),
+            ("DP30304", "33", "casilla:128"),
+        ),
+        retired_homes=(("DP30304", "30", "casilla:85"),),
+        relocated_anchor_facts=(
+            ("DP30303", "22", "casilla_id", "iva.compensacion-pendiente-periodos-anteriores"),
+            ("DP30303", "24", "casilla_id", "iva.compensacion-pendiente-periodos-posteriores"),
+            ("DP30304", "5", "literal", ""),
+            ("DP30304", "5", "computed_key", None),
+        ),
+    ),
+    _DESIGN_EPOCHS[2]: _EpochSurfaceExpectation(
         # The 2022 semantic map was authored without a surface expectation, so
         # every epoch-scoped case refused with "no reviewed surface expectation".
-        # 2022 precedes 2023, so it -- not 2023 -- is the root of the chain.
+        # It drops box 61 from the design before it and prints nothing new.
         #
         # Its DP30303 markers sit one slot apart from where 2023 puts them: the
         # complementaria marker at ordinal 27 and the no-activity marker at 29,
@@ -252,11 +308,11 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
         no_activity_marker_ordinal="29",
         amendment_evidence=(("DP30303", "27", "computed_key", ExportComputedKey.M303_COMPLEMENTARIA_MARKER),),
         general_rate_allowed_values=None,
-        predecessor=None,
+        predecessor=_DESIGN_EPOCHS[1],
         introduced_homes=(),
-        retired_homes=(),
+        retired_homes=(("DP30303", "7", "casilla:61"),),
     ),
-    _DESIGN_EPOCHS[1]: _EpochSurfaceExpectation(
+    _DESIGN_EPOCHS[3]: _EpochSurfaceExpectation(
         no_activity_marker_ordinal="28",
         amendment_evidence=(("DP30303", "29", "computed_key", ExportComputedKey.M303_COMPLEMENTARIA_MARKER),),
         general_rate_allowed_values=("0", "50", "62"),
@@ -272,7 +328,7 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
         #  - the REGIMEN SIMPLIFICADO actividad modules arrive on DP30302: 62 of
         #    the 82 introduced homes are simplified-regime projections, which is
         #    also why 2022 declares no pure-integer DP30302 slot at all.
-        predecessor=_DESIGN_EPOCHS[0],
+        predecessor=_DESIGN_EPOCHS[2],
         introduced_homes=(
             ("DP30301", "25", "casilla:150"),
             ("DP30301", "26", "literal:'00000'@DP30301"),
@@ -613,11 +669,11 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
             ("DP30301", "47", "casilla:23"),
         ),
     ),
-    _DESIGN_EPOCHS[2]: _EpochSurfaceExpectation(
+    _DESIGN_EPOCHS[4]: _EpochSurfaceExpectation(
         no_activity_marker_ordinal="28",
         amendment_evidence=(("DP30303", "29", "computed_key", ExportComputedKey.M303_COMPLEMENTARIA_MARKER),),
         general_rate_allowed_values=("0", "50", "62"),
-        predecessor=_DESIGN_EPOCHS[1],
+        predecessor=_DESIGN_EPOCHS[3],
         # The 2024-early design is anchor-identical to 2023 and introduces no
         # new home at all: it only reserves four simplified-regime slots the
         # 2023 design carried as payload.
@@ -629,11 +685,11 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
             ("DP30302", "122", _simplified_fact_home("no_agricola", "max_asalariados_simultaneos", 2)),
         ),
     ),
-    _DESIGN_EPOCHS[3]: _EpochSurfaceExpectation(
+    _DESIGN_EPOCHS[5]: _EpochSurfaceExpectation(
         no_activity_marker_ordinal="28",
         amendment_evidence=_M303_RECTIFICATIVA_EVIDENCE,
         general_rate_allowed_values=None,
-        predecessor=_DESIGN_EPOCHS[2],
+        predecessor=_DESIGN_EPOCHS[4],
         introduced_homes=(
             # DP30301: the RDL 4/2024 transitional super-reducido rung -- base,
             # tipo and cuota -- and its recargo de equivalencia companion. The
@@ -660,7 +716,7 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
         ),
         retired_homes=(("DP30303", "29", "computed:m303_complementaria_marker"),),
     ),
-    _DESIGN_EPOCHS[4]: _EpochSurfaceExpectation(
+    _DESIGN_EPOCHS[6]: _EpochSurfaceExpectation(
         no_activity_marker_ordinal="28",
         # DP30303 is anchor-identical to 2024-late and every one of its homes
         # carries over, so the rectificativa block is re-asserted here rather
@@ -669,7 +725,7 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
         # Ordinal 50 stops enumerating: the 2025 design mandates a plain
         # Constante there, so the slot states no closed domain of its own.
         general_rate_allowed_values=None,
-        predecessor=_DESIGN_EPOCHS[3],
+        predecessor=_DESIGN_EPOCHS[5],
         introduced_homes=tuple(
             ("DP30302", str(ordinal), _simplified_fact_home(cohort, fact, slot, sub_index))
             for ordinal, cohort, fact, slot, sub_index in _M303_2025_SUPERFICIE_ADDITIONS
@@ -704,7 +760,7 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
             ("DP30302", "153", _simplified_fact_home("no_agricola", "superficie_horno_dias_cuarto_trimestre", 2)),
         ),
     ),
-    _DESIGN_EPOCHS[5]: _EpochSurfaceExpectation(
+    _DESIGN_EPOCHS[7]: _EpochSurfaceExpectation(
         # DP30303 is re-laid out rather than re-vocabularised: box [112] is
         # inserted into the resultado block and [108] moves to its head, so
         # every later ordinal shifts. The block is re-derived from the 2026
@@ -722,7 +778,7 @@ _EPOCH_SURFACES: Final[Mapping[str, _EpochSurfaceExpectation]] = {
         ),
         general_rate_allowed_values=None,
         no_activity_marker_ordinal="30",
-        predecessor=_DESIGN_EPOCHS[4],
+        predecessor=_DESIGN_EPOCHS[6],
         introduced_homes=(
             # Entitlement to deduct the advance payment on fuel deliveries
             # after the non-customs deposit regime ends. The producer key was
@@ -1049,6 +1105,7 @@ def test_reviewed_anchor_vocabulary_is_exact(epoch: _EpochAuthorities) -> None:
         *_SHARED_ANCHOR_FACTS,
         no_activity_marker,
         *surface.amendment_evidence,
+        *surface.relocated_anchor_facts,
     ):
         entry = by_anchor[(record_identity, ordinal)]
         assert _anchor_fact(entry, attribute) == expected, (
@@ -1094,10 +1151,9 @@ def test_real_static_compiler_normalizes_the_complete_map(epoch: _EpochAuthoriti
     assert rendered == tuple(record_id for record_id in _RECORD_IDS if record_id in set(rendered))
     assert set(rendered) <= set(_RECORD_IDS)
     by_field_id = {str(derivation.field.id): derivation.field for derivation in derivations}
-    blank_page_marker_ids = {
-        f"{epoch.field_id_prefix}.dp30301.f005",
-        f"{epoch.field_id_prefix}.dp30304.f005",
-    }
+    blank_page_marker_ids = {f"{epoch.field_id_prefix}.dp30301.f005"}
+    if ("DP30304", "5", "literal", "") in _EPOCH_SURFACES[epoch.design_epoch].relocated_anchor_facts:
+        blank_page_marker_ids.add(f"{epoch.field_id_prefix}.dp30304.f005")
     assert blank_page_marker_ids <= set(by_field_id)
     assert all(
         by_field_id[field_id].literal == ""
@@ -1380,8 +1436,8 @@ def test_a_parenthesised_note_reference_is_peeled_only_from_the_tail() -> None:
         assert form.content.startswith(stem), form.content
         removed = form.content[len(stem) :]
         assert notes, form.content
-        assert all(f"Nota {number}" in removed for number in notes), form.content
-        assert re.fullmatch(r"[\s.,;()]*(?:Nota\s+\d+[\s.,;()]*)+", removed), removed
+        assert all(f"nota {number}" in removed.lower() for number in notes), form.content
+        assert re.fullmatch(r"[\s.,;()]*(?:Nota\s+\d+[\s.,;()]*)+", removed, re.IGNORECASE), removed
 
     # An INTERIOR reference is part of the value and stays untouched, which is
     # what keeps the peel from truncating an enumeration mid-way.
@@ -1416,6 +1472,10 @@ def test_every_numeric_note_bearing_form_peels_to_one_readable_value_grammar() -
                 failures.append(f"{form.content!r}: peeled to nothing at all")
             continue
         matched = sorted(name for name, pattern in grammars.items() if pattern.fullmatch(stem) is not None)
+        # The labelled grammar also accepts what the exact ones read, so the
+        # derivation asks it only after they all declined.
+        if not matched and QUOTED_NUMERIC_LABELLED_ENUMERATION_RE.fullmatch(stem) is not None:
+            continue
         if len(matched) != 1:
             failures.append(f"{form.content!r}: stem {stem!r} is read by {matched or 'no'} value grammar")
     assert not failures, "\n".join(failures)
@@ -1473,7 +1533,7 @@ def test_reviewed_literal_scales_preserve_the_exact_official_wire_bytes(epoch: _
     joined_by_anchor = {
         (field.parser_field.sheet, field.parser_field.source_row): field for field in epoch.joined.fields
     }
-    assert len(epoch.profile.literal_numeric_rules) == (0 if epoch.design_epoch == _DESIGN_EPOCHS[0] else 6)
+    assert len(epoch.profile.literal_numeric_rules) == (0 if epoch.design_epoch in _DESIGN_EPOCHS[:3] else 6)
     assert all(rule.literal != "00000" for rule in epoch.profile.literal_numeric_rules)
     for rule in epoch.profile.literal_numeric_rules:
         joined = joined_by_anchor[(rule.anchor.sheet, rule.anchor.source_row)]

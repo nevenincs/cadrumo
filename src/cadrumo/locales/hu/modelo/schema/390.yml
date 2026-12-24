@@ -1668,6 +1668,8 @@ modelo:
           year:
             heading: Adóév
         column:
+          actividad-desarrollada:
+            heading: Végzett tevékenység
           fecha-poder-ddmmaaaa:
             heading: Meghatalmazás kelte
           nif:
@@ -1680,6 +1682,10 @@ modelo:
             heading: Csökkentés a DANA vihar sújtotta településeken folytatott tevékenységre
           reducciones-total:
             heading: Csökkentések (összesen)
+          regularizacion-de-inversiones:
+            heading: Beruházások korrekciója
+          suma-de-deducciones:
+            heading: Levonások összege
         page:
           pag-1:
             heading: 1. oldal
@@ -1714,12 +1720,32 @@ modelo:
             heading: 1. tevékenység
           actividad-2:
             heading: 2. tevékenység
+          adqui-intra-bienes-corrientes:
+            heading: Forgóeszközök Közösségen belüli beszerzése
+          adqui-intra-bienes-inversion:
+            heading: Beruházási javak Közösségen belüli beszerzése
+          adqui-intra-servicios:
+            heading: Szolgáltatások Közösségen belüli igénybevétele
+          adquis-intracomunit-bienes:
+            heading: Közösségen belüli termékbeszerzések
+          adquis-intracomunit-servicios:
+            heading: Szolgáltatások Közösségen belüli igénybevétele
+          bienes-corrientes:
+            heading: Forgóeszközök
+          bienes-inversion:
+            heading: Beruházási javak
+          bienes-y-servic:
+            heading: Termékek és szolgáltatások
           compensac-reg-especial-agric-ganad-pesca:
             heading: Mezőgazdasági, állattenyésztési és halászati különleges rendszer
               kompenzációi
           cuotas-deducibles-en-virtud-de-resolucion-aa4c5d:
             heading: Jogerős határozat alapján, már nem hatályos kulccsal levonható
               adó
+          import-bienes-corrientes:
+            heading: Forgóeszközök importja
+          importacion-bienes-inversion:
+            heading: Beruházási javak importja
           importes-de-las-adquisiciones-de-bienes-r-d3ef1e:
             heading: Pénzforgalmi elszámolású különleges rendszerbeli beszerzések
           importes-de-las-entregas-de-bienes-regime-fa8564:
@@ -1737,10 +1763,30 @@ modelo:
             heading: Adóalapok és adóösszegek módosítása
           modificac-bases-y-cuotas-intragrupo:
             heading: Csoporton belüli adóalapok és adóösszegek módosítása
+          oper-inter-bienes-de-inversion:
+            heading: 'Belföldi ügyletek: beruházási javak'
+          oper-inter-corrientes-bienes-y-servic:
+            heading: 'Belföldi folyó ügyletek: termékek és szolgáltatások'
+          oper-intra-bienes-de-inversion:
+            heading: 'Csoporton belüli ügyletek: beruházási javak'
+          oper-intragrupo-corrientes:
+            heading: Csoporton belüli folyó ügyletek
+          operaciones-intragrupo:
+            heading: Csoporton belüli ügyletek
+          recargo-de-equivalencia:
+            heading: Kiegyenlítő pótlék
           rectificacion-de-deducciones:
             heading: Levonások helyesbítése
           rectificacion-de-deducciones-intragrupo:
             heading: Csoporton belüli levonások helyesbítése
+          reg-espec-agencias-viajes:
+            heading: Utazási irodák különleges rendszere
+          reg-espec-bienes-usados:
+            heading: Használt cikkek különleges rendszere
+          reg-ordin:
+            heading: Rendes rendszer
+          regimen-especial-criterio-caja:
+            heading: Pénzforgalmi különleges rendszer
           represent-1:
             heading: 1. képviselő
           represent-2:
@@ -1800,12 +1846,54 @@ modelo:
             heading: Adóalany
           10-volumen-de-operaciones:
             heading: Forgalom
+          11-oper-especificas:
+            heading: 11. Különleges ügyletek
           12-prorratas:
             heading: Arányosítás
+          13-reg-deducc-diferenc:
+            heading: 13. Elkülönült levonási rendszerek
+          13-reg-deducc-diferenc-1:
+            heading: 13. Elkülönült levonási rendszerek. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: Közösségen
+              belüli beszerzések'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: import'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: belföldi
+              ügyletek'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Elkülönült levonási rendszerek. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: Közösségen
+              belüli beszerzések'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: import'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: belföldi
+              ügyletek'
+          13-reg-deducc-diferenc-3:
+            heading: 13. Elkülönült levonási rendszerek. 3
+          13-reg-deducc-diferenc-3-iva-ded-adquisic-92440f:
+            heading: '13. Elkülönült levonási rendszerek. 3. Levonható ÁFA: Közösségen
+              belüli beszerzések'
+          13-reg-deducc-diferenc-3-iva-ded-importaciones:
+            heading: '13. Elkülönült levonási rendszerek. 3. Levonható ÁFA: import'
+          13-reg-deducc-diferenc-3-iva-ded-operac-i-5ea9dc:
+            heading: '13. Elkülönült levonási rendszerek. 3. Levonható ÁFA: belföldi
+              ügyletek'
           2-devengo:
             heading: Adókötelezettség időpontja
           3-datos-estadisticos:
             heading: Statisztikai adatok
+          3-datos-estadisticos-a:
+            heading: 3. Statisztikai adatok. A
+          3-datos-estadisticos-a-actividades:
+            heading: '3. Statisztikai adatok. A: Tevékenységek'
+          3-datos-estadisticos-b:
+            heading: 3. Statisztikai adatok. B
+          3-datos-estadisticos-c:
+            heading: 3. Statisztikai adatok. C
           4-representante-personas-fisicas-comunid-bienes:
             heading: Képviselő · Természetes személyek és közös tulajdonok
           4-representante-personas-juridicas:
@@ -1862,6 +1950,10 @@ modelo:
             heading: Egyszerűsített rendszer · 1. tevékenység
           6-operaciones-reg-simplificado-actividad-2:
             heading: Egyszerűsített rendszer · 2. tevékenység
+          7-resultado-liquidacion-anual:
+            heading: 7. Az éves adómegállapítás eredménye
+          8-tributacion-razon-de-territorio:
+            heading: 8. Terület szerinti adózás
           9-resultado-de-las-liquidaciones:
             heading: Elszámolások eredménye
           general:

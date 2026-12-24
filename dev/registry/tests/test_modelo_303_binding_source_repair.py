@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions
 
 from ..compiler.loader import load_modelo_directory
 
@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _MODELO_DIR = Path(__file__).resolve().parents[3] / "src/cadrumo/_data/registry/aeat/modelos/303"
 _SUPER = "modelo-303-recargo-equivalencia-super-reducido-cuota"
 # The support-floor design leaves the recargo tier a free field; the next one enumerates its tiers.
-_FREE_RATE_REVISION, _FIXED_TIER_REVISION = authored_revisions("303")[:2]
+_FREE_RATE_REVISION, _FIXED_TIER_REVISION = operated_revisions("303")[:2]
 _FREE_RATE_ID, _FIXED_TIER_ID = str(_FREE_RATE_REVISION.id), str(_FIXED_TIER_REVISION.id)
 
 
@@ -49,7 +49,7 @@ def test_free_2022_rate_does_not_enroll_an_unused_fixed_tier_binding() -> None:
 _TRANSITIONAL = "modelo-303-recargo-equivalencia-reducido-transitorio-cuota"
 _SUPER_FIGURE = "recargo.super-reducido"
 _TRANSITIONAL_FIGURE = "recargo.reducido.transitorio"
-_AUTHORED = authored_revisions("303")
+_AUTHORED = operated_revisions("303")
 # Editions in authored order: the free-rate one, the one that pins [17]'s tiers and the edition that
 # inherits it, the edition that moves the 4 % recargo to [170], and every later edition.
 _PINNED_IDS = tuple(str(revision.id) for revision in _AUTHORED[1:3])

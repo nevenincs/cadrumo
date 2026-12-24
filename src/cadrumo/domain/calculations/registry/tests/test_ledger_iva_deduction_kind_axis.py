@@ -38,7 +38,7 @@ from ..ledger_iva_bindings import (
 from ..ledger_iva_screen_bindings import deducible_deduction_kind_overlaps, invoice_ledger_screen_binding_ids
 from ..schema import BindingDefinition, ModeloRevision
 from ..schema_references import PeriodSelector
-from .authored_editions import authored_revisions, filing_grade_exercises, filing_year_envelope
+from .authored_editions import authored_revisions, filing_grade_exercises, filing_year_envelope, operated_revisions
 from .published_authority import published_snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -46,7 +46,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _MONEY_VALUE = BindingValueContract(data_type=BindingDataType.MONEY, channel=BindingValueChannel.DECIMAL)
 
 _YEAR = filing_year_envelope().horizon
-_REVISION_ID = str(authored_revisions("303")[-1].id)
+_REVISION_ID = str(operated_revisions("303")[-1].id)
 
 
 def _quarterly_coordinates(modelo_id: str) -> tuple[tuple[int, str], ...]:

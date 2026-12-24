@@ -40,7 +40,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import open_en
 
 from ..compiler.loader import load_modelo_directory
 from ..compiler.validate_bindings import validate_binding_registration_section
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import operated_revisions
 
 if TYPE_CHECKING:
     from cadrumo.domain.calculations.registry.schema import ModeloRevision
@@ -51,7 +51,7 @@ _MODELOS_ROOT = Path(__file__).resolve().parents[3] / "src" / "cadrumo" / "_data
 
 _M303_WHOLE_YEAR = [
     revision
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if revision.valid_to is not None
     and (revision.valid_from.month, revision.valid_from.day) == (1, 1)
     and (revision.valid_to.month, revision.valid_to.day) == (12, 31)

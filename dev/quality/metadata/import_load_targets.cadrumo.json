@@ -2857,6 +2857,7 @@
         "cadrumo.domain.calculations.registry.revision_context",
         "cadrumo.domain.calculations.registry.revision_contracts",
         "cadrumo.domain.calculations.registry.revision_order",
+        "cadrumo.domain.calculations.registry.revision_selection_use",
         "cadrumo.domain.calculations.registry.row_column_totals",
         "cadrumo.domain.calculations.registry.runtime_catalogue_validation",
         "cadrumo.domain.calculations.registry.runtime_catalogues",

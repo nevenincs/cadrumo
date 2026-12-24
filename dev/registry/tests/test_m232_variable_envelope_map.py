@@ -18,7 +18,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.static_inspection import RegistryRevisionInspection
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, operated_revisions
 
 from ..compiler.loader import load_modelo_directory, load_shared_catalogues
 from ..pipeline.joined_record_design import join_record_design_semantics
@@ -211,7 +211,7 @@ def test_m232_complete_source_join_and_envelope(
 
 def test_unterminated_existing_envelope_keeps_its_committed_canonical_digest() -> None:
     digests = set()
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         manifest_path = (
             bundled_path("registry", "aeat")
             / "modelos"

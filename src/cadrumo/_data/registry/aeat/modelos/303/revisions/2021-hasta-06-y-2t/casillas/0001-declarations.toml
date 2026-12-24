@@ -1,0 +1,1710 @@
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "23"
+number = "23"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_23"
+continuidad_id = "dr303-23"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "24"
+number = "24"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_24"
+continuidad_id = "dr303-24"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-161", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "25"
+number = "25"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_25"
+continuidad_id = "dr303-25"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "26"
+number = "26"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_26"
+continuidad_id = "dr303-26"
+legal_refs = ["ley-37-1992:art-80", "ley-37-1992:art-161", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "27"
+number = "27"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_27"
+continuidad_id = "dr303-27"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "28"
+number = "28"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_28"
+continuidad_id = "dr303-28"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "29"
+number = "29"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_29"
+continuidad_id = "dr303-29"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "30"
+number = "30"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_30"
+continuidad_id = "dr303-30"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "31"
+number = "31"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_31"
+continuidad_id = "dr303-31"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "32"
+number = "32"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_32"
+continuidad_id = "dr303-32"
+legal_refs = ["ley-37-1992:art-17", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "33"
+number = "33"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_33"
+continuidad_id = "dr303-33"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "34"
+number = "34"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_34"
+continuidad_id = "dr303-34"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "35"
+number = "35"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_35"
+continuidad_id = "dr303-35"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "36"
+number = "36"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_36"
+continuidad_id = "dr303-36"
+legal_refs = ["ley-37-1992:art-15", "ley-37-1992:art-69", "ley-37-1992:art-70", "ley-37-1992:art-84", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "37"
+number = "37"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_37"
+continuidad_id = "dr303-37"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "38"
+number = "38"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_38"
+continuidad_id = "dr303-38"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "39"
+number = "39"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_39"
+continuidad_id = "dr303-39"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-108", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "40"
+number = "40"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_40"
+continuidad_id = "dr303-40"
+legal_refs = ["ley-37-1992:art-80", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-99", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "41"
+number = "41"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_41"
+continuidad_id = "dr303-41"
+legal_refs = ["ley-37-1992:art-80", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "ley-37-1992:art-99", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "42"
+number = "42"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_42"
+continuidad_id = "dr303-42"
+legal_refs = ["ley-37-1992:art-130", "ley-37-1992:art-134", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "43"
+number = "43"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_43"
+continuidad_id = "dr303-43"
+legal_refs = ["ley-37-1992:art-107", "ley-37-1992:art-108", "ley-37-1992:art-109", "ley-37-1992:art-110", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "44"
+number = "44"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_44"
+continuidad_id = "dr303-44"
+legal_refs = ["ley-37-1992:art-104", "ley-37-1992:art-105", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "45"
+number = "45"
+section = ["iva", "regimen_general", "deducible"]
+semantic_role = "dr303_45"
+continuidad_id = "dr303-45"
+legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+# Operator input. The design defines this box as a SUM over the per-activity
+# regimen simplificado rows (A1..F3 / B1..M2), and those per-activity modulos
+# rows are not modelled in this registry, so the engine cannot derive it.
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "47"
+number = "47"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_47"
+continuidad_id = "dr303-47"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+# Operator input. The design defines this box as a SUM over the per-activity
+# regimen simplificado rows (A1..F3 / B1..M2), and those per-activity modulos
+# rows are not modelled in this registry, so the engine cannot derive it.
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "48"
+number = "48"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_48"
+continuidad_id = "dr303-48"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "49"
+number = "49"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_49"
+continuidad_id = "dr303-49"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "50"
+number = "50"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_50"
+continuidad_id = "dr303-50"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "51"
+number = "51"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_51"
+continuidad_id = "dr303-51"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "52"
+number = "52"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_52"
+continuidad_id = "dr303-52"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "53"
+number = "53"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_53"
+continuidad_id = "dr303-53"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "54"
+number = "54"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_54"
+continuidad_id = "dr303-54"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "55"
+number = "55"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_55"
+continuidad_id = "dr303-55"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "56"
+number = "56"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_56"
+continuidad_id = "dr303-56"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "57"
+number = "57"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_57"
+continuidad_id = "dr303-57"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "58"
+number = "58"
+section = ["iva", "regimen_simplificado"]
+semantic_role = "dr303_58"
+continuidad_id = "dr303-58"
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "59"
+number = "59"
+section = ["iva", "resultado"]
+semantic_role = "dr303_59"
+continuidad_id = "dr303-59"
+legal_refs = ["ley-37-1992:art-25", "ley-37-1992:art-69", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "60"
+number = "60"
+section = ["iva", "resultado"]
+semantic_role = "dr303_60"
+continuidad_id = "dr303-60"
+legal_refs = ["ley-37-1992:art-21", "ley-37-1992:art-22", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "62"
+number = "62"
+section = ["iva", "resultado"]
+semantic_role = "dr303_62"
+continuidad_id = "dr303-62"
+legal_refs = ["ley-37-1992:art-75", "ley-37-1992:art-163-decies", "ley-37-1992:art-163-undecies", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-163-terdecies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "63"
+number = "63"
+section = ["iva", "resultado"]
+semantic_role = "dr303_63"
+continuidad_id = "dr303-63"
+legal_refs = ["ley-37-1992:art-75", "ley-37-1992:art-163-decies", "ley-37-1992:art-163-undecies", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-163-terdecies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "74"
+number = "74"
+section = ["iva", "resultado"]
+semantic_role = "dr303_74"
+continuidad_id = "dr303-74"
+legal_refs = ["ley-37-1992:art-163-decies", "ley-37-1992:art-163-undecies", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-163-terdecies", "ley-37-1992:art-163-quinquiesdecies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "75"
+number = "75"
+section = ["iva", "resultado"]
+semantic_role = "dr303_75"
+continuidad_id = "dr303-75"
+legal_refs = ["ley-37-1992:art-163-decies", "ley-37-1992:art-163-undecies", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-163-terdecies", "ley-37-1992:art-163-quinquiesdecies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "76"
+number = "76"
+section = ["iva", "resultado"]
+semantic_role = "dr303_76"
+continuidad_id = "dr303-76"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "64"
+continuidad_id = "dr303-64"
+number = "64"
+section = ["iva", "resultado"]
+semantic_role = "dr303_64"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-92", "ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-124", "rd-1624-1992:art-71"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "65"
+number = "65"
+section = ["iva", "resultado"]
+data_type = "ratio"
+semantic_role = "dr303_65"
+continuidad_id = "dr303-65"
+constraints = { min_value = "0", max_value = "100" }
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "66"
+continuidad_id = "dr303-66"
+number = "66"
+section = ["iva", "resultado"]
+semantic_role = "dr303_66"
+legal_refs = ["rd-1624-1992:art-71"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "77"
+number = "77"
+section = ["iva", "resultado"]
+semantic_role = "dr303_77"
+continuidad_id = "dr303-77"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "68"
+number = "68"
+section = ["iva", "resultado"]
+semantic_role = "dr303_68"
+continuidad_id = "dr303-68"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "70"
+number = "70"
+section = ["iva", "resultado"]
+semantic_role = "dr303_70"
+continuidad_id = "dr303-70"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "71"
+continuidad_id = "iva-resultado-final"
+number = "71"
+section = ["iva", "resultado"]
+semantic_role = "iva_resultado_final"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "500"
+number = "500"
+section = ["iva", "prorrata", "actividad", "fila_1", "cnae"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_1_cnae"
+continuidad_id = "m303-prorrata-actividad-fila-1-cnae"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+min_length = 3
+max_length = 3
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "501"
+number = "501"
+section = ["iva", "prorrata", "actividad", "fila_1", "operaciones_total"]
+semantic_role = "m303_prorrata_actividad_fila_1_operaciones_total"
+continuidad_id = "m303-prorrata-actividad-fila-1-operaciones-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "502"
+number = "502"
+section = ["iva", "prorrata", "actividad", "fila_1", "operaciones_con_derecho"]
+semantic_role = "m303_prorrata_actividad_fila_1_operaciones_con_derecho"
+continuidad_id = "m303-prorrata-actividad-fila-1-operaciones-con-derecho"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "503"
+number = "503"
+section = ["iva", "prorrata", "actividad", "fila_1", "tipo"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_1_tipo"
+continuidad_id = "m303-prorrata-actividad-fila-1-tipo"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+enum = ["G", "E"]
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "504"
+number = "504"
+section = ["iva", "prorrata", "actividad", "fila_1", "porcentaje"]
+data_type = "ratio"
+semantic_role = "m303_prorrata_actividad_fila_1_porcentaje"
+continuidad_id = "m303-prorrata-actividad-fila-1-porcentaje"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "505"
+number = "505"
+section = ["iva", "prorrata", "actividad", "fila_2", "cnae"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_2_cnae"
+continuidad_id = "m303-prorrata-actividad-fila-2-cnae"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+min_length = 3
+max_length = 3
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "506"
+number = "506"
+section = ["iva", "prorrata", "actividad", "fila_2", "operaciones_total"]
+semantic_role = "m303_prorrata_actividad_fila_2_operaciones_total"
+continuidad_id = "m303-prorrata-actividad-fila-2-operaciones-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "507"
+number = "507"
+section = ["iva", "prorrata", "actividad", "fila_2", "operaciones_con_derecho"]
+semantic_role = "m303_prorrata_actividad_fila_2_operaciones_con_derecho"
+continuidad_id = "m303-prorrata-actividad-fila-2-operaciones-con-derecho"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "508"
+number = "508"
+section = ["iva", "prorrata", "actividad", "fila_2", "tipo"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_2_tipo"
+continuidad_id = "m303-prorrata-actividad-fila-2-tipo"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+enum = ["G", "E"]
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "509"
+number = "509"
+section = ["iva", "prorrata", "actividad", "fila_2", "porcentaje"]
+data_type = "ratio"
+semantic_role = "m303_prorrata_actividad_fila_2_porcentaje"
+continuidad_id = "m303-prorrata-actividad-fila-2-porcentaje"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "510"
+number = "510"
+section = ["iva", "prorrata", "actividad", "fila_3", "cnae"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_3_cnae"
+continuidad_id = "m303-prorrata-actividad-fila-3-cnae"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+min_length = 3
+max_length = 3
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "511"
+number = "511"
+section = ["iva", "prorrata", "actividad", "fila_3", "operaciones_total"]
+semantic_role = "m303_prorrata_actividad_fila_3_operaciones_total"
+continuidad_id = "m303-prorrata-actividad-fila-3-operaciones-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "512"
+number = "512"
+section = ["iva", "prorrata", "actividad", "fila_3", "operaciones_con_derecho"]
+semantic_role = "m303_prorrata_actividad_fila_3_operaciones_con_derecho"
+continuidad_id = "m303-prorrata-actividad-fila-3-operaciones-con-derecho"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "513"
+number = "513"
+section = ["iva", "prorrata", "actividad", "fila_3", "tipo"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_3_tipo"
+continuidad_id = "m303-prorrata-actividad-fila-3-tipo"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+enum = ["G", "E"]
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "514"
+number = "514"
+section = ["iva", "prorrata", "actividad", "fila_3", "porcentaje"]
+data_type = "ratio"
+semantic_role = "m303_prorrata_actividad_fila_3_porcentaje"
+continuidad_id = "m303-prorrata-actividad-fila-3-porcentaje"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "515"
+number = "515"
+section = ["iva", "prorrata", "actividad", "fila_4", "cnae"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_4_cnae"
+continuidad_id = "m303-prorrata-actividad-fila-4-cnae"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+min_length = 3
+max_length = 3
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "516"
+number = "516"
+section = ["iva", "prorrata", "actividad", "fila_4", "operaciones_total"]
+semantic_role = "m303_prorrata_actividad_fila_4_operaciones_total"
+continuidad_id = "m303-prorrata-actividad-fila-4-operaciones-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "517"
+number = "517"
+section = ["iva", "prorrata", "actividad", "fila_4", "operaciones_con_derecho"]
+semantic_role = "m303_prorrata_actividad_fila_4_operaciones_con_derecho"
+continuidad_id = "m303-prorrata-actividad-fila-4-operaciones-con-derecho"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "518"
+number = "518"
+section = ["iva", "prorrata", "actividad", "fila_4", "tipo"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_4_tipo"
+continuidad_id = "m303-prorrata-actividad-fila-4-tipo"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+enum = ["G", "E"]
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "519"
+number = "519"
+section = ["iva", "prorrata", "actividad", "fila_4", "porcentaje"]
+data_type = "ratio"
+semantic_role = "m303_prorrata_actividad_fila_4_porcentaje"
+continuidad_id = "m303-prorrata-actividad-fila-4-porcentaje"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "520"
+number = "520"
+section = ["iva", "prorrata", "actividad", "fila_5", "cnae"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_5_cnae"
+continuidad_id = "m303-prorrata-actividad-fila-5-cnae"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+min_length = 3
+max_length = 3
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "521"
+number = "521"
+section = ["iva", "prorrata", "actividad", "fila_5", "operaciones_total"]
+semantic_role = "m303_prorrata_actividad_fila_5_operaciones_total"
+continuidad_id = "m303-prorrata-actividad-fila-5-operaciones-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "522"
+number = "522"
+section = ["iva", "prorrata", "actividad", "fila_5", "operaciones_con_derecho"]
+semantic_role = "m303_prorrata_actividad_fila_5_operaciones_con_derecho"
+continuidad_id = "m303-prorrata-actividad-fila-5-operaciones-con-derecho"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "523"
+number = "523"
+section = ["iva", "prorrata", "actividad", "fila_5", "tipo"]
+data_type = "text"
+semantic_role = "m303_prorrata_actividad_fila_5_tipo"
+continuidad_id = "m303-prorrata-actividad-fila-5-tipo"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+enum = ["G", "E"]
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "524"
+number = "524"
+section = ["iva", "prorrata", "actividad", "fila_5", "porcentaje"]
+data_type = "ratio"
+semantic_role = "m303_prorrata_actividad_fila_5_porcentaje"
+continuidad_id = "m303-prorrata-actividad-fila-5-porcentaje"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["ley-37-1992:art-102", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "700"
+number = "700"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "domestic_current_base"]
+semantic_role = "m303_deducciones_sector_1_domestic_current_base"
+continuidad_id = "m303-deducciones-sector-1-domestic-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "701"
+number = "701"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "domestic_current_cuota"]
+semantic_role = "m303_deducciones_sector_1_domestic_current_cuota"
+continuidad_id = "m303-deducciones-sector-1-domestic-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "702"
+number = "702"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "domestic_investment_base"]
+semantic_role = "m303_deducciones_sector_1_domestic_investment_base"
+continuidad_id = "m303-deducciones-sector-1-domestic-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "703"
+number = "703"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "domestic_investment_cuota"]
+semantic_role = "m303_deducciones_sector_1_domestic_investment_cuota"
+continuidad_id = "m303-deducciones-sector-1-domestic-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "704"
+number = "704"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "import_current_base"]
+semantic_role = "m303_deducciones_sector_1_import_current_base"
+continuidad_id = "m303-deducciones-sector-1-import-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "705"
+number = "705"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "import_current_cuota"]
+semantic_role = "m303_deducciones_sector_1_import_current_cuota"
+continuidad_id = "m303-deducciones-sector-1-import-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "706"
+number = "706"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "import_investment_base"]
+semantic_role = "m303_deducciones_sector_1_import_investment_base"
+continuidad_id = "m303-deducciones-sector-1-import-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "707"
+number = "707"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "import_investment_cuota"]
+semantic_role = "m303_deducciones_sector_1_import_investment_cuota"
+continuidad_id = "m303-deducciones-sector-1-import-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "708"
+number = "708"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "intra_eu_current_base"]
+semantic_role = "m303_deducciones_sector_1_intra_eu_current_base"
+continuidad_id = "m303-deducciones-sector-1-intra-eu-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "709"
+number = "709"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "intra_eu_current_cuota"]
+semantic_role = "m303_deducciones_sector_1_intra_eu_current_cuota"
+continuidad_id = "m303-deducciones-sector-1-intra-eu-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "710"
+number = "710"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "intra_eu_investment_base"]
+semantic_role = "m303_deducciones_sector_1_intra_eu_investment_base"
+continuidad_id = "m303-deducciones-sector-1-intra-eu-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "711"
+number = "711"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "intra_eu_investment_cuota"]
+semantic_role = "m303_deducciones_sector_1_intra_eu_investment_cuota"
+continuidad_id = "m303-deducciones-sector-1-intra-eu-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "712"
+number = "712"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "reagp_base"]
+semantic_role = "m303_deducciones_sector_1_reagp_base"
+continuidad_id = "m303-deducciones-sector-1-reagp-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "713"
+number = "713"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "reagp_cuota"]
+semantic_role = "m303_deducciones_sector_1_reagp_cuota"
+continuidad_id = "m303-deducciones-sector-1-reagp-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "714"
+number = "714"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "rectification_base"]
+semantic_role = "m303_deducciones_sector_1_rectification_base"
+continuidad_id = "m303-deducciones-sector-1-rectification-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "715"
+number = "715"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "rectification_cuota"]
+semantic_role = "m303_deducciones_sector_1_rectification_cuota"
+continuidad_id = "m303-deducciones-sector-1-rectification-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "716"
+number = "716"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "investment_regularisation"]
+semantic_role = "m303_deducciones_sector_1_investment_regularisation"
+continuidad_id = "m303-deducciones-sector-1-investment-regularisation"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "717"
+number = "717"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_1", "total"]
+semantic_role = "m303_deducciones_sector_1_total"
+continuidad_id = "m303-deducciones-sector-1-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "718"
+number = "718"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "domestic_current_base"]
+semantic_role = "m303_deducciones_sector_2_domestic_current_base"
+continuidad_id = "m303-deducciones-sector-2-domestic-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "719"
+number = "719"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "domestic_current_cuota"]
+semantic_role = "m303_deducciones_sector_2_domestic_current_cuota"
+continuidad_id = "m303-deducciones-sector-2-domestic-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "720"
+number = "720"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "domestic_investment_base"]
+semantic_role = "m303_deducciones_sector_2_domestic_investment_base"
+continuidad_id = "m303-deducciones-sector-2-domestic-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "721"
+number = "721"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "domestic_investment_cuota"]
+semantic_role = "m303_deducciones_sector_2_domestic_investment_cuota"
+continuidad_id = "m303-deducciones-sector-2-domestic-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "722"
+number = "722"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "import_current_base"]
+semantic_role = "m303_deducciones_sector_2_import_current_base"
+continuidad_id = "m303-deducciones-sector-2-import-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "723"
+number = "723"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "import_current_cuota"]
+semantic_role = "m303_deducciones_sector_2_import_current_cuota"
+continuidad_id = "m303-deducciones-sector-2-import-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "724"
+number = "724"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "import_investment_base"]
+semantic_role = "m303_deducciones_sector_2_import_investment_base"
+continuidad_id = "m303-deducciones-sector-2-import-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "725"
+number = "725"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "import_investment_cuota"]
+semantic_role = "m303_deducciones_sector_2_import_investment_cuota"
+continuidad_id = "m303-deducciones-sector-2-import-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "726"
+number = "726"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "intra_eu_current_base"]
+semantic_role = "m303_deducciones_sector_2_intra_eu_current_base"
+continuidad_id = "m303-deducciones-sector-2-intra-eu-current-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "727"
+number = "727"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "intra_eu_current_cuota"]
+semantic_role = "m303_deducciones_sector_2_intra_eu_current_cuota"
+continuidad_id = "m303-deducciones-sector-2-intra-eu-current-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "728"
+number = "728"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "intra_eu_investment_base"]
+semantic_role = "m303_deducciones_sector_2_intra_eu_investment_base"
+continuidad_id = "m303-deducciones-sector-2-intra-eu-investment-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "729"
+number = "729"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "intra_eu_investment_cuota"]
+semantic_role = "m303_deducciones_sector_2_intra_eu_investment_cuota"
+continuidad_id = "m303-deducciones-sector-2-intra-eu-investment-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "730"
+number = "730"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "reagp_base"]
+semantic_role = "m303_deducciones_sector_2_reagp_base"
+continuidad_id = "m303-deducciones-sector-2-reagp-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "731"
+number = "731"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "reagp_cuota"]
+semantic_role = "m303_deducciones_sector_2_reagp_cuota"
+continuidad_id = "m303-deducciones-sector-2-reagp-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+constraints = { sign = "non_negative", legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104"] }
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "732"
+number = "732"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "rectification_base"]
+semantic_role = "m303_deducciones_sector_2_rectification_base"
+continuidad_id = "m303-deducciones-sector-2-rectification-base"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "733"
+number = "733"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "rectification_cuota"]
+semantic_role = "m303_deducciones_sector_2_rectification_cuota"
+continuidad_id = "m303-deducciones-sector-2-rectification-cuota"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "734"
+number = "734"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "investment_regularisation"]
+semantic_role = "m303_deducciones_sector_2_investment_regularisation"
+continuidad_id = "m303-deducciones-sector-2-investment-regularisation"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "735"
+number = "735"
+section = ["iva", "deducciones", "sectores_diferenciados", "sector_2", "total"]
+semantic_role = "m303_deducciones_sector_2_total"
+continuidad_id = "m303-deducciones-sector-2-total"
+input_kind = "projection_only"
+legal_refs = ["ley-37-1992:art-101", "ley-37-1992:art-104", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "79"
+number = "79"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_79"
+continuidad_id = "m303-exonerado-390-79"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "80"
+number = "80"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_80"
+continuidad_id = "m303-exonerado-390-80"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "81"
+number = "81"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_81"
+continuidad_id = "m303-exonerado-390-81"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "83"
+number = "83"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_83"
+continuidad_id = "m303-exonerado-390-83"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "84"
+number = "84"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_84"
+continuidad_id = "m303-exonerado-390-84"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "86"
+number = "86"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_86"
+continuidad_id = "m303-exonerado-390-86"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "88"
+number = "88"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_88"
+continuidad_id = "m303-exonerado-390-88"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "89"
+number = "89"
+section = ["iva", "exonerado_390", "resumen_anual"]
+data_type = "ratio"
+semantic_role = "m303_exonerado_390_89"
+continuidad_id = "m303-exonerado-390-89"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "90"
+number = "90"
+section = ["iva", "exonerado_390", "resumen_anual"]
+data_type = "ratio"
+semantic_role = "m303_exonerado_390_90"
+continuidad_id = "m303-exonerado-390-90"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "91"
+number = "91"
+section = ["iva", "exonerado_390", "resumen_anual"]
+data_type = "ratio"
+semantic_role = "m303_exonerado_390_91"
+continuidad_id = "m303-exonerado-390-91"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "92"
+number = "92"
+section = ["iva", "exonerado_390", "resumen_anual"]
+data_type = "ratio"
+semantic_role = "m303_exonerado_390_92"
+continuidad_id = "m303-exonerado-390-92"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "93"
+number = "93"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_93"
+continuidad_id = "m303-exonerado-390-93"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "94"
+number = "94"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_94"
+continuidad_id = "m303-exonerado-390-94"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "95"
+number = "95"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_95"
+continuidad_id = "m303-exonerado-390-95"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "96"
+number = "96"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_96"
+continuidad_id = "m303-exonerado-390-96"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "97"
+number = "97"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_97"
+continuidad_id = "m303-exonerado-390-97"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "98"
+number = "98"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_98"
+continuidad_id = "m303-exonerado-390-98"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "99"
+number = "99"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_99"
+continuidad_id = "m303-exonerado-390-99"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "107"
+number = "107"
+section = ["iva", "exonerado_390", "resumen_anual"]
+data_type = "ratio"
+semantic_role = "m303_exonerado_390_107"
+continuidad_id = "m303-exonerado-390-107"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+min_value = "0"
+max_value = "100"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.resultado-regimen-general"
+number = "iva.resultado-regimen-general"
+section = ["iva", "regimen_general", "totales"]
+semantic_role = "iva_resultado_regimen_general"
+continuidad_id = "iva-resultado-regimen-general"
+form_number = "46"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.compensacion-pendiente-periodos-anteriores"
+number = "110"
+section = ["iva", "resultado"]
+semantic_role = "iva_compensacion_pendiente_anteriores"
+continuidad_id = "iva-compensacion-pendiente-anteriores"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-99"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.compensacion-aplicada-periodo"
+number = "78"
+section = ["iva", "resultado"]
+semantic_role = "iva_compensacion_aplicada_periodo"
+continuidad_id = "iva-compensacion-aplicada-periodo"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-99"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.compensacion-pendiente-periodos-posteriores"
+number = "87"
+section = ["iva", "resultado"]
+semantic_role = "iva_compensacion_pendiente_posteriores"
+continuidad_id = "iva-compensacion-pendiente-posteriores"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-99"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.resultado"
+continuidad_id = "iva-resultado-autoliquidacion"
+number = "69"
+section = ["iva", "resultado"]
+semantic_role = "iva_resultado_autoliquidacion"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.compensacion-disponible-fin-periodo"
+number = "compensacion-disponible-fin-periodo"
+section = ["iva", "resultado"]
+semantic_role = "iva_compensacion_disponible_fin_periodo"
+continuidad_id = "iva-compensacion-disponible-fin-periodo"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+export_exemption_reason = "not_in_record_design"
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-99"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.compensacion-generada-periodo"
+number = "compensacion-generada-periodo"
+section = ["iva", "resultado"]
+semantic_role = "iva_compensacion_generada_periodo"
+continuidad_id = "iva-compensacion-generada-periodo"
+legal_refs = ["ley-37-1992:art-99", "ley-37-1992:art-115", "ley-37-1992:art-116", "rd-1624-1992:art-71", "rd-1624-1992:art-29", "rd-1624-1992:art-30", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+export_exemption_reason = "not_in_record_design"
+[revisions."2021-hasta-06-y-2t".casillas.constraints]
+sign = "non_negative"
+legal_refs = ["ley-37-1992:art-99"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "decl.ejercicio"
+number = "ejercicio"
+section = ["declarante"]
+data_type = "year"
+semantic_role = "filing_year"
+continuidad_id = "filing-year"
+required = true
+input_kind = "informational"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["boe-modelo-303-2008-form", "aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "decl.periodo"
+number = "periodo"
+section = ["declarante"]
+data_type = "period_code"
+semantic_role = "filing_period"
+continuidad_id = "filing-period"
+required = true
+input_kind = "informational"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["boe-modelo-303-2008-form", "aeat-modelo-303-procedure"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "01"
+number = "01"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_01"
+continuidad_id = "dr303-01"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "02"
+number = "02"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_02"
+continuidad_id = "dr303-02"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "03"
+number = "03"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_03"
+continuidad_id = "dr303-03"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "04"
+number = "04"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_04"
+continuidad_id = "dr303-04"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "05"
+number = "05"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_05"
+continuidad_id = "dr303-05"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "06"
+number = "06"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_06"
+continuidad_id = "dr303-06"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "07"
+number = "07"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_07"
+continuidad_id = "dr303-07"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "08"
+number = "08"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_08"
+continuidad_id = "dr303-08"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "09"
+number = "09"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_09"
+continuidad_id = "dr303-09"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "10"
+number = "10"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_10"
+continuidad_id = "dr303-10"
+legal_refs = ["ley-37-1992:art-15", "ley-37-1992:art-69", "ley-37-1992:art-70", "ley-37-1992:art-84", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "11"
+number = "11"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_11"
+continuidad_id = "dr303-11"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "12"
+number = "12"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_12"
+continuidad_id = "dr303-12"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "13"
+number = "13"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_13"
+continuidad_id = "dr303-13"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "14"
+number = "14"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_14"
+continuidad_id = "dr303-14"
+legal_refs = ["ley-37-1992:art-80", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "15"
+number = "15"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_15"
+continuidad_id = "dr303-15"
+legal_refs = ["ley-37-1992:art-80", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "16"
+number = "16"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_16"
+continuidad_id = "dr303-16"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+# The design prints [17] as "Tipo %", a percentage in a five-digit field with two decimals.
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "17"
+number = "17"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_17"
+continuidad_id = "dr303-17"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "18"
+number = "18"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_18"
+continuidad_id = "dr303-18"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-161", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "19"
+number = "19"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_19"
+continuidad_id = "dr303-19"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "20"
+number = "20"
+section = ["iva", "regimen_general", "devengado"]
+data_type = "ratio"
+constraints = { min_value = "0", max_value = "100" }
+semantic_role = "dr303_20"
+continuidad_id = "dr303-20"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "21"
+number = "21"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_21"
+continuidad_id = "dr303-21"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "ley-37-1992:art-161", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "22"
+number = "22"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "dr303_22"
+continuidad_id = "dr303-22"
+legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "iva.autoconsumo.promotor.base.por-tipo"
+continuidad_origin = "not_on_form"
+continuidad_evidence = "aeat-dr-303-2022 no imprime casilla de autoconsumo del promotor. Esta fila suma las bases de autoconsumo declaradas en las filas de cada tipo para contrastarlas con la base total del perfil; no representa una casilla impresa."
+continuidad_id = "iva-autoconsumo-promotor-base-por-tipo"
+number = "iva.autoconsumo.promotor.base.por-tipo"
+section = ["iva", "regimen_general", "devengado"]
+semantic_role = "iva_autoconsumo_promotor_base_por_tipo"
+legal_refs = ["ley-37-1992:art-9", "ley-37-1992:art-79", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+export_exemption_reason = "not_in_record_design"
+
+# The 2021 designs print, at position 46 of page 3, "Informacion adicional -
+# Operaciones no sujetas o con inversion del sujeto pasivo que originan el
+# derecho a deduccion [61]". From 2022 boxes 120 and 122 take its place.
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "61"
+number = "61"
+section = ["iva", "resultado"]
+semantic_role = "dr303_61"
+continuidad_id = "dr303-61"
+legal_refs = ["ley-37-1992:art-69", "ley-37-1992:art-84", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+# Page 4, position 171: "Entregas de bienes objeto de instalacion o montaje en
+# otros Estados miembros [85]", withdrawn by the design in force from period 07.
+[[revisions."2021-hasta-06-y-2t".casillas]]
+id = "85"
+number = "85"
+section = ["iva", "exonerado_390", "resumen_anual"]
+semantic_role = "m303_exonerado_390_85"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Box 85 is printed by the design until June 2021 and by no later design, so no other edition declares it."
+continuidad_id = "m303-exonerado-390-85"
+legal_refs = ["ley-37-1992:art-68", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+additional_source_refs = ["aeat-modelo-303-procedure"]

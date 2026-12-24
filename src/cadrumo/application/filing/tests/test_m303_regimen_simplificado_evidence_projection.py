@@ -43,8 +43,8 @@ from ....domain.calculations.registry.schema_exports import (
     ExportRecordDefinition,
 )
 from ....domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
+    operated_revisions,
     split_exercise_revisions,
 )
 from ....domain.filing_evidence import FilingEvidenceReference
@@ -225,7 +225,7 @@ def _epoch_coordinates() -> tuple[tuple[int, str], ...]:
     """One supported (exercise, first quarterly period) per authored design, so every epoch is exercised."""
     floor = filing_year_envelope().floor
     coordinates: list[tuple[int, str]] = []
-    for design in authored_revisions("303"):
+    for design in operated_revisions("303"):
         if design.valid_to is not None and design.valid_to.year < floor:
             continue
         year = max(design.valid_from.year, floor)

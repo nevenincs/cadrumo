@@ -21,11 +21,11 @@ from ......core.casilla_value_kind import CasillaValueKind
 from ......core.config import Settings
 from ......core.period import Period
 from ......domain.calculations.registry.schema_references import RegistrySnapshotRef, TemporalProjectionDirection
-from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ......domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
 from .....persistence.storage.tests.secure_sql import TestRuntimeProfile
 from .....persistence.tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from ..declarations_observations import (
-    read_guard_policy_from_snapshot,
+    register_read_guard_policy,
     registry_observation_from_filed_declaration,
     registry_snapshot_for_declaration,
     with_derived_303_compensation_available_observation,
@@ -37,8 +37,8 @@ from .declarations_support import declaration_row
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 _ENVELOPE = filing_year_envelope()
-#: One year before the first authored one and one after the last: neither has an edition of its own.
-_UNAUTHORED = (_ENVELOPE.floor - 1, _ENVELOPE.horizon + 1)
+#: One year before the first authored one, and one after the last supported one.
+_UNAUTHORED = (min(revision.valid_from.year for revision in authored_revisions("303")) - 1, _ENVELOPE.horizon + 1)
 _BUCKET_ID = "5d0b0f0a-3c41-4f0e-9a52-0c8f5a7f2b11"
 _AEAT = Settings.external_constants().aeat
 _LISTING_URL = f"{_AEAT.domains.www6}{_AEAT.sede_paths.declarations_listing}"
@@ -105,11 +105,11 @@ def test_every_year_of_the_envelope_and_one_either_side_has_a_snapshot_to_read_a
             snapshot = registry_snapshot_for_declaration(row, operation=operation)
 
             assert snapshot.filing_year == year
-            assert read_guard_policy_from_snapshot(snapshot).allowed_hosts
+            assert register_read_guard_policy(row, operation=operation).allowed_hosts
             # A year read from another year's edition says so; it is never passed off as its own.
             projected = snapshot.revision_projection_direction is not TemporalProjectionDirection.AUTHORED
             assert projected == (snapshot.authored_filing_year != year)
-            if year < _ENVELOPE.floor:
+            if year == _UNAUTHORED[0]:
                 assert projected
 
 

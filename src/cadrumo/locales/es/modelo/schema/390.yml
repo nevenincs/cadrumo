@@ -1673,6 +1673,8 @@ modelo:
           year:
             heading: Ejercicio
         column:
+          actividad-desarrollada:
+            heading: Actividad desarrollada
           fecha-poder-ddmmaaaa:
             heading: Fecha del poder
           nif:
@@ -1685,6 +1687,10 @@ modelo:
             heading: Reducción por actividad en municipios afectados por la DANA
           reducciones-total:
             heading: Reducciones (total)
+          regularizacion-de-inversiones:
+            heading: Regularización de inversiones
+          suma-de-deducciones:
+            heading: Suma de deducciones
         page:
           pag-1:
             heading: Página 1
@@ -1719,12 +1725,32 @@ modelo:
             heading: Actividad 1
           actividad-2:
             heading: Actividad 2
+          adqui-intra-bienes-corrientes:
+            heading: Adquisiciones intracomunitarias de bienes corrientes
+          adqui-intra-bienes-inversion:
+            heading: Adquisiciones intracomunitarias de bienes de inversión
+          adqui-intra-servicios:
+            heading: Adquisiciones intracomunitarias de servicios
+          adquis-intracomunit-bienes:
+            heading: Adquisiciones intracomunitarias de bienes
+          adquis-intracomunit-servicios:
+            heading: Adquisiciones intracomunitarias de servicios
+          bienes-corrientes:
+            heading: Bienes corrientes
+          bienes-inversion:
+            heading: Bienes de inversión
+          bienes-y-servic:
+            heading: Bienes y servicios
           compensac-reg-especial-agric-ganad-pesca:
             heading: Compensaciones del régimen especial de agricultura, ganadería
               y pesca
           cuotas-deducibles-en-virtud-de-resolucion-aa4c5d:
             heading: Cuotas deducibles por resolución o sentencia firme con tipos
               no vigentes
+          import-bienes-corrientes:
+            heading: Importaciones de bienes corrientes
+          importacion-bienes-inversion:
+            heading: Importaciones de bienes de inversión
           importes-de-las-adquisiciones-de-bienes-r-d3ef1e:
             heading: Adquisiciones de bienes en el régimen especial del criterio de
               caja
@@ -1742,10 +1768,30 @@ modelo:
             heading: Modificación de bases y cuotas
           modificac-bases-y-cuotas-intragrupo:
             heading: Modificación de bases y cuotas de operaciones intragrupo
+          oper-inter-bienes-de-inversion:
+            heading: 'Operaciones interiores: bienes de inversión'
+          oper-inter-corrientes-bienes-y-servic:
+            heading: 'Operaciones interiores corrientes: bienes y servicios'
+          oper-intra-bienes-de-inversion:
+            heading: 'Operaciones intragrupo: bienes de inversión'
+          oper-intragrupo-corrientes:
+            heading: Operaciones intragrupo corrientes
+          operaciones-intragrupo:
+            heading: Operaciones intragrupo
+          recargo-de-equivalencia:
+            heading: Recargo de equivalencia
           rectificacion-de-deducciones:
             heading: Rectificación de deducciones
           rectificacion-de-deducciones-intragrupo:
             heading: Rectificación de deducciones de operaciones intragrupo
+          reg-espec-agencias-viajes:
+            heading: Régimen especial de las agencias de viajes
+          reg-espec-bienes-usados:
+            heading: Régimen especial de bienes usados
+          reg-ordin:
+            heading: Régimen ordinario
+          regimen-especial-criterio-caja:
+            heading: Régimen especial del criterio de caja
           represent-1:
             heading: Representante 1
           represent-2:
@@ -1805,12 +1851,57 @@ modelo:
             heading: Sujeto pasivo
           10-volumen-de-operaciones:
             heading: Volumen de operaciones
+          11-oper-especificas:
+            heading: 11. Operaciones específicas
           12-prorratas:
             heading: Prorratas
+          13-reg-deducc-diferenc:
+            heading: 13. Regímenes de deducción diferenciados
+          13-reg-deducc-diferenc-1:
+            heading: 13. Regímenes de deducción diferenciados. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Regímenes de deducción diferenciados. 1. IVA deducible:
+              adquisiciones intracomunitarias'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Regímenes de deducción diferenciados. 1. IVA deducible:
+              importaciones'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Regímenes de deducción diferenciados. 1. IVA deducible:
+              operaciones interiores'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Regímenes de deducción diferenciados. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Regímenes de deducción diferenciados. 2. IVA deducible:
+              adquisiciones intracomunitarias'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Regímenes de deducción diferenciados. 2. IVA deducible:
+              importaciones'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Regímenes de deducción diferenciados. 2. IVA deducible:
+              operaciones interiores'
+          13-reg-deducc-diferenc-3:
+            heading: 13. Regímenes de deducción diferenciados. 3
+          13-reg-deducc-diferenc-3-iva-ded-adquisic-92440f:
+            heading: '13. Regímenes de deducción diferenciados. 3. IVA deducible:
+              adquisiciones intracomunitarias'
+          13-reg-deducc-diferenc-3-iva-ded-importaciones:
+            heading: '13. Regímenes de deducción diferenciados. 3. IVA deducible:
+              importaciones'
+          13-reg-deducc-diferenc-3-iva-ded-operac-i-5ea9dc:
+            heading: '13. Regímenes de deducción diferenciados. 3. IVA deducible:
+              operaciones interiores'
           2-devengo:
             heading: Devengo
           3-datos-estadisticos:
             heading: Datos estadísticos
+          3-datos-estadisticos-a:
+            heading: 3. Datos estadísticos. A
+          3-datos-estadisticos-a-actividades:
+            heading: '3. Datos estadísticos. A: Actividades'
+          3-datos-estadisticos-b:
+            heading: 3. Datos estadísticos. B
+          3-datos-estadisticos-c:
+            heading: 3. Datos estadísticos. C
           4-representante-personas-fisicas-comunid-bienes:
             heading: Representante · Personas físicas y comunidades de bienes
           4-representante-personas-juridicas:
@@ -1873,6 +1964,10 @@ modelo:
             heading: Régimen simplificado · Actividad 1
           6-operaciones-reg-simplificado-actividad-2:
             heading: Régimen simplificado · Actividad 2
+          7-resultado-liquidacion-anual:
+            heading: 7. Resultado de la liquidación anual
+          8-tributacion-razon-de-territorio:
+            heading: 8. Tributación por razón de territorio
           9-resultado-de-las-liquidaciones:
             heading: Resultado de las liquidaciones
           general:

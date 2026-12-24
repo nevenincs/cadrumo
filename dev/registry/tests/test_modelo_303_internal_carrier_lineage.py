@@ -21,8 +21,8 @@ from cadrumo.domain.calculations.registry.revision_contracts import DeclaredPred
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.schema_surfaces import CasillaDefinition
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
+    operated_revisions,
     revision_covering,
 )
 
@@ -33,7 +33,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _MODELO = "303"
 # The edition covering the support floor states the carriers; the edition authored after it continues them.
-_AUTHORED_EDITIONS = tuple(str(revision.id) for revision in authored_revisions(_MODELO))
+_AUTHORED_EDITIONS = tuple(str(revision.id) for revision in operated_revisions(_MODELO))
 _STATING_EDITION = str(revision_covering(_MODELO, filing_year_envelope().floor).id)
 _CONTINUING_EDITION = _AUTHORED_EDITIONS[_AUTHORED_EDITIONS.index(_STATING_EDITION) + 1]
 # Carrier casilla -> the printed boxes its grounding must find on each cited design line.

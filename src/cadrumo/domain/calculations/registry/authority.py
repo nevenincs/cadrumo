@@ -55,6 +55,7 @@ from .authority_store import (
     SQLiteAuthorityReader,
 )
 from .errors import RegistrySnapshotError, RegistryValidationError
+from .revision_selection_use import RevisionSelectionUse
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -487,6 +488,7 @@ class _SnapshotProjectionKey:
     on: date | None
     revision_id: RevisionId | None
     grade: RegistryAuthorityGrade
+    use: RevisionSelectionUse
 
 
 @dataclass(frozen=True, slots=True, weakref_slot=True)
@@ -749,6 +751,48 @@ class PinnedAuthorityOperation:
         grade = reachable_authority_grade(revision.effective_authority_grade, resolution.projection_direction)
         return self.snapshot(modelo_id, filing_year=filing_year, period=period, on=on, grade=grade)
 
+    def filed_document_snapshot(
+        self,
+        modelo_id: str | Modelo,
+        *,
+        filing_year: int,
+        period: str,
+    ) -> RegistrySnapshot:
+        """Return the snapshot a document already filed is read with.
+
+        A filed document was written in the design in force for its own year and
+        period, which can lie outside the years the registry supports. An
+        edition authored for exactly that coordinate, and carrying a file
+        layout, is used to read it. Every other coordinate is read as
+        :meth:`reading_snapshot` reads it.
+
+        This selects a design to read by and nothing more. It is asked for at
+        the lowest grade, applies no calculation delta, and leaves the edition a
+        calculation, a verification or an export of that year resolves to as it
+        was.
+        """
+        from .temporal import select_revision_metadata
+
+        normalized = Modelo(modelo_id).value
+        own = select_revision_metadata(
+            self.modelo_directory(normalized),
+            filing_year=filing_year,
+            period=period,
+            use=RevisionSelectionUse.FILED_DOCUMENT,
+        )
+        operated = self.revision_for_context(normalized, filing_year=filing_year, period=period)
+        if own.id == operated.id or not self.revision_with_export_layouts(normalized, own.id).export_layouts:
+            return self.reading_snapshot(normalized, filing_year=filing_year, period=period)
+        return self._shared_snapshot(
+            normalized,
+            filing_year=filing_year,
+            period=period,
+            on=None,
+            revision_id=None,
+            grade=RegistryAuthorityGrade.APPLICABILITY,
+            use=RevisionSelectionUse.FILED_DOCUMENT,
+        )
+
     def snapshot(
         self,
         modelo_id: str | Modelo,
@@ -766,13 +810,33 @@ class PinnedAuthorityOperation:
         request coordinate. Sharing needs the reader's
         accounted cache; any other reader builds afresh on every call.
         """
+        return self._shared_snapshot(
+            Modelo(modelo_id).value,
+            filing_year=filing_year,
+            period=period,
+            on=on,
+            revision_id=revision_id,
+            grade=grade,
+            use=RevisionSelectionUse.OPERATION,
+        )
+
+    def _shared_snapshot(
+        self,
+        normalized: str,
+        *,
+        filing_year: int,
+        period: str,
+        on: date | None,
+        revision_id: RevisionId | None,
+        grade: RegistryAuthorityGrade,
+        use: RevisionSelectionUse,
+    ) -> RegistrySnapshot:
         from .schema import RegistrySnapshot
 
-        normalized = Modelo(modelo_id).value
         reader = self.reader
         if not isinstance(reader, SQLiteAuthorityReader):
             return self._build_snapshot(
-                normalized, filing_year=filing_year, period=period, on=on, revision_id=revision_id, grade=grade
+                normalized, filing_year=filing_year, period=period, on=on, revision_id=revision_id, grade=grade, use=use
             )
         key = _SnapshotProjectionKey(
             modelo_id=normalized,
@@ -781,12 +845,13 @@ class PinnedAuthorityOperation:
             on=on,
             revision_id=revision_id,
             grade=grade,
+            use=use,
         )
         value = reader.retain_projection(
             key,
             pin=self.generation,
             build=lambda: self._build_snapshot(
-                normalized, filing_year=filing_year, period=period, on=on, revision_id=revision_id, grade=grade
+                normalized, filing_year=filing_year, period=period, on=on, revision_id=revision_id, grade=grade, use=use
             ),
         )
         if not isinstance(value, RegistrySnapshot):
@@ -839,6 +904,7 @@ class PinnedAuthorityOperation:
             on=on,
             revision_id=revision_id,
             grade=grade,
+            use=RevisionSelectionUse.OPERATION,
         )
 
     def snapshot_proof_contract(self) -> SnapshotProofContract | None:
@@ -889,6 +955,7 @@ class PinnedAuthorityOperation:
         on: date | None,
         revision_id: RevisionId | None,
         grade: RegistryAuthorityGrade,
+        use: RevisionSelectionUse,
     ) -> RegistrySnapshot:
         from .governed_fact_scope import validating_governed_facts
         from .schema_catalogues import RegistryCatalogues
@@ -903,6 +970,7 @@ class PinnedAuthorityOperation:
             period=period,
             on=on,
             revision_id=revision_id,
+            use=use,
         )
         revision = self.revision_with_export_layouts(normalized, selected.id)
         modelo = directory.materialize(revision)
@@ -918,7 +986,7 @@ class PinnedAuthorityOperation:
         )
         proof = (
             self._usable_snapshot_proof(selected, normalized, filing_year=filing_year, period=period, grade=grade)
-            if on is None and revision_id is None
+            if on is None and revision_id is None and use is RevisionSelectionUse.OPERATION
             else None
         )
         with validating_governed_facts(self):
@@ -933,6 +1001,7 @@ class PinnedAuthorityOperation:
                 grade=grade,
                 revision_directory=directory,
                 proof=proof,
+                use=use,
             )
 
     def resolve_governed_fact(self, query: GovernedFactQuery) -> ResolvedGovernedFact:

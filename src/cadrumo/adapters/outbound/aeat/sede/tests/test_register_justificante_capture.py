@@ -53,8 +53,7 @@ async def test_receipt_capture_rechecks_exact_register_row(monkeypatch: pytest.M
         return "artefact", b"receipt"
 
     page = SimpleNamespace(content=content)
-    monkeypatch.setattr(module, "registry_snapshot_for_declaration", lambda *args, **kwargs: object())
-    monkeypatch.setattr(module, "read_guard_policy_from_snapshot", lambda snapshot: module.READ_GUARD_POLICY)
+    monkeypatch.setattr(module, "register_read_guard_policy", lambda *args, **kwargs: module.READ_GUARD_POLICY)
     monkeypatch.setattr(module, "drive_search", search)
     monkeypatch.setattr(
         module, "register_rows_from_snapshot", lambda *args, **kwargs: () if change == "missing" else (current,)

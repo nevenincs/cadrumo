@@ -18,9 +18,9 @@ from cadrumo.domain.calculations.registry.schema_references import (
 )
 from cadrumo.domain.calculations.registry.temporal import revision_temporal_resolution, select_revision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
     open_ended_revision,
+    operated_revisions,
     revision_covering,
     split_exercise_revisions,
 )
@@ -47,7 +47,7 @@ _SPLIT_2T_3T = split_exercise_revisions("303", early_period="2T", late_period="3
 _SPLIT_1T_2T = split_exercise_revisions("303", early_period="1T", late_period="2T")
 _SPLIT_IDS = {str(revision.id) for pair in (_SPLIT_2T_3T, _SPLIT_1T_2T) for revision in pair}
 #: The editions authored for exactly one whole exercise, oldest first.
-_WHOLE_YEAR_REVISIONS = tuple(revision for revision in authored_revisions("303") if str(revision.id) not in _SPLIT_IDS)
+_WHOLE_YEAR_REVISIONS = tuple(revision for revision in operated_revisions("303") if str(revision.id) not in _SPLIT_IDS)
 _LAST_WHOLE_YEAR = _WHOLE_YEAR_REVISIONS[-1]
 _ALL_PERIODS = ("1T", "2T", "3T", "4T", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12")
 

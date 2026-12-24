@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, operated_revisions
 
 from ..analysis.cross_revision_wire_shape import adjacent_revision_pairs, cross_revision_wire_shape_transitions
 from ..compiler.authority import compiled_bundled_authority
@@ -111,7 +111,7 @@ def test_adjacency_follows_validity_order_not_folder_names() -> None:
     """303's 2024 mid-year pair sorts backwards by folder name; validity order puts it right."""
     modelo = compiled_bundled_authority().modelo("303")
     ids = {str(revision) for revision in modelo.revisions}
-    in_validity_order = [str(revision.id) for revision in authored_revisions("303")]
+    in_validity_order = [str(revision.id) for revision in operated_revisions("303")]
 
     pairs = adjacent_revision_pairs(modelo, ids)
 

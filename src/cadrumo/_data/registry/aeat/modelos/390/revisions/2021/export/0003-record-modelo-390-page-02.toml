@@ -1,0 +1,59 @@
+[[revisions.2021.export_layouts]]
+id = "generated-modelo-390-2021-fichero"
+
+[[revisions.2021.export_layouts.records]]
+id = "modelo-390-page-02"
+record_type = "page_02"
+order = 1
+encoding = "iso-8859-1"
+line_ending = "crlf"
+required = true
+
+[[revisions.2021.export_layouts.records.fields]]
+id = "modelo-390-page-02-casilla-cuota-devengada-total"
+offset = 1033
+length = 17
+kind = "casilla"
+casilla_id = "iva.anual.cuota-devengada-total"
+data_type = "money"
+required = false
+padding = "left_zero"
+justification = "right"
+signed = true
+design_type = "N"
+legal_refs = [
+    "ley-37-1992:art-88",
+    "ley-37-1992:art-161",
+    "rd-1624-1992:art-71",
+    "orden-eha-3111-2009:art-1",
+]
+source_refs = ["aeat-dr-390-2021"]
+
+[[revisions.2021.export_layouts.records.fields]]
+id = "modelo-390-page-02-reserved-1458"
+offset = 1050
+length = 150
+kind = "filler"
+data_type = "text"
+required = false
+padding = "right_space"
+justification = "left"
+signed = false
+legal_refs = ["orden-eha-3111-2009:art-1"]
+source_refs = ["aeat-dr-390-2021"]
+
+[[revisions.2021.export_layouts.records.fields]]
+id = "modelo-390-page-02-close"
+offset = 1200
+length = 12
+kind = "literal"
+literal = "</T39002000>"
+data_type = "text"
+required = true
+padding = "none"
+justification = "none"
+signed = false
+legal_refs = ["orden-eha-3111-2009:art-1"]
+source_refs = ["aeat-dr-390-2021"]
+
+[revisions.2021.export_layouts.records.row_field_casilla_ids]

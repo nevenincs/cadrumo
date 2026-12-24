@@ -15,14 +15,6 @@ legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 source_refs = ["aeat-modelo-303-procedure"]
 
 [[revisions.2022.application_links]]
-id = "modelo-303-extractor"
-surface = "extractor"
-consumer = "cadrumo.adapters.inbound.declaracion.parser.parse_declaracion"
-requires_snapshot = true
-legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
-source_refs = ["aeat-modelo-303-procedure"]
-
-[[revisions.2022.application_links]]
 id = "modelo-303-review"
 surface = "review"
 consumer = "cadrumo.application.filing.review"
@@ -70,10 +62,3 @@ requires_snapshot = true
 legal_refs = ["orden-eha-3786-2008:art-1", "ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71"]
 source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 
-[[revisions.2022.application_links]]
-id = "modelo-303-export"
-surface = "export"
-consumer = "cadrumo.application.filing.export_draft"
-requires_snapshot = true
-legal_refs = ["orden-eha-3786-2008:art-1", "ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71"]
-source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]

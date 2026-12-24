@@ -27,7 +27,7 @@ from cadrumo.domain.calculations.registry.formula_runtime import calculate_regis
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import resolve_ledger_iva_aggregation_binding_values
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions
 from cadrumo.domain.calculations.registry.tests.modelo_303_registry_constants import (
     M303_SUPPORTED_EDITION_IDS,
     m303_record_design_source,
@@ -42,7 +42,7 @@ _REVISIONS = M303_SUPPORTED_EDITION_IDS
 #: A filing coordinate that selects each edition by its annual period: its first exercise and "4T".
 _ANNUAL_COORDINATES = [
     (revision.valid_from.year, str(revision.id))
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if str(revision.id) in _REVISIONS and "4T" in revision.period_selector.periods_for_year(revision.valid_from.year)
 ]
 

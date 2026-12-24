@@ -21,7 +21,7 @@ from ..schema import ModeloDefinition, ModeloRevision
 from ..schema_catalogues import RegistryCatalogues
 from ..schema_verification import VerificationFindingKind
 from ..temporal import select_revision
-from .authored_editions import filing_year_envelope, revision_covering, split_exercise_revisions
+from .authored_editions import filing_year_envelope, operated_revisions, revision_covering, split_exercise_revisions
 from .snapshot_support import build_snapshot
 
 # The exercise whose design the registry splits between its first quarter and the periods after it
@@ -53,7 +53,7 @@ RECONCILING_PREDICATE = "equals:iva-autoconsumo-promotor-base-equals-por-tipo"
 
 def revisions(load_modelo_303: Callable[[], tuple[ModeloDefinition, RegistryCatalogues]]) -> tuple[ModeloRevision, ...]:
     modelo, _ = load_modelo_303()
-    return tuple(sorted(modelo.revisions.values(), key=lambda revision: revision.valid_from))
+    return tuple(modelo.revisions[str(edition.id)] for edition in operated_revisions("303"))
 
 
 def calculate(

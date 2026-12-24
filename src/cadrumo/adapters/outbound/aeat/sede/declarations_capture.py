@@ -37,9 +37,9 @@ from .declarations_observations import (
     FiledDeclaracionArtefactSink,
     declaration_pdf_extraction_profile_provisional,
     observed_casillas_from_declaration_pdf,
-    read_guard_policy_from_snapshot,
     read_submitted_file,
     record_submitted_file_extraction_error,
+    register_read_guard_policy,
     register_row_artefact,
     registry_snapshot_for_declaration,
     store_artefact,
@@ -201,7 +201,7 @@ async def capture_filed_declaration_observation_from_row(
     engine_page = page if through_engine else None
     authenticated_identity = (session.identity_nif or "").strip()
     snapshot = registry_snapshot or registry_snapshot_for_declaration(declaration, operation=operation)
-    read_policy = read_guard_policy_from_snapshot(snapshot)
+    read_policy = register_read_guard_policy(declaration, operation=operation)
     filing_period = declaration.period
     observation_key = (declaration.modelo, declaration.ejercicio, filing_period, declaration.expediente_id)
     from pydantic import AnyHttpUrl

@@ -33,6 +33,7 @@ from .orden_applicability import RevisionLegalApplicabilityWindow, validate_orde
 from .period_selector_match import registry_period_for_request
 from .reference_checks import check_all_id_references
 from .revision_context import records_by_id
+from .revision_selection_use import RevisionSelectionUse
 from .schema import BindingDefinition, FormulaDefinition, ModeloDefinition, ModeloRevision, RegistrySnapshot
 from .schema_base import CasillaDataType, DateAxis, SourceCitation, filing_period_from_scope
 from .schema_catalogues import RegistryCatalogues
@@ -351,6 +352,7 @@ def build_validated_snapshot(
     grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
     revision_directory: ModeloRevisionDirectory | None = None,
     proof: SnapshotCrossCheckProof | None = None,
+    use: RevisionSelectionUse = RevisionSelectionUse.OPERATION,
 ) -> RegistrySnapshot:
     """Return a selected snapshot after the caller has validated ``modelo``.
 
@@ -378,11 +380,16 @@ def build_validated_snapshot(
     request names neither ``on`` nor ``revision_id`` and the proof's key and
     revision equal this request's canonical key and selected revision.
 
+    ``use`` is passed to the revision selector unchanged. Publication proves
+    selections for an operation only, so a proof is refused for any other use.
+
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloDefinition`.
     """
     if proof is not None and (on is not None or revision_id is not None):
         raise InternalInvariantError("a snapshot proof covers only requests without on or revision_id")
+    if proof is not None and use is not RevisionSelectionUse.OPERATION:
+        raise InternalInvariantError("a snapshot proof covers only a revision selected for an operation")
     context = _SnapshotCheckContext(
         modelo=modelo,
         catalogues=catalogues,
@@ -400,12 +407,14 @@ def build_validated_snapshot(
         on=on,
         revision_id=revision_id,
         support=catalogues.supported_filing_years,
+        use=use,
     )
     temporal_resolution = revision_temporal_resolution(
         revision,
         filing_year=filing_year,
         period=period,
         support=catalogues.supported_filing_years,
+        use=use,
     )
     # Selection data, not a cross-check: a publication proof covers the checks of
     # the request it recorded, and the year a revision authors is the one fact a

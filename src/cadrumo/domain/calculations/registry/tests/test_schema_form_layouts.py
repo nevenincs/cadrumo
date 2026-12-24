@@ -33,7 +33,7 @@ from ..schema_form_layouts import (
     FormSectionDefinition,
     FormUnplacedReason,
 )
-from .authored_editions import authored_revisions, filing_year_envelope
+from .authored_editions import filing_year_envelope, operated_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -64,7 +64,7 @@ def _layout(**overrides: object) -> FormLayoutDefinition:
     )
     payload: dict[str, object] = {
         "id": "form-layout",
-        "revision_id": str(authored_revisions("303")[-1].id),
+        "revision_id": str(operated_revisions("303")[-1].id),
         "seed_source": "export_record_design",
         "generator_version": 1,
         "source_state_digest": _DIGEST,

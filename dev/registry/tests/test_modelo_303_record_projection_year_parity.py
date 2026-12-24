@@ -53,8 +53,8 @@ from cadrumo.domain.calculations.registry.ledger_iva_bindings import (
 )
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
+    operated_revisions,
     revision_covering,
 )
 from cadrumo.domain.calculations.registry.tests.modelo_303_registry_constants import (
@@ -80,7 +80,7 @@ _SECOND_REVISION = _REVISIONS[_REVISIONS.index(_FLOOR_REVISION) + 1]
 #: A filing coordinate that selects each edition by its annual period: its first exercise and "4T".
 _ANNUAL_COORDINATES = [
     (revision.valid_from.year, str(revision.id))
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if str(revision.id) in _REVISIONS and "4T" in revision.period_selector.periods_for_year(revision.valid_from.year)
 ]
 
@@ -266,8 +266,8 @@ def test_dropping_box_11_from_the_baseline_reds_the_gate_in_every_edition(tmp_pa
         revision_id=_FLOOR_REVISION,
         section="casillas",
         member='id = "11"',
-        find='input_kind = "computed"\nformula = "modelo-303-dr303-11-projection"\n',
-        replace="",
+        find='formula = "modelo-303-dr303-11-projection", input_kind = "computed"',
+        replace='input_kind = "manual"',
     )
 
     kinds = _m303_kinds(scratch_root, "11")
@@ -284,8 +284,8 @@ def test_reintroducing_the_per_year_override_reds_the_cross_edition_gate(tmp_pat
         revision_id=_FLOOR_REVISION,
         section="casillas",
         member='id = "11"',
-        find='input_kind = "computed"\nformula = "modelo-303-dr303-11-projection"\n',
-        replace="",
+        find='formula = "modelo-303-dr303-11-projection", input_kind = "computed"',
+        replace='input_kind = "manual"',
     )
     manifest = modelo_dir / "revisions" / _SECOND_REVISION / "revision.toml"
     manifest.write_text(

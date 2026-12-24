@@ -1,0 +1,9 @@
+[[revisions."2021-hasta-06-y-2t".workbook_parity_refs]]
+id = "modelo-303-dr"
+workbook_source = "aeat-dr-303-2021-hasta-periodo-06"
+fixture_id = "modelo-303-2021-hasta-06-y-2t-record-design-layout"
+formula_coverage = "static_layout"
+runner_required = false
+tolerance = "0.00"
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+source_refs = ["aeat-dr-303-2021-hasta-periodo-06"]

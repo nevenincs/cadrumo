@@ -1,4 +1,4 @@
-[[revisions."2022".applicability]]
+[[revisions."2021-hasta-06-y-2t".applicability]]
 id = "m303-seed"
 applicable_entity_types = ["legal_entity", "natural_person", "attribution_entity"]
 required_income_categories = ["actividad_economica"]

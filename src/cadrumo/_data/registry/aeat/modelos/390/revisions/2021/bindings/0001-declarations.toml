@@ -1,0 +1,910 @@
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-registro-de-devolucion-mensual"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-registro-de-devolucion-mensual", offset = 109, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-116", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-30", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-regimen-especial-del-grupo-de-entidades"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-regimen-especial-del-grupo-de-entidades", offset = 110, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-quinquies", "ley-37-1992:art-163-sexies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-numero-de-grupo"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-numero-de-grupo", offset = 111, length = 7, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-nonies", "ley-37-1992:art-163-quinquies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-dominante"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-dominante", offset = 118, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-nonies", "ley-37-1992:art-163-quinquies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-dependiente"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-dependiente", offset = 119, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-nonies", "ley-37-1992:art-163-quinquies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-tipo-regimen-especial-aplicable-art-163-sexies-cinco-si-o-no"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-tipo-regimen-especial-aplicable-art-163-sexies-cinco-si-o-no", offset = 120, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-sexies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.sujeto-pasivo-nif-entidad-dominante"
+provider = { kind = "manual_input", record = "page_1", field = "sujeto-pasivo-nif-entidad-dominante", offset = 121, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-163-nonies", "ley-37-1992:art-163-quinquies", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.devengo-sustitutiva"
+provider = { kind = "manual_input", record = "page_1", field = "devengo-sustitutiva", offset = 133, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.devengo-sustitutiva-por-rectificacion-de-cuotas"
+provider = { kind = "manual_input", record = "page_1", field = "devengo-sustitutiva-por-rectificacion-de-cuotas", offset = 134, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-principal"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-principal", offset = 148, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-principal"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-principal", offset = 188, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-principal"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-principal", offset = 189, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-1a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-otras-1a", offset = 193, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-1a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-otras-1a", offset = 233, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-1o"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-otras-1o", offset = 234, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-2a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-otras-2a", offset = 238, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-2a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-otras-2a", offset = 278, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-2o"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-otras-2o", offset = 279, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-3a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-otras-3a", offset = 283, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-3a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-otras-3a", offset = 323, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-3o"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-otras-3o", offset = 324, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-4a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-otras-4a", offset = 328, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-4a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-otras-4a", offset = 368, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-4o"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-otras-4o", offset = 369, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-a-actividades-otras-5a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-a-actividades-otras-5a", offset = 373, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-b-clave-de-actividad-otras-5a"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-b-clave-de-actividad-otras-5a", offset = 413, length = 1, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-c-epigrafe-i-a-e-otras-5o"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-c-epigrafe-i-a-e-otras-5o", offset = 414, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-d-declaracion-anual-operac-con-terceras-personas"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-d-declaracion-anual-operac-con-terceras-personas", offset = 418, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1065-2007:art-31", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-declaracion-conjunta-nif"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-declaracion-conjunta-nif", offset = 419, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1065-2007:art-31", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.datos-estadisticos-declaracion-conjunta-razon-social"
+provider = { kind = "manual_input", record = "page_1", field = "datos-estadisticos-declaracion-conjunta-razon-social", offset = 428, length = 37, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1065-2007:art-31", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-nif"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-nif", offset = 465, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-apellidos-y-nombre-razon-social"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-apellidos-y-nombre-razon-social", offset = 474, length = 80, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-calle-pza-avda"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-calle-pza-avda", offset = 554, length = 2, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-nombre-de-la-via-publica"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-nombre-de-la-via-publica", offset = 556, length = 17, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-numero"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-numero", offset = 573, length = 5, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-esc"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-esc", offset = 578, length = 2, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-piso"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-piso", offset = 580, length = 2, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-prta"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-prta", offset = 582, length = 2, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-telefono"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-telefono", offset = 584, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-municipio"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-municipio", offset = 593, length = 20, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-provincia"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-provincia", offset = 613, length = 15, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-fisicas-comunid-bienes-represent-codigo-postal"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-fisicas-comunid-bienes-represent-codigo-postal", offset = 628, length = 5, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-1-nombre-y-apellidos"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-1-nombre-y-apellidos", offset = 633, length = 80, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-1-nif"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-1-nif", offset = 713, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-1-fecha-poder-ddmmaaaa"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-1-fecha-poder-ddmmaaaa", offset = 722, length = 8, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-1-notaria"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-1-notaria", offset = 730, length = 12, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-2-nombre-y-apellidos"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-2-nombre-y-apellidos", offset = 742, length = 80, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-2-nif"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-2-nif", offset = 822, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-2-fecha-poder-ddmmaaaa"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-2-fecha-poder-ddmmaaaa", offset = 831, length = 8, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-2-notaria"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-2-notaria", offset = 839, length = 12, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-3-nombre-y-apellidos"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-3-nombre-y-apellidos", offset = 851, length = 80, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-3-nif"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-3-nif", offset = 931, length = 9, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-3-fecha-poder-ddmmaaaa"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-3-fecha-poder-ddmmaaaa", offset = 940, length = 8, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_1.representante-personas-juridicas-represent-3-notaria"
+provider = { kind = "manual_input", record = "page_1", field = "representante-personas-juridicas-represent-3-notaria", offset = 948, length = 12, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-164", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+# Apartado 7 inputs read from the year's Modelo 303 autoliquidaciones.
+#
+# [85] "Compensacion de cuotas del ejercicio anterior": the Manual practico de
+# IVA, capitulo 9 (2022 pag. 237, same text 2023-2025), makes it the credit
+# "generadas en ejercicios anteriores y aplicadas en el ejercicio (es decir, que
+# se hubiesen consignado en la casilla 78 de alguna de las autoliquidaciones del
+# periodo)". Credit generated inside the year and applied later in it is not in
+# [85]. The oldest credit is applied first, as the manual's second example
+# (pag. 239-240, [85] = 200 out of 400 applied) shows, so the figure is the part
+# of the year's opening box [110] its box [78] entries consumed: one output of
+# the same FIFO partition as [97] and [662].
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.indicador-de-pagina-complementaria"
+provider = { kind = "manual_input", record = "page_5", field = "indicador-de-pagina-complementaria", offset = 12, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-epigrafe-i-a-e"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-epigrafe-i-a-e", offset = 13, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-122", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-1"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-1", offset = 17, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-1"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-1", offset = 27, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-2"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-2", offset = 44, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-2"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-2", offset = 54, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-3"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-3", offset = 71, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-3"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-3", offset = 81, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-4"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-4", offset = 98, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-4"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-4", offset = 108, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-5"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-5", offset = 125, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-5"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-5", offset = 135, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-6"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-6", offset = 152, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-6"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-6", offset = 162, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-7"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-a-no-unidades-modulo-7", offset = 179, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-b-importe-modulo-7"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-b-importe-modulo-7", offset = 189, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-c-cuota-devengada-operaciones-corrientes"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-c-cuota-devengada-operaciones-corrientes", offset = 206, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-lorca"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-lorca", offset = 223, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-d-cuota-soportadas-operaciones-corrientes"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-d-cuota-soportadas-operaciones-corrientes", offset = 240, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-e-indice-corrector"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-e-indice-corrector", offset = 257, length = 3, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-f-resultado"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-f-resultado", offset = 260, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-g-porcentaje-cuota-minima"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-g-porcentaje-cuota-minima", offset = 277, length = 5, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-h-devolucion-cuotas-soportadas-otros-paises"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-h-devolucion-cuotas-soportadas-otros-paises", offset = 282, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-i-cuota-minima"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-i-cuota-minima", offset = 299, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-1-cuota-derivada-regimen-simplificado-j1"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-1-cuota-derivada-regimen-simplificado-j1", offset = 316, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-epigrafe-i-a-e"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-epigrafe-i-a-e", offset = 333, length = 4, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-122", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-1"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-1", offset = 337, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-1"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-1", offset = 347, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-2"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-2", offset = 364, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-2"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-2", offset = 374, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-3"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-3", offset = 391, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-3"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-3", offset = 401, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-4"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-4", offset = 418, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-4"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-4", offset = 428, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-5"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-5", offset = 445, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-5"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-5", offset = 455, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-6"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-6", offset = 472, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-6"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-6", offset = 482, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-7"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-a-no-unidades-modulo-7", offset = 499, length = 10, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-b-importe-modulo-7"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-b-importe-modulo-7", offset = 509, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-c-cuota-devengada-operaciones-corrientes"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-c-cuota-devengada-operaciones-corrientes", offset = 526, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-lorca"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-lorca", offset = 543, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-d-cuota-soportadas-operaciones-corrientes"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-d-cuota-soportadas-operaciones-corrientes", offset = 560, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-e-indice-corrector"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-e-indice-corrector", offset = 577, length = 3, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-f-resultado"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-f-resultado", offset = 580, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-g-porcentaje-cuota-minima"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-g-porcentaje-cuota-minima", offset = 597, length = 5, data_type = "decimal", decimals = 2, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-h-devolucion-cuotas-soportadas-otros-paises"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-h-devolucion-cuotas-soportadas-otros-paises", offset = 602, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-i-cuota-minima"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-i-cuota-minima", offset = 619, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-actividad-2-cuota-derivada-regimen-simplificado-j2"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-actividad-2-cuota-derivada-regimen-simplificado-j2", offset = 636, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-codigo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-codigo", offset = 653, length = 2, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-volumen-ingresos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-volumen-ingresos", offset = 655, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-indice-cuota"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-indice-cuota", offset = 672, length = 6, data_type = "decimal", decimals = 5, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-devengada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-devengada", offset = 678, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-soportada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-soportada", offset = 695, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-derivada-regimen-simplif"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-1-cuota-derivada-regimen-simplificado-k1", offset = 712, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-codigo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-codigo", offset = 729, length = 2, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-volumen-ingresos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-volumen-ingresos", offset = 731, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-indice-cuota"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-indice-cuota", offset = 748, length = 6, data_type = "decimal", decimals = 5, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-devengada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-devengada", offset = 754, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-soportada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-soportada", offset = 771, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-derivada-regimen-simplif"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-2-cuota-derivada-regimen-simplificado-k2", offset = 788, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-codigo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-codigo", offset = 805, length = 2, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-volumen-ingresos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-volumen-ingresos", offset = 807, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-indice-cuota"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-indice-cuota", offset = 824, length = 6, data_type = "decimal", decimals = 5, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-devengada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-devengada", offset = 830, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-soportada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-soportada", offset = 847, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-derivada-regimen-simplif"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-3-cuota-derivada-regimen-simplificado-k3", offset = 864, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-codigo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-codigo", offset = 881, length = 2, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-volumen-ingresos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-volumen-ingresos", offset = 883, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-indice-cuota"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-indice-cuota", offset = 900, length = 6, data_type = "decimal", decimals = 5, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-devengada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-devengada", offset = 906, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-soportada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-soportada", offset = 923, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-derivada-regimen-simplif"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-4-cuota-derivada-regimen-simplificado-k4", offset = 940, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-codigo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-codigo", offset = 957, length = 2, data_type = "integer", signed = false }
+value = { data_type = "integer", channel = "integer" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-volumen-ingresos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-volumen-ingresos", offset = 959, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-indice-cuota"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-indice-cuota", offset = 976, length = 6, data_type = "decimal", decimals = 5, signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-devengada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-devengada", offset = 982, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-soportada"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-soportada", offset = 999, length = 17, data_type = "money", signed = false }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-derivada-regimen-simpl"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-act-agricolas-y-ganaderas-actividad-5-cuota-derivada-regimen-simplificado-k5", offset = 1016, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-no-agric-ganad-y-forest"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-no-agric-ganad-y-forest", offset = 1033, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-agric-ganad-y-forest"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-iva-devengado-suma-cuotas-actividades-agric-ganad-y-forest", offset = 1050, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-en-adquisiciones-intracomunitarias"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-iva-devengado-en-adquisiciones-intracomunitarias", offset = 1067, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-iva-devengado-por-inversion-del-sujeto-pasivo"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-iva-devengado-iva-devengado-por-inversion-del-sujeto-pasivo", offset = 1084, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-iva-devengado-iva-devengado-en-entregas-de-activos-fijos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-iva-devengado-iva-devengado-en-entregas-de-activos-fijos", offset = 1101, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-iva-soportado-en-adquisicion-de-activos-fijos"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-deducciones-iva-soportado-en-adquisicion-de-activos-fijos", offset = 1135, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-regularizacion-de-bienes-de-inversion"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-deducciones-regularizacion-de-bienes-de-inversion", offset = 1152, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-deducciones-suma-de-deducciones"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-deducciones-suma-de-deducciones", offset = 1169, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_5.operaciones-reg-simplificado-resultado-regimen-simplificado"
+provider = { kind = "manual_input", record = "page_5", field = "operaciones-reg-simplificado-resultado-regimen-simplificado", offset = 1186, length = 17, data_type = "money", signed = true }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-122", "ley-37-1992:art-123", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.indicador-de-pagina-complementaria"
+provider = { kind = "manual_input", record = "page_7", field = "indicador-de-pagina-complementaria", offset = 12, length = 1, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.prorratas-1-actividad-desarrollada"
+provider = { kind = "manual_input", record = "page_7", field = "prorratas-1-actividad-desarrollada", offset = 200, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-101", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+# Modelo 390 apartado 12 "Prorratas": for each of five activity rows the design
+# prints the CNAE code [114], the volume of operations [115], the volume with the
+# right to deduct [116], the kind of prorrata [117] ("G", "E" o blanco) and the
+# definitive percentage [118] (aeat-dr-390-2022, Pag. 7). Those are rows of the
+# profile's prorrata register, the same rows the Modelo 303 reads, so each box is
+# bound to the register fact of its row rather than offered as an operator
+# input. The activity description carries no box and stays an operator input.
+# The Modelo 303 instructions word the same per-activity rows (casillas 500 to
+# 524, filed by a sujeto pasivo exonerated from the Modelo 390), so that page
+# grounds each fact for every edition.
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.prorratas-2-actividad-desarrollada"
+provider = { kind = "manual_input", record = "page_7", field = "prorratas-2-actividad-desarrollada", offset = 283, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-101", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.prorratas-3-actividad-desarrollada"
+provider = { kind = "manual_input", record = "page_7", field = "prorratas-3-actividad-desarrollada", offset = 366, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-101", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.prorratas-4-actividad-desarrollada"
+provider = { kind = "manual_input", record = "page_7", field = "prorratas-4-actividad-desarrollada", offset = 449, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-101", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
+
+[[revisions."2021".bindings]]
+id = "modelo-390.page_7.prorratas-5-actividad-desarrollada"
+provider = { kind = "manual_input", record = "page_7", field = "prorratas-5-actividad-desarrollada", offset = 532, length = 40, data_type = "text", signed = false }
+value = { data_type = "text", channel = "text" }
+legal_refs = ["ley-37-1992:art-101", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]

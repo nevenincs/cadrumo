@@ -33,7 +33,7 @@ from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuth
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from dev.registry.compiler.authority import compiled_bundled_authority
 
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import operated_revisions
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -46,7 +46,7 @@ _THRESHOLD_PARAMETER_IDS = (
 #: The modelo 303 revisions that govern an exercise from the support floor up.
 _M303_REVISIONS = tuple(
     str(revision.id)
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if revision.valid_to is None or revision.valid_to.year >= filing_year_envelope().floor
 )
 

@@ -24,6 +24,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 
 from ..export_field_numeric_derivation import numeric_derivation
 from ..joined_record_design import JoinedRecordDesignField
+from ..m303_design_epochs import m303_design_source_refs
 from ..note_governed_enumerations import (
     NoteGovernedEnumerationDeclaration,
     note_governed_enumeration_for,
@@ -35,6 +36,7 @@ from ..semantic_map import SemanticMapEntry
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 _M303_SOURCE_REFS: Final = (
+    m303_design_source_refs()[1],
     "aeat-dr-303-2022",
     "aeat-dr-303-2023",
     "aeat-dr-303-2024-early",

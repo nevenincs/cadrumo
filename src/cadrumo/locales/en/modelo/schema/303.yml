@@ -200,6 +200,10 @@ modelo:
               services
           dr303-60:
             label: Additional information - Exports and similar transactions
+          dr303-61:
+            help: Box 61 of modelo 303, tax year 2021.
+            label: Additional information - Transactions not subject to VAT or under
+              reverse charge that give the right to deduct
           dr303-62:
             label: Additional information - Supplies accrued under the cash accounting
               scheme (Art. 75 LIVA) - Taxable base
@@ -573,6 +577,9 @@ modelo:
             help: Box 84 of modelo 303, tax year 2022.
             label: Transactions carried out in the year - Transactions not subject
               under place-of-supply rules (except those in box 126)
+          m303-exonerado-390-85:
+            help: Box 85 of modelo 303, until June 2021.
+            label: Supplies of goods installed or assembled in other Member States
           m303-exonerado-390-86:
             help: Box 86 of modelo 303, tax year 2022.
             label: Transactions carried out in the year - Transactions under the simplified
@@ -963,6 +970,46 @@ modelo:
             heading: Total output VAT
           volumen:
             heading: Non-zero annual turnover
+        column:
+          1t-2t-3t:
+            heading: Q1/Q2/Q3
+          4t:
+            heading: Q4
+          4t-2:
+            heading: Q4
+          adquisicion-o-importacion-de-activos-fijos:
+            heading: Acquisition or import of fixed assets
+          adquisiciones-intracomunitarias-de-bienes:
+            heading: Intra-Community acquisitions of goods
+          entregas-de-activos-fijos:
+            heading: Supplies of fixed assets
+          iva-devengado-por-inversion-del-sujeto-pasivo:
+            heading: Output VAT under reverse charge
+          regularizacion-bienes-de-inversion:
+            heading: Capital goods adjustment
+          regularizacion-de-inversiones:
+            heading: Capital goods adjustment
+          resultado:
+            heading: Result
+          resultado-rs:
+            heading: Simplified regime result
+          suma-de-deducciones:
+            heading: Total deductions
+          total-cuota-resultante:
+            heading: Total resulting VAT
+          total-iva-deducible:
+            heading: Total deductible VAT
+        page:
+          dp30301:
+            heading: Page 1
+          dp30302:
+            heading: Page 2
+          dp30303:
+            heading: Page 3
+          dp30304:
+            heading: Page 4
+          dp30305:
+            heading: Page 5
         row:
           '1':
             heading: Line 1
@@ -976,6 +1023,14 @@ modelo:
             heading: Line 5
           adquisiciones-intracomunitarias-de-bienes-368e6a:
             heading: Intra-EU acquisitions of goods and services
+          bienes-corrientes:
+            heading: Current goods
+          bienes-inversion:
+            heading: Capital goods
+          bienes-y-servic:
+            heading: Goods and services
+          compensac-reg-especial-agric-ganad-pesca:
+            heading: Special farming, livestock and fishing regime compensation
           en-adquisiciones-intracomunitarias-de-bie-13bc2d:
             heading: On intra-EU acquisitions of capital goods
           en-adquisiciones-intracomunitarias-de-bie-1944dc:
@@ -1004,11 +1059,61 @@ modelo:
           regimen-general:
             heading: General regime
         section:
+          13-reg-deducc-diferenc:
+            heading: 13. Separate deduction regimes
+          13-reg-deducc-diferenc-1:
+            heading: 13. Separate deduction regimes. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: intra-Community
+              acquisitions'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: imports'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Separate deduction regimes. 1. Deductible VAT: domestic
+              transactions'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Separate deduction regimes. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: intra-Community
+              acquisitions'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: imports'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Separate deduction regimes. 2. Deductible VAT: domestic
+              transactions'
           informacion-adicional:
             heading: Additional information
+          informacion-adicional-exclusivamente-a-cu-d26dc7:
+            heading: 'Additional information: last period only, for those exempt from
+              the annual VAT summary return'
+          liquidacion-3-regimen-general:
+            heading: Assessment (3). General regime
+          liquidacion-3-regimen-general-iva-deducible:
+            heading: 'Assessment (3). General regime: deductible VAT'
+          liquidacion-3-regimen-general-iva-devengado:
+            heading: 'Assessment (3). General regime: output VAT'
+          liquidacion-3-rs:
+            heading: Assessment (3). Simplified regime
           prorratas:
             heading: Pro rata
+          resultado:
+            heading: Result
       revision:
+        2021-desde-07-y-3t:
+          field:
+            label: Modelo 303, tax year 2021, from periods 07 and Q3
+        2021-hasta-06-y-2t:
+          casilla:
+            '64':
+              label: Result. Sum of results
+            '66':
+              label: Result. Attributable to the State Administration
+            '71':
+              label: Result of the settlement
+            x-d5r62bjiclpnar3kc5i6u:
+              label: Self-assessment result
+          field:
+            label: Modelo 303, tax year 2021, up to periods 06 and Q2
         '2022':
           casilla:
             '64':

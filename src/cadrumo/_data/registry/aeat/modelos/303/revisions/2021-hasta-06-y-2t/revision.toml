@@ -1,0 +1,16 @@
+# The design a return filed in 2021 was written in. This edition exists so that
+# such a return is read as it was filed. It claims no calculation or filing
+# authority: it adopts no formula, binding or schedule, and a calculation of
+# that year is projected from the 2022 edition.
+[revisions."2021-hasta-06-y-2t"]
+casilla_source_refs = ["aeat-dr-303-2021-hasta-periodo-06"]
+review_status = "agent_reviewed"
+reviewed_by = "agent: fields checked against the enrolled AEAT record design; reading authority only"
+reviewed_at = 2026-12-23
+authority_grade = "applicability"
+valid_from = 2021-01-01
+valid_to = 2021-06-30
+period_selector = { years = [2021], periods = ["1T", "2T", "01", "02", "03", "04", "05", "06"] }
+orden_aplicabilidad = ["orden-eha-3786-2008:art-1"]
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:art-7"]
+source_refs = ["aeat-dr-303-2021-hasta-periodo-06", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]

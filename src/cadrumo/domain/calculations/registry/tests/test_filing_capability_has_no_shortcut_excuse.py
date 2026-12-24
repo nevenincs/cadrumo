@@ -1,38 +1,33 @@
 """Neither the authority grade nor an informational casilla excuses a missing layout.
 
 The filing-capability worklist lists every revision this application cannot
-file. It is long, and two of its entries look like they could be argued away
-rather than authored:
+file. It is long, and two arguments look like they would shorten it without
+authoring anything:
 
-* Modelo 390's ``2021`` revision is ``authority_grade = "applicability"`` and
-  its own review note says "filing layout authority is not claimed";
-* its ten casillas are all ``input_kind = "informational"`` -- observation-only
+* a revision graded ``applicability`` claims no filing layout;
+* a revision whose casillas are all ``input_kind = "informational"`` only holds
   boxes an extractor reads out of a filed return.
 
-Both readings suggest the same shortcut: that such a revision is a
-declaration PARSER rather than a filing gap, so the worklist should stop
-counting it. Both were measured, and both are wrong.
+Both suggest the same shortcut: that such a revision is a declaration PARSER
+rather than a filing gap, so the worklist should stop counting it. Both were
+measured, and both are wrong.
 
-WHY THE GRADE CANNOT EXCUSE IT. Applicability-grade revisions split 21 WITH an
-export layout against 14 without, and every filing-grade revision has one. The
+WHY THE GRADE CANNOT EXCUSE IT. Applicability-grade revisions are found both
+with and without an export layout, and every filing-grade revision has one. The
 grade is an EFFECT of carrying a layout, not a licence to omit it, so excusing
 an entry by its grade is circular.
 
-WHY THE CASILLA KIND CANNOT EITHER. Modelo 840's ``2003-y-siguientes`` revision
-is all-informational too, and it files: its export layout is authored from the
+WHY THE CASILLA KIND CANNOT EITHER. Modelo 840's open-ended revision is
+all-informational, and it files: its export layout is authored from the
 official design. An all-informational casilla set is therefore not a parser
 fingerprint.
-
-This module holds no opinion about whether Modelo 390's 2021 layout should be
-authored. It fixes only that the two cheap arguments for not authoring it do
-not hold, so a later reader reaches for evidence instead.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from .authored_editions import authored_revisions, open_ended_revision
+from .authored_editions import open_ended_revision
 from .registry_tree import bundled_registry_tree
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -102,9 +97,7 @@ def test_an_all_informational_casilla_set_is_not_a_parser_fingerprint() -> None:
     }
 
     open_ended_840 = str(open_ended_revision("840").id)
-    oldest_390 = str(authored_revisions("390")[0].id)
     assert f"840/{open_ended_840}" in all_informational, sorted(all_informational)
-    assert f"390/{oldest_390}" in all_informational, sorted(all_informational)
 
     modelo_840 = next(m for m in bundled_registry_tree()[0] if m.id == "840")
     revision = modelo_840.revisions[open_ended_840]

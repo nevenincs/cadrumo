@@ -43,8 +43,8 @@ from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuth
 from cadrumo.domain.calculations.registry.schema_exports import ExportFieldDefinition
 from cadrumo.domain.calculations.registry.schema_revision_members import ApplicationLinkSurface
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     open_ended_revision,
+    operated_revisions,
     split_exercise_revisions,
 )
 from dev.quality.unread_inputs import report_unread
@@ -1389,7 +1389,7 @@ def test_the_export_declaration_gates_detect_their_defects(
     tree, and asserted through the helpers the gates themselves call - a proof
     against a second implementation would prove the second implementation.
     """
-    revision = authority.modelo("303").revisions[str(authored_revisions("303")[-1].id)]
+    revision = authority.modelo("303").revisions[str(operated_revisions("303")[-1].id)]
     layout = next(item for item in revision.export_layouts if item.records)
     record = layout.records[0]
     field = record.fields[0]
