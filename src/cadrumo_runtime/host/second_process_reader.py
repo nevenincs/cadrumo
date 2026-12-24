@@ -21,6 +21,7 @@ import sys
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, AbstractContextManager, ExitStack
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
 from typing import BinaryIO, override
 from uuid import UUID
@@ -44,6 +45,10 @@ from cadrumo.application.operations.models import (
     OperationIdentity,
     OperationRequest,
     OperationRevision,
+)
+from cadrumo.application.operations.operation_family_modules import (
+    ENTRYPOINT_COMPOSITION_MODULES,
+    OPERATION_FAMILY_MODULES,
 )
 from cadrumo.application.operations.owner import (
     OperationCancellationScope,
@@ -274,6 +279,23 @@ def take_worker_pipes() -> tuple[BinaryIO, BinaryIO]:
     return requests, answers
 
 
+def _prepare_for_reads() -> None:
+    """Import the operation families and build the models first reads build, before saying it is ready.
+
+    A read sent here otherwise pays them inside itself. Until this process is
+    ready the worker, already warm, serves the reads itself. A failure is left
+    to the read that needs the module or model, as in the worker.
+    """
+    from cadrumo.entrypoints.first_read_models import prepare_first_read_models
+
+    try:
+        for module in (*OPERATION_FAMILY_MODULES, *ENTRYPOINT_COMPOSITION_MODULES):
+            import_module(module)
+        prepare_first_read_models()
+    except Exception as error:
+        _LOGGER.debug("second process left its read preparation error_type=%s", type(error).__name__)
+
+
 def serve_second_process(
     pipes: tuple[BinaryIO, BinaryIO],
     *,
@@ -331,6 +353,7 @@ def serve_second_process(
                 fixed_clock_instant=fixed_clock_instant,
             )
         registry = registries[0]
+        _prepare_for_reads()
         # No key has been lent yet, so what is frozen here is public; the worker waits for no one meanwhile.
         heap.freeze_public()
         loop = asyncio.new_event_loop()
