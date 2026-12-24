@@ -75,6 +75,7 @@ from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from cadrumo.adapters.persistence.storage.custody.api_key_form import API_KEY_PREFIX, parse_api_key
+from cadrumo.core.async_cleanup import await_cancellation_complete
 from cadrumo_client.contracts import service_access
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
@@ -536,8 +537,9 @@ class _KeyBinding:
             # An MCP session lives as long as its key's binding, not the library's half hour.
             session_idle_timeout=KEY_IDLE_SECONDS,
         )
-        self.lock = asyncio.Lock()
         self.in_flight = 0
+        # The keys of the requests being served, each wiped when its request ends.
+        self.presented: list[bytearray] = []
         self.last_used = time.monotonic()
         self._stop = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -584,8 +586,9 @@ class DoorKeys:
 
     Every request presents its key again; the runtime verifies it before any
     MCP code runs for that request, and the door keeps no secret between
-    requests. Two clients of one key share its connection and are served one
-    request at a time. A key's connection ends when the runtime retires its
+    requests. Two clients of one key share its connection, which carries one
+    exchange at a time: their requests take turns on it, and none holds it
+    while it waits for an operation to settle. A key's connection ends when the runtime retires its
     session, when the connection is lost, and when no request of the key came
     for :data:`KEY_IDLE_SECONDS`.
     """
@@ -649,8 +652,25 @@ class DoorKeys:
                 if binding.in_flight == 0 and binding.last_used <= deadline:
                     self._retire(binding)
 
+    def _present(self, binding: _KeyBinding, key: bytearray, standing: bytearray | None) -> None:
+        """Present ``key`` for one request; a refused one is followed by ``standing``, a served request's key.
+
+        The runtime judges every frame of the session by the secret last
+        presented for it, so a request whose secret does not match must not
+        leave the requests being served to be refused in its place.
+        """
+        try:
+            binding.client.present_door_key(binding.key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS)
+        except (RefusalError, FrontendRefusedError, OSError):
+            if standing is not None:
+                with contextlib.suppress(RefusalError, FrontendRefusedError, OSError):
+                    binding.client.present_door_key(
+                        binding.key_id, standing, deadline=time.monotonic() + _KEY_FRAME_SECONDS
+                    )
+            raise
+
     async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
-        """Return the key's binding with this request's key verified and its lock held, or why it was refused."""
+        """Return the key's binding with this request's key verified, or why it was refused."""
         async with self._admitting:
             binding = self._bindings.get(key_id)
             if binding is not None and not binding.live:
@@ -661,28 +681,27 @@ class DoorKeys:
                 if isinstance(opened, DoorRefusal):
                     return opened
                 self._bindings[key_id] = opened
-                await opened.lock.acquire()
                 return opened
-        await binding.lock.acquire()
+        standing = bytearray(binding.presented[-1]) if binding.presented else None
         try:
-            await asyncio.to_thread(
-                binding.client.present_door_key, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS
-            )
+            # One turn of the key's connection: no call's exchange falls between a refused secret and the standing one.
+            async with binding.adapter.turn():
+                # A request that goes away is still answered by the runtime before its keys are wiped.
+                await await_cancellation_complete(
+                    asyncio.to_thread(self._present, binding, key, standing), task_name="mcp-door-key-present"
+                )
         except (RefusalError, FrontendRefusedError, OSError) as error:
-            binding.lock.release()
             if not binding.live:
                 # The runtime retired the session or lost the connection, as when it restarts:
                 # the next request opens a fresh binding and gets the key's own answer.
                 self._retire(binding)
                 return TRANSIENT_REFUSAL
             return door_refusal(error)
-        except BaseException:
-            binding.lock.release()
-            raise
         finally:
             _wipe(key)
+            if standing is not None:
+                _wipe(standing)
         if not binding.live:
-            binding.lock.release()
             self._retire(binding)
             return TRANSIENT_REFUSAL
         return binding
@@ -693,24 +712,26 @@ class DoorKeys:
         if presented is None:
             await _refuse(scope, receive, send)
             return
-        binding = await self._admitted(*presented)
-        if isinstance(binding, DoorRefusal):
-            await _refuse(scope, receive, send, binding)
-            return
-        binding.in_flight += 1
+        key_id, key = presented
+        # A standing stream holds no request of the key's connection, so it keeps no key.
+        kept = None if scope.get("method") == "GET" else bytearray(key)
         try:
-            if scope.get("method") == "GET":
-                # A standing stream holds no request of the key's connection.
-                binding.lock.release()
+            binding = await self._admitted(key_id, key)
+            if isinstance(binding, DoorRefusal):
+                await _refuse(scope, receive, send, binding)
+                return
+            binding.in_flight += 1
+            if kept is not None:
+                binding.presented.append(kept)
+            try:
                 await binding.manager.handle_request(scope, receive, send)
-            else:
-                try:
-                    await binding.manager.handle_request(scope, receive, send)
-                finally:
-                    binding.lock.release()
+            finally:
+                binding.presented[:] = [held for held in binding.presented if held is not kept]
+                binding.in_flight -= 1
+                binding.last_used = time.monotonic()
         finally:
-            binding.in_flight -= 1
-            binding.last_used = time.monotonic()
+            if kept is not None:
+                _wipe(kept)
 
     async def close(self) -> None:
         """End every key's streams and runtime connection."""

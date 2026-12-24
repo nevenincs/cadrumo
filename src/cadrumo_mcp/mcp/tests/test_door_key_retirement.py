@@ -12,7 +12,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.custody.api_key_form import mint_api_key
 from cadrumo.application.user_profile.session_retirement import SessionRetirementKind
-from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.service_access import KeyVerification, KeyVerified
 from cadrumo_client.contracts.session_events import ConnectionEvent, SessionEvent
 from cadrumo_client.transport.framing import VerifiedConnection
@@ -26,12 +26,12 @@ _TWELVE_HOURS = 12 * 60 * 60
 
 
 class _Reply:
-    def __init__(self, root: KeyVerified) -> None:
+    def __init__(self, root: KeyVerified | AccessDenied) -> None:
         self.root = root
 
 
 class _Held:
-    def __init__(self, reply: KeyVerified) -> None:
+    def __init__(self, reply: KeyVerified | AccessDenied) -> None:
         self._reply = reply
 
     def send_secret(self, presented: bytearray) -> None:
@@ -50,14 +50,20 @@ class _KeyConnection:
         self.session_id = session_id
         self.closed = False
         self.verifications = 0
+        self.presented: list[bytes] = []
+        self.matching: bytes | None = None
         self.publish: Callable[[ConnectionEvent], None] | None = None
 
     @contextlib.contextmanager
     def held_exchange(
         self, request: KeyVerification, request_id: UUID, *, deadline: float, secret: bytearray
     ) -> Generator[_Held]:
-        del request_id, deadline, secret
+        del request_id, deadline
         self.verifications += 1
+        self.presented.append(bytes(secret))
+        if self.matching is not None and bytes(secret) != self.matching:
+            yield _Held(AccessDenied(code=AccessDenialCode.KEY_INACTIVE))
+            return
         yield _Held(
             KeyVerified(
                 request_id=request.request_id,
@@ -88,7 +94,6 @@ def _key() -> tuple[UUID, bytearray]:
 async def _admit(keys: DoorKeys, key_id: UUID, key: bytearray) -> None:
     binding = await keys._admitted(key_id, key)
     assert not isinstance(binding, DoorRefusal)
-    binding.lock.release()
 
 
 @pytest.mark.parametrize(
@@ -149,5 +154,31 @@ async def test_a_key_binding_and_its_mcp_sessions_are_kept_twelve_hours_and_each
         assert keys._bindings[key_id] is binding
         assert connection.verifications == 2
         assert binding.live and not connection.closed
+    finally:
+        await keys.close()
+
+
+@pytest.mark.asyncio
+async def test_a_secret_that_does_not_match_is_followed_by_the_key_of_a_request_being_served() -> None:
+    connection = _KeyConnection(uuid4(), uuid4())
+    keys = DoorKeys(lambda: cast(VerifiedConnection, connection))
+    key_id, key = _key()
+    right = bytes(key)
+    wrong = bytes(reversed(right))
+    connection.matching = right
+    try:
+        await _admit(keys, key_id, key)
+        binding = keys._bindings[key_id]
+        served = bytearray(right)
+        binding.presented.append(served)
+        assert isinstance(await keys._admitted(key_id, bytearray(wrong)), DoorRefusal)
+        # The runtime judges the session by the secret last presented: the served request's stands again.
+        assert connection.presented == [right, wrong, right]
+        assert bytes(served) == right
+        assert binding.live
+        binding.presented.clear()
+        assert isinstance(await keys._admitted(key_id, bytearray(wrong)), DoorRefusal)
+        # With no request being served, nothing is kept to present.
+        assert connection.presented[3:] == [wrong]
     finally:
         await keys.close()
