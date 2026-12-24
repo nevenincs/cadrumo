@@ -628,8 +628,11 @@ def test_a_received_exempt_base_records_no_exempt_output_marker(tmp_path: Path) 
     assert recorded_prorrata_only_exempt_output(_source_refs(resolution)) is None
 
 
-def test_a_received_exempt_base_stays_unrouted_on_the_periodic_return(tmp_path: Path) -> None:
-    """Only the taxpayer's own exempt output drives the prorrata; a received exempt base still refuses."""
+def test_a_received_exempt_base_is_owed_to_no_box_of_the_periodic_return(tmp_path: Path) -> None:
+    """The Modelo 303 instructions keep exempt purchases out of the IVA deducible section; the 390 declares them.
+
+    The advisory that no box of the revision represents the base stays, so the omission is never silent.
+    """
     for year in _envelope_years():
         period = Period.from_year_and_code(year, "1T")
         row = _exempt_row("seguro-1", on=period.start_date, direction=TransactionDirection.OUTGOING)
@@ -637,11 +640,26 @@ def test_a_received_exempt_base_stays_unrouted_on_the_periodic_return(tmp_path: 
             tmp_path / str(year), "303", period, row, operation=pinned_operation_for_tests()
         )
 
+        assert "unrouted_declarable_quantity" not in _reasons(resolution), year
         (note,) = [
-            diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
+            diagnostic
+            for diagnostic in resolution.diagnostics
+            if diagnostic.reason == "structurally_unroutable_base_category"
         ]
-        assert "base_amount_sum" in note.message, year
         assert "domestic_exempt" in note.message, year
+
+
+def test_an_exempt_purchase_that_bore_a_cuota_is_left_out_and_named(tmp_path: Path) -> None:
+    """A cuota contradicts the exemption, so the row asks for a correction and is never passed over as exempt."""
+    period = Period.from_year_and_code(max(_envelope_years()), "1T")
+    exempt = _exempt_row("seguro-1", on=period.start_date, direction=TransactionDirection.OUTGOING)
+    row = exempt.model_copy(update={"iva_amount": Decimal("10.00")})
+
+    _, resolution = _resolve_exempt(tmp_path, "303", period, row, operation=pinned_operation_for_tests())
+
+    (note,) = resolution.diagnostics
+    assert note.reason == "ledger_movement_incomplete"
+    assert note.message.endswith("cuota_on_zero_rated_row")
 
 
 def test_the_annual_summary_never_drops_an_exempt_sale_base(tmp_path: Path) -> None:

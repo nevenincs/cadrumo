@@ -54,6 +54,7 @@ _YEARS = tuple(filing_year_envelope().years)
 _QUARTER = ("303", "2T")
 _ANNUAL = ("390", "0A")
 _EVIDENCE_FAILURE = "iva_selected_scope_evidence_failure"
+_UNDECLARED_QUANTITY = "unrouted_declarable_quantity"
 
 
 @pytest.fixture
@@ -67,6 +68,8 @@ def _fee(
     iva_category: str | None,
     *,
     direction: TransactionDirection = TransactionDirection.OUTGOING,
+    taxable_base: Decimal | None = None,
+    iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
     currency: str = "EUR",
 ) -> Transaction:
@@ -76,8 +79,8 @@ def _fee(
         amount=Decimal("1.20"),
         booked_date=date(year, 5, 4),
         category_id=SpendingCategory.from_registry("gastos_bancarios").value,
-        taxable_base=None,
-        iva_rate=None,
+        taxable_base=taxable_base,
+        iva_rate=iva_rate,
         iva_amount=iva_amount,
         iva_category=None if iva_category is None else IvaCategory(iva_category),
         purchase_invoice_evidence_id=None,
@@ -176,6 +179,26 @@ def test_the_same_exempt_fee_is_left_out_of_the_annual_summary_for_its_base(
     assert left_out_movements(resolution) == [(fee.transaction_id, "missing_taxable_base")]
     assert _evidence_failures(resolution) == []
     assert not any(resolution.binding_values.values())
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_an_exempt_fee_with_its_base_is_named_by_the_annual_summary_and_not_by_the_periodic_return(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    """The quarter owes the stated base no box; the annual summary owes it one, so it is never dropped in silence."""
+    fee = _fee(year, "domestic_exempt", taxable_base=Decimal("1.20"), iva_rate=Decimal("0"), iva_amount=Decimal("0.00"))
+
+    quarter = _resolve(fee, _QUARTER, year, operation)
+    annual = _resolve(fee, _ANNUAL, year, operation)
+
+    for resolution in (quarter, annual):
+        assert left_out_movements(resolution) == []
+        assert _evidence_failures(resolution) == []
+    assert not any(quarter.binding_values.values())
+    assert _UNDECLARED_QUANTITY not in {item.reason for item in quarter.diagnostics}
+    declared = Decimal("1.20") in annual.binding_values.values()
+    named = [item for item in annual.diagnostics if item.reason == _UNDECLARED_QUANTITY]
+    assert declared or [fee.transaction_id in item.message and "1.20 EUR" in item.message for item in named] == [True]
 
 
 @pytest.mark.parametrize("year", _YEARS)

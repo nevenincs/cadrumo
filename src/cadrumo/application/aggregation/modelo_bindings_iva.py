@@ -39,7 +39,7 @@ from ...domain.calculations.registry.prorrata_volume_catalogue import resolve_pr
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.iva.flow import IvaFlowDirection
-from ...domain.iva.schema import IvaCategory
+from ...domain.iva.schema import IvaCategory, is_iva_cash_accounting_none
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -64,7 +64,7 @@ from .iva_ledger import (
     aggregate_iva_ledger_observations_from_repositories,
 )
 from .iva_ledger_apportionment import resolve_iva_ledger_binding_values
-from .iva_ledger_classification import issues_owed_to_return
+from .iva_ledger_classification import issues_owed_to_return, purchases_undeclared_on_periodic_return
 from .iva_one_stop_shop_gate import one_stop_shop_unregistered_on
 from .modelo_bindings import aggregation_period_for_modelo
 from .modelo_bindings_invoice_iva import (
@@ -364,19 +364,52 @@ def _prorrata_only_exempt_output(
     )
 
 
-def _without_prorrata_only_exempt_bases(
+def _is_purchase_the_periodic_return_leaves_out(
+    observation: IvaLedgerObservation, *, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether the row is an exempt or 0 % purchase, which the periodic return must not include.
+
+    The Modelo 303 instructions keep such purchases out of the IVA deducible
+    section, and the annual summary declares them, so their base is owed to no
+    box of the periodic return. A row bearing a cuota or recargo contradicts its
+    category, and one under the criterio de caja belongs to boxes 74 and 75, so
+    both keep their base.
+    """
+    on_date = observation.transaction_date
+    received = resolve_iva_flow_direction_catalogue(effective_date=on_date, authority=operation).received_token
+    if observation.flow_direction != received or observation.iva_amount or observation.recargo_amount:
+        return False
+    if not is_iva_cash_accounting_none(observation.cash_accounting_treatment, on_date, authority=operation):
+        return False
+    return observation.category in purchases_undeclared_on_periodic_return(on_date, operation=operation)
+
+
+def _without_bases_owed_no_box(
     quantities: Iterable[UnroutedLedgerQuantity[IvaLedgerObservation]],
     exempt_output: _ProrrataOnlyExemptOutput | None,
+    *,
+    modelo: str,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[UnroutedLedgerQuantity[IvaLedgerObservation], ...]:
-    """Drop the base of each row the prorrata accounts for; every other undrawn quantity stays."""
-    if exempt_output is None:
+    """Drop the bases the periodic return declares in no box; every other undrawn quantity stays.
+
+    Those are the exempt output the prorrata accounts for and the exempt or 0 %
+    purchases. On any other return nothing is dropped.
+    """
+    if modelo != form_for_role("iva.periodic", authority=operation):
         return tuple(quantities)
+
+    def owed_no_box(row: IvaLedgerObservation) -> bool:
+        if exempt_output is not None and exempt_output.accounts_for(row):
+            return True
+        return _is_purchase_the_periodic_return_leaves_out(row, operation=operation)
+
     kept: list[UnroutedLedgerQuantity[IvaLedgerObservation]] = []
     for quantity in quantities:
         rows = (
             quantity.observations
             if quantity.fact != "base_amount_sum"
-            else tuple(row for row in quantity.observations if not exempt_output.accounts_for(row))
+            else tuple(row for row in quantity.observations if not owed_no_box(row))
         )
         if rows:
             kept.append(
@@ -523,10 +556,12 @@ class LedgerIvaAggregationSourceResolver:
         unconsumed = unsupported_ledger_iva_observations(
             context.revision, aggregation.observations, authority=context.operation
         )
-        # A consumed row can still carry an unrouted quantity, except a base the prorrata accounts for.
-        unrouted_quantities = _without_prorrata_only_exempt_bases(
+        # A consumed row can still carry an unrouted quantity, except a base the return declares in no box.
+        unrouted_quantities = _without_bases_owed_no_box(
             unrouted_ledger_iva_quantities(context.revision, aggregation.observations, authority=context.operation),
             exempt_output,
+            modelo=context.modelo,
+            operation=context.operation,
         )
         # Check taxpayer-relevant categories that cannot route a base.
         unroutable_categories = _present_unroutable_iva_categories(context, aggregation.observations)

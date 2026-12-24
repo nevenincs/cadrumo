@@ -768,6 +768,17 @@ _DECLARED_FIGURE_REASONS: Final[frozenset[str]] = frozenset(
 )
 
 
+def purchases_undeclared_on_periodic_return(
+    on_date: date, *, operation: PinnedAuthorityOperation
+) -> frozenset[IvaCategory]:
+    """The purchase categories the periodic return declares in no box on ``on_date``: exempt and 0 %."""
+    return registry_category_projection(
+        "received_undeclared_on_periodic_return",
+        effective_date=on_date,
+        authority=operation,
+    )
+
+
 def is_purchase_undeclared_on_periodic_return(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
     """Whether the row is a purchase its own IVA category keeps out of every box of the periodic return.
 
@@ -789,11 +800,7 @@ def is_purchase_undeclared_on_periodic_return(transaction: Transaction, *, opera
     on_date = transaction_operation_date(transaction)
     if not is_iva_cash_accounting_none(transaction.cash_accounting_treatment, on_date, authority=operation):
         return False
-    return transaction.iva_category in registry_category_projection(
-        "received_undeclared_on_periodic_return",
-        effective_date=on_date,
-        authority=operation,
-    )
+    return transaction.iva_category in purchases_undeclared_on_periodic_return(on_date, operation=operation)
 
 
 class _LedgerRowIssue(Protocol):
