@@ -98,7 +98,7 @@ class CadrumoTimeoutSettings(BaseSettings):
         description=(
             "How many pages of the AEAT filed-declaration register one sweep asks on at once. "
             "Every page shares the one signed-in browser session. Asking through the page's "
-            "engine uses one page whatever this says."
+            "engine takes its number of pages from `CADRUMO_LIVE_FILED_REGISTER_ENGINE_FORMS` instead."
         ),
     )
     cadrumo_live_filed_register_questions: Literal["engine", "on_screen"] = Field(
@@ -107,6 +107,16 @@ class CadrumoTimeoutSettings(BaseSettings):
             "How a sweep asks the AEAT filed-declaration register: `engine` has the page's own "
             "client engine send the form's events and falls back to the form on screen for "
             "whatever it cannot do; `on_screen` drives the form on screen throughout."
+        ),
+    )
+    cadrumo_live_filed_register_engine_forms: int = Field(
+        default=3,
+        ge=1,
+        le=8,
+        description=(
+            "How many forms of the AEAT filed-declaration register one sweep asks on at once when it asks "
+            "through the page's engine. Each form is its own page of the one signed-in browser session; "
+            "`1` asks every question on the one form."
         ),
     )
     cadrumo_live_iva_cancellation_drain_ms: int = Field(

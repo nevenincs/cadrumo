@@ -24,6 +24,7 @@ legal and source references.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
@@ -1138,8 +1139,9 @@ class DeclaracionesRegisterSession:
     ) -> None:
         """Bind the live session, page and browser context this reader drives.
 
-        ``through_engine`` has the page's own engine send the form's events,
-        on the one form of ``page``; ``worker_pages`` are then left alone.
+        ``through_engine`` has each page's own engine send the events of its
+        form. Every page is its own form with its own state; the forms share
+        only the signed-in session.
         """
         self.session = session
         self._page = page
@@ -1148,7 +1150,10 @@ class DeclaracionesRegisterSession:
         self._form = _RegisterForm(page)
         self._through_engine = through_engine
         self._question_forms: tuple[FiledRegisterQuestionPort, ...] = (
-            (EngineRegisterQuestions(self._form),)
+            (
+                EngineRegisterQuestions(self._form),
+                *(EngineRegisterQuestions.on_page(other) for other in worker_pages),
+            )
             if through_engine
             else (
                 OnScreenRegisterQuestions(self._form),
@@ -1361,18 +1366,22 @@ async def open_declarations_register(
     playwright: Playwright | None = None,
     workers: int = 1,
     through_engine: bool = False,
+    engine_forms: int = 1,
 ) -> AsyncGenerator[DeclaracionesRegisterSession]:
     """Open a :class:`DeclaracionesRegisterSession` for repeated filed-declaration register reads.
 
-    ``workers`` is how many pages a register sweep may ask on at once. They share
-    the one browser context, and so the one signed-in session. ``through_engine``
-    asks through the engine of one page, whatever ``workers`` says.
+    ``workers`` is how many pages a register sweep may ask on at once on
+    screen, and ``engine_forms`` how many when ``through_engine`` asks through
+    each page's engine. The pages share the one browser context, and so the
+    one signed-in session. A page beyond the first loads its form when it is
+    first asked, so the first form never waits for the others.
     """
     async with _open_register_page(session, settings=settings, playwright=playwright) as (
         page,
         context,
     ):
-        worker_pages = [await context.new_page() for _ in range(0 if through_engine else max(1, workers) - 1)]
+        others = max(1, engine_forms if through_engine else workers) - 1
+        worker_pages = list(await asyncio.gather(*(context.new_page() for _ in range(others))))
         yield DeclaracionesRegisterSession(
             session,
             page,
