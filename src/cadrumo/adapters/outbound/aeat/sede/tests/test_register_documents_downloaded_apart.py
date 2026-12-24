@@ -121,11 +121,9 @@ class _Register:
 
 
 async def _until(holds: Callable[[], bool]) -> None:
-    for _ in range(2000):
-        if holds():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("the browser never got there")
+    async with asyncio.timeout(20):
+        while not holds():
+            await asyncio.sleep(0.01)
 
 
 @pytest.mark.parametrize("through_engine", [True, False], ids=["engine", "pointer"])
