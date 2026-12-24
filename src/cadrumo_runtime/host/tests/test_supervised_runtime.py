@@ -390,7 +390,10 @@ def _alive(pid: int) -> bool:
 
 def log_text(root: Path) -> str:
     logs = root / storage_location(StorageCategory.LOGS).relative_path()
-    return "".join(path.read_text(encoding="utf-8") for path in logs.rglob("*") if path.is_file())
+    # A log's lock sidecar holds no text, and Windows refuses to read it while a writer holds its byte lock.
+    return "".join(
+        path.read_text(encoding="utf-8") for path in logs.rglob("*") if path.is_file() and path.suffix != ".lock"
+    )
 
 
 async def _published_result(root: Path) -> dict[str, object]:
