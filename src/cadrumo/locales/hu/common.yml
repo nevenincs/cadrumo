@@ -7884,7 +7884,7 @@ mcp:
         és hogy titkot igényel-e, ami a felhasználó saját cselekedetévé teszi, nem
         olyanná, amit az ``execute`` beküld. A ``signature`` a payload egy sorban:
         minden mező és a típusa, ? az elhagyható mezők neve után, … ahol a sort levágták;
-        az üres ``signature`` üres payloadot fogad, a ``signature`` nélküli sor pedig
+        az üres ``signature`` üres payload-ot fogad, a ``signature`` nélküli sor pedig
         olyan típusos bemenetet, amelyet csak a ``describe`` mutat meg. A szerződés
         és a kérés teljes sémája nincs benne a sorban: adj meg kis ``limit``-et, majd
         a kiválasztott művelethez használd a ``describe``-ot. Egy lap %{page_default}
