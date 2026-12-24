@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#local-read-latency'
 date: '2026-12-12'
-modified: '2026-12-12'
+modified: '2026-12-24'
 body_schema: 'body-v2'
-body_hash: 'sha256:bf2cbf8205c7461011dd78bfd13f5ed564608cfcadd2981e603f3d2bb5ed2195'
+body_hash: 'sha256:075d21ea2f3fe240204deabb6e4fdb34cd23b19a2218e0827b0065ab69e46c14'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -46,7 +46,7 @@ Home, the Ledger and review show counts of ledger movements by lifecycle, review
 - It never carries amounts, free text, identifiers (tax numbers, statement references, IBANs, invoice numbers), counterparties, or any other financial content. A further column needs a further decision.
 - Counts come from SQL (`COUNT`, `GROUP BY`) over those columns. The encrypted record stays authoritative: the index is derived, rebuilt from the records, and checked for completeness before use; an incomplete or stale index falls back to the encrypted path, never to a silent drop or a wrong count.
 - Index columns are written in the same change as the record they derive from, through the existing secure write funnel; no other writer exists.
-- Tax calculation does not read classification from the index: aggregation and filing still decode and classify the records they use.
+- Tax calculation does not read classification from the index: aggregation and filing still decode and classify the records they use (amended 2026-12-24: see the amendment of that date below for the kept row outcomes they may read).
 
 This record reverses these clauses of earlier records, each amended on 2026-12-12 to point here:
 
@@ -80,7 +80,7 @@ Accepted 2026-12-12 by the operator, verbatim: "ledger status at 3k movements at
 - **Recomputed, or reported stale.** Outcomes are recomputed when the authority generation changes or a linked input changes. A read whose outcomes were computed against another generation or a since-changed linked input reports them stale; it never presents an old outcome as current, and never drops or miscounts the row.
 - **Summary from SQL only.** The ledger summary is answered by SQL aggregates over these columns and the enumeration columns above, decoding no record, behind the completeness gate.
 - **Money totals stay encrypted.** The rejected option "Persist encrypted count projections" still holds for counts: counts come from SQL over the index. Money totals and per-row filing fingerprints, which may never enter the plaintext index, are kept in one encrypted aggregate object per period under the profile DEK, written in the same transaction as each row; that object is a custody record, not a cache, as `2026-12-12-local-read-latency-adr` (amendment 2026-12-12) records.
-- Tax calculation reads neither classification nor readiness from the index; aggregation and filing still decode and classify the records they use.
+- Tax calculation reads neither classification nor readiness from the index; aggregation and filing still decode and classify the records they use (amended 2026-12-24: see the amendment of that date below for the kept row outcomes they may read).
 - A reader of the profile's files without the key also learns each row's readiness outcome.
 
 ## Amendment 2026-12-12: no invoice index columns for the calendar's payer facts
@@ -96,7 +96,7 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 
 - **Encrypted per-month totals.** The rejected option "Persist encrypted count projections" is superseded for the per-month ledger totals object: one encrypted object per month under the profile DEK, kept in step with every row write and shared by concurrent writers, from which status reads its totals (`ledger_month_totals.py` in `src/cadrumo/adapters/persistence/profile/`, read by `status_operation.py` in `src/cadrumo/application/ledger/`). It is the custody record `2026-12-12-local-read-latency-adr` allows, not a cache. The rejection still holds for any other count projection; counts come from SQL over the index.
 - **Readiness columns authorized.** This amendment is the further decision the Constraints require for the readiness columns. The plaintext transaction index may carry, per row, a readiness outcome enumeration and the finding codes of that outcome, each from a closed vocabulary. They are computed by the canonical ledger preflight after each write operation, and stamped with the authority logical generation, the revisions of the namespaces the preflight read, and the profile-fact digest. A read whose stamp differs from the current generation, revisions or digest treats the stored outcomes as stale, computes them live, and logs that fallback; it never presents a stale outcome as current.
-- **Who reads the stored outcomes.** Only status, the preflight counts and the selection of rows by finding read the stored outcomes. Tax calculation and filing never do: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves. The constraint "Tax calculation does not read classification from the index" stands and extends to readiness.
+- **Who reads the stored outcomes.** Only status, the preflight counts and the selection of rows by finding read the stored outcomes. Tax calculation and filing never do: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves (amended 2026-12-24: see the amendment of that date below for the kept row outcomes they may read). The constraint "Tax calculation does not read classification from the index" stands and extends to readiness.
 - This amendment refines the first amendment of this record: "computed at write" means after each write operation by the canonical preflight, and the staleness key is the generation, namespace revisions and profile-fact digest named here.
 
 ## Amendment 2026-12-12: readiness kept per period, as built
@@ -108,9 +108,17 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 - **A change log written with every ledger write.** `ledger_change` records, in each transaction-store write's own transaction, the counter it reached, how many counter steps it took and the filing months it touched, or no months (every period) when its months cannot be told or a row it writes, replaces or removes names an invoice or is named by one (`ledger_readiness.py` in `src/cadrumo/adapters/persistence/profile/`).
 - **The key.** The inputs stamp is one digest of the authority's logical generation, the invoice and usage-ratio store revisions, a digest of the profile record and the served language (`readiness_outcomes.py` in `src/cadrumo/application/ledger/`). A kept report is current only while that digest matches and the change log explains every counter step since it was computed with none touching its period.
 - **Fallback, logged.** Any input change or unexplained counter step serves the live canonical check instead; the read logs why and keeps the new report, never over state newer than it was computed from. After a settled write, the session's refresh rechecks only the kept periods that went stale.
-- **Who reads them.** Ledger status, preflight, the whole-ledger readiness view and Home's count of movements to fix. Tax calculation and filing never read them: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves.
+- **Who reads them.** Ledger status, preflight, the whole-ledger readiness view and Home's count of movements to fix. Tax calculation and filing never read them: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves (amended 2026-12-24: see the amendment of that date below for the kept row outcomes they may read).
 - A reader of the profile's files without the key learns, per checked period, how many movements were checked and which issue codes attach to which transaction or invoice ids.
 
 ## Amendment 2026-12-12: kept outcomes prepared at sign-in, served as being prepared while stale
 
 Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day ("reads should be sub 0.5 seconds"; "a summary should be instant"); the operator may overrule it. It amends "Fallback, logged" in the amendment above for a session that keeps the background stored-answers refresh: there a Home read that finds a kept period stale does not run the live check, but starts or joins the refresh, logs why and serves the count of movements to fix as `being_prepared`; the refresh runs at sign-in and after store adoption too, covering every year the tally holds movements in. Where no refresh exists or it failed, the live canonical check stays the fallback. `2026-12-12-local-read-latency-adr` (amendment "stored answers prepared at sign-in") records the whole decision.
+
+## Amendment 2026-12-24: calculation may read kept per-month row outcomes
+
+Approved 2026-12-24 by the coordinator, on the person's instruction that calls be near-instant and that slowness be fixed at its root; the operator may overrule it. `2026-12-12-local-read-latency-adr` (amendment "calculation may read kept per-month row outcomes") records the whole decision, its guards, its conditions and the measurements.
+
+- The clauses of this record under which aggregation, calculation, verification and export "still decode and classify the records they use" and "still decode the records and apply the readiness rule themselves" are amended: the IVA aggregation and the ledger readiness check a calculation runs may read what each month's rows were last found to bear, kept encrypted per month under the profile DEK and served only under the month stamp, authority generation, language and derivation-name guard. Every row outside that guard, and every row whose outcome reads another row, an invoice or the profile, is still decoded and classified at the call.
+- What stands unchanged: tax calculation reads neither classification nor readiness from the plaintext index, and never reads the kept readiness reports. The plaintext index gains no column. The kept row outcomes are a custody record in the `ledger_readiness_reports` namespace, derived and rebuildable, not a count projection.
+- A reader of the profile's files without the key learns only how many such objects are kept and how large each is.
