@@ -15,8 +15,10 @@ from typing import TypeAliasType, get_args, get_origin, override
 
 from pydantic import BaseModel, PydanticInvalidForJsonSchema
 from pydantic.fields import FieldInfo
-from pydantic.json_schema import DefsRef, GenerateJsonSchema, JsonRef
+from pydantic.json_schema import DefsRef, GenerateJsonSchema, JsonRef, JsonSchemaMode, JsonSchemaValue
+from pydantic_core import CoreSchema
 
+from ...core.external_constants import OutputLanguage
 from ...core.hex import HEX_PATTERN_64
 from ...core.type_guards import is_object_dict, is_object_list, is_object_list_or_tuple, is_str_keyed_dict
 from .dataclass_fields import dataclass_instance_fields
@@ -106,13 +108,26 @@ _SCHEMA_ATOMIC_TYPES = frozenset((str, int, float, bool, bytes, type(None)))
 
 
 class UnambiguousDefinitionsSchemaGenerator(GenerateJsonSchema):
-    """Avoid definition deduplication only when every preferred name is unique.
+    """Avoid definition deduplication only when every preferred name is unique, and leave the language list unworded.
 
     Pydantic's naming fixed point hashes each definition under multiple aliases.
     If no other definition owns any alias matching a preferred name, its first
     choice cannot change during that fixed point. Ambiguity uses Pydantic's
     original algorithm, including deduplication of equivalent definitions.
+
+    Pydantic describes an enumeration by its docstring. The one of
+    :class:`OutputLanguage` tells a developer how to add a language; a caller
+    needs only the tags, so it is no documented position of any request.
     """
+
+    @override
+    def generate(self, schema: CoreSchema, mode: JsonSchemaMode = "validation") -> JsonSchemaValue:
+        generated = super().generate(schema, mode)
+        definitions: object = generated.get("$defs")
+        languages = definitions.get(OutputLanguage.__name__) if is_str_keyed_dict(definitions) else None
+        if is_object_dict(languages):
+            languages.pop("description", None)
+        return generated
 
     @override
     def _build_definitions_remapping(self):

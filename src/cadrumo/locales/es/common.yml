@@ -8082,16 +8082,6 @@ operation:
           name: Cola de revisión
           request:
             model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
               PublicDecimal:
                 field:
                   decimal:
@@ -8108,81 +8098,21 @@ operation:
         view:
           description: Muestra un elemento que espera tu revisión.
           name: Ver un elemento por revisar
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
     auth:
       apoderado:
         check:
           description: Pregunta a la AEAT si el apoderamiento está vigente; aún no
             está disponible.
           name: Comprobar el apoderamiento en la AEAT
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         clear:
           description: Borra la configuración de apoderado guardada en este perfil.
           name: Quitar la configuración de apoderado
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         configure:
           description: Guarda en este perfil por quién actúas como apoderado.
           name: Configurar el apoderamiento
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         status:
           description: Muestra la configuración de apoderado guardada en este perfil.
           name: Configuración de apoderado
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       certificate:
         secret:
           remove:
@@ -8195,18 +8125,6 @@ operation:
           check:
             description: Comprueba que cada certificado guardado se puede usar.
             name: Comprobar los certificados
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma
-                    de salida de la CLI y la API.
-
-
-                    Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                    en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                    al operador hay que incorporar primero el catálogo y después ampliar
-                    esta enumeración, de modo que las comprobaciones del cargador
-                    sigan sincronizadas.'
           list:
             description: Lista los certificados guardados en este perfil.
             name: Certificados
@@ -8232,31 +8150,9 @@ operation:
               AuthDiagnosticPhoneState:
                 summary: Vocabulario cerrado de los estados observados de la app Cl@ve
                   Móvil.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       local-read:
         description: Muestra los datos de acceso guardados en este ordenador.
         name: Datos de acceso
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       profile:
         passphrase-rotate:
           description: Sustituye la frase de paso que desbloquea este perfil.
@@ -8354,18 +8250,6 @@ operation:
         description: Guarda la revisión de un cálculo como archivo de Excel donde
           elijas.
         name: Exportar la revisión del cálculo a Excel
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       google-review:
         description: Publica la revisión de un cálculo en la carpeta de Google Drive
           de este perfil.
@@ -8697,16 +8581,6 @@ operation:
               ActivityAssetDisposalSnapshot:
                 summary: La declaración de baja del bien; su motivo y su importe se
                   comprueban al registrarla.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
               PriorFreeDepreciationRegime:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
@@ -8749,18 +8623,6 @@ operation:
           description: Muestra las amortizaciones que pasan al Modelo 100 y al Modelo
             130.
           name: Amortizaciones para las declaraciones
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         forecast:
           description: Prevé las amortizaciones de un elemento hasta una fecha.
           name: Prever la amortización
@@ -8790,33 +8652,9 @@ operation:
         list:
           description: Lista los elementos del inmovilizado de tu actividad.
           name: Elementos del inmovilizado
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         plan:
           description: Calcula el plan de amortización de un elemento.
           name: Plan de amortización
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         split-acquisition:
           description: Divide una compra en los elementos que adquiriste, cada uno
             con su base imponible y su IVA.
@@ -8846,60 +8684,37 @@ operation:
         name: Añadir un movimiento
         request:
           field:
+            amount:
+              description: 'La magnitud del movimiento, nunca negativa: direction
+                indica en qué sentido fue el dinero. Todos los importes aquí admiten
+                como máximo dos decimales.'
+            booked_date:
+              description: El día en que se apuntó el movimiento, como YYYY-MM-DD,
+                la forma de todas las fechas aquí.
+            business_pct:
+              description: La proporción usada para la actividad, como fracción de
+                0 a 1, por ejemplo 0.5 para la mitad.
             category_id:
-              description: Categoría de gasto. Un pago saliente liquidado neto de
-                una retención del IRPF solo se acepta con una categoría de pago neto
-                emparejada con su irpf_category, según declara la taxonomía de categorías
-                del libro del IRPF.
+              description: Categoría de gasto, uno de los valores de `spending_category`
+                que enumera `ledger.entry-options`; irpf_category y deduction_fact_kind
+                toman los valores que enumera con sus propios nombres. Las cifras
+                de un pago saliente liquidado neto de una retención del IRPF solo
+                cuadran con un category_id de pago neto emparejado con su irpf_category;
+                si no, el movimiento se registra, pero todas las declaraciones lo
+                dejan fuera. La consulta `categories` de la herramienta `authority`
+                enumera los pares.
             irpf_category:
-              description: Categoría de retención del IRPF, que acepta un efectivo
-                inferior a la base declarada y al IVA. En un pago saliente debe emparejarse
-                con un category_id de pago neto, según declara la taxonomía de categorías
-                del libro del IRPF.
+              description: Categoría de retención del IRPF, que explica un importe
+                inferior a la suma de la base declarada, el IVA y el recargo.
             iva_rate:
               description: Tipo de IVA como fracción decimal, por ejemplo 0.21 para
                 el 21 %; un porcentaje como 21 se rechaza.
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       allocate:
         description: Anota qué parte de un movimiento corresponde a la actividad.
         name: Repartir uso profesional y privado
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       archive:
         description: Archiva un movimiento de tus registros.
         name: Archivar un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       attach:
         batch:
           description: Adjunta a varios movimientos justificantes que ya guardas.
@@ -8908,30 +8723,8 @@ operation:
             model:
               LedgerAttachBatchRow:
                 summary: Un movimiento y el justificante guardado que hay que adjuntarle.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         description: Adjunta a un movimiento un justificante que ya guardas.
         name: Adjuntar un documento a un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       bienes_inversion:
         declare:
           description: Declara un bien de inversión para la regularización del IVA.
@@ -8962,33 +8755,9 @@ operation:
         bulk:
           description: Clasifica los movimientos de un archivo que eliges.
           name: Clasificar muchos movimientos
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         iva-derive:
           description: Indica la categoría de IVA de un movimiento y deduce el resto.
           name: Indicar la categoría de IVA de un movimiento
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         job:
           apply:
             description: Aplica las sugerencias de clasificación que has aceptado.
@@ -9048,16 +8817,6 @@ operation:
                   nunca lleva una cadena de la CLI por defecto. ``CLASSIFY_AUTO_SPLIT``
                   y ``SPLIT_LLM`` son orígenes deliberadamente distintos para las
                   dos rutas de la CLI que comparten el flujo de división.'
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         single:
           description: Indica la categoría de un movimiento.
           name: Clasificar un movimiento
@@ -9069,16 +8828,6 @@ operation:
               LedgerClassifyPatch:
                 summary: Valores acotados y estables en JSON para el parche de clasificación
                   manual.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       counterparty:
         description: Consulta, confirma o retira lo que indicaste sobre una contraparte.
         name: Contrapartes
@@ -9090,18 +8839,6 @@ operation:
       detach:
         description: Quita un documento de un movimiento; el documento se conserva.
         name: Separar un documento de un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       entry-options:
         description: Muestra las listas de opciones para anotar un movimiento.
         name: Opciones para anotar movimientos
@@ -9113,16 +8850,6 @@ operation:
             LedgerPeriodsQuery:
               summary: Qué datos de período pide una lectura, aparte del idioma en
                 que se expresan sus palabras.
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       evidence:
         add:
           description: Guarda un justificante en este perfil.
@@ -9258,31 +8985,9 @@ operation:
               LedgerExcludeBatchRow:
                 summary: Un movimiento que hay que marcar como revisado y excluido
                   de las declaraciones.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         description: Marca un movimiento revisado como excluido a propósito de las
           declaraciones.
         name: Excluir un movimiento de las declaraciones
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       export:
         description: Guarda tus registros en un archivo donde elijas. Una celda de
           texto que empieza por =, +, - o @ se escribe con un apóstrofo delante para
@@ -9294,16 +8999,6 @@ operation:
             ExportSerializationFormat:
               summary: Los formatos de tabla que puede escribir una exportación de
                 movimientos.
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             PublicPeriod:
               summary: Año y código sin ganchos de coerción de dominio en un esquema
                 de operación público.
@@ -10033,30 +9728,8 @@ operation:
               LedgerLinkBatchRow:
                 summary: Un movimiento y el id exacto de la factura guardada que hay
                   que vincularle.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         description: Vincula un movimiento con una factura de tus registros.
         name: Vincular un movimiento a una factura
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       list:
         description: Lista los movimientos de tus registros.
         name: Movimientos
@@ -10077,60 +9750,20 @@ operation:
                 distinto de date solo se responden con period y year.'
           model:
             LedgerSortField:
-              summary: 'El conjunto cerrado de campos por los que se puede ordenar
-                un resultado de ``ledger list``.
-
-
-                ``date`` es la fecha valor efectiva (value_date o booked_date); ``value_date``
-                es la fecha valor sin tratar; ``amount`` es la magnitud no negativa;
-                ``description``, ``lifecycle_state`` y ``classification`` son los
-                ejes léxicos / categóricos; ``created_at`` / ``modified_at`` son las
-                marcas de tiempo del ciclo de vida del registro de persistencia D6;
-                ``classified_at`` es la marca de tiempo de la decisión activa. Una
-                fila que carece de la clave elegida (una marca de tiempo ``None``
-                en una fila creada antes de que existiera el eje) se ordena de forma
-                determinista en último lugar con ambos órdenes, sin hacer fallar nunca
-                la ordenación.
-
-
-                El conjunto de valores lo consumen el entorno de ejecución de command-spec
-                y :func:`cadrumo.application.ledger.list_query.sort_field_value`,
-                así que todo miembro nuevo debe añadirse con una proyección sobre
-                :class:`~cadrumo.domain.transactions.models.Transaction` y quedar
-                cubierto por las pruebas reales de ordenación del repositorio.
-
-
-                Atributos: DATE: Fecha valor efectiva, con la fecha de apunte como
-                alternativa. VALUE_DATE: Fecha valor sin tratar de la transacción
-                importada o manual. AMOUNT: Magnitud no negativa de la transacción.
-                DESCRIPTION: Descripción de la transacción de cara al operador. CREATED_AT:
-                Marca de tiempo de creación del registro de persistencia. MODIFIED_AT:
-                Marca de tiempo de modificación del registro de persistencia. CLASSIFIED_AT:
-                Marca de tiempo de la decisión de clasificación activa. LIFECYCLE_STATE:
-                Token del estado del ciclo de vida de la transacción. CLASSIFICATION:
-                Token de la clasificación empresarial.'
+              summary: 'El campo por el que se ordenan los movimientos. `date`: la
+                fecha valor, o la fecha de apunte cuando no hay fecha valor. `value_date`:
+                solo la fecha valor. `amount`: la magnitud del importe, sin su sentido.
+                `description`, `lifecycle_state` y `classification`: el texto o el
+                token, en orden de caracteres. `created_at` y `modified_at`: cuándo
+                se creó el registro y cuándo se modificó por última vez. `classified_at`:
+                cuándo se decidió su clasificación actual. Un movimiento sin valor
+                en el campo elegido queda al final en ambos órdenes.'
             LedgerSortOrder:
-              summary: 'Orden ascendente o descendente de una ordenación de ``ledger
-                list``.
-
-
-                :class:`LedgerSortOrder` controla solo el eje principal elegido con
-                :class:`LedgerSortField`; el desempate final por ``transaction_id``,
-                direccionado por contenido, sigue siendo ascendente en ``cadrumo.entrypoints.cli.ledger_list._sort_results``.
-
-
-                Atributos: ASC: Ordena el eje principal de forma ascendente. DESC:
-                Ordena el eje principal de forma descendente.'
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
+              summary: 'El sentido de la ordenación: `asc` es ascendente, `desc` descendente.
+                Solo se aplica al campo que indica sort_by, y sin él no cambia nada.
+                Los movimientos con valores iguales se ordenan por transaction_id
+                de forma ascendente en ambos casos. Con by_group, los movimientos
+                se ordenan dentro de cada grupo.'
             PageCursor:
               summary: El cursor que devolvió la página anterior, para leer los movimientos
                 que vienen después. Omítelo para empezar por el primer movimiento
@@ -10385,35 +10018,11 @@ operation:
         release:
           description: Desvincula el justificante de compra vinculado a un movimiento.
           name: Liberar un justificante de compra
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       ratios:
         eligible:
           description: Muestra las categorías a las que se puede fijar un porcentaje
             en un ejercicio.
           name: Categorías de porcentaje
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         list:
           description: Lista los porcentajes que fijaste para un ejercicio.
           name: Tus porcentajes
@@ -10436,18 +10045,6 @@ operation:
       restore:
         description: Recupera un movimiento archivado o apartado.
         name: Recuperar un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       retencion_soportada:
         attest_absence:
           description: Indica que ningún pagador practicó retenciones en una clase
@@ -10574,17 +10171,6 @@ operation:
                 y year; direction: incoming, outgoing, internal_transfer (sin distinguir
                 mayúsculas); account: el id de una cuenta propia, como acc-01. period
                 y year son obligatorios, salvo que transaction_prefix indique un movimiento.'
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       rule:
         add:
           description: Guarda una regla que clasifica los movimientos que coinciden.
@@ -10637,18 +10223,6 @@ operation:
       search:
         description: Busca palabras o importes en tus registros.
         name: Buscar en tus registros
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       split:
         check:
           description: Comprueba las partes de un movimiento dividido antes de guardarlas.
@@ -10685,16 +10259,6 @@ operation:
                   nunca lleva una cadena de la CLI por defecto. ``CLASSIFY_AUTO_SPLIT``
                   y ``SPLIT_LLM`` son orígenes deliberadamente distintos para las
                   dos rutas de la CLI que comparten el flujo de división.'
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       staged:
         check:
           description: Comprueba los cambios que aún no has guardado frente a tus
@@ -10712,31 +10276,9 @@ operation:
               LedgerStagedRow:
                 summary: Un movimiento almacenado, leído tal como quedaría una vez
                   guardado su trabajo preparado.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       stash:
         description: Aparta un movimiento sin borrarlo.
         name: Apartar un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       status:
         description: Resume tus registros y lo preparados que están.
         name: Estado de tus registros
@@ -10748,33 +10290,9 @@ operation:
       track:
         description: Muestra los eventos de un movimiento.
         name: Eventos de un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       unlink:
         description: Quita el vínculo entre un movimiento y una factura.
         name: Desvincular un movimiento de una factura
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       update:
         batch:
           description: Aplica un cambio revisado a varios movimientos.
@@ -10796,16 +10314,6 @@ operation:
                     seleccionada cuyo valor es ``null`` se borra, y todo valor no
                     seleccionado debe ser ``null``. Es también lo que la ventana copia
                     de un movimiento y pega en otros.'
-                OutputLanguage:
-                  summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma
-                    de salida de la CLI y la API.
-
-
-                    Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                    en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                    al operador hay que incorporar primero el catálogo y después ampliar
-                    esta enumeración, de modo que las comprobaciones del cargador
-                    sigan sincronizadas.'
           request:
             model:
               LedgerBatchUpdateRow:
@@ -10820,16 +10328,6 @@ operation:
                   seleccionada cuyo valor es ``null`` se borra, y todo valor no seleccionado
                   debe ser ``null``. Es también lo que la ventana copia de un movimiento
                   y pega en otros.'
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         description: Cambia los datos de un movimiento.
         name: Editar un movimiento
         request:
@@ -10837,31 +10335,9 @@ operation:
             LedgerUpdatePatch:
               summary: Valores de solicitud acotados del trabajador para los campos
                 que expone ``ledger update``.
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       view:
         description: Muestra un movimiento y sus datos.
         name: Ver un movimiento
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
     live:
       borrador:
         '100':
@@ -10869,18 +10345,6 @@ operation:
             description: Compara tus cifras de la Renta con el borrador de la AEAT
               de un año.
             name: Comparar con el borrador de la Renta
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma
-                    de salida de la CLI y la API.
-
-
-                    Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                    en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                    al operador hay que incorporar primero el catálogo y después ampliar
-                    esta enumeración, de modo que las comprobaciones del cargador
-                    sigan sincronizadas.'
           import:
             description: Importa el borrador del Modelo 100 desde un archivo que eliges.
             name: Importar el borrador de la Renta
@@ -11254,33 +10718,9 @@ operation:
         list:
           description: Lista tus declaraciones y su estado.
           name: Declaraciones
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         search:
           description: Busca palabras en tus declaraciones.
           name: Buscar declaraciones
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       edit:
         apply:
           description: Guarda los cambios que hiciste en los valores de una declaración.
@@ -11289,34 +10729,10 @@ operation:
           description: Aporta lo que necesita un cambio de la declaración antes de
             guardarse.
           name: Completar lo que necesita un cambio
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         preflight:
           description: Revisa los cambios en los valores de una declaración antes
             de guardarlos.
           name: Revisar cambios de una declaración
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         renew:
           description: Pone al día un cambio abierto de una declaración antes de guardarlo.
           name: Actualizar un cambio
@@ -11443,16 +10859,6 @@ operation:
               OperationSchemaIdentityV1:
                 summary: Identidad pública estable de un esquema JSON de Pydantic
                   estricto exacto.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       export:
         description: Guarda una declaración como el fichero que subes a la AEAT.
         name: Exportar el fichero de una declaración
@@ -11463,16 +10869,6 @@ operation:
                 ``FICHERO_BOE``, el fichero que presentas en la AEAT, y ``CALCULATION_REPORT_CSV``,
                 ``CALCULATION_REPORT_PDF`` y ``CALCULATION_REVIEW_XLSX``, registros
                 locales del cálculo que nunca se pueden presentar.'
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             PaymentElection:
               summary: 'La elección semántica de liquidación para un resultado positivo.
 
@@ -11545,18 +10941,6 @@ operation:
         view:
           description: Muestra una presentación anotada y su justificante.
           name: Ver una presentación
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
       history:
         description: Muestra el historial de un modelo.
         name: Historial de una declaración
@@ -11760,16 +11144,6 @@ operation:
         name: Preparación de una declaración
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             PublicPeriod:
               summary: Año y código sin ganchos de coerción de dominio en un esquema
                 de operación público.
@@ -11778,16 +11152,6 @@ operation:
           name: Resumen de preparación
           request:
             model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
               PublicPeriod:
                 summary: Año y código sin ganchos de coerción de dominio en un esquema
                   de operación público.
@@ -11795,18 +11159,6 @@ operation:
         export-xlsx:
           description: Guarda una conciliación con la AEAT como archivo de Excel.
           name: Exportar la conciliación a Excel
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         import:
           description: Importa un documento de la AEAT para conciliar una declaración.
           name: Importar un justificante para conciliar
@@ -11845,16 +11197,6 @@ operation:
         name: Qué necesita una declaración
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             PublicPeriod:
               summary: Año y código sin ganchos de coerción de dominio en un esquema
                 de operación público.
@@ -11878,18 +11220,6 @@ operation:
         accept_disagreement:
           description: Mantiene el valor que usó el cálculo cuando una fuente discrepa.
           name: Aceptar una discrepancia
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         amend:
           description: Inicia la rectificación de una declaración presentada e indica
             el motivo.
@@ -11939,18 +11269,6 @@ operation:
         amendment_context:
           description: Muestra la declaración presentada que corregiría una rectificación.
           name: Punto de partida de una rectificación
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         calculate:
           description: Calcula una declaración a partir de tus registros actuales.
           name: Calcular una declaración
@@ -12011,18 +11329,6 @@ operation:
         casilla_help:
           description: Explica una casilla del formulario de la declaración.
           name: Explicar una casilla
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         compare_taxation:
           description: Compara el resultado de la tributación conjunta y la individual.
           name: Comparar tributación conjunta e individual
@@ -12045,18 +11351,6 @@ operation:
         disagreements:
           description: Lista las discrepancias de una declaración y cómo se resolvieron.
           name: Discrepancias
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         discard:
           description: Descarta una declaración en preparación y anota el motivo.
           name: Descartar una declaración
@@ -12108,48 +11402,12 @@ operation:
         filing_state:
           description: Muestra si una declaración está presentada y confirmada.
           name: Estado de presentación
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         form:
           description: Muestra el formulario de una declaración con sus valores.
           name: Formulario de la declaración
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         history:
           description: Muestra en orden lo que ha pasado con una declaración.
           name: Historial de una declaración en curso
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         list:
           description: Lista las declaraciones que estás preparando.
           name: Declaraciones en curso
@@ -12206,18 +11464,6 @@ operation:
         revoke_disagreement:
           description: Deshace cómo resolviste una discrepancia.
           name: Deshacer la decisión sobre una discrepancia
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         verify:
           description: Comprueba una declaración calculada antes de presentarla.
           name: Verificar una declaración
@@ -12295,16 +11541,6 @@ operation:
                   ``actor`` se registra tal como se envía para la sesión de una persona.
                   La sesión de una automatización se registra con su propia etiqueta
                   de sesión, sea cual sea el contenido de la solicitud.'
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
               RescateType:
                 summary: 'Cómo se rescata el capital de un plan de pensiones: de una
                   vez (``TOTAL``) o en rescates parciales (``PARCIAL``), que comparten
@@ -12312,18 +11548,6 @@ operation:
         wizard_context:
           description: Muestra las preguntas guiadas de una declaración.
           name: Guía de una declaración
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
     operations:
       history:
         list:
@@ -12349,32 +11573,12 @@ operation:
               OperationTerminalCondition:
                 summary: Motivo por el que una operación llegó a su ciclo de vida
                   terminal concluido.
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
     overview:
       agenda:
         description: Muestra lo que viene y cuándo.
         name: Agenda
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12386,16 +11590,6 @@ operation:
         name: Trabajo pendiente
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12407,16 +11601,6 @@ operation:
         name: Calendario fiscal
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12428,16 +11612,6 @@ operation:
         name: Explicar una obligación
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12449,16 +11623,6 @@ operation:
         name: Avance de las declaraciones
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             PublicPeriod:
               summary: Año y código sin ganchos de coerción de dominio en un esquema
                 de operación público.
@@ -12467,16 +11631,6 @@ operation:
         name: Qué preparar
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12488,16 +11642,6 @@ operation:
         name: Resumen
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             OverviewReadKind:
               summary: Hojas de lectura instaladas que comparten la misma costura
                 de captura autenticada.
@@ -12563,18 +11707,6 @@ operation:
         search:
           description: Busca palabras o una cita en las fuentes fiscales incluidas.
           name: Buscar en la biblioteca de referencia
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
     user-profile:
       api-key:
         add:
@@ -12816,18 +11948,6 @@ operation:
           description: Muestra lo que elegiste sobre la imputación de rentas de un
             ejercicio.
           name: Opción de imputación
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                  salida de la CLI y la API.
-
-
-                  Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                  en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara
-                  al operador hay que incorporar primero el catálogo y después ampliar
-                  esta enumeración, de modo que las comprobaciones del cargador sigan
-                  sincronizadas.'
         set:
           description: Elige o borra la opción de imputación de rentas de un ejercicio.
           name: Indicar la opción de imputación
@@ -12865,16 +11985,6 @@ operation:
         name: Registros del perfil
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             ProfileRecordGroupKind:
               summary: 'Qué filas encabezan los grupos: el tipo de carga útil que
                 una superficie muestra sin bifurcar.'
@@ -12971,16 +12081,6 @@ operation:
                 del hogar que la configuración plantea a este perfil con la respuesta
                 que indica cada una. Lee los datos reales antes de preguntar al usuario.'
           model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
             ProfileViewHouseholdDraft:
               summary: Las respuestas de una fila del hogar que el operador ha escrito
                 y no ha guardado.
@@ -12994,33 +12094,9 @@ operation:
       generation:
         description: Reúne los datos de este perfil para el área de trabajo.
         name: Preparar el área de trabajo
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
       home:
         description: Reúne los datos de este perfil para Inicio.
         name: Preparar Inicio
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
-                salida de la CLI y la API.
-
-
-                Los cuatro miembros coinciden con los catálogos de idiomas incluidos
-                en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al
-                operador hay que incorporar primero el catálogo y después ampliar
-                esta enumeración, de modo que las comprobaciones del cargador sigan
-                sincronizadas.'
     workflow:
       resume:
         context:
@@ -13330,15 +12406,6 @@ operation:
       OperationSchemaIdentityV1:
         summary: Identidad pública estable de un esquema JSON de Pydantic estricto
           exacto.
-      OutputLanguage:
-        summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de salida
-          de la CLI y la API.
-
-
-          Los cuatro miembros coinciden con los catálogos de idiomas incluidos en
-          ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador
-          hay que incorporar primero el catálogo y después ampliar esta enumeración,
-          de modo que las comprobaciones del cargador sigan sincronizadas.'
     summary: 'Codificación exacta y acotada de la entrada humana para las cuatro familias
       canónicas de intención.
 

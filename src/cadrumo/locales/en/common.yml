@@ -7870,14 +7870,6 @@ operation:
           name: Review queue
           request:
             model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
               PublicDecimal:
                 field:
                   decimal:
@@ -7894,71 +7886,21 @@ operation:
         view:
           description: Show one item waiting for your review.
           name: View a review item
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
     auth:
       apoderado:
         check:
           description: Ask AEAT whether the representation is in force; not available
             yet.
           name: Check the representation with AEAT
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         clear:
           description: Delete this profile's saved apoderado settings.
           name: Remove the representation settings
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         configure:
           description: Save who you act for as apoderado in this profile.
           name: Set up the representation
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         status:
           description: Show the apoderado settings saved in this profile.
           name: Representation settings
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       certificate:
         secret:
           remove:
@@ -7971,17 +7913,6 @@ operation:
           check:
             description: Check that every saved certificate can be used.
             name: Check certificates
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Closed enumeration of CLI / API output language BCP-47
-                    tags.
-
-
-                    The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                    Adding a new operator-facing language requires landing the catalogue
-                    first and then extending this enum so the loader-side gates remain
-                    in sync.'
           list:
             description: List the certificates saved in this profile.
             name: Certificates
@@ -8007,27 +7938,9 @@ operation:
             model:
               AuthDiagnosticPhoneState:
                 summary: Closed vocabulary of observed Cl@ve Móvil app states.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       local-read:
         description: Show the sign-in details saved on this computer.
         name: Sign-in details
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       profile:
         passphrase-rotate:
           description: Replace the passphrase that unlocks this profile.
@@ -8118,16 +8031,6 @@ operation:
       calculation-review-xlsx:
         description: Save a calculation's review as an Excel file where you choose.
         name: Export the calculation review to Excel
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       google-review:
         description: Publish a calculation's review to this profile's Google Drive
           folder.
@@ -8434,14 +8337,6 @@ operation:
               ActivityAssetDisposalSnapshot:
                 summary: The asset's disposal statement; its reason and amount are
                   checked when it is recorded.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
               PriorFreeDepreciationRegime:
                 summary: The attested prior free depreciation that LIRPF DA 30.2 carves
                   out at transmission.
@@ -8484,16 +8379,6 @@ operation:
           description: Show the depreciation that goes into Modelo 100 and Modelo
             130.
           name: Depreciation for the declarations
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         forecast:
           description: Forecast an asset's depreciation charges up to a date.
           name: Forecast depreciation
@@ -8521,29 +8406,9 @@ operation:
         list:
           description: List the assets of your activity.
           name: Assets
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         plan:
           description: Work out an asset's depreciation plan.
           name: Depreciation plan
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         split-acquisition:
           description: Split a purchase into the elements you acquired, each with
             its own taxable base and IVA.
@@ -8573,52 +8438,35 @@ operation:
         name: Add a movement
         request:
           field:
+            amount:
+              description: 'The size of the movement, never negative: direction says
+                which way the money went. Every amount here takes at most two decimals.'
+            booked_date:
+              description: The day the movement was booked, as YYYY-MM-DD, the form
+                of every date here.
+            business_pct:
+              description: The share used for the activity, as a fraction from 0 to
+                1, for example 0.5 for half.
             category_id:
-              description: Spending category. An outgoing payment settled net of an
-                IRPF withholding is accepted only under a net-paid category paired
-                with its irpf_category, as the IRPF ledger category taxonomy declares.
+              description: Spending category, one of the `spending_category` values
+                `ledger.entry-options` lists; irpf_category and deduction_fact_kind
+                take the values it lists under their own names. The figures of an
+                outgoing payment settled net of an IRPF withholding agree only under
+                a net-paid category_id paired with its irpf_category; otherwise the
+                movement is recorded, but every declaration leaves it out. The `categories`
+                query of the `authority` tool lists the pairs.
             irpf_category:
-              description: IRPF withholding category, which accepts cash below the
-                declared base and IVA. On an outgoing payment it must pair with a
-                net-paid category_id, as the IRPF ledger category taxonomy declares.
+              description: IRPF withholding category, which explains an amount below
+                the sum of the declared base, IVA and recargo.
             iva_rate:
               description: IVA rate as a decimal fraction, for example 0.21 for 21%;
                 a percentage such as 21 is refused.
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       allocate:
         description: Record which share of a movement is for the business.
         name: Split business and private use
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       archive:
         description: Archive one movement in your records.
         name: Archive a movement
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       attach:
         batch:
           description: Attach supporting documents you already keep to several movements.
@@ -8627,26 +8475,8 @@ operation:
             model:
               LedgerAttachBatchRow:
                 summary: One movement and the stored evidence to attach to it.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         description: Attach a supporting document you already keep to a movement.
         name: Attach a document to a movement
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       bienes_inversion:
         declare:
           description: Declare a capital good for the IVA regularisation.
@@ -8677,29 +8507,9 @@ operation:
         bulk:
           description: Classify the movements listed in a file you choose.
           name: Classify many movements
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         iva-derive:
           description: Set the IVA category of a movement and derive the rest.
           name: Set a movement's IVA category
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         job:
           apply:
             description: Apply the classification suggestions you accepted.
@@ -8755,14 +8565,6 @@ operation:
                   never carries a defaulted CLI string. ``CLASSIFY_AUTO_SPLIT`` and
                   ``SPLIT_LLM`` are deliberately distinct origins for the two CLI
                   routes that share the split workflow.'
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         single:
           description: Set the category of one movement.
           name: Classify a movement
@@ -8774,14 +8576,6 @@ operation:
               LedgerClassifyPatch:
                 summary: Bounded JSON-stable values for the manual classification
                   patch.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       counterparty:
         description: View, confirm or withdraw what you stated about a counterparty.
         name: Counterparties
@@ -8792,16 +8586,6 @@ operation:
       detach:
         description: Remove a document from a movement; the document is kept.
         name: Detach a document from a movement
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       entry-options:
         description: Show the lists of choices for entering a movement.
         name: Movement form choices
@@ -8813,14 +8597,6 @@ operation:
             LedgerPeriodsQuery:
               summary: What period facts a read asks for, apart from the language
                 its words are said in.
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       evidence:
         add:
           description: Store a supporting document in this profile.
@@ -8952,26 +8728,8 @@ operation:
             model:
               LedgerExcludeBatchRow:
                 summary: One movement to mark reviewed and excluded from filing.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         description: Mark a reviewed movement as deliberately left out of the declarations.
         name: Exclude a movement from filing
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       export:
         description: Save your records to a file where you choose. A text cell that
           starts with =, +, - or @ is written with a leading apostrophe so spreadsheets
@@ -8981,14 +8739,6 @@ operation:
           model:
             ExportSerializationFormat:
               summary: The table formats a movements export can write.
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             PublicPeriod:
               summary: Year and code without domain coercion hooks in a public operation
                 schema.
@@ -9681,26 +9431,8 @@ operation:
               LedgerLinkBatchRow:
                 summary: One movement and the exact id of the stored invoice to link
                   to it.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         description: Link a movement to an invoice in your records.
         name: Link a movement to an invoice
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       list:
         description: List the movements in your records.
         name: Movements
@@ -9720,51 +9452,20 @@ operation:
                 date are answered only with period and year.'
           model:
             LedgerSortField:
-              summary: 'The closed set of fields a ``ledger list`` result may be sorted
-                by.
-
-
-                ``date`` is the effective value date (value_date or booked_date);
-                ``value_date`` is the raw value date; ``amount`` is the non-negative
-                magnitude; ``description``, ``lifecycle_state``, and ``classification``
-                are the lexical / categorical axes; ``created_at`` / ``modified_at``
-                are the D6 persistence-record lifecycle timestamps; ``classified_at``
-                is the active-decision timestamp. A row missing the chosen key (a
-                ``None`` timestamp on a row authored before the axis existed) sorts
-                deterministically last under both orders, never crashing the sort.
-
-
-                The value set is consumed by the command-spec runtime and by :func:`cadrumo.application.ledger.list_query.sort_field_value`,
-                so any new member must be added with a projection over :class:`~cadrumo.domain.transactions.models.Transaction`
-                and covered by the real repository sort tests.
-
-
-                Attributes: DATE: Effective value date, falling back to booked date.
-                VALUE_DATE: Raw value date from the imported/manual transaction. AMOUNT:
-                Non-negative transaction magnitude. DESCRIPTION: Operator-facing transaction
-                description. CREATED_AT: Persistence-record creation timestamp. MODIFIED_AT:
-                Persistence-record modification timestamp. CLASSIFIED_AT: Timestamp
-                for the active classification decision. LIFECYCLE_STATE: Transaction
-                lifecycle state token. CLASSIFICATION: Business classification token.'
+              summary: 'What the movements are sorted by. `date`: the value date,
+                or the booking date where there is no value date. `value_date`: the
+                value date alone. `amount`: the size of the amount, without its direction.
+                `description`, `lifecycle_state` and `classification`: the text or
+                token, in character order. `created_at` and `modified_at`: when the
+                record was created and last modified. `classified_at`: when its current
+                classification was decided. A movement with no value for the chosen
+                field comes last in either order.'
             LedgerSortOrder:
-              summary: 'Ascending or descending order for a ``ledger list`` sort.
-
-
-                :class:`LedgerSortOrder` controls only the primary axis selected by
-                :class:`LedgerSortField`; the final content-addressed ``transaction_id``
-                tie-break remains ascending in ``cadrumo.entrypoints.cli.ledger_list._sort_results``.
-
-
-                Attributes: ASC: Sort the primary axis ascending. DESC: Sort the primary
-                axis descending.'
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
+              summary: 'The direction of the sort: `asc` is ascending, `desc` descending.
+                It applies only to the field sort_by names, and changes nothing without
+                one. Movements with equal values follow transaction_id in ascending
+                order either way. With by_group, movements are sorted within each
+                group.'
             PageCursor:
               summary: The cursor the previous page returned, to read the movements
                 after it. Leave it out to start from the first movement of the listing.
@@ -10014,30 +9715,10 @@ operation:
         release:
           description: Unlink the purchase document linked to a movement.
           name: Release a purchase document
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       ratios:
         eligible:
           description: Show the categories a ratio can be set for in a tax year.
           name: Ratio categories
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         list:
           description: List the ratios you set for a tax year.
           name: Your ratios
@@ -10059,16 +9740,6 @@ operation:
       restore:
         description: Bring an archived or set-aside movement back.
         name: Restore a movement
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       retencion_soportada:
         attest_absence:
           description: State that no payer withheld on an income class in the ejercicio.
@@ -10191,15 +9862,6 @@ operation:
                 with period and year; direction: incoming, outgoing, internal_transfer
                 (case-insensitive); account: an own-account id such as acc-01. Period
                 and year are required unless transaction_prefix names one movement.'
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       rule:
         add:
           description: Save a rule that classifies matching movements.
@@ -10252,16 +9914,6 @@ operation:
       search:
         description: Search your records for words or amounts.
         name: Search your records
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       split:
         check:
           description: Check a movement's split parts before saving them.
@@ -10294,14 +9946,6 @@ operation:
                   never carries a defaulted CLI string. ``CLASSIFY_AUTO_SPLIT`` and
                   ``SPLIT_LLM`` are deliberately distinct origins for the two CLI
                   routes that share the split workflow.'
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       staged:
         check:
           description: Check changes you have not saved yet against your records.
@@ -10318,27 +9962,9 @@ operation:
               LedgerStagedRow:
                 summary: One stored movement, read as it would be once its staged
                   work is saved.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       stash:
         description: Set a movement aside without deleting it.
         name: Set a movement aside
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       status:
         description: Summarise your records and how ready they are.
         name: Records status
@@ -10350,29 +9976,9 @@ operation:
       track:
         description: Show the events of one movement.
         name: Movement events
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       unlink:
         description: Remove the link between a movement and an invoice.
         name: Unlink a movement from an invoice
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       update:
         batch:
           description: Apply a reviewed edit to several movements.
@@ -10394,15 +10000,6 @@ operation:
                     whose value is ``null`` clears it, and every value not selected
                     must be ``null``. This is also what the window copies from one
                     movement and pastes onto others.'
-                OutputLanguage:
-                  summary: 'Closed enumeration of CLI / API output language BCP-47
-                    tags.
-
-
-                    The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                    Adding a new operator-facing language requires landing the catalogue
-                    first and then extending this enum so the loader-side gates remain
-                    in sync.'
           request:
             model:
               LedgerBatchUpdateRow:
@@ -10417,14 +10014,6 @@ operation:
                   whose value is ``null`` clears it, and every value not selected
                   must be ``null``. This is also what the window copies from one movement
                   and pastes onto others.'
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         description: Change the details of a movement.
         name: Edit a movement
         request:
@@ -10432,44 +10021,15 @@ operation:
             LedgerUpdatePatch:
               summary: Bounded worker request values for the fields exposed by ``ledger
                 update``.
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       view:
         description: Show one movement and its details.
         name: View a movement
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
     live:
       borrador:
         '100':
           compare:
             description: Compare your Renta figures with the AEAT borrador for a year.
             name: Compare with the Renta borrador
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Closed enumeration of CLI / API output language BCP-47
-                    tags.
-
-
-                    The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                    Adding a new operator-facing language requires landing the catalogue
-                    first and then extending this enum so the loader-side gates remain
-                    in sync.'
           import:
             description: Import the Modelo 100 borrador from a file you choose.
             name: Import the Renta borrador
@@ -10824,29 +10384,9 @@ operation:
         list:
           description: List your declarations and their state.
           name: Declarations
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         search:
           description: Search your declarations for words.
           name: Search declarations
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       edit:
         apply:
           description: Save the changes you made to a declaration's values.
@@ -10854,29 +10394,9 @@ operation:
         apply_prerequisite:
           description: Supply what a declaration edit needs before it can be saved.
           name: Complete what an edit needs first
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         preflight:
           description: Check the changes to a declaration's values before saving them.
           name: Check an edit to a declaration
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         renew:
           description: Bring an open declaration edit up to date before saving.
           name: Refresh an edit
@@ -10995,14 +10515,6 @@ operation:
               OperationSchemaIdentityV1:
                 summary: Stable public identity of one exact strict Pydantic JSON
                   schema.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       export:
         description: Save a declaration as the file you upload to AEAT.
         name: Export a declaration file
@@ -11013,14 +10525,6 @@ operation:
                 filing file you present at AEAT, and ``CALCULATION_REPORT_CSV``, ``CALCULATION_REPORT_PDF``
                 and ``CALCULATION_REVIEW_XLSX``, local records of the calculation
                 that can never be filed.'
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             PaymentElection:
               summary: 'The semantic settlement choice for a positive result.
 
@@ -11092,16 +10596,6 @@ operation:
         view:
           description: Show one recorded filing and its receipt.
           name: View a filing
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
       history:
         description: Show the history of one modelo.
         name: Declaration history
@@ -11297,14 +10791,6 @@ operation:
         name: Declaration readiness
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             PublicPeriod:
               summary: Year and code without domain coercion hooks in a public operation
                 schema.
@@ -11313,14 +10799,6 @@ operation:
           name: Declaration readiness summary
           request:
             model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
               PublicPeriod:
                 summary: Year and code without domain coercion hooks in a public operation
                   schema.
@@ -11328,16 +10806,6 @@ operation:
         export-xlsx:
           description: Save a reconciliation with AEAT as an Excel file.
           name: Export the reconciliation to Excel
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         import:
           description: Import an AEAT document to reconcile a declaration.
           name: Import evidence for reconciliation
@@ -11375,14 +10843,6 @@ operation:
         name: What a declaration needs
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             PublicPeriod:
               summary: Year and code without domain coercion hooks in a public operation
                 schema.
@@ -11406,16 +10866,6 @@ operation:
         accept_disagreement:
           description: Keep the value the calculation used where a source disagrees.
           name: Accept a disagreement
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         amend:
           description: Start a correction of a filed declaration and say why.
           name: Amend a declaration
@@ -11463,16 +10913,6 @@ operation:
         amendment_context:
           description: Show the filed declaration an amendment would correct.
           name: What an amendment starts from
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         calculate:
           description: Calculate a declaration from your current records.
           name: Calculate a declaration
@@ -11531,16 +10971,6 @@ operation:
         casilla_help:
           description: Explain one casilla of the declaration form.
           name: Explain a casilla
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         compare_taxation:
           description: Compare the result of joint and individual taxation.
           name: Compare joint and individual taxation
@@ -11564,16 +10994,6 @@ operation:
           description: List the disagreements found in a declaration and how they
             were resolved.
           name: Disagreements
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         discard:
           description: Discard a declaration in progress and record why.
           name: Discard a declaration
@@ -11625,42 +11045,12 @@ operation:
         filing_state:
           description: Show whether a declaration is filed and confirmed.
           name: Filing state
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         form:
           description: Show a declaration's form with its values.
           name: Declaration form
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         history:
           description: Show what happened to a declaration, in order.
           name: Declaration work history
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         list:
           description: List the declarations you are working on.
           name: Declarations in progress
@@ -11716,16 +11106,6 @@ operation:
         revoke_disagreement:
           description: Undo how you resolved a disagreement.
           name: Take back a disagreement decision
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         verify:
           description: Check a calculated declaration before you file it.
           name: Verify a declaration
@@ -11800,14 +11180,6 @@ operation:
                   ``actor`` is recorded as sent for a person''s session. An automation''s
                   session is recorded under its own session label, whatever the request
                   carries.'
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
               RescateType:
                 summary: 'How a pension plan''s capital is withdrawn: all at once
                   (``TOTAL``) or in partial withdrawals (``PARCIAL``), which all share
@@ -11815,16 +11187,6 @@ operation:
         wizard_context:
           description: Show the guided questions for a declaration.
           name: Guide for a declaration
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
     operations:
       history:
         list:
@@ -11846,28 +11208,12 @@ operation:
                   (exclusive) bound when a run started.'
               OperationTerminalCondition:
                 summary: Reason an operation reached its settled terminal lifecycle.
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
     overview:
       agenda:
         description: Show what is coming up and when.
         name: Agenda
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -11879,14 +11225,6 @@ operation:
         name: Pending work
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -11898,14 +11236,6 @@ operation:
         name: Tax calendar
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -11917,14 +11247,6 @@ operation:
         name: Explain an obligation
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -11936,14 +11258,6 @@ operation:
         name: Declarations pipeline
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             PublicPeriod:
               summary: Year and code without domain coercion hooks in a public operation
                 schema.
@@ -11952,14 +11266,6 @@ operation:
         name: What to prepare
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -11971,14 +11277,6 @@ operation:
         name: Overview
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             OverviewReadKind:
               summary: Installed read leaves sharing the same authenticated capture
                 seam.
@@ -12039,16 +11337,6 @@ operation:
         search:
           description: Search the bundled tax sources for words or a citation.
           name: Search the reference library
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
     user-profile:
       api-key:
         add:
@@ -12286,16 +11574,6 @@ operation:
         read:
           description: Show what you chose about income imputation for an ejercicio.
           name: Imputation election
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                  The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                  Adding a new operator-facing language requires landing the catalogue
-                  first and then extending this enum so the loader-side gates remain
-                  in sync.'
         set:
           description: Choose or clear the income imputation election for an ejercicio.
           name: Set the imputation election
@@ -12332,14 +11610,6 @@ operation:
         name: Profile records
         request:
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             ProfileRecordGroupKind:
               summary: 'Which rows head the groups: the payload kind a surface renders
                 without a branch.'
@@ -12432,14 +11702,6 @@ operation:
                 setup asks of this profile with the answer each one states. Read actual
                 facts before asking the user.
           model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
             ProfileViewHouseholdDraft:
               summary: The answers of one household row the operator has typed and
                 not saved.
@@ -12451,29 +11713,9 @@ operation:
       generation:
         description: Gather this profile's data for the workbench.
         name: Prepare the workbench
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
       home:
         description: Gather this profile's data for Home.
         name: Prepare Home
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-                Adding a new operator-facing language requires landing the catalogue
-                first and then extending this enum so the loader-side gates remain
-                in sync.'
     workflow:
       resume:
         context:
@@ -12757,13 +11999,6 @@ operation:
           for any other; the executor applies that rule.'
       OperationSchemaIdentityV1:
         summary: Stable public identity of one exact strict Pydantic JSON schema.
-      OutputLanguage:
-        summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
-
-
-          The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
-          Adding a new operator-facing language requires landing the catalogue first
-          and then extending this enum so the loader-side gates remain in sync.'
     summary: 'Exact bounded human input encoding for all four canonical intent families.
 
 

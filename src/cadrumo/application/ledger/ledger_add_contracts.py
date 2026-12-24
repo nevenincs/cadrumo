@@ -107,10 +107,21 @@ class LedgerAddRequest(BaseModel):
 
     profile_id: Annotated[UUID, Field(json_schema_extra=form_field_schema(bound="profile"))]
     booked_date: Annotated[
-        _AddDateText, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.booked_date"))
+        _AddDateText,
+        Field(
+            description="The day the movement was booked, as YYYY-MM-DD, the form of every date here.",
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.booked_date"),
+        ),
     ]
     amount: Annotated[
-        RequestDecimalText, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.amount"))
+        RequestDecimalText,
+        Field(
+            description=(
+                "The size of the movement, never negative: direction says which way the money went. "
+                "Every amount here takes at most two decimals."
+            ),
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.amount"),
+        ),
     ]
     direction: Annotated[
         _AddDirection,
@@ -155,14 +166,20 @@ class LedgerAddRequest(BaseModel):
     ] = BusinessClassification.NOT_YET_PROCESSED.value
     business_pct: Annotated[
         _AddOptionalDecimalText,
-        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.business_pct")),
+        Field(
+            description="The share used for the activity, as a fraction from 0 to 1, for example 0.5 for half.",
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.business_pct"),
+        ),
     ] = None
     category_id: Annotated[
         _AddOptionalId,
         Field(
             description=(
-                "Spending category. An outgoing payment settled net of an IRPF withholding is accepted only under "
-                "a net-paid category paired with its irpf_category, as the IRPF ledger category taxonomy declares."
+                "Spending category, one of the `spending_category` values `ledger.entry-options` lists; irpf_category "
+                "and deduction_fact_kind take the values it lists under their own names. The figures of an outgoing "
+                "payment settled net of an IRPF withholding agree only under a net-paid category_id paired with its "
+                "irpf_category; otherwise the movement is recorded, but every declaration leaves it out. The "
+                "`categories` query of the `authority` tool lists the pairs."
             ),
             json_schema_extra=form_field_schema(label_key="application.ledger.add.field.category_id"),
         ),
@@ -256,8 +273,8 @@ class LedgerAddRequest(BaseModel):
         _AddOptionalText,
         Field(
             description=(
-                "IRPF withholding category, which accepts cash below the declared base and IVA. On an outgoing "
-                "payment it must pair with a net-paid category_id, as the IRPF ledger category taxonomy declares."
+                "IRPF withholding category, which explains an amount below the sum of the declared base, IVA "
+                "and recargo."
             ),
             json_schema_extra=form_field_schema(label_key="application.ledger.add.field.irpf_category"),
         ),
