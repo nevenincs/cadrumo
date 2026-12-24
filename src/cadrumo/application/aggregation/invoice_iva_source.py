@@ -20,11 +20,11 @@ the same operation would otherwise be declared twice.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -67,6 +67,21 @@ class TransactionCatalogueByIdReader(Protocol):
         self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
     ) -> TransactionCatalogue:
         """Return the stored movements among ``transaction_ids``."""
+        ...
+
+
+@runtime_checkable
+class KeepsPeriodInvoiceIvaSide(Protocol):
+    """A movement reader serving one operation that keeps the invoice side made of what it read."""
+
+    def period_invoice_iva_side(
+        self,
+        bucket_id: str,
+        period: Period,
+        sources: tuple[object, ...],
+        compute: Callable[[], PeriodInvoiceIvaSide],
+    ) -> PeriodInvoiceIvaSide:
+        """Return the side kept for these very ``sources``, else what ``compute`` returns, kept."""
         ...
 
 
@@ -467,9 +482,36 @@ def period_invoice_iva_side(
     period is ready only when calculation would find the same invoices, the
     same paying movements and the same findings.
 
+    A reader that serves one operation keeps the side, so the operation's
+    readiness check and its calculation make it once from the same rows,
+    invoices and authority.
+
     Core types:
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
+    if not isinstance(repository, KeepsPeriodInvoiceIvaSide):
+        return _period_invoice_iva_side(
+            invoices, bucket_id=bucket_id, period=period, window=window, repository=repository, operation=operation
+        )
+    return repository.period_invoice_iva_side(
+        bucket_id,
+        period,
+        (window, operation, *invoices),
+        lambda: _period_invoice_iva_side(
+            invoices, bucket_id=bucket_id, period=period, window=window, repository=repository, operation=operation
+        ),
+    )
+
+
+def _period_invoice_iva_side(
+    invoices: Sequence[Invoice],
+    *,
+    bucket_id: str,
+    period: Period,
+    window: TransactionCatalogue,
+    repository: TransactionCatalogueByIdReader,
+    operation: PinnedAuthorityOperation,
+) -> PeriodInvoiceIvaSide:
     invoices = with_movement_side_links(invoices, window=window)
     payments = partition_invoice_payments(
         invoices,
