@@ -144,6 +144,12 @@ ACTION_TARGETS: Final[tuple[ActionTarget, ...]] = (
         profile_bound_write=True,
     ),
     ActionTarget(
+        "config.profile.censo.pull",
+        ("config", "profile", "censo", "pull"),
+        "CensoPullResult",
+        profile_bound_write=True,
+    ),
+    ActionTarget(
         "config.profile.complete_setup",
         ("config", "profile", "complete-setup"),
         "ProfileCompleteSetupResult",
