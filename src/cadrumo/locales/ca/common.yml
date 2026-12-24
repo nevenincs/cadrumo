@@ -7619,6 +7619,18 @@ mcp:
       vàlida d'AEAT. Pots iniciar la sessió a AEAT amb el mètode configurat per la
       persona executant next_call; un inici de sessió amb Cl@ve Móvil espera l'aprovació
       de la persona al seu telèfon
+    brief_view: 'Aquestes són files breus. ``full_rows`` és la crida que llegeix sencer
+      aquest mateix resultat, i ``one_row`` anomena l''operació que llegeix una sola
+      fila pel seu id. No sumis les files: els seus imports no porten signe, i una
+      pàgina pot contenir només una part de la llista. Quan es dona ``totals_from``,
+      anomena l''operació que cal fer servir per als totals.'
+    brief_view_invoices: Un import en euros nul vol dir que la factura encara no té
+      cap tipus de canvi desat; no és zero. En una factura rectificativa, ``effect``
+      diu si els seus imports redueixen (``reduces``) o augmenten (``increases``)
+      el que s'havia facturat; ``unresolved`` vol dir que la fila sola no ho pot dir,
+      per exemple perquè el document substitueix les xifres de la factura original.
+    brief_view_not_offered: Aquest és el document sencer. La vista breu només cobreix
+      els resultats de %{operations}.
     casillas_detail: 'Les files són resums: llegeix-ne una de completa amb ``query=casilla``,
       ``casilla=<casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``'
     cursor_citation_only: cursor només s'aplica a una cita exacta el text de la qual
@@ -7659,8 +7671,6 @@ mcp:
       que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix
       els registres que escriu aquesta operació per veure què va fer. Per executar-la
       de nou, envia una idempotency_key nova.
-    key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
-      que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
       credencials, així que no pot usar el magatzem protegit de credencials i no es
       pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la
@@ -7694,6 +7704,8 @@ mcp:
       o era una lectura el resultat de la qual es desa només un temps breu després
       d''assentar-se i ja s''ha oblidat; torna a executar la lectura per veure''l,
       que no canvia res'
+    session_profile_note: 'Omet-lo: aquesta sessió pertany a un sol perfil, que ja
+      està emplenat.'
     settling: 'L''operació s''està assentant i encara no se''n coneix el resultat.
       No l''enviïs de nou: torna a usar observe fins que sigui terminal i després
       llegeix-la amb result.'
@@ -7773,14 +7785,16 @@ mcp:
         com a cursor per a la finestra següent'
       title: Cercar al corpus legal inclòs
     describe:
-      description: 'Llegeix el contracte i l''esquema d''entrada actuals d''una operació
-        registrada. El subject_reference del contracte indica quin és el subjecte
-        de l''operació: el perfil admès, el camp del payload que anomena el seu payload_path,
-        un literal fix, o la unitat de treball que posseeix el registre desat que
-        anomena el seu payload_path. Un contracte que declara un transient_financial_operand
-        es descriu amb operator_input_json_schema, l''entrada tipada que ``execute``
-        envia per a ell. Un contracte el payload del qual anomena valors que el seu
-        esquema no pot enumerar es descriu amb payload_vocabulary: per a user-profile.patch,
+      description: 'Llegeix el contracte i l''esquema de sol·licitud actuals d''una
+        operació registrada. El subject_reference del contracte indica quin és el
+        subjecte de l''operació: el perfil admès, el camp del payload que anomena
+        el seu payload_path, un literal fix, o la unitat de treball que posseeix el
+        registre desat que anomena el seu payload_path. on_request anomena els arguments
+        que afegirien alguna cosa per a aquesta operació. operator_input=true afegeix
+        operator_input_json_schema, per a un contracte que declara un transient_financial_operand:
+        l''entrada tipada que ``execute`` envia en lloc del que descriu l''esquema
+        de sol·licitud. vocabulary=true afegeix payload_vocabulary, per a un payload
+        que anomena valors que el seu esquema no pot enumerar: per a user-profile.patch,
         usa user-profile.view page_kind=questions per a les respostes desades, question_id,
         ``prompts`` i ``choices``. Per a una operació la sol·licitud de la qual té
         un camp iva_category (alta i vista prèvia de factura, classificar, actualització
@@ -7789,11 +7803,10 @@ mcp:
         on és el camp; els tokens es paginen amb vocabulary_limit i vocabulary_cursor.
         accepted_values enumera tots els valors que admeten la classe de factura,
         les dades de la rectificació, les opcions de l''emissor i el tipus de cada
-        línia, amb el seu significat i les rutes que els porten. La descripció per
-        defecte omet el catàleg per mantenir petit l''esquema. Per a pàgines de vocabulari
-        opcionals defineix vocabulary_limit (1–20) i després vocabulary_cursor amb
-        next_cursor; les pàgines estan limitades en bytes. Mantén logical_generation
-        sense canvis entre pàgines'
+        línia, amb el seu significat i les rutes que els porten. Per a pàgines de
+        tokens o preguntes defineix vocabulary_limit (1–20), que no necessita vocabulary=true,
+        i després vocabulary_cursor amb next_cursor; les pàgines estan limitades en
+        bytes. Mantén logical_generation sense canvis entre pàgines'
       title: Descriure una operació
     execute:
       description: 'Envia una operació registrada amb l''autoritat actual del perfil.
@@ -7806,48 +7819,41 @@ mcp:
         la seva entrada tipada de l''operador com a payload, amb subject_ref i sense
         idempotency_key. Un payload que el model de sol·licitud de l''operació rebutja
         es respon ``refused`` amb ``code`` ``invalid``, i ``faults`` anomena cada
-        motiu per ubicació, tipus i missatge: un camp absent, un camp que la sol·licitud
-        no té, o la regla que ha incomplert un valor. El missatge és el propi del
-        validador, el text que la línia d''ordres mostra per al mateix rebuig, amb
-        l''orientació que doni, com els valors que s''accepten; pot citar el valor
-        que ha rebutjat. Un ``fault`` amb ubicació buida i un codi d''error registrat
-        com a tipus rebutja la sol·licitud sencera, amb el missatge que la línia d''ordres
-        imprimeix per a aquest error. Cap ``fault`` adjunta l''entrada rebutjada en
-        si. Un rebuig amb ``code`` subject_busy vol dir que una operació anterior
-        d''aquesta definició sobre el mateix subjecte no s''ha acabat d''assentar,
-        i holder_operation_id la nomena, amb holder_started_at i holder_releases_by
-        quan el runtime sap quan va començar i l''últim instant en què allibera el
-        subjecte; iniciar la sessió de nou no canvia res. Espera que aquesta operació
-        s''assenti, després llegeix el subjecte de nou i envia el canvi sobre el seu
-        estat actual; si el subjecte continua ocupat després de holder_releases_by,
-        informa''n la persona amb aquest id. Una escriptura rebutjada amb ``code``
-        REFUSED_PROFILE_STALE_REVISION ha perdut davant d''una altra escriptura: el
-        context del seu error_detail anomena current_revision, així que llegeix el
-        perfil de nou i repeteix el canvi sobre aquesta revisió. Una resposta enviada
-        o sense resoldre porta ``page``: la vista de l''espai de treball que mostra
-        els registres de l''operació, amb ``url``, un enllaç ``cadrumo://view`` perquè
-        la persona l''obri; és navegació, no prova d''un canvi. Cada crida envia una
-        operació nova, així que dues crides idèntiques s''executen dues vegades. Usa
-        wait_seconds=2 per a feines curtes: espera senyals del runtime i inclou ``completion``
-        (el sobre de resultat autoritzat) quan s''assenti. En un altre cas conserva
-        el rebut i segueix next_call; una interacció humana pendent mai es respon
-        automàticament. L''espera limita l''espera ociosa, no un intercanvi del runtime
-        en curs. start=false no espera. Mai tornis a enviar per obtenir un resultat.
-        idempotency_key és opcional, i donar-ne una fa segura una repetició: una repetició
-        amb la mateixa clau, operació i payload respon amb l''operació ja registrada
-        i no envia res. Una resposta el resultat de la qual no està resolt no és un
-        error: diu que es desconeix l''efecte, i el seu membre unknown_outcome indica
-        com llegir el que ha passat. No repeteixis una crida que ha respost així tret
-        que portés una idempotency_key, i llavors repeteix-la només amb aquesta mateixa
-        clau. Una operació el contracte de la qual inclou aeat_sign_in llegeix l''AEAT
-        amb la sessió del perfil: reutilitza qualsevol sessió de l''AEAT que pugui
-        comprovar i, si no, inicia sessió amb el proveïdor configurat al perfil, un
-        dels indicats. Un inici de sessió clave_movil demana a la persona que l''aprovi
-        al telèfon, així que avisa-la abans d''iniciar-lo; mentre l''inici de sessió
-        espera, el phase_code de l''operació és aeat.sign-in. Si una resposta porta
-        tell_person, digues a la persona de seguida el que indica: outside_approval,
-        a la seva projecció, porta el codi que ha de coincidir i el termini. Una operació
-        sense aeat_sign_in mai no inicia sessió a l''AEAT'
+        motiu per ubicació, tipus i missatge. El missatge és el propi del validador,
+        el text que la línia d''ordres mostra per al mateix rebuig; pot citar el valor
+        que ha rebutjat. Un ``fault`` amb ubicació buida rebutja la sol·licitud sencera.
+        Cap ``fault`` adjunta l''entrada rebutjada en si. Un rebuig amb ``code`` subject_busy
+        vol dir que una operació anterior d''aquesta definició sobre el mateix subjecte
+        no s''ha acabat d''assentar, i holder_operation_id la nomena; iniciar la sessió
+        de nou no canvia res. Espera que s''assenti, després llegeix el subjecte de
+        nou i envia el canvi sobre el seu estat actual; si continua ocupat després
+        de holder_releases_by, quan la resposta en doni un, informa''n la persona
+        amb aquest id. Una escriptura rebutjada amb ``code`` REFUSED_PROFILE_STALE_REVISION
+        ha perdut davant d''una altra escriptura: llegeix el perfil de nou i repeteix
+        el canvi sobre la current_revision que anomena el seu error_detail. Una resposta
+        enviada o sense resoldre porta ``page``, l''``url`` del qual és un enllaç
+        ``cadrumo://view`` que la persona pot obrir per veure els registres de l''operació;
+        és navegació, no prova d''un canvi. Cada crida envia una operació nova, així
+        que dues crides idèntiques s''executen dues vegades. Usa wait_seconds=2 per
+        a feines curtes: la resposta inclou ``completion`` (el sobre de resultat autoritzat)
+        quan l''operació s''assenta a temps, i ``effect`` en lloc de l''observació
+        que detail=full conserva. En un altre cas conserva el rebut i segueix next_call;
+        una interacció humana pendent mai es respon automàticament. start=false no
+        espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és opcional,
+        i donar-ne una fa segura una repetició: una repetició amb la mateixa clau,
+        operació i payload respon amb l''operació ja registrada i no envia res. Una
+        resposta el resultat de la qual no està resolt no és un error: es desconeix
+        l''efecte, i el seu membre unknown_outcome indica com llegir el que ha passat.
+        No repeteixis una crida que ha respost així tret que portés una idempotency_key,
+        i llavors només amb aquesta mateixa clau. Una operació el contracte de la
+        qual inclou aeat_sign_in llegeix l''AEAT amb la sessió del perfil: reutilitza
+        qualsevol sessió de l''AEAT que pugui comprovar i, si no, inicia sessió amb
+        el proveïdor configurat al perfil, un dels indicats. Un inici de sessió clave_movil
+        demana a la persona que l''aprovi al telèfon, així que avisa-la abans d''iniciar-lo;
+        mentre espera, phase_code és aeat.sign-in. Si una resposta porta tell_person,
+        digues a la persona de seguida el que indica: outside_approval, a la seva
+        projecció, porta el codi que ha de coincidir i el termini. Una operació sense
+        aeat_sign_in mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:
@@ -7888,7 +7894,11 @@ mcp:
         dels seus elements, porta recovery_action_ids, cada acció una sola vegada.
         Un resultat ``succeeded`` que anomena exactament una transacció o factura
         porta ``record``: la seva ``view``, ``params`` amb ``select``, i ``link``,
-        l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona'
+        l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona. ``view=brief``
+        serveix cada fila d''un resultat en forma de llista només amb els camps que
+        la identifiquen i la resumeixen, per a %{operations}, i el seu membre ``view``
+        diu què s''ha omès i on llegir la resta; deixa ``view`` fora per obtenir el
+        document sencer'
       title: Llegir el resultat d'una operació
     result_page:
       description: Llegeix una pàgina acotada d'un resultat assentat, amb comprovacions
@@ -7904,36 +7914,45 @@ mcp:
         un resum: el definition_id de l''operació, una descripció d''una línia, el
         tipus de subjecte sobre el qual actua, els efectes que pot tenir, les interaccions
         que pot demanar i si requereix un secret, cosa que la converteix en un acte
-        de la persona i no en alguna cosa que ``execute`` enviï. El contracte i l''esquema
-        de la sol·licitud no són en una fila: passa un ``limit`` petit i després usa
-        ``describe`` amb l''operació que triïs. Una pàgina conté %{page_default} files
-        quan s''omet ``limit`` i com a màxim %{page_max}: passa un next_cursor retornat
-        com a cursor per a la pàgina següent, i ``family`` per acotar a una família
-        de definicions. Prefereix ``describe`` directament per a un definition_id
-        conegut. Les consultes d''id exacte i ``mode=names`` ordenen els noms admesos
-        i només obtenen els contractes de la pàgina; ``mode=semantic`` (per defecte)
-        cerca al vocabulari de l''esquema i pot llegir tots els contractes de la família
-        seleccionada. Les files cobreixen l''àmbit d''aquesta sessió'
+        de la persona i no en alguna cosa que ``execute`` enviï. ``signature`` és
+        el payload en una línia: cada camp i el seu tipus, ? després d''un nom que
+        pots ometre, … on s''ha tallat la línia; una ``signature`` buida admet un
+        payload buit, i una fila sense ella admet una entrada tipada que només ``describe``
+        mostra. El contracte i l''esquema complet de la sol·licitud no són en una
+        fila: passa un ``limit`` petit i després usa ``describe`` amb l''operació
+        que triïs. Una pàgina conté %{page_default} files quan s''omet ``limit`` i
+        com a màxim %{page_max}: passa un next_cursor retornat com a cursor per a
+        la pàgina següent, i ``family`` per acotar a una família de definicions. Prefereix
+        ``describe`` directament per a un definition_id conegut. Les consultes d''id
+        exacte i ``mode=names`` ordenen els noms admesos i només obtenen els contractes
+        de la pàgina; ``mode=semantic`` (per defecte) cerca al vocabulari de l''esquema
+        i pot llegir tots els contractes de la família seleccionada. Les files cobreixen
+        l''àmbit d''aquesta sessió'
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes
-        només dins de l''únic perfil que la persona ha autoritzat. ``authenticated``
-        descriu aquesta connexió; grant_required indica si cal un permís de clau d''automatització.
-        Quan grant_required és ``false``, grant_valid=false no és un error d''inici
-        de sessió. Els requisits de proveïdor i d''autoritat publicada s''avaluen
-        per a cada operació, no en aquest estat. El perfil és aquell en què la persona
-        ha iniciat la sessió a Cadrumo, o aquell al qual pertany una clau que la persona
-        ha configurat, i totes les eines tret d''aquesta ho necessiten: sense cap
-        dels dos, cadascuna respon ``refused``, i ``remedy`` indica que demanis a
-        la persona que iniciï la sessió a Cadrumo. Mai inicies la sessió, i mai demanes
-        una contrasenya, una clau ni cap altre secret. Un membre ``notice`` porta
-        l''avís de cicle de vida del runtime: upgrade_pending indica que hi ha una
-        actualització a punt i que el runtime es reinicia per aplicar-la quan estigui
-        inactiu, després de la qual la crida següent restableix la sessió. Una crida
-        rebutjada perquè el runtime no va voler iniciar la sessió amb aquesta connexió
-        respon amb el codi del runtime i, quan el runtime els ha donat, amb les dades
-        que la línia d''ordres informa amb ell: sign_in_reason, per què s''ha rebutjat
-        l''inici de sessió (``absent``, expired_idle, ``throttled`` i així successivament);
+        només dins de l''únic perfil que la persona ha autoritzat. La resposta indica
+        si aquesta connexió està ``authenticated``, en quina ``surface``, per a quin
+        profile_id i fins quan (session_expires_at), amb ``denial`` i ``remedy`` quan
+        es rebutja. Passa detail=full per obtenir també com s''ha admès la sessió
+        (``session``, grant_required), la ``build`` del servei i ``status``, el document
+        propi del runtime que enumera totes les operacions que la sessió admet. En
+        aquesta resposta, grant_required indica si cal un permís de clau d''automatització;
+        quan és ``false``, grant_valid=false no és un error d''inici de sessió. Els
+        requisits de proveïdor i d''autoritat publicada s''avaluen per a cada operació,
+        no en aquest estat. El perfil és aquell en què la persona ha iniciat la sessió
+        a Cadrumo, o aquell al qual pertany una clau que la persona ha configurat,
+        i totes les eines tret d''aquesta ho necessiten: sense cap dels dos, cadascuna
+        respon ``refused``, i ``remedy`` indica que demanis a la persona que iniciï
+        la sessió a Cadrumo. Mai inicies la sessió, i mai demanes una contrasenya,
+        una clau ni cap altre secret. Un membre ``notice`` porta l''avís de cicle
+        de vida del runtime: upgrade_pending indica que hi ha una actualització a
+        punt i que el runtime es reinicia per aplicar-la quan estigui inactiu, després
+        de la qual la crida següent restableix la sessió. Una crida rebutjada perquè
+        el runtime no va voler iniciar la sessió amb aquesta connexió respon amb el
+        codi del runtime i, quan el runtime els ha donat, amb les dades que la línia
+        d''ordres informa amb ell: sign_in_reason, per què s''ha rebutjat l''inici
+        de sessió (``absent``, expired_idle, ``throttled`` i així successivament);
         sign_in_binding, per què un inici de sessió desat ja no compta aquí (generation_changed
         després de tancar la sessió o bloquejar en un altre lloc, login_mismatch quan
         es va fer en un altre inici de sessió); sign_in_keychain, per què l''inici
@@ -7941,16 +7960,16 @@ mcp:
         que guarda un inici de sessió desat (logon_without_credentials quan l''inici
         de sessió de Windows no conté credencials; no_backend; ``refused``); i ``seconds``,
         quant espera un inici de sessió limitat abans de tornar a provar la contrasenya.
-        ``status`` informa de les mateixes dades al costat de ``denial``. L''effective_scope
-        de l''estat compta les divulgacions que la sessió pot alliberar: disclosure_count,
-        disclosure_summary amb el recompte de cada categoria i disclosure_digest.
-        Per veure les entrades passa ``disclosures``, un objecte amb ``offset``, que
-        comença a 0, i expected_digest, el disclosure_digest: la resposta porta llavors
-        disclosure_page, amb com a màxim %{disclosure_page_entries} entrades i un
-        next_offset que has de passar per a la pàgina següent fins que sigui ``null``.
-        Una llista que ha canviat des del seu ``disclosure_digest``, o un ``offset``
-        més enllà del seu final, es rebutja amb operation_unavailable; torna a llegir
-        ``status`` i comença de nou'
+        ``status`` informa de les mateixes dades al costat de ``denial``. En la resposta
+        completa, l''effective_scope de ``status`` compta les divulgacions que la
+        sessió pot alliberar: disclosure_count, disclosure_summary amb el recompte
+        de cada categoria i disclosure_digest. Per veure les entrades passa ``disclosures``,
+        un objecte amb ``offset``, que comença a 0, i expected_digest, el disclosure_digest:
+        la resposta porta llavors disclosure_page, amb com a màxim %{disclosure_page_entries}
+        entrades i un next_offset que has de passar per a la pàgina següent fins que
+        sigui ``null``. Una llista que ha canviat des del seu ``disclosure_digest``,
+        o un ``offset`` més enllà del seu final, es rebutja amb operation_unavailable;
+        torna a llegir ``status`` amb detail=full i comença de nou'
       title: Estat de la sessió i del perfil
     views:
       description: 'Cerca les vistes de la finestra de Cadrumo que un enllaç pot obrir,
@@ -9685,9 +9704,10 @@ operation:
                   i fx_rate_source (ecb_reference o operator_declared) de la resposta
                   indiquen el tipus usat.'
               iva_category:
-                description: La categoria d'IVA de la factura. Els valors acceptats
+                description: 'La categoria d''IVA de la factura. Els valors acceptats
                   es llisten al membre `payload_vocabulary` de la resposta de `describe`
-                  d'aquesta operació.
+                  d''aquesta operació, per pàgines: passa `vocabulary_limit` (1–20)
+                  per obtenir-ne una, i `vocabulary_cursor` per a la següent.'
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
                   com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
@@ -9705,12 +9725,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipus d''IVA espanyol de la línia, com un dels
-                      tokens que llista `payload_vocabulary`, mai un percentatge.
-                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
-                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
-                      dins d''unit_price i subtotal, i una iva_category no subjecta,
-                      com operacion_no_sujeta per a un servei o una compra localitzats
-                      fora d''Espanya.'
+                      tokens que llista `payload_vocabulary` a la resposta de `describe`
+                      quan passes `vocabulary=true`, mai un percentatge. Un IVA estranger
+                      no té token, perquè no és IVA espanyol: indica la línia com
+                      a NOT_SUBJECT amb iva_amount 0, l''impost estranger dins d''unit_price
+                      i subtotal, i una iva_category no subjecta, com operacion_no_sujeta
+                      per a un servei o una compra localitzats fora d''Espanya.'
                 summary: Entrada de línia tancada i segura per a JSON que el treballador
                   resol en una línia canònica amb data.
               InvoiceKind:
@@ -9833,9 +9853,10 @@ operation:
                   indica el tipus usat, la seva data i el seu origen (ecb_reference
                   o operator_declared).'
               iva_category:
-                description: La categoria d'IVA de la factura. Els valors acceptats
+                description: 'La categoria d''IVA de la factura. Els valors acceptats
                   es llisten al membre `payload_vocabulary` de la resposta de `describe`
-                  d'aquesta operació.
+                  d''aquesta operació, per pàgines: passa `vocabulary_limit` (1–20)
+                  per obtenir-ne una, i `vocabulary_cursor` per a la següent.'
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
                   com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
@@ -9853,12 +9874,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipus d''IVA espanyol de la línia, com un dels
-                      tokens que llista `payload_vocabulary`, mai un percentatge.
-                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
-                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
-                      dins d''unit_price i subtotal, i una iva_category no subjecta,
-                      com operacion_no_sujeta per a un servei o una compra localitzats
-                      fora d''Espanya.'
+                      tokens que llista `payload_vocabulary` a la resposta de `describe`
+                      quan passes `vocabulary=true`, mai un percentatge. Un IVA estranger
+                      no té token, perquè no és IVA espanyol: indica la línia com
+                      a NOT_SUBJECT amb iva_amount 0, l''impost estranger dins d''unit_price
+                      i subtotal, i una iva_category no subjecta, com operacion_no_sujeta
+                      per a un servei o una compra localitzats fora d''Espanya.'
                 summary: Una línia de l'esborrany. Les xifres declarades són les que
                   imprimeix el document; la resta és tipat.
               InvoiceFiguresPreviewStored:

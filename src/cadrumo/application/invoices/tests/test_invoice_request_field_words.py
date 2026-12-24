@@ -71,12 +71,23 @@ def test_the_retention_rate_words_state_it_is_a_fraction_in_every_language(defin
 @pytest.mark.parametrize(
     "definition_id", [INVOICE_ADD_OPERATION_DEFINITION_ID, INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID]
 )
-def test_the_iva_category_words_point_to_the_describe_vocabulary_in_every_language(definition_id: str) -> None:
-    key = request_description_key(definition_id, "field.iva_category.description")
-    for language in _LANGUAGES:
-        words = lookup_translation(key, locale=language)
-        assert words is not None
-        assert "payload_vocabulary" in words
+def test_the_iva_words_name_the_describe_argument_that_lists_their_values_in_every_language(
+    definition_id: str,
+) -> None:
+    line = {
+        INVOICE_ADD_OPERATION_DEFINITION_ID: "InvoiceAddLine",
+        INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID: "InvoiceFiguresPreviewLine",
+    }[definition_id]
+    # The category tokens are paged; the rate slots are listed whole.
+    for path, argument in (
+        ("field.iva_category.description", "`vocabulary_limit`"),
+        (f"model.{line}.field.iva_rate.description", "`vocabulary=true`"),
+    ):
+        for language in _LANGUAGES:
+            words = lookup_translation(request_description_key(definition_id, path), locale=language)
+            assert words is not None
+            assert "`payload_vocabulary`" in words and "`describe`" in words, (language, path)
+            assert argument in words, (language, path)
 
 
 def test_the_list_filter_words_name_exactly_the_keys_the_filter_grammar_accepts() -> None:

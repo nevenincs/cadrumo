@@ -216,15 +216,21 @@ async def test_execute_refuses_a_payload_without_the_field_its_subject_is_read_f
         {
             "definition_id": WORKFLOW_RUN_READ_OPERATION_DEFINITION_ID,
             "subject_ref": RUN_ID,
-            "payload": {"profile_id": str(client.profile_id)},
+            "payload": {"profile_id": str(client.profile_id), "run": RUN_ID},
         },
     )
 
-    assert result == {
-        "outcome": "refused",
-        "code": "invalid_request",
-        "message": "payload does not carry run_id, which is this operation's subject",
-    }
+    assert (result["outcome"], result["code"], result["message"]) == (
+        "refused",
+        "invalid_request",
+        "payload does not carry run_id, which is this operation's subject",
+    )
+    # The other fields that would refuse the next call are named with it, and the whole payload is written out.
+    assert [(fault["location"], fault["type"]) for fault in result["faults"]] == [
+        (["run_id"], "missing"),
+        (["run"], "extra_forbidden"),
+    ]
+    assert result["signature"] == "run_id: str, expected_period?: object"
     assert client.submitted == []
 
 

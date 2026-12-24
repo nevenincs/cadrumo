@@ -299,7 +299,7 @@ async def test_with_no_profile_and_nobody_signed_in_only_the_tool_list_and_statu
             async with connected_server_and_client_session(build_server(adapter)) as client:
                 names = [tool.name for tool in (await client.list_tools()).tools]
                 published = await client.call_tool("authority", {"query": "modelos"})
-                status = await client.call_tool("status", {})
+                status = await client.call_tool("status", {"detail": "full"})
                 private = await client.call_tool(*_PROFILE_CALL)
                 found = await client.call_tool("search", {"query": _READ, "limit": 1})
                 described = await client.call_tool("describe", {"definition_id": _READ})

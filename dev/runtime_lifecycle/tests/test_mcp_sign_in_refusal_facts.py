@@ -28,6 +28,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 from cadrumo_mcp.mcp.protocol_contract import refusal_code, sign_in_remedy_notice
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
+from cadrumo_mcp.mcp.service_build import service_build
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import StoredSignInRuntime, stored_sign_in_runtime
 
 pytestmark = [
@@ -52,6 +53,7 @@ def _no_session(runtime: StoredSignInRuntime, denial: str, **facts: object) -> d
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": denial,
         **facts,
         "remedy": _sign_in_remedy(denial),

@@ -159,11 +159,11 @@ async def test_mcp_refuses_provider_administration_at_description_before_submiss
         stored_sign_in_runtime(tmp_path, monkeypatch) as runtime,
         override_settings(cadrumo_active_profile=str(runtime.profile_id)),
     ):
-        handed: list[str] = []
+        handed: list[tuple[str, str | None]] = []
         handle = runtime.profiles.operation
 
         def kept(context: ConnectionContext, channel: ByteChannel, request: OperationRequest) -> None:
-            handed.append(request.action)
+            handed.append((request.action, getattr(request, "definition_id", None)))
             handle(context, channel, request)
 
         person = _resumed(runtime, OperationFrontendProjection.CLI)
@@ -193,8 +193,9 @@ async def test_mcp_refuses_provider_administration_at_description_before_submiss
                 assert answer.structured_content is not None
                 assert answer.structured_content["outcome"] == "refused"
                 assert answer.structured_content["code"] == AccessDenialCode.OPERATION_DENIED.value
-                assert not any("submit" in action for action in handed), handed
-                assert "operation_contract" in handed
+                # The session's own profile view, read for the language it is served in, is submitted beside the call.
+                asked = [action for action, named in handed if named == definition_id]
+                assert asked == ["operation_contract"], handed
                 assert adapter.client is not None
                 retained = (await asyncio.to_thread(adapter.client.status)).status
                 assert retained.denial is None and retained.session_id == session_id

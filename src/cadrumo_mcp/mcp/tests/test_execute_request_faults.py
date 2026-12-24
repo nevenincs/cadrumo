@@ -50,8 +50,10 @@ from cadrumo_client.contracts.operation_access import (
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
+from ..operation_discovery import operation_summary
 from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..runtime_admission import McpAdmission
 from ..server import build_server
 from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
@@ -193,8 +195,8 @@ async def test_a_refusal_about_a_value_stays_as_the_runtime_gave_it() -> None:
     )
     fits_error, fits = await _execute(lease, PROFILE_PATCH_OPERATION_DEFINITION_ID, _patch(lease))
 
-    assert (rule_error, rule) == (True, {"outcome": "refused", "code": "invalid"})
-    assert (bound_error, bound) == (True, {"outcome": "refused", "code": "invalid"})
+    assert rule_error is bound_error is True
+    assert rule == bound == {"outcome": "refused", "code": "invalid", "signature": rule["signature"]}
     assert fits_error is False and fits["outcome"] == "submitted"
     assert _PRIVATE not in json.dumps([rule, bound, fits])
 
@@ -206,6 +208,52 @@ async def test_another_refusal_of_the_runtime_is_not_explained_as_a_fault_of_the
     is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
 
     assert (is_error, refused) == (True, {"outcome": "refused", "code": "operation_denied"})
+
+
+class _BoundedFaults(_DecodingLease):
+    """A lease whose runtime names one fault of a refused submission and no other, as a bounded refusal can."""
+
+    reason = RequestFault(location=("expected_revision",), type="missing", message="Field required")
+
+    @override
+    def operation(self, request: object, *, deadline: float) -> object:
+        try:
+            return super().operation(request, deadline=deadline)
+        except FrontendRefusedError as refused:
+            raise FrontendRefusedError(refused.reason, request_faults=(self.reason,)) from None
+
+
+@pytest.mark.anyio
+async def test_a_field_the_runtimes_faults_leave_out_is_named_after_them_and_none_is_named_twice() -> None:
+    lease = _BoundedFaults(uuid4())
+    payload = {"path": "identity.name", "expected_content_digest": _DIGEST, "note": _PRIVATE}
+
+    _is_error, refused = await _execute(lease, PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID, payload)
+
+    assert refused["faults"] == [
+        {"location": ["expected_revision"], "type": "missing", "message": "Field required"},
+        {"location": ["value"], "type": "missing", "message": _MISSING},
+        {"location": ["note"], "type": "extra_forbidden", "message": _UNKNOWN},
+    ]
+    assert _PRIVATE not in json.dumps(refused)
+
+
+@pytest.mark.anyio
+async def test_a_refused_payload_carries_the_signature_the_operations_search_row_carries() -> None:
+    lease = _DecodingLease(uuid4())
+    definition_id = PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID
+    adapter = RuntimeMcpAdapter(profile_id=lease.profile_id, client=cast(FrontendClient, lease))
+    try:
+        refused = await adapter.call("execute", {"definition_id": definition_id, "payload": {}})
+    finally:
+        await adapter.close()
+
+    described = lease.describe(definition_id, deadline=1)
+    row = operation_summary(described, admission=McpAdmission.KEY, language="en")
+    assert refused["signature"] == row["signature"]
+    # The session fills its own profile, so neither the signature nor a fault asks for it.
+    assert "profile_id" not in refused["signature"]
+    assert ["profile_id"] not in [fault["location"] for fault in refused["faults"]]
 
 
 class _RefusingObservation(_DecodingLease):

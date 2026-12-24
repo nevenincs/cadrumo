@@ -15,6 +15,9 @@ hold it, with optional bounded pages of the tokens and what each means.
 An invoice's class, its rectification facts, its issuer elections and the rate
 of a line are short vocabularies of the same authority. A schema that carries
 one is described with every accepted value and what it means.
+
+A description serves all of this to a call that asks for it, and otherwise
+says that the operation has it.
 """
 
 from __future__ import annotations
@@ -237,6 +240,13 @@ def _page(rows: list[dict[str, Any]], member: str, oversized: str, *, limit: int
         "next_cursor": next_cursor if page and next_cursor < len(rows) else None,
         **({"unavailable": oversized} if not page and cursor < len(rows) else {}),
     }
+
+
+def names_vocabulary(definition_id: str, request_schema: Mapping[str, Any]) -> bool:
+    """Say whether one operation's payload names values its schema cannot enumerate, reading no authority."""
+    return definition_id == PROFILE_PATCH_OPERATION_DEFINITION_ID or bool(
+        iva_category_paths(request_schema) or invoice_value_paths(request_schema)
+    )
 
 
 def payload_vocabulary(

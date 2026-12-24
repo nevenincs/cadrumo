@@ -137,7 +137,7 @@ async def _assert_admitted_with_exact_custody(
     backend: NativeSecretBackend,
     source_metadata: ClientCredentialMetadata,
 ) -> dict[str, Any]:
-    status_call = await client.call_tool("status", {})
+    status_call = await client.call_tool("status", {"detail": "full"})
     assert status_call.is_error is False
     status_document = structured_object(status_call.structured_content)
     assert status_document["outcome"] == "status"
@@ -284,7 +284,7 @@ async def _assert_no_tool_names_another_key(
     denied = await client.call_tool("authenticate", {"credential_reference": str(wrong_reference)})
     assert denied.is_error is True
     assert denied.structured_content == {"outcome": "refused", "code": "unknown_tool"}
-    after_denial_call = await client.call_tool("status", {})
+    after_denial_call = await client.call_tool("status", {"detail": "full"})
     assert after_denial_call.is_error is False
     after_denial = structured_object(structured_object(after_denial_call.structured_content)["status"])
     assert after_denial["session_id"] == status["session_id"]

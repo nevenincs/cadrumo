@@ -38,6 +38,7 @@ from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_client.transport.windows_process import WindowsProcessScope
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
+from cadrumo_mcp.mcp.service_build import service_build
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
 
@@ -58,7 +59,7 @@ async def _call_status_and_a_profile_tool(
                 ClientSession(read_stream, write_stream, read_timeout_seconds=90) as client,
             ):
                 await client.initialize()
-                status = await client.call_tool("status", {})
+                status = await client.call_tool("status", {"detail": "full"})
                 private = await client.call_tool("observe", {"observation": {}})
     assert isinstance(status.structured_content, dict)
     assert isinstance(private.structured_content, dict)
@@ -133,6 +134,7 @@ def test_a_fresh_server_process_with_no_key_and_no_holder_answers_authentication
                 "authenticated": False,
                 "session": "none",
                 "surface": "full",
+                "build": service_build(),
                 "denial": "authentication_required",
                 **refusal,
             }, arguments

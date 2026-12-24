@@ -57,10 +57,12 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DerivedRectificationModification",
+    "RectificationEffect",
     "RectificationModification",
     "RectificationModificationRefusal",
     "RectificationModificationRow",
     "derive_rectification_modification",
+    "stated_rectification_effect",
 ]
 
 
@@ -196,6 +198,41 @@ def derive_rectification_modification(
         originals=originals,
         catalogue=catalogue,
     )
+
+
+class RectificationEffect(StrEnum):
+    """What the amounts one rectificativa states do to what was invoiced, as far as the document alone says."""
+
+    REDUCES = "reduces"
+    INCREASES = "increases"
+    #: The document alone does not say: a fact is not stated, or its amounts
+    #: are the figures after the correction and not the correction itself.
+    UNRESOLVED = "unresolved"
+
+
+def stated_rectification_effect(
+    *,
+    invoice_class: str,
+    method: str | None,
+    direction: str | None,
+    catalogue: InvoiceLegalClassificationCatalogue,
+) -> RectificationEffect | None:
+    """Say which way a document's own amounts count, or ``None`` for one that is no rectificativa.
+
+    Only the difference method states amounts that are the modification, signed
+    by the direction. Under the substitution method the change is the
+    substitute minus its original, which :func:`derive_rectification_modification`
+    works out from both.
+    """
+    if invoice_class != catalogue.rectificativa_token:
+        return None
+    if method != catalogue.diferencia_token:
+        return RectificationEffect.UNRESOLVED
+    if direction == catalogue.minoracion_token:
+        return RectificationEffect.REDUCES
+    if direction == catalogue.aumento_token:
+        return RectificationEffect.INCREASES
+    return RectificationEffect.UNRESOLVED
 
 
 def _sign(direction: RectificationDirection, *, minoracion: RectificationDirection) -> Decimal:

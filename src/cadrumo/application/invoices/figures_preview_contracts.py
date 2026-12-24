@@ -135,7 +135,8 @@ class InvoiceFiguresPreviewRequest(BaseModel):
         max_length=128,
         description=(
             "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary "
-            "member of this operation's describe reply."
+            "member of this operation's describe reply, in pages: pass vocabulary_limit (1–20) to get one, "
+            "and vocabulary_cursor for the next."
         ),
     )
     operation_type: IntracomOperationType | None = None

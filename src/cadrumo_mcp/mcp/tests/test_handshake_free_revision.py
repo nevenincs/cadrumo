@@ -116,14 +116,14 @@ async def _read_calls(
         if handshake_free is None:
             async with connected_server_and_client_session(server) as legacy:
                 return {
-                    "status": _answered(await legacy.call_tool("status", {})),
+                    "status": _answered(await legacy.call_tool("status", {"detail": "full"})),
                     "search": _answered(await legacy.call_tool("search", {"family": "auth", "limit": 2})),
                     "observe": _answered(await legacy.call_tool("observe", {"observation": {}})),
                     "mistyped": _answered(await legacy.call_tool("search", {"limit": "many"})),
                 }
         async with connected_handshake_free_client(server, negotiation=handshake_free) as modern:
             return {
-                "status": _answered(await modern.call_tool("status", {})),
+                "status": _answered(await modern.call_tool("status", {"detail": "full"})),
                 "search": _answered(await modern.call_tool("search", {"family": "auth", "limit": 2})),
                 "observe": _answered(await modern.call_tool("observe", {"observation": {}})),
                 "mistyped": _answered(await modern.call_tool("search", {"limit": "many"})),

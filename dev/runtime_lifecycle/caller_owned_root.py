@@ -248,7 +248,7 @@ async def _mcp_status(programs: Programs, environment: Mapping[str, str], direct
             ClientSession(read_stream, write_stream, read_timeout_seconds=COMMAND_SECONDS) as client,
         ):
             await client.initialize()
-            status = await client.call_tool("status", {})
+            status = await client.call_tool("status", {"detail": "full"})
             read = await _private_read(client, _status_view(status.structured_content or {})["profile_id"])
     return {"status": status.structured_content, "status_error": status.is_error, "read": read}
 

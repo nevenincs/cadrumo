@@ -111,7 +111,7 @@ async def _forecast_through_mcp(profile_id: UUID) -> tuple[dict[str, Any], dict[
                         "requested_free_amount": {"decimal": "30000.00"},
                     },
                 }
-                executed = await client.call_tool("execute", forecast | {"wait_seconds": 5})
+                executed = await client.call_tool("execute", forecast | {"wait_seconds": 5, "detail": "full"})
                 assert executed.structured_content is not None
                 submitted = await client.call_tool("execute", forecast | {"wait_seconds": 0})
                 assert submitted.structured_content is not None

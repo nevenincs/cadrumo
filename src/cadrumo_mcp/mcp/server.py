@@ -25,6 +25,7 @@ from .protocol_contract import (
     tool_title,
     unknown_outcome_notice,
 )
+from .reply_detail import reply_in_detail
 from .served_words import notice
 from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface
 
@@ -86,7 +87,9 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         told = outside_approval_words(result, await adapter.language())
         if told is not None:
             result = {**result, TELL_PERSON_MEMBER: told}
-        result = operation_guidance(params.name, result, compact=(params.arguments or {}).get("compact") is True)
+        arguments = params.arguments or {}
+        result = operation_guidance(params.name, result, compact=arguments.get("compact") is True)
+        result = reply_in_detail(params.name, result, arguments)
         # The text block repeats the document for a client that reads no structured content.
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps(result, ensure_ascii=False, separators=(",", ":")))],
