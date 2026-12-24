@@ -7665,6 +7665,9 @@ mcp:
     outside_approval_waiting: 'Szólj most azonnal a felhasználónak, mielőtt bármi
       mást tennél: „%{prompt}” A határidő: %{until}, a számítógép helyi ideje szerint.
       Utána figyeld meg újra a műveletet'
+    own_profile_calendar_remedy: Ez a munkamenet csak azt a profilt éri el, amelyhez
+      megnyitották, ezért a naptár itt soha nem sorol fel más profilokat. Küldd el
+      újra a kérést all_profiles nélkül
     person_act_remedy: 'Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo
       asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása,
       annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett

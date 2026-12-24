@@ -41,6 +41,7 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
+from cadrumo.application.overview.read_request import OVERVIEW_READ_DEFINITION_IDS, OverviewReadKind
 from cadrumo.core.operations import OperationDurability, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -104,6 +105,10 @@ from .surfaces import McpSurface
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
 TIMEOUT = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
+
+
+#: The calendar read's field that asks for every profile on the machine.
+_OTHER_PROFILES_FIELD: Final = "all_profiles"
 
 
 class _AdmittedConnection(Protocol):
@@ -368,6 +373,32 @@ def _person_act_refusal(contract: OperationPublicDefinitionContractV1, language:
     return refused
 
 
+def _asks_about_other_profiles(definition_id: str, payload: object) -> bool:
+    """Tell whether a calendar read asks for the profiles beside the session's own.
+
+    An agent works inside the profile its session was admitted for, and that
+    survey names every profile on the machine. A field left empty or false asks
+    for nothing more than the session's profile.
+    """
+    return (
+        definition_id == OVERVIEW_READ_DEFINITION_IDS[OverviewReadKind.CALENDAR]
+        and isinstance(payload, dict)
+        and payload.get(_OTHER_PROFILES_FIELD) not in (None, False)
+    )
+
+
+def _other_profiles_refusal(language: str) -> dict[str, Any]:
+    """Refuse the survey of other profiles, naming the field to leave out."""
+    remedy = notice(McpNotice.OWN_PROFILE_CALENDAR_REMEDY, language)
+    code = AccessDenialCode.PROFILE_MISMATCH.value
+    return {
+        "outcome": "refused",
+        "code": code,
+        "faults": [{"location": [_OTHER_PROFILES_FIELD], "type": code, "message": remedy}],
+        "remedy": remedy,
+    }
+
+
 # The part of a call's deadline a run leaves for its own exchange after the runtime's settlement wait.
 _RUN_EXCHANGE_MARGIN_SECONDS: Final = 1.0
 
@@ -415,6 +446,8 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         # A credential or access act is the person's own; nothing is submitted.
         return _person_act_refusal(contract, binding.language)
+    if _asks_about_other_profiles(contract.definition_id, args["payload"]):
+        return _other_profiles_refusal(binding.language)
     args = _with_session_profile(binding, description, args)
     try:
         submission = _submission(client, contract, args, binding.language)

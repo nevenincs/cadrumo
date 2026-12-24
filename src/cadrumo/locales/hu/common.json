@@ -5636,6 +5636,7 @@
 "mcp.notice.keychain_remedy": "Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen be az asztalon, és onnan, az asztali bejelentkezésből futtassa a Cadrumót és ezt az ügynököt. Ezt nem tudod megváltoztatni, és soha nem kérsz jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.modelo_not_in_support": "a(z) %{modelo} modell nincs a képességmátrixban",
 "mcp.notice.outside_approval_waiting": "Szólj most azonnal a felhasználónak, mielőtt bármi mást tennél: „%{prompt}” A határidő: %{until}, a számítógép helyi ideje szerint. Utána figyeld meg újra a műveletet",
+"mcp.notice.own_profile_calendar_remedy": "Ez a munkamenet csak azt a profilt éri el, amelyhez megnyitották, ezért a naptár itt soha nem sorol fel más profilokat. Küldd el újra a kérést all_profiles nélkül",
 "mcp.notice.person_act_remedy": "Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása, annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett műveletek, a fájlok kiválasztása az asztali alkalmazásban, a profilarchívum megírása és a profil véglegesítése. Kérd meg a felhasználót, hogy ott tegye meg, és soha ne kérj jelszót, kulcsot vagy bármilyen más titkot",
 "mcp.notice.privilege_expansion_remedy": "A Cadrumo nem tudta engedélyezni ezt az eszközkapcsolatot a szülő munkameneten belül. Ez nem jelenti azt, hogy a felhasználó ki van jelentkezve. Kérd meg, hogy indítsa újra az ügynököt; ha ez továbbra is fennáll, nézd meg a Cadrumo naplóit. Ne kérj hitelesítő adatokat.",
 "mcp.notice.profile_changed_remedy": "A felhasználó most másik profilba jelentkezett be, mint amelyet ez az ügynökmunkamenet kiszolgált, ezért ez a munkamenet véget ért, és rajta keresztül egyik profilból sem érhető el semmi. Kérd meg a felhasználót, hogy indítson új ügynökmunkamenetet a Cadrumóban",
@@ -10886,5 +10887,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "15216bc7f78bf77fa869900857e3df4ea95546c96746aa238e258448b8e9a4d9"
+"source_sha256": "af7d7166c8417c45aceebaae7ee65196bda98ec43076c16030a2084ff2a067cf"
 }

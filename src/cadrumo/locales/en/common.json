@@ -5636,6 +5636,7 @@
 "mcp.notice.keychain_remedy": "This server runs in a Windows logon without credentials, so it cannot use the protected credential store and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any other secret",
 "mcp.notice.modelo_not_in_support": "modelo %{modelo} is not in the support matrix",
 "mcp.notice.outside_approval_waiting": "Tell the person right now, before doing anything else: \"%{prompt}\" The time runs out at %{until}, local time on this computer. Then observe the operation again",
+"mcp.notice.own_profile_calendar_remedy": "This session reaches only the profile it was opened for, so the calendar never lists other profiles here. Send the request again without all_profiles",
 "mcp.notice.person_act_remedy": "Only the signed-in person can do this, in the Cadrumo desktop app: entering or changing credentials and secrets, managing who can reach this profile, acting in the live AEAT Sede, picking files in the desktop, writing the profile archive and finishing the profile. Ask the person to do it there, and never ask for a password, a key or any other secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo could not authorize this tool connection within its parent session. This does not mean the person is signed out. Ask them to restart the agent; if it persists, check Cadrumo's logs. Do not ask for credentials.",
 "mcp.notice.profile_changed_remedy": "The person is now signed in to another profile than the one this agent session served, so this session is over and nothing of either profile is reachable through it. Ask the person to start a new agent session in Cadrumo",
@@ -10886,5 +10887,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "28a19792bb1198ebddc12a85c1e157b972180294fc8ee6b79d498f870876284e"
+"source_sha256": "e7486750c21a5ee776261834850ffe399829e8160d812ba786eec9512bda4f22"
 }

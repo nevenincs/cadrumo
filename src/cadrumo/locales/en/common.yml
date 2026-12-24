@@ -7508,6 +7508,9 @@ mcp:
     outside_approval_waiting: 'Tell the person right now, before doing anything else:
       "%{prompt}" The time runs out at %{until}, local time on this computer. Then
       observe the operation again'
+    own_profile_calendar_remedy: This session reaches only the profile it was opened
+      for, so the calendar never lists other profiles here. Send the request again
+      without all_profiles
     person_act_remedy: 'Only the signed-in person can do this, in the Cadrumo desktop
       app: entering or changing credentials and secrets, managing who can reach this
       profile, acting in the live AEAT Sede, picking files in the desktop, writing

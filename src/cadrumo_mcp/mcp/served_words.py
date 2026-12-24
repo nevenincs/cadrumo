@@ -25,6 +25,7 @@ class McpNotice(StrEnum):
     SIGN_IN_REMEDY = "sign_in_remedy"
     KEYCHAIN_REMEDY = "keychain_remedy"
     PERSON_ACT_REMEDY = "person_act_remedy"
+    OWN_PROFILE_CALENDAR_REMEDY = "own_profile_calendar_remedy"
     PRIVILEGE_EXPANSION_REMEDY = "privilege_expansion_remedy"
     AEAT_ACCESS_SETUP_REMEDY = "aeat_access_setup_remedy"
     AEAT_SIGN_IN_REMEDY = "aeat_sign_in_remedy"

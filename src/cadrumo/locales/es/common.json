@@ -5636,6 +5636,7 @@
 "mcp.notice.keychain_remedy": "Este servidor se ejecuta en un inicio de sesión de Windows sin credenciales, así que no puede usar el almacén protegido de credenciales y no se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie sesión en el escritorio y que ejecute Cadrumo y este agente desde ese inicio de sesión del escritorio. No puedes cambiar esto, y nunca pides una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.modelo_not_in_support": "el modelo %{modelo} no está en la matriz de capacidades",
 "mcp.notice.outside_approval_waiting": "Díselo ahora mismo a la persona, antes de hacer nada más: «%{prompt}» El plazo termina a las %{until}, hora local de este equipo. Después, vuelve a observar la operación",
+"mcp.notice.own_profile_calendar_remedy": "Esta sesión solo accede al perfil para el que se abrió, así que el calendario nunca muestra aquí otros perfiles. Vuelve a enviar la solicitud sin all_profiles",
 "mcp.notice.person_act_remedy": "Solo la persona que ha iniciado sesión puede hacerlo, en la aplicación de escritorio de Cadrumo: introducir o cambiar credenciales y secretos, gestionar quién puede acceder a este perfil, actuar en la Sede de la AEAT en directo, elegir archivos en el escritorio, escribir el archivo del perfil y terminar el perfil. Pídele a la persona que lo haga allí, y nunca pidas una contraseña, una clave ni ningún otro secreto",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no pudo autorizar esta conexión de herramienta dentro de su sesión principal. Esto no significa que la persona haya cerrado sesión. Pídele que reinicie el agente; si persiste, revisa los registros de Cadrumo. No pidas credenciales.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciado sesión ahora en otro perfil distinto del que atendía esta sesión del agente, así que esta sesión ha terminado y no se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele a la persona que inicie una nueva sesión del agente en Cadrumo",
@@ -10886,5 +10887,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b2aecfa273c6570631fb6d02149820c42c5b2f5b112f9e8cb1bedcd7451d485f"
+"source_sha256": "e553c6bb1f6ce3811df7800edd89fad8d3561a3cce3e0eded0c90bf7fe4f612d"
 }

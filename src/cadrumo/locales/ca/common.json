@@ -5636,6 +5636,7 @@
 "mcp.notice.keychain_remedy": "Aquest servidor s'executa en un inici de sessió de Windows sense credencials, així que no pot usar el magatzem protegit de credencials i no es pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la sessió a l'escriptori i que executi Cadrumo i aquest agent des d'aquest inici de sessió de l'escriptori. No pots canviar això, i mai demanes una contrasenya, una clau ni cap altre secret",
 "mcp.notice.modelo_not_in_support": "el model %{modelo} no és a la matriu de capacitats",
 "mcp.notice.outside_approval_waiting": "Digues-ho ara mateix a la persona, abans de fer res més: «%{prompt}» El termini s'acaba a les %{until}, hora local d'aquest ordinador. Després, torna a observar l'operació",
+"mcp.notice.own_profile_calendar_remedy": "Aquesta sessió només accedeix al perfil per al qual es va obrir, així que el calendari no mostra mai altres perfils aquí. Torna a enviar la sol·licitud sense all_profiles",
 "mcp.notice.person_act_remedy": "Només la persona que ha iniciat la sessió ho pot fer, a l'aplicació d'escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar qui pot accedir a aquest perfil, actuar a la Sede de l'AEAT en directe, triar fitxers a l'escriptori, escriure l'arxiu del perfil i acabar el perfil. Demana a la persona que ho faci allà, i no demanis mai una contrasenya, una clau ni cap altre secret",
 "mcp.notice.privilege_expansion_remedy": "Cadrumo no ha pogut autoritzar aquesta connexió d'eina dins de la seva sessió principal. Això no vol dir que la persona hagi tancat la sessió. Demana-li que reiniciï l'agent; si persisteix, revisa els registres de Cadrumo. No demanis credencials.",
 "mcp.notice.profile_changed_remedy": "La persona ha iniciat ara la sessió en un altre perfil diferent del que atenia aquesta sessió de l'agent, així que aquesta sessió ha acabat i no es pot arribar a res de cap dels dos perfils a través d'ella. Demana a la persona que iniciï una sessió nova de l'agent a Cadrumo",
@@ -10886,5 +10887,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "32193790cae2157e227e22a4cf5e221f8b567c717a463490ebcd356825eb7f92"
+"source_sha256": "0cd5ad70a23c54f4e05d2701eb5c4c7a5d000a17fa6a82eb4cbc4949fc765a0b"
 }

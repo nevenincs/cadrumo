@@ -7681,6 +7681,9 @@ mcp:
     outside_approval_waiting: 'Digues-ho ara mateix a la persona, abans de fer res
       més: «%{prompt}» El termini s''acaba a les %{until}, hora local d''aquest ordinador.
       Després, torna a observar l''operació'
+    own_profile_calendar_remedy: Aquesta sessió només accedeix al perfil per al qual
+      es va obrir, així que el calendari no mostra mai altres perfils aquí. Torna
+      a enviar la sol·licitud sense all_profiles
     person_act_remedy: 'Només la persona que ha iniciat la sessió ho pot fer, a l''aplicació
       d''escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar
       qui pot accedir a aquest perfil, actuar a la Sede de l''AEAT en directe, triar
