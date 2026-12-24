@@ -978,6 +978,24 @@ def _question_locale_key(path: str) -> str | None:
     return IVA_BLOCK_QUESTION_LOCALE_KEYS.get(path) or PROFILE_FIELD_WARNING_LOCALE_KEYS.get(path)
 
 
+def _excluded_undetermined_entry(
+    item: UndeterminedObligation, applicability: ModeloApplicability
+) -> SuppressedCalendarEntry:
+    """Hold a window off the schedule because its modelo is excluded, whatever the open question's answer.
+
+    The exclusion is the reason: no door leads to the question, which would not change it.
+    """
+    return SuppressedCalendarEntry(
+        modelo=item.modelo,
+        period=item.period,
+        opens_on=item.opens_on,
+        closes_on=item.closes_on,
+        adjusted_closes_on=item.closes_on,
+        verdict=applicability.verdict,
+        reason=applicability.reason,
+    )
+
+
 def _undetermined_calendar_entry(item: UndeterminedObligation) -> SuppressedCalendarEntry:
     """Hold a window an unanswered fact leaves undecided off the schedule, with the door to the question.
 
@@ -1030,25 +1048,27 @@ def _undetermined_verdicts(
     operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
     share: CalendarJudgementShare | None = None,
-) -> dict[tuple[str, Period], ApplicabilityVerdict]:
+) -> dict[tuple[str, Period], ModeloApplicability]:
     """Judge each undecided window's modelo on the facts of its filing period.
 
     A window whose modelo the profile confidently excludes is not owed under
     any answer, so the open question does not concern it.
     """
-    verdicts: dict[tuple[str, Period], ApplicabilityVerdict] = {}
+    verdicts: dict[tuple[str, Period], ModeloApplicability] = {}
     for item in undetermined:
         key = (str(item.modelo), item.period)
         if key not in verdicts:
-            verdicts[key] = _obligation_applicability(*key, profile, applicability_evidence, operation, share).verdict
+            verdicts[key] = _obligation_applicability(*key, profile, applicability_evidence, operation, share)
     return verdicts
 
 
 def _owed_undetermined(
     undetermined: tuple[UndeterminedObligation, ...],
-    verdicts: Mapping[tuple[str, Period], ApplicabilityVerdict],
+    verdicts: Mapping[tuple[str, Period], ModeloApplicability],
 ) -> tuple[UndeterminedObligation, ...]:
-    return tuple(item for item in undetermined if verdicts[(str(item.modelo), item.period)] not in EXCLUDING_VERDICTS)
+    return tuple(
+        item for item in undetermined if verdicts[(str(item.modelo), item.period)].verdict not in EXCLUDING_VERDICTS
+    )
 
 
 def _undeclared_fact_sentence(fact: TaxpayerModelFact) -> str:
@@ -1231,12 +1251,17 @@ def build_overview_calendar(
         all_undetermined, profile, operation=operation, applicability_evidence=applicability_evidence, share=share
     )
     owed_undetermined = _owed_undetermined(all_undetermined, undetermined_verdicts)
-    undetermined = _owed_undetermined(
-        _undetermined_in_range(schedules, calendar_range, operation=operation, started_by=started_by),
-        undetermined_verdicts,
+    undetermined_in_range = _undetermined_in_range(
+        schedules, calendar_range, operation=operation, started_by=started_by
     )
+    undetermined = _owed_undetermined(undetermined_in_range, undetermined_verdicts)
     if show_suppressed:
-        suppressed.extend(_undetermined_calendar_entry(item) for item in undetermined)
+        suppressed.extend(
+            _undetermined_calendar_entry(item)
+            if item in undetermined
+            else _excluded_undetermined_entry(item, undetermined_verdicts[(str(item.modelo), item.period)])
+            for item in undetermined_in_range
+        )
         suppressed.sort(key=lambda s: (s.modelo, s.period.filing_year, s.period.registry_token))
     iva_block_warnings = calendar_iva_block_unanswered_warnings(
         profile.iva_block_unanswered_paths,

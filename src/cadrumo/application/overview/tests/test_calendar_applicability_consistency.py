@@ -194,6 +194,30 @@ def test_calendar_and_explain_agree_on_applicability_verdict(
         )
 
 
+def test_an_excluded_modelo_stays_listed_as_suppressed_while_its_cadence_is_unanswered(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """A landlord owes no Modelo 303 whatever the cadence question's answer, so it is listed as excluded.
+
+    The unanswered large-company fact decides which 303 schedule would apply and
+    leaves every window undetermined; the exclusion is the reason given, and no
+    door leads to a question whose answer would not change it.
+    """
+    calendar = build_overview_calendar(
+        _landlord().model_copy(update={"enrollment": ModeloEnrollment()}),
+        _CALENDAR_RANGE,
+        operation=authority_operation,
+        today=_TODAY,
+        show_suppressed=True,
+    )
+
+    excluded = [entry for entry in calendar.suppressed_entries if str(entry.modelo) == "303"]
+    assert excluded
+    assert {entry.verdict for entry in excluded} == {ApplicabilityVerdict.NOT_APPLICABLE}
+    assert all(entry.reason and not entry.actions for entry in excluded)
+    assert "303" not in {str(entry.modelo) for entry in calendar.entries}
+
+
 def test_derive_modelo_applicability_is_the_shared_implementation() -> None:
     """Both surfaces call the same derive_modelo_applicability function.
 
