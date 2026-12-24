@@ -228,7 +228,7 @@ def _operations_history_list(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "output_language": OutputLanguage.ES})
 
 
-def _workbench_generation(ctx: PayloadContext) -> PayloadResult:
+def _workbench_read(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(
         ctx.raw_profile_subject,
         {"profile_id": ctx.profile_id, "output_language": OutputLanguage.ES},
@@ -359,7 +359,8 @@ PROFILE_BUILDERS: dict[str, PayloadBuilder] = {
     "user-profile.imputation-election.read": _user_profile_imputation_election_read,
     "user-profile.imputation-election.set": _user_profile_imputation_election_set,
     "user-profile.record-groups": _user_profile_record_groups,
-    "workbench.generation": _workbench_generation,
+    "workbench.generation": _workbench_read,
+    "workbench.home": _workbench_read,
     "reference.corpus.search": _reference_corpus_search,
     "operations.history.list": _operations_history_list,
     "user-profile.repeatable-row-mutation": _user_profile_repeatable_row_mutation,

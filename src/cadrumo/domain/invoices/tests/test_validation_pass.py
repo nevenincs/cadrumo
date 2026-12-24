@@ -12,7 +12,7 @@ from typing import Final
 
 import pytest
 
-from ....core.time.clock import frozen_clock
+from ....core.time.clock import frozen_clock, today_madrid
 from ...calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from ...calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ...calculations.registry.schema_references import TemporalSupportEnvelope
@@ -123,6 +123,29 @@ def test_a_pass_straddling_midnight_asks_again() -> None:
             answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
 
     assert len(counter.calls) == 2
+
+
+def test_a_pass_reads_the_madrid_day_of_every_instant_it_is_asked_at() -> None:
+    """Holding the day within an hour never holds it over a midnight, in summer, in winter or going back."""
+    days: list[date] = []
+
+    def day_asked() -> int:
+        days.append(today_madrid())
+        return len(days)
+
+    authority = _Authority()
+    instants = [
+        datetime(_ON.year, month, day, hour, minute, 59, tzinfo=UTC)
+        # Every day of the last weeks of March and October, one of which moves the clock.
+        for month, day in ((1, 31), (7, 31), *((month, day) for month in (3, 10) for day in range(24, 32)))
+        for hour in (0, 1, 21, 22, 23)
+        for minute in (0, 59)
+    ]
+    with invoice_validation_pass(authority) as memo:
+        for instant in (*instants, *reversed(instants)):
+            with frozen_clock(instant):
+                answer = answer_once(day_asked, authority=authority, memo=memo)
+                assert days[answer - 1] == today_madrid()
 
 
 def test_a_refusal_is_raised_afresh_every_time() -> None:

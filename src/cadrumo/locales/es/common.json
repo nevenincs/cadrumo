@@ -6030,6 +6030,14 @@
 "operation.definition.ledger.detach.description": "Quita un documento de un movimiento; el documento se conserva.",
 "operation.definition.ledger.detach.name": "Separar un documento de un movimiento",
 "operation.definition.ledger.detach.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
+"operation.definition.ledger.duplicate.description": "Antes de guardar un movimiento, indica los movimientos guardados que puede estar repitiendo. La regla `same_date_and_amount` compara una fecha (la fecha valor, o la fecha contable cuando no la hay) y el importe. Cada coincidencia dice si además comparte el sentido, la moneda y la cuenta. Dos pagos iguales en un mismo día son normales: una coincidencia es una pregunta para ti, no un motivo para rechazar el movimiento. Cuando `checked` es false, no se ha comparado nada, y no tener coincidencias no dice nada.",
+"operation.definition.ledger.duplicate.name": "Buscar un movimiento duplicado",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Importe sin signo, como 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Fecha en la que el banco anotó el movimiento.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Código de moneda de tres letras. EUR si lo omites.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Si el dinero entró, salió o se movió entre tus propias cuentas.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "Tu cuenta propia a la que pertenece el movimiento, para que cada coincidencia pueda decir si está en la misma.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Fecha valor, cuando el banco la indica. Si la das, es la fecha que se compara.",
 "operation.definition.ledger.entry-options.description": "Muestra las listas de opciones para anotar un movimiento.",
 "operation.definition.ledger.entry-options.name": "Opciones para anotar movimientos",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Dos días, el primero y el último de un tramo cuyo período de tenencia más corto se quiere hallar.",
@@ -6262,6 +6270,14 @@
 "operation.definition.ledger.invoice.preview.request.model.PublicDecimal.summary": "Un discriminador decimal explícito conserva el tipo escalar de un dato.",
 "operation.definition.ledger.invoice.remove.description": "Quita una factura de tus registros.",
 "operation.definition.ledger.invoice.remove.name": "Quitar una factura",
+"operation.definition.ledger.invoice.totals.description": "Suma las facturas que emitiste, o las que recibiste, entre dos fechas de emisión, ambas incluidas, estén pagadas o no. Los importes son en euros. Una factura rectificativa cuenta como el cambio que produce. Comunica `basis_note`, `accrual_note` y `left_out` junto con el total: dicen qué se sumó, qué se dejó fuera y que esta no es la cifra del Modelo 303 ni de ningún otro modelo.",
+"operation.definition.ledger.invoice.totals.name": "Totales de facturas entre dos fechas",
+"operation.definition.ledger.invoice.totals.request.field.issued_from.description": "Primera fecha de emisión, incluida. Obligatoria.",
+"operation.definition.ledger.invoice.totals.request.field.issued_to.description": "Última fecha de emisión, incluida. Obligatoria.",
+"operation.definition.ledger.invoice.totals.request.field.kind.description": "Qué facturas sumar. Las facturas emitidas y las recibidas nunca se suman juntas.",
+"operation.definition.ledger.invoice.totals.request.field.output_language.description": "Idioma de las frases del resultado.",
+"operation.definition.ledger.invoice.totals.request.model.InvoiceKind.summary": "Si el autónomo emitió la factura (``ISSUED``, una venta) o la recibió (``RECEIVED``, una compra).",
+"operation.definition.ledger.invoice.totals.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
 "operation.definition.ledger.invoice.update.description": "Cambia los datos de una factura.",
 "operation.definition.ledger.invoice.update.name": "Editar una factura",
 "operation.definition.ledger.invoice.update.request.model.CatalogueInvoiceSnapshot.summary": "Los campos de lectura del catálogo existente, sin las rutas completas de origen.",
@@ -10965,5 +10981,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ff88bdabf75b30c4601a792283463d343b413579e9474a8da3e33ab71486d8eb"
+"source_sha256": "59afc7a18344448e2f10f50b4741d44eeba16bbcc2a747a364b91ed92d2f36d4"
 }

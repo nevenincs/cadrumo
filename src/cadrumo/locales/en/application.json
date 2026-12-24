@@ -529,6 +529,12 @@
 "application.invoices.stated_vocabulary.rectification_direction.minoracion": "The correction lowers the base and the IVA",
 "application.invoices.stated_vocabulary.rectification_method.diferencia": "The invoice states only the amount of the correction",
 "application.invoices.stated_vocabulary.rectification_method.sustitucion": "The invoice states the full figures after the correction, and also the amount corrected",
+"application.invoices.totals.accrual_note": "Invoices found here that accrue outside the dates you asked for: {count}. Invoices that accrue within those dates but were issued outside them are not included, and this total cannot count them.",
+"application.invoices.totals.basis_note": "This adds the invoices by their issue date, whether or not they are paid, and takes no withholding off. It is not the figure of Modelo 303 or of any other modelo.",
+"application.invoices.totals.left_out.nothing": "No invoice was left out of the total.",
+"application.invoices.totals.left_out.rectifying": "Corrective invoices left out because the change they make could not be worked out: {count}.",
+"application.invoices.totals.left_out.unconverted": "Left out because they are in another currency and have no exchange rate stored: {count}.",
+"application.invoices.totals.left_out.unreadable": "Left out because the stored invoice could not be read or does not pass the invoice checks: {count}.",
 "application.invoices.wizard.errors.build_failed": "invoice wizard refused: %{detail}",
 "application.invoices.wizard.errors.field_errors": "invoice wizard refused fields (%{field_count}): %{detail}",
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "The latest valid AEAT wallet observation was selected; no local recurrence was available to cross-check it against.",
@@ -2909,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c86dd74a7a5c89e24eec4c8ff67933f14d7f50ba9eae9467da209fd563c49dd5"
+"source_sha256": "87cde44235240e5e70e15064f219c1c2250aa501a86a6e9e9df7bbba3cd4c53f"
 }

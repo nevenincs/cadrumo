@@ -529,6 +529,12 @@
 "application.invoices.stated_vocabulary.rectification_direction.minoracion": "A helyesbítés csökkenti az adóalapot és az áfát",
 "application.invoices.stated_vocabulary.rectification_method.diferencia": "A számla csak a helyesbítés összegét tünteti fel",
 "application.invoices.stated_vocabulary.rectification_method.sustitucion": "A számla a helyesbítés utáni teljes összegeket és a helyesbítés összegét is feltünteti",
+"application.invoices.totals.accrual_note": "Az itt talált számlák közül ennyinél az adófizetési kötelezettség a kért dátumokon kívül keletkezik: {count}. Azok a számlák, amelyeknél az adófizetési kötelezettség ezeken a dátumokon belül keletkezik, de a dátumokon kívül állították ki őket, nincsenek benne, és ez az összesítés nem tudja beszámítani őket.",
+"application.invoices.totals.basis_note": "Ez a számlákat a kiállítási dátumuk szerint adja össze, akár ki vannak fizetve, akár nem, és nem von le forrásadót. Ez nem a Modelo 303 és nem is bármely más modelo számadata.",
+"application.invoices.totals.left_out.nothing": "Egyetlen számla sem maradt ki az összesítésből.",
+"application.invoices.totals.left_out.rectifying": "Kimaradt helyesbítő számlák, mert az általuk okozott változást nem lehetett kiszámítani: {count}.",
+"application.invoices.totals.left_out.unconverted": "Kimaradt, mert más pénznemben van, és nincs hozzá tárolt árfolyam: {count}.",
+"application.invoices.totals.left_out.unreadable": "Kimaradt, mert a tárolt számlát nem lehetett beolvasni, vagy nem felel meg a számlaellenőrzéseknek: {count}.",
 "application.invoices.wizard.errors.build_failed": "a számlavarázsló elutasította: %{detail}",
 "application.invoices.wizard.errors.field_errors": "a számlavarázsló %{field_count} mezőt utasított el: %{detail}",
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "A legutóbbi érvényes AEAT tárcamegfigyelés lett kiválasztva; nem állt rendelkezésre helyi ismétlődés az összevetéshez.",
@@ -2909,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b5f3460c1ebff94fd009e8d1cbf853e744bf7969f98f5f88090cbb3014257395"
+"source_sha256": "f54c1bd762692dc71d041ded0c4beb1cb517045fef5f88c4b82324eb34b31ce2"
 }

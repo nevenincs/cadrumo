@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, ValuesView
+from collections.abc import Iterable, Iterator, Mapping, ValuesView
 from types import MappingProxyType
 from typing import Final, Self, final
 
@@ -245,6 +245,7 @@ class InvoiceCatalogue(BaseModel):
 
 
 _INVOICE_KIND_TOKENS: Final[frozenset[str]] = frozenset(member.value for member in InvoiceKind)
+_TAX_ID_FIELDS: Final = ("counterparty_tax_id", "collected_on_behalf_of_tax_id")
 
 
 @final
@@ -332,6 +333,47 @@ class StoredInvoiceCatalogue:
             return None
         return _validate_stored_invoice(invoice_id, record, authority=authority, memo=memo)
 
+    def values_or_refused(
+        self,
+        *,
+        kind: InvoiceKind | None = None,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> Mapping[str, Invoice | None]:
+        """Validate the stored invoices as :meth:`values` does, by id, with ``None`` for each one refused.
+
+        For a read that counts what it could not take instead of refusing whole.
+        A caller reading several batches passes the ``memo`` of its own pass, so
+        the registry answers the batches share are read once.
+        """
+        answered: dict[str, Invoice | None] = {}
+        with invoice_validation_pass(authority, memo=memo) as active_memo:
+            for invoice_id, record in self._records_of(kind):
+                if not _tax_ids_are_text(record):
+                    answered[invoice_id] = None
+                    continue
+                try:
+                    invoice = _validate_stored_invoice(invoice_id, record, authority=authority, memo=active_memo)
+                except InvoiceValidationError:
+                    answered[invoice_id] = None
+                    continue
+                if kind is None or invoice.kind is kind:
+                    answered[invoice_id] = invoice
+        return answered
+
+    def _records_of(self, kind: InvoiceKind | None) -> Iterator[tuple[str, Mapping[str, object]]]:
+        """Yield the records in catalogue order, passing over one whose stored kind is another valid kind."""
+        for invoice_id, record in self._records.items():
+            stored_kind = record.get("kind")
+            if (
+                kind is not None
+                and isinstance(stored_kind, str)
+                and stored_kind in _INVOICE_KIND_TOKENS
+                and stored_kind != kind.value
+            ):
+                continue
+            yield invoice_id, record
+
     def require(
         self,
         invoice_id: str,
@@ -362,15 +404,7 @@ class StoredInvoiceCatalogue:
         selected_authority = require_explicit_authority(authority, subject="StoredInvoiceCatalogue.values")
         selected: list[Invoice] = []
         with invoice_validation_pass(selected_authority) as memo:
-            for invoice_id, record in self._records.items():
-                stored_kind = record.get("kind")
-                if (
-                    kind is not None
-                    and isinstance(stored_kind, str)
-                    and stored_kind in _INVOICE_KIND_TOKENS
-                    and stored_kind != kind.value
-                ):
-                    continue
+            for invoice_id, record in self._records_of(kind):
                 invoice = _validate_stored_invoice(
                     invoice_id,
                     record,
@@ -380,6 +414,15 @@ class StoredInvoiceCatalogue:
                 if kind is None or invoice.kind is kind:
                     selected.append(invoice)
         return tuple(selected)
+
+
+def _tax_ids_are_text(record: Mapping[str, object]) -> bool:
+    """Whether each tax identifier of a stored record is text or absent.
+
+    The identifier's normaliser takes text only, and fails on anything else with
+    an error that is no validation refusal.
+    """
+    return all(isinstance(record.get(name), str | None) for name in _TAX_ID_FIELDS)
 
 
 def _validate_stored_invoice(

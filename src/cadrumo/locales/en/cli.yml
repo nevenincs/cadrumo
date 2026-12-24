@@ -616,6 +616,11 @@ cli:
         stream_source_sha256: Workbook SHA-256 {sha256}
         stream_source_sha256_help: SHA-256 of the workbook bytes as reported by the
           preview.
+        totals_from_help: First issue date, included (YYYY-MM-DD).
+        totals_help: Add up the invoices of one kind issued between two dates. It
+          is not the figure of any modelo.
+        totals_invalid: The first issue date must not be later than the last one.
+        totals_to_help: Last issue date, included (YYYY-MM-DD).
         update_figures_stdin_conflict: Use --figures-stdin or the figure options,
           one source per correction.
         update_figures_stdin_help: Read correction figures as decimal strings in one
@@ -3843,6 +3848,10 @@ cli:
       help: Detach attachments from a transaction in your records without deleting
         their bytes.
       id_help: Transaction id (or an unambiguous prefix).
+    duplicate_help: Answer which stored movements a movement you have not saved yet
+      may repeat, without writing anything.
+    duplicate_invalid: The movement needs a booking date, an amount without a sign
+      and a direction, each in the expected shape.
     entry_options_help: Show the values a ledger entry form offers.
     errors:
       business_pct_out_of_range: Business-use share %{value} (= %{percent}) is out

@@ -304,6 +304,10 @@
 "cli.app.ledger.invoice.stream_preview_rows": "Files del llibre previsualitzades {count}",
 "cli.app.ledger.invoice.stream_source_sha256": "SHA-256 del llibre {sha256}",
 "cli.app.ledger.invoice.stream_source_sha256_help": "SHA-256 dels bytes del llibre que indica la previsualització.",
+"cli.app.ledger.invoice.totals_from_help": "Primera data d'emissió, inclosa (YYYY-MM-DD).",
+"cli.app.ledger.invoice.totals_help": "Suma les factures d'un tipus emeses entre dues dates. No és la xifra de cap modelo.",
+"cli.app.ledger.invoice.totals_invalid": "La primera data d'emissió no pot ser posterior a l'última.",
+"cli.app.ledger.invoice.totals_to_help": "Última data d'emissió, inclosa (YYYY-MM-DD).",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "Fes servir --figures-stdin o les opcions de xifres. Tria una sola font per correcció.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "Llegeix les xifres de la correcció com a cadenes decimals en un objecte JSON des de l’entrada estàndard redirigida.",
 "cli.app.ledger.invoice.update_figures_stdin_refused": "Proporciona un objecte JSON UTF-8 de fins a 8192 bytes a l’entrada estàndard redirigida. Inclou almenys una cadena decimal a taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount o fx_rate.",
@@ -1995,6 +1999,8 @@
 "cli.ledger.detach.attachment_help": "Id de l'adjunt que se separa; repetible.",
 "cli.ledger.detach.help": "Separa adjunts d'un moviment dels teus registres sense esborrar-ne els bytes.",
 "cli.ledger.detach.id_help": "Id del moviment (o un prefix inequívoc).",
+"cli.ledger.duplicate_help": "Respon quins moviments desats pot estar repetint un moviment que encara no has desat, sense escriure res.",
+"cli.ledger.duplicate_invalid": "El moviment necessita una data comptable, un import sense signe i un sentit, cadascun amb la forma esperada.",
 "cli.ledger.entry_options_help": "Mostra els valors que ofereix un formulari d'entrada del llibre.",
 "cli.ledger.errors.business_pct_out_of_range": "La proporció d'ús professional %{value} (= %{percent}) està fora de rang. Introdueix una proporció entre 0 i 1, p. ex. 0.5 per al 50 per cent.",
 "cli.ledger.errors.command_input_invalid": "Rebutjat. La transacció no és vàlida: {details}",
@@ -2551,5 +2557,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "70c1245e5a6d18b877f8654ef72a99250d6bdc1aac4bb9d77dd7e9aad825ce20"
+"source_sha256": "a8ef4a2cd62f06e5dd52cfc574d7bc7de1f2f46cfb70c7c55c1d8f25ae53b3b1"
 }

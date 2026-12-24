@@ -179,6 +179,55 @@ def test_the_pass_answers_every_day_as_the_projection_does(
             assert answered == expected[on], on
 
 
+def test_the_questions_that_ask_several_vocabularies_at_once_are_answered_every_day_as_afresh(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A combination is kept over the days on which none of the facts behind its parts changes edition."""
+    words = resolve_invoice_legal_classification_catalogue(
+        effective_date=date(operation.supported_filing_years().horizon, 6, 30), authority=operation
+    )
+    combinations: tuple[tuple[tuple[str, str], ...], ...] = (
+        (("kind", "issued"), ("invoice_class", str(words.ordinaria_token)), ("iva_category", "intra_community_supply")),
+        (
+            ("invoice_class", str(words.rectificativa_token)),
+            ("operation_date_role", str(words.operation_performed_token)),
+            ("counterparty_identification_state", "fr"),
+            ("rectification_method", str(words.sustitucion_token)),
+            ("rectification_cause", str(words.otra_modificacion_cause_token)),
+            ("rectification_direction", str(words.minoracion_token)),
+        ),
+        (("iva_category", "not_a_registry_category"),),
+    )
+    questions: list[tuple[tuple[str, ...], Callable[..., object], tuple[object, ...]]] = [
+        (invoice_models._CLASS_RULE_FACTS, invoice_models._class_rule_vocabulary, ())
+    ]
+    questions.extend(
+        (
+            payload_normalisation._facts_of_fields(tuple(field for field, _ in stated)),
+            payload_normalisation._resolve_enum_texts,
+            (stated,),
+        )
+        for stated in combinations
+    )
+    answered = 0
+    for facts, projection, leading in questions:
+        with invoice_validation_pass(operation) as memo:
+            for on in _checked_days(operation, facts):
+                kept = _outcome(
+                    lambda on=on, facts=facts, projection=projection, leading=leading: answer_once_per_edition(
+                        facts, projection, *leading, effective_date=on, authority=operation, memo=memo
+                    )
+                )
+                afresh = _outcome(
+                    lambda on=on, projection=projection, leading=leading: projection(
+                        *leading, effective_date=on, authority=operation
+                    )
+                )
+                assert kept == afresh, (leading, on)
+                answered += not isinstance(kept, type)
+    assert answered
+
+
 def test_a_span_holds_its_day_and_stays_inside_one_year(operation: PinnedAuthorityOperation) -> None:
     envelope = operation.supported_filing_years()
     for year in range(envelope.floor - 1, envelope.horizon + 1):

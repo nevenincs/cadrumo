@@ -434,6 +434,7 @@ _EXPECTED_PARAMETERS = {
         ),
         _option("fx_rate", "builtins:str", None, "cli.app.ledger.invoice.fx_rate_help"),
         _option("taxable_base", "builtins:str", None, "cli.app.ledger.invoice.update_taxable_base_help"),
+        _option("iva_rate", "builtins:str", None, "cli.app.ledger.invoice.update_iva_rate_help"),
         _option("iva_amount", "builtins:str", None, "cli.app.ledger.invoice.stated_iva_amount_help"),
         _option("total", "builtins:str", None, "cli.app.ledger.invoice.stated_total_help"),
         _option(

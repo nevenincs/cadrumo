@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from ...core.hashing import content_hash_hex
@@ -84,6 +86,11 @@ def derive_import_fingerprint(
     return content_hash_hex(payload)
 
 
+def movement_day_key(effective_date: date, amount: Decimal) -> str:
+    """Return the day key of a movement of ``amount`` on ``effective_date``: its value date, else its booking date."""
+    return f"{effective_date.isoformat()}:{canonical_decimal_string(amount)}"
+
+
 def derive_movement_day_key(raw: RawTransaction) -> str:
     """Return the coarse (effective date, amount) key for a raw row.
 
@@ -93,8 +100,7 @@ def derive_movement_day_key(raw: RawTransaction) -> str:
     narrative. The import path uses this to warn the operator about a
     probable cross-format duplicate rather than silently importing it.
     """
-    effective_value_date = raw.value_date or raw.booked_date
-    return f"{effective_value_date.isoformat()}:{canonical_decimal_string(raw.amount)}"
+    return movement_day_key(raw.value_date or raw.booked_date, raw.amount)
 
 
 def existing_transaction_import_fingerprints(transaction: Transaction, *, derived: str | None = None) -> frozenset[str]:

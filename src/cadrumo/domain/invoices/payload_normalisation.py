@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from functools import cache
 from typing import Final, NamedTuple
 
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
@@ -192,6 +193,8 @@ _ENUM_FIELD_RULES: Final[tuple[_EnumFieldRule, ...]] = (
     ),
 )
 
+_ENUM_RULE_BY_FIELD: Final[Mapping[str, _EnumFieldRule]] = {rule.field: rule for rule in _ENUM_FIELD_RULES}
+
 _STRING_FIELD_RULES: Final[tuple[_StringFieldRule, ...]] = (
     _StringFieldRule("bucket_id", absent_when_blank=True),
     _StringFieldRule("invoice_number", uppercase=True),
@@ -227,31 +230,49 @@ def _coerce_enum_field_structural(payload: dict[str, object], rule: _EnumFieldRu
         raise InvoiceValidationError(rule.message, context={"field": rule.field}) from exc
 
 
-def _resolve_enum_field_value(
-    rule: _EnumFieldRule,
-    text: str,
+def _resolve_enum_texts(
+    stated: tuple[tuple[str, str], ...],
     *,
     effective_date: date | None,
     authority: GovernedFactSource,
-    memo: GovernedValidationMemo | None = None,
-) -> object:
-    try:
-        facts = _DATED_ENUM_FACTS.get(rule.enum)
-        return (
-            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date, authority=authority, memo=memo)
-            if facts is None or effective_date is None
-            else answer_once_per_edition(
-                facts,
-                _coerce_enum_value,
-                rule,
-                text,
-                effective_date=effective_date,
-                authority=authority,
-                memo=memo,
-            )
-        )
-    except (RegistryValidationError, TypeError, ValueError) as exc:
-        raise _undeclared_value_refusal(rule, effective_date=effective_date, authority=authority) from exc
+) -> tuple[tuple[str, object], ...]:
+    """Resolve every stated ``(field, text)`` in rule order, refusing the first its vocabulary omits."""
+    resolved: list[tuple[str, object]] = []
+    for field, text in stated:
+        rule = _ENUM_RULE_BY_FIELD[field]
+        try:
+            value = _coerce_enum_value(rule, text, effective_date=effective_date, authority=authority)
+        except (RegistryValidationError, TypeError, ValueError) as exc:
+            raise _undeclared_value_refusal(rule, effective_date=effective_date, authority=authority) from exc
+        resolved.append((field, value))
+    return tuple(resolved)
+
+
+def _resolve_stated_enums(
+    stated: tuple[tuple[str, str], ...],
+    *,
+    effective_date: date | None,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None,
+) -> tuple[tuple[str, object], ...]:
+    """Judge one invoice's whole combination of tokens, once per combination and edition of the facts it reads.
+
+    The answer depends on the tokens, the date and the authority only, so invoices stating the same
+    tokens inside one edition share it. A refused combination is judged again each time.
+    """
+    if not stated:
+        return ()
+    facts = _facts_of_fields(tuple(field for field, _ in stated))
+    if effective_date is None or not facts:
+        return answer_once(_resolve_enum_texts, stated, effective_date=effective_date, authority=authority, memo=memo)
+    return answer_once_per_edition(
+        facts,
+        _resolve_enum_texts,
+        stated,
+        effective_date=effective_date,
+        authority=authority,
+        memo=memo,
+    )
 
 
 def _undeclared_value_refusal(
@@ -266,32 +287,6 @@ def _undeclared_value_refusal(
                 undeclared_vocabulary_finding(rule.field, (item.token for item in definitions), rule.message)
             )
     return InvoiceValidationError(rule.message, context={"field": rule.field})
-
-
-def _coerce_enum_field(
-    payload: dict[str, object],
-    rule: _EnumFieldRule,
-    *,
-    authority: GovernedFactSource,
-    memo: GovernedValidationMemo | None = None,
-) -> None:
-    """Coerce one enum-typed payload field in place, per its rule."""
-    raw = payload.get(rule.field)
-    if not isinstance(raw, str):
-        return
-    text = rule.normalise(raw) if rule.normalise is not None else raw
-    if rule.absent_when_blank and not text:
-        payload[rule.field] = None
-        return
-    issued_at = payload.get("issued_at")
-    effective_date = issued_at if isinstance(issued_at, date) else None
-    payload[rule.field] = _resolve_enum_field_value(
-        rule,
-        text,
-        effective_date=effective_date,
-        authority=authority,
-        memo=memo,
-    )
 
 
 def _coerce_enum_value(
@@ -356,6 +351,14 @@ _DATED_ENUM_FACTS: Final[dict[type, tuple[str, ...]]] = {
     IssuerIncreaseElection: _LEGAL_CLASSIFICATION_FACTS,
     IssuerMinoracionElection: _LEGAL_CLASSIFICATION_FACTS,
 }
+
+
+@cache
+def _facts_of_fields(fields: tuple[str, ...]) -> tuple[str, ...]:
+    """The governed facts through which the vocabularies of ``fields`` read the issue date."""
+    return tuple(
+        dict.fromkeys(fact for field in fields for fact in _DATED_ENUM_FACTS.get(_ENUM_RULE_BY_FIELD[field].enum, ()))
+    )
 
 
 def _coerce_legal_mentions_structural(payload: dict[str, object]) -> None:
@@ -492,8 +495,25 @@ def normalise_invoice_enum_fields(
     memo: GovernedValidationMemo | None = None,
 ) -> dict[str, object]:
     """Coerce every enum-typed invoice payload field, refusing off-catalogue values."""
+    stated: list[tuple[str, str]] = []
     for rule in _ENUM_FIELD_RULES:
-        _coerce_enum_field(payload, rule, authority=authority, memo=memo)
+        raw = payload.get(rule.field)
+        if not isinstance(raw, str):
+            continue
+        text = rule.normalise(raw) if rule.normalise is not None else raw
+        if rule.absent_when_blank and not text:
+            payload[rule.field] = None
+            continue
+        stated.append((rule.field, text))
+    issued_at = payload.get("issued_at")
+    payload.update(
+        _resolve_stated_enums(
+            tuple(stated),
+            effective_date=issued_at if isinstance(issued_at, date) else None,
+            authority=authority,
+            memo=memo,
+        )
+    )
     _coerce_legal_mentions(payload, authority=authority, memo=memo)
     _coerce_travel_agency_mediation(payload, authority=authority, memo=memo)
     return payload
@@ -507,23 +527,15 @@ def validate_invoice_enum_fields(
     memo: GovernedValidationMemo | None = None,
 ) -> dict[str, object]:
     """Validate already-constructed invoice enum/token fields against ``authority``."""
-    updates: dict[str, object] = {}
+    stated: list[tuple[str, str]] = []
     for rule in _ENUM_FIELD_RULES:
         current = values.get(rule.field)
         if current is None:
             continue
         text = str(current)
-        if rule.normalise is not None:
-            text = rule.normalise(text)
-        resolved = _resolve_enum_field_value(
-            rule,
-            text,
-            effective_date=issued_at,
-            authority=authority,
-            memo=memo,
-        )
-        if resolved != current:
-            updates[rule.field] = resolved
+        stated.append((rule.field, rule.normalise(text) if rule.normalise is not None else text))
+    resolved = _resolve_stated_enums(tuple(stated), effective_date=issued_at, authority=authority, memo=memo)
+    updates = {field: value for field, value in resolved if value != values.get(field)}
     mentions = values.get("legal_mentions")
     if isinstance(mentions, Sequence) and not isinstance(mentions, str | bytes) and mentions:
         mention_payload: dict[str, object] = {"issued_at": issued_at, "legal_mentions": mentions}

@@ -6030,6 +6030,14 @@
 "operation.definition.ledger.detach.description": "Remove a document from a movement; the document is kept.",
 "operation.definition.ledger.detach.name": "Detach a document from a movement",
 "operation.definition.ledger.detach.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
+"operation.definition.ledger.duplicate.description": "Before you save a movement, report the stored movements it may repeat. The rule `same_date_and_amount` compares one date (the value date, or the booking date when there is none) and the amount. Each match says whether it also shares the direction, the currency and the account. Two equal payments on one day are normal: a match is a question for you, not a reason to refuse the movement. When `checked` is false, nothing was compared, and having no match says nothing.",
+"operation.definition.ledger.duplicate.name": "Look for a duplicate movement",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Amount without a sign, such as 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Date the bank booked the movement.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Three-letter currency code. EUR when left out.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Whether the money came in, went out or moved between your own accounts.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "Your own account the movement belongs to, so that each match can say whether it is on the same one.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Value date, when the bank states one. When given, it is the date compared.",
 "operation.definition.ledger.entry-options.description": "Show the lists of choices for entering a movement.",
 "operation.definition.ledger.entry-options.name": "Movement form choices",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Two days, the first and the last of a span to find the shortest holding period of.",
@@ -6262,6 +6270,14 @@
 "operation.definition.ledger.invoice.preview.request.model.PublicDecimal.summary": "An explicit decimal discriminator preserves a fact's scalar type.",
 "operation.definition.ledger.invoice.remove.description": "Remove an invoice from your records.",
 "operation.definition.ledger.invoice.remove.name": "Remove an invoice",
+"operation.definition.ledger.invoice.totals.description": "Add up the invoices you issued, or the ones you received, between two issue dates, both included, whether or not they are paid. Amounts are in euros. A corrective invoice counts as the change it makes. Report `basis_note`, `accrual_note` and `left_out` together with the total: they say what was added, what was left out, and that this is not the figure of Modelo 303 or of any other modelo.",
+"operation.definition.ledger.invoice.totals.name": "Invoice totals between two dates",
+"operation.definition.ledger.invoice.totals.request.field.issued_from.description": "First issue date, included. Required.",
+"operation.definition.ledger.invoice.totals.request.field.issued_to.description": "Last issue date, included. Required.",
+"operation.definition.ledger.invoice.totals.request.field.kind.description": "Which invoices to add up. Issued and received invoices are never added together.",
+"operation.definition.ledger.invoice.totals.request.field.output_language.description": "Language of the sentences in the result.",
+"operation.definition.ledger.invoice.totals.request.model.InvoiceKind.summary": "Whether the autónomo issued the invoice (``ISSUED``, a sale) or received it (``RECEIVED``, a purchase).",
+"operation.definition.ledger.invoice.totals.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.ledger.invoice.update.description": "Change the details of an invoice.",
 "operation.definition.ledger.invoice.update.name": "Edit an invoice",
 "operation.definition.ledger.invoice.update.request.model.CatalogueInvoiceSnapshot.summary": "The catalogue fields as last read, excluding full source paths.",
@@ -10965,5 +10981,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0151dfb908619893496542b7a82a2e0ff857870c716a16f5f47344cdb387f3eb"
+"source_sha256": "b2806311629bcb4b1c26baa6d0196520ad1f549f8baf3b745cc664ecae839420"
 }

@@ -250,6 +250,26 @@ class LedgerRuleTrialEnvelope(OutputSchema):
     pending: list[str]
 
 
+class LedgerDuplicateMatchPayload(OutputSchema):
+    """One stored movement of the same date and amount, and what else it shares."""
+
+    transaction_id: str
+    lifecycle_state: str
+    same_direction: bool
+    same_currency: bool
+    same_account: bool | None
+
+
+class LedgerDuplicateEnvelope(OutputSchema):
+    """JSON envelope for ``aeat app ledger duplicate``."""
+
+    checked: bool
+    not_checked_reason: str | None
+    rule: str
+    match_count: int
+    matches: list[LedgerDuplicateMatchPayload]
+
+
 class LedgerInvoiceDuplicateEnvelope(OutputSchema):
     """JSON envelope for ``aeat app ledger invoice duplicate``."""
 
@@ -257,6 +277,34 @@ class LedgerInvoiceDuplicateEnvelope(OutputSchema):
     basis: str | None
     matched_invoice_number: str | None
     same_number: bool
+
+
+class LedgerInvoiceTotalsEnvelope(OutputSchema):
+    """JSON envelope for ``aeat app ledger invoice totals``; amounts are JSON strings, in euros."""
+
+    kind: str
+    issued_from: str
+    issued_to: str
+    date_basis: str
+    count: int
+    included_count: int
+    complete: bool
+    base_eur: str
+    iva_eur: str
+    recargo_eur: str
+    suplido_eur: str
+    total_eur: str
+    currencies: list[str]
+    converted_count: int
+    unconverted_count: int
+    rectifying_count: int
+    rectifying_unresolved_count: int
+    unreadable_count: int
+    accrued_outside_dates_count: int
+    basis_note: str
+    accrual_note: str
+    left_out: str
+    words_language: str
 
 
 class LedgerInvoiceMatchPairPayload(OutputSchema):
@@ -1113,6 +1161,8 @@ __all__ = [
     "LedgerClassifyResult",
     "LedgerClassifySingleResult",
     "LedgerDetachResult",
+    "LedgerDuplicateEnvelope",
+    "LedgerDuplicateMatchPayload",
     "LedgerEntryClassificationPayload",
     "LedgerEntryDecimalRulePayload",
     "LedgerEntryLimitsPayload",
@@ -1134,6 +1184,7 @@ __all__ = [
     "LedgerInvoiceMatchPairPayload",
     "LedgerInvoiceMatchSuggestionPayload",
     "LedgerInvoicePreviewResult",
+    "LedgerInvoiceTotalsEnvelope",
     "LedgerLinkFieldPayload",
     "LedgerLinkResult",
     "LedgerListResult",

@@ -9072,6 +9072,32 @@ operation:
                 a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
                 cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                 de manera que les comprovacions del carregador es mantinguin sincronitzades.'
+      duplicate:
+        description: 'Abans de desar un moviment, indica els moviments desats que
+          pot estar repetint. La regla `same_date_and_amount` compara una data (la
+          data valor, o la data comptable quan no n''hi ha) i l''import. Cada coincidència
+          diu si també comparteix el sentit, la moneda i el compte. Dos pagaments
+          iguals en un mateix dia són normals: una coincidència és una pregunta per
+          a tu, no un motiu per rebutjar el moviment. Quan `checked` és false, no
+          s''ha comparat res, i no tenir cap coincidència no diu res.'
+        name: Cercar un moviment duplicat
+        request:
+          field:
+            amount:
+              description: Import sense signe, com ara 12.50.
+            booked_date:
+              description: Data en què el banc va anotar el moviment.
+            currency:
+              description: Codi de moneda de tres lletres. EUR si l'omets.
+            direction:
+              description: Si els diners han entrat, han sortit o s'han mogut entre
+                els teus propis comptes.
+            own_account_id:
+              description: El teu compte propi al qual pertany el moviment, perquè
+                cada coincidència pugui dir si és al mateix.
+            value_date:
+              description: Data valor, quan el banc la indica. Si la dones, és la
+                data que es compara.
       entry-options:
         description: Mostra les llistes d'opcions per anotar un moviment.
         name: Opcions per anotar moviments
@@ -9874,6 +9900,38 @@ operation:
         remove:
           description: Treu una factura dels teus registres.
           name: Treure una factura
+        totals:
+          description: 'Suma les factures que vas emetre, o les que vas rebre, entre
+            dues dates d''emissió, totes dues incloses, estiguin pagades o no. Els
+            imports són en euros. Una factura rectificativa compta com el canvi que
+            produeix. Comunica `basis_note`, `accrual_note` i `left_out` juntament
+            amb el total: diuen què s''ha sumat, què s''ha deixat fora i que aquesta
+            no és la xifra del Modelo 303 ni de cap altre modelo.'
+          name: Totals de factures entre dues dates
+          request:
+            field:
+              issued_from:
+                description: Primera data d'emissió, inclosa. Obligatòria.
+              issued_to:
+                description: Última data d'emissió, inclosa. Obligatòria.
+              kind:
+                description: Quines factures sumar. Les factures emeses i les rebudes
+                  no se sumen mai juntes.
+              output_language:
+                description: Idioma de les frases del resultat.
+            model:
+              InvoiceKind:
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         update:
           description: Canvia les dades d'una factura.
           name: Editar una factura

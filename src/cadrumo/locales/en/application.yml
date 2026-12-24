@@ -1182,6 +1182,21 @@ application:
         diferencia: The invoice states only the amount of the correction
         sustitucion: The invoice states the full figures after the correction, and
           also the amount corrected
+    totals:
+      accrual_note: 'Invoices found here that accrue outside the dates you asked for:
+        {count}. Invoices that accrue within those dates but were issued outside them
+        are not included, and this total cannot count them.'
+      basis_note: This adds the invoices by their issue date, whether or not they
+        are paid, and takes no withholding off. It is not the figure of Modelo 303
+        or of any other modelo.
+      left_out:
+        nothing: No invoice was left out of the total.
+        rectifying: 'Corrective invoices left out because the change they make could
+          not be worked out: {count}.'
+        unconverted: 'Left out because they are in another currency and have no exchange
+          rate stored: {count}.'
+        unreadable: 'Left out because the stored invoice could not be read or does
+          not pass the invoice checks: {count}.'
     wizard:
       errors:
         build_failed: 'invoice wizard refused: %{detail}'
