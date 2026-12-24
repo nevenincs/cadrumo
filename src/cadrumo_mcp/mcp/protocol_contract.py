@@ -264,6 +264,7 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, _ToolSchema, ToolHints], ...]] = (
                 "idempotency_key": _TEXT,
                 "start": {"type": "boolean"},
                 "wait_seconds": {"type": "integer", "minimum": 0, "maximum": 5},
+                DETAIL_ARGUMENT: _DETAIL,
             },
         ),
         # Some registered operation deletes records, and some reads a remote host.

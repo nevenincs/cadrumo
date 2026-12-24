@@ -7807,7 +7807,8 @@ mcp:
         megnyithatja a művelet rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték
         változásra. Minden hívás új műveletet küld be, ezért két azonos hívás kétszer
         fut le. Rövid munkához használd a wait_seconds=2-t: a válasz tartalmazza a
-        ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik.
+        ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik,
+        a detail=full által megtartott megfigyelés helyett pedig az ``effect``-et.
         Egyébként tartsd meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi
         interakcióra soha nem válaszolnak automatikusan. A start=false nem vár. Soha
         ne küldd be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása

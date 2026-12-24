@@ -7635,22 +7635,23 @@ mcp:
         link the person can open to see the operation''s records; it is navigation,
         not evidence of a change. Every call submits a new operation, so two identical
         calls run twice. Use wait_seconds=2 for short work: the reply includes completion
-        (the authorized result envelope) when the operation settles in time. Otherwise
-        retain the receipt and follow next_call; pending human interaction is never
-        answered automatically. start=false does not wait. Never resubmit to obtain
-        a result. idempotency_key is optional, and giving one makes a repeat safe:
-        a repeat with the same key, operation and payload answers with the operation
-        already recorded and submits nothing. An answer whose outcome is unresolved
-        is not an error: the effect is not known, and its unknown_outcome member says
-        how to read what happened. Do not repeat a call that answered so unless it
-        carried an idempotency_key, and then only with that same key. An operation
-        whose contract lists aeat_sign_in reads AEAT through the profile''s session:
-        it reuses any AEAT session it can prove and otherwise signs in with the profile''s
-        configured provider, one of those listed. A clave_movil sign-in asks the person
-        to approve it on the phone, so tell them before you start it; while it waits,
-        phase_code is aeat.sign-in. When a reply carries tell_person, tell them what
-        it says at once: outside_approval in its projection holds the code to match
-        and the deadline. An operation without aeat_sign_in never signs in to AEAT'
+        (the authorized result envelope) when the operation settles in time, and effect
+        in place of the observation that detail=full keeps. Otherwise retain the receipt
+        and follow next_call; pending human interaction is never answered automatically.
+        start=false does not wait. Never resubmit to obtain a result. idempotency_key
+        is optional, and giving one makes a repeat safe: a repeat with the same key,
+        operation and payload answers with the operation already recorded and submits
+        nothing. An answer whose outcome is unresolved is not an error: the effect
+        is not known, and its unknown_outcome member says how to read what happened.
+        Do not repeat a call that answered so unless it carried an idempotency_key,
+        and then only with that same key. An operation whose contract lists aeat_sign_in
+        reads AEAT through the profile''s session: it reuses any AEAT session it can
+        prove and otherwise signs in with the profile''s configured provider, one
+        of those listed. A clave_movil sign-in asks the person to approve it on the
+        phone, so tell them before you start it; while it waits, phase_code is aeat.sign-in.
+        When a reply carries tell_person, tell them what it says at once: outside_approval
+        in its projection holds the code to match and the deadline. An operation without
+        aeat_sign_in never signs in to AEAT'
       title: Run an operation
     observe:
       argument:

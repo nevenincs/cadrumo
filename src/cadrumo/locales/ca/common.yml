@@ -7823,12 +7823,13 @@ mcp:
         és navegació, no prova d''un canvi. Cada crida envia una operació nova, així
         que dues crides idèntiques s''executen dues vegades. Usa wait_seconds=2 per
         a feines curtes: la resposta inclou ``completion`` (el sobre de resultat autoritzat)
-        quan l''operació s''assenta a temps. En un altre cas conserva el rebut i segueix
-        next_call; una interacció humana pendent mai es respon automàticament. start=false
-        no espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és
-        opcional, i donar-ne una fa segura una repetició: una repetició amb la mateixa
-        clau, operació i payload respon amb l''operació ja registrada i no envia res.
-        Una resposta el resultat de la qual no està resolt no és un error: es desconeix
+        quan l''operació s''assenta a temps, i ``effect`` en lloc de l''observació
+        que detail=full conserva. En un altre cas conserva el rebut i segueix next_call;
+        una interacció humana pendent mai es respon automàticament. start=false no
+        espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és opcional,
+        i donar-ne una fa segura una repetició: una repetició amb la mateixa clau,
+        operació i payload respon amb l''operació ja registrada i no envia res. Una
+        resposta el resultat de la qual no està resolt no és un error: es desconeix
         l''efecte, i el seu membre unknown_outcome indica com llegir el que ha passat.
         No repeteixis una crida que ha respost així tret que portés una idempotency_key,
         i llavors només amb aquesta mateixa clau. Una operació el contracte de la
