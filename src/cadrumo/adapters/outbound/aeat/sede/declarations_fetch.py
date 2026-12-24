@@ -500,6 +500,7 @@ async def capture_submitted_file_artefact(
     # (sensitive-financial-data-secure-storage-only)
     """Download a row's submitted file and return its artefact record with the bytes fetched in memory."""
     button = row_locator.locator(".z-listcell").nth(cell_index).locator(".z-button").first
+    began = monotonic()
     try:
         async with page.expect_download(timeout=get_ver_click_timeout_ms()) as download_info:
             assert_declarations_read_browser_action("download-filed-data-file", policy=read_policy)
@@ -530,6 +531,8 @@ async def capture_submitted_file_artefact(
         )
     source_url = AnyHttpUrl(download_url)
     assert_declarations_read_http("GET", str(source_url), policy=read_policy)
+    address_seconds = monotonic() - began
+    began = monotonic()
     response = await _fetched_document(
         context,
         str(source_url),
@@ -537,6 +540,15 @@ async def capture_submitted_file_artefact(
         subject=f"submitted file of {declaration.expediente_id!r}",
     )
     body = await response.body()
+    # The same two durations the receipt reports, so a read's time is accounted for part by part.
+    log.info(
+        "declarations register document fetched kind=submitted_file address_from=download "
+        "address_seconds=%.2f exchange_seconds=%.2f status=%d bytes=%d",
+        address_seconds,
+        monotonic() - began,
+        response.status,
+        len(body),
+    )
     if not body:
         raise JustificanteFetchError(
             f"submitted-file download for {declaration.expediente_id!r} returned an empty body",

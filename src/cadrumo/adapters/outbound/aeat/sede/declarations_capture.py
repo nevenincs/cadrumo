@@ -7,12 +7,14 @@ Core types:
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from .....application.live.expedientes_ports import ExpedientesDeclaration
 from .....application.live.filed_observation_persistence import filed_observation_filing_kind
 from .....core.casilla_id import CasillaId
 from .....core.config import Settings
+from .....core.logging import get_logger
 from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
 from .....domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
@@ -58,6 +60,9 @@ if TYPE_CHECKING:
     from .....application.auth.session_types import AeatSession
     from .....domain.calculations.registry.authority import PinnedAuthorityOperation
     from .....domain.calculations.registry.schema import ModeloRevision
+
+
+log = get_logger(__name__)
 
 
 async def _capture_declaration_copy_if_available(
@@ -144,6 +149,7 @@ async def _capture_submitted_file_if_available(
                 body=submitted_body,
             )
             artefacts = (submitted_artefact,)
+            began = monotonic()
             try:
                 casillas, headers, filing_kind_marker, extraction_coverage = read_submitted_file(
                     snapshot=snapshot,
@@ -154,6 +160,14 @@ async def _capture_submitted_file_if_available(
                 )
             except (RegistryValidationError, SedeParseError) as exc:
                 record_submitted_file_extraction_error(metadata, exc)
+            # Local work between two requests to the AEAT, timed so a slow read is told from a slow answer.
+            log.info(
+                "declarations register submitted file read modelo=%s ejercicio=%d seconds=%.2f figures=%d",
+                declaration.modelo,
+                declaration.ejercicio,
+                monotonic() - began,
+                len(casillas),
+            )
     return artefacts, casillas, headers, filing_kind_marker, extraction_coverage
 
 
@@ -200,8 +214,10 @@ async def capture_filed_declaration_observation_from_row(
 ) -> FiledDeclaracionObservation:
     engine_page = page if through_engine else None
     authenticated_identity = (session.identity_nif or "").strip()
+    began = monotonic()
     snapshot = registry_snapshot or registry_snapshot_for_declaration(declaration, operation=operation)
     read_policy = register_read_guard_policy(declaration, operation=operation)
+    registry_seconds = monotonic() - began
     filing_period = declaration.period
     observation_key = (declaration.modelo, declaration.ejercicio, filing_period, declaration.expediente_id)
     from pydantic import AnyHttpUrl
@@ -274,6 +290,14 @@ async def capture_filed_declaration_observation_from_row(
         operation=operation,
     )
 
+    log.info(
+        "declarations register return read modelo=%s ejercicio=%d documents=%d registry_seconds=%.2f seconds=%.2f",
+        declaration.modelo,
+        declaration.ejercicio,
+        len(artefacts),
+        registry_seconds,
+        monotonic() - began,
+    )
     return FiledDeclaracionObservation(
         modelo=declaration.modelo,
         ejercicio=declaration.ejercicio,
