@@ -19,15 +19,22 @@ from ....application.ledger.invoice_evidence_confirm_operation import (
     LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID,
     LedgerEvidenceConfirmProjection,
     LedgerEvidenceConfirmRequest,
+    build_ledger_evidence_confirm_definition,
+    build_ledger_evidence_confirm_registration,
 )
 from ....application.ledger.invoice_evidence_extract_operation import (
     LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,
     LedgerEvidenceExtractProjection,
     LedgerEvidenceExtractRequest,
+    build_ledger_evidence_extract_definition,
+    build_ledger_evidence_extract_registration,
 )
+from ....application.ledger.invoice_evidence_operation import InvoiceEvidenceOperationPorts
 from ....application.ledger.invoice_evidence_operation_dtos import InvoiceConfirmationProjectionV1
 from ....application.operations.models import OperationId
+from ....application.operations.registry import OperationPublicDefinitionContractV1
 from ....core.operations import OperationEffect, profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import InvoiceKind
 from .. import operation_ledger_invoice_evidence as bridge
 from .. import profile_bound_clients
@@ -40,11 +47,19 @@ _EVIDENCE_ID = "e" * 16
 _SOURCE_SHA256 = "a" * 64
 _DRAFT_SHA256 = "b" * 64
 _OPERATION_ID = cast(OperationId, "f" * 64)
-#: Extraction and confirmation results carry the label-reading fallback beside
-#: the draft, so both read the second result schema.
-_RESULT_VERSIONS = {
-    LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID: 3,
-    LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID: 2,
+
+
+def _unopened_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceEvidenceOperationPorts:
+    raise AssertionError("a contract is read without opening a profile")
+
+
+#: The contracts the worker registers: a bridge that names another version is refused by the runtime.
+_CONTRACTS: dict[str, OperationPublicDefinitionContractV1] = {
+    registration.contract.definition_id: registration.contract
+    for registration in (
+        build_ledger_evidence_extract_registration(build_ledger_evidence_extract_definition(_unopened_ports)),
+        build_ledger_evidence_confirm_registration(build_ledger_evidence_confirm_definition(_unopened_ports)),
+    )
 }
 
 
@@ -75,8 +90,10 @@ def _bind(
         assert kwargs["definition_id"] == definition_id
         assert kwargs["subject_ref"] == profile_operation_subject(str(_PROFILE))
         assert kwargs["result_type"] is result_type
-        assert kwargs["request_version"] == 1
-        assert kwargs["result_version"] == _RESULT_VERSIONS[definition_id]
+        contract = _CONTRACTS[definition_id]
+        assert contract.result_schema is not None
+        assert kwargs["request_version"] == contract.request_schema.schema_version
+        assert kwargs["result_version"] == contract.result_schema.schema_version
         assert kwargs["timeout"] == 120
         assert kwargs["allow_refusal_detail"] is True
         return completion
