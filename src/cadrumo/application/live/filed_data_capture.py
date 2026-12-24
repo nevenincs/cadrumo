@@ -34,7 +34,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from time import monotonic
@@ -109,6 +109,7 @@ from .filed_history_events import (
 )
 from .filed_observation_persistence import is_active_filed_observation
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
+from .filed_receipt_read_ahead import FiledReceiptsReadAhead
 from .filed_register_ledger import (
     FiledRegisterLedger,
     FiledRegisterLedgerPort,
@@ -612,6 +613,7 @@ async def _fetch_pair_declarations(
     pair_outcomes: dict[tuple[str, int], FiledCapturePairOutcome],
     cancelled: Callable[[], bool] | None,
     asked: Callable[[str, int], bool],
+    receipts: FiledReceiptsReadAhead,
 ) -> list[_FetchedPair]:
     """Read from the AEAT every declaration the register listed and Cadrumo does not hold yet.
 
@@ -705,6 +707,8 @@ async def _fetch_pair_declarations(
             if captured is not None:
                 pair.captures.append(captured)
                 reached += 1
+                if isinstance(captured, _DeferredFiledDeclarationCapture):
+                    receipts.begin(captured.deferred)
             await emit_filed_history_progress(
                 events,
                 completed=completed,
@@ -829,6 +833,7 @@ async def _capture_filed_data_query_pairs(
             held is None or held.to_fetch(row) for code, year in query_pairs for row in reading.answer(code, year).rows
         )
 
+    receipts = FiledReceiptsReadAhead(ports.parser, operation=operation)
     fetch = partial(
         _fetch_pair_declarations,
         query_pairs,
@@ -842,6 +847,7 @@ async def _capture_filed_data_query_pairs(
         events=events,
         pair_outcomes=pair_outcomes,
         cancelled=cancelled,
+        receipts=receipts,
     )
 
     def asked(reading: FiledRegisterReading) -> Callable[[str, int], bool]:
@@ -856,51 +862,56 @@ async def _capture_filed_data_query_pairs(
 
         return asked_pair
 
-    if sweep_needed or lists_something_new():
-        async with filed_data_port.open_register(
-            operation="live-expedientes-read",
-            authority_operation=operation,
-            effect_guard=effect_guard,
-            on_session_write=on_session_write,
-        ) as opened_register:
-            if sweep_needed:
-                reading = await read_filed_register(
-                    query_pairs,
-                    ledger=ledger,
-                    register=opened_register,
-                    today=today,
-                    moment=moment,
-                    answered_since=answered_since,
-                    answered_at=now,
-                    full=full,
-                    cancelled=cancelled,
-                    on_answer=answered,
+    try:
+        if sweep_needed or lists_something_new():
+            async with filed_data_port.open_register(
+                operation="live-expedientes-read",
+                authority_operation=operation,
+                effect_guard=effect_guard,
+                on_session_write=on_session_write,
+            ) as opened_register:
+                if sweep_needed:
+                    reading = await read_filed_register(
+                        query_pairs,
+                        ledger=ledger,
+                        register=opened_register,
+                        today=today,
+                        moment=moment,
+                        answered_since=answered_since,
+                        answered_at=now,
+                        full=full,
+                        cancelled=cancelled,
+                        on_answer=answered,
+                    )
+                await every_pair_accounted()
+                # Nothing more can be read once the AEAT has ended the session.
+                fetched = await fetch(
+                    reading,
+                    opened_register=opened_register,
+                    session_ended=reading.session_ended,
+                    asked=asked(reading),
                 )
+        else:
             await every_pair_accounted()
-            # Nothing more can be read once the AEAT has ended the session.
-            fetched = await fetch(
-                reading,
-                opened_register=opened_register,
-                session_ended=reading.session_ended,
-                asked=asked(reading),
-            )
-    else:
-        await every_pair_accounted()
-        fetched = await fetch(reading, opened_register=None, asked=asked(reading))
-    if stop_requested(cancelled):
-        # A sync asked to stop writes nothing: what it read is read again by the next run.
-        return
-    await _store_fetched_pairs(
-        fetched,
-        accumulator=accumulator,
-        ports=ports,
-        bucket_id=bucket_id,
-        output_root=output_root,
-        dry_run=dry_run,
-        effect_guard=effect_guard,
-        events=events,
-        pair_outcomes=pair_outcomes,
-    )
+            fetched = await fetch(reading, opened_register=None, asked=asked(reading))
+        if stop_requested(cancelled):
+            # A sync asked to stop writes nothing: what it read is read again by the next run.
+            return
+        # What is still being read is read on its thread; the pass waits without holding the loop.
+        await receipts.settle()
+        await _store_fetched_pairs(
+            fetched,
+            accumulator=accumulator,
+            ports=replace(ports, parser=receipts),
+            bucket_id=bucket_id,
+            output_root=output_root,
+            dry_run=dry_run,
+            effect_guard=effect_guard,
+            events=events,
+            pair_outcomes=pair_outcomes,
+        )
+    finally:
+        await receipts.abandon()
     if register_ledger is not None and reading.sweep is not None and not dry_run:
         await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
     if reading.session_ended:

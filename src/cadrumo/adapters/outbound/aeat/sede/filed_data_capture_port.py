@@ -120,6 +120,10 @@ class _DeferredSedeObservation:
         stored = tuple(concrete_sink(key, artefact, body) for key, artefact, body in staged)
         return self.observation.model_copy(update={"artefacts": stored})
 
+    def receipt_bodies(self) -> tuple[bytes, ...]:
+        """Return the receipt PDFs still staged, so they can be read before they are stored."""
+        return tuple(body for _, artefact, body in self.staged if artefact.kind == "justificante_pdf")
+
 
 @dataclass(slots=True)
 class DeferredSedeObservations:

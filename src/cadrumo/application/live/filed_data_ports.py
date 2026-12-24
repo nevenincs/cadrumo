@@ -146,6 +146,15 @@ class DeferredFiledObservation(Protocol):
         ...
 
 
+@runtime_checkable
+class ReceiptBytesInHand(Protocol):
+    """A deferred capture that can show its receipt bytes before they are stored."""
+
+    def receipt_bodies(self) -> tuple[bytes, ...]:
+        """Return the bytes of each receipt PDF the capture fetched, in capture order."""
+        ...
+
+
 class DeferredFiledObservations(Protocol):
     """A source capture batch whose artefact bytes await local authorization."""
 
