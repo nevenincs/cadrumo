@@ -30,13 +30,14 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, Literal
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from bs4 import Tag
-from pydantic import AnyHttpUrl, BaseModel, Field
+from pydantic import AnyHttpUrl, BaseModel, Field, NonNegativeInt
 
 from .....core.async_cleanup import close_async_resources
 from .....core.config import Settings
@@ -218,12 +219,18 @@ class NotificationsSnapshot(BaseModel):
         captured_at: UTC timestamp at snapshot completion.
         source_url: The sede URL the rows were scraped from (summary
             or query, depending on caller choice).
+        listed_total: How many items AEAT says the search found, or ``None``
+            when the page does not say. More than ``rows`` holds means the
+            snapshot is incomplete.
+        shown: How many of them AEAT says the page shows.
         mode: Structural read-only marker.
     """
 
     model_config = STRICT_FROZEN_CONFIG
 
     rows: tuple[RemoteNotification, ...]
+    listed_total: NonNegativeInt | None = None
+    shown: NonNegativeInt | None = None
     captured_at: datetime
     source_url: AnyHttpUrl
     mode: Literal["read"] = "read"
@@ -247,11 +254,29 @@ def parse_notifications_query(html: str, *, source_url: str) -> NotificationsSna
         A :class:`NotificationsSnapshot` with one row per item.
     """
     rows = _parse_rows(html, source_url=source_url)
+    shown, listed_total = _printed_counts(html)
     return NotificationsSnapshot(
         rows=tuple(rows),
+        listed_total=listed_total,
+        shown=shown,
         captured_at=now(),
         source_url=AnyHttpUrl(source_url),
     )
+
+
+#: "Mostrados los registros 1 a 10 de un total de 34", under the results table.
+_PRINTED_COUNTS: Final = re.compile(
+    r"registros\s+([\d.]+)\s+a\s+([\d.]+)\s+de\s+un\s+total\s+de\s+([\d.]+)", re.IGNORECASE
+)
+
+
+def _printed_counts(html: str) -> tuple[int | None, int | None]:
+    """Return how many items the page shows and how many AEAT found, as the page prints them."""
+    match = _PRINTED_COUNTS.search(parse_html(html).get_text(" "))
+    if match is None:
+        return None, None
+    first, last, total = (int(value.replace(".", "")) for value in match.groups())
+    return max(last - first + 1, 0), total
 
 
 def _parse_rows(
@@ -521,14 +546,20 @@ def notifications_query_url(*, today: date, lookback_years: int | None = None) -
     Returns:
         The absolute query URL with its date window and both filters widened.
     """
-    config = Settings.external_constants().aeat.notifications_query
-    years = config.lookback_years if lookback_years is None else lookback_years
+    years = Settings.external_constants().aeat.notifications_query.lookback_years
+    if lookback_years is not None:
+        years = lookback_years
     # ``date.replace`` is wrong here: it raises on 29 February. Going through the
     # ordinal-free construction keeps a leap-day "today" on a real date.
-    desde = date(today.year - years, today.month, 1)
+    return _window_url(date(today.year - years, today.month, 1), today)
+
+
+def _window_url(since: date, until: date) -> str:
+    """Return the query URL for the items issued from ``since`` to ``until``, both included."""
+    config = Settings.external_constants().aeat.notifications_query
     params = {
-        "F_FECHA_DESDE": desde.strftime(config.date_format),
-        "F_FECHA_HASTA": today.strftime(config.date_format),
+        "F_FECHA_DESDE": since.strftime(config.date_format),
+        "F_FECHA_HASTA": until.strftime(config.date_format),
         "F_TIPO_CONSULTA": config.tipo_consulta_all,
         "F_LEIDA": config.leida_all,
     }
@@ -701,7 +732,11 @@ async def fetch_notifications_query(
     today: date | None = None,
     context: BrowserContext | None = None,
 ) -> NotificationsSnapshot:
-    """Live-fetch ``SvInteresadosQuery`` over a widened date window using Cl@ve.
+    """Live-fetch every row ``SvInteresadosQuery`` lists over a widened date window using Cl@ve.
+
+    AEAT shows ten rows of a longer result. The rest is read by asking again
+    for a shorter window that ends on the oldest day shown, so every request
+    stays the same plain search.
 
     Args:
         session: An authenticated :class:`AeatSession`.
@@ -714,13 +749,90 @@ async def fetch_notifications_query(
     Returns:
         A :class:`NotificationsSnapshot` parsed from the live HTML.
     """
-    return await _fetch_and_parse(
-        session,
-        url=notifications_query_url(today=today or today_madrid()),
-        parser=parse_notifications_query,
-        settings=settings,
-        context=context,
+    settings = settings or Settings()
+    until = today or today_madrid()
+    url = notifications_query_url(today=until)
+    if context is None:
+        async with open_notifications_browser(session, settings=settings) as opened:
+            return await fetch_notifications_query(session, settings=settings, today=until, context=opened)
+
+    first = await _fetch_and_parse(
+        session, url=url, parser=parse_notifications_query, settings=settings, context=context
     )
+    if _is_whole(first):
+        return first
+
+    async def read(since: date, until: date) -> NotificationsSnapshot:
+        return await _fetch_and_parse(
+            session,
+            url=_window_url(since, until),
+            parser=parse_notifications_query,
+            settings=settings,
+            context=context,
+            warm_up=False,
+        )
+
+    since = date(until.year - EXTERNAL.aeat.notifications_query.lookback_years, until.month, 1)
+    rows = await read_remaining_rows(first, since=since, until=until, read=read)
+    log.info("notifications list: listed=%s read=%d", first.listed_total, len(rows))
+    return first.model_copy(update={"rows": rows, "shown": len(rows)})
+
+
+WindowReader = Callable[[date, date], Awaitable[NotificationsSnapshot]]
+"""Reads the items issued between two days, both included."""
+
+
+@dataclass(frozen=True, slots=True)
+class _WindowRows:
+    rows: tuple[RemoteNotification, ...]
+    listed: int
+
+
+class _WindowNotAppliedError(Exception):
+    """AEAT answered a narrower window with items issued outside it."""
+
+
+def _is_whole(page: NotificationsSnapshot) -> bool:
+    """Whether one page shows every item found, or AEAT does not say how many there are."""
+    return page.listed_total is None or page.shown is None or page.shown >= page.listed_total
+
+
+async def read_remaining_rows(
+    first: NotificationsSnapshot, *, since: date, until: date, read: WindowReader
+) -> tuple[RemoteNotification, ...]:
+    """Return every row of the search ``first`` answered, reading shorter windows for those it left out.
+
+    The rows are as many as AEAT lets the search show. When it shows only part
+    of a single day, or does not apply a narrower window, fewer rows than
+    ``first.listed_total`` come back, and that count says so to the caller.
+    """
+    try:
+        return (await _complete_window(first, since=since, until=until, read=read)).rows
+    except _WindowNotAppliedError:
+        log.warning("notifications list: AEAT did not apply a narrower date window; only the first page was read")
+        return first.rows
+
+
+async def _complete_window(page: NotificationsSnapshot, *, since: date, until: date, read: WindowReader) -> _WindowRows:
+    """Complete the rows of one window whose first page is ``page``."""
+    if any(not since <= row.fecha_emision <= until for row in page.rows):
+        raise _WindowNotAppliedError
+    listed = len(page.rows) if page.listed_total is None else page.listed_total
+    if _is_whole(page) or since == until:
+        return _WindowRows(page.rows, listed)
+    # AEAT lists the newest first, so the page normally holds every item newer
+    # than its oldest day. The counts below decide whether it really does.
+    oldest = min((row.fecha_emision for row in page.rows), default=until)
+    cut = oldest if oldest < until else since + (until - since) // 2
+    older = await _complete_window(await read(since, cut), since=since, until=cut, read=read)
+    newer = _WindowRows(
+        tuple(row for row in page.rows if row.fecha_emision > cut),
+        sum(row.fecha_emision > cut for row in page.rows),
+    )
+    if older.listed + newer.listed != listed:
+        after = cut + timedelta(days=1)
+        newer = await _complete_window(await read(after, until), since=after, until=until, read=read)
+    return _WindowRows(newer.rows + older.rows, listed)
 
 
 async def _fetch_and_parse(
@@ -730,6 +842,7 @@ async def _fetch_and_parse(
     parser: Callable[..., NotificationsSnapshot],
     settings: Settings | None,
     context: BrowserContext | None = None,
+    warm_up: bool = True,
 ) -> NotificationsSnapshot:
     """Resolve the session's storage state, then drive Playwright to ``url`` and parse."""
     settings = settings or Settings()
@@ -746,6 +859,7 @@ async def _fetch_and_parse(
         settings=settings,
         browser_session_factory=default_browser_session_factory,
         open_context=context,
+        warm_up=warm_up,
     )
 
 
@@ -772,13 +886,15 @@ async def navigate_and_parse(
     settings: Settings,
     browser_session_factory: BrowserSessionFactory,
     open_context: BrowserContext | None = None,
+    warm_up: bool = True,
 ) -> NotificationsSnapshot:
     """Storage-state-driven core of :func:`_fetch_and_parse`.
 
     Split out so storage-state navigation and the landing/marker guard remain
     one explicit adapter boundary shared by the authenticated fetch paths.
     With ``open_context`` the read happens on a new page of that context, which
-    already carries the session, and no browser is started.
+    already carries the session, and no browser is started. A read that follows
+    another in that context needs no ``warm_up``.
     """
     # Both requests are known before a browser context exists. Refusing either
     # here proves an unrecognised path cannot produce even a warm-up navigation.
@@ -801,10 +917,11 @@ async def navigate_and_parse(
         # I/O errors are suppressed here since they do not prevent the
         # primary goto from succeeding.
         try:
-            await page.goto(_NOTIF_SUMMARY_URL, wait_until=PLAYWRIGHT_WAIT_DOMCONTENTLOADED)
-            assert_notifications_read_landing(
-                notifications_landing_url(page, requested_url=_NOTIF_SUMMARY_URL),
-            )
+            if warm_up:
+                await page.goto(_NOTIF_SUMMARY_URL, wait_until=PLAYWRIGHT_WAIT_DOMCONTENTLOADED)
+                assert_notifications_read_landing(
+                    notifications_landing_url(page, requested_url=_NOTIF_SUMMARY_URL),
+                )
         except (PlaywrightError, OSError) as exc:
             log.debug(
                 "fetch_notifications: warm-up navigation to %s suppressed: %s",

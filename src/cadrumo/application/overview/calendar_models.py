@@ -655,6 +655,9 @@ class OverviewCalendarEvent(_CalendarJustificanteStateInvariant):
     populated only for ``message`` rows projected from notification snapshots,
     where a ``fecha de notificación`` and an access flag exist to compute it
     from; every other event source leaves it ``None``.
+
+    ``notified_not_before`` is the earliest day a notification still waiting at
+    AEAT can count as notified. It is a lower bound, never a proven date.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -662,6 +665,7 @@ class OverviewCalendarEvent(_CalendarJustificanteStateInvariant):
     event_type: OverviewCalendarEventType
     post_filing_kind: PostFilingEventKind | None = None
     notificacion_estado_servicio: NotificacionEstadoServicio | None = None
+    notified_not_before: date | None = None
     event_date: date
     source: str = Field(min_length=1, max_length=64)
     summary: _EventSummary
@@ -683,6 +687,11 @@ class OverviewCalendarEvent(_CalendarJustificanteStateInvariant):
         """Reject a notification service state attached to a non-message event."""
         if self.notificacion_estado_servicio is not None and self.event_type is not OverviewCalendarEventType.MESSAGE:
             raise ValueError("notificacion_estado_servicio may only be set on message events")
+        if (
+            self.notified_not_before is not None
+            and self.notificacion_estado_servicio is not NotificacionEstadoServicio.EN_PLAZO
+        ):
+            raise ValueError("notified_not_before may only be set on a notification still waiting")
         return self
 
 

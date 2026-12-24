@@ -205,6 +205,7 @@ class _SedeNotificationSnapshotQuery(NotificationSnapshotQueryProtocol):
             ) from exc
         return NotificationsSnapshot(
             rows=tuple(_notification_row(row) for row in captured.rows),
+            listed_total=captured.listed_total,
             captured_at=captured.captured_at,
             source_url=str(captured.source_url),
         )

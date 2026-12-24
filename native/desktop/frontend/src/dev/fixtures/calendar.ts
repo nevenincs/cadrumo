@@ -267,6 +267,7 @@ export function calendarEvent(
     event_type: type,
     post_filing_kind: null,
     notificacion_estado_servicio: null,
+    notified_not_before: null,
     event_date: on,
     source: type === "filing" ? "filed_declarations" : "notifications",
     summary,

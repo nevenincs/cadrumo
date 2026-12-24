@@ -35,6 +35,8 @@ from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.filed_capture_queries import filed_capture_modelos, plan_filed_capture_queries
+from ...live.filed_register_ledger import FiledRegisterStoredAnswer
+from ...live.filed_register_sweep import FiledRegisterAnswerKind, filed_register_answer
 from ...live.notification_ports import NotificationType, RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
@@ -56,6 +58,7 @@ from ..status_operation import (
 )
 from ..workspace import (
     AeatSyncAreaState,
+    AeatSyncFiledMatch,
     AeatSyncFiledRemoteRead,
     AeatSyncIdentityCheck,
     AeatSyncIdentityCheckUnavailability,
@@ -78,10 +81,15 @@ def _taxpayer(*, operation: PinnedAuthorityOperation, **facts: str) -> TaxpayerP
     return taxpayer_profile_from_mapping({"identity.tax_id": _NIF, **facts}, tax_id_default=_NIF, authority=operation)
 
 
-def _notification(*, leida: bool | None, certificado_id: str = "2699101808461") -> RemoteNotification:
+def _notification(
+    *,
+    leida: bool | None,
+    certificado_id: str = "2699101808461",
+    tipo: NotificationType = NotificationType.NOTIFICACION,
+) -> RemoteNotification:
     return RemoteNotification(
         certificado_id=certificado_id,
-        tipo=NotificationType.NOTIFICACION,
+        tipo=tipo,
         concepto="Synthetic notification",
         titular_nif=_NIF,
         titular_nombre="Synthetic taxpayer",
@@ -168,6 +176,30 @@ def _borrador(operation: PinnedAuthorityOperation, *captured: datetime) -> Borra
     return service.read_snapshots(operation=operation)
 
 
+def _register_answer(modelo: str, ejercicio: int, *listed: tuple[str, str]) -> FiledRegisterStoredAnswer:
+    """The register's answer for one form and year, listing each ``(period, status)``."""
+    return FiledRegisterStoredAnswer(
+        answer=filed_register_answer(
+            modelo,
+            ejercicio,
+            FiledRegisterAnswerKind.ROWS,
+            rows=tuple(
+                ExpedientesDeclaration(
+                    modelo=modelo,
+                    ejercicio=ejercicio,
+                    period=Period.from_year_and_code(ejercicio, period),
+                    expediente_id=f"{index:020d}",
+                    estado=estado,
+                    presented_at=_NOW - timedelta(days=30),
+                )
+                for index, (period, estado) in enumerate(listed)
+            ),
+        ),
+        asked_at=_NOW - timedelta(hours=2),
+        sign_in_method="clave_movil",
+    )
+
+
 def _no_wallet_capture() -> datetime | None:
     return None
 
@@ -188,7 +220,7 @@ def _ports(
     filings: Callable[[], tuple[ModeloRecord, ...]] = lambda: (),
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None] = lambda: None,
     held_notification_documents: Callable[[], frozenset[str]] = frozenset,
-    filed_register_pairs: Callable[[], frozenset[tuple[str, int]]] = frozenset,
+    filed_register_answers: Callable[[], tuple[FiledRegisterStoredAnswer, ...]] = tuple,
     auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
     taxpayer_profile: Callable[[date], TaxpayerProfile] | None = None,
     latest_census: Callable[[], CensalObservation | None] = lambda: None,
@@ -207,7 +239,7 @@ def _ports(
         verify_observations=verify_observations,
         latest_expedientes=latest_expedientes,
         held_notification_documents=held_notification_documents,
-        filed_register_pairs=filed_register_pairs,
+        filed_register_answers=filed_register_answers,
         auth_provider=auth_provider,
         taxpayer_profile=(
             (lambda _today: _taxpayer(operation=operation)) if taxpayer_profile is None else taxpayer_profile
@@ -230,15 +262,18 @@ def test_an_empty_profile_has_every_area_never_brought(authority_operation: Pinn
     assert {item.state for item in result.status.areas} == {AeatSyncAreaState.NEVER_BROUGHT}
 
 
-def test_unread_notifications_count_only_rows_the_aeat_marked_unread(
+def test_unread_notifications_count_each_one_the_aeat_does_not_show_as_read(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
+    """AEAT leaves the mark empty on a waiting notification, which is unread; on a communication it says nothing."""
     captured_at = _NOW - timedelta(days=2)
     rows = (
         _notification(leida=False),
         _notification(leida=False),
         _notification(leida=True),
         _notification(leida=None),
+        _notification(leida=None, tipo=NotificationType.PENDIENTE),
+        _notification(leida=None, tipo=NotificationType.COMUNICACION),
     )
 
     row = _area(
@@ -253,7 +288,7 @@ def test_unread_notifications_count_only_rows_the_aeat_marked_unread(
 
     assert row.state is AeatSyncAreaState.CURRENT
     assert row.last_brought_at == captured_at
-    assert row.unread_notification_count == 2
+    assert row.unread_notification_count == 4
 
 
 def test_an_eight_day_old_notification_capture_is_possibly_stale(
@@ -479,7 +514,9 @@ def test_a_year_the_stored_register_reading_knows_is_offered_although_no_edition
 ) -> None:
     """The years a run may take come from what is held and known, so a year below the first authored one is shown."""
     oldest_known = authority_operation.supported_filing_years().floor - 2
-    ports = _ports(operation=authority_operation, filed_register_pairs=lambda: frozenset({("100", oldest_known)}))
+    ports = _ports(
+        operation=authority_operation, filed_register_answers=lambda: (_register_answer("100", oldest_known),)
+    )
 
     status = _load(ports, authority_operation).status
 
@@ -502,7 +539,7 @@ def test_the_wallet_years_come_from_what_is_known_of_the_periodic_iva_return_and
     oldest_known = authority_operation.supported_filing_years().floor - 2
     iva_periodic = form_for_role("iva.periodic", authority=authority_operation)
     ports = _ports(
-        operation=authority_operation, filed_register_pairs=lambda: frozenset({(iva_periodic, oldest_known)})
+        operation=authority_operation, filed_register_answers=lambda: (_register_answer(iva_periodic, oldest_known),)
     )
 
     status = _load(ports, authority_operation).status
@@ -635,6 +672,37 @@ def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_ear
         ("111", "1T"): (AeatSyncFiledRemoteRead.RECAPTURE,),
         ("130", "2T"): (AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.SOURCES),
     }
+
+
+def test_a_return_the_register_lists_is_a_row_although_no_figures_of_it_are_held(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """A return held as documents only has no stored figures, and AEAT still shows it as filed."""
+    marked = modelo_record(modelo="130", period=Period.from_year_and_code(_YEAR, "2T"), filing_year=_YEAR)
+
+    result = load_aeat_sync_status(
+        _ports(
+            operation=authority_operation,
+            filings=lambda: (marked,),
+            calendar_aeat_reader=_register_read_without_rows,
+            filed_register_answers=lambda: (
+                _register_answer("130", _YEAR, ("2T", "ALTA")),
+                _register_answer("349", _YEAR, ("1T", "ALTA"), ("2T", "BAJA")),
+            ),
+        ),
+        bucket_id=BUCKET_ID,
+        observed_at=_NOW,
+        operation=authority_operation,
+    )
+
+    rows = _area(result, AeatSyncStatusArea.FILED_DECLARATIONS).filed_rows
+    assert rows is not None
+    assert {(row.modelo, row.read_period): (row.match, row.aeat_shown_at) for row in rows} == {
+        ("130", "2T"): (AeatSyncFiledMatch.MATCHED, _NOW - timedelta(hours=2)),
+        # The withdrawn 2T is not a filed return.
+        ("349", "1T"): (AeatSyncFiledMatch.AEAT_ONLY, _NOW - timedelta(hours=2)),
+    }
+    assert all(AeatSyncFiledRemoteRead.RECEIPT in row.remote_reads for row in rows)
 
 
 def _reads_earlier_filings(operation: PinnedAuthorityOperation, modelo: str, filing_year: int, period: str) -> bool:

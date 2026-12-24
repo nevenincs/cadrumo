@@ -22,7 +22,7 @@ which is what makes the destination worth reaching in a fresh session.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
@@ -846,6 +846,8 @@ class AeatSyncStatusSources:
     filings: tuple[ModeloRecord, ...] = ()
     drafts: tuple[WorkUnit, ...] = ()
     filed_evidence: CalendarEvidenceProjection | None = None
+    register_listed: Mapping[_NaturalKey, UtcInstant] = field(default_factory=lambda: MappingProxyType({}))
+    """Each return the register listed as filed, with when it was asked."""
     filed_attempt: AeatSyncAreaAttempt | None = None
     notifications: AeatSyncNotificationsCapture | None = None
     iva_wallet_captured_at: UtcInstant | None = None
@@ -1001,12 +1003,12 @@ def _filed_match(
     key: _NaturalKey,
     *,
     record: ModeloRecord | None,
-    observed: Mapping[_NaturalKey, OverviewCalendarFilingEvidence],
-    contested: Mapping[_NaturalKey, OverviewCalendarFilingEvidence],
+    listed: Container[_NaturalKey],
+    contested: Container[_NaturalKey],
 ) -> AeatSyncFiledMatch:
     if key in contested:
         return AeatSyncFiledMatch.DIFFERING
-    if key in observed:
+    if key in listed:
         return AeatSyncFiledMatch.AEAT_ONLY if record is None else AeatSyncFiledMatch.MATCHED
     return AeatSyncFiledMatch.LOCAL_ONLY
 
@@ -1040,7 +1042,8 @@ def _filed_rows(
     """Set every declaration either side knows against the other, one row each.
 
     The AEAT side is the shared calendar evidence join over stored register
-    captures; the local side is the latest filing record per declaration, or
+    captures, and the register's own last listing for a return whose figures
+    are not held; the local side is the latest filing record per declaration, or
     else an open draft. A draft alone is not a filed declaration and makes no
     row. Rows the register shows with conflicting or concerning evidence are
     differing, and what differs is their status.
@@ -1050,14 +1053,15 @@ def _filed_rows(
     contested = _contested_filings(sources.filed_evidence)
     drafts = _open_drafts(sources.drafts)
     rows: list[AeatSyncFiledRowV1] = []
-    keys = tuple(sorted(local.keys() | observed.keys() | contested.keys()))
+    listed = observed.keys() | sources.register_listed.keys()
+    keys = tuple(sorted(local.keys() | listed | contested.keys()))
     declaring: frozenset[_NaturalKey] = (
         frozenset() if sources.declares_source_reads is None else sources.declares_source_reads(keys)
     )
     for key in keys:
         record = local.get(key)
         evidence = observed.get(key) or contested.get(key)
-        match = _filed_match(key, record=record, observed=observed, contested=contested)
+        match = _filed_match(key, record=record, listed=listed, contested=contested)
         draft_at = drafts.get(key)
         if record is not None:
             local_record, local_at = AeatSyncFiledLocalRecord.MARKED_FILED, record.filed_at
@@ -1077,11 +1081,11 @@ def _filed_rows(
                 match=match,
                 local_record=local_record,
                 local_record_at=local_at,
-                aeat_shown_at=None if evidence is None else aeat_shown_at,
+                aeat_shown_at=sources.register_listed.get(key) if evidence is None else aeat_shown_at,
                 receipt_confirmed=receipt_confirmed,
                 differences=(AeatSyncFiledDifference.STATUS,) if match is AeatSyncFiledMatch.DIFFERING else (),
                 remote_reads=_remote_reads(
-                    shown=evidence is not None,
+                    shown=evidence is not None or key in sources.register_listed,
                     receipt_confirmed=receipt_confirmed,
                     declares_source_reads=key in declaring,
                 ),

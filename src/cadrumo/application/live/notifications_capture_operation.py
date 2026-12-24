@@ -76,6 +76,9 @@ class NotificationsCapturePublicResultV1(BaseModel):
     captured_at: datetime
     persisted_at: datetime
     row_count: NonNegativeInt
+    #: How many messages AEAT says it lists. More than ``row_count`` means some
+    #: could not be read; ``None`` means AEAT did not say.
+    listed_at_aeat: NonNegativeInt | None
     source_url: str = Field(min_length=1)
     documents_stored: NonNegativeInt
     documents_already_held: NonNegativeInt
@@ -141,6 +144,7 @@ def _project_capture(result: BaseModel, receipt: OperationTerminalReceipt, /) ->
         captured_at=snapshot.captured_at,
         persisted_at=snapshot.persisted_at,
         row_count=len(snapshot.rows),
+        listed_at_aeat=snapshot.listed_total,
         source_url=snapshot.source_url,
         documents_stored=len(report.documents.stored),
         documents_already_held=len(report.documents.already_held),

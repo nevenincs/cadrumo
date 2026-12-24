@@ -2376,6 +2376,7 @@
 "application.overview.calendar.event.filing_record": "Registro de presentación del Modelo %{modelo}, %{period}",
 "application.overview.calendar.event.live_justificante": "Justificante del Modelo %{modelo}, %{period}, leído en la AEAT",
 "application.overview.calendar.event.local_justificante": "Modelo %{modelo}, %{period}: justificante leído de un PDF local",
+"application.overview.calendar.event.message_waiting": "Pendiente en la AEAT, cuenta como notificada el %{date} como muy pronto: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "calendario de festivos no disponible; el plazo original no se ha comprobado",
 "application.overview.calendar.holiday_coverage.national_only": "sábados, domingos y días inhábiles nacionales comprobados; los festivos autonómicos y locales no mueven el plazo de presentación",
 "application.overview.calendar.holiday_coverage.not_shifted": "el plazo de este modelo no se traslada por días inhábiles",
@@ -2908,5 +2909,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9b5dfb77d087ee15268e90ff65727717c17eba8489193a2ae88f839bf9bc2e09"
+"source_sha256": "d5bb0a2ca97e3150a0e894d3809f845e55b090f974a01ad01f0981cfbb0f68d8"
 }

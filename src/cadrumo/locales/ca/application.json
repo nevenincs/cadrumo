@@ -2376,6 +2376,7 @@
 "application.overview.calendar.event.filing_record": "Registre de presentació del Model %{modelo}, %{period}",
 "application.overview.calendar.event.live_justificante": "Justificant del Model %{modelo}, %{period}, llegit a l'AEAT",
 "application.overview.calendar.event.local_justificante": "Model %{modelo}, %{period}: justificant llegit d'un PDF local",
+"application.overview.calendar.event.message_waiting": "Pendent a l'AEAT, compta com a notificada el %{date} com a molt aviat: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "calendari de festius no disponible; el termini original no s'ha comprovat",
 "application.overview.calendar.holiday_coverage.national_only": "dissabtes, diumenges i dies inhàbils estatals comprovats; els festius autonòmics i locals no mouen el termini de presentació",
 "application.overview.calendar.holiday_coverage.not_shifted": "el termini d'aquest model no es trasllada per dies inhàbils",
@@ -2908,5 +2909,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6b09d01c827cc7f903bf85494044f78c424b7ffd7cc74239417ff3567d71557d"
+"source_sha256": "2fb8f0437d0239a5e5297a55367787fdcc4fb2c1d2d9bc3ad7b38258206136d4"
 }

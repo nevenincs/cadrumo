@@ -2376,6 +2376,7 @@
 "application.overview.calendar.event.filing_record": "Modelo %{modelo}, %{period}: benyújtási bejegyzés",
 "application.overview.calendar.event.live_justificante": "Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás",
 "application.overview.calendar.event.local_justificante": "%{modelo} bevallás, %{period}: benyújtási igazolás helyi PDF-ből beolvasva",
+"application.overview.calendar.event.message_waiting": "Az AEAT-nál vár, legkorábban ekkor számít kézbesítettnek: %{date}. Tárgy: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "az ünnepnapi naptár nem érhető el; az eredeti határidő nincs ellenőrizve",
 "application.overview.calendar.holiday_coverage.national_only": "a hétvégék és az országos munkaszüneti napok ellenőrizve; a regionális és helyi ünnepnapok nem tolják el a benyújtási határidőt",
 "application.overview.calendar.holiday_coverage.not_shifted": "ennél a nyomtatványnál a határidő munkaszüneti nap miatt nem tolódik",
@@ -2908,5 +2909,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8f81e021abe3ba0d0a0cdb9d233af9c47ebd9c04d30e971e9cd56bbe91e88110"
+"source_sha256": "b5f3460c1ebff94fd009e8d1cbf853e744bf7969f98f5f88090cbb3014257395"
 }

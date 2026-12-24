@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from ...core.bucket_pointer import require_active_bucket_id
 from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
+from ...core.notificacion_estado_servicio import earliest_notified_day
 from ...core.operations import OperationEffect
 from ...core.time.clock import today_madrid
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
@@ -37,8 +38,8 @@ from .live_operation_execution import (
 )
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
 from .notification_ports import (
+    WAITS_FOR_ACCESS,
     NotificationHeldDocumentProtocol,
-    NotificationType,
     NotificationTypeValue,
     RemoteNotification,
 )
@@ -116,6 +117,9 @@ class NotificationMessagesPublicResultV1(BaseModel):
     model_config = _PUBLIC_CONFIG
     bucket_id: BucketId
     captured_at: datetime | None
+    #: How many messages AEAT said it lists. More than ``messages`` holds means
+    #: some could not be read; ``None`` means it is not known.
+    listed_at_aeat: NonNegativeInt | None
     messages: tuple[NotificationMessagePublicV1, ...]
 
 
@@ -160,12 +164,13 @@ def _message(
         pdf_state = NotificationPdfState.NOT_DOWNLOADED
     else:
         pdf_state = NotificationPdfState.NOT_READ_AT_AEAT
-    waiting = (
-        row.leida is not True
-        and row.fecha_notificacion is None
-        and row.tipo in {NotificationType.NOTIFICACION, NotificationType.PENDIENTE}
+    not_before = earliest_notified_day(
+        fecha_emision=row.fecha_emision,
+        fecha_notificacion=row.fecha_notificacion,
+        leida=row.leida,
+        waits_for_access=row.tipo in WAITS_FOR_ACCESS,
+        tacit_rejection_natural_days=tacit_rejection_natural_days,
     )
-    not_before = row.fecha_emision + timedelta(days=tacit_rejection_natural_days) if waiting else None
     return NotificationMessagePublicV1(
         certificado_id=row.certificado_id,
         tipo=row.tipo,
@@ -213,6 +218,7 @@ class NotificationMessagesExecutor:
             result = NotificationMessagesPublicResultV1(
                 bucket_id=bucket_id,
                 captured_at=None if snapshot is None else snapshot.captured_at,
+                listed_at_aeat=None if snapshot is None else snapshot.listed_total,
                 messages=()
                 if snapshot is None
                 else notification_messages(
