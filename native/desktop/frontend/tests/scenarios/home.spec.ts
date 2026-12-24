@@ -122,7 +122,8 @@ test("Home as a whole unavailable says so with the product's code and draws no z
   await expect(unavailable).toContainText(
     label("desktop.home.availability_unavailable"),
   );
-  await expect(unavailable.locator("code")).toHaveText(
+  // The source's own name for its refusal is for the log, never for a person.
+  await expect(unavailable).not.toContainText(
     "synthetic.home.unavailable",
   );
   await expect(homePage(target).locator("[data-zone]")).toHaveCount(0);
