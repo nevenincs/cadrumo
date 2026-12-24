@@ -142,7 +142,10 @@ impl Chain {
 
     fn reserve(&mut self, label: &str, owner: &str) -> bool {
         if self.opening
-            || self.tasks.iter().any(|task| task.label == label || task.status != Status::Open)
+            || self
+                .tasks
+                .iter()
+                .any(|task| task.label == label || task.status != Status::Open)
             || !self.can_own(owner)
         {
             return false;
@@ -407,7 +410,14 @@ pub fn open<R: Runtime>(
     if !windows.chain().reserve(&label, &owner_label) {
         return NewWindowResponse::Deny;
     }
-    let created = create(app, &windows, label, request.blocking, features, &owner_label);
+    let created = create(
+        app,
+        &windows,
+        label,
+        request.blocking,
+        features,
+        &owner_label,
+    );
     let abandoned = {
         let mut chain = windows.chain();
         chain.opening = false;
@@ -524,7 +534,10 @@ mod tests {
     #[test]
     fn only_a_named_blank_document_is_a_task_window() {
         let named = |raw: &str| requested(&parsed(raw)).map(|request| request.name.to_owned());
-        assert_eq!(named("about:blank#ledger-review").as_deref(), Some("ledger-review"));
+        assert_eq!(
+            named("about:blank#ledger-review").as_deref(),
+            Some("ledger-review")
+        );
         assert_eq!(named("about:blank#a1").as_deref(), Some("a1"));
         for raw in [
             "about:blank",
@@ -600,12 +613,18 @@ mod tests {
         assert!(!chain.reserve("task-split", MAIN), "creation is in flight");
         chain.enter("task-review".to_owned(), MAIN.to_owned(), true);
         chain.opening = false;
-        assert!(!chain.reserve("task-review", "task-review"), "duplicate label");
+        assert!(
+            !chain.reserve("task-review", "task-review"),
+            "duplicate label"
+        );
         assert!(!chain.reserve("task-split", MAIN), "main is held");
         entered(&mut chain, "task-split", "task-review", true);
         chain.closing("task-split", true);
         assert!(chain.destroyed("task-split"));
-        assert!(!chain.reserve("task-other", "task-review"), "teardown is pending");
+        assert!(
+            !chain.reserve("task-other", "task-review"),
+            "teardown is pending"
+        );
         assert_eq!(
             chain.teardown(),
             Some(Teardown::Resume(vec![("task-review".into(), true)]))
