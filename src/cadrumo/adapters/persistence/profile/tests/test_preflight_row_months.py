@@ -379,7 +379,7 @@ def test_a_ledger_whose_months_are_not_held_is_checked_from_every_row(world: _Wo
 # and its schema. A digest moves only together with the name: months kept under a name are served
 # for as long as the name stands, so a change in what is derived under an unchanged name would
 # serve months derived the earlier way.
-_DERIVED_AS = {"1": "bb0a0410d364cf3b9e2d282748542e13d4f0cc0c8384592cef4ee419a5dee38e"}
+_DERIVED_AS = {"2": "8c053b49bc3395f7d7dc472bfdcd34555a4ec66b0a078e9d6cf78b481bcbcc53"}
 
 
 def test_what_is_derived_under_a_derivation_name_does_not_change(authority_operation: PinnedAuthorityOperation) -> None:

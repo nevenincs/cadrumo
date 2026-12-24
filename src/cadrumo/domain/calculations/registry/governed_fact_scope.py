@@ -100,6 +100,31 @@ def validating_governed_facts(authority: GovernedFactSource) -> Generator[None]:
         VALIDATING_GOVERNED_FACTS.reset(token)
 
 
+_READING_OWN_DERIVATIONS: ContextVar[bool] = ContextVar("reading_own_derivations", default=False)
+
+
+@contextmanager
+def reading_derivations_of(authority: GovernedFactSource) -> Generator[None]:
+    """Scope validation to records the generation of ``authority`` derived itself and kept under its own name.
+
+    Such a record was validated against these very facts when it was derived,
+    and whoever opens the scope answers for the record having been kept under
+    this generation and no other. A model read inside it has its shape checked
+    and does not ask the registry again for what the generation admitted then.
+    """
+    with validating_governed_facts(authority):
+        token = _READING_OWN_DERIVATIONS.set(True)
+        try:
+            yield
+        finally:
+            _READING_OWN_DERIVATIONS.reset(token)
+
+
+def reading_own_derivations() -> bool:
+    """Whether the validation in progress reads a record its own generation derived."""
+    return _READING_OWN_DERIVATIONS.get()
+
+
 def governed_facts_in_scope() -> GovernedFactSource | None:
     """Return the facts of the validation in progress, or ``None`` outside one."""
     return VALIDATING_GOVERNED_FACTS.get()
@@ -124,6 +149,8 @@ __all__ = [
     "CandidateFactAuthority",
     "GovernedFactSource",
     "governed_facts_in_scope",
+    "reading_derivations_of",
+    "reading_own_derivations",
     "require_governed_fact_authority",
     "validating_governed_facts",
 ]

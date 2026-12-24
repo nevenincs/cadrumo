@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 #: Names what a kept month of IVA rows is derived as. It moves whenever a month derived from the same
 #: rows, period and authority would hold anything else, so every month kept under an earlier name is
 #: derived again.
-IVA_ROW_MONTHS_DERIVATION: Final = "1"
+IVA_ROW_MONTHS_DERIVATION: Final = "2"
 
 
 class KeptIvaRow(BaseModel):

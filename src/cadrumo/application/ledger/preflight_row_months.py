@@ -45,7 +45,7 @@ if TYPE_CHECKING:
 #: Names what a kept month of preflight rows is derived as. It moves whenever a month derived from
 #: the same rows, period, authority and language would hold anything else, so every month kept
 #: under an earlier name is derived again.
-PREFLIGHT_ROW_MONTHS_DERIVATION: Final = "1"
+PREFLIGHT_ROW_MONTHS_DERIVATION: Final = "2"
 
 
 class KeptPreflightRow(BaseModel):

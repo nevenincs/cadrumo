@@ -16,10 +16,10 @@ from __future__ import annotations
 import json
 import logging
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, override
 
 import pytest
 from pydantic import TypeAdapter
@@ -36,14 +36,19 @@ from .....application.aggregation.iva_row_months import (
     kept_iva_row,
     prepare_iva_row_months,
 )
+from .....application.aggregation.source_mesh import CalculationSourceDiagnostic
+from .....application.modelo.diagnostic_row_subjects import with_row_subjects
+from .....application.modelo.transaction_catalogue_cache import MemoizedTransactionCatalogueRepository
 from .....core.config import override_settings
 from .....core.hashing import content_hash_hex
 from .....core.period import Period
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.transactions.models import TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..prorrata_register import ProrrataRegisterRepository
 from ..transactions import TransactionCatalogueRepository
 from .kept_row_months_support import (
+    RecordingRows,
     StoredLedger,
     cash_accounting_purchase,
     investment_register,
@@ -51,6 +56,7 @@ from .kept_row_months_support import (
     monthly_purchase,
     monthly_sale,
     newest_year,
+    refused_deduction,
     row_with,
     synthetic_invoices,
     synthetic_ledger,
@@ -337,6 +343,66 @@ def test_keeping_a_month_is_not_among_the_writes_an_operation_admits(world: _Wor
     assert admitted == []
 
 
+class _CountingRows(RecordingRows):
+    """The real repository, recording the ids of every row it decodes by id."""
+
+    def __init__(self, objects: SecureObjectRepository) -> None:
+        super().__init__(objects)
+        self.decoded: list[str] = []
+
+    @override
+    def load_by_ids(
+        self, transaction_ids: Iterable[str], *, operation: PinnedAuthorityOperation
+    ) -> TransactionCatalogue:
+        wanted = tuple(transaction_ids)
+        self.decoded.extend(wanted)
+        return super().load_by_ids(wanted, operation=operation)
+
+
+def test_a_note_names_a_kept_row_without_decoding_it_and_as_a_decoded_row_is_named(world: _World) -> None:
+    first_quarter = world.period("1T")
+    world.from_months(first_quarter)
+    rows = _CountingRows(world.objects)
+    one_operation = MemoizedTransactionCatalogueRepository(rows)
+    aggregation = aggregate_iva_ledger_observations_from_repositories(
+        bucket_id=BUCKET_ID,
+        period=first_quarter,
+        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=BUCKET_ID, objects=world.objects),
+        transaction_repository=one_operation,
+        invoice_reader=world.invoices,
+        investment_asset_register=world.register,
+        investment_asset_profile_id=BUCKET_ID,
+        one_stop_shop_unregistered_on=None,
+        operation=world.operation,
+    )
+    assert aggregation.model_dump(mode="json") == world.from_every_row(first_quarter)
+    kept_row = refused_deduction(world.year).transaction_id
+    filed_elsewhere = monthly_sale(world.year, 9).transaction_id
+    assert any(issue.transaction_id == kept_row for issue in aggregation.issues)
+    notes = tuple(
+        CalculationSourceDiagnostic(
+            reason="source_domain_not_ready",
+            source_kind="ledger_iva_aggregation",
+            message="held",
+            source_ref=f"transaction:{transaction_id}",
+        )
+        for transaction_id in (kept_row, filed_elsewhere)
+    )
+
+    rows.decoded.clear()
+    named = with_row_subjects(notes, transactions=one_operation, invoices=world.invoices, operation=world.operation)
+
+    # The quarter's kept months told of the first row; the second is filed in none of them and is read.
+    assert rows.decoded == [filed_elsewhere]
+    assert named == with_row_subjects(
+        notes,
+        transactions=TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=world.objects),
+        invoices=world.invoices,
+        operation=world.operation,
+    )
+    assert all(note.row is not None for note in named)
+
+
 def test_a_ledger_whose_months_are_not_held_is_aggregated_from_every_row(world: _World) -> None:
     world.stop_holding_month_totals()
 
@@ -387,7 +453,7 @@ def test_a_ledger_whose_months_are_not_held_has_nothing_to_prepare(world: _World
 # and its schema. A digest moves only together with the name: months kept under a name are served
 # for as long as the name stands, so a change in what is derived under an unchanged name would
 # serve months derived the earlier way.
-_DERIVED_AS = {"1": "ef702f3db1aa136e3de1bf61e982cd2ce87859a9fb894f24697db271f729613c"}
+_DERIVED_AS = {"2": "eeec8d283f1ae7f5f0b052f5e3f056cadad074d887977e3945456429d22df2b9"}
 
 
 def test_what_is_derived_under_a_derivation_name_does_not_change(authority_operation: PinnedAuthorityOperation) -> None:

@@ -30,7 +30,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
@@ -39,7 +39,7 @@ from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import reading_derivations_of, validating_governed_facts
 from ...domain.invoices.payment_matching import can_take_invoice
 from ...domain.invoices.service import INVOICE_MATCH_TOLERANCE, invoice_settlement, invoice_settling_direction
 from ...domain.transactions.dates import transaction_filing_date
@@ -68,6 +68,9 @@ class KeptRowFacts(BaseModel):
 
     transaction_id: str
     filed: date
+    #: The date and amount a note about the movement names it by.
+    booked: date
+    amount: Decimal
     #: The row cites an invoice, stored or not.
     citing: bool
     #: The direction, currency and amount of an open movement carrying its own IVA figures, which an
@@ -88,6 +91,8 @@ class KeptRowFacts(BaseModel):
         return cls(
             transaction_id=transaction.transaction_id,
             filed=transaction_filing_date(transaction),
+            booked=transaction.raw.booked_date,
+            amount=transaction.raw.amount,
             citing=citing,
             open_direction=transaction.direction if open_figured else None,
             open_currency=transaction.raw.currency if open_figured else None,
@@ -152,6 +157,49 @@ def _may_settle_an_unlinked_invoice(
     amounts = settlements.get((facts.open_direction, facts.open_currency), [])
     amount = facts.open_amount
     return any(abs(amount - settlement) <= INVOICE_MATCH_TOLERANCE for settlement in amounts)
+
+
+class KeptRowSubjects:
+    """The date and amount of the kept rows one operation's reads were served, for the notes that name them.
+
+    A note about a movement names it by its date and amount. A read served a
+    month's kept rows holds both without the movement, so the operation that
+    names its notes afterwards decodes only the movements no kept month told
+    it of. They are held for the operation's reads alone and dropped with them.
+    """
+
+    __slots__ = ("_named",)
+
+    def __init__(self) -> None:
+        """Start with no row known."""
+        self._named: dict[str, tuple[date, Decimal]] = {}
+
+    def note(self, facts: KeptRowFacts) -> None:
+        """Hold what ``facts`` names its row by."""
+        self._named[facts.transaction_id] = (facts.booked, facts.amount)
+
+    def of(self, transaction_id: str) -> tuple[date, Decimal] | None:
+        """Return the booked date and amount of the row, or ``None`` when no kept month told of it."""
+        return self._named.get(transaction_id)
+
+    def forget(self) -> None:
+        """Drop every row held."""
+        self._named.clear()
+
+
+@runtime_checkable
+class KeepsRowSubjects(Protocol):
+    """A movement reader serving one operation that holds what its kept rows are named by."""
+
+    @property
+    def row_subjects(self) -> KeptRowSubjects:
+        """What the kept rows this reader's operation was served are named by."""
+        ...
+
+
+def row_subjects_of(reader: object) -> KeptRowSubjects | None:
+    """Return what ``reader`` holds of its operation's kept rows, or ``None`` when it holds none."""
+    return reader.row_subjects if isinstance(reader, KeepsRowSubjects) else None
 
 
 class _ForgivingStore:
@@ -271,7 +319,9 @@ def period_kept_rows[RowT: KeptRow](
         for month, payload in payloads.items():
             found = derived.get(month)
             if found is None:
-                found = _read_month(payload, rows=rows)
+                # The month's state names this generation and derivation, so its rows are read as kept.
+                with reading_derivations_of(operation):
+                    found = _read_month(payload, rows=rows)
                 if found is None or len(found) != months[month].row_count:
                     _log.warning(
                         "a kept ledger month result could not be used and is derived again kind=%s month=%s reason=%s",
@@ -291,6 +341,10 @@ def period_kept_rows[RowT: KeptRow](
                     )
             for row in found:
                 kept[row.facts.transaction_id] = row
+    subjects = row_subjects_of(repository)
+    if subjects is not None:
+        for row in kept.values():
+            subjects.note(row.facts)
     window_ids = frozenset(
         repository.transaction_ids_in_window(period.start_date, period.end_date, operation=operation)
     )
@@ -359,4 +413,13 @@ def _read_month[RowT](payload: bytes, *, rows: TypeAdapter[tuple[RowT, ...]]) ->
         return None
 
 
-__all__ = ["KeptRow", "KeptRowFacts", "PeriodKeptRows", "period_kept_rows", "prepare_period_kept_rows"]
+__all__ = [
+    "KeepsRowSubjects",
+    "KeptRow",
+    "KeptRowFacts",
+    "KeptRowSubjects",
+    "PeriodKeptRows",
+    "period_kept_rows",
+    "prepare_period_kept_rows",
+    "row_subjects_of",
+]
