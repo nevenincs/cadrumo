@@ -28,7 +28,8 @@ Public surface: :class:`RemoteNotification`, :class:`NotificationsSnapshot`,
 from __future__ import annotations
 
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, Literal
@@ -613,6 +614,7 @@ async def fetch_notification_document(
     row: RemoteNotification,
     *,
     settings: Settings | None = None,
+    context: BrowserContext | None = None,
 ) -> NotificationDocument:
     """Fetch the PDF of one ALREADY-READ notification.
 
@@ -624,6 +626,9 @@ async def fetch_notification_document(
         session: An authenticated :class:`AeatSession`.
         row: The notification to fetch. Must be already read.
         settings: Optional :class:`core.config.Settings` override.
+        context: A browser context already open on ``session``. The fetch opens
+            one page in it and closes only that page; without it the fetch
+            starts and closes a browser of its own.
 
     Returns:
         The :class:`NotificationDocument` as served.
@@ -639,12 +644,29 @@ async def fetch_notification_document(
     _assert_read_http("GET", url)
     assert_read_http_for(READ_GUARD_POLICY, "POST", url)
 
+    if context is not None:
+        return await _fetch_document_in(context, row, url=url)
+    async with open_notifications_browser(session, settings=settings) as opened:
+        return await _fetch_document_in(opened, row, url=url)
+
+
+@asynccontextmanager
+async def open_notifications_browser(session: AeatSession, *, settings: Settings) -> AsyncGenerator[BrowserContext]:
+    """Open one browser context on ``session`` that several notification reads share."""
     storage_state = storage_state_for_session(session)
     browser_session = await default_browser_session_factory(settings)
     context = None
     try:
         context = await browser_session.create_context(storage_state=storage_state)
-        page = await context.new_page()
+        yield context
+    finally:
+        await close_async_resources(context, browser_session, task_name="cadrumo-notifications-browser-close")
+
+
+async def _fetch_document_in(context: BrowserContext, row: RemoteNotification, *, url: str) -> NotificationDocument:
+    """Fetch one document on a page of ``context``, closing only that page."""
+    page = await context.new_page()
+    try:
         # Land the detail page first so AEAT sees the referring navigation.
         await page.goto(url, wait_until=PLAYWRIGHT_WAIT_DOMCONTENTLOADED)
         assert_notifications_read_landing(notifications_landing_url(page, requested_url=url))
@@ -669,7 +691,7 @@ async def fetch_notification_document(
             source_url=AnyHttpUrl(url),
         )
     finally:
-        await close_async_resources(context, browser_session, task_name="cadrumo-notification-document-close")
+        await close_async_resources(page, task_name="cadrumo-notification-document-close")
 
 
 async def fetch_notifications_query(

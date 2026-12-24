@@ -56,7 +56,7 @@ def test_notification_snapshot_payloads_refuse_malformed_identity_time_url_and_c
         NotificationSnapshotListingPayload(snapshot_id="a" * 64, captured_at="not-a-timestamp", row_count=0)
     with pytest.raises(ValidationError):
         NotificationSnapshotListingPayload(snapshot_id="a" * 64, captured_at=instant, row_count=-1)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="source_url"):
         NotificationsCaptureResult(
             bucket_id="00000000-0000-4000-8000-000000000000",
             snapshot_id="a" * 64,
@@ -64,6 +64,10 @@ def test_notification_snapshot_payloads_refuse_malformed_identity_time_url_and_c
             persisted_at=instant,
             row_count=0,
             source_url="",
+            documents_stored=0,
+            documents_already_held=0,
+            documents_not_read=0,
+            documents_failed=[],
         )
 
 

@@ -6544,7 +6544,7 @@
 "operation.definition.live.justificante.list.request.model.PageLimit.summary": "Legfeljebb hány aktív igazolást adjon vissza, 1 és 500 között. Ha nem adod meg, 50 igazolást kapsz.",
 "operation.definition.live.justificante.show.description": "Megmutat egy tárolt beadási igazolást.",
 "operation.definition.live.justificante.show.name": "Beadási igazolás megtekintése",
-"operation.definition.live.notifications.capture.description": "Beolvassa az AEAT-értesítéseidet.",
+"operation.definition.live.notifications.capture.description": "Beolvassa az AEAT-értesítéseidet, és letölti a már elolvasottak PDF-jét.",
 "operation.definition.live.notifications.capture.name": "Értesítések beolvasása",
 "operation.definition.live.notifications.document.capture.description": "Beolvassa egy már megnyitott értesítés dokumentumát.",
 "operation.definition.live.notifications.document.capture.name": "Értesítés dokumentumának beolvasása",
@@ -6558,6 +6558,8 @@
 "operation.definition.live.notifications.list.name": "Tárolt értesítések",
 "operation.definition.live.notifications.list.request.model.PageCursor.summary": "Az előző oldal által visszaadott kurzor, amellyel az utána következő pillanatképeket olvashatod. Hagyd el, ha a legújabb pillanatképtől szeretnéd kezdeni.",
 "operation.definition.live.notifications.list.request.model.PageLimit.summary": "Legfeljebb hány értesítés-pillanatképet adjon vissza, 1 és 500 között. Ha nem adod meg, 50 pillanatképet kapsz.",
+"operation.definition.live.notifications.messages.description": "Felsorolja az AEAT-üzeneteidet a dátumaikkal, és hogy az egyes PDF-ek itt tárolva vannak-e.",
+"operation.definition.live.notifications.messages.name": "AEAT-üzenetek",
 "operation.definition.live.notifications.show.description": "Megmutatja az értesítéseid egy tárolt beolvasását.",
 "operation.definition.live.notifications.show.name": "Tárolt értesítések megtekintése",
 "operation.definition.live.sede.view.description": "Megnyitja az AEAT Sede felületét ehhez a profilhoz.",
@@ -10960,5 +10962,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4cb6c78c5e532dfeb2f8ad5f146b8d9ae80685d918f14939cd8acf1b477868ad"
+"source_sha256": "9b77b7440b343a94a0f1c877c4825aba1107fabc9023224fd93c7006ccb50b50"
 }

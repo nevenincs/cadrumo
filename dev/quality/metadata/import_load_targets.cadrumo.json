@@ -1273,6 +1273,7 @@
         "cadrumo.application.live.notification_document_capture_operation",
         "cadrumo.application.live.notification_document_read_operation",
         "cadrumo.application.live.notification_documents",
+        "cadrumo.application.live.notification_messages_operation",
         "cadrumo.application.live.notification_ports",
         "cadrumo.application.live.notifications",
         "cadrumo.application.live.notifications_capture_operation",

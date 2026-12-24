@@ -7,7 +7,7 @@ actual column shape AEAT serves.
 
 from __future__ import annotations
 
-from typing import Literal, Never, cast
+from typing import ClassVar, Literal, Never, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -550,6 +550,59 @@ class TestNotificationContentIsGatedOnAlreadyRead:
 
         with pytest.raises(SedeNavigationError):
             await fetch_notification_document(cast(AeatSession, _ExplodingSession()), _row(leida=None))
+
+    @pytest.mark.asyncio
+    async def test_a_document_is_fetched_on_a_page_of_a_lent_context_that_stays_open(self) -> None:
+        """Several documents share one browser: each closes its own page and never the lent context."""
+        from ..notifications import fetch_notification_document, notification_detail_url
+
+        class _Page:
+            def __init__(self) -> None:
+                self.url = ""
+                self.closed = False
+
+            async def goto(self, url: str, *, wait_until: str) -> None:
+                del wait_until
+                self.url = url
+
+            async def close(self) -> None:
+                self.closed = True
+
+        class _Response:
+            status = 200
+            headers: ClassVar = {"content-type": "application/pdf"}
+
+            async def body(self) -> bytes:
+                return b"%PDF-1.4 synthetic"
+
+        class _Context:
+            def __init__(self) -> None:
+                self.pages: list[_Page] = []
+                self.posted: list[tuple[str, dict[str, str]]] = []
+                self.request = self
+
+            async def new_page(self) -> _Page:
+                self.pages.append(_Page())
+                return self.pages[-1]
+
+            async def post(self, url: str, *, form: dict[str, str]) -> _Response:
+                self.posted.append((url, form))
+                return _Response()
+
+            async def close(self) -> None:
+                raise AssertionError("a lent context was closed by a document fetch")
+
+        context = _Context()
+        row = _row(leida=True)
+        for _ in range(2):
+            document = await fetch_notification_document(
+                cast(AeatSession, object()), row, settings=Settings(), context=cast(BrowserContext, context)
+            )
+            assert document.certificado_id == row.certificado_id
+
+        assert [page.closed for page in context.pages] == [True, True]
+        url = notification_detail_url(row.certificado_id)
+        assert context.posted == [(url, {"accion": "vernotif", "ncc": row.certificado_id})] * 2
 
     def test_the_post_allowance_is_scoped_to_the_detail_endpoint_alone(self) -> None:
         """The transport allowance must not widen beyond the one endpoint."""

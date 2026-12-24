@@ -1,0 +1,293 @@
+"""Local list of the AEAT messages of one profile, each with its stored PDF.
+
+The newest register reading says which messages there are; document custody
+says which of their PDFs are held. Neither read contacts AEAT. A held PDF is
+opened through the stored-document page read with ``document_attachment_id``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, PositiveInt, model_validator
+
+from ...core.bucket_pointer import require_active_bucket_id
+from ...core.identity.aeat_certificado import AeatCertificadoId
+from ...core.identity.bucket import BucketId
+from ...core.identity.digest import ContentDigest
+from ...core.operations import OperationEffect
+from ...core.time.clock import today_madrid
+from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
+from ..ledger.read_access import resolve_ledger_request_read_access
+from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
+from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
+from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
+from ..operations.operation_definition import OperationDefinition
+from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
+from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from .live_operation_execution import (
+    publish_live_read_report,
+    require_exact_profile_worker,
+    require_live_executor_identity,
+)
+from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
+from .notification_ports import (
+    NotificationHeldDocumentProtocol,
+    NotificationType,
+    NotificationTypeValue,
+    RemoteNotification,
+)
+from .notifications import NotificationsService
+from .notifications_read_operation import NotificationsPortsFactory
+
+NOTIFICATION_MESSAGES_DEFINITION_ID = "live.notifications.messages"
+_PHASES = ("notification-messages.read", "notification-messages.result")
+_PUBLIC_CONFIG = ConfigDict(strict=True, frozen=True, extra="forbid", validate_default=True)
+
+
+class NotificationPdfState(StrEnum):
+    """Whether the PDF of a message can be opened here, and if not, why."""
+
+    #: The PDF is stored and opens without contacting AEAT.
+    HELD = "held"
+    #: AEAT reports the message as read and its PDF is not stored yet; the next sync downloads it.
+    NOT_DOWNLOADED = "not_downloaded"
+    #: AEAT does not report the message as read. Opening it is the person's own
+    #: act, because that is what notifies them, so no sync downloads its PDF.
+    NOT_READ_AT_AEAT = "not_read_at_aeat"
+
+
+class NotificationMessagesRequest(CredentialFreeOperationRequest):
+    """List the AEAT messages this profile holds."""
+
+    model_config = _PUBLIC_CONFIG
+    profile_id: UUID
+
+
+class NotificationMessagePublicV1(BaseModel):
+    """One AEAT message as the register last listed it, with what is held of it.
+
+    ``notified_not_before`` is stated only for a notification still waiting to
+    be opened: the first day on which it can count as notified without having
+    been opened. The register gives the issue date and not the day the message
+    was made available, which starts that term, so the real day may be later
+    and is never earlier. ``days_left_at_least`` counts from the day of the
+    read to that day and is zero once it has come.
+    """
+
+    model_config = _PUBLIC_CONFIG
+    certificado_id: AeatCertificadoId
+    tipo: NotificationTypeValue
+    subject: str
+    recipient_nif: str
+    recipient_name: str
+    issued_on: date
+    notified_on: date | None
+    delivery: str | None
+    read_at_aeat: bool | None
+    notified_not_before: date | None
+    days_left_at_least: NonNegativeInt | None
+    pdf_state: NotificationPdfState
+    document_attachment_id: ContentDigest | None
+    document_byte_size: PositiveInt | None
+
+    @model_validator(mode="after")
+    def _a_held_pdf_names_its_bytes(self) -> NotificationMessagePublicV1:
+        held = self.pdf_state is NotificationPdfState.HELD
+        if held is (self.document_attachment_id is None) or held is (self.document_byte_size is None):
+            raise ValueError("a message names a stored document exactly when its PDF is held")
+        if (self.notified_not_before is None) is not (self.days_left_at_least is None):
+            raise ValueError("a message states its days left exactly with the day they count to")
+        return self
+
+
+class NotificationMessagesPublicResultV1(BaseModel):
+    """Every message of the newest register reading, newest first.
+
+    ``captured_at`` is ``None`` when the register was never read, which is
+    different from a register that lists no message.
+    """
+
+    model_config = _PUBLIC_CONFIG
+    bucket_id: BucketId
+    captured_at: datetime | None
+    messages: tuple[NotificationMessagePublicV1, ...]
+
+
+class NotificationMessagesOperationReport(BaseModel):
+    """Private, encrypted operand carrying the message list to its projection."""
+
+    model_config = _PUBLIC_CONFIG
+    result: NotificationMessagesPublicResultV1
+
+
+def notification_messages(
+    rows: Iterable[RemoteNotification],
+    documents: Iterable[NotificationHeldDocumentProtocol],
+    *,
+    today: date,
+    tacit_rejection_natural_days: int,
+) -> tuple[NotificationMessagePublicV1, ...]:
+    """Join the register's rows with the documents held, newest message first."""
+    held = {document.certificado_id: document for document in documents}
+    unique = {row.certificado_id: row for row in rows}
+    return tuple(
+        _message(
+            row,
+            held.get(row.certificado_id),
+            today=today,
+            tacit_rejection_natural_days=tacit_rejection_natural_days,
+        )
+        for row in sorted(unique.values(), key=lambda row: (row.fecha_emision, row.certificado_id), reverse=True)
+    )
+
+
+def _message(
+    row: RemoteNotification,
+    document: NotificationHeldDocumentProtocol | None,
+    *,
+    today: date,
+    tacit_rejection_natural_days: int,
+) -> NotificationMessagePublicV1:
+    if document is not None:
+        pdf_state = NotificationPdfState.HELD
+    elif row.leida is True:
+        pdf_state = NotificationPdfState.NOT_DOWNLOADED
+    else:
+        pdf_state = NotificationPdfState.NOT_READ_AT_AEAT
+    waiting = (
+        row.leida is not True
+        and row.fecha_notificacion is None
+        and row.tipo in {NotificationType.NOTIFICACION, NotificationType.PENDIENTE}
+    )
+    not_before = row.fecha_emision + timedelta(days=tacit_rejection_natural_days) if waiting else None
+    return NotificationMessagePublicV1(
+        certificado_id=row.certificado_id,
+        tipo=row.tipo,
+        subject=row.concepto,
+        recipient_nif=row.destinatario_nif,
+        recipient_name=row.destinatario_nombre,
+        issued_on=row.fecha_emision,
+        notified_on=row.fecha_notificacion,
+        delivery=row.modo_notificacion,
+        read_at_aeat=row.leida,
+        notified_not_before=not_before,
+        days_left_at_least=None if not_before is None else max((not_before - today).days, 0),
+        pdf_state=pdf_state,
+        document_attachment_id=None if document is None else document.attachment_id,
+        document_byte_size=None if document is None else document.byte_size,
+    )
+
+
+class NotificationMessagesExecutor:
+    """Read the newest register reading and the held documents from local custody."""
+
+    def __init__(self, ports_factory: NotificationsPortsFactory) -> None:
+        """Bind the notification ports the read opens under its profile."""
+        self._ports_factory = ports_factory
+
+    async def execute(
+        self, request: OperationRequest[NotificationMessagesRequest], context: OperationExecutorContext
+    ) -> str:
+        """Join the two local readings and publish them without any effect."""
+        payload = request.payload
+        bucket_id = require_exact_profile_worker(
+            payload.profile_id, request.subject_ref, active_bucket_id=require_active_bucket_id()
+        )
+        require_live_executor_identity(request, context, definition_id=NOTIFICATION_MESSAGES_DEFINITION_ID)
+        await context.events.phase(_PHASES[0])
+        today = today_madrid()
+        days = DeadlineFactResolutionContext(
+            authority=context.authority_operation, filing_period=today, submission_date=today
+        ).integer("dehu-tacit-rejection-natural-days")
+
+        def read() -> NotificationMessagesOperationReport:
+            ports = self._ports_factory()
+            newest = NotificationsService(ports=ports).page_snapshots(bucket_id=bucket_id, before_row_id=None, limit=1)
+            snapshot = newest[0][1] if newest else None
+            result = NotificationMessagesPublicResultV1(
+                bucket_id=bucket_id,
+                captured_at=None if snapshot is None else snapshot.captured_at,
+                messages=()
+                if snapshot is None
+                else notification_messages(
+                    snapshot.rows,
+                    ports.documents.list_documents(bucket_id=bucket_id),
+                    today=today,
+                    tacit_rejection_natural_days=days,
+                ),
+            )
+            return NotificationMessagesOperationReport(result=result)
+
+        report = await asyncio.to_thread(read)
+        return await publish_live_read_report(
+            context,
+            report,
+            result_phase=_PHASES[1],
+            effect=OperationEffect.NONE,
+            task_name="notification-messages-result",
+        )
+
+
+def build_notification_messages_definition(ports_factory: NotificationsPortsFactory) -> OperationDefinition:
+    """Declare the exact-profile local list of AEAT messages."""
+    return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
+        signs_in_to_aeat=False,
+        definition_id=NOTIFICATION_MESSAGES_DEFINITION_ID,
+        request_type=NotificationMessagesRequest,
+        result_type=NotificationMessagesOperationReport,
+        executor_type=NotificationMessagesExecutor,
+        build=lambda: NotificationMessagesExecutor(ports_factory),
+        phase_codes=_PHASES,
+        capabilities=RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES,
+    )
+
+
+def _project_messages(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
+    report = NotificationMessagesOperationReport.model_validate(result, strict=True).result
+    require_live_read_receipt(
+        receipt,
+        definition_id=NOTIFICATION_MESSAGES_DEFINITION_ID,
+        bucket_id=str(UUID(report.bucket_id)),
+        message="notification messages result contradicts its terminal receipt",
+    )
+    return report
+
+
+def resolve_notification_messages_access(
+    request: OperationRequest[BaseModel], context: OperationAccessContext, /
+) -> ResolvedOperationAccess:
+    """Require exact-profile whole-profile access to the messages."""
+    return resolve_ledger_request_read_access(
+        request, context, definition_id=NOTIFICATION_MESSAGES_DEFINITION_ID, request_type=NotificationMessagesRequest
+    )
+
+
+def build_notification_messages_registration(
+    definition: OperationDefinition,
+) -> OperationPublicDefinitionRegistrationV1:
+    """Bind the message list request and result to whole-profile access."""
+    return OperationPublicDefinitionRegistrationV1.compose_request_result(
+        definition=definition,
+        public_result_type=NotificationMessagesPublicResultV1,
+        result_projector=_project_messages,
+        access_resolver=resolve_notification_messages_access,
+    )
+
+
+__all__ = [
+    "NOTIFICATION_MESSAGES_DEFINITION_ID",
+    "NotificationMessagePublicV1",
+    "NotificationMessagesPublicResultV1",
+    "NotificationMessagesRequest",
+    "NotificationPdfState",
+    "build_notification_messages_definition",
+    "build_notification_messages_registration",
+    "notification_messages",
+]

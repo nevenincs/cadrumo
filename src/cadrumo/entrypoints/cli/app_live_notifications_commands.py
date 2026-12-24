@@ -90,6 +90,10 @@ def notifications_pull(ctx: typer.Context) -> None:
             persisted_at=projection.persisted_at,
             row_count=projection.row_count,
             source_url=projection.source_url,
+            documents_stored=projection.documents_stored,
+            documents_already_held=projection.documents_already_held,
+            documents_not_read=projection.documents_not_read,
+            documents_failed=list(projection.documents_failed),
         )
     except Exception:
         completed = read.completion
@@ -100,6 +104,10 @@ def notifications_pull(ctx: typer.Context) -> None:
         f"captured_at\t{projection.captured_at.isoformat()}",
         f"row_count\t{projection.row_count}",
         f"source_url\t{projection.source_url}",
+        f"documents_stored\t{projection.documents_stored}",
+        f"documents_already_held\t{projection.documents_already_held}",
+        f"documents_not_read\t{projection.documents_not_read}",
+        *(f"document_failed\t{certificado_id}" for certificado_id in projection.documents_failed),
     ]
     emit_envelope(ctx, command="app.live.notifications.pull", result=result, lines=lines)
 

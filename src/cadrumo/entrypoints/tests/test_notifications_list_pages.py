@@ -14,6 +14,7 @@ from cadrumo.adapters.persistence.storage.secure_object_namespaces import LIVE_N
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.live.errors import LiveApplicationInputError
 from cadrumo.application.live.notification_ports import (
+    NotificationDocumentsProtocol,
     NotificationSnapshotQueryProtocol,
     NotificationsPorts,
     NotificationType,
@@ -116,6 +117,7 @@ def test_pages_serve_every_stored_snapshot_once_newest_first_and_refuse_a_foreig
             lambda: NotificationsPorts(
                 snapshot_query=cast(NotificationSnapshotQueryProtocol, _NeverQuery()),
                 snapshot_repository_factory=lambda _bucket_id: repository,
+                documents=cast(NotificationDocumentsProtocol, object()),
             )
         )
         registry = OperationRegistry(

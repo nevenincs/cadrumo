@@ -142,6 +142,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.live.notification_document_capture_operation",
     "cadrumo.application.live.notification_document_read_operation",
     "cadrumo.application.live.notifications_read_operation",
+    "cadrumo.application.live.notification_messages_operation",
     "cadrumo.application.live.sede_view_operation",
     "cadrumo.application.aeat_sync.status_operation",
     "cadrumo.application.live.verify_read_operation",
