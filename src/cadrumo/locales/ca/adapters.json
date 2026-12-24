@@ -55,8 +55,6 @@
 "adapters.inbound.financial.providers.pdf_statement.errors.parse_failed": "No s'ha pogut analitzar l'extracte en PDF. La ruta d'origen s'ha ocultat als diagnòstics.",
 "adapters.inbound.justificante.errors.parse_failed": "No s'ha pogut analitzar el PDF del justificant. La ruta d'origen s'ha ocultat als diagnòstics.",
 "adapters.inbound.pdf.errors.hash_failed": "No s'ha pogut calcular l'empremta del PDF.",
-"adapters.notificacion.errors.sancion_does_not_reconcile": "Els imports impresos al document de sanció no quadren, per la qual cosa s'ha rebutjat la lectura. Comprova el document a mà.",
-"adapters.notificacion.errors.sancion_incomplete": "El document de sanció no s'ha pogut llegir completament. Obre'l a la seu i comprova'l a mà.",
 "adapters.outbound.calculation_summary_pdf.errors.tag_plan_mismatch": "Les pàgines dibuixades del resum del càlcul no es corresponen amb el pla d'etiquetatge a la pàgina {page} ({detail}); el resum es rebutja en lloc d'etiquetar-se de manera aproximada.",
 "adapters.outbound.storage._factory.errors.drive_root_missing": "No s'ha creat cap carpeta de Google Drive per al perfil actiu. Executa `cadrumo-runtime config google login` primer.",
 "adapters.outbound.storage._factory.errors.google_auth_import_failed": "La dependència google-auth no es pot importar; executa `uv sync` i torna-ho a provar.",
@@ -137,5 +135,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "No s'ha pogut llegir el fitxer presentat amb el disseny de registre oficial del model, de manera que no s'ha recuperat cap valor de casella. El disseny i el fitxer presentat no coincideixen en quins registres conté el fitxer."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "889bbc716991019cee8362b56a6dd141c9c74fe4d6d552036d68173d85cee0c2"
+"source_sha256": "5cd8afe9991f311e45f06fce8aecf3ae0861759cc80a6cb78c9d9e733826ba4e"
 }

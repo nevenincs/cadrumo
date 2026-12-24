@@ -244,14 +244,13 @@ class WorkflowExpedienteProtocol(Protocol):
 class WorkflowNotificationProtocol(Protocol):
     """Narrow read surface for one AEAT inbox notification entry.
 
-    The workflow engine reads ``tipo``, ``leida``, ``certificado_id``,
-    and ``concepto`` to decide whether an unread blocking notification
-    (typically a requerimiento) should abort the current run.
+    The workflow engine reads ``tipo``, ``leida`` and ``certificado_id`` to
+    decide whether an unread notification should abort the current run.
     """
 
     @property
     def tipo(self) -> str:
-        """Return the AEAT notification type."""
+        """Return the text of the AEAT's own kind column."""
         ...
 
     @property
@@ -264,18 +263,13 @@ class WorkflowNotificationProtocol(Protocol):
         """Return the certificate identifier associated with the notification."""
         ...
 
-    @property
-    def concepto(self) -> str:
-        """Return the notification's concept or subject."""
-        ...
-
 
 class WorkflowNotificationsSnapshotProtocol(Protocol):
     """Container protocol for a point-in-time AEAT inbox snapshot.
 
     Wraps a sequence of :class:`WorkflowNotificationProtocol` rows returned
     by the AEAT inbox adapter. The engine iterates ``rows`` once to find
-    blocking requerimientos.
+    unread notifications.
     """
 
     @property

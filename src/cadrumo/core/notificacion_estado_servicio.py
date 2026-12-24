@@ -14,13 +14,8 @@ puesta a disposición without access. That deemed service is the rechazo tácito
 and it carries the full consequences of a notification the taxpayer read.
 
 :class:`NotificacionEstadoServicio` is the closed axis of that service state.
-It is deliberately ORTHOGONAL to
-:class:`~cadrumo.core.post_filing_event.PostFilingEventKind`, which closes the *procedural
-category* axis (requerimiento, liquidación, providencia de apremio). The two
-answer unrelated questions: a requerimiento can independently be accessed,
-inside its window, or deemed served, so cross-producting category by state
-would multiply enum members combinatorially and make a later "what changed"
-diff ambiguous between the two.
+It says nothing about what the notification is about: AEAT subjects follow no
+pattern, so no category is derived from them.
 
 The window counts días NATURALES, not hábiles: weekends, holidays and August
 all count. A días-hábiles reading computes a later lapse date than the law

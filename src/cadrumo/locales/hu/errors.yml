@@ -564,7 +564,6 @@ errors:
       nem sikerült menteni vagy betölteni.
     fail_modelo_work_unit_persistence: A munkajegység-katalógust nem sikerült menteni
       vagy olvasni
-    fail_notificacion_parse: Az AEAT értesítési dokumentumát nem sikerült elemezni.
     fail_outbound_storage: Tárhelyszolgáltatói hiba történt.
     fail_outbound_storage_network: A tárhelyszolgáltatás nem érhető el. Ellenőrizd
       az internetkapcsolatot, és próbáld újra.
@@ -576,10 +575,6 @@ errors:
       a lemez nem erősítette meg, hogy a mentés tartós. A profil megmarad, és amikor
       megnyitod, a mentés megerősítése újra lefut.
     fail_review_source_load: A forrásfájl jelen van, de nem elemezhető.
-    fail_sancion_arithmetic: A szankciós dokumentumon nyomtatott összegek nem egyeztethetők
-      össze egymással.
-    fail_sancion_parse: A szankciós dokumentumot nem sikerült teljesen beolvasni;
-      részleges rekord nem kerül visszaadásra.
     fail_secure_storage: Biztonságos tárhelyhiba történt.
     fail_sede_justificante_fetch: A bizonylat PDF letöltése az AEAT Sede-ről meghiúsult,
       vagy a fájl hibás.
@@ -1951,6 +1946,7 @@ errors:
     refused_live_justificante_capture_snapshot_not_found: Nem létezik rögzített igazolás-pillanatkép
     refused_live_notification_document_not_found: Egyetlen tárolt dokumentum sem felel
       meg ennek az értesítésnek.
+    refused_live_notification_opening_not_found: Ehhez az üzenethez nincs tárolt elfogadás.
     refused_live_notifications_snapshot_not_found: Nem létezik értesítési pillanatkép
       a megadott azonosítóval.
     refused_live_verify_observation_not_found: Nem létezik ellenőrzési megfigyelés

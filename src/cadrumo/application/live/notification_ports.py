@@ -1,7 +1,7 @@
 """Application-owned ports and DTOs for live notifications.
 
 The live notification service consumes these structural ports. Concrete sede,
-PDF/parser and persistence adapters are assembled by an entrypoint instead of
+and persistence adapters are assembled by an entrypoint instead of
 being imported by the application service.
 """
 
@@ -11,7 +11,6 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
-from enum import StrEnum
 from typing import Any, Final, Literal, Protocol
 
 from pydantic import BaseModel, Field, NonNegativeInt
@@ -19,27 +18,8 @@ from pydantic import BaseModel, Field, NonNegativeInt
 from ...core.config import Settings
 from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.notifications.sancion import SancionLiquidacion
 from ..auth.session_types import AeatSession
 from .snapshot_base import PagedSnapshotRepository
-
-
-class NotificationType(StrEnum):
-    """Application-owned classification of one remote notification row."""
-
-    NOTIFICACION = "notificacion"
-    COMUNICACION = "comunicacion"
-    PENDIENTE = "pendiente"
-    UNKNOWN = "unknown"
-
-
-NotificationTypeValue = Literal[
-    NotificationType.NOTIFICACION,
-    NotificationType.COMUNICACION,
-    NotificationType.PENDIENTE,
-    NotificationType.UNKNOWN,
-]
 
 #: The AEAT's own word in its kind column for what access, or ten days without
 #: it, notifies, and the two values readings stored before kept for it.
@@ -59,14 +39,19 @@ class RemoteNotification(BaseModel):
 
     The Sede adapter owns its scraped DTO and translates it to this record before
     the row enters application orchestration or encrypted custody.
+
+    ``tipo`` and ``concepto`` are the AEAT's own column texts, unread and
+    unchanged, and empty when the AEAT leaves the column empty. ``titular_nif``
+    is empty when the AEAT names no holder. A reading stored before keeps the
+    word it recorded for the kind.
     """
 
     model_config = STRICT_FROZEN_CONFIG
 
     certificado_id: AeatCertificadoId
-    tipo: NotificationTypeValue
+    tipo: str = Field(max_length=64)
     concepto: str = Field(default="", max_length=256)
-    titular_nif: str = Field(min_length=1, max_length=32)
+    titular_nif: str = Field(max_length=32)
     titular_nombre: str = Field(max_length=256)
     destinatario_nif: str = Field(max_length=32)
     destinatario_nombre: str = Field(max_length=256)
@@ -176,7 +161,6 @@ class NotificationDocumentsProtocol(Protocol):
         rows: tuple[RemoteNotification, ...],
         browser: LiveSignedInBrowser,
         effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None,
-        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentsPull:
         """Download and store the document of every read message not held yet."""
         ...
@@ -243,40 +227,6 @@ class NotificationDocumentProtocol(Protocol):
         ...
 
 
-class NotificationParseRefusal(StrEnum):
-    """Why a fetched notification document yielded no reading, as a closed code.
-
-    The code names the failing step and never the document's own text, so a
-    record, a result or a log line that carries it repeats nothing the
-    document printed. Words for a person are served per code by the surface.
-    """
-
-    #: The PDF could not be opened or carries no text layer to read.
-    DOCUMENT_UNREADABLE = "document_unreadable"
-    #: A figure the reading requires is not printed where it was looked for.
-    FIGURES_MISSING = "figures_missing"
-    #: A printed figure does not have the shape of an amount or percentage.
-    FIGURES_MALFORMED = "figures_malformed"
-    #: One label is printed with more than one different figure.
-    FIGURES_AMBIGUOUS = "figures_ambiguous"
-    #: The printed figures do not add up to the printed result.
-    FIGURES_INCONSISTENT = "figures_inconsistent"
-    #: The reduction rules for the document's date could not be resolved.
-    REDUCTION_RULES_UNAVAILABLE = "reduction_rules_unavailable"
-    #: A record stored before refusals were coded; its reason was not kept.
-    NOT_RECORDED = "not_recorded"
-
-
-class NotificationDocumentReaderProtocol(Protocol):
-    """Read document bytes into a domain reading or an explicit refusal."""
-
-    def read(
-        self, document: NotificationDocumentProtocol, *, operation: PinnedAuthorityOperation
-    ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
-        """Execute this public contract operation."""
-        ...
-
-
 # The adapter signatures carry concrete session/row types. ``...`` keeps the
 # application port independent of those adapter classes while still requiring
 # the callable shape at runtime.
@@ -289,16 +239,12 @@ __all__ = [
     "NotificationContentGuard",
     "NotificationDocumentFetcher",
     "NotificationDocumentProtocol",
-    "NotificationDocumentReaderProtocol",
     "NotificationDocumentsProtocol",
     "NotificationDocumentsPull",
     "NotificationHeldDocumentProtocol",
-    "NotificationParseRefusal",
     "NotificationRowProtocol",
     "NotificationSnapshotQueryProtocol",
     "NotificationSnapshotRepositoryFactory",
-    "NotificationType",
-    "NotificationTypeValue",
     "NotificationsPorts",
     "NotificationsSnapshot",
     "RemoteNotification",

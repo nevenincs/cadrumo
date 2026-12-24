@@ -39,7 +39,6 @@ from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId, Snap
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.notificacion_estado_servicio import NotificacionEstadoServicio
 from ...core.period import Period
-from ...core.post_filing_event import PostFilingEventKind
 from ...core.prose_elision import ElidedProse
 from ...core.source_locator import SourceUrl
 from ...core.time.date_range import validate_inclusive_date_range
@@ -641,14 +640,7 @@ class OverviewCalendarEvent(_CalendarJustificanteStateInvariant):
     remain event-only observations and do not imply
     :class:`OverviewCalendarFilingEvidence` or receipt verification.
 
-    ``post_filing_kind`` carries the fine-grained
-    :class:`~core.post_filing_event.PostFilingEventKind` procedural category (requerimiento,
-    propuesta de liquidación, diligencia de embargo, …) classified from the
-    pulled notification / expediente, so the coarse ``event_type`` axis does not
-    collapse a demand for documents and an informational comunicación onto the
-    same ``message`` row.
-
-    ``notificacion_estado_servicio`` carries the orthogonal
+    ``notificacion_estado_servicio`` carries the
     :class:`~core.notificacion_estado_servicio.NotificacionEstadoServicio` service state — whether the
     notification is still inside its Ley 39/2015 art. 43.2 window, was accessed,
     or has lapsed into rechazo tácito and is therefore legally served. It is
@@ -663,7 +655,6 @@ class OverviewCalendarEvent(_CalendarJustificanteStateInvariant):
     model_config = STRICT_FROZEN_CONFIG
 
     event_type: OverviewCalendarEventType
-    post_filing_kind: PostFilingEventKind | None = None
     notificacion_estado_servicio: NotificacionEstadoServicio | None = None
     notified_not_before: date | None = None
     event_date: date

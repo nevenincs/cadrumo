@@ -17,11 +17,6 @@ from ...core.notificacion_estado_servicio import (
     earliest_notified_day,
     resolve_notificacion_estado_servicio,
 )
-from ...core.post_filing_event import (
-    PostFilingEventKind,
-    classify_post_filing_event_kind,
-    post_filing_event_is_actionable,
-)
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
 from ..calculations.observations_repository import ObservationSourceKind
@@ -66,17 +61,17 @@ class _RemoteNotification(Protocol):
 
     @property
     def tipo(self) -> str:
-        """Notification type token."""
+        """Text of the AEAT's own kind column, empty when it states none."""
         ...
 
     @property
     def concepto(self) -> str:
-        """Notification subject or concept."""
+        """Notification subject as the AEAT prints it."""
         ...
 
     @property
     def titular_nif(self) -> str:
-        """Tax identity associated with the notification."""
+        """Tax identity associated with the notification, empty when none is named."""
         ...
 
     @property
@@ -144,7 +139,6 @@ def calendar_events_from_expedientes_snapshots(
             events.append(
                 OverviewCalendarEvent(
                     event_type=OverviewCalendarEventType.FILING,
-                    post_filing_kind=PostFilingEventKind.DECLARACION_PRESENTADA,
                     event_date=event_date,
                     source="aeat_sede_expedientes",
                     summary=summary,
@@ -206,7 +200,6 @@ def calendar_events_from_notification_snapshots(
             if not _notification_matches_expected_tax_id(
                 row,
                 expected_tax_id,
-                allow_missing_row_identity=snapshot_identity is not None,
             ):
                 continue
             event = _calendar_event_from_notification(
@@ -230,9 +223,8 @@ def _calendar_event_from_notification(
     if not calendar_range.covers(event_date):
         return None
     read_state = "read" if row.leida is True else "unread" if row.leida is False else None
-    status = read_state or row.tipo
-    summary = row.concepto.strip() or row.tipo
-    post_filing_kind = classify_post_filing_event_kind(concepto=row.concepto, tipo=row.tipo)
+    status = read_state or row.tipo or None
+    summary = row.concepto.strip() or row.tipo or tr("application.overview.calendar.event.message_subject_not_stated")
     # Notification service is calculated in core, while the governed legal
     # parameter is selected at this outer application composition boundary.
     # An undelivered row has no submission coordinate, so ``as_of`` is the
@@ -269,7 +261,6 @@ def _calendar_event_from_notification(
         )
     return OverviewCalendarEvent(
         event_type=OverviewCalendarEventType.MESSAGE,
-        post_filing_kind=post_filing_kind,
         notificacion_estado_servicio=estado_servicio,
         notified_not_before=not_before,
         event_date=event_date,
@@ -315,7 +306,6 @@ def calendar_events_from_justificante_capture_snapshots(
         events.append(
             OverviewCalendarEvent(
                 event_type=OverviewCalendarEventType.FILING,
-                post_filing_kind=PostFilingEventKind.DECLARACION_PRESENTADA,
                 event_date=event_date,
                 source=snapshot.source_kind.value,
                 summary=tr(
@@ -343,8 +333,6 @@ def calendar_events_from_justificante_capture_snapshots(
 def _notification_matches_expected_tax_id(
     row: object,
     expected_tax_id: str | None,
-    *,
-    allow_missing_row_identity: bool = False,
 ) -> bool:
     expected = (expected_tax_id or "").strip()
     if not expected:
@@ -353,9 +341,8 @@ def _notification_matches_expected_tax_id(
         str(getattr(row, "titular_nif", "") or "").strip(),
         str(getattr(row, "destinatario_nif", "") or "").strip(),
     }
+    # A row that names nobody is not shown to belong to this taxpayer.
     row_tax_ids.discard("")
-    if not row_tax_ids:
-        return allow_missing_row_identity
     # Set membership over trim-and-uppercase values compared the printed
     # and stored spellings of one identifier as different bearers: it never
     # stripped the separators AEAT prints, so B-1234567-4 missed B12345674
@@ -413,51 +400,6 @@ def build_overview_calendar_events(
     return dedupe_calendar_events(events)
 
 
-def _event_demands_attention(event: OverviewCalendarEvent) -> bool:
-    """Return whether one observed event demands operator attention.
-
-    Two independent limbs, deliberately not collapsed into one: the procedural
-    category the event was classified into, and the service state the art. 43.2
-    window computed. Either alone is sufficient, because a deemed-served
-    notification matters regardless of category and a requerimiento matters
-    regardless of whether it was read.
-    """
-    if event.post_filing_kind is not None and post_filing_event_is_actionable(event.post_filing_kind):
-        return True
-    return event.notificacion_estado_servicio is NotificacionEstadoServicio.RECHAZO_TACITO
-
-
-def actionable_post_filing_events(
-    events: tuple[OverviewCalendarEvent, ...],
-) -> tuple[OverviewCalendarEvent, ...]:
-    """Return the observed :class:`OverviewCalendarEvent` rows that demand operator attention.
-
-    An event is actionable when its
-    :attr:`~cadrumo.application.overview.calendar_models.OverviewCalendarEvent.post_filing_kind`
-    is a member of :data:`~cadrumo.core.post_filing_event.ACTIONABLE_POST_FILING_EVENT_KINDS` — a
-    requerimiento, a propuesta / acuerdo de liquidación, a procedimiento
-    sancionador, or a recaudación enforcement act (providencia de apremio or
-    diligencia de embargo). These are the post-filing events an operator must
-    not miss; the overview surfaces them so a pulled requerimiento is not
-    buried in an undifferentiated message list.
-
-    An event is ALSO actionable, independent of its procedural category, when
-    its :attr:`~cadrumo.application.overview.calendar_models.OverviewCalendarEvent.notificacion_estado_servicio`
-    is :attr:`~cadrumo.core.notificacion_estado_servicio.NotificacionEstadoServicio.RECHAZO_TACITO`. A plain
-    ``notificacion`` whose concepto matches no sharper pattern falls outside
-    every actionable category, so before this second limb a formal notification
-    that lapsed into deemed service under Ley 39/2015 art. 43.2 reached the
-    operator on no day at all — while the taxpayer already bore its
-    consequences. The limb is deliberately narrow: only the deemed-served state
-    qualifies, so an ordinary read receipt or an in-window notification stays
-    non-actionable and the surface does not regress to flagging every message.
-
-    The result preserves the input order (the callers pass deduped,
-    sort-stable event tuples).
-    """
-    return tuple(event for event in events if _event_demands_attention(event))
-
-
 def calendar_events_from_modelo_records(
     filing_records: tuple[ModeloRecord, ...],
     calendar_range: OverviewCalendarRange,
@@ -500,7 +442,6 @@ def calendar_events_from_modelo_records(
         events.append(
             OverviewCalendarEvent(
                 event_type=OverviewCalendarEventType.FILING,
-                post_filing_kind=PostFilingEventKind.DECLARACION_PRESENTADA,
                 event_date=event_date,
                 source="modelo_filing_record",
                 reference_id=record.filing_record_id,

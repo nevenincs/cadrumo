@@ -564,11 +564,9 @@
 "cli.app.live.notifications.document.app_help": "Descarga y consulta el documento que la AEAT ha servido detrás de una notificación.",
 "cli.app.live.notifications.document.certificado_id_help": "Número de certificado de la notificación en la AEAT.",
 "cli.app.live.notifications.document.comparecencia_notice": "Este documento se ha descargado únicamente porque a la AEAT ya le consta que el contribuyente ha leído la notificación. Abrir una notificación no leída es la comparecencia que la da por notificada legalmente e inicia los plazos de recurso y de pago, por lo que una notificación no leída se rechaza y debe abrirla el contribuyente en persona.",
-"cli.app.live.notifications.document.history_help": "Listar las cifras declaradas en cada documento de notificación guardado, sin calcular un total.",
-"cli.app.live.notifications.document.history_notice": "Este historial registra las cifras que la AEAT notificó en documentos individuales. No es un saldo pagadero ni el registro de recaudación que leen los comandos de deudas: esta vista no acredita el pago, recurso, reducción ni sustitución.",
+"cli.app.live.notifications.document.history_help": "Lista los documentos de notificación guardados: número, fecha de descarga, tamaño y huella.",
 "cli.app.live.notifications.document.pull_help": "Descarga a custodia cifrada el documento de una notificación ya leída.",
-"cli.app.live.notifications.document.unparsed_notice": "No se leyeron cifras de este documento, por lo que solo se custodia como bytes. Eso no significa que no contenga importes. Consulta la notificación original, ya abierta, en la sede de la AEAT; este comando no muestra ni exporta los bytes cifrados del PDF.",
-"cli.app.live.notifications.document.view_help": "Muestra un documento de notificación ya almacenado y su lectura, sin contactar con la AEAT.",
+"cli.app.live.notifications.document.view_help": "Muestra los datos de un documento de notificación ya guardado, sin contactar con la AEAT.",
 "cli.app.live.notifications.latest_help": "Muestra la instantánea de notificación DEHú más reciente.",
 "cli.app.live.notifications.list_help": "Lista los snapshots de notificaciones DEHú guardados",
 "cli.app.live.notifications.pull_help": "Descarga las notificaciones DEHú y guarda una instantánea del bucket.",
@@ -2400,8 +2398,6 @@
 "cli.overview.pipeline.period_help": "Periodo de declaración como token de la AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Combínalo con --year para elegir el año.",
 "cli.overview.pipeline.summary.incompleto": "Modelo %{modelo}: comprobación incompleta.",
 "cli.overview.pipeline.year_help": "Año de declaración (p. ej. 2026).",
-"cli.overview.post_filing.pending_summary.one": "%{count} evento posterior a la presentación de la AEAT requiere atención: %{kinds}.",
-"cli.overview.post_filing.pending_summary.other": "%{count} eventos posteriores a la presentación de la AEAT requieren atención: %{kinds}.",
 "cli.overview.prepare.help": "Recorre los pasos de preparación de datos para un modelo/periodo en orden: importar movimientos, clasificarlos, adjuntar justificantes de facturas recibidas, registrar facturas de negocio, resolver las incidencias de preparación de tus registros y, por último, iniciar o retomar la declaración del modelo. Muestra el progreso actual de cada paso y el comando exacto a ejecutar a continuación. Solo lectura; seguro de ejecutar repetidamente; nunca contacta con la AEAT.",
 "cli.overview.prepare.modelo_help": "Identificador de modelo AEAT para el que preparar los datos (p. ej. 130, 303, 100).",
 "cli.overview.prepare.period_help": "Periodo de declaración como token AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Combínalo con --year para elegir el año.",
@@ -2551,5 +2547,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "caf3ba693301507c352031cbd60bdce748c0362b674da00d06922fda9936afed"
+"source_sha256": "fa1a96ee0680cf066b904f35097497aaf74d590c08c5464f299c78f940eb03fd"
 }

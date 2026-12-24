@@ -14,7 +14,6 @@ import pytest
 from pydantic import BaseModel
 
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....tests.aeat_literal_fixtures import (
     SEDE_EXAMPLE_URL_FIXTURE,
 )
@@ -32,7 +31,6 @@ from ..notification_documents import (
     NotificationDocumentRecord,
     NotificationDocumentService,
 )
-from ..notification_ports import NotificationParseRefusal
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
@@ -50,8 +48,6 @@ def _record() -> NotificationDocumentRecord:
         byte_size=47,
         source_url=SEDE_EXAMPLE_URL_FIXTURE,
         fetched_at=_NOW,
-        sancion=None,
-        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
 
@@ -76,13 +72,10 @@ def test_service_fetches_only_after_legal_guard_and_persists_under_fresh_fence(
         repository_factory=cast(Any, object()),
         content_guard=cast(Any, legal_guard),
         document_fetcher=cast(Any, fetch),
-        document_reader=cast(Any, object()),
     )
     custody = NotificationDocumentCustody(record=_record(), already_in_custody=False)
 
-    def persist_document(
-        *, bucket_id: str, row: object, document: object, operation: PinnedAuthorityOperation
-    ) -> NotificationDocumentCustody:
+    def persist_document(*, bucket_id: str, row: object, document: object) -> NotificationDocumentCustody:
         assert bucket_id == str(_PROFILE_ID)
         assert row is not None and document is not None
         events.append("local-custody")
@@ -98,16 +91,14 @@ def test_service_fetches_only_after_legal_guard_and_persists_under_fresh_fence(
         finally:
             events.append("commit-exit")
 
-    with bundled_indexed_authority().operation() as operation:
-        result = asyncio.run(
-            service.pull_document(
-                bucket_id=str(_PROFILE_ID),
-                session=object(),
-                row=cast(Any, object()),
-                effect_guard=guard,
-                operation=operation,
-            )
+    result = asyncio.run(
+        service.pull_document(
+            bucket_id=str(_PROFILE_ID),
+            session=object(),
+            row=cast(Any, object()),
+            effect_guard=guard,
         )
+    )
     assert result is custody
     assert events == ["legal-guard", "remote-fetch", "commit-enter", "local-custody", "commit-exit"]
 
@@ -230,4 +221,4 @@ def test_registered_pull_owns_process_and_projects_dedup_receipt(monkeypatch: py
     assert isinstance(projection, NotificationDocumentCapturePublicResultV1)
     assert projection.already_in_custody
     assert projection.bucket_id == str(_PROFILE_ID)
-    assert projection.sancion is None
+    assert projection.document_sha256 == "a" * 64

@@ -289,13 +289,9 @@ async def capture_notifications_with_outcome(
             on_session_write=on_session_write,
         )
         async with ports.snapshot_query.open_browser(session, settings=settings) as browser:
-            return await _capture_in_browser(
-                browser, bucket_id=bucket_id, ports=ports, effect_guard=effect_guard, operation=authority_operation
-            )
+            return await _capture_in_browser(browser, bucket_id=bucket_id, ports=ports, effect_guard=effect_guard)
     # The stage that opened the browser passed the sign-in gate and proved this session.
-    return await _capture_in_browser(
-        signed_in, bucket_id=bucket_id, ports=ports, effect_guard=effect_guard, operation=authority_operation
-    )
+    return await _capture_in_browser(signed_in, bucket_id=bucket_id, ports=ports, effect_guard=effect_guard)
 
 
 async def _capture_in_browser(
@@ -304,7 +300,6 @@ async def _capture_in_browser(
     bucket_id: str,
     ports: NotificationsPorts,
     effect_guard: FiledEffectGuard | None,
-    operation: PinnedAuthorityOperation,
 ) -> NotificationsCaptureOutcome:
     session = browser.session
     snapshot = await ports.snapshot_query.fetch(session, settings=browser.settings, browser=browser)
@@ -320,7 +315,6 @@ async def _capture_in_browser(
         rows=snapshot.rows,
         browser=browser,
         effect_guard=effect_guard,
-        operation=operation,
     )
     return replace(captured, documents=documents)
 
@@ -376,9 +370,7 @@ async def pull_notification_document(
         on_session_write=on_session_write,
         operation="live-notification-document-pull",
     )
-    return await service.pull_document(
-        bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard, operation=authority_operation
-    )
+    return await service.pull_document(bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard)
 
 
 __all__ = [

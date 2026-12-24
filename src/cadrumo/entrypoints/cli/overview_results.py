@@ -116,7 +116,6 @@ class OverviewCalendarEventPayload(OutputSchema):
     """
 
     event_type: OverviewCalendarEventTypeValue
-    post_filing_kind: str | None = None
     #: The Ley 39/2015 art. 43.2 service state of a notification — still inside
     #: its access window, accessed, or lapsed into deemed-served. Operator-facing
     #: procedural status, not an identifier, so it is mirrored here rather than

@@ -1,15 +1,16 @@
 """Encrypted custody for the documents AEAT serves behind a notificación.
 
-One capture, three writes, in this order: the PDF bytes go into the encrypted
-content-addressed :class:`adapters.persistence.storage.attachment.AttachmentStore`, the
-sanción reading is derived from those bytes in memory, and a
+One capture, two writes, in this order: the PDF bytes go into the encrypted
+content-addressed :class:`adapters.persistence.storage.attachment.AttachmentStore`, and a
 :class:`NotificationDocumentRecord` binding the certificado to the resulting
-``attachment_id`` is persisted as its own encrypted secure-object row.
+``attachment_id`` is persisted as its own encrypted secure-object row. Nothing
+is read out of the document: AEAT messages follow no pattern a reader could
+rely on, so the person reads the PDF itself.
 
 **The bytes never touch the filesystem.** They arrive from the sede adapter in
 memory, are handed straight to the attachment store's encrypted blob namespace,
 and are dropped. There is no temp file, no scratch directory, no plaintext
-cache, no on-disk extraction step, and nothing sensitive reaches a log line —
+cache, and nothing sensitive reaches a log line —
 only the certificado id, the digest and the byte count, which say nothing about
 what the document contains. There is also **no browser-opening path** here and
 none is to be added: displaying an AEAT notification is the taxpayer's own act,
@@ -22,7 +23,7 @@ convention. Fetching runs through
 before anything crosses the wire, so a notification AEAT has not recorded as
 read produces no AEAT contact, no bytes, no attachment and no record. The one
 other way in is a message the person opened themselves, whose bytes were served
-to that act (:meth:`NotificationDocumentService.persist_opened_document`). This
+to that act (:meth:`NotificationDocumentService.persist_served_document`). This
 module re-asserts the same guard before it does any work of its own — not
 because the adapter's check is doubted, but because a future caller reaching
 this service by another route must meet the guard too, and a guard that sits
@@ -30,8 +31,6 @@ only at the bottom of a call chain protects only the callers that go through
 the bottom.
 
 See Also:
-    :mod:`adapters.inbound.notificacion`
-        Deterministic reader for the fetched document's text layer.
     :mod:`domain.attachments`
         The byte-custody tier this service writes through; it records what the
         bytes are, never a fiscal figure about them.
@@ -45,14 +44,13 @@ from datetime import datetime
 from time import monotonic
 from typing import Final, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.config import Settings
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import PDF_MIME_TYPE
 from ...core.hex import Hex64Str
 from ...core.identity.aeat_certificado import AeatCertificadoId
@@ -64,8 +62,6 @@ from ...core.time.clock import now
 from ...domain.attachments.enums import AttachmentKind, AttachmentSource
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.notifications.sancion import SancionLiquidacion
 from ..auth.session_types import AeatSession
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import (
@@ -80,9 +76,7 @@ from .notification_ports import (
     NotificationContentGuard,
     NotificationDocumentFetcher,
     NotificationDocumentProtocol,
-    NotificationDocumentReaderProtocol,
     NotificationDocumentsPull,
-    NotificationParseRefusal,
     NotificationRowProtocol,
     RemoteNotification,
 )
@@ -127,18 +121,11 @@ class NotificationDocumentRecord(BaseModel):
         byte_size: Size of the fetched PDF.
         source_url: The AEAT detail endpoint the document was served from.
         fetched_at: When the fetch completed.
-        sancion: The deterministic reading of the document when it is a sanción
-            or liquidación act that parsed completely. ``None`` when the
-            document is another kind, or when the reader REFUSED — a refusal is
-            recorded as an absent reading, never as a zeroed one, and the bytes
-            are kept either way so an operator can read them themselves.
-        parse_refusal: Why the reading is absent, required exactly when it is.
-            Carried so the refusal survives in the record instead of being lost
-            to a log line.
         mode: Structural read-only marker.
     """
 
-    model_config = STRICT_FROZEN_CONFIG
+    # Records stored earlier also hold figures once read from the PDF's text; those fields are ignored.
+    model_config = ConfigDict(strict=True, frozen=True, extra="ignore")
 
     certificado_id: AeatCertificadoId
     bucket_id: BucketId
@@ -147,53 +134,7 @@ class NotificationDocumentRecord(BaseModel):
     byte_size: int = Field(ge=1)
     source_url: str = Field(min_length=1)
     fetched_at: datetime
-    sancion: SancionLiquidacion | None = None
-    parse_refusal: NotificationParseRefusal | None = None
     mode: Literal["read"] = "read"
-
-    @field_validator("parse_refusal", mode="before")
-    @classmethod
-    def _a_stored_free_text_refusal_reads_as_not_recorded(cls, value: object) -> object:
-        """Read a record stored before refusals were coded without repeating its text.
-
-        Such a record holds the parser's own message, which can quote printed
-        tokens of the document. The code says only that the reason was not
-        kept, so the text never leaves custody through a reading of the record.
-        """
-        if isinstance(value, NotificationParseRefusal) or not isinstance(value, str) or not value:
-            return value
-        try:
-            return NotificationParseRefusal(value)
-        except ValueError:
-            return NotificationParseRefusal.NOT_RECORDED
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _a_reading_is_present_or_refused_never_both_nor_neither(self) -> NotificationDocumentRecord:
-        """Refuse a custody record that does not say what became of the reading.
-
-        The two fields are one answer expressed in two slots, so exactly one of
-        them is populated on every record. Neither populated is the dangerous
-        state: it reads as "the document held no figures" when the truth is
-        that nobody looked, and an operator who trusts it stops reading a
-        served act that may carry an amount. Both populated is the incoherent
-        one — a reading the reader simultaneously refused to vouch for.
-
-        Enforced here rather than at the surfaces that project the record,
-        because this is a statement about the custody data itself and holds for
-        every reader port, every stored row and every reload of one.
-        """
-        if self.sancion is not None and self.parse_refusal is not None:
-            raise ValueError(
-                "a notification document carries a sancion reading or the reason there is none, "
-                "and this record carries both a reading and a refusal",
-            )
-        if self.sancion is None and self.parse_refusal is None:
-            raise ValueError(
-                "a notification document carries a sancion reading or the reason there is none, "
-                "and this record carries neither a reading nor a refusal",
-            )
-        return self
 
     @property
     def snapshot_id(self) -> str:
@@ -314,7 +255,6 @@ class NotificationDocumentService:
         repository_factory: Callable[[str], SnapshotRepository[NotificationDocumentRecord]],
         content_guard: NotificationContentGuard,
         document_fetcher: NotificationDocumentFetcher,
-        document_reader: NotificationDocumentReaderProtocol,
     ) -> None:
         """Bind the service to its application ports and concrete deployment settings.
 
@@ -324,14 +264,12 @@ class NotificationDocumentService:
             repository_factory: Bucket-scoped notification-record repository.
             content_guard: Legal comparecencia guard for notification rows.
             document_fetcher: Sede document fetch port.
-            document_reader: In-memory PDF/text reading port.
         """
         self._settings = settings
         self._attachment_store = attachment_store
         self._repository_factory = repository_factory
         self._content_guard = content_guard
         self._document_fetcher = document_fetcher
-        self._document_reader = document_reader
 
     def persist_document(
         self,
@@ -339,20 +277,18 @@ class NotificationDocumentService:
         bucket_id: str,
         row: NotificationRowProtocol,
         document: NotificationDocumentProtocol,
-        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentCustody:
         """Take custody of already-fetched document bytes and record the binding.
 
         Split from :meth:`pull_document` so the custody boundary is exercisable
         without a browser: everything below the wire — encryption, the
-        content-addressed write, the reading, the record — runs here.
+        content-addressed write, the record — runs here.
 
         **Re-storing a certificado already in custody is a content-addressed
         no-op.** A non-interactive caller may retry, and the
         AEAT document behind one certificado is immutable — the act was served
         once. So a retry carrying the same bytes returns the record that is
-        already stored: no second attachment write, no re-run of the reading,
-        no re-stamped ``fetched_at``, and no second secure-object write. A
+        already stored: no second attachment write, no re-stamped ``fetched_at``, and no second secure-object write. A
         retry that carries DIFFERENT content refuses instead, because either
         the stored row or the incoming one is wrong about a taxpayer's served
         act and overwriting silently would destroy the evidence of which.
@@ -362,7 +298,6 @@ class NotificationDocumentService:
             row: The notification the document belongs to. Re-checked against
                 the legal guard before anything is written.
             document: The fetched bytes, held in memory.
-            operation: Generation-pinned authority operation.
 
         Returns:
             A :class:`NotificationDocumentCustody` carrying the persisted
@@ -377,15 +312,14 @@ class NotificationDocumentService:
                 certificado and the incoming one disagrees with it.
         """
         self._content_guard(row)
-        return self._store(bucket_id=bucket_id, row=row, document=document, operation=operation)
+        return self._store(bucket_id=bucket_id, row=row, document=document)
 
-    def persist_opened_document(
+    def persist_served_document(
         self,
         *,
         bucket_id: str,
         row: NotificationRowProtocol,
         document: NotificationDocumentProtocol,
-        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentCustody:
         """Take custody of the document of a message the person has just opened.
 
@@ -394,7 +328,7 @@ class NotificationDocumentService:
         the read-state guard, which protects unread messages from every other
         path, has nothing left to protect here.
         """
-        return self._store(bucket_id=bucket_id, row=row, document=document, operation=operation)
+        return self._store(bucket_id=bucket_id, row=row, document=document)
 
     def _store(
         self,
@@ -402,7 +336,6 @@ class NotificationDocumentService:
         bucket_id: str,
         row: NotificationRowProtocol,
         document: NotificationDocumentProtocol,
-        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentCustody:
         if document.certificado_id != row.certificado_id:
             raise LiveApplicationInputError(
@@ -459,13 +392,12 @@ class NotificationDocumentService:
                 source_command=_SOURCE_COMMAND,
                 metadata={
                     "certificado_id": row.certificado_id,
-                    "tipo": row.tipo,
                     "fecha_emision": row.fecha_emision.isoformat(),
+                    **({"tipo": row.tipo} if row.tipo else {}),
                 },
             ),
         )
 
-        sancion, refusal = self._read_document(document, operation=operation)
         record = NotificationDocumentRecord(
             certificado_id=row.certificado_id,
             bucket_id=bucket_id,
@@ -474,15 +406,12 @@ class NotificationDocumentService:
             byte_size=len(document.pdf_bytes),
             source_url=str(document.source_url),
             fetched_at=now(),
-            sancion=sancion,
-            parse_refusal=refusal,
         )
         repository.save(record)
         log.info(
-            "notification document stored: certificado=%s bytes=%d parsed=%s",
+            "notification document stored: certificado=%s bytes=%d",
             row.certificado_id,
             len(document.pdf_bytes),
-            sancion is not None,
         )
         return NotificationDocumentCustody(record=record, already_in_custody=False)
 
@@ -493,7 +422,6 @@ class NotificationDocumentService:
         session: object,
         row: NotificationRowProtocol,
         effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
-        operation: PinnedAuthorityOperation,
         browser: LiveSignedInBrowser | None = None,
     ) -> NotificationDocumentCustody:
         """Fetch one already-read notification's document and take custody of it.
@@ -510,7 +438,6 @@ class NotificationDocumentService:
             row: The notification to fetch. Must be one AEAT already records as
                 read.
             effect_guard: Fresh authority fence held through encrypted local custody.
-            operation: Generation-pinned authority operation.
             browser: A browser already open on ``session`` to fetch in; without
                 it the fetch starts one of its own.
 
@@ -528,8 +455,8 @@ class NotificationDocumentService:
         document = await self._document_fetcher(session, row, settings=self._settings, browser=browser)
         if effect_guard is not None:
             async with effect_guard():
-                return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
-        return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
+                return self.persist_document(bucket_id=bucket_id, row=row, document=document)
+        return self.persist_document(bucket_id=bucket_id, row=row, document=document)
 
     async def pull_missing(
         self,
@@ -539,7 +466,6 @@ class NotificationDocumentService:
         rows: tuple[RemoteNotification, ...],
         browser: LiveSignedInBrowser,
         effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None,
-        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentsPull:
         """Download and store the document of every read message not held yet.
 
@@ -577,7 +503,6 @@ class NotificationDocumentService:
                         session=session,
                         row=row,
                         effect_guard=tracker.enter if tracker is not None else None,
-                        operation=operation,
                         browser=browser,
                     )
                 except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
@@ -611,29 +536,6 @@ class NotificationDocumentService:
         """Return every stored document record for the bucket, newest fetch first."""
         records = self._repository_factory(bucket_id).list_snapshots()
         return tuple(sorted(records, key=lambda record: record.fetched_at, reverse=True))
-
-    def _read_document(
-        self, document: NotificationDocumentProtocol, *, operation: PinnedAuthorityOperation
-    ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
-        """Read the document's text layer, returning either a record or a refusal.
-
-        A refusal is NOT an error at this boundary. The bytes are already in
-        custody and are the authoritative artefact; the structured reading is a
-        convenience over them. So a document the reader will not vouch for
-        yields ``(None, reason)`` — the operator keeps the document and is told
-        plainly that no figures were extracted, which is a far better outcome
-        than a partially-read record that looks authoritative.
-
-        The extraction is in-memory: the bytes are never written to a path for
-        a parser to open.
-        """
-        sancion, refusal = self._document_reader.read(document, operation=operation)
-        if refusal is not None:
-            log.info(
-                "notification document reading refused: certificado=%s",
-                document.certificado_id,
-            )
-        return sancion, refusal
 
 
 __all__ = [

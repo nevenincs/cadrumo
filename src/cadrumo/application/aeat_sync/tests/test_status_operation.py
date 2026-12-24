@@ -37,7 +37,7 @@ from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.filed_capture_queries import filed_capture_modelos, plan_filed_capture_queries
 from ...live.filed_register_ledger import FiledRegisterStoredAnswer
 from ...live.filed_register_sweep import FiledRegisterAnswerKind, filed_register_answer
-from ...live.notification_ports import NotificationType, RemoteNotification
+from ...live.notification_ports import RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
 from ...operations.access_facts import operation_access_facts
@@ -85,7 +85,7 @@ def _notification(
     *,
     leida: bool | None,
     certificado_id: str = "2699101808461",
-    tipo: NotificationType = NotificationType.NOTIFICACION,
+    tipo: str = "Notificación",
 ) -> RemoteNotification:
     return RemoteNotification(
         certificado_id=certificado_id,
@@ -272,8 +272,8 @@ def test_unread_notifications_count_each_one_the_aeat_does_not_show_as_read(
         _notification(leida=False),
         _notification(leida=True),
         _notification(leida=None),
-        _notification(leida=None, tipo=NotificationType.PENDIENTE),
-        _notification(leida=None, tipo=NotificationType.COMUNICACION),
+        _notification(leida=None, tipo="Pendiente"),
+        _notification(leida=None, tipo="Comunicación"),
     )
 
     row = _area(

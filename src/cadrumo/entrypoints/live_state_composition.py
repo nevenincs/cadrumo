@@ -20,7 +20,6 @@ from uuid import UUID
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
-from ..adapters.inbound.notificacion.document_reader import NotificationDocumentReader
 from ..adapters.outbound.aeat.browser.factory import default_browser_session_factory
 from ..adapters.outbound.aeat.sede.declarations import (
     DeclaracionesRegisterSession,
@@ -112,7 +111,6 @@ from ..application.live.notification_ports import (
     NotificationSnapshotQueryProtocol,
     NotificationsPorts,
     NotificationsSnapshot,
-    NotificationType,
     RemoteNotification,
 )
 from ..application.live.notifications import (
@@ -230,7 +228,7 @@ def _notification_row(row: Any) -> RemoteNotification:
     """Translate one adapter-owned notification row to the application DTO."""
     return RemoteNotification(
         certificado_id=row.certificado_id,
-        tipo=NotificationType(str(row.tipo)),
+        tipo=row.tipo,
         concepto=row.concepto,
         titular_nif=row.titular_nif,
         titular_nombre=row.titular_nombre,
@@ -293,7 +291,6 @@ def compose_notification_document_service(*, settings: Settings) -> Notification
         repository_factory=repository_factory,
         content_guard=assert_notification_content_readable,
         document_fetcher=_fetch_notification_document,
-        document_reader=NotificationDocumentReader(),
     )
 
 

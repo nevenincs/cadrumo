@@ -24,7 +24,6 @@ from ...application.live.notification_ports import (
     NotificationDocumentsPull,
     NotificationsPorts,
     NotificationsSnapshot,
-    NotificationType,
     RemoteNotification,
 )
 from ...application.live.notifications import PersistedNotificationsSnapshot
@@ -160,7 +159,7 @@ class _Context:
 def _snapshot() -> NotificationsSnapshot:
     row = RemoteNotification(
         certificado_id="1234567890",
-        tipo=NotificationType.NOTIFICACION,
+        tipo="Notificación",
         concepto="Notificación sintética",
         titular_nif="X0001500M",
         titular_nombre="Titular sintético",

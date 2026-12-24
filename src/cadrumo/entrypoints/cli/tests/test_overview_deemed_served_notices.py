@@ -3,11 +3,8 @@
 A DEHu notification left unopened for the Ley 39/2015 art. 43.2 window is
 legally served -- every downstream plazo already running -- even though the
 taxpayer never read it. That consequence attaches to the notification's
-delivery state, not to its :class:`PostFilingEventKind`, so the kind-keyed
-pending-post-filing notice cannot report it: a plain ``notificacion``
-contributes nothing to that notice's kind list or context map. These tests pin
-the separate notice that does report it, its legal-catalogue provenance, and
-that an in-window or already-read notification stays silent.
+delivery state. These tests pin the notice that reports it, its legal-catalogue
+provenance, and that an in-window or already-read notification stays silent.
 """
 
 from __future__ import annotations
@@ -19,12 +16,11 @@ import pytest
 from ....application.overview.calendar_models import OverviewCalendarEvent, OverviewCalendarEventType
 from ....core.json_contract import NoticeSeverity, ResolvedNoticeAction
 from ....core.notificacion_estado_servicio import NotificacionEstadoServicio
-from ....core.post_filing_event import PostFilingEventKind
 from ....domain.calculations.registry.tests.published_authority import (
     published_legal_evidence_text,
     published_legal_reference,
 )
-from ..overview_rendering import overview_deemed_served_notification_notices, overview_post_filing_event_notices
+from ..overview_rendering import overview_deemed_served_notification_notices
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -33,11 +29,9 @@ def _notificacion(
     *,
     reference_id: str,
     estado: NotificacionEstadoServicio | None,
-    kind: PostFilingEventKind | None = None,
 ) -> OverviewCalendarEvent:
     return OverviewCalendarEvent(
         event_type=OverviewCalendarEventType.MESSAGE,
-        post_filing_kind=kind,
         event_date=date(2025, 3, 12),
         source="aeat_sede_notifications",
         summary="AEAT notificación",
@@ -81,25 +75,6 @@ def test_deemed_served_legal_ref_resolves_against_the_registry_catalogue() -> No
     assert reference.id == legal_ref, f"the notice cites {legal_ref!r}, absent from the registry legal catalogue"
     assert published_legal_evidence_text(legal_ref).strip()
     assert reference.article == "43.2"
-
-
-def test_plain_notificacion_is_invisible_to_the_kind_keyed_notice() -> None:
-    """The reason this notice exists: the pending-post-filing map cannot carry the row.
-
-    A deemed-served plain ``notificacion`` reaches
-    :func:`actionable_post_filing_events` (since widened), so the pending
-    notice fires -- but its ``kinds`` list and its context map are both keyed on
-    ``post_filing_kind``, which the row does not have. Without the dedicated
-    notice the operator is told something needs attention and never told what.
-    """
-    events = (_notificacion(reference_id="2596230606502", estado=NotificacionEstadoServicio.RECHAZO_TACITO),)
-
-    pending = overview_post_filing_event_notices(events)
-    assert len(pending) == 1
-    assert (pending[0].context or {}) == {}
-
-    deemed = overview_deemed_served_notification_notices(events, legal_ref="ley-39-2015:art-43.2")
-    assert (deemed[0].context or {})["certificado_ids"] == "2596230606502"
 
 
 @pytest.mark.parametrize(

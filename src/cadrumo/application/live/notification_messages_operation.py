@@ -39,7 +39,6 @@ from .live_operation_execution import (
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
 from .notification_ports import (
     NotificationHeldDocumentProtocol,
-    NotificationTypeValue,
     RemoteNotification,
     notified_by_access,
 )
@@ -83,7 +82,7 @@ class NotificationMessagePublicV1(BaseModel):
 
     model_config = _PUBLIC_CONFIG
     certificado_id: AeatCertificadoId
-    tipo: NotificationTypeValue
+    tipo: str
     subject: str
     recipient_nif: str
     recipient_name: str

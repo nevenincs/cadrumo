@@ -564,11 +564,9 @@
 "cli.app.live.notifications.document.app_help": "Az AEAT által egy értesítés mögött kiszolgált dokumentum letöltése és visszaolvasása.",
 "cli.app.live.notifications.document.certificado_id_help": "Az értesítés AEAT-tanúsítványszáma.",
 "cli.app.live.notifications.document.comparecencia_notice": "Ez a dokumentum kizárólag azért tölthető le, mert az AEAT szerint az adózó már elolvasta az értesítést. Egy olvasatlan értesítés megnyitása maga a joghatással járó kézbesítés: ettől válik jogilag kézbesítetté, és ekkor indulnak a jogorvoslati és fizetési határidők. Ezért a program elutasítja az olvasatlan értesítést; azt neked kell személyesen megnyitnod.",
-"cli.app.live.notifications.document.history_help": "Sorold fel az egyes tárolt értesítési dokumentumokban közölt összegeket összesítés nélkül.",
-"cli.app.live.notifications.document.history_notice": "Ez az előzmény az AEAT által az egyes értesítési dokumentumokban közölt adatokat rögzíti. Nem fizetendő egyenleg és nem a tartozásparancsok által olvasott behajtási nyilvántartás: ez a nézet nem igazolja a fizetést, jogorvoslatot, csökkentést vagy felváltást.",
+"cli.app.live.notifications.document.history_help": "Sorold fel a tárolt értesítési dokumentumokat: szám, letöltés dátuma, méret és ujjlenyomat.",
 "cli.app.live.notifications.document.pull_help": "Egy már elolvasott értesítés dokumentumának letöltése titkosított őrzésbe.",
-"cli.app.live.notifications.document.unparsed_notice": "A dokumentumból nem sikerült összegeket kiolvasni, ezért csak bájtként van megőrizve. Ez nem jelenti azt, hogy nem tartalmaz összegeket. Tekintsd meg az eredeti, már megnyitott értesítést az AEAT ügyfélkapuján; ez a parancs nem jeleníti meg és nem exportálja a titkosított PDF bájtjait.",
-"cli.app.live.notifications.document.view_help": "Egy már tárolt értesítési dokumentum és annak kiolvasott adatai, az AEAT megkeresése nélkül.",
+"cli.app.live.notifications.document.view_help": "Egy már tárolt értesítési dokumentum adatai, az AEAT megkeresése nélkül.",
 "cli.app.live.notifications.latest_help": "A legutóbbi DEHú értesítési pillanatkép megjelenítése.",
 "cli.app.live.notifications.list_help": "Mentett DEHú értesítés-pillanatképek listázása.",
 "cli.app.live.notifications.pull_help": "Letölti a DEHú értesítéseket és bucket-szintű pillanatképet ment.",
@@ -2400,8 +2398,6 @@
 "cli.overview.pipeline.period_help": "Bevallási időszak AEAT-tokenként: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok). Az évhez kombináld a --year kapcsolóval.",
 "cli.overview.pipeline.summary.incompleto": "Modelo %{modelo}: az ellenőrzés hiányos.",
 "cli.overview.pipeline.year_help": "Bevallási év (pl. 2026).",
-"cli.overview.post_filing.pending_summary.one": "%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.",
-"cli.overview.post_filing.pending_summary.other": "%{count} AEAT benyújtás utáni esemény figyelmet igényel: %{kinds}.",
 "cli.overview.prepare.help": "Végigvezet az adatelőkészítés lépésein egy nyomtatványhoz/időszakhoz sorban: tranzakciók importálása, besorolásuk, a beérkezett számlák bizonylatainak csatolása, üzleti számlák rögzítése, a nyilvántartás előkészítési hiányosságainak megoldása, majd a bevallás elindítása vagy folytatása. Megmutatja az egyes lépések aktuális állapotát és a következő futtatandó parancsot. Csak olvasható; ismételten biztonságosan futtatható; soha nem lép kapcsolatba az AEAT-tal.",
 "cli.overview.prepare.modelo_help": "Az AEAT nyomtatványazonosítója, amelyhez az adatokat elő kell készíteni (pl. Modelo 130, Modelo 303, Modelo 100).",
 "cli.overview.prepare.period_help": "Bevallási időszak AEAT tokenként: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok). Kombináld a --year kapcsolóval az év kiválasztásához.",
@@ -2551,5 +2547,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e6424d13cecfb2b19e9e649128bc0693d461990111452dad215c42d86a44b0f7"
+"source_sha256": "2aef4cc12f5c5fe3d65640fb094e67c7d53e313293324650705ee0254c1b7c0f"
 }

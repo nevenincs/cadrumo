@@ -564,11 +564,9 @@
 "cli.app.live.notifications.document.app_help": "Fetch and read back the document AEAT served behind one notification.",
 "cli.app.live.notifications.document.certificado_id_help": "AEAT certificate number of the notification.",
 "cli.app.live.notifications.document.comparecencia_notice": "This document was fetched only because AEAT already reports the notification as read by the taxpayer. Opening an unread notification is the comparecencia that makes it legally served and starts its appeal and payment periods, so an unread notification is refused and must be opened by the taxpayer personally.",
-"cli.app.live.notifications.document.history_help": "List each stored notification document's reported figures, without computing a total.",
-"cli.app.live.notifications.document.history_notice": "This history records figures AEAT served in individual notification documents. It is not a payable balance or the collection register read by the debt commands: this view does not establish payment, appeal, reduction, or supersession.",
+"cli.app.live.notifications.document.history_help": "List the stored notification documents: number, download date, size and digest.",
 "cli.app.live.notifications.document.pull_help": "Fetch one already-read notification's document into encrypted custody.",
-"cli.app.live.notifications.document.unparsed_notice": "No figures were read from this document, so it is held as bytes only. That does not mean it carries no amounts. Consult the original, already-opened notification in the AEAT sede; this command does not render or export the encrypted PDF bytes.",
-"cli.app.live.notifications.document.view_help": "Show one stored notification document and its reading, without contacting AEAT.",
+"cli.app.live.notifications.document.view_help": "Show the details of one stored notification document, without contacting AEAT.",
 "cli.app.live.notifications.latest_help": "Show the most recent DEHU notification snapshot.",
 "cli.app.live.notifications.list_help": "List saved DEHú notification snapshots",
 "cli.app.live.notifications.pull_help": "Pull DEHú notifications and persist a bucket-scoped snapshot.",
@@ -2400,8 +2398,6 @@
 "cli.overview.pipeline.period_help": "Filing period as an AEAT token: 1T-4T (quarters), 0A (annual), 01-12 (months). Combine with --year to choose the year.",
 "cli.overview.pipeline.summary.incompleto": "Modelo %{modelo}: check incomplete.",
 "cli.overview.pipeline.year_help": "Filing year (e.g. 2026).",
-"cli.overview.post_filing.pending_summary.one": "%{count} AEAT post-filing event requires attention: %{kinds}.",
-"cli.overview.post_filing.pending_summary.other": "%{count} AEAT post-filing events require attention: %{kinds}.",
 "cli.overview.prepare.help": "Walk through the data-preparation steps for one modelo/period in order: import transactions, classify them, attach supporting documents for received invoices, register business invoices, resolve readiness gaps in your records, then start or resume the modelo declaration. Shows each step's current progress and the exact next command to run. Read-only; safe to run repeatedly; never contacts AEAT.",
 "cli.overview.prepare.modelo_help": "AEAT modelo identifier to prepare data for (e.g. 130, 303, 100).",
 "cli.overview.prepare.period_help": "Filing period as an AEAT token: 1T-4T (quarters), 0A (annual), 01-12 (months). Combine with --year to choose the year.",
@@ -2551,5 +2547,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6bd30a32ee743512cb8d011a0649c45dbcb0af501bf2b0a087b88122f0f0c2b6"
+"source_sha256": "758fea63e8f645341782068420f24c4400d199ed81f912110851661f7b253fe4"
 }

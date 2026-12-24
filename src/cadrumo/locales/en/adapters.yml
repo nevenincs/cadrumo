@@ -124,12 +124,6 @@ adapters:
     pdf:
       errors:
         hash_failed: PDF file could not be hashed.
-  notificacion:
-    errors:
-      sancion_does_not_reconcile: The amounts printed on the penalty notice do not
-        reconcile, so the reading was refused. Check the document manually.
-      sancion_incomplete: The penalty notice could not be read completely. Open it
-        in the AEAT electronic office and check it manually.
   outbound:
     calculation_summary_pdf:
       errors:

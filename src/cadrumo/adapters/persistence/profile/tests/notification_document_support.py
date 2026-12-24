@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Row, select
 
-from cadrumo.adapters.inbound.notificacion.document_reader import NotificationDocumentReader
 from cadrumo.adapters.outbound.aeat.sede.notifications import (
     NotificationDocument,
     RemoteNotification,
@@ -52,7 +51,7 @@ CERT_READ = "2699101808461"
 CERT_UNREAD = "2596230606502"
 DETAIL_URL = f"{NOTIFICATION_DETALLE_SEDE_URL_FIXTURE}?ncc=2699101808461"
 
-SANCION_TEXT_LINES = (
+NOTIFICATION_TEXT_LINES = (
     "Clave de liquidacion: A2860024500012345",
     "Referencia: 2024/0001234",
     "N.I.F.: 12345678Z",
@@ -66,7 +65,7 @@ SANCION_TEXT_LINES = (
 
 
 @cache
-def sancion_pdf_bytes(lines: tuple[str, ...] = SANCION_TEXT_LINES) -> bytes:
+def notification_pdf_bytes(lines: tuple[str, ...] = NOTIFICATION_TEXT_LINES) -> bytes:
     """Render ``lines`` into a real single-page PDF with an extractable text layer.
 
     Delegates to the canonical reportlab-based builder, then self-verifies
@@ -95,7 +94,7 @@ def read_row(*, certificado_id: str = CERT_READ) -> RemoteNotification:
     """Build a notification AEAT reports as READ, with every optional field set."""
     return RemoteNotification(
         certificado_id=certificado_id,
-        tipo="notificacion",
+        tipo="Notificación",
         concepto="Acuerdo de resolucion de procedimiento sancionador",
         titular_nif="12345678Z",
         titular_nombre="PERSONA PRUEBA UNO",
@@ -116,7 +115,7 @@ def served_document(
     source_url: str = DETAIL_URL,
 ) -> NotificationDocument:
     """Build the document AEAT served for one notification, digest included."""
-    payload = data if data is not None else sancion_pdf_bytes()
+    payload = data if data is not None else notification_pdf_bytes()
     return NotificationDocument(
         certificado_id=certificado_id,
         pdf_bytes=payload,
@@ -130,7 +129,7 @@ def build_service(
     bucket_id: str = BUCKET_ID,
     attachment_store: AttachmentStoreProtocol | None = None,
 ) -> NotificationDocumentService:
-    """Compose the service with real storage, sede and reader adapters."""
+    """Compose the service with real storage and sede adapters."""
     settings = load_settings()
 
     def repository_factory(resolved_bucket_id: str) -> SecureSnapshotRepository[NotificationDocumentRecord]:
@@ -158,7 +157,6 @@ def build_service(
         repository_factory=repository_factory,
         content_guard=assert_notification_content_readable,
         document_fetcher=fetch_notification_document,
-        document_reader=NotificationDocumentReader(),
     )
 
 

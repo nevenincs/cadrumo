@@ -337,15 +337,12 @@
 "errors.fail.fail_modelo_filing_record_persistence": "A benyújtás-rekord katalógust nem sikerült menteni vagy betölteni.",
 "errors.fail.fail_modelo_verification_report_persistence": "Az ellenőrzési jelentés katalógust nem sikerült menteni vagy betölteni.",
 "errors.fail.fail_modelo_work_unit_persistence": "A munkajegység-katalógust nem sikerült menteni vagy olvasni",
-"errors.fail.fail_notificacion_parse": "Az AEAT értesítési dokumentumát nem sikerült elemezni.",
 "errors.fail.fail_outbound_storage": "Tárhelyszolgáltatói hiba történt.",
 "errors.fail.fail_outbound_storage_network": "A tárhelyszolgáltatás nem érhető el. Ellenőrizd az internetkapcsolatot, és próbáld újra.",
 "errors.fail.fail_outbound_storage_unavailable": "A tárhelyszolgáltatás átmenetileg nem érhető el. Várj néhány percet, és próbáld újra.",
 "errors.fail.fail_pattern_search_unavailable": "A mintakeresést nem sikerült elindítani vagy értelmezni, ezért semmit sem kerestünk.",
 "errors.fail.fail_profile_custody_publication_unconfirmed": "A profilod mentése megtörtént, de a lemez nem erősítette meg, hogy a mentés tartós. A profil megmarad, és amikor megnyitod, a mentés megerősítése újra lefut.",
 "errors.fail.fail_review_source_load": "A forrásfájl jelen van, de nem elemezhető.",
-"errors.fail.fail_sancion_arithmetic": "A szankciós dokumentumon nyomtatott összegek nem egyeztethetők össze egymással.",
-"errors.fail.fail_sancion_parse": "A szankciós dokumentumot nem sikerült teljesen beolvasni; részleges rekord nem kerül visszaadásra.",
 "errors.fail.fail_secure_storage": "Biztonságos tárhelyhiba történt.",
 "errors.fail.fail_sede_justificante_fetch": "A bizonylat PDF letöltése az AEAT Sede-ről meghiúsult, vagy a fájl hibás.",
 "errors.fail.fail_sede_parse": "A rögzített AEAT Sede oldalt nem sikerült elemezni.",
@@ -932,6 +929,7 @@
 "errors.refused.refused_live_expedientes_snapshot_not_found": "Nem létezik expediente-pillanatkép a megadott azonosítóval.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "Nem létezik rögzített igazolás-pillanatkép",
 "errors.refused.refused_live_notification_document_not_found": "Egyetlen tárolt dokumentum sem felel meg ennek az értesítésnek.",
+"errors.refused.refused_live_notification_opening_not_found": "Ehhez az üzenethez nincs tárolt elfogadás.",
 "errors.refused.refused_live_notifications_snapshot_not_found": "Nem létezik értesítési pillanatkép a megadott azonosítóval.",
 "errors.refused.refused_live_verify_observation_not_found": "Nem létezik ellenőrzési megfigyelés a megadott azonosítóval.",
 "errors.refused.refused_llm_config": "A nyelvi modell kliens konfigurációja érvénytelen vagy hiányos.",
@@ -1132,5 +1130,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8dd8d34eb9c51cdbc4dc67df4a077c930f319cbff127bebe50f0b4e0935bed93"
+"source_sha256": "42eb15f4feee76062229b1ad7fe63a96e92e9e3ce236e68560b3cee948cb42bf"
 }

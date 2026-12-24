@@ -42,7 +42,7 @@ from ...application.ledger.tests.manual_transaction_support import create_manual
 from ...application.live.expedientes import ExpedientesCapture, ExpedientesService
 from ...application.live.expedientes_ports import ExpedientesDeclaration
 from ...application.live.notification_documents import NotificationDocumentRecord
-from ...application.live.notification_ports import NotificationsSnapshot, NotificationType, RemoteNotification
+from ...application.live.notification_ports import NotificationsSnapshot, RemoteNotification
 from ...application.live.notifications import NotificationsService
 from ...application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -74,7 +74,6 @@ from ...domain.iva.schema import InvoiceKind
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.filing_record import ExternalEvidenceKind
 from ...domain.modelos.verification_report import VerificationCompletenessStatus
-from ...domain.notifications.sancion import SancionLiquidacion
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...tests.aeat_literal_fixtures import aeat_url
 from ..adapter_composition_ports import build_prorrata_register_repository
@@ -538,7 +537,7 @@ def seeded_notifications_snapshot(profile_id: UUID):
             rows=(
                 RemoteNotification(
                     certificado_id="1234567890",
-                    tipo=NotificationType.NOTIFICACION,
+                    tipo="Notificación",
                     concepto="Conformance notification",
                     titular_nif="12345678Z",
                     titular_nombre="Synthetic taxpayer",
@@ -570,21 +569,6 @@ def seeded_notification_document(profile_id: UUID) -> NotificationDocumentRecord
         byte_size=4096,
         source_url=f"https://sede.example/notification/{certificado_id}",
         fetched_at=now(),
-        sancion=SancionLiquidacion(
-            certificado_id=certificado_id,
-            clave_liquidacion="A2860024500012345",
-            referencia="2024/0001234",
-            nif="12345678Z",
-            objeto_tributario="sancion",
-            base_sancion=Decimal("3687.120"),
-            porcentaje_minimo=Decimal("50.00"),
-            sancion_resultante=Decimal("1843.560"),
-            reduccion_conformidad=Decimal("553.070"),
-            reduccion_pronto_pago=Decimal("516.20"),
-            diferencia=Decimal("774.290"),
-            importe_a_ingresar=Decimal("774.290"),
-            document_sha256=digest,
-        ),
     )
     notification_document_repository(str(profile_id), load_settings()).save(record)
     return record

@@ -17,10 +17,9 @@ from cadrumo.application.live import notification_documents
 from cadrumo.application.live.notification_documents import NotificationDocumentService
 from cadrumo.application.live.notification_ports import NotificationDocumentFetcher, NotificationDocumentsPull
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ....outbound.aeat.sede.errors import SedeNavigationError
 from ....outbound.aeat.sede.notifications import RemoteNotification
-from .notification_document_support import BUCKET_ID, build_service, read_row, sancion_pdf_bytes, served_document
+from .notification_document_support import BUCKET_ID, build_service, notification_pdf_bytes, read_row, served_document
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -43,7 +42,7 @@ class _Aeat:
         if row.certificado_id in self.refused:
             raise SedeNavigationError("synthetic refusal")
         return served_document(
-            certificado_id=row.certificado_id, data=sancion_pdf_bytes((f"Certificado {row.certificado_id}",))
+            certificado_id=row.certificado_id, data=notification_pdf_bytes((f"Certificado {row.certificado_id}",))
         )
 
 
@@ -58,17 +57,15 @@ def _pull(
     *rows: RemoteNotification,
     effect_guard: Callable[[], Any] | None = None,
 ) -> NotificationDocumentsPull:
-    with bundled_indexed_authority().operation() as operation:
-        return asyncio.run(
-            service.pull_missing(
-                bucket_id=BUCKET_ID,
-                session=_BROWSER.session,
-                rows=cast(Any, rows),
-                browser=cast(Any, _BROWSER),
-                effect_guard=effect_guard,
-                operation=operation,
-            )
+    return asyncio.run(
+        service.pull_missing(
+            bucket_id=BUCKET_ID,
+            session=_BROWSER.session,
+            rows=cast(Any, rows),
+            browser=cast(Any, _BROWSER),
+            effect_guard=effect_guard,
         )
+    )
 
 
 def test_each_read_message_is_downloaded_once_and_opens_from_storage_afterwards(
@@ -92,7 +89,7 @@ def test_each_read_message_is_downloaded_once_and_opens_from_storage_afterwards(
         held = {record.certificado_id: record.document_sha256 for record in service.list_documents(bucket_id=BUCKET_ID)}
         assert held == {
             row.certificado_id: served_document(
-                data=sancion_pdf_bytes((f"Certificado {row.certificado_id}",))
+                data=notification_pdf_bytes((f"Certificado {row.certificado_id}",))
             ).pdf_sha256
             for row in rows
         }

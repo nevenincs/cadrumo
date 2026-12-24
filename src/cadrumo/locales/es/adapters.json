@@ -55,8 +55,6 @@
 "adapters.inbound.financial.providers.pdf_statement.errors.parse_failed": "No se pudo analizar el extracto en PDF. La ruta de origen se ha ocultado en los diagnósticos.",
 "adapters.inbound.justificante.errors.parse_failed": "No se pudo analizar el PDF del justificante. La ruta de origen se ha ocultado en los diagnósticos.",
 "adapters.inbound.pdf.errors.hash_failed": "No se pudo calcular la huella del PDF.",
-"adapters.notificacion.errors.sancion_does_not_reconcile": "Los importes impresos en el documento de sanción no cuadran, por lo que se rechazó la lectura. Comprueba el documento a mano.",
-"adapters.notificacion.errors.sancion_incomplete": "El documento de sanción no se pudo leer por completo. Ábralo en la sede y compruébelo a mano.",
 "adapters.outbound.calculation_summary_pdf.errors.tag_plan_mismatch": "Las páginas dibujadas del resumen del cálculo no se corresponden con su plan de etiquetado en la página {page} ({detail}); el resumen se rechaza en lugar de etiquetarse de forma aproximada.",
 "adapters.outbound.storage._factory.errors.drive_root_missing": "No se ha creado ninguna carpeta de Google Drive para el perfil activo. Ejecuta `cadrumo-runtime config google login` primero.",
 "adapters.outbound.storage._factory.errors.google_auth_import_failed": "La dependencia google-auth no se puede importar; ejecuta `uv sync` y reinténtalo.",
@@ -137,5 +135,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "No se pudo leer el fichero presentado con el diseño de registro oficial del modelo, así que no se recuperó ningún valor de casilla. El diseño y el fichero presentado no coinciden en qué registros contiene el fichero."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "43a7c3c6cd5a686e5beb8691e1471580b2f7465ccdb101e61dc7df933a1caa8a"
+"source_sha256": "229fecbb60ddda334d67c2fdcefab180a9e4d113bc3e241d5ac32699e7ce47e0"
 }

@@ -32,7 +32,6 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, Literal
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
@@ -133,52 +132,20 @@ _CERT_RE: Final[re.Pattern[str]] = re.compile(AEAT_CERTIFICADO_PATTERN)
 # _DATE_RE removed — date parsing delegated to core.parsing._dates._parse_ddmmyyyy_date
 
 
-class SedeNotificationTipo(StrEnum):
-    """What kind of item a sede notifications row represents."""
-
-    NOTIFICACION = "notificacion"
-    """A notificacion, which starts a legal response window."""
-
-    COMUNICACION = "comunicacion"
-    """A comunicacion, which does not."""
-
-    PENDIENTE = "pendiente"
-    """Listed as pending, with its kind not yet resolved."""
-
-    UNKNOWN = "unknown"
-    """The row did not say, and nothing may be inferred from that."""
-
-
-SedeNotificationTipoValue = Literal[
-    SedeNotificationTipo.NOTIFICACION,
-    SedeNotificationTipo.COMUNICACION,
-    SedeNotificationTipo.PENDIENTE,
-    SedeNotificationTipo.UNKNOWN,
-]
-"""Every kind, for the strict observation field that records what a row was.
-
-The model validates strictly and is built from scraped text, so it takes the literal
-over the members rather than the bare enum, which would refuse the plain token.
-"""
-
-
 class RemoteNotification(BaseModel):
     """One row of AEAT's notifications/communications surface.
 
-    ``tipo`` distinguishes a formal ``Notificación`` (legally binding,
-    triggers the ten-day ``acuse`` window) from a lighter-weight
-    ``Comunicación``. The ``pendiente`` value marks the placeholder
-    state AEAT shows for items that have been issued but not yet
-    delivered.
+    ``tipo`` and ``concepto`` are the column texts exactly as AEAT prints them.
+    Nothing is concluded from them here: AEAT's subjects follow no pattern.
 
     Attributes:
         certificado_id: ``Nº de certificado`` — AEAT's per-notification
             identifier, typed :data:`~core.identity.aeat_certificado.AeatCertificadoId`.
-        tipo: Row class — ``"notificacion"`` | ``"comunicacion"`` |
-            ``"pendiente"`` | ``"unknown"``.
-        concepto: Free-text concepto / subject line (may be empty for
-            pending rows).
-        titular_nif: NIF / NIE of the titular (verbatim from AEAT).
+        tipo: Text of the ``Tipo`` column, empty when AEAT leaves it empty or
+            the page has no such column.
+        concepto: Text of the ``Concepto`` column, empty when AEAT leaves it empty.
+        titular_nif: NIF / NIE of the titular (verbatim from AEAT), empty when
+            AEAT names none.
         titular_nombre: Free-text nombre / razón social of the titular.
         destinatario_nif: NIF of the destinatario (may equal titular).
         destinatario_nombre: Free-text nombre / razón social of the
@@ -197,9 +164,9 @@ class RemoteNotification(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     certificado_id: AeatCertificadoId
-    tipo: SedeNotificationTipoValue
+    tipo: str = Field(max_length=64)
     concepto: str = Field(default="", max_length=256)
-    titular_nif: str = Field(min_length=1, max_length=32)
+    titular_nif: str = Field(max_length=32)
     titular_nombre: str = Field(max_length=256)
     destinatario_nif: str = Field(max_length=32)
     destinatario_nombre: str = Field(max_length=256)
@@ -382,7 +349,7 @@ def _row_from_cells(
     header_index: dict[str, int],
     source_url: str,
 ) -> RemoteNotification | None:
-    """Build a :class:`RemoteNotification` from one table row, or ``None`` if it cannot be classified."""
+    """Build a :class:`RemoteNotification` from one table row, or ``None`` when it is not a message row."""
     cert_idx = header_index.get("certificado")
     if cert_idx is None or cert_idx >= len(cells):
         return None
@@ -453,16 +420,14 @@ def _build_remote_notification(
     titular_nif, titular_nombre = _split_nif_name(titular_raw)
     destinatario_nif, destinatario_nombre = _split_nif_name(destinatario_raw)
 
-    tipo = _classify_tipo(tipo_raw, concepto_raw)
-    concepto = concepto_raw.replace("*", "").strip()
     leida = _parse_leida(leida_raw)
 
     try:
         return RemoteNotification(
             certificado_id=certificado_id,
-            tipo=tipo,
-            concepto=concepto,
-            titular_nif=titular_nif or "X0000000Z",
+            tipo=tipo_raw,
+            concepto=concepto_raw,
+            titular_nif=titular_nif,
             titular_nombre=titular_nombre[:256],
             destinatario_nif=destinatario_nif,
             destinatario_nombre=destinatario_nombre[:256],
@@ -490,21 +455,6 @@ def _split_nif_name(raw: str) -> tuple[str, str]:
     if len(parts) == 1:
         return parts[0], ""
     return parts[0], parts[1].strip()
-
-
-def _classify_tipo(
-    tipo_raw: str,
-    concepto_raw: str,
-) -> SedeNotificationTipoValue:
-    """Classify a row into ``notificacion`` / ``comunicacion`` / ``pendiente`` / ``unknown``."""
-    lower = tipo_raw.lower()
-    if "pendiente" in concepto_raw.lower() or "pendiente" in lower:
-        return SedeNotificationTipo.PENDIENTE
-    if "notific" in lower:
-        return SedeNotificationTipo.NOTIFICACION
-    if "comunic" in lower or "comunic" in concepto_raw.lower():
-        return SedeNotificationTipo.COMUNICACION
-    return SedeNotificationTipo.UNKNOWN
 
 
 def _parse_leida(raw: str | None) -> bool | None:

@@ -9,15 +9,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import (
-    NonNegativeInt,
-    model_validator,
-)
+from pydantic import NonNegativeInt
 
-from ...application.live.notification_ports import NotificationParseRefusal
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.aeat_certificado import AeatCertificadoId
-from ...core.identity.aeat_clave_liquidacion import AeatClaveLiquidacion
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import SnapshotId
@@ -135,52 +129,13 @@ class NotificationsLatestResult(OutputSchema):
     row_count: NonNegativeInt | None = None
 
 
-class SancionReadingPayload(OutputSchema):
-    """JSON projection of one :class:`SancionLiquidacion` reading.
-
-    Every amount is the figure PRINTED on the document AEAT served, carried as
-    a string so the persisted ``Decimal`` scale survives the wire exactly —
-    ``774.29`` and ``774.290`` are different printings and JSON's float would
-    lose the difference. Nothing here is computed by this application, and an
-    absent reducción stays ``None`` rather than becoming ``"0"``, because a
-    reducción AEAT did not grant is not a reducción it granted at zero.
-    """
-
-    certificado_id: AeatCertificadoId
-    clave_liquidacion: AeatClaveLiquidacion
-    referencia: str
-    nif: str
-    objeto_tributario: str
-    base_sancion: str
-    porcentaje_minimo: str
-    sancion_resultante: str
-    reduccion_conformidad: str | None
-    reduccion_pronto_pago: str | None
-    diferencia: str | None
-    importe_a_ingresar: str
-    document_sha256: ContentDigest
-
-
 class NotificationDocumentPayload(OutputSchema):
     """Shared projection of one stored :class:`NotificationDocumentRecord`.
 
     The bytes themselves never appear here and never will: they live in the
     encrypted attachment store, and this payload carries their content address
-    and digest so an operator can tie a reading back to the exact custody bytes
+    and digest so an operator can tie the record to the exact custody bytes
     without the document leaving secure storage.
-
-    ``sancion`` and ``parse_refusal`` are mutually exclusive — the reader
-    either vouched for a reading or refused to — and that is the RECORD's
-    invariant, enforced on
-    :class:`~application.live.notification_documents.NotificationDocumentRecord`
-    where the data lives rather than restated here. The refusal is reported as
-    primary result data rather than smuggled into a bespoke advisory field,
-    with the operator-facing diagnostic riding the envelope's ``notices``
-    channel.
-
-    ``sancion_parsed`` exists only on the wire. It is ``sancion is not None``
-    and carries nothing the reading itself does not, kept as a scalar so a JSON
-    client can branch without walking into a nested object.
     """
 
     bucket_id: BucketId
@@ -190,25 +145,7 @@ class NotificationDocumentPayload(OutputSchema):
     byte_size: PositiveCount
     source_url: NonEmptyStr
     fetched_at: datetime
-    sancion_parsed: bool
-    sancion: SancionReadingPayload | None = None
-    parse_refusal: NotificationParseRefusal | None = None
     mode: Literal["read"] = "read"
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _the_reading_flag_agrees_with_the_reading(self) -> NotificationDocumentPayload:
-        """Keep a derived wire field honest against the field it is derived from.
-
-        This is a shape check on this schema's own projection, not a rule about
-        what a stored document may contain: ``sancion_parsed`` exists nowhere
-        but here, so nothing below the CLI can hold it to its definition. A
-        payload claiming a reading it does not carry would let a JSON client
-        branch into figures that are not there.
-        """
-        if self.sancion_parsed != (self.sancion is not None):
-            raise ValueError("sancion_parsed must agree with the presence of a sancion reading")
-        return self
 
 
 class NotificationDocumentPullResult(NotificationDocumentPayload):
@@ -235,15 +172,16 @@ class NotificationDocumentViewResult(NotificationDocumentPayload):
 
 
 class NotificationDocumentHistoryEntry(OutputSchema):
-    """One parsed document in custody, with only its own reported figures."""
+    """One stored notification document."""
 
     certificado_id: AeatCertificadoId
     fetched_at: datetime
-    sancion: SancionReadingPayload
+    byte_size: PositiveCount
+    document_sha256: ContentDigest
 
 
 class NotificationDocumentHistoryResult(OutputSchema):
-    """Parsed notification documents held by this profile, without a total."""
+    """Every notification document this profile holds, newest fetch first."""
 
     bucket_id: BucketId
     count: NonNegativeInt
@@ -262,5 +200,4 @@ __all__ = [
     "NotificationsLatestResult",
     "NotificationsListResult",
     "NotificationsViewResult",
-    "SancionReadingPayload",
 ]

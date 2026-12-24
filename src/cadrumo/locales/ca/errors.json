@@ -337,15 +337,12 @@
 "errors.fail.fail_modelo_filing_record_persistence": "No s'ha pogut desar o llegir el catàleg de declaracions registrades.",
 "errors.fail.fail_modelo_verification_report_persistence": "No s'ha pogut desar o llegir el catàleg d'informes de verificació.",
 "errors.fail.fail_modelo_work_unit_persistence": "No s'ha pogut desar o llegir el catàleg d'unitats de treball.",
-"errors.fail.fail_notificacion_parse": "No s'ha pogut interpretar el document de la notificació de l'AEAT.",
 "errors.fail.fail_outbound_storage": "S'ha produït un error en el proveïdor d'emmagatzematge.",
 "errors.fail.fail_outbound_storage_network": "No s'ha pogut contactar amb el servei d'emmagatzematge. Comprova la connexió a internet i torna-ho a provar.",
 "errors.fail.fail_outbound_storage_unavailable": "El servei d'emmagatzematge no està disponible temporalment. Espera uns minuts i torna-ho a provar.",
 "errors.fail.fail_pattern_search_unavailable": "La cerca de patrons no s'ha pogut iniciar o entendre, així que no s'ha cercat res.",
 "errors.fail.fail_profile_custody_publication_unconfirmed": "El teu perfil s'ha desat, però el disc no ha confirmat que el desament sigui durador. El perfil es conserva i, en obrir-lo, es torna a confirmar el desament.",
 "errors.fail.fail_review_source_load": "El fitxer d'origen existeix però no s'ha pogut interpretar.",
-"errors.fail.fail_sancion_arithmetic": "Els imports impresos al document de sanció no quadren entre ells.",
-"errors.fail.fail_sancion_parse": "El document de sanció no s'ha pogut llegir completament; no es retorna cap registre parcial.",
 "errors.fail.fail_secure_storage": "S'ha produït un error en l'emmagatzematge segur.",
 "errors.fail.fail_sede_justificante_fetch": "La descàrrega del justificant en PDF des de la Seu de l'AEAT ha fallat o el fitxer no és vàlid.",
 "errors.fail.fail_sede_parse": "No s'ha pogut interpretar la pàgina capturada de la Seu de l'AEAT.",
@@ -932,6 +929,7 @@
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No existeix cap instantània d'expedients amb l'identificador indicat.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No existeix cap captura de justificant",
 "errors.refused.refused_live_notification_document_not_found": "Cap document desat correspon a aquesta notificació.",
+"errors.refused.refused_live_notification_opening_not_found": "No hi ha cap acceptació desada per a aquest missatge.",
 "errors.refused.refused_live_notifications_snapshot_not_found": "No existeix cap instantània de notificacions amb l'identificador indicat.",
 "errors.refused.refused_live_verify_observation_not_found": "No existeix cap observació de verificació amb l'identificador indicat.",
 "errors.refused.refused_llm_config": "La configuració del client de model de llenguatge no és vàlida o està incompleta.",
@@ -1132,5 +1130,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "87436e13640b940a2b15b028b17e7eb917de96b3445ca027b684b5c6ea32bcd3"
+"source_sha256": "f47fa59627ea6975aebb704ede61e648e0cca32ea7cd4e787f9a01dba27a5e3e"
 }

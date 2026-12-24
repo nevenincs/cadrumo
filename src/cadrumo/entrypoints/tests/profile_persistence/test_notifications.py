@@ -52,7 +52,7 @@ def _row(*, certificado_id: str = "2596230606502", concepto: str = "Sample") -> 
 
     return RemoteNotification(
         certificado_id=certificado_id,
-        tipo="notificacion",
+        tipo="Notificación",
         concepto=concepto,
         titular_nif="B12345678",
         titular_nombre="Test S.L.",
@@ -93,6 +93,21 @@ class TestCapture:
         assert persisted.bucket_id == secure_engine.bucket_id
         assert len(persisted.rows) == 1
         assert persisted.rows[0].titular_nif == "B12345678"
+
+    @pytest.mark.parametrize(
+        "stored_tipo", ["notificacion", "comunicacion", "pendiente", "unknown", "Notificación", ""]
+    )
+    def test_a_stored_row_loads_with_an_earlier_kind_word_and_with_the_text_of_the_column(
+        self,
+        secure_engine: TestRuntimeProfile,
+        stored_tipo: str,
+    ) -> None:
+        """Rows stored earlier hold a word chosen by Cadrumo; rows stored now hold the AEAT's text."""
+        svc = _service(secure_engine)
+        row = _row().model_copy(update={"tipo": stored_tipo})
+        persisted = svc.capture(bucket_id=secure_engine.bucket_id, snapshot=_snapshot(rows=(row,)))
+        assert svc.list_snapshots(bucket_id=secure_engine.bucket_id) == (persisted,)
+        assert persisted.rows[0].tipo == stored_tipo
 
     def test_capture_deduplicates_identical_snapshots(
         self,

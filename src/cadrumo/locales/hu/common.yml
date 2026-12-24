@@ -1275,6 +1275,31 @@ desktop:
     get_from: Letöltés az AEAT-ból
     loading: Betöltés…
     messages:
+      accepted:
+        hide: Az elfogadott tájékoztató elrejtése
+        show: Az elfogadott tájékoztató megjelenítése
+        version: 'A tájékoztató {version}. változata, elfogadva: {when}.'
+      details:
+        hide: Részletek elrejtése
+        show: Részletek
+      empty: Az AEAT-nél nincs üzeneted.
+      field:
+        delivery: Kézbesítés módja
+        issued: Kiállítva
+        kind: Típus
+        notified: Kézbesítve
+        read: Elolvasva az AEAT-nél
+        subject: Tárgy
+      group_unstated: 'Olvasott vagy sem: az AEAT nem közli ({count})'
+      line: '{label}: {value}'
+      missing:
+        one: Az AEAT-nél {listed} üzenet van. {count} nem volt olvasható, ezért itt
+          nem látszik.
+        other: Az AEAT-nél {listed} üzenet van. {count} nem volt olvasható, ezért
+          itt nem látszanak.
+      never_read: Az AEAT-üzeneteidet még soha nem töltötted le.
+      'no': Nem
+      not_stated: az AEAT nem közli
       notice:
         acceptance: Elfogadom ezt a joghatást.
         act: Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez
@@ -1283,6 +1308,42 @@ desktop:
         effect: Az üzenet ettől a pillanattól kézbesítettnek számít.
         periods: A jogorvoslatra, a fizetésre és a válaszadásra nyitva álló határidők
           aznap kezdődnek.
+      open:
+        action: Megnyitás az AEAT-nél
+        busy: Letöltés van folyamatban az AEAT-től. Az üzenetet a befejezése után
+          nyithatod meg.
+        cancel: Mégse
+        changed: Innen már nem nyitható meg. A lista frissült.
+        close: Bezárás
+        confirm: Üzenet megnyitása
+        not_opened: Az üzenet nem nyílt meg.
+        opened: Az üzenet meg van nyitva, a PDF-je a Cadrumóban tárolva.
+        page_not_recognised: Az AEAT oldala nem a várt oldal volt, ezért a Cadrumo
+          semmit sem nyomott meg. Az üzenet továbbra sincs megnyitva.
+        running: Az üzenet megnyitása folyamatban az AEAT-nél. Ez nem állítható le.
+        show_page: Az AEAT oldalának megnyitása a böngésződben
+        sync: Letöltés az AEAT-től
+        tick_first: A folytatáshoz jelöld be a négyzetet.
+        title: Az üzenet megnyitása az AEAT-nél
+        unknown: A kérés elment, de nem érkezett PDF. Lehet, hogy az üzenet már kézbesítettnek
+          számít.
+        unknown_check: Töltsd le az üzeneteidet az AEAT-től, hogy lásd, hogyan áll.
+      opening:
+        opened: 'A Cadrumóból nyitottad meg: {when}.'
+        page_not_recognised: 'A Cadrumóból próbáltad megnyitni: {when}. Semmi sem
+          nyílt meg.'
+        unknown: 'A Cadrumóból próbáltad megnyitni: {when}. Nem tudni, hogy megnyílt-e.'
+      state:
+        maybe_opened: Lehet, hogy már kézbesítettnek számít. Tölts le az AEAT-től,
+          hogy ellenőrizd.
+        not_read: Nincs elolvasva az AEAT-nél.
+        notified: 'Kézbesítve olvasás nélkül: {date}.'
+        opened: Megnyitva az AEAT-nél.
+        read: Elolvasva az AEAT-nél.
+        unstated: Az AEAT nem közli, hogy elolvasták-e.
+        waiting: 'Megnyitásra vár. Legkorábban ekkor számít kézbesítettnek: {date}.'
+        waiting_undated: Megnyitásra vár.
+      'yes': Igen
     part:
       document: Dokumentum
       history: Előzmények
@@ -1416,47 +1477,20 @@ desktop:
       nothing_new: Nincs újdonság.
       notifications:
         document:
-          base_sancion: A bírság alapja
           busy: Folyamatban van egy letöltés az AEAT-ból. Várd meg, amíg befejeződik.
           capture: A dokumentum letöltése
           capture_failed: A dokumentum nem lett letöltve.
           capture_unknown: Nem tudni, megérkezett-e a dokumentum. Lent látod, mi van
             most a Cadrumóban.
           capturing: A dokumentum lekérése…
-          clave_liquidacion: Adómegállapítási kulcs
           close: Dokumentum elrejtése
-          diferencia: Különbözet
-          fetched_on: 'Letöltve: {date}'
-          importe_a_ingresar: Fizetendő összeg
-          kind: Típus
-          kind_liquidacion: Adómegállapítás (liquidación)
-          kind_sancion: Bírság (sanción)
-          loading: A tárolt dokumentum olvasása…
           not_captured: A Cadrumo még nem rendelkezik ennek az értesítésnek a dokumentumával.
           open: Dokumentum megtekintése
-          porcentaje_minimo: Minimális százalék
-          reduccion_conformidad: Csökkentés egyetértés esetén
-          reduccion_pronto_pago: Csökkentés azonnali fizetés esetén
-          referencia: Hivatkozási szám
-          refusal:
-            document_unreadable: A PDF nem nyitható meg, vagy nincs benne olvasható
-              szöveg.
-            figures_ambiguous: Ugyanaz a felirat különböző számokkal szerepel.
-            figures_inconsistent: A nyomtatott összegek nem egyeznek egymással.
-            figures_malformed: Egy nyomtatott szám nem összeg vagy százalék alakú.
-            figures_missing: A dokumentumból hiányzik egy szükséges összeg.
-            not_recorded: Az ok nem lett elmentve a dokumentum letöltésekor.
-            reduction_rules_unavailable: A bírság erre a dátumra vonatkozó csökkentéseit
-              nem sikerült lekérdezni.
-          sancion_resultante: Kiszabott bírság
           title: Az értesítés dokumentuma
           unavailable: A tárolt dokumentumot nem sikerült beolvasni. Próbáld újra.
-          unparsed: A Cadrumo megőrzi a dokumentumot, de az összegeit nem tudta beolvasni.
-        empty: Nincs értesítés.
         group:
           read: Olvasott ({count})
           unread: Olvasatlan ({count})
-        read_on: 'Elolvasva: {date}'
       part:
         year: '{year} évi nyilatkozatok'
       partly: Néhány rész nem lett letöltve.
@@ -10930,7 +10964,7 @@ operation:
             description: Beolvassa egy már megnyitott értesítés dokumentumát.
             name: Értesítés dokumentumának beolvasása
           history:
-            description: Listázza az eddig beolvasott értesítési dokumentumokat.
+            description: Felsorolja a tárolt értesítési dokumentumokat.
             name: Értesítési dokumentumok
           view:
             description: Megmutat egy tárolt értesítési dokumentumot.
@@ -10950,10 +10984,19 @@ operation:
               PageLimit:
                 summary: Legfeljebb hány értesítés-pillanatképet adjon vissza, 1 és
                   500 között. Ha nem adod meg, 50 pillanatképet kapsz.
+        message:
+          read:
+            description: 'Elolvas egy tárolt AEAT-üzenetet: a dátumait, a PDF szövegét
+              és azt, amit a megnyitásához elfogadtak.'
+            name: AEAT-üzenet olvasása
         messages:
           description: Felsorolja az AEAT-üzeneteidet a dátumaikkal, és hogy az egyes
             PDF-ek itt tárolva vannak-e.
           name: AEAT-üzenetek
+        open-message:
+          description: Megnyit egy várakozó AEAT-üzenetet a jogi tájékoztató elfogadása
+            után, és tárolja a PDF-jét.
+          name: AEAT-üzenet megnyitása
         show:
           description: Megmutatja az értesítéseid egy tárolt beolvasását.
           name: Tárolt értesítések megtekintése
