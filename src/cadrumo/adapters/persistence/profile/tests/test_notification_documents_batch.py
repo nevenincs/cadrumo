@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any, cast
 import pytest
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.application.live import notification_documents
 from cadrumo.application.live.notification_documents import NotificationDocumentService
 from cadrumo.application.live.notification_ports import NotificationDocumentFetcher, NotificationDocumentsPull
 
@@ -69,7 +71,10 @@ def _pull(
         )
 
 
-def test_each_read_message_is_downloaded_once_and_opens_from_storage_afterwards(tmp_path: Path) -> None:
+def test_each_read_message_is_downloaded_once_and_opens_from_storage_afterwards(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=notification_documents.__name__)
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         aeat = _Aeat()
         service = _service(aeat)
@@ -79,6 +84,11 @@ def test_each_read_message_is_downloaded_once_and_opens_from_storage_afterwards(
         assert _pull(service, *rows) == NotificationDocumentsPull(already_held=(_FIRST, _SECOND))
 
         assert aeat.asked == [_FIRST, _SECOND]
+        costs = [record.getMessage() for record in caplog.records if "requested=" in record.getMessage()]
+        assert [cost.split(" seconds=")[0] for cost in costs] == [
+            "notification documents: requested=2",
+            "notification documents: requested=0",
+        ]
         held = {record.certificado_id: record.document_sha256 for record in service.list_documents(bucket_id=BUCKET_ID)}
         assert held == {
             row.certificado_id: served_document(
