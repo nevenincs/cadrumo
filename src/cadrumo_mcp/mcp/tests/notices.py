@@ -38,3 +38,13 @@ def integer_refusal(tool: str, field: str, fault: str = "out_of_range") -> dict[
         "code": "invalid_request",
         "faults": [{"location": [field], "type": fault, "message": message, **limits}],
     }
+
+
+def text_refusal(field: str) -> dict[str, object]:
+    """The refusal of a call whose ``field`` takes text and was given something else."""
+    message = default_notice(McpNotice.FIELD_NOT_TEXT, field=field)
+    return {
+        "outcome": "refused",
+        "code": "invalid_request",
+        "faults": [{"location": [field], "type": "wrong_type", "message": message}],
+    }

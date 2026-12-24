@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, NoReturn, cast, override
@@ -49,7 +49,7 @@ from ..runtime_admission import McpAdmission
 from ..served_words import McpNotice
 from ..server import build_server
 from .admitted_lease import admitted_access_status, public_descriptions
-from .notices import default_notice
+from .notices import default_notice, integer_refusal, text_refusal
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -433,18 +433,23 @@ async def test_search_family_narrows_the_scope_before_any_contract_is_read(famil
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    "args",
+    ("args", "refusal"),
     (
-        {"limit": 0},
-        {"limit": 201},
-        {"limit": True},
-        {"cursor": 7},
-        # A listing cursor names a definition; a ranked cursor is a position.
-        {"cursor": "7"},
-        {"query": "ledger", "cursor": LEDGER_ATTACH_OPERATION_DEFINITION_ID},
+        ({"limit": 0}, lambda: integer_refusal("search", "limit")),
+        ({"limit": 201}, lambda: integer_refusal("search", "limit")),
+        ({"limit": True}, lambda: integer_refusal("search", "limit", "wrong_type")),
+        ({"cursor": 7}, lambda: text_refusal("cursor")),
+        # A listing cursor names a definition; a ranked cursor is a position. Either is text, as declared.
+        ({"cursor": "7"}, lambda: {"outcome": "refused", "code": "invalid_request"}),
+        (
+            {"query": "ledger", "cursor": LEDGER_ATTACH_OPERATION_DEFINITION_ID},
+            lambda: {"outcome": "refused", "code": "invalid_request"},
+        ),
     ),
 )
-async def test_search_refuses_malformed_paging_before_reading_any_contract(args: dict[str, object]) -> None:
+async def test_search_refuses_malformed_paging_before_reading_any_contract(
+    args: dict[str, object], refusal: Callable[[], dict[str, object]]
+) -> None:
     profile_id = uuid4()
     client = AdmittedClient(profile_id, operation_search_tool_registry())
     adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
@@ -452,7 +457,7 @@ async def test_search_refuses_malformed_paging_before_reading_any_contract(args:
         result = await adapter.call("search", args)
     finally:
         await adapter.close()
-    assert result == {"outcome": "refused", "code": "invalid_request"}
+    assert result == refusal()
     assert client.described == []
 
 
