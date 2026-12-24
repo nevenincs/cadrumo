@@ -42,7 +42,7 @@ pytestmark = [
 ]
 
 _ROWS = 300
-_LARGER_ROWS = 1500
+_LARGER_ROWS = 4000
 _BUDGET_SECONDS = 120.0
 _STATEMENT_YEAR = filing_year_envelope().horizon - 1
 
@@ -249,10 +249,18 @@ def test_reads_in_a_second_process_match_the_worker_and_see_every_acknowledged_w
         assert in_worker == elsewhere
 
 
-def test_a_read_is_served_beside_a_running_write_and_writes_take_turns_in_arrival_order(tmp_path: Path) -> None:
+def test_reads_are_served_beside_a_running_write_and_writes_take_turns_in_arrival_order(tmp_path: Path) -> None:
     with _signed_in(tmp_path, "write-turns") as (client, profile_id):
         listing = {"profile_id": profile_id, "limit": _ROWS}
-        before = _rows(_read_in_second_process(client, "ledger.list", listing))
+        period = {"profile_id": profile_id, "period": {"filing_year": _STATEMENT_YEAR, "code": "1T"}}
+        reads = (
+            ("ledger.list", listing),
+            ("ledger.check", period),
+            ("ledger.preflight", period),
+            ("ledger.status", period),
+        )
+        answered = [_read_in_second_process(client, *read) for read in reads]
+        before = _rows(answered[0])
         larger = tmp_path / "larger.csv"
         _statement(larger, rows=_LARGER_ROWS, month=4)
 
@@ -273,14 +281,16 @@ def test_a_read_is_served_beside_a_running_write_and_writes_take_turns_in_arriva
             },
         )
 
-        # The read is answered while the first write still runs and the others wait their turn behind it.
+        # Each read is answered while the first write still runs and the others wait their turn behind it.
         second = _quiet_second_processes()
-        settled = _processor_seconds(second)
-        during = _rows(_run(client, "ledger.list", listing))
-        waiting = [_observe(client, operation_id).terminal_condition for operation_id in (first, refused, last)]
-        assert waiting == [None, None, None]
-        assert _processor_seconds(second) > settled
-        assert during == before
+        for read, unchanged in zip(reads, answered, strict=True):
+            settled = _processor_seconds(second)
+            during = _run(client, *read)
+            waiting = [_observe(client, operation_id).terminal_condition for operation_id in (first, refused, last)]
+            assert waiting == [None, None, None], read[0]
+            assert _processor_seconds(second) > settled, read[0]
+            # The import adds another quarter's rows, so what these reads answer for the first quarter stands.
+            assert during == unchanged, read[0]
 
         ended: dict[str, float] = {}
         deadline = time.monotonic() + _BUDGET_SECONDS
