@@ -21,6 +21,7 @@ from ..calculations.registry.facts.resolution import (
 )
 from ..calculations.registry.facts.variants import FactSelector
 from ..calculations.registry.governed_fact_editions import answer_per_generation
+from ..calculations.registry.iva_legal_vocabulary import require_iva_exemption_article
 from ..calculations.registry.schema_base import DateAxis
 from .errors import CategoryValidationError
 from .iva_hint import require_iva_deductibility_hint
@@ -218,6 +219,15 @@ def profile_from_authority_fact(
                 effective_date=date(year, 12, 31),
             )
             if "iva_hint" in values
+            else None
+        ),
+        iva_exemption_article=(
+            require_iva_exemption_article(
+                values["iva_exemption_article"],
+                authority=operation,
+                effective_date=date(year, 12, 31),
+            )
+            if "iva_exemption_article" in values
             else None
         ),
     )

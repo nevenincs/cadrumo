@@ -252,10 +252,11 @@ adapters:
             be.
   sede:
     errors:
-      censal_bad_landing: Az AEAT nyilvántartási adatlapja nem töltődött be megfelelően;
-        jelentkezz be újra, és próbáld meg ismét.
-      censal_modification_surface: A nyilvántartási olvasás elutasítva, mert módosító
-        oldalra érkezett; ez az olvasó soha nem módosítja a nyilvántartási adatokat.
+      censal_bad_landing: Az AEAT adózói nyilvántartási adatlapja nem töltődött be
+        megfelelően; jelentkezz be újra, és próbáld meg ismét.
+      censal_modification_surface: Az adózói nyilvántartási olvasás elutasítva, mert
+        módosító oldalra érkezett; ez az olvasó soha nem módosítja az adózói nyilvántartási
+        adatokat.
       ejercicio_unavailable: Az AEAT bevallásnyilvántartója nem kínálja a kért adóévet
         ehhez a nyomtatványhoz.
       empty_identity_nif: Az AEAT munkamenet azonosító NIF-je üres; nem lehet kötni

@@ -91,6 +91,14 @@ CalculationSourceDiagnosticReason = Literal[
     # missing base imponible is a completeness error) and that belongs in the
     # message, not in a routing key nothing routes on.
     "unrouted_declarable_quantity",
+    # What the annual summary's box for exempt purchases leaves out or rests on:
+    # a 0 % purchase in an edition whose instructions name exempt ones only, an
+    # insurance purchase counted by its premium alone, and a purchase its spending
+    # category reads as exempt but its IVA category does not. Each states what the
+    # filer may correct by hand; none withholds filing.
+    "zero_rate_purchase_without_box",
+    "insurance_premium_declared",
+    "exempt_purchase_under_another_category",
     # A fourth axis beside the one above, and OBSERVATION-INDEPENDENT unlike
     # it: "unrouted_declarable_quantity" needs a real row whose fact is
     # uncovered by a binding that DOES exist; this fires when no binding on

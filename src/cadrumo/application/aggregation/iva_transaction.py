@@ -89,6 +89,7 @@ from .iva_ledger import (
 from .iva_ledger_classification import (
     business_proportionality_for,
     is_payment_outside_iva_scope,
+    is_purchase_undeclared_on_periodic_return,
     is_uncategorised_iva_candidate,
     iva_category_deductible_proportion,
     iva_mixed_use_treatment_is_undetermined,
@@ -166,6 +167,7 @@ class _IvaTransactionContext:
     operation_date: date
     cash_treatment: IvaCashAccountingTreatment
     invoice_kind: InvoiceKind
+    business_share: Decimal
     proportionality: Decimal
 
 
@@ -485,7 +487,7 @@ def _resolve_iva_transaction_context(
     )
     if isinstance(ownership, _IvaTransactionOutcome):
         return ownership
-    invoice_kind, proportionality = ownership
+    invoice_kind, business_share, proportionality = ownership
     # Establish the source's business/flow ownership before diagnosing missing
     # tax substrate. A personal foreign-currency row is not held-back IVA.
     substrate_issue = substrate_admission_issue(transaction)
@@ -507,6 +509,7 @@ def _resolve_iva_transaction_context(
         operation_date=operation_date,
         cash_treatment=cash_treatment,
         invoice_kind=invoice_kind,
+        business_share=business_share,
         proportionality=proportionality,
     )
 
@@ -517,7 +520,13 @@ def _resolve_iva_transaction_ownership(
     operation_date: date,
     resolved_period: Period,
     operation: PinnedAuthorityOperation,
-) -> tuple[InvoiceKind, Decimal] | _IvaTransactionOutcome:
+) -> tuple[InvoiceKind, Decimal, Decimal] | _IvaTransactionOutcome:
+    """Return the row's side, its business share and the share of its cuota that share lets it deduct.
+
+    LIVA art. 95 limits the deduction of a cuota, so it decides nothing for an
+    exempt or 0 % purchase, which bears none: the annual summary declares the
+    amount of that purchase by the row's own business share.
+    """
     transaction_id = transaction.transaction_id
     invoice_kind = invoice_kind_for_direction(transaction.direction)
     if invoice_kind is None:
@@ -528,8 +537,8 @@ def _resolve_iva_transaction_ownership(
                 detail=f"transaction direction {transaction.direction.value!r} is not an IVA settlement flow",
             ),
         )
-    proportionality = business_proportionality_for(transaction)
-    if proportionality is None:
+    business_share = business_proportionality_for(transaction)
+    if business_share is None:
         reason = IvaLedgerAggregationIssueReason(business_state_issue_reason(transaction.business_classification))
         business_classification = transaction.business_classification.value
         return _IvaTransactionOutcome(
@@ -539,7 +548,10 @@ def _resolve_iva_transaction_ownership(
                 detail=f"business classification {business_classification!r} cannot feed IVA aggregation",
             ),
         )
-    if invoice_kind is InvoiceKind.RECEIVED:
+    proportionality = business_share
+    if invoice_kind is InvoiceKind.RECEIVED and not is_purchase_undeclared_on_periodic_return(
+        transaction, operation=operation
+    ):
         if iva_mixed_use_treatment_is_undetermined(
             transaction,
             year=resolved_period.filing_year,
@@ -574,7 +586,7 @@ def _resolve_iva_transaction_ownership(
                 ),
             )
         proportionality = category_proportion
-    return invoice_kind, proportionality
+    return invoice_kind, business_share, proportionality
 
 
 def _resolve_iva_transaction_amounts(
@@ -1329,6 +1341,7 @@ def _project_iva_transaction(
             rate_kind=amounts.rate_kind,
             flow_direction=classification.flow_direction,
             proportionality=context.proportionality,
+            business_share=context.business_share,
             full_base_amount=amounts.base_amount,
             full_iva_amount=amounts.iva_amount,
             linked_prorrata_id=linked_prorrata_id,
@@ -1363,6 +1376,7 @@ def _project_iva_transaction(
         rate_kind=amounts.rate_kind,
         flow_direction=classification.flow_direction,
         base_amount=amounts.base_amount,
+        business_share=context.business_share,
         iva_amount=amounts.iva_amount,
         recargo_amount=amounts.recargo_amount,
         prorrata_reference_id=linked_prorrata_id,

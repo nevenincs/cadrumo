@@ -11,6 +11,7 @@ from pydantic import BaseModel, model_validator
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.i18n.translatable import Translatable as tr
 from ...core.models import STRICT_FROZEN_CONFIG
+from ..iva.schema import IvaExemptionArticle
 from .errors import CategoryValidationError
 from .proportionality import ProportionalityRule
 from .spending_category import SpendingCategory
@@ -47,6 +48,8 @@ class CategoryProfile(_CategoryProfileStrictFrozenModel):
     display_label: tr
     proportionality: ProportionalityRule
     iva_hint: IvaDeductibilityHint | None = None
+    iva_exemption_article: IvaExemptionArticle | None = None
+    """The LIVA art. 20 exemption the category's purchases usually fall under."""
 
     @model_validator(mode="after")
     @pydantic_validation_boundary

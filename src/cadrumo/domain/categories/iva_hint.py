@@ -19,7 +19,9 @@ from ..calculations.registry.facts.string_mapping import (
 )
 from ..calculations.registry.facts.variants import FactSelector
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.iva_legal_vocabulary import require_iva_exemption_article
 from ..calculations.registry.schema_base import DateAxis
+from ..iva.schema import IvaExemptionArticle
 from .profile import IvaDeductibilityHint
 
 _ENTRY_SUBJECT: Final = "IVA deductibility hint mapping"
@@ -29,6 +31,8 @@ _FACT_ID = "categories.profile"
 _SCOPE_SELECTOR = FactSelector(name="scope", value="iva_deductibility_hint")
 _ORDER_KEY = "iva_deductibility_hint.order"
 _SEMANTICS_KEY = "iva_deductibility_hint.semantics"
+_EXEMPT_TOKENS_KEY = "iva_deductibility_hint.exempt_tokens"
+_INSURANCE_ARTICLE_KEY = "iva_deductibility_hint.insurance_exemption_article"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +41,10 @@ class IvaDeductibilityHintCatalogue:
 
     values: tuple[IvaDeductibilityHint, ...]
     semantics: str
+    exempt_hints: frozenset[IvaDeductibilityHint]
+    """The hints that say LIVA art. 20 exempts the category's purchases, always or under conditions."""
+    insurance_exemption_article: IvaExemptionArticle
+    """The article that exempts insurance operations."""
 
     @property
     def all_hints(self) -> frozenset[IvaDeductibilityHint]:
@@ -79,8 +87,23 @@ def resolve_iva_deductibility_hint_catalogue(
             entries, _ORDER_KEY, subject=_ENTRY_SUBJECT, requirement=_UNIQUE_TOKENS_REQUIREMENT
         )
     )
+    exempt_hints = frozenset(
+        IvaDeductibilityHint(token)
+        for token in unique_mapping_tokens(
+            entries, _EXEMPT_TOKENS_KEY, subject=_ENTRY_SUBJECT, requirement=_UNIQUE_TOKENS_REQUIREMENT
+        )
+    )
+    if not exempt_hints <= frozenset(values):
+        raise RegistryValidationError("IVA deductibility hint vocabulary names an exempt hint it does not declare")
     return IvaDeductibilityHintCatalogue(
-        values=values, semantics=required_mapping_entry(entries, _SEMANTICS_KEY, subject=_ENTRY_SUBJECT)
+        values=values,
+        semantics=required_mapping_entry(entries, _SEMANTICS_KEY, subject=_ENTRY_SUBJECT),
+        exempt_hints=exempt_hints,
+        insurance_exemption_article=require_iva_exemption_article(
+            required_mapping_entry(entries, _INSURANCE_ARTICLE_KEY, subject=_ENTRY_SUBJECT),
+            effective_date=effective_date or today_madrid(),
+            authority=selected_authority,
+        ),
     )
 
 

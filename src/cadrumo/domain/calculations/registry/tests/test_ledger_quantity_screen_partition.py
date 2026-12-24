@@ -35,25 +35,19 @@ from ..quantity_screen_enrolment import assert_quantity_readers_cover_independen
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-def test_the_iva_family_excludes_nothing_as_an_alternative_measure() -> None:
+def test_the_iva_family_screens_base_cuota_and_recargo_and_one_measure_of_the_base() -> None:
     """Base, cuota and recargo are three independent quantities, so all three are screened.
 
-    Stated as an assertion rather than a comment because it is the property the
-    IVA adapter rests on: no one of the three stands in for another, so an empty
-    exclusion set is correct here where the renta side's is deliberately not.
+    The activity's share of a base is the same base measured another way: a box
+    drawing it has drawn the base, and screening both would report one twice.
     """
-    assert IVA_ALTERNATIVE_MEASURE_FACTS == {}
-    assert IVA_INDEPENDENT_QUANTITY_FACTS == LEDGER_IVA_FACTS
-    assert (
-        frozenset(
-            {"base_amount_sum", "iva_amount_sum", "recargo_amount_sum"},
-        )
-        == IVA_INDEPENDENT_QUANTITY_FACTS
-    )
+    assert set(IVA_ALTERNATIVE_MEASURE_FACTS) == {"business_share_base_amount_sum"}
+    assert frozenset({"base_amount_sum", "iva_amount_sum", "recargo_amount_sum"}) == IVA_INDEPENDENT_QUANTITY_FACTS
+    assert IVA_INDEPENDENT_QUANTITY_FACTS | set(IVA_ALTERNATIVE_MEASURE_FACTS) == LEDGER_IVA_FACTS
 
 
 def test_the_renta_family_screens_only_the_withholding() -> None:
-    """The contrast that makes the IVA empty set meaningful.
+    """The contrast with the IVA family, whose cuota and recargo no other fact measures.
 
     Three renta income facts ARE alternative measures of one income, so only the
     suffered retención remains independent. If both families screened everything

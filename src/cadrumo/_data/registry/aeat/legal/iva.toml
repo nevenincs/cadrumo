@@ -1066,6 +1066,53 @@ applies_from = 2010-01-01
 source_url = "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G412.shtml"
 review_status = "pending_review"
 
+[sources."aeat-modelo-390-instructions-2023"]
+evidence_tier = "official_source_guidance"
+authority = "aeat"
+kind = "manual_pdf"
+corpus_path = "corpus/aeat_official/instructions/modelo_390/files/modelo-390-instrucciones-2023.pdf"
+sha256 = "958246dee317b44b497ee2531ea17768f6ebe61eaf3dfbe81272431d4a309bc9"
+bytes = 1061770
+retrieved_at = 2026-12-24
+applies_from = 2022-01-01
+applies_to = 2023-12-31
+source_url = "https://sede.agenciatributaria.gob.es/static_files/Sede/Procedimiento_ayuda/G412/instr390.pdf"
+review_status = "pending_review"
+# The edition AEAT served for the 2023 exercise ("Se incorporan al modelo 390 del
+# ejercicio 2023 las casillas 663 y 664"), read from the capture of this address
+# taken on 2024-01-27 (web.archive.org/web/20240127065741). AEAT replaces the file
+# each year. Its wording for box [230] is the same, word for word, in the edition
+# served on 2022-01-18 for the 2021 exercise (web.archive.org/web/20220118085253),
+# so it holds for the exercise between them. Applicability records that comparison
+# for box [230]; other paragraphs are not asserted to govern the 2022 exercise.
+
+[sources."aeat-modelo-390-instructions-2024"]
+evidence_tier = "official_source_guidance"
+authority = "aeat"
+kind = "manual_pdf"
+corpus_path = "corpus/aeat_official/instructions/modelo_390/files/modelo-390-instrucciones-2024.pdf"
+sha256 = "2af493936c21232f596df92f48768ebb92a928237103ef4dfefba1921816a0f3"
+bytes = 760685
+retrieved_at = 2026-12-24
+applies_from = 2024-01-01
+applies_to = 2024-12-31
+source_url = "https://sede.agenciatributaria.gob.es/static_files/Sede/Procedimiento_ayuda/G412/instr390.pdf"
+review_status = "pending_review"
+# The first edition whose box [230] reads "exentas o a tipo cero"; the 2023 edition
+# at the same address reads "exentas".
+
+[sources."aeat-modelo-390-instructions-2025"]
+evidence_tier = "official_source_guidance"
+authority = "aeat"
+kind = "manual_pdf"
+corpus_path = "corpus/aeat_official/instructions/modelo_390/files/modelo-390-instrucciones-2025.pdf"
+sha256 = "26028dcb993675bf91cdf9b9fb50742c473c5fe6680735e29acdc3c560d3301d"
+bytes = 355432
+retrieved_at = 2026-12-24
+applies_from = 2025-01-01
+source_url = "https://sede.agenciatributaria.gob.es/static_files/Sede/Procedimiento_ayuda/G412/Instrucciones_modelo_390-2025.pdf"
+review_status = "pending_review"
+
 [sources."boe-modelo-390-2009-form"]
 evidence_tier = "layout_authority"
 authority = "boe"

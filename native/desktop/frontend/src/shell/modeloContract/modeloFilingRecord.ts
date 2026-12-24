@@ -138,9 +138,14 @@ import type {
  * is a withholding period that holds no retención while the profile does not
  * state that it paid nothing subject to one: its figures are zero, and it
  * withholds checking, exporting and filing until the profile states the
- * period. `income_family_not_computed` is an income family the taxpayer has,
- * by classified ledger rows or a profile declaration, and the application has
- * no calculator for: it withholds checking, exporting and filing until the
+ * period. `zero_rate_purchase_without_box` is a 0 % purchase in an edition
+ * whose box names exempt purchases only, `insurance_premium_declared` an
+ * insurance purchase counted by its premium alone, and
+ * `exempt_purchase_under_another_category` a usually exempt purchase recorded
+ * under another IVA category; none withholds anything.
+ * `income_family_not_computed` is an income family the taxpayer has, by
+ * classified ledger rows or a profile declaration, and the application has no
+ * calculator for: it withholds checking, exporting and filing until the
  * family's casillas are entered by hand. `fact` states such a note's own row,
  * element, interval and amount. `binding_source` is `None` only where the
  * condition names no binding source kind. `precedence_tier_divergence` is a
@@ -153,6 +158,9 @@ export type CalculationSourceIssue = {
   reason:
     | "unrouted_observation"
     | "unrouted_declarable_quantity"
+    | "zero_rate_purchase_without_box"
+    | "insurance_premium_declared"
+    | "exempt_purchase_under_another_category"
     | "iva_selected_scope_evidence_failure"
     | "iva_deduction_withheld_without_invoice"
     | "iva_movement_uncategorised"

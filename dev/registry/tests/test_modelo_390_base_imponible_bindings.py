@@ -71,6 +71,7 @@ _EXPORT_BASE = Decimal("2300.00")
 # Box [105]: an exempt supply without the right to deduct (LIVA art. 20.Uno.14),
 # distinct from every base above.
 _EXENTA_SIN_DERECHO_BASE = Decimal("3150.00")
+_ADQUISICION_EXENTA_BASE = Decimal("640.00")
 
 
 def _m390_revision() -> ModeloRevision:
@@ -177,6 +178,15 @@ def _annual_observations() -> tuple[IvaLedgerObservation, ...]:
             iva=Decimal("0.00"),
             exemption_article=IvaExemptionArticle("art_20_uno_14"),
         ),
+        # The same exemption on the buying side, which the annual summary alone declares.
+        _observation(
+            category=IvaCategory("domestic_exempt"),
+            rate_kind=IvaRateKind("exempt"),
+            flow=IvaFlowDirection.from_registry("soportado"),
+            base=_ADQUISICION_EXENTA_BASE,
+            iva=Decimal("0.00"),
+            exemption_article=IvaExemptionArticle("art_20_uno_14"),
+        ),
     )
 
 
@@ -196,6 +206,7 @@ def _resolved() -> dict[str, Decimal]:
         ("modelo-390-volumen-entregas-intracomunitarias-base", _INTRACOM_BASE),
         ("modelo-390-volumen-exportaciones-exentas-base", _EXPORT_BASE),
         ("modelo-390-volumen-exentas-sin-derecho-deduccion-base", _EXENTA_SIN_DERECHO_BASE),
+        ("modelo-390-especificas-adquisiciones-interiores-exentas-base", _ADQUISICION_EXENTA_BASE),
     ),
 )
 def test_annual_base_binding_draws_its_tier_base_amount(binding_id: str, expected: Decimal) -> None:

@@ -499,6 +499,11 @@ fields = { input_kind = "bound", binding = "modelo-390-volumen-oss-no-sujetas-lo
 removed_fields = []
 
 [[revisions."2022".casilla_overrides]]
+selector = { revision = "2021", id = "iva.anual.especificas.adquisiciones-interiores-exentas" }
+fields = { input_kind = "bound", binding = "modelo-390-especificas-adquisiciones-interiores-exentas-base" }
+removed_fields = []
+
+[[revisions."2022".casilla_overrides]]
 selector = { revision = "2021", id = "iva.anual.volumen.total" }
 fields = { input_kind = "computed", formula = "modelo-390-annual-volume" }
 removed_fields = []

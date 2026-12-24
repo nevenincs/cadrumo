@@ -227,11 +227,15 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         "iva_movement_uncategorised": _C,
         # Not part of the declaration until its facts are complete; the filing is complete without it.
         "ledger_movement_incomplete": _C,
+        # Its edition gives it no box, or another IVA category does: the filer checks which box takes it.
+        "zero_rate_purchase_without_box": _C,
+        "exempt_purchase_under_another_category": _C,
         # Its self-assessed cuota is left out until its rate is recorded; the invoice is named.
         "invoice_reverse_charge_cuota_not_derivable": _C,
         # Two sources hold different values for a figure that reaches no exported box.
         "precedence_tier_divergence_advisory": _C,
         # For the filer's information.
+        "insurance_premium_declared": _I,
         "deferred_binding_source": _I,
         "oss_no_live_source": _I,
         "autonomic_deducciones_not_enrolled": _I,
@@ -266,6 +270,9 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
     {
         "unrouted_observation",
         "unrouted_declarable_quantity",
+        "zero_rate_purchase_without_box",
+        "insurance_premium_declared",
+        "exempt_purchase_under_another_category",
         "structurally_unroutable_base_category",
         "withholding_detail_absent",
         "iva_selected_scope_evidence_failure",

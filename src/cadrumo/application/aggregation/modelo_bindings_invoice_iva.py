@@ -56,7 +56,11 @@ from ...domain.invoices.rectification_period import (
 )
 from ...domain.invoices.service import recipient_self_assesses
 from ...domain.iva.components import registry_category_projection
-from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance, purchase_document_deduction_authority
+from ...domain.iva.deduction_facts import (
+    IvaDeductionClassificationProvenance,
+    admits_iva_deduction_classification,
+    purchase_document_deduction_authority,
+)
 from ...domain.iva.errors import IvaRateNotFoundError, IvaValidationError
 from ...domain.iva.establishment import SPAIN_COUNTRY_CODE
 from ...domain.iva.flow import (
@@ -77,6 +81,7 @@ from ...domain.iva.schema import (
 )
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
+from ...domain.transactions.enums import BusinessClassification
 from ...domain.transactions.models import Transaction
 from ..invoices.source_observations import is_rectificativa, rectified_invoices
 from .errors import AggregationValidationError
@@ -93,7 +98,12 @@ from .invoice_rectification_observations import (
     received_rectification_observations,
 )
 from .iva_ledger import IvaLedgerAggregation
-from .iva_ledger_classification import bien_inversion_threshold, validate_intracom_export_counterparty
+from .iva_ledger_classification import (
+    bien_inversion_threshold,
+    business_proportionality_for,
+    purchases_undeclared_on_periodic_return,
+    validate_intracom_export_counterparty,
+)
 from .iva_recargo_screen import charged_recargo_finding
 from .source_mesh import (
     CalculationSourceDiagnostic,
@@ -135,8 +145,9 @@ class DeductionAuthority(Protocol):
 
 
 #: The deduction catalogue's category groups the supplier's invoice justifies, with the current kind of each.
+_DOMESTIC_CATEGORY_PROJECTION: Final[str] = "category.domestic"
 _CURRENT_KIND_BY_CATEGORY_PROJECTION: Final[tuple[tuple[str, str], ...]] = (
-    ("category.domestic", "domestic_current"),
+    (_DOMESTIC_CATEGORY_PROJECTION, "domestic_current"),
     ("category.intra_eu", "intra_eu_current"),
 )
 
@@ -1710,6 +1721,7 @@ def screened_invoice_iva_result(
             invoice,
             devengo_date=devengo.devengo_date,
             deduction_authority=deduction_authority,
+            business_share=invoice_business_share(linked_movements),
             operation=operation,
         )
     return _ScreenedInvoiceIvaResult(
@@ -1770,9 +1782,15 @@ def screened_invoice_line_observations(
     *,
     devengo_date: date,
     deduction_authority: DeductionAuthority | None,
+    business_share: Decimal = Decimal("1"),
     operation: PinnedAuthorityOperation,
 ) -> tuple[IvaLedgerObservation, ...]:
-    """Return the line observations eligible for one invoice comparison."""
+    """Return the line observations eligible for one invoice comparison.
+
+    ``business_share`` is the part of a received invoice used in the activity,
+    as its payments state it. It reaches only the lines that bear no cuota,
+    whose amount the annual summary declares by that part.
+    """
     # An unplaceable recargo declares on no line; the screen reports the issued
     # invoice that leaves one, so the period cannot reach filing grade without it.
     recargo_by_line = recargo_eur_by_line_index(invoice, devengo_date=devengo_date, operation=operation) or {}
@@ -1780,8 +1798,13 @@ def screened_invoice_line_observations(
     for line_index, line in enumerate(invoice.lines):
         if not line_contributes_to_the_iva_screen(line.subtotal, line.iva_amount):
             continue
+        cuota_less_category = None
         if invoice.kind is InvoiceKind.RECEIVED and line.iva_amount == Decimal("0"):
-            continue
+            cuota_less_category = _cuota_less_purchase_category(
+                invoice, line, devengo_date=devengo_date, operation=operation
+            )
+            if cuota_less_category is None:
+                continue
         # line.subtotal / line.iva_amount are denominated in invoice.currency
         # (InvoiceLine carries no currency of its own); IvaLedgerObservation's
         # base_amount/iva_amount are EUR-denominated (they feed M303 casillas
@@ -1797,6 +1820,20 @@ def screened_invoice_line_observations(
         # None recargo_amount_eur behind recargo_by_line can only mean no
         # recargo was declared, the genuine-absence zero.
         base_amount_eur, iva_amount_eur = line_eur_amounts_or_refuse(invoice, line_index, line)
+        if cuota_less_category is not None:
+            observations.append(
+                _cuota_less_purchase_observation(
+                    invoice,
+                    line,
+                    line_index,
+                    category=cuota_less_category,
+                    devengo_date=devengo_date,
+                    base_amount_eur=base_amount_eur,
+                    business_share=business_share,
+                    operation=operation,
+                )
+            )
+            continue
         try:
             observation = invoice_line_iva_observation(
                 invoice=invoice,
@@ -1828,6 +1865,111 @@ def _agreed_classification(classified: Sequence[Transaction]) -> Transaction | N
         for movement in classified
     }
     return classified[0] if len(identities) == 1 else None
+
+
+def invoice_business_share(linked_movements: Sequence[Transaction]) -> Decimal:
+    """Return the part of an invoice used in the activity, as the movements paying it state it.
+
+    Each payment settles its own amount, so several payments with different
+    shares weigh by what each one paid. A payment marked personal is worth
+    nothing, and an invoice nothing pays yet is wholly the activity's, as its
+    record in the activity's books says.
+    """
+    paid = sum((movement.raw.amount for movement in linked_movements), Decimal("0"))
+    if not paid:
+        return Decimal("1")
+    used = sum(
+        (movement.raw.amount * _movement_business_share(movement) for movement in linked_movements), Decimal("0")
+    )
+    return used / paid
+
+
+def _movement_business_share(movement: Transaction) -> Decimal:
+    if movement.business_classification is BusinessClassification.PERSONAL:
+        return Decimal("0")
+    share = business_proportionality_for(movement)
+    return Decimal("1") if share is None else share
+
+
+def _cuota_less_purchase_category(
+    invoice: Invoice, line: InvoiceLine, *, devengo_date: date, operation: PinnedAuthorityOperation
+) -> IvaCategory | None:
+    """The exempt or 0 % category a received line without cuota is declared under, or ``None`` for no such line.
+
+    The invoice's own category decides, as it does for every line without cuota,
+    except for a line whose slot bears no rate tier: it is not subject to the
+    tax, as the surcharges on an insurance receipt are, and is no exempt purchase.
+    An invoice for a taxed domestic purchase can still carry an exempt line, and
+    there the line's own rate slot says so. A reverse-charge invoice prints no
+    IVA on a taxed line either, so its slot says nothing of an exemption.
+    """
+    declared = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
+    classification = classify_invoice_line_for_iva(
+        iva_rate=line.iva_rate, invoice_kind=invoice.kind, on_date=devengo_date, operation=operation
+    )
+    if declared is None or classification is None:
+        return None
+    undeclared = purchases_undeclared_on_periodic_return(devengo_date, operation=operation)
+    if declared in undeclared:
+        return declared
+    if _declares_reverse_charge(invoice, devengo_date=devengo_date, operation=operation):
+        return None
+    domestic = resolve_iva_deduction_catalogue(effective_date=devengo_date, authority=operation).declarations[
+        _DOMESTIC_CATEGORY_PROJECTION
+    ]
+    if declared.value not in {token.strip() for token in domestic.split(",")}:
+        return None
+    return classification.category if classification.category in undeclared else None
+
+
+def _cuota_less_purchase_observation(
+    invoice: Invoice,
+    line: InvoiceLine,
+    line_index: int,
+    *,
+    category: IvaCategory,
+    devengo_date: date,
+    base_amount_eur: Decimal,
+    business_share: Decimal,
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerObservation:
+    """Project an exempt or 0 % purchase line.
+
+    An exempt line has no deduction identity. A 0 % one is a taxed purchase whose
+    deduction is worth nothing, and the supplier's own invoice identifies it.
+    """
+    rate_kind = (
+        iva_rate_kind(line.iva_rate, devengo_date, authority=operation)
+        or resolve_iva_rate_kind_catalogue(effective_date=devengo_date, authority=operation).exempt_token
+    )
+    flow_direction = derive_flow_for_classification(
+        category=category, invoice_direction=invoice.kind, effective_date=devengo_date, authority=operation
+    )
+    deduction = (
+        _own_document_deduction(invoice, devengo_date=devengo_date, operation=operation)
+        if admits_iva_deduction_classification(
+            category=category, flow_direction=flow_direction, effective_date=devengo_date, authority=operation
+        )
+        else None
+    )
+    try:
+        with validating_governed_facts(operation):
+            return IvaLedgerObservation(
+                ledger_id=f"invoice:{invoice.invoice_id}:{line_index}",
+                transaction_date=devengo_date,
+                category=category,
+                rate_kind=rate_kind,
+                flow_direction=flow_direction,
+                deduction_fact_kind=None if deduction is None else deduction.deduction_fact_kind,
+                deduction_provenance=None if deduction is None else deduction.deduction_provenance,
+                base_amount=base_amount_eur,
+                business_share=business_share,
+                iva_amount=Decimal("0"),
+                applied_rate=iva_rate_percentage(line.iva_rate, devengo_date, authority=operation),
+                observation_role=IvaLedgerObservationRole.SETTLEMENT,
+            )
+    except (InvoiceValidationError, ValidationError) as exc:
+        raise refusal_naming_invoice(invoice.invoice_id, exc, field=f"lines[{line_index}]") from exc
 
 
 def _current_deduction_kind(
@@ -1890,14 +2032,22 @@ def invoice_deduction_authority(
         ):
             return None
         return agreed
+    own = _own_document_deduction(invoice, devengo_date=devengo_date, operation=operation)
+    if own is None:
+        return None
+    threshold = bien_inversion_threshold(operation_date=devengo_date, operation=operation)
+    return None if _has_line_at_or_above(invoice, threshold) else own
+
+
+def _own_document_deduction(
+    invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation
+) -> InvoiceEvidenceDeduction | None:
+    """The current deduction the received invoice itself justifies, or ``None`` when its document is not enough."""
     kind = _current_deduction_kind(invoice, devengo_date=devengo_date, operation=operation)
     if kind is None:
         return None
     evidence_authority = purchase_document_deduction_authority(kind, effective_date=devengo_date, authority=operation)
     if evidence_authority is None:
-        return None
-    threshold = bien_inversion_threshold(operation_date=devengo_date, operation=operation)
-    if _has_line_at_or_above(invoice, threshold):
         return None
     return InvoiceEvidenceDeduction(
         deduction_fact_kind=kind,
@@ -1927,7 +2077,7 @@ def _classification_fits_invoice(
     """
     for line_index, line in enumerate(invoice.lines):
         if line.iva_amount <= Decimal("0"):
-            # A received line without cuota is never declared on the input side.
+            # A received line without cuota has no cuota for the classification to deduct.
             continue
         frame = _cuota_line_frame(invoice, line, devengo_date=devengo_date, operation=operation)
         if frame is None:

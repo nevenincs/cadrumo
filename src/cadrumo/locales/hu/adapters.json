@@ -111,8 +111,8 @@
 "adapters.persistence.profile.inventory.errors.load_inventory_ledger_failed": "A titkosított készletnyilvántartás nem tölthető be.",
 "adapters.persistence.profile.inventory.errors.movement_already_exists": "Ez a készletmozgás már létezik.",
 "adapters.persistence.profile.own_accounts.errors.load_register_failed": "A titkosított saját bankszámla-nyilvántartás nem tölthető be.",
-"adapters.sede.errors.censal_bad_landing": "Az AEAT nyilvántartási adatlapja nem töltődött be megfelelően; jelentkezz be újra, és próbáld meg ismét.",
-"adapters.sede.errors.censal_modification_surface": "A nyilvántartási olvasás elutasítva, mert módosító oldalra érkezett; ez az olvasó soha nem módosítja a nyilvántartási adatokat.",
+"adapters.sede.errors.censal_bad_landing": "Az AEAT adózói nyilvántartási adatlapja nem töltődött be megfelelően; jelentkezz be újra, és próbáld meg ismét.",
+"adapters.sede.errors.censal_modification_surface": "Az adózói nyilvántartási olvasás elutasítva, mert módosító oldalra érkezett; ez az olvasó soha nem módosítja az adózói nyilvántartási adatokat.",
 "adapters.sede.errors.ejercicio_unavailable": "Az AEAT bevallásnyilvántartója nem kínálja a kért adóévet ehhez a nyomtatványhoz.",
 "adapters.sede.errors.empty_identity_nif": "Az AEAT munkamenet azonosító NIF-je üres; nem lehet kötni az élő benyújtási megfigyelést.",
 "adapters.sede.errors.form_render_timeout": "Az AEAT nyilatkozatnyilvántartó űrlapjának megjelenítése nem készült el az időkorláton belül; a munkamenet lejárhatott, vagy az AEAT karbantartási oldalt szolgál ki.",
@@ -137,5 +137,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "A benyújtott fájlt nem sikerült beolvasni a nyomtatvány hivatalos rekordszerkezete szerint, így egyetlen rovatérték sem került ki belőle. A szerkezet és a benyújtott fájl nem ért egyet abban, hogy a fájl mely rekordokat tartalmazza."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "25873e18be9752216a8bc39a9afa6e25e05c5c917aeeb933eab79c3076b855da"
+"source_sha256": "aacc3b7cd9915a87a16035d2949155368f357b2a958291233033274deee767e2"
 }

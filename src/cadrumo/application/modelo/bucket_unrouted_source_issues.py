@@ -80,6 +80,12 @@ def _durable_ledger_note_reason(diagnostic: CalculationSourceDiagnostic) -> Calc
         return "withholding_period_attested_empty"
     if diagnostic.reason == "withholding_period_unstated_empty":
         return "withholding_period_unstated_empty"
+    if diagnostic.reason == "zero_rate_purchase_without_box":
+        return "zero_rate_purchase_without_box"
+    if diagnostic.reason == "insurance_premium_declared":
+        return "insurance_premium_declared"
+    if diagnostic.reason == "exempt_purchase_under_another_category":
+        return "exempt_purchase_under_another_category"
     return _durable_household_note_reason(diagnostic)
 
 
@@ -218,6 +224,9 @@ _BINDING_SOURCE_KEYED_REASONS: Final[frozenset[str]] = frozenset(
     {
         "unrouted_observation",
         "unrouted_declarable_quantity",
+        "zero_rate_purchase_without_box",
+        "insurance_premium_declared",
+        "exempt_purchase_under_another_category",
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
         "iva_movement_uncategorised",

@@ -2069,6 +2069,11 @@ application:
           data.
         what_to_do: Nothing to change in your records. Report it before you rely on
           the figures.
+      exempt_purchase_under_another_category:
+        what: A purchase of a kind that is usually exempt from IVA is recorded under
+          another IVA category, so it does not count among the exempt purchases.
+        what_to_do: Check the IVA category of that movement. If the purchase was exempt,
+          change the category and calculate again; if not, there is nothing to change.
       filed_before_grade_cap:
         what: This declaration was recorded before the current checks on its figures,
           and one of its boxes holds a figure those checks hold back, so you cannot
@@ -2109,6 +2114,13 @@ application:
           and a bank fee or a discount could explain it.
         what_to_do: Check the withholding against your client's invoice or certificate
           in your records, correct the record if it differs, and calculate again.
+      insurance_premium_declared:
+        what: An insurance purchase counts among the exempt purchases by its premium
+          alone, without the taxes and surcharges on the receipt.
+        what_to_do: Check that the taxable base recorded for that purchase is the
+          premium alone. If it includes the insurance tax or the surcharges, record
+          the receipt as an invoice with them on a separate line not subject to IVA,
+          link it to the payment and calculate again.
       inventory_book_claimed_purchase:
         what: A purchase of stock is left out of your expenses, because your inventory
           declares it as a purchase of stock.
@@ -2427,6 +2439,12 @@ application:
         what_to_do: 'If you paid nothing subject to withholding in the period, add
           the period to that profile question: no return is filed then. If you paid
           something, record the received invoice and its payment. Then calculate again.'
+      zero_rate_purchase_without_box:
+        what: A purchase bearing IVA at 0 % has no box in this declaration, because
+          the official instructions for its edition name exempt purchases only.
+        what_to_do: Check the IVA category of that purchase. If it was exempt, record
+          it as exempt and calculate again; if it did bear 0 %, there is nothing to
+          change.
     calc_diagnostic_fact:
       accrual_class_outside_table: '{element}: its class, "{table_class}", is not
         in the depreciation table of your direct estimation method, so its charge
@@ -2556,6 +2574,9 @@ application:
       disposal_zero_result: '{element}: its sale on {date}, at {transmission_value}
         of transmission value against {net_value} of net value, neither gains nor
         loses, so no box carries it.'
+      exempt_purchase_under_another_category: The payment of {row_date}, “{row_description}”,
+        {row_amount}, is of a kind that is usually exempt from IVA, but it is recorded
+        under another IVA category.
       expense_items_unplaced: 'Received invoices with no movement to classify them:
         {invoices}. Movements that cannot be placed in any tax year: {movements}.
         This figure stays unresolved rather than counting as zero. Open each from
@@ -2568,6 +2589,8 @@ application:
         so enter its figures again.
       instalment_free_gap: '{element}: no depreciation charge is recorded from {start}
         to {end}. Its method leaves the amount to you, so it adds nothing to box {box}.'
+      insurance_premium_declared: The insurance payment of {row_date}, “{row_description}”,
+        {row_amount}, counts by its taxable base, which has to be the premium alone.
       inventory_book_missing: Your activity in direct assessment has no {year} stock
         book, so its stock is unknown. In Ledger › Assets › Stock, add the {year}
         stock book and set its closing value; if you held no stock, add it with no
@@ -2845,6 +2868,8 @@ application:
         profile says no payment was subject to withholding.'
       withholding_period_unstated_empty: 'Modelo {modelo}, {start} to {end}: no withholding
         is recorded, and “{field}” in your profile does not list this period.'
+      zero_rate_purchase_without_box: The purchase of {row_date}, with a taxable base
+        of {row_amount} at 0 % IVA, is in no box of this declaration.
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: surnames and name

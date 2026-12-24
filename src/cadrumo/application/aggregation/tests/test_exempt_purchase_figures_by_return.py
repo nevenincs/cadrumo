@@ -55,6 +55,7 @@ _QUARTER = ("303", "2T")
 _ANNUAL = ("390", "0A")
 _EVIDENCE_FAILURE = "iva_selected_scope_evidence_failure"
 _UNDECLARED_QUANTITY = "unrouted_declarable_quantity"
+_EXEMPT_PURCHASES_BOX = "modelo-390-especificas-adquisiciones-interiores-exentas-base"
 
 
 @pytest.fixture
@@ -182,10 +183,10 @@ def test_the_same_exempt_fee_is_left_out_of_the_annual_summary_for_its_base(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_exempt_fee_with_its_base_is_named_by_the_annual_summary_and_not_by_the_periodic_return(
+def test_an_exempt_fee_with_its_base_is_declared_by_the_annual_summary_and_not_by_the_periodic_return(
     year: int, operation: PinnedAuthorityOperation
 ) -> None:
-    """The quarter owes the stated base no box; the annual summary owes it one, so it is never dropped in silence."""
+    """The quarter owes the stated base no box; the annual summary declares it in box 230."""
     fee = _fee(year, "domestic_exempt", taxable_base=Decimal("1.20"), iva_rate=Decimal("0"), iva_amount=Decimal("0.00"))
 
     quarter = _resolve(fee, _QUARTER, year, operation)
@@ -196,9 +197,10 @@ def test_an_exempt_fee_with_its_base_is_named_by_the_annual_summary_and_not_by_t
         assert _evidence_failures(resolution) == []
     assert not any(quarter.binding_values.values())
     assert _UNDECLARED_QUANTITY not in {item.reason for item in quarter.diagnostics}
-    declared = Decimal("1.20") in annual.binding_values.values()
-    named = [item for item in annual.diagnostics if item.reason == _UNDECLARED_QUANTITY]
-    assert declared or [fee.transaction_id in item.message and "1.20 EUR" in item.message for item in named] == [True]
+    assert {str(key): value for key, value in annual.binding_values.items() if value} == {
+        _EXEMPT_PURCHASES_BOX: Decimal("1.20")
+    }
+    assert _UNDECLARED_QUANTITY not in {item.reason for item in annual.diagnostics}
 
 
 @pytest.mark.parametrize("year", _YEARS)

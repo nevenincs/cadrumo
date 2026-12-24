@@ -1097,3 +1097,7 @@ number = "iva.anual.prorrata.actividad-5.porcentaje"
 [[revisions."2022".completeness_manifest.casillas]]
 casilla_id = "iva.anual.prorrata.actividad-5.tipo"
 number = "iva.anual.prorrata.actividad-5.tipo"
+
+[[revisions."2022".completeness_manifest.casillas]]
+casilla_id = "iva.anual.especificas.adquisiciones-interiores-exentas"
+number = "230"
