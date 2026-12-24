@@ -26,7 +26,6 @@ from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
-from ..operations.second_process_read import reads_in_second_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
@@ -133,7 +132,6 @@ class LedgerCheckProjection(BaseModel):
         )
 
 
-@reads_in_second_process
 class LedgerCheckExecutor:
     """Read the invoices and each checked period's rows and preflight inside retained profile custody."""
 

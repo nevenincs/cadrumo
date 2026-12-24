@@ -229,7 +229,7 @@ def test_the_generated_family_modules_are_the_manifest_families_and_the_entrypoi
     assert _scanned_entrypoint_compositions() == ENTRYPOINT_COMPOSITION_MODULES
 
 
-def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_is_admitted(
+def test_an_idle_worker_imports_every_operation_family_and_after_an_admission_waits_for_the_store_adoption(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
@@ -270,10 +270,20 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
         await warming
         await admitted.close()
 
+    adopted_at_import: dict[str, bool] = {}
+
+    def recorded(name: str) -> object:
+        adoption = admitted._profile_store_adoption
+        adopted_at_import[name] = adoption is not None and adoption.done()
+        return imports(name)
+
+    monkeypatch.setattr(operation_host, "import_module", recorded)
     asyncio.run(admitted_while_importing())
-    # The composition's own graph still loads; no family import then holds the interpreter against the person.
-    assert imports.imported, "the idle worker skipped the composition's own graph"
-    assert set(imports.imported) <= set(operation_host._COMPOSITION_MODULES)
+    composition = set(operation_host._COMPOSITION_MODULES)
+    assert composition <= set(imports.imported), "the idle worker skipped the composition's own graph"
+    # The families still load, but only once the store adoption every act waits for is done.
+    assert families <= set(imports.imported), "an admitted person's first acts were left the families to import"
+    assert all(done for name, done in adopted_at_import.items() if name not in composition)
     assert not engine.DEADLINE_WINDOW_INDEX, "a worker prepared public facts against an admitted person"
 
 

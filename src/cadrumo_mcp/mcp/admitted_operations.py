@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from pydantic import JsonValue
 
+from cadrumo.application.operations.capabilities import OperationConflictScope
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
@@ -51,7 +52,6 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
 from cadrumo_client.contracts.navigation import view_link
 from cadrumo_client.contracts.operation_access import (
-    OPERATION_RUN_SETTLE_WAIT_MAX_MS,
     OperationAcknowledged,
     OperationControl,
     OperationFinancialInput,
@@ -71,7 +71,6 @@ from cadrumo_client.contracts.projection_pages import (
 )
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
-from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
 from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view, serves_brief, view_result_call
@@ -125,6 +124,19 @@ class _AdmittedConnection(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class SubjectOrder:
+    """The subject an execute holds against every other run of its definition.
+
+    The runtime refuses such a run while an earlier one has not settled, so
+    the calls a connection makes for one subject keep the order they were made
+    in: each is submitted once those before it have answered.
+    """
+
+    definition_id: str
+    subject_ref: str
+
+
+@dataclass(frozen=True, slots=True)
 class _Binding:
     """The connection-owned identity and memory every admitted tool call shares."""
 
@@ -134,6 +146,8 @@ class _Binding:
     admission: McpAdmission
     wording: Callable[[], str]
     """Reads the language the connection serves, once per session; called only when a reply words something."""
+    ordered: SubjectOrder | None = None
+    """The subject whose order this call holds, once its caller has taken it."""
 
     @property
     def language(self) -> str:
@@ -141,11 +155,86 @@ class _Binding:
         return self.wording()
 
 
-type _ToolHandler = Callable[[FrontendClient, _Binding, dict[str, Any], float], dict[str, Any]]
+@dataclass(slots=True)
+class AwaitedSettlement:
+    """An execute answered up to its start, whose caller asked to wait for the operation to settle.
+
+    The wait is the caller's, between exchanges: the connection carries one
+    exchange at a time, so a wait held inside one would keep every other call
+    of the connection waiting for an operation it does not depend on. Each
+    :meth:`observe` is one short turn on the connection.
+    """
+
+    client: FrontendClient
+    response: dict[str, Any]
+    until: float
+    _binding: _Binding
+    _deadline: float
+    _args: dict[str, Any]
+
+    def observe(self, first: OperationObserved | None = None) -> bool:
+        """Read the operation once and disclose a settled result; whether the answer is complete.
+
+        ``first`` is a run's own observation, which stands for the read. An
+        interaction and an approval the person must give outside Cadrumo
+        complete the answer with the latest observation. Any read failure
+        keeps the receipt: submission already happened and must never be
+        mistaken for a failed write.
+        """
+        operation_id = self.response["receipt"]["operation_id"]
+        try:
+            reply = first or _observation_reply(
+                self.client,
+                {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}},
+                self._deadline,
+            )
+            self.response["reply"] = public_value(reply)
+            observation = self.response["reply"].get("observation", {})
+            projection = observation.get("projection", {})
+            if observation.get("outcome") != "success":
+                return True
+            if projection.get("operation_id") != operation_id:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+            if projection.get("lifecycle") == "terminal":
+                self.response["completion"] = _result(
+                    self.client,
+                    self._binding,
+                    _completion_read(self._args, operation_id),
+                    self._deadline,
+                    observed=reply if isinstance(reply, OperationObserved) else None,
+                )
+                return True
+            if projection.get("pending_interaction", {}).get("disposition") != "none":
+                return True
+            return projection.get("outside_approval") is not None
+        except Exception as error:
+            self.unresolved(error)
+            return True
+
+    def unresolved(self, error: Exception) -> None:
+        """Answer the receipt with a completion that could not be read."""
+        self.response["completion"] = {"outcome": "unresolved", "code": refusal_code(error)}
+
+    def answer(self) -> dict[str, Any]:
+        """Return the answer as the wait left it, naming the read of a result the wait did not reach."""
+        return _naming_view_result_call(self.response, self._args)
 
 
-def call_admitted_operation(connection: _AdmittedConnection, name: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Route one authenticated tool to its existing typed runtime operation."""
+type _ToolAnswer = dict[str, Any] | AwaitedSettlement | SubjectOrder
+type _ToolHandler = Callable[[FrontendClient, _Binding, dict[str, Any], float], _ToolAnswer]
+
+
+def call_admitted_operation(
+    connection: _AdmittedConnection, name: str, args: dict[str, Any], *, ordered: SubjectOrder | None = None
+) -> _ToolAnswer:
+    """Route one authenticated tool to its existing typed runtime operation.
+
+    An execute whose caller waits for a settlement that has not come yet is
+    answered as an :class:`AwaitedSettlement`, for the caller to wait on. One
+    that excludes other runs on its subject submits nothing until the caller
+    holds that subject's order as ``ordered``: it is answered with the
+    :class:`SubjectOrder` to take, and is then called again.
+    """
     if name == "status" and connection.client is None:
         return _unauthenticated_status(connection)
     client = connection._admitted()
@@ -159,7 +248,9 @@ def call_admitted_operation(connection: _AdmittedConnection, name: str, args: di
     handler = _ADMITTED_TOOL_HANDLERS.get(name)
     if handler is None:
         raise ValueError("unsupported tool")
-    binding = _Binding(profile_id, connection._contracts, connection.surface, admission, connection.served_language)
+    binding = _Binding(
+        profile_id, connection._contracts, connection.surface, admission, connection.served_language, ordered
+    )
     return handler(client, binding, args, deadline)
 
 
@@ -352,13 +443,16 @@ def _operator_input_json_schema() -> dict[str, object]:
     return strict_model_input_json_schema(ModeloEditOperatorInputV2)
 
 
-def _execute(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    response = _submit(client, binding, args, deadline)
+def _execute(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> _ToolAnswer:
+    answer = _submit(client, binding, args, deadline)
+    if isinstance(answer, SubjectOrder):
+        return answer
+    response = answer.response if isinstance(answer, AwaitedSettlement) else answer
     page = operation_destination(args["definition_id"])
     # A refused call changed nothing; a submitted or unresolved one may have, so the person can look.
     if page is not None and response["outcome"] in {"submitted", "unresolved"}:
         response["page"] = {"destination": page, "url": view_link(page)}
-    return response
+    return answer
 
 
 def _person_act_refusal(contract: OperationPublicDefinitionContractV1, language: str) -> dict[str, Any]:
@@ -399,29 +493,22 @@ def _other_profiles_refusal(language: str) -> dict[str, Any]:
     }
 
 
-# The part of a call's deadline a run leaves for its own exchange after the runtime's settlement wait.
-_RUN_EXCHANGE_MARGIN_SECONDS: Final = 1.0
-
-
 def _run_of(
     contract: OperationPublicDefinitionContractV1,
     submission: OperationSubmit | OperationFinancialInput,
     args: dict[str, Any],
-    deadline: float,
 ) -> OperationRun | None:
     """Join submission, start and first observation into one exchange when the call allows it.
 
     A call that does not start, a typed input, an operation that may ask for
     review and a submission too large for one frame keep their separate frames.
-    The runtime's wait ends only at settlement, so an operation that may ask the
-    person to approve an AEAT sign-in is waited for here, where that ends it too.
+    The exchange holds the connection, so the runtime is not asked to wait
+    inside it for the operation to settle: the call's wait is spent between
+    exchanges, where the other calls of the connection take their turns.
     """
     if not isinstance(submission, OperationSubmit) or not args.get("start", True) or contract.interaction_kinds:
         return None
-    budget = deadline - time.monotonic() - _RUN_EXCHANGE_MARGIN_SECONDS
-    wait_seconds = 0.0 if contract.aeat_sign_in else float(args.get("wait_seconds", 0))
-    settle_wait_ms = int(max(0.0, min(wait_seconds, budget)) * 1000)
-    return operation_run(submission, settle_wait_ms=min(settle_wait_ms, OPERATION_RUN_SETTLE_WAIT_MAX_MS))
+    return operation_run(submission)
 
 
 def _submit_runtime(
@@ -432,14 +519,14 @@ def _submit_runtime(
     deadline: float,
 ) -> OperationSubmitted | OperationRan:
     """Require the runtime's submitted receipt, or a run's, before any start or observation."""
-    run = _run_of(contract, submission, args, deadline)
+    run = _run_of(contract, submission, args)
     reply = client.operation(submission if run is None else run, deadline=deadline)
     if not isinstance(reply, OperationSubmitted if run is None else OperationRan):
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return reply
 
 
-def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> _ToolAnswer:
     definition_id = args["definition_id"]
     description = binding.contracts.description(client, definition_id, deadline=deadline)
     contract = description.contract
@@ -457,6 +544,10 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
         if faults := _named_field_faults(description, args["payload"], binding.language):
             reply |= _field_faults_refusal(binding, description, faults)
         return reply
+    if contract.conflict_scope is OperationConflictScope.DEFINITION_SUBJECT:
+        order = SubjectOrder(definition_id, submission.subject_ref)
+        if binding.ordered != order:
+            return order
     submitted_at = time.monotonic()
     try:
         reply = _submit_runtime(client, contract, submission, args, deadline)
@@ -480,7 +571,7 @@ def _submitted_response(
     reply: OperationSubmitted | OperationRan,
     deadline: float,
     submitted_at: float,
-) -> dict[str, Any]:
+) -> dict[str, Any] | AwaitedSettlement:
     """Retain the receipt while optionally starting and briefly observing the operation.
 
     A run already carries the start and the first observation; they are answered
@@ -488,7 +579,8 @@ def _submitted_response(
     from ``submitted_at``, so a run's settlement wait is part of it. A start
     that is not known is checked against one observation: an operation that
     has already left ``created``, as a replayed submission's has, was started
-    before and is waited on like one started now.
+    before and is waited on like one started now. A wait that the run's own
+    observation does not end is handed back to the caller.
     """
     response: dict[str, Any] = {"outcome": "submitted", "receipt": public_value(reply.receipt)}
     if not args.get("start", True):
@@ -525,9 +617,16 @@ def _submitted_response(
         return response
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
-        _complete_short_operation(client, binding, response, args, until, deadline, first=observed)
+        awaited = AwaitedSettlement(client, response, until, binding, deadline, args)
+        if observed is None or (time.monotonic() < until and not awaited.observe(observed)):
+            return awaited
+    return _naming_view_result_call(response, args)
+
+
+def _naming_view_result_call(response: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    """Say how to read, in the view the call named, a result it did not wait to its end for."""
     if VIEW_ARGUMENT in args and response.get("completion", {}).get("outcome") != "reply":
-        response |= view_result_call(reply.receipt.operation_id, ResultView(args[VIEW_ARGUMENT]))
+        response |= view_result_call(response["receipt"]["operation_id"], ResultView(args[VIEW_ARGUMENT]))
     return response
 
 
@@ -535,65 +634,6 @@ def _completion_read(args: dict[str, Any], operation_id: str) -> dict[str, Any]:
     """Ask for a settled operation's result as the call that settles it asked: in the view it named, if any."""
     view = {VIEW_ARGUMENT: args[VIEW_ARGUMENT]} if VIEW_ARGUMENT in args else {}
     return {"result": {"operation_id": operation_id}, **view}
-
-
-def _complete_short_operation(
-    client: FrontendClient,
-    binding: _Binding,
-    response: dict[str, Any],
-    args: dict[str, Any],
-    until: float,
-    deadline: float,
-    *,
-    first: OperationObserved | None = None,
-) -> None:
-    """Wait on runtime cues and disclose a settled result without another model turn.
-
-    The wait budget never shortens an in-flight wire exchange, which would close
-    the admitted connection. An interaction, an approval the person must give
-    outside Cadrumo or an elapsed wait returns the original receipt and latest
-    observation. Any read failure retains that receipt too:
-    submission already happened and must never be mistaken for a failed write.
-    """
-    operation_id = response["receipt"]["operation_id"]
-    try:
-        with OperationChanges(client) as changes:
-            while time.monotonic() < until:
-                if changes.armed:
-                    changes.arm()
-                # A run's own observation stands for the first read.
-                reply = first or _observation_reply(
-                    client,
-                    {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}},
-                    deadline,
-                )
-                first = None
-                response["reply"] = public_value(reply)
-                observation = response["reply"].get("observation", {})
-                projection = observation.get("projection", {})
-                if observation.get("outcome") != "success":
-                    return
-                if projection.get("operation_id") != operation_id:
-                    raise RefusalError(RefusalCode.INVALID_FRAME)
-                if projection.get("lifecycle") == "terminal":
-                    response["completion"] = _result(
-                        client,
-                        binding,
-                        _completion_read(args, operation_id),
-                        deadline,
-                        observed=reply if isinstance(reply, OperationObserved) else None,
-                    )
-                    return
-                if projection.get("pending_interaction", {}).get("disposition") != "none":
-                    return
-                if projection.get("outside_approval") is not None:
-                    return
-                if not changes.armed:
-                    changes.arm()
-                    continue
-                changes.wait(max(0, until - time.monotonic()))
-    except Exception as error:
-        response["completion"] = {"outcome": "unresolved", "code": refusal_code(error)}
 
 
 def _invalid_payload_refusal(

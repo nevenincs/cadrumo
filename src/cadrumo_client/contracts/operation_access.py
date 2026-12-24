@@ -91,22 +91,18 @@ class OperationSubmit(OperationSubmitFields):
     action: Literal["operation_submit"] = "operation_submit"
 
 
-OPERATION_RUN_SETTLE_WAIT_MAX_MS: Final = 10_000
-"""The longest a run may ask the runtime to wait for its operation to settle before observing it."""
-
-
 class OperationRun(OperationSubmitFields):
     """Submit, start and observe one operation in a single exchange.
 
     It is the same submission, start and observation the separate frames make,
-    each authorized as they are, joined so a short operation costs one round
-    trip. The runtime waits up to ``settle_wait_ms`` for the operation to settle
-    before it observes it. A submission that needs a secret is answered with its
-    receipt alone, so the secret keeps its own frame and the start follows it.
+    each authorized as they are, joined so they cost one round trip. The
+    observation is of the operation as it stands once started: the runtime
+    does not wait for it to settle. A submission that needs a secret is answered
+    with its receipt alone, so the secret keeps its own frame and the start
+    follows it.
     """
 
     action: Literal["operation_run"] = "operation_run"
-    settle_wait_ms: Annotated[int, Field(ge=0, le=OPERATION_RUN_SETTLE_WAIT_MAX_MS)] = 0
     page_limit: OperationReplayLimit = 1
 
 

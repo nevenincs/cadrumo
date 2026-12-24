@@ -12,8 +12,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
+from functools import cache
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from pydantic import TypeAdapter
 
@@ -221,13 +222,18 @@ def optional_patched[T](
     return _typed_patch_value(patch, field, getattr(patch, field), fallback)
 
 
-def _typed_patch_value[T](patch: ManualLedgerTransactionPatch, field: str, value: object, expected: T) -> T:
-    """Validate a dynamic patch field through its declared Pydantic type."""
+@cache
+def _patch_field_adapter(field: str) -> TypeAdapter[object]:
+    """Build the validator of one patch field once: it depends on the field's declared type alone."""
     annotation = ManualLedgerTransactionPatch.model_fields[field].annotation
     if annotation is None:
         raise InternalInvariantError(f"manual ledger patch field {field} declares no type to validate against")
-    adapter: TypeAdapter[T] = TypeAdapter(annotation)
-    return adapter.validate_python(value)
+    return TypeAdapter(annotation)
+
+
+def _typed_patch_value[T](patch: ManualLedgerTransactionPatch, field: str, value: object, expected: T) -> T:
+    """Validate a dynamic patch field through its declared Pydantic type."""
+    return cast("T", _patch_field_adapter(field).validate_python(value))
 
 
 def transaction_catalogue_object_id(bucket_id: str) -> str:
@@ -277,13 +283,15 @@ def _verify_purchase_invoice_evidence(
     evidence_id = command.purchase_invoice_evidence_id
     if evidence_id is None:
         return
+    named = (evidence_id,)
     reference = classify_evidence_reference(
         evidence_id,
         bucket_id=command.bucket_id,
         evidence_records=evidence_records,
-        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(
-            operation=operation
-        ),
+        # The invoice space is consulted for this one id, so only its row is read.
+        invoices=lambda: resolve_invoice_repository(
+            bucket_id=command.bucket_id, repository=invoice_repository
+        ).load_by_ids(named, operation=operation),
     )
     if reference.is_acceptable:
         return

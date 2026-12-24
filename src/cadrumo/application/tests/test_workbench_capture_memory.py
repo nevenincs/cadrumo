@@ -560,6 +560,20 @@ def test_a_stored_answers_refresh_tells_the_session_only_when_it_stored_somethin
     assert not memory.keeps_stored_answers_refresh()
 
 
+def test_a_memory_told_to_keep_no_refresh_starts_none() -> None:
+    """A process that only reads a profile keeps no way to store answers or read a form again behind a read."""
+    ran: list[str] = []
+    memory = WorkbenchCaptureMemoryOwner(refreshes=False).for_profile(_PROFILE_ID)
+
+    memory.keep_stored_answers_refresh(lambda: bool(ran.append("answers")) or True)
+    memory.keep_form_refresh(lambda: ran.append("form"))
+
+    assert not memory.keeps_stored_answers_refresh()
+    assert memory.refresh_stored_answers() is None
+    assert memory.refresh_form() is None
+    assert ran == []
+
+
 def _declaration_target_derivations(action: Callable[[], object]) -> int:
     """Count calls into the real declaration target derivation while ``action`` runs."""
     from ..modelo.declaration_targets import declaration_targets

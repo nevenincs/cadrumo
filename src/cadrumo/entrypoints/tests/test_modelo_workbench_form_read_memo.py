@@ -32,6 +32,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from ...adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
 from ...application.modelo.edit_models import (
@@ -60,6 +61,7 @@ from ...core.diagnostic_log import DiagnosticFormatter
 from ...core.external_constants import OutputLanguage
 from ...core.hashing import content_hash_hex
 from ...core.logging import LOG_FILE_FORMAT
+from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..operation_composition_inputs import build_modelo_workbench_read_ports
 from .executor_context_stand_ins import RecordedEvents, RecordedOperands, UninterruptedCancellation
@@ -295,6 +297,19 @@ def test_a_write_to_the_profile_moves_the_epoch_and_the_next_read_is_fresh(reade
     assert reader.keys[0].store_epoch != reader.keys[1].store_epoch
     assert reader.builds == 2
     assert after.calculation_revision_id != before.calculation_revision_id
+
+
+def test_a_read_keeping_what_it_derived_leaves_the_epoch_and_the_next_read_is_served(reader: _Reader) -> None:
+    bucket_id = reader.work.work_unit.bucket_id
+    reader.read()
+
+    LedgerMonthResultStore(secure_object_repository_for_bucket(bucket_id), bucket_id).keep_result(
+        "iva-rows-0A", now().strftime("%Y-%m"), b"derived by a read beside the form"
+    )
+    reader.read()
+
+    assert reader.keys[0].store_epoch == reader.keys[1].store_epoch
+    assert reader.builds == 1
 
 
 def _logged_fields(record: logging.LogRecord) -> dict[str, object]:

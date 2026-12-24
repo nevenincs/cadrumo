@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.profile.usage_ratios import load_usage_ratios
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import LEDGER_READINESS_REPORT_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.ledger import preflight as preflight_module
@@ -48,6 +50,11 @@ def authority() -> Iterator[PinnedAuthorityOperation]:
         yield operation
 
 
+def _store_epoch(objects: SecureObjectRepository) -> Callable[[], str]:
+    """The epoch a session holds its reads under: what reads keep of their own derivations is left out of it."""
+    return partial(objects.content_epoch, excluding=frozenset({LEDGER_READINESS_REPORT_NAMESPACE.namespace}))
+
+
 def _save(objects: SecureObjectRepository, operation: PinnedAuthorityOperation, *row_ids: str) -> None:
     TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(
         TransactionCatalogue.from_transactions(
@@ -75,7 +82,7 @@ def test_a_preflight_of_an_unchanged_store_is_served_again_and_a_write_reads_it_
     secure_objects: SecureObjectRepository, authority: PinnedAuthorityOperation
 ) -> None:
     _save(secure_objects, authority, "row-one")
-    held = HeldLedgerPreflight(reports=LedgerPreflightReports(), store_epoch=secure_objects.content_epoch)
+    held = HeldLedgerPreflight(reports=LedgerPreflightReports(), store_epoch=_store_epoch(secure_objects))
 
     first = _preflight(secure_objects, authority, held)
     again = _preflight(secure_objects, authority, held)
@@ -91,7 +98,7 @@ def test_a_report_kept_yesterday_is_not_served_today(
     secure_objects: SecureObjectRepository, authority: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _save(secure_objects, authority, "row-one")
-    held = HeldLedgerPreflight(reports=LedgerPreflightReports(), store_epoch=secure_objects.content_epoch)
+    held = HeldLedgerPreflight(reports=LedgerPreflightReports(), store_epoch=_store_epoch(secure_objects))
     monkeypatch.setattr(preflight_module, "today_madrid", lambda: _CHECKED_ON)
     yesterday = _preflight(secure_objects, authority, held)
     monkeypatch.setattr(preflight_module, "today_madrid", lambda: _CHECKED_ON + timedelta(days=1))
@@ -105,7 +112,8 @@ def test_a_report_built_while_the_store_moved_or_after_the_session_closed_is_not
 ) -> None:
     _save(secure_objects, authority, "row-one")
     reports = LedgerPreflightReports()
-    epoch = secure_objects.content_epoch()
+    store_epoch = _store_epoch(secure_objects)
+    epoch = store_epoch()
     key = LedgerPreflightMemoKey(
         bucket_id=_BUCKET_ID,
         period=_QUARTER,
@@ -114,7 +122,7 @@ def test_a_report_built_while_the_store_moved_or_after_the_session_closed_is_not
         checked_on=_CHECKED_ON,
         store_epoch=epoch,
     )
-    held = HeldLedgerPreflight(reports=reports, store_epoch=secure_objects.content_epoch)
+    held = HeldLedgerPreflight(reports=reports, store_epoch=store_epoch)
     built: list[LedgerPreflightReport] = []
 
     def build_while_writing() -> LedgerPreflightReport:
@@ -124,7 +132,7 @@ def test_a_report_built_while_the_store_moved_or_after_the_session_closed_is_not
         return report
 
     reports.report(key, build_while_writing, store_epoch=held.store_epoch)
-    assert secure_objects.content_epoch() != epoch
+    assert store_epoch() != epoch
     second = reports.report(key, build_while_writing, store_epoch=held.store_epoch)
     assert len(built) == 2
     assert second is built[1]
@@ -136,7 +144,7 @@ def test_a_report_built_while_the_store_moved_or_after_the_session_closed_is_not
         raw_afectacion_ratio=None,
         logical_generation=key.logical_generation,
         checked_on=key.checked_on,
-        store_epoch=secure_objects.content_epoch(),
+        store_epoch=store_epoch(),
     )
     reports.report(closed_key, lambda: built[0], store_epoch=held.store_epoch)
     assert reports.report(closed_key, lambda: built[1], store_epoch=held.store_epoch) is built[1]

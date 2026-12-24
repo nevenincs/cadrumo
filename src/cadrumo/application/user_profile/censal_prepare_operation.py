@@ -34,6 +34,7 @@ from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
 )
+from ..operations.second_process_read import reads_in_serving_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..persistence_errors import PersistenceDegradationError
 from .access_errors import ProfileAccessRefusedError
@@ -171,6 +172,8 @@ def _prepare_exact_profile(
     return projection
 
 
+# Its census readback opens the operation journal, whose index upkeep belongs to the process that writes it.
+@reads_in_serving_process
 class CensalPrepareOperationExecutor:
     """Read the current profile record and publish its bounded preparation."""
 

@@ -1,7 +1,8 @@
 """The models a profile's first reads build, and the public schemas of the operations its views open with.
 
-:data:`FIRST_READ_MODELS` were recorded as built inside the first status and
-calendar reads of a signed-in worker. :data:`FIRST_VIEW_SCHEMA_MODELS` are the
+:data:`FIRST_READ_MODELS` were recorded as built inside the first status,
+calendar, AEAT sync, ledger list and declaration revision, binding and form
+reads of a signed-in worker. :data:`FIRST_VIEW_SCHEMA_MODELS` are the
 request and result models of every operation composed together with one the
 desktop submits on opening a view, whose schemas each such composition proves.
 A model missing here is built and proven on first use as before; a renamed one
@@ -10,7 +11,7 @@ fails :func:`prepare_first_read_models` and its test.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from importlib import import_module
 from types import ModuleType
 from typing import Final
@@ -21,6 +22,10 @@ from ..core.deferred_models import DeferredModels, build_deferred_models, named_
 FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
     DeferredModels("cadrumo.adapters.persistence.operations.journal", ("OperationReplayRequest",)),
     DeferredModels("cadrumo.adapters.persistence.operations.journal_validation", ("OperationJournalRecord",)),
+    DeferredModels(
+        "cadrumo.adapters.persistence.profile.calculation_revision_override_migration",
+        ("CalculationRevisionOverrideMigrationResult",),
+    ),
     DeferredModels("cadrumo.adapters.persistence.storage.envelope.contract", ("Envelope",)),
     DeferredModels("cadrumo.adapters.persistence.storage.master_key.idle_timeout", ("IdleEvaluation",)),
     DeferredModels("cadrumo.adapters.persistence.storage.runtime", ("StorageRuntime",)),
@@ -30,10 +35,15 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
     DeferredModels(
         "cadrumo.adapters.persistence.storage.sql.secure_object_records", ("SecureObjectRecord", "SecureObjectRawRow")
     ),
+    DeferredModels("cadrumo.application.actividad_asset.history", ("ActivityAssetHistory",)),
+    DeferredModels("cadrumo.application.aeat_sync.workspace", ("AeatSyncWorkspaceSourceObservationV1",)),
     DeferredModels(
         "cadrumo.application.aggregation.source_mesh", ("CalculationSourceContext", "CalculationSourceResolution")
     ),
+    DeferredModels("cadrumo.application.calculations.observations_repository", ("ObservationLayers",)),
     DeferredModels("cadrumo.application.filing.producer_snapshot", ("TaxpayerIdentityFacts", "PresenterIdentity")),
+    DeferredModels("cadrumo.application.ledger.list_query", ("LedgerTransactionListQuery",)),
+    DeferredModels("cadrumo.application.live.filed_register_ledger", ("FiledRegisterLedger",)),
     DeferredModels(
         "cadrumo.application.modelo.declarations_calendar",
         (
@@ -62,8 +72,28 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
             "DeclarationsWorkspaceZoneStateV1",
         ),
     ),
+    DeferredModels("cadrumo.application.modelo.edit_baseline_projection", ("ModeloEditApplyBaselineV1",)),
+    DeferredModels("cadrumo.application.modelo.edit_models", ("ModeloEditSubmissionV1", "ModeloEditRefusedV1")),
+    DeferredModels("cadrumo.application.modelo.query_read_contracts", ("ModeloBindingsResolveProjection",)),
+    DeferredModels("cadrumo.application.modelo.typed_query_contracts", ("ModeloBindingsResolveTypedProjection",)),
     DeferredModels("cadrumo.application.modelo.verification_projection", ("ModeloArgumentSnapshot",)),
+    DeferredModels("cadrumo.application.modelo.work_form_declaration_facts", ("ModeloFormCalculationNote",)),
+    DeferredModels(
+        "cadrumo.application.modelo.work_form_models", ("ModeloFormField", "ModeloFormSection", "ModeloWorkForm")
+    ),
     DeferredModels("cadrumo.application.modelo.work_plazo", ("ModeloWorkConditionalRecargoPreview",)),
+    DeferredModels("cadrumo.application.modelo.work_review", ("ModeloWorkReviewCasilla",)),
+    DeferredModels("cadrumo.application.modelo.workbench_operations", ("ModeloEditRenewRequest",)),
+    DeferredModels(
+        "cadrumo.application.modelo.workbench_projection",
+        (
+            "ModeloWorkbenchFormProjectionV1",
+            "PublicModeloWorkFormLoadV1",
+            "PublicModeloWorkForm",
+            "PublicModeloFormPage",
+            "PublicModeloFormSection",
+        ),
+    ),
     DeferredModels(
         "cadrumo.application.operations.error_detail", ("OperationErrorDetailV1", "OperationErrorContextEntryV1")
     ),
@@ -219,14 +249,24 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
             "ModeloApplicabilityExclusion",
         ),
     ),
+    DeferredModels("cadrumo.domain.calculations.registry.bindings_previous_filing", ("PreviousFilingProvider",)),
     DeferredModels("cadrumo.domain.calculations.registry.facts.resolution", ("EventFactQuery", "ScalarFactQuery")),
     DeferredModels("cadrumo.domain.calculations.registry.profile_grounding", ("ProfileKeyGrounding",)),
-    DeferredModels("cadrumo.domain.calculations.registry.schema", ("ModeloRevision",)),
+    DeferredModels("cadrumo.domain.calculations.registry.query_builders", ("ResolvedRegistryQueryContext",)),
+    DeferredModels("cadrumo.domain.calculations.registry.query_reports", ("ModeloBindingQueryRow",)),
+    DeferredModels("cadrumo.domain.calculations.registry.runtime_catalogues", ("RuntimeRegistryCatalogues",)),
+    DeferredModels(
+        "cadrumo.domain.calculations.registry.schema", ("ModeloRevision", "ModeloDefinition", "RegistrySnapshot")
+    ),
+    DeferredModels("cadrumo.domain.calculations.registry.schema_catalogues", ("RegistryCatalogues",)),
     DeferredModels("cadrumo.domain.calculations.registry.schema_deadlines", ("DeadlineWindowDefinition",)),
+    DeferredModels("cadrumo.domain.calculations.registry.schema_exports", ("ExportLayoutDefinition",)),
+    DeferredModels("cadrumo.domain.calculations.registry.schema_form_layouts", ("FormLayoutDefinition",)),
     DeferredModels(
         "cadrumo.domain.calculations.registry.schema_references", ("TemporalSupportEnvelope", "SourceReference")
     ),
     DeferredModels("cadrumo.domain.calculations.registry.schema_revision_members", ("ApplicabilityRuleDefinition",)),
+    DeferredModels("cadrumo.domain.calculations.registry.schema_surfaces", ("CalculationCompletenessManifest",)),
     DeferredModels(
         "cadrumo.domain.calculations.registry.snapshot_globals",
         (
@@ -234,6 +274,7 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
             "SnapshotGlobalCatalogues",
         ),
     ),
+    DeferredModels("cadrumo.domain.calculations.registry.temporal", ("ModeloDirectoryMetadata",)),
     DeferredModels("cadrumo.domain.categories.profile", ("CategoryProfile",)),
     DeferredModels(
         "cadrumo.domain.categories.proportionality",
@@ -272,10 +313,15 @@ FIRST_READ_MODELS: Final[tuple[DeferredModels, ...]] = (
     ),
     DeferredModels("cadrumo.domain.invoices.catalogue", ("InvoiceCatalogue",)),
     DeferredModels("cadrumo.domain.modelos.calculation_revision", ("CalculationRevisionCatalogue",)),
+    DeferredModels("cadrumo.domain.modelos.calculation_revision_aggregate", ("CalculationRevisionAggregateContext",)),
+    DeferredModels(
+        "cadrumo.domain.modelos.calculation_revision_rendering", ("CalculationRenderingSnapshot", "SavedRenderingBody")
+    ),
     DeferredModels("cadrumo.domain.modelos.filing_record", ("ModeloRecordCatalogue",)),
     DeferredModels("cadrumo.domain.modelos.verification_report", ("VerificationReportCatalogue",)),
-    DeferredModels("cadrumo.domain.modelos.work_unit", ("WorkUnitCatalogue",)),
+    DeferredModels("cadrumo.domain.modelos.work_unit", ("WorkUnitCatalogue", "WorkUnit")),
     DeferredModels("cadrumo.domain.transactions.models", ("TransactionCatalogue",)),
+    DeferredModels("cadrumo.domain.transactions.own_accounts", ("OwnAccountRegister",)),
     DeferredModels("cadrumo.domain.usage_ratios.model", ("UsageRatioProfile",)),
     DeferredModels("cadrumo.domain.user_profile.setup_answers", ("SetupAnswers",)),
     DeferredModels("cadrumo.domain.user_profile.values", ("UserProfileRecord",)),
@@ -296,6 +342,10 @@ FIRST_VIEW_SCHEMA_MODELS: Final[tuple[DeferredModels, ...]] = (
     ),
     DeferredModels("cadrumo.application.ledger.list_operation", ("LedgerListRequest", "LedgerListProjection")),
     DeferredModels("cadrumo.application.ledger.status_operation", ("LedgerStatusRequest", "LedgerStatusProjection")),
+    DeferredModels(
+        "cadrumo.application.live.notification_messages_operation",
+        ("NotificationMessagesRequest", "NotificationMessagesPublicResultV1"),
+    ),
     DeferredModels(
         "cadrumo.application.live.notifications_read_operation",
         (
@@ -333,13 +383,22 @@ def imported_models(declarations: tuple[DeferredModels, ...]) -> Iterator[tuple[
     return ((import_module(declaration.module), declaration.names) for declaration in declarations)
 
 
-def prepare_first_read_models() -> int:
-    """Build the first reads' deferred models and prove the first views' schemas now; return how many were deferred."""
-    built = build_deferred_models(imported_models(FIRST_READ_MODELS)) + build_deferred_models(
-        imported_models(FIRST_VIEW_SCHEMA_MODELS)
-    )
-    for model in named_models(imported_models(FIRST_VIEW_SCHEMA_MODELS)):
-        strict_model_json_schema(model)
+def prepare_first_read_models(proceed: Callable[[], bool] = lambda: True) -> int:
+    """Build the first reads' deferred models and prove the first views' schemas now; return how many were deferred.
+
+    ``proceed`` is asked before each defining module; once it says no, the
+    rest is left to the reads that first need it.
+    """
+    built = 0
+    for declaration in (*FIRST_READ_MODELS, *FIRST_VIEW_SCHEMA_MODELS):
+        if not proceed():
+            return built
+        built += build_deferred_models(imported_models((declaration,)))
+    for declaration in FIRST_VIEW_SCHEMA_MODELS:
+        if not proceed():
+            return built
+        for model in named_models(imported_models((declaration,))):
+            strict_model_json_schema(model)
     return built
 
 

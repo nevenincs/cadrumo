@@ -538,6 +538,13 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
     """Compares sealed revisions with their invoices; unbound, that comparison reads as unavailable."""
     payer_fact_answers: PayerFactAnswerStore | None = None
     """The profile's stored ledger payer-fact answers; unbound, the calendar resolves the invoices on every read."""
+    store_closed: Callable[[BaseException], bool] | None = None
+    """Says whether a failure met the profile's store with its key no longer held in this process.
+
+    A session's key is released before its reads end, so a background refresh
+    meeting this has seen its session end and stops without reporting a
+    failure. Unbound, every failure a refresh meets is reported as one.
+    """
     capture_memory: WorkbenchCaptureMemory | None = None
     calendar_aeat_reader: Callable[[], CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]] | None = None
     """The session's reusable capture work; every capture recomputes everything without one."""
@@ -1093,9 +1100,86 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         store = self.payer_fact_answers
         ports = self.ledger_action_ports
         stored = False
-        if store is not None and ports is not None and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue):
-            stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
-        return self._refresh_kept_readiness(memory) or stored
+        try:
+            if (
+                store is not None
+                and ports is not None
+                and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue)
+            ):
+                stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
+            stored = self._refresh_kept_readiness(memory) or stored
+            # No read serves a row month by itself, so preparing them stores nothing a read is told of.
+            self._prepare_kept_row_months(memory)
+        except Exception as error:
+            if not self._store_closed(error):
+                raise
+            # The session ended under the refresh; what it left is the next session's to bring up to date.
+            diagnostic_event(_LOGGER, "stored_answers_refresh_ended", fields=diagnostic_error_fields(error))
+        return stored
+
+    def _store_closed(self, error: BaseException) -> bool:
+        return self.store_closed is not None and self.store_closed(error)
+
+    def _prepare_kept_row_months(self, memory: WorkbenchCaptureMemory) -> None:
+        """Keep ahead of its calculation the row months each declaration's period reads, newest period first.
+
+        A calculation derives what a month's rows yield whenever the month is
+        not kept current, which is every month after a start under a new
+        authority. Preparing them here, a month at a time and only while no
+        request is being served, leaves the first calculation nothing to
+        derive. A calculation issued meanwhile is served as ever: it finds the
+        months kept so far and derives the rest itself.
+        """
+        from ..core.aggregation import BindingSourceKind
+        from ..core.period import Period, StandardPeriodCode
+        from .aggregation.iva_row_months import prepare_iva_row_months
+        from .ledger.preflight import HomeOfficeRatioScreen
+        from .ledger.preflight_row_months import prepare_preflight_row_months
+        from .modelo.calculate_input import revision_for_work_unit
+
+        ports = self.ledger_action_ports
+        if ports is None:
+            return
+
+        def going_on() -> bool:
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_STORED_ANSWERS_REFRESH_QUIET_SECONDS)
+
+        rows = ports.transaction_repository
+        try:
+            units = sorted(
+                (unit for unit in self.work_unit_repository.load().values() if unit.period.has_date_span()),
+                key=lambda unit: (unit.period.end_date, unit.period.start_date),
+                reverse=True,
+            )
+            prepared: set[tuple[str, Period]] = set()
+            for unit in units:
+                wanted = [("preflight", unit.period)]
+                bindings = revision_for_work_unit(unit, operation=self.operation).bindings
+                if any(binding.source is BindingSourceKind.LEDGER_IVA_AGGREGATION for binding in bindings):
+                    year = Period.from_year_and_code(unit.period.filing_year, StandardPeriodCode.ANNUAL.value)
+                    wanted += [("iva", unit.period), ("iva", year)]
+                for kind, period in wanted:
+                    if (kind, period) in prepared:
+                        continue
+                    prepared.add((kind, period))
+                    went_through = (
+                        prepare_iva_row_months(rows, period, operation=self.operation, going_on=going_on)
+                        if kind == "iva"
+                        else prepare_preflight_row_months(
+                            rows,
+                            period,
+                            home_office=HomeOfficeRatioScreen(self.operation),
+                            operation=self.operation,
+                            going_on=going_on,
+                        )
+                    )
+                    if not went_through:
+                        return
+        except Exception as error:
+            if self._store_closed(error):
+                raise
+            # The calculation that reads a month derives it itself and reports any failure there.
+            diagnostic_event(_LOGGER, "kept_row_months_preparation_failed", fields=diagnostic_error_fields(error))
 
     def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> bool:
         """Check the readiness periods a write reached or none kept yet, deferring to the requests being served.
@@ -1135,6 +1219,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     )
                 )
         except Exception as error:
+            if self._store_closed(error):
+                raise
             # The next readiness read checks its period itself and reports any failure there.
             diagnostic_event(_LOGGER, "ledger_readiness_refresh_failed", fields=diagnostic_error_fields(error))
             memory.note_stored_answers_refresh_failed()
@@ -1159,6 +1245,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     going_on=going_on,
                 )
         except Exception as error:
+            if self._store_closed(error):
+                raise
             # The next read resolves the invoices itself and reports any failure there.
             diagnostic_event(_LOGGER, "payer_fact_answers_refresh_failed", fields=diagnostic_error_fields(error))
             memory.note_stored_answers_refresh_failed()

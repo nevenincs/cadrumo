@@ -17,10 +17,14 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.hashing import content_hash_hex
 from ...core.package_version import PACKAGE_VERSION
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +65,26 @@ class MonthResultStore(Protocol):
         ...
 
 
+@runtime_checkable
+class KeepsMonthResults(Protocol):
+    """A reader of a bucket's rows that can say where the bucket's kept month results live."""
+
+    def kept_month_results(self) -> MonthResultStore | None:
+        """Return the bucket's kept month results, or ``None`` when this reader has nowhere to keep any."""
+        ...
+
+    def out_of_window_summary(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> OutOfWindowTransactionSummary | None:
+        """Return what a partition of ``[start, end]`` says of the rows outside it, decrypting none."""
+        ...
+
+
+def month_results_of(reader: object) -> MonthResultStore | None:
+    """Return the kept month results ``reader`` reaches, or ``None`` when it reaches none."""
+    return reader.kept_month_results() if isinstance(reader, KeepsMonthResults) else None
+
+
 def month_span(month: str) -> tuple[date, date]:
     """Return the first and last day of the month ``month`` names as ``YYYY-MM``."""
     year, number = int(month[:4]), int(month[5:7])
@@ -75,26 +99,22 @@ def current_month_results(
     inputs: str,
     store: MonthResultStore,
     derive: Callable[[str], bytes],
+    derivation: str | None = None,
 ) -> dict[str, bytes]:
     """Return every month's result of ``kind``, deriving again each month whose kept one is not current.
 
-    ``inputs`` names everything but the month's rows and this product build
-    the result is derived from. ``derive`` reads one month's rows and returns
-    its result, which is kept for the next read. A result another build kept
-    is derived again: its words and its shape are that build's.
+    ``inputs`` names everything but the month's rows and the code the result
+    is derived by. ``derive`` reads one month's rows and returns its result,
+    which is kept for the next read. Without ``derivation`` a result another
+    build kept is derived again: its words and its shape are that build's.
+    A kind that names its ``derivation`` instead answers for it: the name
+    moves whenever what the kind derives from the same rows and inputs
+    changes, so a build that left it alone serves what an earlier one kept.
     """
     kept = store.kept_results(kind, stamps)
     results: dict[str, bytes] = {}
     for month, stamp in sorted(stamps.items()):
-        state = content_hash_hex(
-            {
-                "product": PACKAGE_VERSION,
-                "inputs": inputs,
-                "month": month,
-                "rows": stamp.row_count,
-                "revision": stamp.revision,
-            }
-        ).encode("ascii")
+        state = _state(month, stamp, inputs=inputs, derivation=derivation)
         held = kept.get(month)
         if held is not None and held.startswith(state + b"\n"):
             results[month] = held[len(state) + 1 :]
@@ -104,4 +124,41 @@ def current_month_results(
     return results
 
 
-__all__ = ["MonthResultStore", "MonthStamp", "current_month_results", "month_span"]
+def keep_month_result(
+    month: str,
+    stamp: MonthStamp,
+    payload: bytes,
+    *,
+    kind: str,
+    inputs: str,
+    store: MonthResultStore,
+    derivation: str | None = None,
+) -> None:
+    """Keep ``payload`` as the result of ``kind`` derived for ``month`` in the state ``stamp`` and ``inputs`` name.
+
+    For a reader that found what :func:`current_month_results` served unusable and derived the month again.
+    """
+    store.keep_result(kind, month, _state(month, stamp, inputs=inputs, derivation=derivation) + b"\n" + payload)
+
+
+def _state(month: str, stamp: MonthStamp, *, inputs: str, derivation: str | None) -> bytes:
+    return content_hash_hex(
+        {
+            "product": PACKAGE_VERSION if derivation is None else f"derivation:{derivation}",
+            "inputs": inputs,
+            "month": month,
+            "rows": stamp.row_count,
+            "revision": stamp.revision,
+        }
+    ).encode("ascii")
+
+
+__all__ = [
+    "KeepsMonthResults",
+    "MonthResultStore",
+    "MonthStamp",
+    "current_month_results",
+    "keep_month_result",
+    "month_results_of",
+    "month_span",
+]

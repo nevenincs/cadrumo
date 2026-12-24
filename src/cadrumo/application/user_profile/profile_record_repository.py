@@ -24,6 +24,7 @@ from uuid import UUID
 
 from ...core.paths import effective_storage_root
 from ...core.process_binding import ProcessScopedBinding
+from ...core.reading_process import refuse_migration_in_reading_process
 from ...core.time.clock import now as clock_utc_now
 from ...domain.buckets.event import BucketEventType
 from ...domain.user_profile.errors import ProfileNotFoundError
@@ -412,6 +413,7 @@ class ProfileRecordRepository:
         except ProfileRecordMigrationRequiredError:
             if not migrate_schema:
                 raise
+            refuse_migration_in_reading_process()
             migrate_profile_record_on_open(self.session, root=self._root)
             return store.load().record
 

@@ -794,12 +794,36 @@ class IvaClassificationInputs:
     rate_territories: frozenset[IvaTerritorialScope]
 
 
+@dataclass(frozen=True, slots=True)
+class _ClassificationInputsKey:
+    """The date a shared classification projection is resolved for, besides the generation."""
+
+    effective_date: date
+
+
 def resolve_iva_classification_inputs(
     *,
     effective_date: date,
     operation: PinnedAuthorityOperation,
 ) -> IvaClassificationInputs:
-    """Project the dated classification fact into typed evaluator inputs."""
+    """Project the dated classification fact into typed evaluator inputs.
+
+    The projection reads only the published registry of ``operation``'s pinned
+    generation, so its predicates are compiled once per generation and date and
+    shared by every later read; a reader of another generation compiles afresh.
+    """
+    return operation.retained_projection(
+        _ClassificationInputsKey(effective_date=effective_date),
+        kind=IvaClassificationInputs,
+        build=lambda: _build_iva_classification_inputs(effective_date=effective_date, operation=operation),
+    )
+
+
+def _build_iva_classification_inputs(
+    *,
+    effective_date: date,
+    operation: PinnedAuthorityOperation,
+) -> IvaClassificationInputs:
     from ..calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
     from ..calculations.registry.iva_rate_kind_catalogue import resolve_iva_rate_kind_catalogue
 

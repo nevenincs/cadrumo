@@ -107,7 +107,7 @@ class OperationRequest[RequestPayloadT: BaseModel](BaseModel):
             reject_mutable_annotations=False,
             require_validated_defaults=False,
         )
-        _require_deeply_immutable_payload(self.payload, path="payload", visiting=set())
+        _require_deeply_immutable_payload(self.payload, path="payload", visiting=set(), checked={type(self.payload)})
         return self
 
 
@@ -415,27 +415,38 @@ def new_operation_id() -> str:
 _IMMUTABLE_SCALARS = (str, bytes, int, float, bool, Decimal, UUID, date, datetime, time, timedelta, PurePath, Enum)
 
 
-def _require_deeply_immutable_payload(value: object, *, path: str, visiting: set[int]) -> None:
-    """Refuse payload state that can change after request validation."""
+def _require_deeply_immutable_payload(
+    value: object, *, path: str, visiting: set[int], checked: set[type[BaseModel]]
+) -> None:
+    """Refuse payload state that can change after request validation.
+
+    ``checked`` holds the model classes whose graph this walk has already
+    accepted: a class's contract depends on the class alone, so a request of
+    many rows of one model checks that model once, not once per row.
+    """
     if value is None or isinstance(value, _IMMUTABLE_SCALARS):
         return
     identity = id(value)
     if identity in visiting:
         raise ValueError(f"operation request {path} contains a cyclic reference")
     if isinstance(value, BaseModel):
-        require_strict_frozen_operation_model_graph(
-            type(value),
-            path=f"request {path}",
-            reject_mutable_annotations=False,
-            require_validated_defaults=False,
-        )
+        model_type = type(value)
+        if model_type not in checked:
+            require_strict_frozen_operation_model_graph(
+                model_type,
+                path=f"request {path}",
+                reject_mutable_annotations=False,
+                require_validated_defaults=False,
+            )
+            checked.add(model_type)
         visiting.add(identity)
         try:
-            for field_name in type(value).model_fields:
+            for field_name in model_type.model_fields:
                 _require_deeply_immutable_payload(
                     getattr(value, field_name),
                     path=f"{path}.{field_name}",
                     visiting=visiting,
+                    checked=checked,
                 )
         finally:
             visiting.remove(identity)
@@ -445,7 +456,7 @@ def _require_deeply_immutable_payload(value: object, *, path: str, visiting: set
     visiting.add(identity)
     try:
         for index, item in enumerate(value):
-            _require_deeply_immutable_payload(item, path=f"{path}[{index}]", visiting=visiting)
+            _require_deeply_immutable_payload(item, path=f"{path}[{index}]", visiting=visiting, checked=checked)
     finally:
         visiting.remove(identity)
 

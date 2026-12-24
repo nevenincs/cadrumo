@@ -56,7 +56,6 @@ class _SigningInLease(ObservedClient):
         entries = {entry.contract.definition_id: entry for entry in load_operation_contract_manifest().operations}
         self.description = entries[AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID].description
         self.approval = approval
-        self.runs: list[OperationRun] = []
 
     @override
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
@@ -68,7 +67,6 @@ class _SigningInLease(ObservedClient):
         if isinstance(request, OperationObserve):
             return super().operation(request, deadline=deadline)
         assert isinstance(request, OperationRun), request
-        self.runs.append(request)
         return OperationRan(
             request_id=request.request_id,
             runtime_boot_id=uuid4(),
@@ -171,8 +169,6 @@ async def test_a_waiting_execute_returns_as_soon_as_the_approval_is_asked_for() 
     assert time.monotonic() - began < _WAIT_SECONDS
     assert "completion" not in reply
     _assert_told(reply)
-    # The runtime's own wait ends only at settlement, so this operation is never waited for there.
-    assert [run.settle_wait_ms for run in lease.runs] == [0]
 
 
 @pytest.mark.anyio

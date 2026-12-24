@@ -68,6 +68,7 @@ from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.second_process_read import reads_in_serving_process
 from ..overview.calendar_evidence_sources import is_active_aeat_filing_status
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -524,6 +525,8 @@ def _load_aeat_sync_status(
     )
 
 
+# Its census readback opens the operation journal, whose index upkeep belongs to the process that writes it.
+@reads_in_serving_process
 class AeatSyncStatusExecutor:
     """Judge the sync areas in the authenticated profile worker, contacting nothing."""
 

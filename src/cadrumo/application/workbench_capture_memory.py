@@ -228,15 +228,22 @@ class WorkbenchCaptureMemory:
 
     ``deferred`` answers whether the process is serving requests a background
     refresh must not slow; without it a refresh never waits. ``refreshed`` is
-    told each time a stored-answers refresh stored something.
+    told each time a stored-answers refresh stored something. Without
+    ``refreshes`` the memory keeps no way to refresh in the background: a
+    process that only reads the profile starts no work that outlives a read.
     """
 
     def __init__(
-        self, *, deferred: Callable[[], bool] | None = None, refreshed: Callable[[], None] | None = None
+        self,
+        *,
+        deferred: Callable[[], bool] | None = None,
+        refreshed: Callable[[], None] | None = None,
+        refreshes: bool = True,
     ) -> None:
         """Create the empty slots one session reuses."""
         self._deferred = deferred
         self._refreshed = refreshed
+        self._refreshes = refreshes
         self._ended = Event()
         self.calendar: WorkbenchMemoSlot[WorkbenchCalendarMemoKey, WorkbenchCalendarWork] = WorkbenchMemoSlot()
         self.declaration_targets: WorkbenchMemoSlot[DeclarationTargetsMemoKey, tuple[DeclarationTarget, ...]] = (
@@ -257,7 +264,7 @@ class WorkbenchCaptureMemory:
     def keep_form_refresh(self, refresh: Callable[[], None]) -> None:
         """Keep how to read again the form this session was last served, for :meth:`refresh_form`."""
         with self._refresh_lock:
-            if not self._closed:
+            if self._refreshes and not self._closed:
                 self._form_refresh = refresh
 
     def keep_stored_answers_refresh(self, refresh: Callable[[], bool]) -> None:
@@ -268,7 +275,7 @@ class WorkbenchCaptureMemory:
         ``refresh`` answers whether it stored anything.
         """
         with self._refresh_lock:
-            if not self._closed:
+            if self._refreshes and not self._closed:
                 self._stored_answers_refresh = refresh
 
     def keeps_stored_answers_refresh(self) -> bool:
@@ -392,12 +399,17 @@ class WorkbenchCaptureMemoryOwner:
     """
 
     def __init__(
-        self, *, deferred: Callable[[], bool] | None = None, refreshed: Callable[[], None] | None = None
+        self,
+        *,
+        deferred: Callable[[], bool] | None = None,
+        refreshed: Callable[[], None] | None = None,
+        refreshes: bool = True,
     ) -> None:
-        """Start holding no memory; ``deferred`` and ``refreshed`` go to every memory it hands out."""
+        """Start holding no memory; the arguments go to every memory it hands out."""
         self._lock = Lock()
         self._deferred = deferred
         self._refreshed = refreshed
+        self._refreshes = refreshes
         self._held: tuple[str, WorkbenchCaptureMemory] | None = None
 
     def for_profile(self, profile_id: str) -> WorkbenchCaptureMemory:
@@ -406,7 +418,9 @@ class WorkbenchCaptureMemoryOwner:
             held = self._held
             if held is not None and held[0] == profile_id:
                 return held[1]
-            memory = WorkbenchCaptureMemory(deferred=self._deferred, refreshed=self._refreshed)
+            memory = WorkbenchCaptureMemory(
+                deferred=self._deferred, refreshed=self._refreshed, refreshes=self._refreshes
+            )
             self._held = (profile_id, memory)
         if held is not None:
             held[1].close()

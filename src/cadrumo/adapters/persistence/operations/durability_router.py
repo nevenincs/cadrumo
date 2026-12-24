@@ -39,6 +39,8 @@ from ....application.operations.persistence.leases import (
     OperationOwnerLease,
 )
 from ....application.operations.persistence.replay import OperationReplayLimit, OperationReplayPage
+from ....application.operations.second_process_read import SerializedOperandStore
+from ....core.errors.hierarchy import InternalInvariantError
 from ....core.identity.digest import ContentDigest
 from .ephemeral_store import EphemeralOperationStore
 from .run_index import ActiveProfileRunIndexer
@@ -263,6 +265,13 @@ class DurabilityRoutedOperationPersistence(
     @override
     async def put(self, operand: BaseModel, *, written_at: datetime) -> ContentDigest:
         return await self._operands.put(operand, written_at=written_at)
+
+    async def put_serialized(self, payload: bytes, *, written_at: datetime) -> ContentDigest:
+        """Keep a recorded operation's operand that is already in its stored form."""
+        operands = self._operands
+        if not isinstance(operands, SerializedOperandStore):
+            raise InternalInvariantError("the durable operand store takes no operand in its stored form")
+        return await operands.put_serialized(payload, written_at=written_at)
 
     @override
     async def resolve[OperandT: BaseModel](

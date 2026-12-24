@@ -146,6 +146,7 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from ..storage.envelope.contract import Envelope
     from ..storage.sql.secure_object_records import SecureObjectDeletion
     from ..storage.sql.secure_objects import SecureObjectRepository
+    from .ledger_month_results import LedgerMonthResultStore
 
 
 _MONTH_TOTALS_ATTEMPTS = 8
@@ -1477,16 +1478,8 @@ class TransactionCatalogueRepository:
         )
         with self._objects.guarded_session_scope() as session:
             in_window_ids = self._in_window_ids(session, start, end)
-            out_count, min_filing_date, max_filing_date = session.execute(
-                select(
-                    func.count(ledger_transaction_index_table.c.id),
-                    func.min(ledger_transaction_index_table.c.filing_date),
-                    func.max(ledger_transaction_index_table.c.filing_date),
-                ).where(
-                    ledger_transaction_index_table.c.bucket_id == self._bucket_id,
-                    outside_condition,
-                ),
-            ).one()
+            out_of_window_summary = self._out_of_window_summary(session, start, end)
+            out_count = 0 if out_of_window_summary is None else out_of_window_summary.count
             out_of_window_rows: tuple[tuple[str, date], ...] = ()
             if out_count <= OUT_OF_WINDOW_ROW_PROJECTION_LIMIT:
                 projected_rows: list[tuple[str, date]] = []
@@ -1505,15 +1498,6 @@ class TransactionCatalogueRepository:
                 out_of_window_rows = tuple(projected_rows)
 
         transactions = self._load_transactions_by_ids(in_window_ids, read_context="partition read", operation=operation)
-        out_of_window_summary = (
-            None
-            if not out_count
-            else OutOfWindowTransactionSummary(
-                count=int(out_count),
-                min_filing_date=min_filing_date,
-                max_filing_date=max_filing_date,
-            )
-        )
         out_of_window_index_entries = project_out_of_window_index_entries(out_of_window_rows)
         _log.debug(
             "partitioned transaction catalogue via date index bucket_id=%s window=%s..%s in_window=%d out_of_window=%d",
@@ -1615,6 +1599,46 @@ class TransactionCatalogueRepository:
         self.require_row_layout(operation=operation)
         with self._objects.guarded_session_scope() as session:
             return tuple(sorted(self._in_window_ids(session, start, end)))
+
+    @translating_transaction_storage_failures
+    def out_of_window_summary(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> OutOfWindowTransactionSummary | None:
+        """Return the summary :meth:`partition_by_date_range` gives of the rows outside the window, decrypting none."""
+        self.require_row_layout(operation=operation)
+        with self._objects.guarded_session_scope() as session:
+            return self._out_of_window_summary(session, start, end)
+
+    def _out_of_window_summary(
+        self, session: Connection, start: date, end: date
+    ) -> OutOfWindowTransactionSummary | None:
+        """Count, from the plain index, the rows whose eligible date span lies outside ``[start, end]``."""
+        out_count, min_filing_date, max_filing_date = session.execute(
+            select(
+                func.count(ledger_transaction_index_table.c.id),
+                func.min(ledger_transaction_index_table.c.filing_date),
+                func.max(ledger_transaction_index_table.c.filing_date),
+            ).where(
+                ledger_transaction_index_table.c.bucket_id == self._bucket_id,
+                (ledger_transaction_index_table.c.eligible_from > end)
+                | (ledger_transaction_index_table.c.eligible_to < start),
+            ),
+        ).one()
+        if not out_count:
+            return None
+        return OutOfWindowTransactionSummary(
+            count=int(out_count), min_filing_date=min_filing_date, max_filing_date=max_filing_date
+        )
+
+    def kept_month_results(self) -> LedgerMonthResultStore:
+        """Return where this bucket's kept month results live, over the store its rows are read from.
+
+        Keeping one changes no record, so an operation that reads through this
+        repository does not account for it among its writes.
+        """
+        from .ledger_month_results import LedgerMonthResultStore
+
+        return LedgerMonthResultStore(self._objects.for_derived_content(), self._bucket_id)
 
     def _in_window_ids(self, session: Connection, start: date, end: date) -> set[str]:
         """Select from the plain index the ids of the rows whose eligible date span overlaps ``[start, end]``."""
