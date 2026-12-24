@@ -2269,6 +2269,9 @@ errors:
       and no thousands separator, for example 1234.56.
     decimal_text: This is not a number this field takes. Write digits with an optional
       decimal point and no thousands separator, for example 1234.56.
+    decimal_thousands: The point in this number could separate thousands, so it could
+      be read two ways. Write an amount with one or two decimals after the point,
+      for example 1234.5 or 1234.50, and thousands without a point, for example 1234.
   snapshot:
     ambiguous_revision_selection: 'More than one registry revision matches modelo
       %{modelo_id}: %{candidate_ids}.'

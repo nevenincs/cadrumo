@@ -1083,6 +1083,7 @@
 "errors.refused.unsupported_currency": "El codi de moneda indicat no és compatible.",
 "errors.request.decimal_comma": "Aquest número porta coma decimal. Escriu-lo amb punt decimal i sense separador de milers, per exemple 1234.56.",
 "errors.request.decimal_text": "Això no és un número que admeti aquest camp. Escriu xifres amb un punt decimal opcional i sense separador de milers, per exemple 1234.56.",
+"errors.request.decimal_thousands": "El punt d'aquest número podria separar els milers, així que es pot llegir de dues maneres. Escriu un import amb un o dos decimals després del punt, per exemple 1234.5 o 1234.50, i els milers sense punt, per exemple 1234.",
 "errors.snapshot.ambiguous_revision_selection": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració, o una data de referència, per seleccionar-ne una.",
 "errors.snapshot.filing_year_projected": "El model %{modelo_id} encara no té edició de %{filing_year}. El període %{period} es calcula amb les regles de %{authored_filing_year}, que serveixen per calcular i previsualitzar el model, però no per comprovar-lo per presentar-lo ni exportar-lo com a fitxer per a l'AEAT.",
@@ -1132,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "87436e13640b940a2b15b028b17e7eb917de96b3445ca027b684b5c6ea32bcd3"
+"source_sha256": "6db1bd29f5056397ffb4ee1a3fd539c99feeab9b7fb61aa29615b5533c4c24e0"
 }

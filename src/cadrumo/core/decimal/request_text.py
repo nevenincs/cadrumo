@@ -18,10 +18,12 @@ stay put; ``{field}`` in a template names the field being validated.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Annotated, Final
 
 from pydantic import Field
 
+from ..unit_proportion import is_unit_proportion
 from .formatting import format_decimal
 from .grammar import DECIMAL_TEXT_MAX_LENGTH, european_thousands_reading_is_ambiguous, try_parse_canonical_decimal
 
@@ -34,6 +36,16 @@ RequestDecimalText = Annotated[
 """The type of a request field holding decimal text."""
 
 _FIELD_PLACEHOLDER: Final = "{field}"
+
+
+class ThousandsReadingError(ValueError):
+    """Decimal text whose point may equally separate thousands, such as ``84.500``.
+
+    It carries the field's own wording like every other refusal here, and is a
+    type of its own so a caller that speaks the request's language can say why.
+    """
+
+
 _DEFAULT_REFUSAL: Final = "{field} must use canonical decimal text"
 
 
@@ -65,18 +77,32 @@ def canonical_request_decimal(
         The value in its canonical display form, with no trailing fraction zeros.
 
     Raises:
-        ValueError: With the field's own wording when the text does not conform.
+        ThousandsReadingError: With the field's own wording when the point may separate thousands.
+        ValueError: With the field's own wording when the text does not conform otherwise.
     """
     parsed = try_parse_canonical_decimal(value, signed=signed, max_fraction_digits=max_fraction_digits)
     if parsed is None:
+        ambiguous = european_thousands_reading_is_ambiguous(value)
         if negative_refusal is not None and not signed:
             negative = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=max_fraction_digits)
             if negative is not None and negative < 0:
                 raise ValueError(negative_refusal.replace(_FIELD_PLACEHOLDER, field_name))
         if fraction_refusal is not None and max_fraction_digits is not None:
-            stripped = value.strip()
-            uncapped = try_parse_canonical_decimal(stripped, signed=True, max_fraction_digits=None)
-            if uncapped is not None or european_thousands_reading_is_ambiguous(stripped):
-                raise ValueError(fraction_refusal.replace(_FIELD_PLACEHOLDER, field_name))
-        raise ValueError(refusal.replace(_FIELD_PLACEHOLDER, field_name))
+            uncapped = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=None)
+            if ambiguous or uncapped is not None:
+                refusal = fraction_refusal
+        error = ThousandsReadingError if ambiguous else ValueError
+        raise error(refusal.replace(_FIELD_PLACEHOLDER, field_name))
     return format_decimal(parsed, normalize=True)
+
+
+def canonical_request_share(value: str, *, field_name: str, refusal: str) -> str:
+    """Return the canonical display form of a share of one, or refuse text that states none.
+
+    A share keeps the fraction digits it has; ``refusal`` is said for text that is
+    not a number and for a number outside zero to one alike.
+    """
+    canonical = canonical_request_decimal(value, field_name=field_name, signed=False, refusal=refusal)
+    if not is_unit_proportion(Decimal(canonical)):
+        raise ValueError(refusal.replace(_FIELD_PLACEHOLDER, field_name))
+    return canonical

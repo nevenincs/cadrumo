@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_share
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.identity.digest import ContentDigest
 from ...core.identity.transaction_ids import TransactionId
@@ -17,7 +16,6 @@ from ...domain.transactions.errors import TransactionValidationError
 from ..operations.interactions import OperationResponseIntentValue
 from ..operations.models import OperationIdentity
 from ..operations.subject_reference import OperationSubjectReferenceV1, expected_operation_subject
-from .actions_common import display_decimal
 from .llm_classification_ports import (
     LLMClassificationSuggestion,
     LLMSaturatedSuggestion,
@@ -31,6 +29,7 @@ LEDGER_LLM_REVIEW_DEFINITION_IDS = frozenset({LEDGER_CLASSIFY_REVIEW_DEFINITION_
 LedgerLlmShortText = Annotated[str, Field(max_length=256)]
 LedgerLlmLongText = Annotated[str, Field(max_length=8192)]
 LedgerLlmDecimalText = Annotated[str, Field(min_length=1, max_length=128)]
+_SHARE_REFUSAL: Final = "business percentage must use canonical decimal text within 0..1"
 LedgerLlmSuggestion = LLMSaturatedSuggestion | LLMClassificationSuggestion | LLMSplitSuggestion
 _MAX_PROJECTION_BYTES = 262_144
 
@@ -53,7 +52,7 @@ class LedgerLlmReviewRequest(BaseModel):
     transaction_id: TransactionId
     mode: Literal["classification", "saturated", "auto_split", "split"]
     origin: LlmReviewInvocationOrigin
-    business_pct: LedgerLlmDecimalText | None = None
+    business_pct: RequestDecimalText | None = None
     actor: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     read_evidence: bool = False
     reason: LedgerLlmLongText = ""
@@ -64,9 +63,7 @@ class LedgerLlmReviewRequest(BaseModel):
     @classmethod
     def _canonical_percentage(cls, value: str | None) -> str | None:
         if value is not None:
-            parsed = try_parse_canonical_decimal(value, signed=False)
-            if parsed is None or display_decimal(parsed) != value or not Decimal("0") <= parsed <= Decimal("1"):
-                raise ValueError("business percentage must use canonical decimal text within 0..1")
+            return canonical_request_share(value, field_name="business_pct", refusal=_SHARE_REFUSAL)
         return value
 
     @model_validator(mode="after")

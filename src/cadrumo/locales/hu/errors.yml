@@ -2326,6 +2326,9 @@ errors:
       nélkül, például 1234.56.
     decimal_text: Ez a mező ezt nem fogadja el számként. Írj számjegyeket, szükség
       esetén tizedesponttal, ezres elválasztó nélkül, például 1234.56.
+    decimal_thousands: A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen
+      olvasható. Az összeget a pont után egy vagy két tizedesjeggyel írd, például
+      1234.5 vagy 1234.50, az ezreseket pedig pont nélkül, például 1234.
   snapshot:
     ambiguous_revision_selection: 'Egynél több nyilvántartási revízió illeszkedik
       a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}.'

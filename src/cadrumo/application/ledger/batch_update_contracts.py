@@ -14,8 +14,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.decimal.request_text import RequestDecimalText
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from .actions_common import display_decimal
 from .classify_requests import (
     LedgerClassifyDecimalText,
     LedgerClassifyLongText,
@@ -84,6 +87,9 @@ LEDGER_PROPERTY_SET_CLASSIFY_FIELD_NAMES = frozenset(
 LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES = frozenset({"taxable_base", "iva_amount"})
 """The properties read and refused as a single ledger correction reads and refuses them."""
 
+_FRACTION_FIELD_NAMES = frozenset({"business_pct", "iva_rate"})
+"""The properties that state a fraction of one."""
+
 LEDGER_PROPERTY_SET_UNCLEARABLE_FIELD_NAMES = frozenset({"business_classification", "notes"})
 """Properties a batch edit may replace but never blank."""
 
@@ -116,9 +122,9 @@ class LedgerPropertySet(BaseModel):
     category_id: LedgerClassifyShortText | None = None
     usage_ratio_id: LedgerClassifyShortText | None = None
     iva_category: LedgerClassifyShortText | None = None
-    taxable_base: LedgerClassifyDecimalText | None = None
+    taxable_base: RequestDecimalText | None = None
     iva_rate: LedgerClassifyDecimalText | None = None
-    iva_amount: LedgerClassifyDecimalText | None = None
+    iva_amount: RequestDecimalText | None = None
     irpf_category: LedgerClassifyLongText | None = None
     deduction_fact_kind: LedgerClassifyShortText | None = None
     exemption_article: LedgerClassifyShortText | None = None
@@ -174,17 +180,23 @@ class LedgerBatchUpdateRow(BaseModel):
 
     @field_validator("properties")
     @classmethod
-    def _figures_as_a_correction_takes_them(cls, value: LedgerPropertySet) -> LedgerPropertySet:
+    def _decimals_as_a_correction_holds_them(cls, value: LedgerPropertySet) -> LedgerPropertySet:
         # On the request row only: a result's ``previous`` reports what a movement
         # already holds, however that was written.
         figures = {
             name: getattr(value, name) for name in value.fields if name in LEDGER_PROPERTY_SET_FIGURE_FIELD_NAMES
         }
         try:
-            LedgerUpdatePatch.model_validate(figures)
+            held = LedgerUpdatePatch.model_validate(figures)
         except ValidationError as error:
             raise error.errors()[0].get("ctx", {}).get("error", error) from None
-        return value
+        canonical: dict[str, str | None] = {name: getattr(held, name) for name in figures}
+        # A share or a rate that is no number stays as sent: it refuses its own row, not the whole batch.
+        for name in _FRACTION_FIELD_NAMES.intersection(value.fields):
+            parsed = try_parse_canonical_decimal(getattr(value, name) or "", signed=False)
+            if parsed is not None:
+                canonical[name] = display_decimal(parsed)
+        return value.model_copy(update=canonical)
 
     def expected_modified_instant(self) -> datetime:
         """Return the seen ``modified_at`` as an instant."""

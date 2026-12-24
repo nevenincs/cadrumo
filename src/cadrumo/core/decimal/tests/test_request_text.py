@@ -7,7 +7,13 @@ import re
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
-from ..request_text import DECIMAL_TEXT_PATTERN, RequestDecimalText, canonical_request_decimal
+from ..request_text import (
+    DECIMAL_TEXT_PATTERN,
+    RequestDecimalText,
+    ThousandsReadingError,
+    canonical_request_decimal,
+    canonical_request_share,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -97,3 +103,28 @@ def test_the_schema_advertises_the_pattern_every_held_form_satisfies() -> None:
     for typed in ("0.0", "2695.50", "100"):
         assert re.fullmatch(DECIMAL_TEXT_PATTERN, _Request(amount=typed).amount)
     assert re.fullmatch(DECIMAL_TEXT_PATTERN, _Request(amount="1", delta="-5.10").delta or "")
+
+
+@pytest.mark.parametrize("typed", ["84.500", "84.505", "1.000", "-84.500"])
+def test_a_point_that_may_separate_thousands_is_a_refusal_of_its_own(typed: str) -> None:
+    with pytest.raises(ThousandsReadingError, match="amount must use canonical decimal text"):
+        canonical_request_decimal(typed, field_name="amount", signed=True, max_fraction_digits=2)
+
+
+@pytest.mark.parametrize("typed", ["1084.505", "84.5055", "84,50"])
+def test_other_refused_text_is_not_said_to_read_as_thousands(typed: str) -> None:
+    with pytest.raises(ValueError, match="amount must use canonical decimal text") as refused:
+        canonical_request_decimal(typed, field_name="amount", signed=True, max_fraction_digits=2)
+
+    assert not isinstance(refused.value, ThousandsReadingError)
+
+
+@pytest.mark.parametrize(("typed", "held"), [("0.50", "0.5"), ("0.500", "0.5"), ("1.00", "1"), ("0", "0")])
+def test_a_share_is_held_in_its_canonical_form(typed: str, held: str) -> None:
+    assert canonical_request_share(typed, field_name="share", refusal="{field} is no share") == held
+
+
+@pytest.mark.parametrize("typed", ["1.01", "-0.5", "50%", "0,5"])
+def test_what_is_no_share_of_one_is_refused(typed: str) -> None:
+    with pytest.raises(ValueError, match="share is no share"):
+        canonical_request_share(typed, field_name="share", refusal="{field} is no share")

@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from ..decimal.request_text import RequestDecimalText
+from ..decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ..errors.error_codes import build_error_envelope
 from ..i18n.render import tr
 from ..models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -196,3 +196,29 @@ def test_other_text_a_decimal_field_refuses_is_told_the_accepted_form_and_no_com
 
     assert fault.message == tr("errors.request.decimal_text")
     assert _PRIVATE not in fault.message
+
+
+class _InCents(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    amount: RequestDecimalText
+
+    @field_validator("amount")
+    @classmethod
+    def _cents(cls, value: str) -> str:
+        return canonical_request_decimal(value, field_name="amount", signed=False, max_fraction_digits=2)
+
+
+@pytest.mark.parametrize("text", ["84.500", "84.505"])
+def test_a_point_that_may_separate_thousands_is_refused_with_the_forms_that_read_one_way(text: str) -> None:
+    with pytest.raises(ValidationError) as refused:
+        _InCents(amount=text)
+
+    (fault,) = request_faults(refused.value)
+
+    assert (fault.location, fault.type) == (("amount",), "value_error")
+    assert fault.message == tr("errors.request.decimal_thousands")
+    assert text not in fault.message
+    for language in ("en", "es", "ca", "hu"):
+        words = tr("errors.request.decimal_thousands", locale=language)
+        assert "1234.5" in words and "1234.50" in words

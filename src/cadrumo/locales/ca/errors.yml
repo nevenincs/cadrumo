@@ -2464,6 +2464,10 @@ errors:
       sense separador de milers, per exemple 1234.56.
     decimal_text: Això no és un número que admeti aquest camp. Escriu xifres amb un
       punt decimal opcional i sense separador de milers, per exemple 1234.56.
+    decimal_thousands: El punt d'aquest número podria separar els milers, així que
+      es pot llegir de dues maneres. Escriu un import amb un o dos decimals després
+      del punt, per exemple 1234.5 o 1234.50, i els milers sense punt, per exemple
+      1234.
   snapshot:
     ambiguous_revision_selection: 'Més d''una revisió del registre coincideix amb
       el model %{modelo_id}: %{candidate_ids}.'

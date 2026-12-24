@@ -13,7 +13,8 @@ none of it is wording anyone chose.
 
 Request decimal text is the one shape said in words of its own: the model's
 report for it quotes a regular expression, which tells a person nothing about
-the decimal comma they typed.
+the decimal comma they typed, and a point that may separate thousands is
+refused with the forms that read one way only.
 
 A registered error that refuses a request, or stops a read, without a model
 report is one fault of the same shape: its code and the message the command
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING, Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
-from .decimal.request_text import DECIMAL_TEXT_PATTERN
+from .decimal.request_text import DECIMAL_TEXT_PATTERN, ThousandsReadingError
 from .errors.error_codes import get_registered_error_code, resolve_error_message
 from .errors.hierarchy import CadrumoError
 from .i18n.render import tr
@@ -73,7 +74,10 @@ def _location(path: Sequence[object]) -> tuple[str | int, ...]:
 
 def _message(detail: ErrorDetails) -> str:
     """Return the validator's message, or the words for decimal text the request's grammar refused."""
-    if detail.get("ctx", {}).get("pattern") != DECIMAL_TEXT_PATTERN:
+    context = detail.get("ctx", {})
+    if isinstance(context.get("error"), ThousandsReadingError):
+        return tr("errors.request.decimal_thousands")
+    if context.get("pattern") != DECIMAL_TEXT_PATTERN:
         return detail["msg"]
     text = detail["input"]
     if isinstance(text, str) and _DECIMAL_COMMA.fullmatch(text):

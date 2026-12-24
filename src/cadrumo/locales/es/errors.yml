@@ -2444,6 +2444,10 @@ errors:
       separador de miles, por ejemplo 1234.56.
     decimal_text: Esto no es un número que admita este campo. Escribe cifras con un
       punto decimal opcional y sin separador de miles, por ejemplo 1234.56.
+    decimal_thousands: El punto de este número podría separar los millares, así que
+      puede leerse de dos maneras. Escribe un importe con uno o dos decimales después
+      del punto, por ejemplo 1234.5 o 1234.50, y los millares sin punto, por ejemplo
+      1234.
   snapshot:
     ambiguous_revision_selection: 'Más de una revisión del registro coincide con el
       modelo %{modelo_id}: %{candidate_ids}.'

@@ -53,6 +53,12 @@ _COMPLETE: Final[Mapping[str, Mapping[str, object]]] = {
         "currency": "EUR",
     },
     "ledger.list": {"profile_id": _PROFILE},
+    "ledger.update": {
+        "profile_id": _PROFILE,
+        "transaction_id": "a",
+        "patch": {"amount": "84.50"},
+        "patch_fields": ["amount"],
+    },
     "user-profile.patch": {"profile_id": _PROFILE, "expected_revision": 1, "expected_content_digest": _DIGEST},
 }
 
@@ -119,6 +125,15 @@ _VALUES: Final[Mapping[str, Mapping[str, tuple[tuple[object, ...], tuple[object,
                 [{**_LINE, "description": "x" * 4097}],
                 [{**_LINE, "other": 1}],
             ),
+        ),
+    },
+    "ledger.update": {
+        "patch": (
+            (
+                *({"amount": amount} for amount in ("84.50", "84.5", "84", "0.50")),
+                {"iva_rate": "0.210", "taxable_base": "-84.50", "iva_amount": None},
+            ),
+            tuple({"amount": amount} for amount in ("84,50", "84.", ".5", "+84.5", "8.4e1", "", 84.5)),
         ),
     },
     "ledger.list": {
