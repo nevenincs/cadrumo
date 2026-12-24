@@ -538,6 +538,13 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
     """Compares sealed revisions with their invoices; unbound, that comparison reads as unavailable."""
     payer_fact_answers: PayerFactAnswerStore | None = None
     """The profile's stored ledger payer-fact answers; unbound, the calendar resolves the invoices on every read."""
+    store_closed: Callable[[BaseException], bool] | None = None
+    """Says whether a failure met the profile's store with its key no longer held in this process.
+
+    A session's key is released before its reads end, so a background refresh
+    meeting this has seen its session end and stops without reporting a
+    failure. Unbound, every failure a refresh meets is reported as one.
+    """
     capture_memory: WorkbenchCaptureMemory | None = None
     calendar_aeat_reader: Callable[[], CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]] | None = None
     """The session's reusable capture work; every capture recomputes everything without one."""
@@ -1093,12 +1100,25 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         store = self.payer_fact_answers
         ports = self.ledger_action_ports
         stored = False
-        if store is not None and ports is not None and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue):
-            stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
-        stored = self._refresh_kept_readiness(memory) or stored
-        # No read serves a row month by itself, so preparing them stores nothing a read is told of.
-        self._prepare_kept_row_months(memory)
+        try:
+            if (
+                store is not None
+                and ports is not None
+                and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue)
+            ):
+                stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
+            stored = self._refresh_kept_readiness(memory) or stored
+            # No read serves a row month by itself, so preparing them stores nothing a read is told of.
+            self._prepare_kept_row_months(memory)
+        except Exception as error:
+            if not self._store_closed(error):
+                raise
+            # The session ended under the refresh; what it left is the next session's to bring up to date.
+            diagnostic_event(_LOGGER, "stored_answers_refresh_ended", fields=diagnostic_error_fields(error))
         return stored
+
+    def _store_closed(self, error: BaseException) -> bool:
+        return self.store_closed is not None and self.store_closed(error)
 
     def _prepare_kept_row_months(self, memory: WorkbenchCaptureMemory) -> None:
         """Keep ahead of its calculation the row months each declaration's period reads, newest period first.
@@ -1156,6 +1176,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     if not went_through:
                         return
         except Exception as error:
+            if self._store_closed(error):
+                raise
             # The calculation that reads a month derives it itself and reports any failure there.
             diagnostic_event(_LOGGER, "kept_row_months_preparation_failed", fields=diagnostic_error_fields(error))
 
@@ -1197,6 +1219,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     )
                 )
         except Exception as error:
+            if self._store_closed(error):
+                raise
             # The next readiness read checks its period itself and reports any failure there.
             diagnostic_event(_LOGGER, "ledger_readiness_refresh_failed", fields=diagnostic_error_fields(error))
             memory.note_stored_answers_refresh_failed()
@@ -1221,6 +1245,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     going_on=going_on,
                 )
         except Exception as error:
+            if self._store_closed(error):
+                raise
             # The next read resolves the invoices itself and reports any failure there.
             diagnostic_event(_LOGGER, "payer_fact_answers_refresh_failed", fields=diagnostic_error_fields(error))
             memory.note_stored_answers_refresh_failed()

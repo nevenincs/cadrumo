@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -12,7 +13,9 @@ import pytest
 from ...adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
 from ...adapters.persistence.profile.tests.kept_row_months_support import month_of, monthly_purchase
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ...adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from ...application import workbench_generation_reader
 from ...application.modelo.calculate_input import revision_for_work_unit
 from ...application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
 from ...core.aggregation import BindingSourceKind
@@ -122,6 +125,34 @@ def test_a_session_that_ends_while_requests_are_served_keeps_no_row_month(work: 
 
     assert not thread.is_alive()
     assert _kept(work) == {kind: [] for kind in _kept(work)}
+
+
+def test_a_key_released_before_the_session_reads_end_stops_the_refresh_without_a_failure(
+    work: SeededOperatorWork, caplog: pytest.LogCaptureFixture
+) -> None:
+    released: list[bool] = []
+
+    def deferred() -> bool:
+        # A worker releases the profile's key before it ends the session's reads, so the refresh is told to go on.
+        if not released:
+            released.append(True)
+            close_active_bucket_session()
+        return False
+
+    owner = WorkbenchCaptureMemoryOwner(deferred=deferred)
+    try:
+        with caplog.at_level(logging.DEBUG, logger=workbench_generation_reader.__name__):
+            thread = _refresh(work, owner)
+            assert thread is not None
+            thread.join(timeout=120)
+            assert not thread.is_alive()
+    finally:
+        owner.close()
+
+    assert released
+    events = [record.getMessage() for record in caplog.records if record.name == workbench_generation_reader.__name__]
+    assert events == ["stored_answers_refresh_ended"]
+    assert all(record.levelno < logging.WARNING for record in caplog.records if record.name.startswith("cadrumo"))
 
 
 def test_a_process_that_only_reads_the_profile_prepares_nothing(work: SeededOperatorWork) -> None:
