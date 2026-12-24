@@ -89,6 +89,7 @@ from .result_request import (
     is_stale_revision,
     is_stale_revision_page,
     published_recovery_actions,
+    released_refusal_words,
     resolve_result_request,
     still_running_document,
     stopped_operation_code,
@@ -934,6 +935,10 @@ def _result(
         reply["operation_outcome"] = projection.terminal_condition.value
         if projection.terminal_condition is OperationTerminalCondition.REFUSED and projection.refusal_ref is not None:
             reply["refusal_code"] = projection.refusal_ref
+            if document.get("outcome") == "success":
+                words = released_refusal_words(projection.refusal_ref, binding.language)
+                if words is not None:
+                    reply |= {"refusal_words": words, "refusal_words_language": binding.language}
     if (record := record_link(request.result_schema.schema_id, document)) is not None:
         reply["record"] = record
     if (code := stopped_operation_code(document)) is not None:

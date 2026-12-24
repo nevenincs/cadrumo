@@ -890,12 +890,13 @@ def test_an_import_that_read_a_movement_is_not_refused_for_its_set_aside_rows(
     assert results[0].files[0].skipped_rows == set_aside
 
 
+@pytest.mark.parametrize("dry_run", [True, False])
 def test_an_import_naming_no_own_account_for_unlinked_rows_is_refused_listing_every_registered_account(
-    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation, dry_run: bool
 ) -> None:
     """Rows are never stored unlinked while an account is registered; an account without an IBAN is listed too.
 
-    Nothing is persisted: the refusal comes before any write.
+    Nothing is persisted: the refusal comes before any write, and a dry run is refused as the import would be.
     """
     register = OwnAccountRegister().with_new_account(
         OwnBankAccountDetails.model_validate({"label": "Cuenta en dólares", "holding": OwnAccountHolding.TITULAR})
@@ -912,7 +913,7 @@ def test_an_import_naming_no_own_account_for_unlinked_rows_is_refused_listing_ev
         )
 
     outcome, stored, events = _refused_import(
-        operation, monkeypatch, prepare=prepare, own_accounts=_RegisteredOwnAccounts(register)
+        operation, monkeypatch, prepare=prepare, own_accounts=_RegisteredOwnAccounts(register), dry_run=dry_run
     )
 
     assert isinstance(outcome, OperationRefusalEvidence)
