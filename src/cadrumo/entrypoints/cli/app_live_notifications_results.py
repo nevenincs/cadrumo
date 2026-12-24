@@ -78,6 +78,10 @@ class NotificationsCaptureResult(OutputSchema):
     persisted_at: datetime
     row_count: NonNegativeInt
     source_url: NonEmptyStr
+    documents_stored: NonNegativeInt
+    documents_already_held: NonNegativeInt
+    documents_not_read: NonNegativeInt
+    documents_failed: list[AeatCertificadoId]
 
 
 class NotificationsListResult(OutputSchema):
