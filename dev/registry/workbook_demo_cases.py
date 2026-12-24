@@ -177,12 +177,12 @@ class _Spec:
 
 _SPECS = (
     _Spec("130", 0, "19", Decimal("6373")),
-    _Spec("303", 0, "71", Decimal("1680")),
-    _Spec("303", 1, "71", Decimal("1680")),
-    _Spec("303", 2, "71", Decimal("1680"), period="2T"),
+    _Spec("303", 2, "71", Decimal("1680")),
     _Spec("303", 3, "71", Decimal("1680")),
-    _Spec("303", 4, "71", Decimal("1680")),
+    _Spec("303", 4, "71", Decimal("1680"), period="2T"),
+    _Spec("303", 5, "71", Decimal("1680")),
     _Spec("303", 6, "71", Decimal("1680")),
+    _Spec("303", 8, "71", Decimal("1680")),
     _Spec(
         "390",
         5,
