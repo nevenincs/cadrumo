@@ -173,7 +173,10 @@ class _OverrideFreePayloadDigests:
 
     def remember_override_free(self, payload: bytes) -> None:
         """Record ``payload``, whose every decoded revision was found to carry no override."""
-        digest = sha256_hex(payload)
+        self.remember_override_free_digest(sha256_hex(payload))
+
+    def remember_override_free_digest(self, digest: str) -> None:
+        """Record the payload of plaintext ``digest``, found to carry no override."""
         with self._lock:
             self._digests[digest] = None
             self._digests.move_to_end(digest)
@@ -320,6 +323,8 @@ class _ReadRow:
     revision_id: str
     payload: bytes
     payload_digest: str
+    split: _SplitCatalogue | None = None
+    """The bytes split into their revisions, where an earlier read of this very row split them."""
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -333,6 +338,7 @@ class _LoadedRow:
     revision_id: str
     payload: bytes
     payload_digest: str
+    split: _SplitCatalogue | None
     validated: _ValidatedCatalogue
 
 
@@ -1386,7 +1392,12 @@ class CalculationRevisionCatalogueRepository:
         )
         if stored.get(object_key) != loaded.revision_id:
             return None
-        return _ReadRow(revision_id=loaded.revision_id, payload=loaded.payload, payload_digest=loaded.payload_digest)
+        return _ReadRow(
+            revision_id=loaded.revision_id,
+            payload=loaded.payload,
+            payload_digest=loaded.payload_digest,
+            split=loaded.split,
+        )
 
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
@@ -1414,7 +1425,9 @@ class CalculationRevisionCatalogueRepository:
         engine = self._objects.engine
         held = self._held_validation(engine)
         written = _SESSION_VALIDATED_CATALOGUES.written(engine, payload_digest)
-        split = _stored_split(record.payload, payload_digest, held=held, written=written)
+        split = record.split
+        if split is None:
+            split = _stored_split(record.payload, payload_digest, held=held, written=written)
         aggregate_context = self._calculation_revision_aggregate_context(
             operation=operation, amended=split is None or bool(split.layout.amended)
         )
@@ -1447,6 +1460,7 @@ class CalculationRevisionCatalogueRepository:
             revision_id=record.revision_id,
             payload=record.payload,
             payload_digest=payload_digest,
+            split=split,
             validated=validated,
         )
         _catalogue_phase("load_validation_end")
@@ -2077,7 +2091,7 @@ class CalculationRevisionCatalogueRepository:
         if layout is None:
             return None
         if not layout.relation_override_keys:
-            _OVERRIDE_FREE_PAYLOADS.remember_override_free(loaded.payload)
+            _OVERRIDE_FREE_PAYLOADS.remember_override_free_digest(loaded.payload_digest)
         return layout.relation_override_keys
 
     def _require_parent_coordinates(
