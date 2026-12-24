@@ -189,6 +189,8 @@ async def test_a_brief_invoice_page_keeps_the_declared_fields_and_says_how_to_re
     assert (view["name"], view["rows_summable"]) == ("brief", False)
     assert view["one_row"] == {"definition_id": "ledger.invoice.view", "field": "invoice_id"}
     assert view["note"] == f"{notice(McpNotice.BRIEF_VIEW, 'en')} {notice(McpNotice.BRIEF_VIEW_INVOICES, 'en')}"
+    # The surface admits the registered invoice total, so the agent is sent there instead of adding rows.
+    assert view["totals_from"] == "ledger.invoice.totals"
     # The call it names reads the same result whole.
     assert view["full_rows"]["tool"] == "result"
     assert view["full_rows"]["arguments"] == {"result": {"operation_id": observed_operation_id()}, "view": "full"}
@@ -244,7 +246,7 @@ async def test_a_brief_movement_page_cuts_a_long_description_and_marks_the_row()
 
 
 @pytest.mark.parametrize("definition_id", sorted(BRIEF_ROWS))
-def test_the_totals_operation_is_named_only_where_it_is_registered_and_admitted(definition_id: str) -> None:
+def test_the_totals_operation_is_registered_and_named_only_where_it_is_admitted(definition_id: str) -> None:
     named = BRIEF_ROWS[definition_id].totals_operation
 
     open_surface = brief_view(definition_id, "f" * 64, _document(), "en", asked=True, admits=lambda _operation: True)[
@@ -252,7 +254,8 @@ def test_the_totals_operation_is_named_only_where_it_is_registered_and_admitted(
     ]
     closed = brief_view(definition_id, "f" * 64, _document(), "en", asked=True, admits=lambda _operation: False)["view"]
 
-    assert open_surface.get("totals_from") == (named if named in _entries() else None)
+    assert named in _entries()
+    assert open_surface["totals_from"] == named
     assert "totals_from" not in closed and closed["rows_summable"] is False
 
 

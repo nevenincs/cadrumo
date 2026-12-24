@@ -454,6 +454,41 @@ LEDGER_MANAGEMENT_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         ),
     ),
     CommandSpec(
+        "app_ledger_duplicate",
+        "app_ledger",
+        "duplicate",
+        kind=CommandNodeKind.LEAF,
+        help_key=TranslationKey("cli.ledger.duplicate_help"),
+        short_help_key=None,
+        invocation=LEAF_INVOCATION,
+        parameters=(MACHINE_SECRET_STDIN_OPTION, MACHINE_SECRET_FD_OPTION),
+        policy=POLICY_5,
+        handler=LazyBinding.available(
+            DeferredTarget(".movement_duplicate_commands", "movement_duplicate", __package__)
+        ),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(".ledger_results", "LedgerDuplicateEnvelope", __package__),
+            identity="ledger.duplicate",
+        ),
+        machine_secret=MachineSecretSpec(
+            (
+                MachineSecretVariantSpec(
+                    "movement",
+                    (
+                        MachineSecretFieldSpec("booked_date"),
+                        MachineSecretFieldSpec("value_date"),
+                        MachineSecretFieldSpec("amount"),
+                        MachineSecretFieldSpec("direction"),
+                        MachineSecretFieldSpec("currency"),
+                        MachineSecretFieldSpec("own_account_id"),
+                    ),
+                    DeferredTarget(".movement_duplicate_commands", "MovementDuplicateSecrets", __package__),
+                ),
+            ),
+        ),
+    ),
+    CommandSpec(
         "app_ledger_split_check",
         "app_ledger",
         "split-check",

@@ -6017,6 +6017,14 @@
 "operation.definition.ledger.counterparty.request.model.CounterpartyFilingNameRendering.summary": "Rövidebb változat, amelyet a személy egy adott szélességű mezőhöz megad.",
 "operation.definition.ledger.detach.description": "Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.",
 "operation.definition.ledger.detach.name": "Dokumentum leválasztása egy tételről",
+"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
+"operation.definition.ledger.duplicate.name": "Tételismétlődés keresése",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Előjel nélküli összeg, például 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Az a dátum, amikor a bank könyvelte a tételt.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Hárombetűs pénznemkód. Ha kihagyod, EUR.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Hogy a pénz bejött, kiment, vagy a saját számláid között mozgott.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "A saját számlád, amelyhez a tétel tartozik, hogy minden egyezés megmondhassa, ugyanazon a számlán van-e.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Értékdátum, ha a bank megadja. Ha megadod, ezt a dátumot hasonlítjuk össze.",
 "operation.definition.ledger.entry-options.description": "Megmutatja a tétel rögzítésekor választható listákat.",
 "operation.definition.ledger.entry-options.name": "Tételűrlap választási lehetőségei",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Két nap, egy időszak első és utolsó napja, amelynek a legrövidebb tartási idejét keresik.",
@@ -6245,6 +6253,13 @@
 "operation.definition.ledger.invoice.preview.request.model.PublicDecimal.summary": "Egy explicit decimális megkülönböztető megőrzi az adat skaláris típusát.",
 "operation.definition.ledger.invoice.remove.description": "Eltávolít egy számlát a nyilvántartásodból.",
 "operation.definition.ledger.invoice.remove.name": "Számla eltávolítása",
+"operation.definition.ledger.invoice.totals.description": "Add össze az általad kiállított vagy a hozzád beérkezett számlákat két kiállítási dátum között, mindkét napot beleértve, akár ki vannak fizetve, akár nem. Az összegek euróban vannak. A helyesbítő számla az általa okozott változásként számít. Az összeggel együtt közöld a `basis_note`, az `accrual_note` és a `left_out` tartalmát is: ezek megmondják, mi került összeadásra, mi maradt ki, és hogy ez nem a Modelo 303 és nem is bármely más modelo számadata.",
+"operation.definition.ledger.invoice.totals.name": "Számlák összesítése két dátum között",
+"operation.definition.ledger.invoice.totals.request.field.issued_from.description": "Az első kiállítási dátum, ezt a napot is beleértve. Kötelező.",
+"operation.definition.ledger.invoice.totals.request.field.issued_to.description": "Az utolsó kiállítási dátum, ezt a napot is beleértve. Kötelező.",
+"operation.definition.ledger.invoice.totals.request.field.kind.description": "Mely számlákat kell összeadni. A kiállított és a beérkezett számlák sosem adódnak össze egymással.",
+"operation.definition.ledger.invoice.totals.request.field.output_language.description": "Az eredményben szereplő mondatok nyelve.",
+"operation.definition.ledger.invoice.totals.request.model.InvoiceKind.summary": "Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``, értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).",
 "operation.definition.ledger.invoice.update.description": "Módosítja egy számla adatait.",
 "operation.definition.ledger.invoice.update.name": "Számla szerkesztése",
 "operation.definition.ledger.invoice.update.request.model.CatalogueInvoiceSnapshot.summary": "A meglévő katalógus visszaolvasási mezői, a teljes forrásútvonalak nélkül.",
@@ -10894,5 +10909,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "fbdcca51c47a99e89adf99d1cd72b551490b7671e49e87f9a0e2b558aea5deb9"
+"source_sha256": "5f8298c7bbf10a35e6747c0d2289442f0a92cf3c10f464d427839caa02b4892e"
 }

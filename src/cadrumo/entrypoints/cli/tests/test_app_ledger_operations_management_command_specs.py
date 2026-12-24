@@ -544,6 +544,38 @@ _EXPECTED_COMMANDS: Final[tuple[ExpectedCommand, ...]] = (
         ),
     ),
     expected_command(
+        "app_ledger_duplicate",
+        "app_ledger",
+        "duplicate",
+        "leaf",
+        "cli.ledger.duplicate_help",
+        "none",
+        "cadrumo.entrypoints.cli.movement_duplicate_commands:movement_duplicate",
+        expected_result_schema(
+            TARGET, "cadrumo.entrypoints.cli.ledger_results:LedgerDuplicateEnvelope", "ledger.duplicate"
+        ),
+        parameters=(
+            expected_option(
+                "secrets_stdin",
+                "--secrets-stdin",
+                "cli.config.custody.secrets_stdin_help",
+                annotation="builtins:bool",
+                default=FALSE_DEFAULT,
+                is_flag=True,
+                flag_value=True,
+                machine_secret_channel=_STDIN_CHANNEL,
+            ),
+            expected_option(
+                "secrets_fd",
+                "--secrets-fd",
+                "cli.config.custody.secrets_fd_help",
+                annotation="builtins:int",
+                default=NONE_DEFAULT,
+                machine_secret_channel=_FD_CHANNEL,
+            ),
+        ),
+    ),
+    expected_command(
         "app_ledger_split_check",
         "app_ledger",
         "split-check",

@@ -12,16 +12,17 @@ entry point reaches that skip.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Final
+from typing import Final, override
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...iva.schema import InvoiceKind
@@ -33,7 +34,7 @@ from ..catalogue import (
 )
 from ..errors import InvoiceValidationError
 from ..models import Invoice, load_invoice, load_invoice_json
-from .invoice_catalogue_seed import SeedCase, fields_set, seed_payload, seed_payloads
+from .invoice_catalogue_seed import TRANSITIONAL_WINDOWS, SeedCase, fields_set, seed_payload, seed_payloads
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -241,6 +242,96 @@ def test_registry_vocabulary_and_identifier_rules_are_still_refused(operation: G
 
     bad_checksum = {**record, "counterparty_tax_id": "B12345670"}
     assert "counterparty_tax_id" in _refusal_of(invoice_id, bad_checksum, authority=operation)
+
+
+class _Forgetful(GovernedValidationMemo):
+    """A memo that remembers nothing, so every question is put to the registry."""
+
+    @override
+    def answer_once[**P, R](self, projection: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) -> R:
+        return projection(*args, **kwargs)
+
+    @override
+    def answer_once_per_edition[**P, R](
+        self, facts: tuple[str, ...], projection: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs
+    ) -> R:
+        return projection(*args, **kwargs)
+
+
+def test_an_invoice_judged_from_remembered_answers_is_judged_as_one_asked_about_afresh(
+    operation: GovernedFactSource,
+) -> None:
+    """Reading a whole catalogue in one pass gives each invoice the verdict it gets with nothing remembered.
+
+    Each invoice is also stored once more with a category the registry does not declare, and once
+    more with a date its rate or its facts may not fit, so accepted and refused rows alternate.
+    """
+    stored = _stored_records(_stored_json(seed_payloads() + _rich_payloads(), authority=operation))
+    before_a_window = (TRANSITIONAL_WINDOWS["RATE_5"][0] - timedelta(days=1)).isoformat()
+    after_a_window = (TRANSITIONAL_WINDOWS["RATE_2"][1] + timedelta(days=1)).isoformat()
+    records: dict[str, dict[str, object]] = {}
+    for position, (invoice_id, record) in enumerate(stored.items()):
+        records[invoice_id] = record
+        for offset, change in enumerate(
+            ({"iva_category": "not_a_registry_category"}, {"issued_at": before_a_window}, {"issued_at": after_a_window})
+        ):
+            altered_id = f"{position * 3 + offset:064x}"
+            records[altered_id] = {**record, **change, "invoice_id": altered_id}
+    catalogue = decode_authenticated_invoice_catalogue(records, authority=operation)
+
+    together = catalogue.values_or_refused(authority=operation)
+
+    assert tuple(together) == tuple(records)
+    shared = GovernedValidationMemo(operation)
+    for invoice_id, read in together.items():
+        verdicts: list[Invoice | str] = []
+        for memo in (_Forgetful(operation), shared):
+            try:
+                verdicts.append(
+                    load_invoice(records[invoice_id], authority=operation, memo=memo, authenticated_stored_read=True)
+                )
+            except (InvoiceValidationError, ValidationError) as refusal:
+                verdicts.append(str(refusal))
+        afresh, remembered = verdicts
+        assert remembered == afresh
+        assert read == (afresh if isinstance(afresh, Invoice) else None)
+    refused = sum(read is None for read in together.values())
+    assert len(stored) <= refused < len(records) - len(stored)
+
+
+def test_a_line_naming_a_rate_the_registry_does_not_declare_refuses_its_invoice_and_no_other(
+    operation: GovernedFactSource,
+) -> None:
+    records = _stored_records(_stored_json(_rich_payloads(), authority=operation))
+    broken, *others = records
+    lines = TypeAdapter(list[dict[str, object]]).validate_python(records[broken]["lines"])
+    records[broken]["lines"] = [{**lines[0], "iva_rate": "RATE_SINCE_WITHDRAWN"}, *lines[1:]]
+    catalogue = decode_authenticated_invoice_catalogue(records, authority=operation)
+
+    read = catalogue.values_or_refused(authority=operation)
+
+    assert read[broken] is None
+    assert others
+    assert all(read[invoice_id] is not None for invoice_id in others)
+    with pytest.raises(InvoiceValidationError) as refusal:
+        catalogue.require(broken, authority=operation)
+    assert refusal.value.context == {"invoice_id": broken, "field": "iva_rate"}
+
+
+@pytest.mark.parametrize("kind", [None, *InvoiceKind])
+def test_a_refused_record_is_answered_as_refused_and_another_kind_is_passed_over(
+    kind: InvoiceKind | None, operation: GovernedFactSource
+) -> None:
+    records = _stored_records(_stored_json(_rich_payloads(), authority=operation))
+    wanted = [key for key, record in records.items() if kind is None or record["kind"] == kind.value]
+    records[wanted[0]]["base_total"] = "not an amount"
+
+    read = decode_authenticated_invoice_catalogue(records, authority=operation).values_or_refused(
+        kind=kind, authority=operation
+    )
+
+    assert list(read) == wanted
+    assert [key for key, invoice in read.items() if invoice is None] == wanted[:1]
 
 
 @pytest.mark.parametrize(

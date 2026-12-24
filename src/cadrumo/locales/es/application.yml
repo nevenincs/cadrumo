@@ -1246,6 +1246,21 @@ application:
         diferencia: La factura indica solo el importe de la rectificación
         sustitucion: La factura indica las cifras completas ya rectificadas y también
           el importe de la rectificación
+    totals:
+      accrual_note: 'Facturas encontradas aquí que se devengan fuera de las fechas
+        que pediste: {count}. Las facturas que se devengan dentro de esas fechas pero
+        se emitieron fuera de ellas no están incluidas, y este total no puede contarlas.'
+      basis_note: Esto suma las facturas por su fecha de emisión, estén pagadas o
+        no, y no resta ninguna retención. No es la cifra del Modelo 303 ni de ningún
+        otro modelo.
+      left_out:
+        nothing: No se dejó ninguna factura fuera del total.
+        rectifying: 'Facturas rectificativas que se dejan fuera porque no se pudo
+          calcular el cambio que producen: {count}.'
+        unconverted: 'Se dejan fuera porque están en otra moneda y no tienen un tipo
+          de cambio guardado: {count}.'
+        unreadable: 'Se dejan fuera porque no se pudo leer la factura guardada o no
+          supera las comprobaciones de factura: {count}.'
     wizard:
       errors:
         build_failed: 'el asistente de facturas rechazó: %{detail}'

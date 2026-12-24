@@ -304,6 +304,10 @@
 "cli.app.ledger.invoice.stream_preview_rows": "Az előnézetben feldolgozott sorok száma {count}",
 "cli.app.ledger.invoice.stream_source_sha256": "A munkafüzet SHA-256 értéke {sha256}",
 "cli.app.ledger.invoice.stream_source_sha256_help": "A munkafüzet bájtjainak az előnézetben megjelenő SHA-256 értéke.",
+"cli.app.ledger.invoice.totals_from_help": "Az első kiállítási dátum, ezt a napot is beleértve (YYYY-MM-DD).",
+"cli.app.ledger.invoice.totals_help": "Add össze a két dátum között kiállított, egy adott fajtájú számlákat. Ez egyetlen modelo számadata sem.",
+"cli.app.ledger.invoice.totals_invalid": "Az első kiállítási dátum nem lehet későbbi, mint az utolsó.",
+"cli.app.ledger.invoice.totals_to_help": "Az utolsó kiállítási dátum, ezt a napot is beleértve (YYYY-MM-DD).",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "A --figures-stdin kapcsoló vagy a számadatok kapcsolói használhatók. Javításonként egy forrást válasszon.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "A javítás számainak beolvasása decimális karakterláncként egy JSON-objektumból az átirányított szabványos bemenetről.",
 "cli.app.ledger.invoice.update_figures_stdin_refused": "Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`, `iva_rate`, `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate` mezők legalább egyike tartalmazzon decimális karakterláncot.",
@@ -1995,6 +1999,8 @@
 "cli.ledger.detach.attachment_help": "A leválasztandó csatolmány azonosítója; ismételhető.",
 "cli.ledger.detach.help": "Csatolmányok leválasztása egy tranzakcióról a nyilvántartásban, a bájtjaik törlése nélkül.",
 "cli.ledger.detach.id_help": "A tranzakció azonosítója (vagy egyértelmű előtagja).",
+"cli.ledger.duplicate_help": "Megválaszolja, mely tárolt tételeket ismételheti meg egy még el nem mentett tétel, és nem ír semmit.",
+"cli.ledger.duplicate_invalid": "A tételhez könyvelési dátum, előjel nélküli összeg és irány kell, mindegyik a várt alakban.",
 "cli.ledger.entry_options_help": "Megmutatja, milyen értékeket kínál a könyvelési beviteli űrlap.",
 "cli.ledger.errors.business_pct_out_of_range": "A(z) %{value} (= %{percent}) üzleti használati arány tartományon kívül esik. Adj meg 0 és 1 közötti arányt, pl. 0.5 az 50 százalékhoz.",
 "cli.ledger.errors.command_input_invalid": "Elutasítva. A tranzakció érvénytelen: {details}",
@@ -2551,5 +2557,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e6424d13cecfb2b19e9e649128bc0693d461990111452dad215c42d86a44b0f7"
+"source_sha256": "211de4f26d91e8ccf8c8124a710160ca8b0b27bcece1034bb332b2cdca542f4c"
 }

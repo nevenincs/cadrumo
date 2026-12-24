@@ -30,7 +30,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import Field, dataclass, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
 from functools import partial, wraps
@@ -56,7 +56,7 @@ from weakref import ReferenceType, ref
 from pydantic import BaseModel
 
 from ....core.errors.hierarchy import InternalInvariantError
-from ....core.time.clock import today_madrid
+from ....core.time.clock import MADRID_TZ, now
 from .governed_fact_editions import answer_per_edition, governed_fact_edition_span
 
 if TYPE_CHECKING:
@@ -819,6 +819,7 @@ class GovernedValidationMemo:
         self._authority = require_explicit_authority(authority, subject="GovernedValidationMemo")
         self._answers: dict[tuple[object, ...], object] = {}
         self._span_cache: dict[tuple[tuple[str, ...], date], date | None] = {}
+        self._day_held: tuple[datetime, datetime, date] | None = None
 
     @property
     def authority(self) -> GovernedFactSource:
@@ -826,7 +827,18 @@ class GovernedValidationMemo:
         return self._authority
 
     def _today(self) -> date:
-        return today_madrid()
+        """Return the Madrid civil day, worked out again only when the clock leaves the hour it was read in.
+
+        Madrid's offset from UTC is whole hours and changes on the hour, so one UTC hour lies in one civil day.
+        """
+        at = now()
+        held = self._day_held
+        if held is not None and held[0] <= at < held[1]:
+            return held[2]
+        hour = at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+        day = at.astimezone(MADRID_TZ).date()
+        self._day_held = (hour, hour + timedelta(hours=1), day)
+        return day
 
     def _span_first(self, facts: tuple[str, ...], coordinate: date) -> date | None:
         span_key = (facts, coordinate)
