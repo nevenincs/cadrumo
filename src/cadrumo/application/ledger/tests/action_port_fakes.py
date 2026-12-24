@@ -263,6 +263,12 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
         return False
 
     @override
+    def stored_relation_override_keys(
+        self, catalogue: CalculationRevisionCatalogue
+    ) -> Mapping[str, frozenset[str] | None] | None:
+        return None
+
+    @override
     def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         return self._catalogue
 

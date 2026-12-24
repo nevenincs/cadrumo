@@ -173,7 +173,10 @@ class _OverrideFreePayloadDigests:
 
     def remember_override_free(self, payload: bytes) -> None:
         """Record ``payload``, whose every decoded revision was found to carry no override."""
-        digest = sha256_hex(payload)
+        self.remember_override_free_digest(sha256_hex(payload))
+
+    def remember_override_free_digest(self, digest: str) -> None:
+        """Record the payload of plaintext ``digest``, found to carry no override."""
         with self._lock:
             self._digests[digest] = None
             self._digests.move_to_end(digest)
@@ -314,6 +317,17 @@ class _WrittenCatalogue:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class _ReadRow:
+    """The catalogue row as one read holds it: its stored revision, its decrypted bytes and their digest."""
+
+    revision_id: str
+    payload: bytes
+    payload_digest: str
+    split: _SplitCatalogue | None = None
+    """The bytes split into their revisions, where an earlier read of this very row split them."""
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class _LoadedRow:
     """The catalogue row one repository last read, with the validation that vouches for its bytes.
 
@@ -323,6 +337,8 @@ class _LoadedRow:
 
     revision_id: str
     payload: bytes
+    payload_digest: str
+    split: _SplitCatalogue | None
     validated: _ValidatedCatalogue
 
 
@@ -477,6 +493,13 @@ class _RevisionLayout:
     """The JSON of the registry coordinate each revision's stored JSON names, by stored key, when it names one."""
     amended: frozenset[str]
     """The stored keys whose revision's JSON states an amendment identity; only these can be rectificativas."""
+    relation_override_keys: Mapping[str, frozenset[str] | None]
+    """The relation override keys each revision's stored JSON holds, by stored key, for those holding any.
+
+    A revision whose ``relation_overrides`` member is absent or the empty
+    object holds none, as it validates to none; one whose member is not an
+    object maps to ``None``, left to its own read to refuse.
+    """
 
     @property
     def names_every_work_unit(self) -> bool:
@@ -562,6 +585,7 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
             identities=located.identities,
             coordinates=located.coordinates,
             amended=frozenset(located.amended),
+            relation_override_keys=located.relation_override_keys,
         ),
     )
 
@@ -650,6 +674,7 @@ class _LocatedRevisions:
     identities: dict[str, str]
     coordinates: dict[str, str]
     amended: set[str]
+    relation_override_keys: dict[str, frozenset[str] | None]
 
 
 def _located_revisions(text: str) -> _LocatedRevisions:
@@ -672,6 +697,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
     identities: dict[str, str] = {}
     coordinates: dict[str, str] = {}
     amended: set[str] = set()
+    relation_override_keys: dict[str, frozenset[str] | None] = {}
 
     def revision_end(key: str, value_start: int) -> int:
         if text[value_start] != "{":
@@ -689,6 +715,11 @@ def _located_revisions(text: str) -> _LocatedRevisions:
                 coordinates[key] = json.dumps(coordinate)
             if revision.get("amendment_identity") is not None:
                 amended.add(key)
+            overrides: object = revision.get("relation_overrides", {})
+            if overrides != {}:
+                relation_override_keys[key] = (
+                    frozenset(str(name) for name in overrides) if isinstance(overrides, dict) else None
+                )
             with contextlib.suppress(ValueError):
                 digest = saved_rendering_reference_digest(revision.get("rendering_snapshot"))
                 if digest is not None:
@@ -719,6 +750,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
         identities=identities,
         coordinates=coordinates,
         amended=amended,
+        relation_override_keys=relation_override_keys,
     )
 
 
@@ -1344,25 +1376,58 @@ class CalculationRevisionCatalogueRepository:
         _catalogue_phase("load_store_end")
         return record
 
+    def _row_last_read_if_still_stored(self) -> _ReadRow | None:
+        """Return the row this repository last read while the store still holds that very revision of it.
+
+        A row's revision id is derived from its payload and ciphertext hashes
+        and its predecessor, so an equal id names the bytes already read. The
+        store answers from the revision column alone.
+        """
+        loaded = self._loaded
+        if loaded is None:
+            return None
+        object_key = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key()
+        stored = self._objects.peek_many_revision_ids(
+            MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace, (object_key,)
+        )
+        if stored.get(object_key) != loaded.revision_id:
+            return None
+        return _ReadRow(
+            revision_id=loaded.revision_id,
+            payload=loaded.payload,
+            payload_digest=loaded.payload_digest,
+            split=loaded.split,
+        )
+
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
 
-        The row is always read and its authorities always captured afresh. Only
-        when every input of the validation is the one this repository last
-        validated -- the same row revision and bytes, the same pinned operation
-        and governed facts, the same day and equal parent authorities -- is that
-        result returned instead of decoding the same bytes again.
+        The row's stored revision is always asked for and its authorities are
+        always captured afresh. A row still at the revision this repository last
+        read holds the bytes it read then, so they are not fetched and decrypted
+        again; any other row is read whole. Only when every input of the
+        validation is the one this repository last validated -- the same row
+        revision and bytes, the same pinned operation and governed facts, the
+        same day and equal parent authorities -- is that result returned instead
+        of decoding the same bytes again.
         """
-        record = self._stored_record()
+        record = self._row_last_read_if_still_stored()
         if record is None:
-            self._loaded = None
-            return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+            stored = self._stored_record()
+            if stored is None:
+                self._loaded = None
+                return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+            record = _ReadRow(
+                revision_id=stored.revision_id, payload=stored.payload, payload_digest=sha256_hex(stored.payload)
+            )
         _catalogue_phase("load_validation_begin")
-        payload_digest = sha256_hex(record.payload)
+        payload_digest = record.payload_digest
         engine = self._objects.engine
         held = self._held_validation(engine)
         written = _SESSION_VALIDATED_CATALOGUES.written(engine, payload_digest)
-        split = _stored_split(record.payload, payload_digest, held=held, written=written)
+        split = record.split
+        if split is None:
+            split = _stored_split(record.payload, payload_digest, held=held, written=written)
         aggregate_context = self._calculation_revision_aggregate_context(
             operation=operation, amended=split is None or bool(split.layout.amended)
         )
@@ -1391,7 +1456,13 @@ class CalculationRevisionCatalogueRepository:
                 aggregate_context=aggregate_context,
                 held=held,
             )
-        self._loaded = _LoadedRow(revision_id=record.revision_id, payload=record.payload, validated=validated)
+        self._loaded = _LoadedRow(
+            revision_id=record.revision_id,
+            payload=record.payload,
+            payload_digest=payload_digest,
+            split=split,
+            validated=validated,
+        )
         _catalogue_phase("load_validation_end")
         return validated.catalogue, record.revision_id
 
@@ -2003,6 +2074,26 @@ class CalculationRevisionCatalogueRepository:
         )
         return digest is not None and digest in _OVERRIDE_FREE_PAYLOADS
 
+    def stored_relation_override_keys(
+        self, catalogue: CalculationRevisionCatalogue
+    ) -> Mapping[str, frozenset[str] | None] | None:
+        """The relation override keys each revision of ``catalogue`` holds as stored, decoding no revision.
+
+        Known only for the catalogue this repository's last read returned from
+        a payload it split into its revisions; ``None`` otherwise. Bytes found
+        to hold no override are remembered as such, so a later operation need
+        not read them again.
+        """
+        loaded = self._loaded
+        if loaded is None or loaded.validated.catalogue is not catalogue:
+            return None
+        layout = loaded.validated.layout
+        if layout is None:
+            return None
+        if not layout.relation_override_keys:
+            _OVERRIDE_FREE_PAYLOADS.remember_override_free_digest(loaded.payload_digest)
+        return layout.relation_override_keys
+
     def _require_parent_coordinates(
         self,
         revisions: Iterable[CalculationRevision],
@@ -2265,6 +2356,7 @@ class CalculationRevisionCatalogueRepository:
         identities: dict[str, str] = {}
         coordinates: dict[str, str] = {}
         amended: set[str] = set()
+        relation_override_keys: dict[str, frozenset[str] | None] = {}
         for index, key in enumerate(catalogue.revisions):
             separator = "," if index else ""
             member = f'{separator}"{key}":'
@@ -2282,6 +2374,8 @@ class CalculationRevisionCatalogueRepository:
                     coordinates[key] = layout.coordinates[key]
                 if key in layout.amended:
                     amended.add(key)
+                if key in layout.relation_override_keys:
+                    relation_override_keys[key] = layout.relation_override_keys[key]
             else:
                 text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
                 work_units[key] = revision.work_unit_id
@@ -2291,6 +2385,8 @@ class CalculationRevisionCatalogueRepository:
                     renderings[key] = revision.rendering_snapshot.rendering_digest
                 if revision.amendment_identity is not None:
                     amended.add(key)
+                if revision.relation_overrides:
+                    relation_override_keys[key] = frozenset(revision.relation_overrides)
             value_start = offset + len(member)
             spans[key] = _MemberSpan(
                 member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
@@ -2314,6 +2410,7 @@ class CalculationRevisionCatalogueRepository:
                     identities=identities,
                     coordinates=coordinates,
                     amended=frozenset(amended),
+                    relation_override_keys=relation_override_keys,
                 ),
                 operation=operation,
                 serialized_from={key: ref(revision) for key, revision in touched.items()},

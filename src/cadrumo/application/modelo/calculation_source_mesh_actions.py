@@ -116,6 +116,9 @@ def resolve_bucket_source_mesh(
             asset_profile_id=work_unit.bucket_id,
             operation=ports.operation,
         )
+        if ports.shared_reads is not None:
+            # The migration may rewrite stored rows: reads kept from before it are then read again.
+            ports.shared_reads.admit()
         iva_investment_asset_profile_id = work_unit.bucket_id
     from ..aggregation.ledger_without_contradictions import ledger_without_contradictions
     from ..aggregation.source_mesh import CalculationSourceContext, ModeloSourceResolver

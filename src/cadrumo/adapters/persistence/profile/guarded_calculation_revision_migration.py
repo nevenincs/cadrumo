@@ -24,7 +24,9 @@ class GuardedCalculationRevisionMigration:
         from .calculation_revision_override_migration import rekey_calculation_revision_overrides
 
         catalogue, expected_revision_id = repository.load_revisioned(operation=operation)
-        result = rekey_calculation_revision_overrides(catalogue, operation=operation)
+        result = rekey_calculation_revision_overrides(
+            catalogue, operation=operation, stored_override_keys=repository.stored_relation_override_keys(catalogue)
+        )
         return ProjectionMigrationPlan(
             catalogue=result.catalogue,
             expected_revision_id=expected_revision_id,
@@ -66,7 +68,9 @@ class GuardedCalculationRevisionMigration:
         from .calculation_revision_override_migration import MIGRATION_MESSAGE, rekey_calculation_revision_overrides
 
         catalogue = repository.load(operation=operation)
-        if rekey_calculation_revision_overrides(catalogue, operation=operation).changed:
+        if rekey_calculation_revision_overrides(
+            catalogue, operation=operation, stored_override_keys=repository.stored_relation_override_keys(catalogue)
+        ).changed:
             raise CalculationRevisionPersistenceError(
                 "calculation revisions changed after migration preparation",
                 translated_message=MIGRATION_MESSAGE,

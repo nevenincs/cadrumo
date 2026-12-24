@@ -58,6 +58,10 @@ import pytest
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 _TARGET_FUNCTION = "capture_submitted_file_artefact"
+# The capture is the form giving the download's address and then the fetch from that address.
+_ADDRESS_STEP = "take_submitted_file_address"
+_FETCH_STEP = "fetch_submitted_file_artefact"
+_CAPTURE_STEPS = (_TARGET_FUNCTION, _ADDRESS_STEP, _FETCH_STEP)
 _DOCUMENT_FETCH = "_fetched_document"
 
 
@@ -123,8 +127,10 @@ class TestSubmittedFileCaptureNeverReadsTheDownloadedPath:
 
     def test_no_download_path_call(self) -> None:
         """The function must never call ``download.path()`` (or ``.save_as()``)."""
-        function = _find_function(_module_tree(), _TARGET_FUNCTION)
-        offending = {"path", "save_as"} & set(_call_attr_names(function))
+        tree = _module_tree()
+        offending = {"path", "save_as"} & {
+            name for step in _CAPTURE_STEPS for name in _call_attr_names(_find_function(tree, step))
+        }
         assert offending == set(), (
             f"{_TARGET_FUNCTION} calls {sorted(offending)}; either materialises the "
             "downloaded file's path or explicitly saves it to disk, both of which "
@@ -133,8 +139,9 @@ class TestSubmittedFileCaptureNeverReadsTheDownloadedPath:
 
     def test_no_read_bytes_call(self) -> None:
         """The function must never call ``.read_bytes()`` (the disk-read primitive)."""
-        function = _find_function(_module_tree(), _TARGET_FUNCTION)
-        assert "read_bytes" not in _call_attr_names(function), (
+        tree = _module_tree()
+        called = {name for step in _CAPTURE_STEPS for name in _call_attr_names(_find_function(tree, step))}
+        assert "read_bytes" not in called, (
             f"{_TARGET_FUNCTION} calls .read_bytes(); this is the exact disk-read primitive the fix removes"
         )
 
@@ -146,7 +153,7 @@ class TestSubmittedFileCaptureNeverReadsTheDownloadedPath:
         that ``.cancel()`` is actually called proves the mechanism this gate
         expects is present, not merely that the forbidden one is absent.
         """
-        function = _find_function(_module_tree(), _TARGET_FUNCTION)
+        function = _find_function(_module_tree(), _ADDRESS_STEP)
         assert "cancel" in _call_attr_names(function), (
             f"{_TARGET_FUNCTION} never calls .cancel(); the browser-triggered "
             "download must be proactively cancelled once its URL is known"
@@ -159,8 +166,16 @@ class TestSubmittedFileCaptureNeverReadsTheDownloadedPath:
         cotejo PDF fetch (``context.request.get(...)`` then ``.body()``).
         """
         tree = _module_tree()
-        function = _find_function(tree, _TARGET_FUNCTION)
+        function = _find_function(tree, _FETCH_STEP)
         attr_calls = _call_attr_names(function)
+        capture_calls = [
+            sub.func.id
+            for sub in ast.walk(_find_function(tree, _TARGET_FUNCTION))
+            if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+        ]
+        assert {_ADDRESS_STEP, _FETCH_STEP} <= set(capture_calls), (
+            f"{_TARGET_FUNCTION} must take the download's address and fetch from it through the two guarded steps"
+        )
         # The GET is sent by the module's one document fetch, which both document kinds share.
         fetches = [
             sub.func.id for sub in ast.walk(function) if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)

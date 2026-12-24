@@ -59,7 +59,7 @@ from ....domain.invoices.catalogue import (
     validate_invoice_catalogue,
 )
 from ....domain.invoices.errors import InvoicePersistenceError, InvoiceValidationError
-from ....domain.invoices.models import Invoice, validate_invoice
+from ....domain.invoices.models import Invoice, invoice_validation_context, validate_invoice
 from ....domain.invoices.validation_pass import invoice_validation_pass
 from ..storage.envelope.governed_fact_codec import decode_governed_envelope_payload, encode_governed_envelope_payload
 from ..storage.errors import SecureObjectRevisionConflictError
@@ -1137,7 +1137,10 @@ def _decode_invoice(
     authority: GovernedFactSource,
     memo: GovernedValidationMemo | None = None,
 ) -> Invoice:
-    with _naming_stored_invoice(payload):
+    # The invoice's validators, its before-validator included, ask the pass's
+    # memo, so every invoice of a read asks each registry question once; its
+    # governed validation then runs once, with that memo.
+    with _naming_stored_invoice(payload), invoice_validation_pass(authority, memo=memo) as active_memo:
         return decode_governed_envelope_payload(
             payload,
             namespace=_NAMESPACE,
@@ -1146,8 +1149,8 @@ def _decode_invoice(
             expected_schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
             model_type=Invoice,
             authority=authority,
-            validator=lambda invoice, auth: validate_invoice(invoice, authority=auth, memo=memo),
-            recursive=False,
+            extra_context=invoice_validation_context(active_memo),
+            governed_validation=lambda invoice, auth: validate_invoice(invoice, authority=auth, memo=active_memo),
         )
 
 

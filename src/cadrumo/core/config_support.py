@@ -179,6 +179,7 @@ def default_aeat_sede_origin_with_slash() -> str:
 class JustificanteParserBackendSetting(StrEnum):
     """Settings-shape selector for the justificante PDF parsing backend."""
 
+    PDFIUM = "pdfium"
     PDFPLUMBER = "pdfplumber"
 
 

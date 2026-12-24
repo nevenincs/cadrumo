@@ -13,6 +13,7 @@ from weakref import WeakValueDictionary
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     Field,
     SkipValidation,
     ValidationInfo,
@@ -20,7 +21,6 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_core import core_schema
 
 from ...core.concepto_capital_mobiliario import ConceptoCapitalMobiliario
 from ...core.concepto_ingreso import ConceptoIngreso
@@ -382,12 +382,74 @@ _REGISTRY_TOKEN_PROJECTION_BY_FIELD: Mapping[str, Callable[[object, ValidationIn
 )
 
 
-def _project_registry_token_field(value: object, info: ValidationInfo) -> object:
-    # A loaded row carries ``None`` in most of these fields, and every
-    # projection returns it unchanged, so it is answered before the dispatch.
-    if value is None:
-        return None
-    return _REGISTRY_TOKEN_PROJECTION_BY_FIELD[info.field_name or ""](value, info)
+# The optional fields below declare their checks inside the optional, so a check
+# runs only on a stated value. A stored row leaves most of them ``None``, and a
+# field validator on the whole field was called, and returned ``None``, for
+# each of them on every read.
+
+
+def _projected_registry_token(field: str) -> BeforeValidator:
+    """Project a registry token structurally, or against the explicit authority the context supplies."""
+    return BeforeValidator(pydantic_validation_boundary(_REGISTRY_TOKEN_PROJECTION_BY_FIELD[field]))
+
+
+def _trimmed_foreign_key(value: str) -> str:
+    """Trim an optional foreign key while rejecting a blank one."""
+    trimmed = value.strip()
+    if not trimmed:
+        raise TransactionValidationError("foreign-key identifiers must not be blank")
+    return trimmed
+
+
+def _non_negative(field: str) -> AfterValidator:
+    """Reject a negative tax substrate, FX rate or converted amount, naming ``field``."""
+
+    def check(value: Decimal) -> Decimal | None:
+        return validate_non_negative_decimal(value, field_name=field)
+
+    return AfterValidator(pydantic_validation_boundary(check))
+
+
+def _iva_rate_is_a_fraction_not_a_percentage(value: Decimal, info: ValidationInfo) -> Decimal | None:
+    """Refuse an IVA rate supplied as a percentage, with the words the backend serves.
+
+    A row read back from the secure store is not refused: it may predate the refusal.
+    """
+    if _skips_admission_check(info, _IVA_RATE_FRACTION_CHECK):
+        return value
+    return validate_iva_rate_is_fraction(value)
+
+
+def _counterparty_country_code(value: str) -> str | None:
+    """Restrict counterparty_country to an ISO 3166-1 alpha-2 uppercase code.
+
+    Shape only, and deliberately not membership. Whether a code names a
+    country this codebase can place is a separate question with a separate
+    authority -- :func:`~domain.iva.establishment.territorial_scope_for_country` and
+    :func:`~domain.iva.establishment.stated_country_code_status` -- and asking it here
+    would refuse a real jurisdiction the bundled vocabulary has simply not
+    catalogued yet. Those exist at any given moment -- the vocabulary is a
+    bounded subset that grows -- so a membership check at construction would
+    make a true establishment unrecordable, while a shape check records it
+    and lets the gate report the catalogue gap. Naming whichever country
+    happens to be outside today would date this paragraph the moment that
+    row is written, which is the same coupling the specimen helpers exist to
+    remove.
+
+    The shape policy is the same
+    :func:`~core.parsing.codes.normalise_iso_3166_alpha2_jurisdiction` that owns
+    ``source_jurisdiction``, so one model does not accept two different
+    spellings of a country code.
+    """
+    try:
+        return normalise_iso_3166_alpha2_jurisdiction(value)
+    except CoreValidationError as exc:
+        raise TransactionValidationError(str(exc)) from exc
+
+
+_ForeignKey = Annotated[str, AfterValidator(pydantic_validation_boundary(_trimmed_foreign_key))]
+_ClassificationConfidence = Annotated[Decimal, AfterValidator(pydantic_validation_boundary(validate_confidence_range))]
+_CounterpartyCountry = Annotated[str, AfterValidator(pydantic_validation_boundary(_counterparty_country_code))]
 
 
 def _raw_effective_date_from_input(raw: object) -> date | None:
@@ -697,30 +759,43 @@ class Transaction(BaseModel):
     direction: TransactionDirection
     business_classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED
     business_pct: Decimal | None = None
-    invoice_id: str | None = None
-    category_id: str | None = None
-    taxable_base: Decimal | None = None
-    iva_rate: Decimal | None = None
-    iva_amount: Decimal | None = None
-    recargo_amount: Decimal | None = None
-    irpf_category: str | None = None
-    usage_ratio_id: str | None = None
-    prorrata_reference: str | None = None
+    invoice_id: _ForeignKey | None = None
+    category_id: _ForeignKey | None = None
+    taxable_base: Annotated[Decimal, _non_negative("taxable_base")] | None = None
+    iva_rate: (
+        Annotated[
+            Decimal,
+            AfterValidator(pydantic_validation_boundary(_iva_rate_is_a_fraction_not_a_percentage)),
+            _non_negative("iva_rate"),
+        ]
+        | None
+    ) = None
+    iva_amount: Annotated[Decimal, _non_negative("iva_amount")] | None = None
+    recargo_amount: Annotated[Decimal, _non_negative("recargo_amount")] | None = None
+    irpf_category: _ForeignKey | None = None
+    usage_ratio_id: _ForeignKey | None = None
+    prorrata_reference: _ForeignKey | None = None
     art_104_tres_exclusion: Art104TresExclusion | None = None
-    input_classification: InputClassification | None = None
+    input_classification: Annotated[InputClassification, _projected_registry_token("input_classification")] | None = (
+        None
+    )
     tipo_actividad: TipoActividad | None = None
-    concepto_ingreso: ConceptoIngreso | None = None
-    arrendamiento_ref: str | None = None
-    inmueble_ref: str | None = None
-    gasto_capital_inmobiliario: GastoCapitalInmobiliario | None = None
-    posicion_ref: str | None = None
-    concepto_capital_mobiliario: ConceptoCapitalMobiliario | None = None
+    concepto_ingreso: Annotated[ConceptoIngreso, _projected_registry_token("concepto_ingreso")] | None = None
+    arrendamiento_ref: _ForeignKey | None = None
+    inmueble_ref: _ForeignKey | None = None
+    gasto_capital_inmobiliario: (
+        Annotated[GastoCapitalInmobiliario, _projected_registry_token("gasto_capital_inmobiliario")] | None
+    ) = None
+    posicion_ref: _ForeignKey | None = None
+    concepto_capital_mobiliario: (
+        Annotated[ConceptoCapitalMobiliario, _projected_registry_token("concepto_capital_mobiliario")] | None
+    ) = None
     prorrata_sector_id: str | None = Field(default=None, min_length=1, max_length=64)
-    purchase_invoice_evidence_id: str | None = None
+    purchase_invoice_evidence_id: _ForeignKey | None = None
     attachment_ids: tuple[str, ...] = ()
-    created_by: str | None = None
-    source_command: str | None = None
-    created_event_id: str | None = None
+    created_by: _ForeignKey | None = None
+    source_command: _ForeignKey | None = None
+    created_event_id: _ForeignKey | None = None
     evidence_provenance: tuple[TransactionEvidenceProvenanceEntry, ...] = ()
     edit_lineage: tuple[TransactionEditLineageEntry, ...] = ()
     lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE
@@ -732,10 +807,10 @@ class Transaction(BaseModel):
     classified_by: str = Field(default=CLASSIFIED_BY_AUTO, min_length=1)
     classification_origin: ClassificationOrigin | None = None
     classification_reason: str = ""
-    classification_confidence: Decimal | None = None
+    classification_confidence: _ClassificationConfidence | None = None
     classification_history: tuple[ClassificationHistoryEntry, ...] = ()
     iva_category: IvaCategory | None = None
-    deduction_fact_kind: IvaDeductionFactKind | None = None
+    deduction_fact_kind: Annotated[IvaDeductionFactKind, _projected_registry_token("deduction_fact_kind")] | None = None
     deduction_provenance: IvaDeductionClassificationProvenance | None = None
     investment_asset_id: str | None = None
     iva_vehicle_use: IvaVehicleUse | None = None
@@ -749,13 +824,15 @@ class Transaction(BaseModel):
     """
     rectifies_ledger_id: str | None = None
     exemption_article: IvaExemptionArticle | None = None
-    counterparty_country: str | None = None
-    counterparty_identification_state: EUMemberState | None = None
+    counterparty_country: _CounterpartyCountry | None = None
+    counterparty_identification_state: (
+        Annotated[EUMemberState, _projected_registry_token("counterparty_identification_state")] | None
+    ) = None
     operation_date: date | None = None
     accrual_date: date | None = None
     cash_accounting_payment_evidence: tuple[IvaCashAccountingPaymentEvidence, ...] = ()
-    fx_rate: Decimal | None = None
-    value_in_eur: Decimal | None = None
+    fx_rate: Annotated[Decimal, _non_negative("fx_rate")] | None = None
+    value_in_eur: Annotated[Decimal, _non_negative("value_in_eur")] | None = None
     # FX provenance: the rate source label (e.g.
     # "ecb_reference") and the effective rate date as an ISO-8601 string.
     # Optional; populated at import when a normalizer supplied them. Cannot
@@ -789,73 +866,12 @@ class Transaction(BaseModel):
     created_at: _TransactionInstant = Field(default_factory=now)
     modified_at: _TransactionInstant = Field(default_factory=now)
 
-    @field_validator(
-        "deduction_fact_kind",
-        "counterparty_identification_state",
-        "input_classification",
-        "concepto_ingreso",
-        "gasto_capital_inmobiliario",
-        "concepto_capital_mobiliario",
-        mode="before",
-    )
-    @classmethod
-    @pydantic_validation_boundary
-    def _project_registry_token(cls, value: object, info: ValidationInfo) -> object:
-        """Project a registry token structurally, or against explicit ``authority`` when supplied."""
-        return _project_registry_token_field(value, info)
-
-    @field_validator("iva_rate")
-    @classmethod
-    @pydantic_validation_boundary
-    def _iva_rate_is_a_fraction_not_a_percentage(
-        cls, value: Decimal | None, info: core_schema.ValidationInfo
-    ) -> Decimal | None:
-        """Refuse an IVA rate supplied as a percentage, with the words the backend serves.
-
-        A row read back from the secure store is not refused: it may predate the refusal.
-        """
-        if _skips_admission_check(info, _IVA_RATE_FRACTION_CHECK):
-            return value
-        return validate_iva_rate_is_fraction(value)
-
-    @field_validator(
-        "invoice_id",
-        "category_id",
-        "irpf_category",
-        "usage_ratio_id",
-        "prorrata_reference",
-        "purchase_invoice_evidence_id",
-        "created_by",
-        "source_command",
-        "created_event_id",
-        "arrendamiento_ref",
-        "inmueble_ref",
-        "posicion_ref",
-    )
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_optional_ids(cls, value: str | None) -> str | None:
-        """Trim optional foreign keys while rejecting blank strings."""
-        if value is None:
-            return None
-        trimmed = value.strip()
-        if not trimmed:
-            raise TransactionValidationError("foreign-key identifiers must not be blank")
-        return trimmed
-
     @field_validator("attachment_ids")
     @classmethod
     @pydantic_validation_boundary
     def _validate_identifier_tuple(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         """Trim and freeze attachment identifiers."""
         return normalize_identifier_tuple(value)
-
-    @field_validator("taxable_base", "iva_rate", "iva_amount", "recargo_amount")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_tax_amounts(cls, value: Decimal | None, info: core_schema.ValidationInfo) -> Decimal | None:
-        """Reject negative tax substrate values."""
-        return validate_non_negative_decimal(value, field_name=info.field_name or "")
 
     @field_validator("notes", "classification_reason")
     @classmethod
@@ -871,20 +887,6 @@ class Transaction(BaseModel):
         """Restrict ``classified_by`` to the approved shapes."""
         return validate_classified_by_shape(value)
 
-    @field_validator("classification_confidence")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_classification_confidence(cls, value: Decimal | None) -> Decimal | None:
-        """Restrict classification_confidence to the inclusive 0..1 range when not None."""
-        return validate_confidence_range(value)
-
-    @field_validator("fx_rate", "value_in_eur")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_fx_fields(cls, value: Decimal | None, info: core_schema.ValidationInfo) -> Decimal | None:
-        """Reject negative FX rate or converted amounts."""
-        return validate_non_negative_decimal(value, field_name=info.field_name or "")
-
     @field_validator("source_jurisdiction")
     @classmethod
     @pydantic_validation_boundary
@@ -898,38 +900,9 @@ class Transaction(BaseModel):
 
         The shape policy is owned by
         :func:`~core.parsing.codes.normalise_iso_3166_alpha2_jurisdiction`, shared
-        with the application-layer ledger command and payload models, so the
-        two boundaries cannot drift apart on which tokens they accept. Only
-        the domain error type is re-raised here.
-        """
-        try:
-            return normalise_iso_3166_alpha2_jurisdiction(value)
-        except CoreValidationError as exc:
-            raise TransactionValidationError(str(exc)) from exc
-
-    @field_validator("counterparty_country")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_counterparty_country(cls, value: str | None) -> str | None:
-        """Restrict counterparty_country to an ISO 3166-1 alpha-2 uppercase code.
-
-        Shape only, and deliberately not membership. Whether a code names a
-        country this codebase can place is a separate question with a separate
-        authority -- :func:`~domain.iva.establishment.territorial_scope_for_country` and
-        :func:`~domain.iva.establishment.stated_country_code_status` -- and asking it here
-        would refuse a real jurisdiction the bundled vocabulary has simply not
-        catalogued yet. Those exist at any given moment -- the vocabulary is a
-        bounded subset that grows -- so a membership check at construction would
-        make a true establishment unrecordable, while a shape check records it
-        and lets the gate report the catalogue gap. Naming whichever country
-        happens to be outside today would date this paragraph the moment that
-        row is written, which is the same coupling the specimen helpers exist to
-        remove.
-
-        The shape policy is the same
-        :func:`~core.parsing.codes.normalise_iso_3166_alpha2_jurisdiction` that owns
-        ``source_jurisdiction`` above, so one model does not accept two
-        different spellings of a country code.
+        with ``counterparty_country`` and with the application-layer ledger
+        command and payload models, so the boundaries cannot drift apart on
+        which tokens they accept. Only the domain error type is re-raised here.
         """
         try:
             return normalise_iso_3166_alpha2_jurisdiction(value)

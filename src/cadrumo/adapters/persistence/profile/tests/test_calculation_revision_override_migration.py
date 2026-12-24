@@ -15,25 +15,36 @@ that would fail if the property were absent:
   rather than dropped -- the failure mode the migration exists to prevent;
 * a revision carrying no overrides is untouched and keeps its content address,
   so the migration cannot churn revisions it has no business rewriting.
+
+Against the encrypted store, the migration decodes only the revisions whose
+stored override keys could change or be refused: none for a catalogue holding
+no retired key, exactly the one that holds one otherwise, every other revision
+carried over as its stored bytes. Each shape the rekey acts on is decoded and
+ends as the whole-catalogue rekey ends it.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.bindings import CasillaObservation
+from .....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from .....domain.modelos.calculation_revision import (
     CalculationRevision,
+    CalculationRevisionCatalogue,
     CalculationRevisionState,
     derive_calculation_revision_id,
     derive_calculation_revision_id_from_revision,
@@ -46,9 +57,10 @@ from ..calculation_revision_override_migration import (
     migrate_stored_relation_overrides_to_binding_ids,
     rekey_calculation_revision_overrides,
 )
-from ..modelos_calculation import CalculationRevisionCatalogueRepository
+from ..modelos_calculation import CalculationRevisionCatalogueRepository, _split_catalogue, _SplitCatalogue
 from ..modelos_work_units import WorkUnitCatalogueRepository
-from ..relation_binding_join import bundled_relation_binding_join
+from ..relation_binding_join import bundled_relation_binding_join, bundled_relation_binding_join_targets
+from .calculation_catalogue_tamper_support import rewrite_stored_revision_catalogue
 from .m303_parent_coordinate_support import parent_work_unit_id, registry_snapshot_ref, work_unit_period
 from .override_migration_support import override_migration_catalogue
 
@@ -68,13 +80,18 @@ OVERRIDE_VALUE = "50.00"
 _CREATED_AT = datetime(2026, 4, 2, 9, 0, 0, tzinfo=UTC)
 
 
-def revision(*, relation_overrides: dict[str, str]) -> CalculationRevision:
+def revision(
+    *,
+    relation_overrides: dict[str, str],
+    amount: str = "1000.00",
+    binding_overrides: dict[str, str] | None = None,
+) -> CalculationRevision:
     """Build one synthetic revision whose content address matches its contents."""
-    casilla_values = {_CASILLA_01: Decimal("1000.00")}
+    casilla_values = {_CASILLA_01: Decimal(amount)}
     revision_id = derive_calculation_revision_id(
         work_unit_id=parent_work_unit_id(BUCKET_ID),
         input_values_by_casilla_id={},
-        binding_overrides={},
+        binding_overrides=binding_overrides or {},
         casilla_values=casilla_values,
         relation_overrides=relation_overrides,
         filing_instance_evidence=None,
@@ -90,7 +107,7 @@ def revision(*, relation_overrides: dict[str, str]) -> CalculationRevision:
         observations=(
             CasillaObservation(
                 casilla_id=_CASILLA_01,
-                value=Decimal("1000.00"),
+                value=Decimal(amount),
                 formula_id=None,
                 operand_refs=(),
                 operand_casilla_refs=(),
@@ -99,6 +116,7 @@ def revision(*, relation_overrides: dict[str, str]) -> CalculationRevision:
                 source_refs=("aeat-modelo-303-instrucciones-2026",),
             ),
         ),
+        binding_overrides=binding_overrides or {},
         relation_overrides=relation_overrides,
         created_at=_CREATED_AT,
         updated_at=_CREATED_AT,
@@ -451,3 +469,268 @@ def test_a_proof_for_one_store_does_not_skip_another_store_of_the_same_bucket(tm
 
     assert result is not None
     assert result.changed
+
+
+@pytest.fixture
+def decoded(monkeypatch: pytest.MonkeyPatch) -> Iterator[Counter[str]]:
+    """Count each stored revision the repository decodes, decoding it with the real validator."""
+    seen: Counter[str] = Counter()
+    validate = CalculationRevisionCatalogueRepository._validated_catalogue
+
+    def validating(self: CalculationRevisionCatalogueRepository, payload: bytes, **arguments: Any) -> Any:
+        seen.update(json.loads(payload)["payload"]["revisions"].keys())
+        return validate(self, payload, **arguments)
+
+    monkeypatch.setattr(CalculationRevisionCatalogueRepository, "_validated_catalogue", validating)
+    yield seen
+
+
+def _stored_row(profile: TestRuntimeProfile) -> tuple[str, _SplitCatalogue]:
+    """The catalogue row's storage revision and its payload split into revisions."""
+    record = profile.repository.load(
+        MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
+        MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key(),
+        expected_class=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.sensitivity,
+        max_supported_version=MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.schema_version,
+    )
+    assert record is not None
+    split = _split_catalogue(record.payload)
+    assert split is not None
+    return record.revision_id, split
+
+
+def _store_as_another_process_wrote_it(profile: TestRuntimeProfile, catalogue: CalculationRevisionCatalogue) -> None:
+    """Save ``catalogue``, then rewrite its row in bytes this process never wrote, meaning kept."""
+    with bundled_indexed_authority().operation() as operation:
+        CalculationRevisionCatalogueRepository(objects=profile.repository).save(catalogue, operation=operation)
+    rewrite_stored_revision_catalogue(profile.repository, lambda _envelope: None)
+
+
+def _plain_revisions(count: int) -> list[CalculationRevision]:
+    return [revision(relation_overrides={}, amount=f"{index + 1}00.00") for index in range(count)]
+
+
+def _dumps(catalogue: CalculationRevisionCatalogue) -> dict[str, Any]:
+    context = {"secure_calculation_revision": True}
+    return {key: item.model_dump(mode="json", context=context) for key, item in catalogue.revisions.items()}
+
+
+def _other_join_target() -> str:
+    return sorted(bundled_relation_binding_join_targets() - {ABSORBING_BINDING_ID})[0]
+
+
+def test_a_catalogue_holding_no_retired_key_decodes_no_revision_and_writes_nothing(
+    tmp_path: Path, decoded: Counter[str]
+) -> None:
+    """Neither a revision without overrides nor one keyed by join targets alone can change, so none is decoded."""
+    stored = CalculationRevisionCatalogue(
+        revisions={
+            item.calculation_revision_id: item
+            for item in (
+                *_plain_revisions(5),
+                revision(relation_overrides={ABSORBING_BINDING_ID: OVERRIDE_VALUE}, amount="900.00"),
+            )
+        }
+    )
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile,
+    ):
+        seed_parent_work_unit(profile)
+        _store_as_another_process_wrote_it(profile, stored)
+        revision_before, before = _stored_row(profile)
+        decoded.clear()
+
+        result = migrate_stored_relation_overrides_to_binding_ids(
+            CalculationRevisionCatalogueRepository(objects=profile.repository), operation=operation
+        )
+        decoded_by_the_migration = Counter(decoded)
+        revision_after, after = _stored_row(profile)
+
+    assert result is not None
+    assert not result.changed
+    assert result.unchanged_revision_ids == tuple(sorted(stored.revisions))
+    assert decoded_by_the_migration == Counter()
+    assert revision_after == revision_before
+    assert after.text == before.text
+
+
+def test_only_the_revision_holding_a_retired_key_is_decoded_and_rekeyed_as_before(
+    tmp_path: Path, decoded: Counter[str]
+) -> None:
+    """One legacy revision among many: it alone is decoded, it ends as the whole rekey ends it, the rest keep their bytes."""
+    legacy = revision(relation_overrides={RETIRED_RELATION_ID: OVERRIDE_VALUE}, amount="777.00")
+    stored = CalculationRevisionCatalogue(
+        revisions={
+            item.calculation_revision_id: item
+            for item in (
+                *_plain_revisions(5),
+                legacy,
+                revision(relation_overrides={_other_join_target(): "70.00"}, amount="900.00"),
+            )
+        }
+    )
+    with bundled_indexed_authority().operation() as operation:
+        expected = rekey_calculation_revision_overrides(stored, operation=operation)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile,
+    ):
+        seed_parent_work_unit(profile)
+        _store_as_another_process_wrote_it(profile, stored)
+        _revision_before, before = _stored_row(profile)
+        decoded.clear()
+
+        result = migrate_stored_relation_overrides_to_binding_ids(
+            CalculationRevisionCatalogueRepository(objects=profile.repository), operation=operation
+        )
+        decoded_by_the_migration = Counter(decoded)
+        _revision_after, after = _stored_row(profile)
+        reloaded = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
+
+    assert decoded_by_the_migration == Counter({legacy.calculation_revision_id: 1})
+    assert result is not None
+    assert result.rekeyed_revisions == expected.rekeyed_revisions
+    assert result.rekeyed_override_keys == expected.rekeyed_override_keys
+    assert result.unchanged_revision_ids == expected.unchanged_revision_ids
+    assert _dumps(reloaded) == _dumps(expected.catalogue)
+    (remap,) = expected.rekeyed_revisions
+    assert set(after.keys) == set(before.keys) - {remap.previous_calculation_revision_id} | {
+        remap.calculation_revision_id
+    }
+    for key in expected.unchanged_revision_ids:
+        assert after.revision_json(key) == before.revision_json(key)
+
+
+def _two_retired_relations_onto_one_binding() -> tuple[str, str]:
+    by_binding: defaultdict[str, list[str]] = defaultdict(list)
+    for relation_id, binding_id in bundled_relation_binding_join().items():
+        by_binding[binding_id].append(relation_id)
+    first, second = next(sorted(relations)[:2] for relations in by_binding.values() if len(relations) > 1)
+    return first, second
+
+
+def _binding_declared_after_the_cut(operation: PinnedAuthorityOperation) -> str:
+    ref = registry_snapshot_ref()
+    snapshot = operation.snapshot(
+        ref.modelo, filing_year=ref.modelo_year, period=ref.period, revision_id=ref.revision_id
+    )
+    declared = {binding.id for binding in snapshot.revision.bindings}
+    join = bundled_relation_binding_join()
+    return sorted(declared - bundled_relation_binding_join_targets() - set(join))[0]
+
+
+_SHAPES: dict[str, Callable[[PinnedAuthorityOperation], dict[str, str]]] = {
+    "retired_relation": lambda _operation: {RETIRED_RELATION_ID: OVERRIDE_VALUE},
+    "retired_relations_folding_alike": lambda _operation: dict.fromkeys(
+        _two_retired_relations_onto_one_binding(), OVERRIDE_VALUE
+    ),
+    "retired_relations_folding_apart": lambda _operation: dict(
+        zip(_two_retired_relations_onto_one_binding(), (OVERRIDE_VALUE, "60.00"), strict=True)
+    ),
+    "retired_relation_beside_a_binding": lambda _operation: {
+        RETIRED_RELATION_ID: OVERRIDE_VALUE,
+        _other_join_target(): "70.00",
+    },
+    "unknown_key": lambda _operation: {"not-a-known-key": OVERRIDE_VALUE},
+    "binding_declared_after_the_cut": lambda operation: {_binding_declared_after_the_cut(operation): OVERRIDE_VALUE},
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_SHAPES))
+def test_every_shape_the_rekey_acts_on_is_decoded_and_ends_as_the_whole_rekey_ends_it(
+    tmp_path: Path, decoded: Counter[str], shape: str
+) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        planted = revision(relation_overrides=_SHAPES[shape](operation), amount="777.00")
+        stored = CalculationRevisionCatalogue(
+            revisions={item.calculation_revision_id: item for item in (*_plain_revisions(2), planted)}
+        )
+        expected: object
+        try:
+            expected = rekey_calculation_revision_overrides(stored, operation=operation)
+        except CalculationRevisionPersistenceError as refusal:
+            expected = (type(refusal), refusal.context)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile,
+    ):
+        seed_parent_work_unit(profile)
+        _store_as_another_process_wrote_it(profile, stored)
+        decoded.clear()
+        outcome: object
+        try:
+            result = migrate_stored_relation_overrides_to_binding_ids(
+                CalculationRevisionCatalogueRepository(objects=profile.repository), operation=operation
+            )
+        except CalculationRevisionPersistenceError as refusal:
+            decoded_by_the_migration = Counter(decoded)
+            outcome = (type(refusal), refusal.context)
+        else:
+            decoded_by_the_migration = Counter(decoded)
+            assert result is not None
+            reloaded = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
+            outcome = result.model_copy(update={"catalogue": CalculationRevisionCatalogue()})
+            assert not isinstance(expected, tuple)
+            assert _dumps(reloaded) == _dumps(expected.catalogue)
+            expected = expected.model_copy(update={"catalogue": CalculationRevisionCatalogue()})
+
+    assert decoded_by_the_migration == Counter({planted.calculation_revision_id: 1})
+    assert outcome == expected
+
+
+def test_an_override_member_that_is_not_an_object_is_decoded_and_refused_as_a_whole_read_refuses(
+    tmp_path: Path,
+) -> None:
+    stored = CalculationRevisionCatalogue(
+        revisions={item.calculation_revision_id: item for item in _plain_revisions(3)}
+    )
+    broken = sorted(stored.revisions)[0]
+
+    def overrides_as_null(envelope: dict[str, Any]) -> None:
+        envelope["payload"]["revisions"][broken]["relation_overrides"] = None
+
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile,
+    ):
+        seed_parent_work_unit(profile)
+        _store_as_another_process_wrote_it(profile, stored)
+        rewrite_stored_revision_catalogue(profile.repository, overrides_as_null)
+        with pytest.raises(CalculationRevisionPersistenceError) as whole_read:
+            tuple(CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation).values())
+        with pytest.raises(CalculationRevisionPersistenceError) as migration:
+            migrate_stored_relation_overrides_to_binding_ids(
+                CalculationRevisionCatalogueRepository(objects=profile.repository), operation=operation
+            )
+
+    assert migration.value.context == whole_read.value.context
+    assert migration.value.context is not None
+    assert migration.value.context["calculation_revision_id"] == broken
+
+
+def test_a_retired_key_written_only_inside_a_string_value_changes_nothing(tmp_path: Path) -> None:
+    """Text that reads like a retired override inside a stored string is no override: nothing is rewritten."""
+    lookalike = json.dumps({"relation_overrides": {RETIRED_RELATION_ID: OVERRIDE_VALUE}})
+    holder = revision(relation_overrides={}, amount="777.00", binding_overrides={_other_join_target(): lookalike})
+    stored = CalculationRevisionCatalogue(
+        revisions={item.calculation_revision_id: item for item in (*_plain_revisions(2), holder)}
+    )
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile,
+    ):
+        seed_parent_work_unit(profile)
+        _store_as_another_process_wrote_it(profile, stored)
+        revision_before, before = _stored_row(profile)
+        assert RETIRED_RELATION_ID in before.revision_json(holder.calculation_revision_id)
+
+        result = migrate_stored_relation_overrides_to_binding_ids(
+            CalculationRevisionCatalogueRepository(objects=profile.repository), operation=operation
+        )
+        revision_after, after = _stored_row(profile)
+
+    assert result is not None
+    assert not result.changed
+    assert revision_after == revision_before
+    assert after.text == before.text

@@ -116,6 +116,7 @@ from .named_movement import LedgerRowIssueFacts, NamedMovement
 
 if TYPE_CHECKING:
     from .iva_one_stop_shop_gate import OneStopShopUnregisteredOn
+    from .iva_transaction import IvaTransactionAdmissions
 
 
 class IvaLedgerAggregationIssueReason(StrEnum):
@@ -695,6 +696,8 @@ def aggregate_iva_ledger_observations_from_repositories(
     # uniformly as ``OUTSIDE_PERIOD`` because decrypted-field gates cannot run
     # for those rows. A period with no calendar span is given the rows dated
     # in its filing year, the only ones it can concern.
+    from .iva_transaction import iva_admissions_of
+
     if not period.has_date_span():
         window = repository.load_dated_in_range(
             date(period.filing_year, 1, 1), date(period.filing_year, 12, 31), operation=operation
@@ -734,6 +737,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             else None
         ),
         one_stop_shop_unregistered_on=one_stop_shop_unregistered_on,
+        admissions=iva_admissions_of(repository),
         operation=operation,
     )
     result = result.model_copy(
@@ -968,12 +972,15 @@ def _collect_iva_transaction(
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
     surcharge_split_groups: frozenset[str],
     operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None,
 ) -> None:
     """Classify one included ledger row and add what it yields to ``collected``."""
     from .iva_one_stop_shop_gate import one_stop_shop_registration_issue
     from .iva_transaction import classify_iva_transaction
 
-    outcome = classify_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
+    outcome = classify_iva_transaction(
+        transaction, resolved_period=resolved_period, operation=operation, admissions=admissions
+    )
     if outcome.gate_issue is not None:
         collected.issues.append(_naming_the_movement(outcome.gate_issue, transaction))
         if _gate_leaves_output_unclassified(transaction, outcome.gate_issue):
@@ -1027,6 +1034,7 @@ def aggregate_iva_ledger_observations(
     prorrata_apportionment: IvaLedgerProrrataApportionment | None = None,
     investment_acquisition_rows: TransactionCatalogue | None = None,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
+    admissions: IvaTransactionAdmissions | None = None,
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregation:
     """Project classified ledger transaction tax facts into an :class:`IvaLedgerAggregation`.
@@ -1049,6 +1057,9 @@ def aggregate_iva_ledger_observations(
             that the taxpayer is registered in no one-stop-shop scheme. Omitted,
             nothing is stated, so an issued row whose box turns on that
             registration is held with a finding rather than placed.
+        admissions: The enclosing operation's kept IVA admissions, when it
+            keeps them, so a row its readiness check admitted is not admitted
+            again.
         operation: Existing generation-pinned authority operation owned by the
             enclosing workflow.
     """
@@ -1069,6 +1080,7 @@ def aggregate_iva_ledger_observations(
             one_stop_shop_unregistered_on=unregistered_on,
             surcharge_split_groups=surcharge_split_groups,
             operation=operation,
+            admissions=admissions,
         )
     result = IvaLedgerAggregation(
         period=resolved_period,

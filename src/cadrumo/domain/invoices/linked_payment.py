@@ -143,10 +143,8 @@ class _Group:
 
 def _payment_group(invoice: Invoice, transactions: Mapping[str, Transaction], sharing: Mapping[str, Invoice]) -> _Group:
     """Follow links from ``invoice`` through its movements to every invoice ``sharing`` holds that cites one."""
-    candidates = {
-        invoice.invoice_id: invoice,
-        **{key: value for key, value in sharing.items() if key != invoice.invoice_id},
-    }
+    # ``invoice`` is seen from the start, so ``sharing`` is scanned as it stands rather than copied per invoice.
+    candidates = sharing
     seen = {invoice.invoice_id: invoice}
     counted: dict[str, Transaction] = {}
     pending = [invoice]

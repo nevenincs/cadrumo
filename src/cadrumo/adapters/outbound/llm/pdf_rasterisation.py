@@ -12,6 +12,7 @@ import base64
 from io import BytesIO
 from typing import Protocol, cast
 
+from ....core.pdfium_turn import PDFIUM_TURN
 from .errors import LLMPdfRasterisationError
 
 __all__ = ["rasterise_pdf_pages_to_base64_png"]
@@ -53,32 +54,34 @@ def rasterise_pdf_pages_to_base64_png(pdf_bytes: bytes, *, scale: float = 2.0) -
     """
     import pypdfium2 as pdfium  # lazy: keep the adapter import light
 
-    try:
-        document = pdfium.PdfDocument(pdf_bytes)
-    except Exception as exc:
-        raise LLMPdfRasterisationError(
-            context={"rasterisation_stage": "document_open", "rasterisation_error_type": type(exc).__name__},
-        ) from exc
-    try:
-        pages: list[str] = []
-        for page in document:
-            # CAST-RATIONALE-PDFIUM-PAGE: pypdfium2 yields untyped page objects; the adapter only needs render/close.
-            pdf_page = cast("_PdfiumPageLike", page)
-            try:
-                bitmap = pdf_page.render(scale=scale)
+    with PDFIUM_TURN:
+        try:
+            document = pdfium.PdfDocument(pdf_bytes)
+        except Exception as exc:
+            raise LLMPdfRasterisationError(
+                context={"rasterisation_stage": "document_open", "rasterisation_error_type": type(exc).__name__},
+            ) from exc
+        try:
+            pages: list[str] = []
+            for page in document:
+                # CAST-RATIONALE-PDFIUM-PAGE: pypdfium2 yields untyped page objects;
+                # the adapter only needs render/close.
+                pdf_page = cast("_PdfiumPageLike", page)
                 try:
-                    image = bitmap.to_pil()
-                    buffer = BytesIO()
-                    image.save(buffer, format="PNG")
-                    pages.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
+                    bitmap = pdf_page.render(scale=scale)
+                    try:
+                        image = bitmap.to_pil()
+                        buffer = BytesIO()
+                        image.save(buffer, format="PNG")
+                        pages.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
+                    finally:
+                        bitmap.close()
                 finally:
-                    bitmap.close()
-            finally:
-                pdf_page.close()
-        return tuple(pages)
-    except Exception as exc:
-        raise LLMPdfRasterisationError(
-            context={"rasterisation_stage": "page_render", "rasterisation_error_type": type(exc).__name__},
-        ) from exc
-    finally:
-        document.close()
+                    pdf_page.close()
+            return tuple(pages)
+        except Exception as exc:
+            raise LLMPdfRasterisationError(
+                context={"rasterisation_stage": "page_render", "rasterisation_error_type": type(exc).__name__},
+            ) from exc
+        finally:
+            document.close()

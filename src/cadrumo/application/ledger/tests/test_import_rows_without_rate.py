@@ -132,6 +132,28 @@ def test_a_statement_over_several_years_reads_every_rate_it_needs_together_and_o
     assert rates.read == [(("GBP", date(_YEAR, 4, 5)), ("USD", date(_YEAR - 2, 4, 5)), ("USD", date(_YEAR, 4, 5)))]
 
 
+def test_a_row_the_ledger_already_holds_has_no_rate_read_ahead() -> None:
+    stored_row = _row(3, "USD", year=_YEAR - 2)
+    (stored,) = evaluate_import_rows(
+        bucket_id="preview",
+        stored=stored_import_keys_holding(()),
+        parsed_rows=(stored_row,),
+        currency_normalizer=CurrencyNormalizationService(_Rates()),
+    ).imported
+    rates = _Rates()
+
+    plan = evaluate_import_rows(
+        bucket_id="preview",
+        stored=stored_import_keys_holding((stored,)),
+        parsed_rows=(_row(2, "USD"), stored_row, _row(5, "GBP")),
+        currency_normalizer=CurrencyNormalizationService(rates),
+    )
+
+    assert [item.raw.provenance.source_row_index for item in plan.imported] == [2, 5]
+    assert len(plan.skipped_refs) == 1
+    assert rates.read == [(("GBP", date(_YEAR, 4, 5)), ("USD", date(_YEAR, 4, 5)))]
+
+
 @pytest.mark.parametrize("language", tuple(OutputLanguage))
 def test_each_currency_and_cause_is_worded_once_with_its_row_count(language: OutputLanguage) -> None:
     row: Callable[..., LedgerImportRowWithoutRate] = LedgerImportRowWithoutRate

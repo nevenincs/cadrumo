@@ -10,10 +10,10 @@ Exercises the end-to-end path:
   4. Anti-tautology: mutating the rate changes value_in_eur.
 
 ECB oracle source:
-  Series ``EXR.D.USD.EUR.SP00.A`` (ECB Data Portal), observation 2024-01-15:
-    OBS_VALUE = 1.0945, i.e. 1 EUR buys 1.0945 USD.
-  Retrieved from
-  https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A
+  The ECB euro foreign exchange reference rates, USD column, 2024-01-15:
+    1.0945, i.e. 1 EUR buys 1.0945 USD.
+  Read from the ECB's reference-rate history file
+  https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip
 
 The ECB quotes EUR-base, while ``ExchangeRateProvider.lookup_eur_rate`` answers with the
 multiplier satisfying ``original_amount * rate = eur_amount``, so the provider
@@ -62,7 +62,7 @@ def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
         yield profile.repository
 
 
-# ECB EXR.D.USD.EUR.SP00.A, 2024-01-15: OBS_VALUE = 1.0945 (1 EUR = 1.0945 USD).
+# ECB reference rate, USD, 2024-01-15: 1.0945 (1 EUR = 1.0945 USD).
 # Provider contract (original * rate = eur_amount) needs the inverse:
 #   1 USD = 1/1.0945 EUR = 0.913659... EUR
 # The row the fixture imports carries its own booking date; the quote is published for that day.
@@ -76,7 +76,11 @@ assert Decimal("91.37") == _EXPECTED_EUR, f"Oracle mismatch: {_EXPECTED_EUR}"
 
 
 def _ecb_provider(*, usd_quote: Decimal | None = _ECB_USD_QUOTE) -> EcbReferenceRateProvider:
-    quotes = {} if usd_quote is None else {"USD": {_TRANSACTION_DAY: usd_quote}}
+    # Without a USD quote the history file carries only another currency, so
+    # USD is a currency the ECB does not publish.
+    quotes = (
+        {"GBP": {_TRANSACTION_DAY: Decimal("0.86")}} if usd_quote is None else {"USD": {_TRANSACTION_DAY: usd_quote}}
+    )
     return EcbReferenceRateProvider(fetch=ecb_csv_fetch(quotes))
 
 

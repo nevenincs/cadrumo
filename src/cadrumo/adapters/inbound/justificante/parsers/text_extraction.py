@@ -85,6 +85,10 @@ def extract_text_from_bytes(pdf_bytes: bytes, backend: JustificanteParserBackend
 def _extract_text_uncached(pdf_path: Path, backend_value: str) -> str:
     """Dispatch one uncached filesystem parse to the selected backend."""
     normalized_backend = backend_value.lower()
+    if normalized_backend == JustificanteParserBackend.PDFIUM.value.lower():
+        from .pdfium_backend import extract_text_pdfium
+
+        return extract_text_pdfium(pdf_path)
     if normalized_backend == JustificanteParserBackend.PDFPLUMBER.value.lower():
         from .pdfplumber_backend import extract_text_pdfplumber
 
@@ -95,6 +99,10 @@ def _extract_text_uncached(pdf_path: Path, backend_value: str) -> str:
 def _extract_text_from_bytes_uncached(pdf_bytes: bytes, backend_value: str) -> str:
     """Dispatch one in-memory parse to the selected backend."""
     normalized_backend = backend_value.lower()
+    if normalized_backend == JustificanteParserBackend.PDFIUM.value.lower():
+        from .pdfium_backend import extract_text_pdfium_bytes
+
+        return extract_text_pdfium_bytes(pdf_bytes)
     if normalized_backend == JustificanteParserBackend.PDFPLUMBER.value.lower():
         from .pdfplumber_backend import extract_text_pdfplumber_bytes
 

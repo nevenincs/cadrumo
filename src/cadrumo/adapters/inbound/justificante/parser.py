@@ -16,6 +16,7 @@ missing, malformed, ambiguous, and coverage-related failures.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from ....core.hashing import sha256_hex
@@ -74,8 +75,12 @@ def parse_justificante(
     _logger.debug("parse_justificante: source=<input-pdf> backend=%s", resolved_backend)
     resolved_pdf_path = pdf_path.resolve()
     try:
-        text = extract_text(resolved_pdf_path, resolved_backend)
-        return extract_justificante(text, resolved_pdf_path, authority=authority)
+        return _read_with_layout_reader_when_refused(
+            lambda backend: extract_justificante(
+                extract_text(resolved_pdf_path, backend), resolved_pdf_path, authority=authority
+            ),
+            resolved_backend,
+        )
     except JustificanteParseError as exc:
         if _mentions_source_path(exc, pdf_path, resolved_pdf_path):
             _logger.debug(
@@ -115,13 +120,41 @@ def parse_justificante_bytes(
     """
     resolved_backend = _resolve_backend(backend)
     _logger.debug("parse_justificante_bytes: source=in-memory backend=%s", resolved_backend)
-    text = extract_text_from_bytes(pdf_bytes, resolved_backend)
-    return extract_justificante_from_digest(
-        text,
-        source_pdf_sha256=sha256_hex(pdf_bytes),
-        source_label="<input-pdf>",
-        authority=authority,
+    source_pdf_sha256 = sha256_hex(pdf_bytes)
+    return _read_with_layout_reader_when_refused(
+        lambda backend: extract_justificante_from_digest(
+            extract_text_from_bytes(pdf_bytes, backend),
+            source_pdf_sha256=source_pdf_sha256,
+            source_label="<input-pdf>",
+            authority=authority,
+        ),
+        resolved_backend,
     )
+
+
+def _read_with_layout_reader_when_refused(
+    read: Callable[[JustificanteParserBackend], Justificante], backend: JustificanteParserBackend
+) -> Justificante:
+    """Read a receipt with ``backend``; one PDFium's text refuses is read again from its layout.
+
+    The extractor's patterns were written against the layout reader's text.
+    PDFium gives the text in the order the document states it, which a receipt
+    may state in another order than it shows, so a receipt that text does not
+    yield is read the slower way before it is refused. The refusal reported is
+    then the layout reader's, as it was before PDFium read receipts.
+    """
+    if backend is not JustificanteParserBackend.PDFIUM:
+        return read(backend)
+    try:
+        return read(backend)
+    except JustificanteParseError as exc:
+        _logger.info(
+            "parse_justificante: read again from the page layout refused=%s missing=%s malformed=%s",
+            type(exc).__name__,
+            ",".join(exc.missing),
+            ",".join(exc.malformed),
+        )
+    return read(JustificanteParserBackend.PDFPLUMBER)
 
 
 def _resolve_backend(backend: JustificanteParserBackend | None) -> JustificanteParserBackend:

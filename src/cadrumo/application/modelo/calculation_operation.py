@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -42,6 +42,7 @@ from .calculation_bucket_actions import refuse_blocked_ledger_preflight, refuse_
 from .calculation_helpers import resolve_registry_snapshot_for_work_unit
 from .calculation_missing_result import calculation_missing_result
 from .calculation_projection import ModeloCalculationSnapshot
+from .calculation_shared_reads import with_shared_calculation_reads
 from .m303_ordinary_filing_evidence_authoring import resolve_ordinary_m303_filing_instance_evidence
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .projection_operation import ProjectUnresolvedBindingProjection, ProjectUnresolvedCasillaProjection
@@ -431,6 +432,8 @@ class ModeloWorkCalculateExecutor:
             attachment_store_factory=self._attachment_store_factory,
             mutation_writer=writes.write,
         )
+        # The checks below and the calculation read the same period: they share what they read of it.
+        prepared = replace(prepared, ports=with_shared_calculation_reads(prepared.ports))
 
         # A blocked ledger is a refusal with nothing written, so it is checked
         # before publication declares that records may change. The profile the

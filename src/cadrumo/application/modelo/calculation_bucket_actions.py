@@ -401,6 +401,15 @@ def _resolved_m210_gross_income_mode(
     return mode
 
 
+def _period_transaction_reads(ports: CalculationActionPorts) -> TransactionCatalogueRepositoryProtocol:
+    """The movement reader of the phase about to run: the invocation's shared reads while the store has not moved."""
+    shared = ports.shared_reads
+    if shared is None:
+        return ports.transaction_repository
+    shared.admit()
+    return shared.transactions
+
+
 def refuse_blocked_ledger_preflight(
     work_unit_id: str, *, ports: CalculationActionPorts, profile: ModeloWorkProfile | None = None
 ) -> ModeloWorkProfile:
@@ -419,7 +428,7 @@ def refuse_blocked_ledger_preflight(
     raise_if_ledger_preflight_blocks_calculation(
         work_unit=work_unit,
         revision=snapshot.revision,
-        transaction_repository=ports.transaction_repository,
+        transaction_repository=_period_transaction_reads(ports),
         invoice_reader=ports.invoice_catalogue_read_ports.invoice_reader,
         usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
         operation=ports.operation,
@@ -1000,6 +1009,9 @@ def _calculate_recorded_bucket_aggregation(
     before_commit: Callable[[BucketAggregationCalculationResult], None] | None,
 ) -> BucketAggregationCalculationResult:
     ports = with_shared_invoice_read(ports)
+    if ports.shared_reads is not None:
+        # What the earlier check read is kept only if nothing was written since.
+        ports.shared_reads.admit()
     held_return_statements = _statements_over_held_returns(
         work_unit_id,
         ports=ports,
@@ -1294,7 +1306,12 @@ def _resolve_bucket_aggregation_run(
         attested_binding_ids=attested_binding_ids,
     )
     # Share contributor reads between the source mesh and the ledger snapshot anchor.
-    memoized_transaction_repository = MemoizedTransactionCatalogueRepository(ports.transaction_repository)
+    period_reads = _period_transaction_reads(ports)
+    memoized_transaction_repository = (
+        period_reads
+        if isinstance(period_reads, MemoizedTransactionCatalogueRepository)
+        else MemoizedTransactionCatalogueRepository(period_reads)
+    )
     raise_if_ledger_preflight_blocks_calculation(
         work_unit=preparation.work_unit,
         revision=preparation.snapshot.revision,

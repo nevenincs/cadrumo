@@ -185,3 +185,59 @@ def test_envelope_codec_enforces_metadata_gates_and_validates_payload() -> None:
                 model_type=_PersistedDocument,
                 authority=authority,
             )
+
+
+def test_envelope_codec_runs_a_supplied_governed_validation_once_in_place_of_its_own() -> None:
+    authority = _authority()
+    sample_year = FIXTURE_SNAPSHOT_GLOBALS.supported_filing_years.floor + 100
+    validated: list[_PersistedDocument] = []
+
+    def governed(document: _PersistedDocument, source: GovernedFactSource) -> _PersistedDocument:
+        validated.append(document)
+        return document.validate_governed_facts(source)
+
+    with outside_governed_fact_validation():
+        payload = encode_governed_envelope_payload(
+            _PersistedDocument(label=" SECONDARY "),
+            classification=SensitivityClass.IDENTITY,
+            schema_version=2,
+            written_at=datetime(sample_year, 6, 1, 12, 0, tzinfo=UTC),
+            authority=authority,
+        ).replace(b'"code":"P1"', b'"code":"primary"')
+        decoded = decode_governed_envelope_payload(
+            payload,
+            namespace="cadrumo.test.codec",
+            object_key="doc-1",
+            expected_classification=SensitivityClass.IDENTITY,
+            expected_schema_version=2,
+            model_type=_PersistedDocument,
+            authority=authority,
+            governed_validation=governed,
+        )
+        assert decoded.label == "secondary"
+        assert [document.label for document in validated] == [" SECONDARY "]
+
+        with pytest.raises(ClassificationError):
+            decode_governed_envelope_payload(
+                payload,
+                namespace="cadrumo.test.codec",
+                object_key="doc-1",
+                expected_classification=SensitivityClass.SECRET,
+                expected_schema_version=2,
+                model_type=_PersistedDocument,
+                authority=authority,
+                governed_validation=governed,
+            )
+        assert len(validated) == 1
+
+        with pytest.raises(CoreValidationError, match="unknown codec label"):
+            decode_governed_envelope_payload(
+                payload.replace(b" SECONDARY ", b"invalid"),
+                namespace="cadrumo.test.codec",
+                object_key="doc-1",
+                expected_classification=SensitivityClass.IDENTITY,
+                expected_schema_version=2,
+                model_type=_PersistedDocument,
+                authority=authority,
+                governed_validation=governed,
+            )

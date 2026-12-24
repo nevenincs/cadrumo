@@ -21,6 +21,7 @@ URL of a chain is evaluated.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -80,10 +81,22 @@ class FetchedAnswer:
 class GuardedApiRequests:
     """Send requests from one browser context under a declared policy set."""
 
-    def __init__(self, context: BrowserContext, policies: Iterable[RemoteStateGuardPolicy]) -> None:
-        """Bind the context whose requests are sent and the policies that may allow them."""
+    def __init__(
+        self,
+        context: BrowserContext,
+        policies: Iterable[RemoteStateGuardPolicy],
+        *,
+        page_opening: asyncio.Lock | None = None,
+    ) -> None:
+        """Bind the context whose requests are sent and the policies that may allow them.
+
+        A caller that watches the context for the windows a page opens holds
+        ``page_opening`` meanwhile, so the page a request is sent from is never
+        taken for one of those windows.
+        """
         self._context = context
         self._policies = tuple(policies)
+        self._page_opening = page_opening
 
     async def get(self, url: str) -> FetchedAnswer:
         """Send a GET the policy set allows, else raise ``RegistryValidationError`` without sending.
@@ -93,7 +106,11 @@ class GuardedApiRequests:
         self._require_allowed("GET", url)
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}/"
-        page = await self._context.new_page()
+        if self._page_opening is None:
+            page = await self._context.new_page()
+        else:
+            async with self._page_opening:
+                page = await self._context.new_page()
         try:
             await page.route(lambda asked: asked == origin, _serve_empty_page, times=1)
             await page.goto(origin, wait_until="commit", timeout=_REQUEST_TIMEOUT_MS)
