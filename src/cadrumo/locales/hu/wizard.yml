@@ -62,7 +62,7 @@ wizard:
     section_header: '%{section_n}. lépés / %{section_total}: %{title}'
   setup:
     actividad:
-      title: Gazdasági tevékenység és censo
+      title: Gazdasági tevékenység és adózói nyilvántartás
     capabilities:
       cloud-evidence-upload:
         prompt: Engedélyezi az érzékeny bizonylatok feltöltését felhő LLM-szolgáltatókhoz?

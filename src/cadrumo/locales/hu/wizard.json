@@ -34,7 +34,7 @@
 "wizard.other.title": "Egyéb",
 "wizard.progress.question_prefix": "%{q_n}. kérdés / %{q_total}",
 "wizard.progress.section_header": "%{section_n}. lépés / %{section_total}: %{title}",
-"wizard.setup.actividad.title": "Gazdasági tevékenység és censo",
+"wizard.setup.actividad.title": "Gazdasági tevékenység és adózói nyilvántartás",
 "wizard.setup.capabilities.cloud-evidence-upload.prompt": "Engedélyezi az érzékeny bizonylatok feltöltését felhő LLM-szolgáltatókhoz? (alapból kikapcsolva)",
 "wizard.setup.capabilities.google-export.prompt": "Engedélyezi a Google Sheets exportálást?",
 "wizard.setup.capabilities.llm-vision.prompt": "Engedélyezed a beolvasott vagy kép alapú dokumentumok olvasását az általad kiválasztott képolvasó modellel?",
@@ -456,5 +456,5 @@
 "wizard.test.title": "Teszt"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a10ef92d60ca341470f57be29e802aee8c15d7a303280402d82c30b6799846e0"
+"source_sha256": "e76e6cf9db9df27c48bc51b9bbec46d46ac071d243ac0e5cc758bdf209aba6ce"
 }

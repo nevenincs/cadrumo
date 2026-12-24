@@ -361,7 +361,7 @@ profile:
         aeat_delegacion_code:
           label: AEAT Delegación kódja
         divergencia:
-          label: Censo-eltérések
+          label: Adózói nyilvántartási eltérések
         large_company:
           label: Nagyvállalati minősítés
         public_administration_budget_gt_6000000:
@@ -371,7 +371,7 @@ profile:
             alta: Bejelentkezett
             baja: Kijelentkezett
             modificacion: Adatmódosítás
-          label: Censo állapota
+          label: Adózói nyilvántartás állapota
       contact:
         contact_person_name:
           label: Kapcsolattartó vezeték- és keresztneve
@@ -1180,7 +1180,7 @@ profile:
       censo:
         summary: Az AEAT adózói nyilvántartásába (Modelo 036/037) történt bejelentkezése
           és annak dátumai.
-        title: Censo és bejelentkezés
+        title: Adózói nyilvántartás és bejelentkezés
       contact:
         summary: Hol érhet el téged az AEAT, és mi az adózási lakcímed.
         title: Kapcsolat és adóügyi cím

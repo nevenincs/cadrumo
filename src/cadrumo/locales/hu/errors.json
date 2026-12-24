@@ -70,7 +70,7 @@
 "errors.calc.text_input_non_text_casillas": "Szöveges bemenet érkezett nem szöveges mezőkhöz: %{casilla_ids}.",
 "errors.calc.unknown_input_casillas": "Ismeretlen nyilvántartási bemeneti mező-azonosítók: {casilla_ids}.",
 "errors.calc.unknown_text_input_casillas": "Ismeretlen szövegbeviteli mezőazonosítók: %{casilla_ids}.",
-"errors.censo.bucket_id_blank": "A censo-szinkronizálási szolgáltatáshoz profil-bucket szükséges.",
+"errors.censo.bucket_id_blank": "Az adózói nyilvántartási szinkronizálási szolgáltatáshoz profil-bucket szükséges.",
 "errors.censo.certificado_extraction_unpinned": "A kiállított tanúsítvány beolvasása még nem támogatott; add meg a censal adatokat kézzel.",
 "errors.censo.certificado_not_a_pdf": "A megadott fájl nem PDF; a Sede-ről letöltött Certificado de Situación Censal szükséges.",
 "errors.context_labels.accepted": "elfogadott",
@@ -307,7 +307,7 @@
 "errors.fail.canonical_tui_session_expired_outcome_unknown": "A munkameneted lejárt, mielőtt a(z) %{operation_id} művelet befejeződését láttuk, ezért az eredménye ismeretlen: a módosítás lehet, hogy teljesen, részben vagy egyáltalán nem mentődött el. Jelentkezz be újra, és olvasd be a nyilvántartást, mielőtt újra próbálkozol.",
 "errors.fail.canonical_tui_session_unavailable_outcome_unknown": "A futtatókörnyezet nem válaszolt, mielőtt a(z) %{operation_id} művelet befejeződését láttuk, ezért az eredménye ismeretlen: a módosítás lehet, hogy teljesen, részben vagy egyáltalán nem mentődött el. Ha újra elérhető, olvasd be a nyilvántartást, mielőtt újra próbálkozol.",
 "errors.fail.canonical_workflow_gate_persistence": "A munkafolyamat-kaput nem sikerült menteni.",
-"errors.fail.censo_sync": "A Modelo 036 censo-szinkronizáció meghiúsult.",
+"errors.fail.censo_sync": "A Modelo 036 adózói nyilvántartási szinkronizálása meghiúsult.",
 "errors.fail.currency_error": "A devizanormalizáció meghiúsult.",
 "errors.fail.declaration_parse": "A benyújtott bevallás exportját nem sikerült egyeztetési célból elemezni.",
 "errors.fail.exchange_rate_provider": "Az árfolyam-szolgáltató nem válaszolt.",
@@ -559,7 +559,7 @@
 "errors.integrity.integrity_portals_portal_integrity": "Az AEAT portál-nyilvántartás sérti a strukturális invariánst.",
 "errors.integrity.integrity_profile_answer_type": "Egy profilválasz-mező váratlan típust kapott.",
 "errors.integrity.integrity_profile_bucket_mismatch": "A(z) %{profile_id} profil nem tartozik a(z) %{bucket_id} tárolóhoz; egy profiltároló pontosan egy profilazonosítót tartalmaz.",
-"errors.integrity.integrity_profile_cotejo_revision_not_advanced": "A cenzusösszevetés írt a profilba, de a mentett profil revíziója nem a várt módon lépett előre: a(z) %{published_revision}. revíziónál tart, nem a(z) %{expected_revision}. revíziónál. Nem ismert, mi lett elmentve. Olvasd be a profilt, mielőtt újra megpróbálod.",
+"errors.integrity.integrity_profile_cotejo_revision_not_advanced": "Az adózói nyilvántartási összevetés írt a profilba, de a mentett profil revíziója nem a várt módon lépett előre: a(z) %{published_revision}. revíziónál tart, nem a(z) %{expected_revision}. revíziónál. Nem ismert, mi lett elmentve. Olvasd be a profilt, mielőtt újra megpróbálod.",
 "errors.integrity.integrity_profile_record_schema_migration_required": "A profilrekordot egy korábbi profilséma szerint tárolták, ezért olvasás előtt át kell alakítani.",
 "errors.integrity.integrity_profile_snapshot_hash_mismatch": "A profil-pillanatkép hashje nem egyezik az aktuális vetítéssel.",
 "errors.integrity.integrity_profile_snapshot_not_found": "Nem létezik profil-pillanatkép a megadott azonosítóval.",
@@ -911,7 +911,7 @@
 "errors.refused.refused_ledger_counterparty_establishment_input": "A letelepedési tény nem erősíthető meg olyan partnerazonosítóval, amely nem érvényes.",
 "errors.refused.refused_ledger_counterparty_filing_name_input": "A megadott név nem olyan, amelyet egy adatszolgáltató bevallás elfogad. Egy természetes személyhez az első vezetéknév, az utónév, valamint a második vezetéknév vagy annak megadása kell, hogy nincs ilyen; egy szervezethez csak a cégneve. Minden részt kezdő, záró és dupla szóköz nélkül írj, és minden rövidebb alak férjen el a saját szélességében.",
 "errors.refused.refused_ledger_counterparty_provincia_input": "A megadott tartomány nem INE-tartománykód.",
-"errors.refused.refused_ledger_evidence_filer_postcode_missing": "A profilod nem adja meg az adózási lakcímed irányítószámát. Enélkül nem ismert az IVA-területed (félsziget és Baleár-szigetek, Kanári-szigetek, vagy Ceuta és Melilla), ezért egy számla sem erősíthető meg. Add meg A profilod oldalon, vagy hozd át a cenzusból.",
+"errors.refused.refused_ledger_evidence_filer_postcode_missing": "A profilod nem adja meg az adózási lakcímed irányítószámát. Enélkül nem ismert az IVA-területed (félsziget és Baleár-szigetek, Kanári-szigetek, vagy Ceuta és Melilla), ezért egy számla sem erősíthető meg. Add meg A profilod oldalon, vagy hozd át az adózói nyilvántartásból.",
 "errors.refused.refused_ledger_evidence_filer_postcode_unreadable": "A profilodban megadott adózási irányítószám nem érvényes spanyol irányítószám, ezért nem ismert az IVA-területed, és egy számla sem erősíthető meg. Javítsd A profilod oldalon.",
 "errors.refused.refused_ledger_evidence_input": "Egy megadott igazolás-bemenet sérti a vásárlási számla szerződést. Javítsd a bemenetet, és próbáld újra.",
 "errors.refused.refused_ledger_evidence_not_found": "Nem létezik vásárlási számla igazolás a megadott azonosítóval.",
@@ -1132,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9ca6ef9f43320fe351f3c07fc311832eab0972f5b8ff3d5bb06148bfd4741e20"
+"source_sha256": "b903f94b7e60e8a89a3fb58c1bed719b3ae08d0c2d7ce575841603a0f0344e07"
 }

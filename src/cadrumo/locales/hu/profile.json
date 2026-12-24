@@ -210,13 +210,13 @@
 "profile.schema.field.censo.aeat_administracion_code.label": "AEAT Administración kódja",
 "profile.schema.field.censo.aeat_administracion_name.label": "AEAT Administración",
 "profile.schema.field.censo.aeat_delegacion_code.label": "AEAT Delegación kódja",
-"profile.schema.field.censo.divergencia.label": "Censo-eltérések",
+"profile.schema.field.censo.divergencia.label": "Adózói nyilvántartási eltérések",
 "profile.schema.field.censo.large_company.label": "Nagyvállalati minősítés",
 "profile.schema.field.censo.public_administration_budget_gt_6000000.label": "Közigazgatási költségvetés 6.000.000 EUR felett",
 "profile.schema.field.censo.status.choices.alta": "Bejelentkezett",
 "profile.schema.field.censo.status.choices.baja": "Kijelentkezett",
 "profile.schema.field.censo.status.choices.modificacion": "Adatmódosítás",
-"profile.schema.field.censo.status.label": "Censo állapota",
+"profile.schema.field.censo.status.label": "Adózói nyilvántartás állapota",
 "profile.schema.field.contact.contact_person_name.label": "Kapcsolattartó vezeték- és keresztneve",
 "profile.schema.field.contact.contact_person_phone.label": "Kapcsolattartó telefonszáma",
 "profile.schema.field.contact.fiscal_address.label": "Adóügyi cím",
@@ -648,7 +648,7 @@
 "profile.schema.section.capabilities.summary": "Mely opcionális szolgáltatásokat használhat ez a profil, például a beolvasott vagy kép alapú dokumentumok olvasását az általad kiválasztott modellel.",
 "profile.schema.section.capabilities.title": "Szolgáltatási képességek",
 "profile.schema.section.censo.summary": "Az AEAT adózói nyilvántartásába (Modelo 036/037) történt bejelentkezése és annak dátumai.",
-"profile.schema.section.censo.title": "Censo és bejelentkezés",
+"profile.schema.section.censo.title": "Adózói nyilvántartás és bejelentkezés",
 "profile.schema.section.contact.summary": "Hol érhet el téged az AEAT, és mi az adózási lakcímed.",
 "profile.schema.section.contact.title": "Kapcsolat és adóügyi cím",
 "profile.schema.section.grupo_fiscal.summary": "A társasági adó szerinti adócsoport, amelynek a Modelo 222 szerinti előlegét benyújtod: a csoport száma, domináns tagja és a csoport adózási rendszerei.",
@@ -734,5 +734,5 @@
 "profile.validation.unknown_field": "Ismeretlen mező"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "bb9940e0560b9c69821364f64b0b177c94db1d0a793f02ef8019d6aa8fd9991b"
+"source_sha256": "294d1ba53669d62fa2646d07cda8bbef68dd3bae2e27cce9324efcca7dc9ffd8"
 }
