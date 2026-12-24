@@ -1166,8 +1166,9 @@ review_status = "pending_review"
 # designs are live across those two months and which one applies is decided by
 # the filer's cadence, not by the calendar date alone. Narrowing either window to
 # make the pair tile would make one cadence cite a design AEAT did not publish
-# for it. The same shape holds for the 2021 and 2018 pairs, whose windows span
-# the whole ejercicio because the PERIOD axis, not the date, separates them.
+# for it. The same shape holds for the 2018 pair, whose windows span the whole
+# ejercicio because the PERIOD axis, not the date, separates them. The 2021 pair
+# tiles: periods 07 and 3T both begin on 1 July.
 [sources."aeat-dr-303-2024-late"]
 evidence_tier = "layout_authority"
 authority = "aeat"
@@ -1197,13 +1198,10 @@ review_status = "pending_review"
 
 # Pre-2022 Modelo 303 record designs, acquired and manifested since 2026-05-03
 # to 2026-07-21 but previously unregistered -- registration, not acquisition.
-# `record_design_epoch` is deliberately OMITTED on all eight: it names one of
-# the five explicit revision epochs (2022/2023/2024-early/2024-late/2025/2026)
-# the S67-S71 map rows own, and none of these eight designs belongs to that
-# set -- they predate it, covering years the modelo's current declared spans
-# reach only through the disputed 2009-y-siguientes revision. Inventing an
-# epoch label these designs were never assigned would be a claim this
-# registration does not make. Re-fetched all eight from their live AEAT URLs
+# `record_design_epoch` is declared only on the two 2021 designs, which have
+# editions and generated layouts of their own so that a return filed in 2021
+# is read as it was written. The other six have no edition, and an epoch label
+# they were never assigned would be a claim this registration does not make. Re-fetched all eight from their live AEAT URLs
 # on 2026-08-15 and confirmed byte-identical (sha256 match) before
 # registering.
 [sources."aeat-dr-303-2014"]
@@ -1307,13 +1305,14 @@ review_status = "pending_review"
 evidence_tier = "layout_authority"
 authority = "aeat"
 kind = "record_design"
+record_design_epoch = "2021-early"
 corpus_path = "corpus/aeat_official/disenos_registro/modelo_303/files/15-303-orden-hap-2373-2014-de-9-de-diciembre-eje.xlsx"
 sha256 = "cb0226f444e4412336b155655d5b2afda0b60e7e87d6dcda6eafd6497e5f4ee7"
 bytes = 343400
 retrieved_at = 2026-05-03
 applies_from = 2021-01-01
-applies_to = 2021-12-31
-period_selector = { years = [2021], periods = ["1T", "2T"] }
+applies_to = 2021-06-30
+period_selector = { years = [2021], periods = ["1T", "2T", "01", "02", "03", "04", "05", "06"] }
 source_url = "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_21/DR303e21v103.xlsx"
 review_status = "pending_review"
 
@@ -1321,13 +1320,14 @@ review_status = "pending_review"
 evidence_tier = "layout_authority"
 authority = "aeat"
 kind = "record_design"
+record_design_epoch = "2021-late"
 corpus_path = "corpus/aeat_official/disenos_registro/modelo_303/files/08-303-orden-hac-646-2021-ejercicio-2021-desde-p.xlsx"
 sha256 = "185b8612c9cf4a22b4ed919db0ba45d21b03b7168da957fca3b5758f567ce249"
 bytes = 341383
 retrieved_at = 2026-05-03
-applies_from = 2021-01-01
+applies_from = 2021-07-01
 applies_to = 2021-12-31
-period_selector = { years = [2021], periods = ["3T", "4T"] }
+period_selector = { years = [2021], periods = ["3T", "4T", "07", "08", "09", "10", "11", "12"] }
 source_url = "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_21/DR303e21v200.xlsx"
 review_status = "pending_review"
 

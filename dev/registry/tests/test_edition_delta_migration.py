@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 
 import cadrumo.core.i18n.render as i18n_render
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.i18n.render import locale_map, override_locales_root
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.core.toml import parse_toml, render_toml
@@ -963,14 +964,16 @@ def test_the_command_line_renders_every_successors_export_bytes_from_the_canonic
 ) -> None:
     """A dry run reads the declared scenarios, so every successor's bytes are compared and the proof is clean.
 
-    The successors are read from the unmigrated definition, not from the run:
-    every edition after the first is one the migration makes delta-authored,
-    and each has an export surface, so each needs a scenario.
+    The editions are read from the unmigrated definition, not from the run.
+    Every one of them has an export surface, so each needs a scenario, except
+    those declared only to read filed returns by, from which nothing is
+    rendered.
     """
-    successors = sorted(str(revision.id) for revision in ordered_revisions(pilot_before)[1:])
-    assert all(pilot_before.revisions[revision_id].export_layouts for revision_id in successors)
-    first_edition = str(ordered_revisions(pilot_before)[0].id)
-    assert set(edition_export_scenarios(_PILOT)) == {first_edition, *successors}
+    editions = ordered_revisions(pilot_before)
+    assert all(revision.export_layouts for revision in editions)
+    read_only = {str(r.id) for r in editions if r.authority_grade is RegistryAuthorityGrade.APPLICABILITY}
+    assert read_only
+    assert set(edition_export_scenarios(_PILOT)) == {str(r.id) for r in editions} - read_only
     registry = registry_copy(tmp_path / "input", _PILOT)
 
     exit_code = main(["--registry-root", str(registry), "--modelo", _PILOT, "--work-dir", str(tmp_path / "work")])

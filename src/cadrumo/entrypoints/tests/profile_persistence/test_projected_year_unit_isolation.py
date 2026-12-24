@@ -23,7 +23,7 @@ from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....domain.calculations.registry.schema_references import TemporalProjectionDirection
-from ....domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, operated_revisions
 from ....domain.modelos.work_unit import WorkUnit
 from ...adapter_composition import profile_adapter_composition
 from ...adapter_composition_work_ports import build_work_lifecycle_ports
@@ -35,7 +35,7 @@ _M303 = "303"
 
 
 def _year_before_the_oldest_303_edition() -> int:
-    return authored_revisions(_M303)[0].valid_from.year - 1
+    return operated_revisions(_M303)[0].valid_from.year - 1
 
 
 def _create_projected_303(work: SeededOperatorWork) -> WorkUnit:

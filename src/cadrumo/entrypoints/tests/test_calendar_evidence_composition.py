@@ -36,7 +36,7 @@ from ...core.period import Period
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_path
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, operated_revisions
 from ...domain.deadlines.models import ObligationStatus
 from ...tests.aeat_literal_fixtures import (
     SEDE_ROOT_URL_FIXTURE,
@@ -82,7 +82,7 @@ def _store_observation(
     snapshot = operation.snapshot("303", filing_year=_YEAR, period=period, grade=RegistryAuthorityGrade.CALCULATION)
     coordinate = snapshot.snapshot_ref
     if wrong_revision:
-        coordinate = coordinate.model_copy(update={"revision_id": str(authored_revisions("303")[0].id)})
+        coordinate = coordinate.model_copy(update={"revision_id": str(operated_revisions("303")[0].id)})
     observation = FiledDeclaracionObservation(
         modelo="303",
         ejercicio=_YEAR,

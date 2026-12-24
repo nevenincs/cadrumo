@@ -21,8 +21,8 @@ from cadrumo.domain.calculations.registry.ledger_iva_bindings import (
 )
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     open_ended_revision,
+    operated_revisions,
     revision_covering,
 )
 from cadrumo.domain.iva.flow import IvaFlowDirection
@@ -49,7 +49,7 @@ _SUPPORT = committed_supported_filing_years()
 _POST_FLOOR_DESIGN_YEARS = tuple(year for year in _SUPPORT.years if year > _SUPPORT.floor)
 _M303_SUPPORTED_REVISION_IDS = tuple(
     str(revision.id)
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if revision.valid_to is None or revision.valid_to.year >= _SUPPORT.floor
 )
 _FLOOR_REVISION_ID = str(revision_covering("303", _SUPPORT.floor).id)

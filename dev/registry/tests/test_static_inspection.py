@@ -11,7 +11,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import open_en
 from dev.paths import REPO_ROOT
 
 from ..compiler.authority import compiled_bundled_authority
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import operated_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -88,7 +88,7 @@ def test_m303_midyear_designs_are_canonically_selected_without_a_snapshot() -> N
     late = compiled_bundled_authority().inspect_revision("303", filing_year=year, period="3T")
     designs = {
         str(revision.id): {str(ref) for ref in revision.source_refs if str(ref).startswith("aeat-dr-303-")}
-        for revision in authored_revisions("303")
+        for revision in operated_revisions("303")
     }
 
     assert isinstance(early, RegistryRevisionInspection)

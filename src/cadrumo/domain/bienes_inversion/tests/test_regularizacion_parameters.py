@@ -21,7 +21,7 @@ import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.schema_base import ThresholdComparison
-from ...calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope, revision_covering
+from ...calculations.registry.tests.authored_editions import filing_year_envelope, operated_revisions, revision_covering
 from ...calculations.registry.tests.authority_lease_support import private_authority_lease, scoped_when_requested
 from ..regularizacion_parameters import (
     BienesInversionParameterResolutionError,
@@ -31,10 +31,10 @@ from ..regularizacion_parameters import (
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
 #: Every modelo 303 revision, with a filing-period date inside its own window.
-_REVISION_PROBES = tuple((str(revision.id), revision.valid_from) for revision in authored_revisions("303"))
+_REVISION_PROBES = tuple((str(revision.id), revision.valid_from) for revision in operated_revisions("303"))
 
 #: The newest closed modelo 303 revision: its window has an end, so a later date lies outside it.
-_CLOSED_303 = [revision for revision in authored_revisions("303") if revision.valid_to is not None][-1]
+_CLOSED_303 = [revision for revision in operated_revisions("303") if revision.valid_to is not None][-1]
 _CLOSED_303_ID = str(_CLOSED_303.id)
 _CLOSED_303_PROBE = _CLOSED_303.valid_from
 _CLOSED_303_END = _CLOSED_303.valid_to

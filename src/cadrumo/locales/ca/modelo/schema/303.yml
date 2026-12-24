@@ -198,6 +198,10 @@ modelo:
               serveis
           dr303-60:
             label: Informació addicional - exportacions i operacions assimilades
+          dr303-61:
+            help: Casella 61 del model 303, exercici 2021.
+            label: Informació addicional - Operacions no subjectes o amb inversió
+              del subjecte passiu que originen el dret a deducció
           dr303-62:
             label: Informació addicional - lliuraments de criteri de caixa meritats
               art. 75 LIVA - base imposable
@@ -576,6 +580,10 @@ modelo:
             help: Casella 84 del model 303, exercici 2022.
             label: Operacions realitzades en l'exercici - Operacions no subjectes
               per regles de localització (excepte les incloses a la casella 126)
+          m303-exonerado-390-85:
+            help: Casella 85 del model 303, fins al juny de 2021.
+            label: Lliuraments de béns objecte d’instal·lació o muntatge en altres
+              estats membres
           m303-exonerado-390-86:
             help: Casella 86 del model 303, exercici 2022.
             label: Operacions realitzades en l'exercici - Operacions en règim simplificat
@@ -962,6 +970,46 @@ modelo:
             heading: Total quota meritada
           volumen:
             heading: Volum anual d’operacions diferent de zero
+        column:
+          1t-2t-3t:
+            heading: 1T/2T/3T
+          4t:
+            heading: 4T
+          4t-2:
+            heading: 4T
+          adquisicion-o-importacion-de-activos-fijos:
+            heading: Adquisició o importació d’actius fixos
+          adquisiciones-intracomunitarias-de-bienes:
+            heading: Adquisicions intracomunitàries de béns
+          entregas-de-activos-fijos:
+            heading: Lliuraments d’actius fixos
+          iva-devengado-por-inversion-del-sujeto-pasivo:
+            heading: IVA meritat per inversió del subjecte passiu
+          regularizacion-bienes-de-inversion:
+            heading: Regularització de béns d’inversió
+          regularizacion-de-inversiones:
+            heading: Regularització d’inversions
+          resultado:
+            heading: Resultat
+          resultado-rs:
+            heading: Resultat del règim simplificat
+          suma-de-deducciones:
+            heading: Suma de deduccions
+          total-cuota-resultante:
+            heading: Total quota resultant
+          total-iva-deducible:
+            heading: Total IVA deduïble
+        page:
+          dp30301:
+            heading: Pàgina 1
+          dp30302:
+            heading: Pàgina 2
+          dp30303:
+            heading: Pàgina 3
+          dp30304:
+            heading: Pàgina 4
+          dp30305:
+            heading: Pàgina 5
         row:
           '1':
             heading: Línia 1
@@ -975,6 +1023,14 @@ modelo:
             heading: Línia 5
           adquisiciones-intracomunitarias-de-bienes-368e6a:
             heading: Adquisicions intracomunitàries de béns i serveis
+          bienes-corrientes:
+            heading: Béns corrents
+          bienes-inversion:
+            heading: Béns d’inversió
+          bienes-y-servic:
+            heading: Béns i serveis
+          compensac-reg-especial-agric-ganad-pesca:
+            heading: Compensacions del règim especial d'agricultura, ramaderia i pesca
           en-adquisiciones-intracomunitarias-de-bie-13bc2d:
             heading: En adquisicions intracomunitàries de béns d'inversió
           en-adquisiciones-intracomunitarias-de-bie-1944dc:
@@ -1004,11 +1060,61 @@ modelo:
           regimen-general:
             heading: Règim general
         section:
+          13-reg-deducc-diferenc:
+            heading: 13. Règims de deducció diferenciats
+          13-reg-deducc-diferenc-1:
+            heading: 13. Règims de deducció diferenciats. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: adquisicions
+              intracomunitàries'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: importacions'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: operacions
+              interiors'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Règims de deducció diferenciats. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: adquisicions
+              intracomunitàries'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: importacions'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: operacions
+              interiors'
           informacion-adicional:
             heading: Informació addicional
+          informacion-adicional-exclusivamente-a-cu-d26dc7:
+            heading: 'Informació addicional: només en l’últim període, per a qui no
+              presenta la declaració resum anual de l’IVA'
+          liquidacion-3-regimen-general:
+            heading: Liquidació (3). Règim general
+          liquidacion-3-regimen-general-iva-deducible:
+            heading: 'Liquidació (3). Règim general: IVA deduïble'
+          liquidacion-3-regimen-general-iva-devengado:
+            heading: 'Liquidació (3). Règim general: IVA meritat'
+          liquidacion-3-rs:
+            heading: Liquidació (3). Règim simplificat
           prorratas:
             heading: Prorrates
+          resultado:
+            heading: Resultat
       revision:
+        2021-desde-07-y-3t:
+          field:
+            label: Model 303, exercici 2021, a partir de períodes 07 i 3T
+        2021-hasta-06-y-2t:
+          casilla:
+            '64':
+              label: Resultat. Suma de resultats
+            '66':
+              label: Resultat. Atribuïble a l'Administració de l'Estat
+            '71':
+              label: Resultat de la liquidació
+            x-d5r62bjiclpnar3kc5i6u:
+              label: Resultat de l'autoliquidació
+          field:
+            label: Model 303, exercici 2021, fins als períodes 06 i 2T
         '2022':
           casilla:
             '64':

@@ -419,7 +419,7 @@ def _validate_observation_casilla_ids(
     if not observation.casillas:
         return
     try:
-        snapshot = operation.reading_snapshot(
+        snapshot = operation.filed_document_snapshot(
             observation.modelo,
             filing_year=observation.ejercicio,
             period=observation.period.registry_token,

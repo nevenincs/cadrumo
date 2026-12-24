@@ -16,6 +16,7 @@ from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from cadrumo.domain.calculations.registry.schema_references import LegalReference, SourceReference
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from ..compiler.authority import compiled_bundled_authority
 from ..compiler.legal_grounding import published_legal_evidence_text
@@ -25,6 +26,20 @@ def authored_revisions(modelo_id: str) -> tuple[ModeloRevision, ...]:
     """Return every authored revision of one modelo, oldest first."""
     modelo = compiled_bundled_authority().modelo(modelo_id)
     return tuple(sorted(modelo.revisions.values(), key=lambda revision: revision.valid_from))
+
+
+def operated_revisions(modelo_id: str) -> tuple[ModeloRevision, ...]:
+    """Return the authored revisions a supported year can be prepared with, oldest first.
+
+    An edition that ended before the support floor is authored so that a return
+    filed then can be read, and no calculation selects it.
+    """
+    floor = filing_year_envelope().floor
+    return tuple(
+        revision
+        for revision in authored_revisions(modelo_id)
+        if revision.valid_to is None or revision.valid_to.year >= floor
+    )
 
 
 def reachable_grade_snapshot(modelo_id: str, filing_year: int, period: str = "0A") -> RegistrySnapshot:

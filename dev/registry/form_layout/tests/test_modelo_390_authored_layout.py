@@ -319,7 +319,7 @@ def test_page_two_totals_keep_older_editions_scoped_to_their_own_form():
             continue
         boxes = {c.number: c for c in revision.casillas}
         if key == _FIRST:
-            assert "33" not in boxes and "34" not in boxes
+            assert boxes["33"].formula is None and boxes["34"].formula is None
             continue
         assert boxes["33"].formula == "modelo-390-iva-anual-total-bases-iva"
         formula = next(f for f in revision.formulas if f.id == boxes["34"].formula)

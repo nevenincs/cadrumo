@@ -78,7 +78,7 @@ from .declarations_fetch import (
 from .declarations_listbox import has_class, parse_listbox, parse_presented_at
 from .declarations_observations import (
     FiledDeclaracionArtefactSink,
-    read_guard_policy_from_snapshot,
+    register_read_guard_policy,
     registry_snapshot_for_declaration,
 )
 from .errors import SedeFailureMode, SedeNavigationError, SedeParseError
@@ -1253,8 +1253,7 @@ class DeclaracionesRegisterSession:
         not is searched once, through the page's own engine when this register
         asks that way and on screen otherwise.
         """
-        snapshot = registry_snapshot_for_declaration(declaration, operation=self._operation)
-        read_policy = read_guard_policy_from_snapshot(snapshot)
+        read_policy = register_read_guard_policy(declaration, operation=self._operation)
         if not self._form.shows(declaration):
             await self._rows_through_engine(
                 modelo=declaration.modelo, ejercicio=declaration.ejercicio, read_policy=read_policy
@@ -1314,7 +1313,7 @@ class DeclaracionesRegisterSession:
             declaration,
             operation=self._operation,
         )
-        read_policy = read_guard_policy_from_snapshot(snapshot)
+        read_policy = register_read_guard_policy(declaration, operation=self._operation)
         if self._through_engine and not self._form.shows(declaration):
             await self._form.ask_through_engine(
                 modelo=declaration.modelo, ejercicio=declaration.ejercicio, read_policy=read_policy

@@ -4,8 +4,8 @@ An official record design is the authority the export generator compares every
 literal field against byte-for-byte, and that comparison is the only check that
 reads the source document rather than the project's transcription of it. It has
 to stay exact. But a published workbook can contradict itself, and when it does
-no reading of it satisfies both halves: the modelo 390 filing-year 2022 and 2023
-designs print an eleven-character close constant into a slot the same cell
+no reading of it satisfies both halves: the modelo 390 filing-year designs
+declared below print an eleven-character close constant into a slot the same cell
 declares as twelve bytes wide, while their seven sibling pages each print twelve
 into twelve.
 
@@ -142,6 +142,25 @@ class SourceDefectDeclaration(BaseModel):
 
 
 _SOURCE_DEFECTS_BY_REF: dict[str, tuple[SourceDefectDeclaration, ...]] = {
+    "aeat-dr-390-2021": (
+        SourceDefectDeclaration(
+            source_ref="aeat-dr-390-2021",
+            source_sha256="0164fbea6f500a63950b762f5b5e43c5d771f84ac8d260e70dc1497acaed4246",
+            sheet="Pág. 7",
+            source_cell="A53",
+            published_content='Constante "</T3900700>"',
+            adjudicated_literal="</T39007000>",
+            evidence=(
+                "Cell A53 states two facts that cannot both hold: the close constant it prints is eleven "
+                "characters, and the slot the same cell declares for it is twelve bytes. Read straight out "
+                "of xl/sharedStrings.xml in this workbook, bypassing project code, the file carries "
+                "</T39001000> through </T39006000> and </T39008000> at twelve characters, carries no "
+                "</T39007000>, and carries </T3900700> once at eleven. The seven sibling pages all follow "
+                "</T3900N000> for page N, and </T39007000> is the only one of the two values that fills the "
+                "twelve-byte slot A53 itself declares."
+            ),
+        ),
+    ),
     "aeat-dr-390-2022": (
         SourceDefectDeclaration(
             source_ref="aeat-dr-390-2022",

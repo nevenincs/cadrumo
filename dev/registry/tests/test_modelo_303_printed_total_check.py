@@ -47,9 +47,9 @@ from cadrumo.domain.calculations.registry.schema_verification import (
     parse_verification_predicate_expression,
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
     open_ended_revision,
+    operated_revisions,
     revision_covering,
 )
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
@@ -86,7 +86,7 @@ def _declares_printed_total(revision_id: str) -> bool:
 
 #: The editions that state the printed-total predicate in their own fragments; every other edition inherits it.
 _DECLARING_EDITIONS = tuple(
-    str(revision.id) for revision in authored_revisions("303") if _declares_printed_total(str(revision.id))
+    str(revision.id) for revision in operated_revisions("303") if _declares_printed_total(str(revision.id))
 )
 #: The edition covering the support floor, where the printed-total formula is first stated.
 _FLOOR_EDITION = str(revision_covering("303", filing_year_envelope().floor).id)
@@ -209,8 +209,10 @@ def _declared_addends(revision: ModeloRevision) -> tuple[str, ...] | None:
 
 
 def _design_parity_failures(modelo: ModeloDefinition, catalogues: RegistryCatalogues) -> list[str]:
+    """Name every edition a year is prepared with whose printed-total check departs from its design."""
     failures: list[str] = []
-    for revision in modelo.revisions.values():
+    for edition in operated_revisions("303"):
+        revision = modelo.revisions[edition.id]
         declared = _declared_addends(revision)
         expected = _design_addends(revision, catalogues)
         if declared != expected:
@@ -536,7 +538,8 @@ def test_mutation_dropping_a_design_addend_breaks_design_parity(tmp_path: Path) 
     # later revision that inherits this declaration, then require exact parity
     # failures for precisely those changed revisions.
     expected_affected: set[str] = set()
-    for revision_id, original_revision in original.revisions.items():
+    for revision_id in (edition.id for edition in operated_revisions("303")):
+        original_revision = original.revisions[revision_id]
         original_addends = _declared_addends(original_revision)
         source_addends = _design_addends(original_revision, original_catalogues)
         assert original_addends == source_addends, revision_id

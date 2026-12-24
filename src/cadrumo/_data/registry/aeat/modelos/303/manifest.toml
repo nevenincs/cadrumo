@@ -5,6 +5,8 @@ cadence = "quarterly"
 jurisdiction = "ES-AEAT"
 legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:art-7"]
 source_refs = [
+    "aeat-dr-303-2021-hasta-periodo-06",
+    "aeat-dr-303-2021-desde-periodo-07",
     "aeat-dr-303-2022",
     "aeat-dr-303-2023",
     "aeat-dr-303-2024-early",

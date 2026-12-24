@@ -1494,6 +1494,7 @@
         "dev.registry.pipeline.generated_tree_inventory",
         "dev.registry.pipeline.historical_static_repair",
         "dev.registry.pipeline.joined_record_design",
+        "dev.registry.pipeline.m303_design_epochs",
         "dev.registry.pipeline.note_absent_fill",
         "dev.registry.pipeline.note_governed_enumerations",
         "dev.registry.pipeline.note_literals",

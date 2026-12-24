@@ -108,6 +108,7 @@ from cadrumo.application.filing.export import export_draft
 from cadrumo.application.filing.export_verification import FilingExportValidatedPayload
 from cadrumo.application.filing.producer_snapshot import FilingProducerSnapshot
 from cadrumo.application.filing.runtime import ModeloOperatorProfile, schema_provider_from_authority
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.errors.hierarchy import CadrumoError
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.period import Period
@@ -750,13 +751,23 @@ def _export_findings(
     export_scenarios: Mapping[str, EditionExportScenario],
 ) -> tuple[list[RoundTripFinding], tuple[str, ...]]:
     with_surface = {revision_id for revision_id, revision in live.revisions.items() if revision.export_layouts}
+    # An edition declared at applicability grade carries a layout only to read
+    # filed returns by: nothing is ever rendered from it, so it has no bytes to
+    # compare. An edition that declares no grade is still asked for a scenario.
+    read_only = {
+        revision_id
+        for revision_id, revision in live.revisions.items()
+        if revision.authority_grade is RegistryAuthorityGrade.APPLICABILITY
+    }
     findings = [
         RoundTripFinding(
             RoundTripFindingKind.EXPORT_UNCHECKED,
             revision_id,
             "delta-authored edition has an export surface but no export scenario, so its bytes are unchecked",
         )
-        for revision_id in sorted((set(delta_authored_revisions(live)) & with_surface) - set(export_scenarios))
+        for revision_id in sorted(
+            (set(delta_authored_revisions(live)) & with_surface) - read_only - set(export_scenarios)
+        )
     ]
     findings.extend(
         RoundTripFinding(

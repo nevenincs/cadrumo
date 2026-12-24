@@ -21,7 +21,7 @@ from ....deadlines.models import (
 )
 from ..schedules import unresolved_schedule_deciding_fields
 from ..schema import ModeloRevision
-from .authored_editions import authored_revisions
+from .authored_editions import operated_revisions
 from .modelo_303_registry_support import load_modelo_303
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -49,7 +49,7 @@ def _profile(*, large_company: bool | None, redeme: bool = False) -> TaxpayerPro
 # quarterly period in its first exercise, so each such authored edition is checked.
 _REVISION_IDS = tuple(
     str(revision.id)
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if {"1T", "01"} <= set(revision.period_selector.periods_for_year(revision.valid_from.year))
 )
 

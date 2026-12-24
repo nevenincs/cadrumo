@@ -8,7 +8,7 @@ from collections.abc import Callable
 from .....core.resources.bundled_data import bundled_path
 from ..schema import ModeloDefinition
 from ..schema_catalogues import RegistryCatalogues
-from .authored_editions import authored_revisions, open_ended_revision, supported_authored_exercises
+from .authored_editions import open_ended_revision, operated_revisions, supported_authored_exercises
 from .snapshot_support import build_snapshot
 
 
@@ -33,7 +33,7 @@ def check_modelo_303_monthly_snapshot_resolves_for_each_period(
         )
         governing = {
             str(revision.id)
-            for revision in authored_revisions("303")
+            for revision in operated_revisions("303")
             if revision.valid_from.year <= exercise
             and (revision.valid_to is None or exercise <= revision.valid_to.year)
         }

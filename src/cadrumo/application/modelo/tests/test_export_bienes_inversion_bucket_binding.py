@@ -18,8 +18,8 @@ from ....domain.bienes_inversion.regularizacion_parameters import (
 )
 from ....domain.bienes_inversion.vocabulary import BienInversionKind
 from ....domain.calculations.registry.tests.authored_editions import (
-    authored_revisions,
     filing_year_envelope,
+    operated_revisions,
     split_exercise_revisions,
 )
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -37,7 +37,7 @@ def _period_end_cases() -> list[tuple[int, str, str]]:
     return [
         (year, token, str(revision.id))
         for year in filing_year_envelope().years
-        for revision in authored_revisions("303")
+        for revision in operated_revisions("303")
         if revision.valid_from.year <= year and (revision.valid_to is None or year <= revision.valid_to.year)
         for token in revision.period_selector.periods_for_year(year)
     ]

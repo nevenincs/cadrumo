@@ -16,7 +16,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import open_en
 from ..analysis.wire_type_compatibility import transitions_for_revision
 from ..compiler.authority import compiled_bundled_authority
 from ..maintenance_support import resolved_export_endpoints
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import operated_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -30,7 +30,7 @@ def authority() -> ValidatedRegistryAuthority:
 def revision(authority: ValidatedRegistryAuthority) -> ModeloRevision:
     whole_year = [
         candidate
-        for candidate in authored_revisions("303")
+        for candidate in operated_revisions("303")
         if candidate.valid_to is not None
         and (candidate.valid_from.month, candidate.valid_from.day) == (1, 1)
         and (candidate.valid_to.month, candidate.valid_to.day) == (12, 31)

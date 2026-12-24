@@ -25,6 +25,7 @@ from .modelo_inception import DeclaredInception, ModeloInceptionField
 from .modelo_localization import require_modelo_localization
 from .modelo_pending_orden import PendingEjercicioOrden, PendingEjercicioOrdenes
 from .period_selector_match import selector_token_for_request
+from .revision_selection_use import RevisionSelectionUse
 from .schema import MODELO_REVISION_IDS_CONTEXT, ModeloCadence, ModeloDefinition, ModeloRevision
 from .schema_base import (
     CalculationClass,
@@ -303,8 +304,13 @@ def _nearest_authored_candidates[RevisionT: _SelectableRevision](
     period: str | None,
     revision_id: RevisionId | None,
     support: SupportedFilingYearsCatalogue | None,
+    use: RevisionSelectionUse = RevisionSelectionUse.OPERATION,
 ) -> tuple[list[RevisionT], int]:
     """Select authored anchors nearest the request; equal distance prefers earlier."""
+    if use is RevisionSelectionUse.FILED_DOCUMENT:
+        own = _exact_year_candidates(revisions, filing_year=filing_year, period=period)
+        if own:
+            return _pinned_revisions(own, revision_id), filing_year
     keyed_year = filing_year if support is None else support.clamp_coordinate(filing_year)
     # A pinned revision must be the one the law selects; the anchor year is
     # chosen across every revision before the pin narrows it, so a pin never
@@ -382,14 +388,20 @@ def revision_temporal_resolution[RevisionT: _SelectableRevision](
     filing_year: int,
     period: str | None,
     support: SupportedFilingYearsCatalogue | None,
+    use: RevisionSelectionUse = RevisionSelectionUse.OPERATION,
 ) -> RevisionTemporalResolution[RevisionT]:
-    """Describe requested identity and authored provenance for a selected revision."""
+    """Describe requested identity and authored provenance for a selected revision.
+
+    ``use`` is the use the revision was selected for, so the year it authors is
+    told by the rule that chose it.
+    """
     _candidates, authored_year = _nearest_authored_candidates(
         (revision,),
         filing_year=filing_year,
         period=period,
         revision_id=revision.id,
         support=support,
+        use=use,
     )
     direction = TemporalProjectionDirection.AUTHORED
     if authored_year < filing_year:
@@ -672,6 +684,7 @@ def select_revision(
     on: date | None = None,
     revision_id: RevisionId | None = None,
     support: SupportedFilingYearsCatalogue | None = None,
+    use: RevisionSelectionUse = RevisionSelectionUse.OPERATION,
 ) -> ModeloRevision:
     """Select exactly one :class:`ModeloRevision` for a filing period.
 
@@ -689,6 +702,9 @@ def select_revision(
         support: Optional registry envelope that keys a year outside its
             declared bounds to the nearest bound and carries a year beyond
             its authored horizon back to that horizon.
+        use: What the revision is selected for. Reading a document already
+            filed selects an edition of the document's own year and period
+            wherever that year lies.
 
     A year before the modelo's declared inception is refused whatever the
     envelope admits.
@@ -708,6 +724,7 @@ def select_revision(
         period=period,
         revision_id=revision_id,
         support=support,
+        use=use,
     )
     candidates = _effective_candidates(
         matching,
@@ -734,6 +751,7 @@ def select_revision_metadata(
     on: date | None = None,
     revision_id: RevisionId | None = None,
     support: SupportedFilingYearsCatalogue | None = None,
+    use: RevisionSelectionUse = RevisionSelectionUse.OPERATION,
 ) -> RevisionSelectionMetadata:
     """Select complete revision metadata through the canonical period rules, declared inception included."""
     effective_support = directory.supported_filing_years if support is None else support
@@ -751,6 +769,7 @@ def select_revision_metadata(
         period=period,
         revision_id=revision_id,
         support=effective_support,
+        use=use,
     )
     candidates = _effective_candidates(
         matching,

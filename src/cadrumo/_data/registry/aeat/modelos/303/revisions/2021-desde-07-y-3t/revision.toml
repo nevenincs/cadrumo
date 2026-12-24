@@ -1,0 +1,919 @@
+# The design a return filed in 2021 was written in. This edition exists so that
+# such a return is read as it was filed. It claims no calculation or filing
+# authority: a calculation of that year is projected from the 2022 edition.
+[revisions."2021-desde-07-y-3t"]
+predecessor = "2021-hasta-06-y-2t"
+casilla_source_refs = ["aeat-dr-303-2021-desde-periodo-07"]
+review_status = "agent_reviewed"
+reviewed_by = "agent: fields checked against the enrolled AEAT record design; reading authority only"
+reviewed_at = 2026-12-23
+authority_grade = "applicability"
+valid_from = 2021-07-01
+valid_to = 2021-12-31
+period_selector = { years = [2021], periods = ["3T", "4T", "07", "08", "09", "10", "11", "12"] }
+orden_aplicabilidad = ["orden-eha-3786-2008:art-1"]
+legal_refs = ["rd-1624-1992:art-71", "orden-eha-3786-2008:art-1", "orden-eha-3786-2008:art-7"]
+source_refs = ["aeat-dr-303-2021-desde-periodo-07", "aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
+
+family_storage_baseline = "2021-hasta-06-y-2t"
+scoped_families = ["workbook_parity_refs"]
+
+# Box 85 left the design in July 2021, when 125 to 128 came.
+[[revisions."2021-desde-07-y-3t".casilla_removals]]
+selector = { revision = "2021-hasta-06-y-2t", id = "85" }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "application_links"
+selector = { revision = "2021-hasta-06-y-2t", id = "modelo-303-export" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "extraction_profiles"
+selector = { revision = "2021-hasta-06-y-2t", id = "modelo-303-declaracion-pdf" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+# The positions of the projected fields are those of this design.
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-cnae.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-total.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-con-derecho.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-tipo.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-porcentaje.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-cnae.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-total.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-con-derecho.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-tipo.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-porcentaje.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-cnae.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-total.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-con-derecho.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-tipo.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-porcentaje.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-cnae.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-total.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-con-derecho.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-tipo.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-porcentaje.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-cnae.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-total.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-operaciones-con-derecho.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-tipo.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-prorrata-activity:field-porcentaje.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-current-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-current-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-investment-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-investment-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-current-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-current-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-investment-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-investment-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-current-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-current-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-investment-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-investment-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-reagp-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-reagp-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-rectification-base.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-rectification-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-investment-regularisation.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-total.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-current-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-current-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-investment-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-domestic-investment-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-current-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-current-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-investment-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-import-investment-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-current-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-current-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-investment-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-intra-eu-investment-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-reagp-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-reagp-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-rectification-base.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-rectification-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-investment-regularisation.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-differentiated-deduction:field-total.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-3" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-4" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-5" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-activity-code.slot-6" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-activity:field-iae-epigrafe.slot-6" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-exonerado-390-operaciones-terceros" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-agricola.field-activity-code.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-volumen-ingresos.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-indice-cuota.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-devengada.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-porcentaje-ingreso-cuenta.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-ingreso-cuenta.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-soportada-operaciones-corrientes.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-anual-derivada-regimen-simplificado.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-agricola.field-activity-code.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-volumen-ingresos.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-indice-cuota.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-devengada.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-porcentaje-ingreso-cuenta.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-ingreso-cuenta.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-soportada-operaciones-corrientes.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-agricola.fact-cuota-anual-derivada-regimen-simplificado.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-no-agricola.field-iae-epigrafe.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-no-agricola.field-auxiliary-activity-indicator.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-1.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-1.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-2.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-2.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-3.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-3.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-4.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-4.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-5.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-5.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-6.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-6.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-7.slot-1.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-7.slot-1.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-devengada-operaciones-corrientes.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-reducciones.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-indice-corrector-actividad-temporada.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-porcentaje-ingreso-cuenta.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-ingreso-cuenta.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuotas-soportadas-operaciones-corrientes.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-indice-corrector-actividades-temporada.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-resultado-cuarto-trimestre.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-porcentaje-cuota-minima.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-devolucion-cuotas-soportadas-otros-paises.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-minima.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-anual-derivada-regimen-simplificado.slot-1" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-no-agricola.field-iae-epigrafe.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-activity:cohort-no-agricola.field-auxiliary-activity-indicator.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-1.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-1.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-2.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-2.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-3.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-3.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-4.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-4.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-5.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-5.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-6.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-6.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-7.slot-2.value-declared-quantity" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-module:cohort-no-agricola.module-order-7.slot-2.value-cuota-devengada" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-devengada-operaciones-corrientes.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-reducciones.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-indice-corrector-actividad-temporada.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-porcentaje-ingreso-cuenta.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-ingreso-cuenta.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuotas-soportadas-operaciones-corrientes.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-indice-corrector-actividades-temporada.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-resultado-cuarto-trimestre.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-porcentaje-cuota-minima.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-devolucion-cuotas-soportadas-otros-paises.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-minima.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "projection_endpoints"
+selector = { revision = "2021-hasta-06-y-2t", id = "m303-regimen-simplificado-fact:cohort-no-agricola.fact-cuota-anual-derivada-regimen-simplificado.slot-2" }
+sequence_additions = { source_refs = ["aeat-dr-303-2021-desde-periodo-07"] }
+sequence_removals = { source_refs = [0] }
+
+[[revisions."2021-desde-07-y-3t".family_overrides]]
+family = "workbook_parity_refs"
+selector = {revision = "2021-hasta-06-y-2t", id = "modelo-303-dr"}
+fields = {fixture_id = "modelo-303-2021-desde-07-y-3t-record-design-layout", workbook_source = "aeat-dr-303-2021-desde-periodo-07"}
+sequence_additions = {source_refs = ["aeat-dr-303-2021-desde-periodo-07"]}
+sequence_removals = {source_refs = [0]}

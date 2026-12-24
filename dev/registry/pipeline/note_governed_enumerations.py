@@ -21,6 +21,7 @@ text read from each row of its table. Three properties keep it self-limiting:
 
 from __future__ import annotations
 
+from functools import cache
 from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -28,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 
 from .export_field_note_references import split_official_note_references
+from .m303_design_epochs import m303_design_source_refs
 
 __all__ = [
     "NoteGovernedEnumerationDeclaration",
@@ -113,6 +115,14 @@ _M303_NOTE_6_HEADING_ROWS: Final[dict[tuple[str, str], int]] = {
     ("aeat-dr-303-2026", "0be8b156da2250c6b11f6253e0165221ed2e549ec4c65a562021bec6b9b8489b"): 130,
 }
 
+#: The same heading in the second design of the catalogue. The first one closes
+#: both fields in their own cells and has no ``Nota 6``.
+_M303_FIRST_NOTE_6_DESIGN: Final = 1
+_M303_FIRST_NOTE_6_HEADING: Final = (
+    "185b8612c9cf4a22b4ed919db0ba45d21b03b7168da957fca3b5758f567ce249",
+    113,
+)
+
 
 def _m303_prorrata_option_pair(
     source_ref: str, source_sha256: str, heading_row: int
@@ -152,10 +162,17 @@ def _m303_prorrata_option_pair(
     )
 
 
-_NOTE_GOVERNED_ENUMERATIONS_BY_REF: Final[dict[str, tuple[NoteGovernedEnumerationDeclaration, ...]]] = {
-    source_ref: _m303_prorrata_option_pair(source_ref, source_sha256, heading_row)
-    for (source_ref, source_sha256), heading_row in _M303_NOTE_6_HEADING_ROWS.items()
-}
+@cache
+def _note_governed_enumerations_by_ref() -> dict[str, tuple[NoteGovernedEnumerationDeclaration, ...]]:
+    source_sha256, heading_row = _M303_FIRST_NOTE_6_HEADING
+    rows = {
+        (m303_design_source_refs()[_M303_FIRST_NOTE_6_DESIGN], source_sha256): heading_row,
+        **_M303_NOTE_6_HEADING_ROWS,
+    }
+    return {
+        source_ref: _m303_prorrata_option_pair(source_ref, source_sha256, heading_row)
+        for (source_ref, source_sha256), heading_row in rows.items()
+    }
 
 
 def note_governed_enumerations_for(
@@ -166,7 +183,7 @@ def note_governed_enumerations_for(
     Callers pass the identity of the source the parser read, so a declaration
     pinned to a superseded digest stops the generation rather than applying.
     """
-    declarations = _NOTE_GOVERNED_ENUMERATIONS_BY_REF.get(source_ref, ())
+    declarations = _note_governed_enumerations_by_ref().get(source_ref, ())
     seen: set[tuple[str, str]] = set()
     for declaration in declarations:
         if declaration.source_ref != source_ref or declaration.source_sha256 != source_sha256:

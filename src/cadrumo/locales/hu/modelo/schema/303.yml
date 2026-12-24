@@ -209,6 +209,10 @@ modelo:
           dr303-60:
             label: Kiegészítő információ - exportok és azokkal egy tekintet alá eső
               ügyletek
+          dr303-61:
+            help: A Modelo 303 nyomtatvány 61. rovata, 2021. adóév.
+            label: Kiegészítő információ - Levonási jogot keletkeztető, nem ÁFA-köteles
+              vagy fordított adózás alá eső ügyletek
           dr303-62:
             label: Kiegészítő információ - a LIVA 75. cikke szerint keletkezett pénzforgalmi
               szemléletű teljesítések adóalapja
@@ -590,6 +594,9 @@ modelo:
             help: A Modelo 303 nyomtatvány 84. rovata, 2022. adóév.
             label: Az adóévben végzett ügyletek - A teljesítési hely szabályai szerint
               nem adóztatandó ügyletek (a 126. rovat kivételével)
+          m303-exonerado-390-85:
+            help: A Modelo 303 nyomtatvány 85. rovata, 2021 júniusáig.
+            label: Más tagállamban telepített vagy összeszerelt termékek értékesítése
           m303-exonerado-390-86:
             help: A Modelo 303 nyomtatvány 86. rovata, 2022. adóév.
             label: Az adóévben végzett ügyletek - Egyszerűsített szabályozás szerinti
@@ -975,6 +982,46 @@ modelo:
             heading: Összes fizetendő áfa
           volumen:
             heading: Nullától eltérő éves forgalom
+        column:
+          1t-2t-3t:
+            heading: 1./2./3. negyedév
+          4t:
+            heading: 4. negyedév
+          4t-2:
+            heading: 4. negyedév
+          adquisicion-o-importacion-de-activos-fijos:
+            heading: Tárgyi eszközök beszerzése vagy importja
+          adquisiciones-intracomunitarias-de-bienes:
+            heading: Közösségen belüli termékbeszerzések
+          entregas-de-activos-fijos:
+            heading: Tárgyi eszközök értékesítése
+          iva-devengado-por-inversion-del-sujeto-pasivo:
+            heading: Fordított adózás alapján fizetendő ÁFA
+          regularizacion-bienes-de-inversion:
+            heading: Beruházási javak korrekciója
+          regularizacion-de-inversiones:
+            heading: Beruházások korrekciója
+          resultado:
+            heading: Eredmény
+          resultado-rs:
+            heading: Egyszerűsített rendszer eredménye
+          suma-de-deducciones:
+            heading: Levonások összege
+          total-cuota-resultante:
+            heading: Eredményül kapott adó összesen
+          total-iva-deducible:
+            heading: Levonható ÁFA összesen
+        page:
+          dp30301:
+            heading: 1. oldal
+          dp30302:
+            heading: 2. oldal
+          dp30303:
+            heading: 3. oldal
+          dp30304:
+            heading: 4. oldal
+          dp30305:
+            heading: 5. oldal
         row:
           '1':
             heading: 1. sor
@@ -988,6 +1035,15 @@ modelo:
             heading: 5. sor
           adquisiciones-intracomunitarias-de-bienes-368e6a:
             heading: Közösségen belüli termék- és szolgáltatásbeszerzések
+          bienes-corrientes:
+            heading: Forgóeszközök
+          bienes-inversion:
+            heading: Beruházási javak
+          bienes-y-servic:
+            heading: Termékek és szolgáltatások
+          compensac-reg-especial-agric-ganad-pesca:
+            heading: Mezőgazdasági, állattenyésztési és halászati különleges rendszer
+              kompenzációi
           en-adquisiciones-intracomunitarias-de-bie-13bc2d:
             heading: Beruházási javak Közösségen belüli beszerzésénél
           en-adquisiciones-intracomunitarias-de-bie-1944dc:
@@ -1017,11 +1073,61 @@ modelo:
           regimen-general:
             heading: Általános szabályok
         section:
+          13-reg-deducc-diferenc:
+            heading: 13. Elkülönült levonási rendszerek
+          13-reg-deducc-diferenc-1:
+            heading: 13. Elkülönült levonási rendszerek. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: Közösségen
+              belüli beszerzések'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: import'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Elkülönült levonási rendszerek. 1. Levonható ÁFA: belföldi
+              ügyletek'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Elkülönült levonási rendszerek. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: Közösségen
+              belüli beszerzések'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: import'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Elkülönült levonási rendszerek. 2. Levonható ÁFA: belföldi
+              ügyletek'
           informacion-adicional:
             heading: Kiegészítő adatok
+          informacion-adicional-exclusivamente-a-cu-d26dc7:
+            heading: 'Kiegészítő információ: csak az utolsó időszakban, az éves ÁFA-összesítő
+              alól mentesülőknek'
+          liquidacion-3-regimen-general:
+            heading: Adómegállapítás (3). Általános rendszer
+          liquidacion-3-regimen-general-iva-deducible:
+            heading: 'Adómegállapítás (3). Általános rendszer: levonható ÁFA'
+          liquidacion-3-regimen-general-iva-devengado:
+            heading: 'Adómegállapítás (3). Általános rendszer: fizetendő ÁFA'
+          liquidacion-3-rs:
+            heading: Adómegállapítás (3). Egyszerűsített rendszer
           prorratas:
             heading: Arányosítás
+          resultado:
+            heading: Eredmény
       revision:
+        2021-desde-07-y-3t:
+          field:
+            label: 303-as modelo, 2021. adóév, a 07. és 3T időszaktól
+        2021-hasta-06-y-2t:
+          casilla:
+            '64':
+              label: Eredmény. Eredmények összege
+            '66':
+              label: Eredmény. Az állami adóhatóságnak tulajdonítható
+            '71':
+              label: Az elszámolás eredménye
+            x-d5r62bjiclpnar3kc5i6u:
+              label: Az önadózás eredménye
+          field:
+            label: 303-as modelo, 2021. adóév, a 06. és 2T időszakig
         '2022':
           casilla:
             '64':

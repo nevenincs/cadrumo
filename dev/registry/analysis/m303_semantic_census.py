@@ -28,6 +28,7 @@ from typing import Final, override
 from cadrumo.core.resources.bundled_data import bundled_path
 
 from ..compiler.loader import load_catalogue_file
+from ..pipeline.m303_design_epochs import m303_design_source_refs
 from ..pipeline.record_design_intermediate import (
     RecordDesignIntermediate,
     RecordDesignIntermediateField,
@@ -116,6 +117,68 @@ class M303SemanticCensusExpectation:
             if ordinal not in self.simplified_filler_ordinals
         )
 
+
+#: Reviewed totals of the designs that precede the keyed table below, oldest first.
+_EARLIEST_EXPECTATIONS: Final[tuple[M303SemanticCensusExpectation, ...]] = (
+    M303SemanticCensusExpectation(
+        fixed_anchor_count=311,
+        class_totals={
+            "casilla": 97,
+            "computed": 5,
+            "draft": 2,
+            "filler": 15,
+            "header": 20,
+            "literal": 26,
+            "projection": 146,
+        },
+        review_home_totals={
+            "casilla": 97,
+            "computed": 5,
+            "draft": 2,
+            "filler": 15,
+            "literal": 26,
+            "producer": 20,
+            "projection:m303_differentiated_deduction": 36,
+            "projection:m303_exonerado_390_activity": 12,
+            "projection:m303_exonerado_390_operaciones_terceros": 1,
+            "projection:m303_prorrata_activity": 25,
+            "projection:m303_regimen_simplificado_activity": 6,
+            "projection:m303_regimen_simplificado_fact": 38,
+            "projection:m303_regimen_simplificado_module": 28,
+        },
+        simplified_ordinal_spans=(range(6, 78),),
+        simplified_filler_ordinals=frozenset(),
+    ),
+    M303SemanticCensusExpectation(
+        fixed_anchor_count=316,
+        class_totals={
+            "casilla": 104,
+            "computed": 5,
+            "draft": 2,
+            "filler": 8,
+            "header": 24,
+            "literal": 27,
+            "projection": 146,
+        },
+        review_home_totals={
+            "casilla": 104,
+            "computed": 5,
+            "draft": 2,
+            "filler": 8,
+            "literal": 27,
+            "producer": 24,
+            "projection:m303_differentiated_deduction": 36,
+            "projection:m303_exonerado_390_activity": 12,
+            "projection:m303_exonerado_390_operaciones_terceros": 1,
+            "projection:m303_prorrata_activity": 25,
+            "projection:m303_regimen_simplificado_activity": 6,
+            "projection:m303_regimen_simplificado_fact": 38,
+            "projection:m303_regimen_simplificado_module": 28,
+        },
+        simplified_ordinal_spans=(range(6, 78),),
+        simplified_filler_ordinals=frozenset(),
+    ),
+)
 
 #: Reviewed totals keyed by the official record design they were measured on.
 _EXPECTATIONS_BY_DESIGN: Final[Mapping[str, M303SemanticCensusExpectation]] = {
@@ -317,7 +380,8 @@ class _EpochKeyedExpectations(Mapping[str, M303SemanticCensusExpectation]):
     def _by_epoch() -> dict[str, M303SemanticCensusExpectation]:
         sources = load_catalogue_file(bundled_path("registry", "aeat", "legal", "iva.toml")).sources
         by_epoch: dict[str, M303SemanticCensusExpectation] = {}
-        for source_ref, expectation in _EXPECTATIONS_BY_DESIGN.items():
+        earliest = zip(m303_design_source_refs(), _EARLIEST_EXPECTATIONS, strict=False)
+        for source_ref, expectation in (*earliest, *_EXPECTATIONS_BY_DESIGN.items()):
             epoch = sources[source_ref].record_design_epoch
             if epoch is None:
                 raise ValueError(f"M303 census design {source_ref!r} declares no record-design epoch")

@@ -202,8 +202,8 @@ def test_mutation_reverting_box_10_to_manual_reds_the_gate(tmp_path: Path) -> No
         scratch_root / "modelos" / "303",
         revision_id=_REVISION_ID,
         section="casillas",
-        find=f'input_kind = "computed"\nformula = "{_FORMULA_BOX_10}"\n',
-        replace='input_kind = "manual"\n',
+        find=f'formula = "{_FORMULA_BOX_10}", input_kind = "computed"',
+        replace='input_kind = "manual"',
     )
 
     mutated_revision = _m303_revision(scratch_root)

@@ -29,7 +29,7 @@ from cadrumo.domain.calculations.registry.m303_regimen_simplificado_projection i
 from cadrumo.domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
 )
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, filing_year_envelope
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, operated_revisions
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 from cadrumo.domain.iva.errors import IvaValidationError
 from cadrumo.domain.iva.regimen_simplificado_rows import (
@@ -47,7 +47,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _HORIZON = filing_year_envelope().horizon
 # The authored editions whose horno fact shape differs, by position in the authored order: the second
 # edition, the early revision of the third exercise, and the fifth edition.
-_AUTHORED_IDS = tuple(str(revision.id) for revision in authored_revisions("303"))
+_AUTHORED_IDS = tuple(str(revision.id) for revision in operated_revisions("303"))
 
 
 @pytest.fixture(autouse=True)

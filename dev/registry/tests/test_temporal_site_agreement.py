@@ -16,7 +16,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 
 from ..analysis.temporal_site_agreement import site_agreement_findings
 from ..compiler.authority import compiled_bundled_authority
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import authored_revisions, operated_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -76,7 +76,7 @@ def test_open_ended_windows_are_not_measured_for_year_gaps(authority: ValidatedR
     Measuring it against an invented horizon would manufacture findings the
     declaration does not support, which is the failure this exclusion prevents.
     """
-    revision = next(revision for revision in authored_revisions("303") if revision.valid_to is None)
+    revision = next(revision for revision in operated_revisions("303") if revision.valid_to is None)
     assert revision.valid_to is None
     kinds = {finding.kind for finding in site_agreement_findings(revision, modelo_id="303")}
     assert "window_year_without_deadline" not in kinds

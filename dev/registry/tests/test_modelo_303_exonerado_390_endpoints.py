@@ -11,7 +11,7 @@ from cadrumo.core.filing_producer_key import FilingProducerKey
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.bindings import binding_source_casilla_ids
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, split_exercise_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions, split_exercise_revisions
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
 
 from ..compiler.loader import load_catalogue_file
@@ -55,7 +55,7 @@ _LEGAL_REFS = frozenset({"rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"})
 # the early revision of the exercise whose first months split off, which shares its design's endpoints.
 _SPLIT_EARLY_REVISION, _ = split_exercise_revisions("303", early_period="1T", late_period="2T")
 _DESIGN_REVISIONS = tuple(
-    revision for revision in authored_revisions("303")[1:] if revision.id != _SPLIT_EARLY_REVISION.id
+    revision for revision in operated_revisions("303")[1:] if revision.id != _SPLIT_EARLY_REVISION.id
 )
 # The official design each of those revisions is filed on, in revision order.
 _DESIGN_SOURCES = (

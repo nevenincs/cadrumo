@@ -29,7 +29,7 @@ from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 
 from ..compiler.loader import load_registry_tree
-from .authored_edition_support import authored_revisions, revision_covering
+from .authored_edition_support import operated_revisions, revision_covering
 from .gate_support import mutate_declaration, scratch_registry_tree
 from .ledger_iva_aggregation_support import (
     calculate_303_from_observations,
@@ -67,7 +67,7 @@ def _expression(revision: ModeloRevision, formula_id: str) -> object:
 
 def test_box_12_projects_the_base_parity_casilla_in_every_edition() -> None:
     failures: list[str] = []
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         box_12 = _casilla(revision, "12")
         if box_12.input_kind is not InputKind.COMPUTED or str(box_12.formula) != _FORMULA_BOX_12:
             failures.append(f"{revision.id}: box 12 is {box_12.input_kind} / {box_12.formula}")
@@ -80,7 +80,7 @@ def test_box_12_projects_the_base_parity_casilla_in_every_edition() -> None:
 
 
 def test_box_12_base_and_box_13_cuota_select_one_population_in_every_edition() -> None:
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         providers = {
             str(binding.id): binding.model_dump(mode="json")["provider"]
             for binding in revision.bindings
@@ -141,8 +141,8 @@ def test_mutation_reverting_box_12_to_manual_reds_the_projection_gate(tmp_path: 
         scratch_root / "modelos" / "303",
         revision_id=floor_revision_id,
         section="casillas",
-        find=f'input_kind = "computed"\nformula = "{_FORMULA_BOX_12}"\n',
-        replace="",
+        find=f'formula = "{_FORMULA_BOX_12}", input_kind = "computed"',
+        replace='input_kind = "manual"',
     )
 
     modelos, _catalogues = load_registry_tree(scratch_root)

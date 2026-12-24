@@ -12,7 +12,7 @@ from ..schema import ModeloRevision
 from ..schema_base import PublishingAuthority, RegistrySourceKind
 from ..schema_references import SourceReference, TemporalProjectionDirection
 from ..temporal import RevisionSelectionMetadata, revision_temporal_resolution
-from .authored_editions import authored_revisions, filing_year_envelope
+from .authored_editions import filing_year_envelope, operated_revisions
 
 WWW1_HOST = aeat_host("www1")
 WWW6_HOST = aeat_host("www6")
@@ -85,7 +85,7 @@ def _supported_editions() -> tuple[RevisionSelectionMetadata, ...]:
     as authored by it rather than projected onto it.
     """
     envelope = filing_year_envelope()
-    authored = authored_revisions("303")
+    authored = operated_revisions("303")
     periods = sorted(
         {
             period
@@ -108,7 +108,7 @@ def _supported_editions() -> tuple[RevisionSelectionMetadata, ...]:
 
 M303_SUPPORTED_EDITIONS = _supported_editions()
 M303_SUPPORTED_EDITION_IDS = tuple(str(revision.id) for revision in M303_SUPPORTED_EDITIONS)
-_EARLIEST_EDITION_ID = str(authored_revisions("303")[0].id)
+_EARLIEST_EDITION_ID = str(operated_revisions("303")[0].id)
 
 
 @cache

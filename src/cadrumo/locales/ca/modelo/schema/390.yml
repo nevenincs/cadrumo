@@ -1663,6 +1663,8 @@ modelo:
           year:
             heading: Exercici
         column:
+          actividad-desarrollada:
+            heading: Activitat desenvolupada
           fecha-poder-ddmmaaaa:
             heading: Data del poder
           nif:
@@ -1675,6 +1677,10 @@ modelo:
             heading: Reducció per activitat en municipis afectats per la DANA
           reducciones-total:
             heading: Reduccions (total)
+          regularizacion-de-inversiones:
+            heading: Regularització d’inversions
+          suma-de-deducciones:
+            heading: Suma de deduccions
         page:
           pag-1:
             heading: Pàgina 1
@@ -1709,11 +1715,31 @@ modelo:
             heading: Activitat 1
           actividad-2:
             heading: Activitat 2
+          adqui-intra-bienes-corrientes:
+            heading: Adquisicions intracomunitàries de béns corrents
+          adqui-intra-bienes-inversion:
+            heading: Adquisicions intracomunitàries de béns d’inversió
+          adqui-intra-servicios:
+            heading: Adquisicions intracomunitàries de serveis
+          adquis-intracomunit-bienes:
+            heading: Adquisicions intracomunitàries de béns
+          adquis-intracomunit-servicios:
+            heading: Adquisicions intracomunitàries de serveis
+          bienes-corrientes:
+            heading: Béns corrents
+          bienes-inversion:
+            heading: Béns d’inversió
+          bienes-y-servic:
+            heading: Béns i serveis
           compensac-reg-especial-agric-ganad-pesca:
             heading: Compensacions del règim especial d'agricultura, ramaderia i pesca
           cuotas-deducibles-en-virtud-de-resolucion-aa4c5d:
             heading: Quotes deduïbles per resolució o sentència ferma amb tipus no
               vigents
+          import-bienes-corrientes:
+            heading: Importacions de béns corrents
+          importacion-bienes-inversion:
+            heading: Importacions de béns d’inversió
           importes-de-las-adquisiciones-de-bienes-r-d3ef1e:
             heading: Adquisicions de béns en el règim especial del criteri de caixa
           importes-de-las-entregas-de-bienes-regime-fa8564:
@@ -1730,10 +1756,30 @@ modelo:
             heading: Modificació de bases i quotes
           modificac-bases-y-cuotas-intragrupo:
             heading: Modificació de bases i quotes d'operacions intragrup
+          oper-inter-bienes-de-inversion:
+            heading: 'Operacions interiors: béns d’inversió'
+          oper-inter-corrientes-bienes-y-servic:
+            heading: 'Operacions interiors corrents: béns i serveis'
+          oper-intra-bienes-de-inversion:
+            heading: 'Operacions intragrup: béns d’inversió'
+          oper-intragrupo-corrientes:
+            heading: Operacions intragrup corrents
+          operaciones-intragrupo:
+            heading: Operacions intragrup
+          recargo-de-equivalencia:
+            heading: Recàrrec d’equivalència
           rectificacion-de-deducciones:
             heading: Rectificació de deduccions
           rectificacion-de-deducciones-intragrupo:
             heading: Rectificació de deduccions d'operacions intragrup
+          reg-espec-agencias-viajes:
+            heading: Règim especial de les agències de viatges
+          reg-espec-bienes-usados:
+            heading: Règim especial de béns usats
+          reg-ordin:
+            heading: Règim ordinari
+          regimen-especial-criterio-caja:
+            heading: Règim especial del criteri de caixa
           represent-1:
             heading: Representant 1
           represent-2:
@@ -1793,12 +1839,54 @@ modelo:
             heading: Subjecte passiu
           10-volumen-de-operaciones:
             heading: Volum d'operacions
+          11-oper-especificas:
+            heading: 11. Operacions específiques
           12-prorratas:
             heading: Prorrates
+          13-reg-deducc-diferenc:
+            heading: 13. Règims de deducció diferenciats
+          13-reg-deducc-diferenc-1:
+            heading: 13. Règims de deducció diferenciats. 1
+          13-reg-deducc-diferenc-1-iva-ded-adquisic-2c241b:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: adquisicions
+              intracomunitàries'
+          13-reg-deducc-diferenc-1-iva-ded-importaciones:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: importacions'
+          13-reg-deducc-diferenc-1-iva-ded-operac-i-174de9:
+            heading: '13. Règims de deducció diferenciats. 1. IVA deduïble: operacions
+              interiors'
+          13-reg-deducc-diferenc-2:
+            heading: 13. Règims de deducció diferenciats. 2
+          13-reg-deducc-diferenc-2-iva-ded-adquisic-1d6b48:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: adquisicions
+              intracomunitàries'
+          13-reg-deducc-diferenc-2-iva-ded-importaciones:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: importacions'
+          13-reg-deducc-diferenc-2-iva-ded-operac-i-f7ea1e:
+            heading: '13. Règims de deducció diferenciats. 2. IVA deduïble: operacions
+              interiors'
+          13-reg-deducc-diferenc-3:
+            heading: 13. Règims de deducció diferenciats. 3
+          13-reg-deducc-diferenc-3-iva-ded-adquisic-92440f:
+            heading: '13. Règims de deducció diferenciats. 3. IVA deduïble: adquisicions
+              intracomunitàries'
+          13-reg-deducc-diferenc-3-iva-ded-importaciones:
+            heading: '13. Règims de deducció diferenciats. 3. IVA deduïble: importacions'
+          13-reg-deducc-diferenc-3-iva-ded-operac-i-5ea9dc:
+            heading: '13. Règims de deducció diferenciats. 3. IVA deduïble: operacions
+              interiors'
           2-devengo:
             heading: Meritació
           3-datos-estadisticos:
             heading: Dades estadístiques
+          3-datos-estadisticos-a:
+            heading: 3. Dades estadístiques. A
+          3-datos-estadisticos-a-actividades:
+            heading: '3. Dades estadístiques. A: Activitats'
+          3-datos-estadisticos-b:
+            heading: 3. Dades estadístiques. B
+          3-datos-estadisticos-c:
+            heading: 3. Dades estadístiques. C
           4-representante-personas-fisicas-comunid-bienes:
             heading: Representant · Persones físiques i comunitats de béns
           4-representante-personas-juridicas:
@@ -1855,6 +1943,10 @@ modelo:
             heading: Règim simplificat · Activitat 1
           6-operaciones-reg-simplificado-actividad-2:
             heading: Règim simplificat · Activitat 2
+          7-resultado-liquidacion-anual:
+            heading: 7. Resultat de la liquidació anual
+          8-tributacion-razon-de-territorio:
+            heading: 8. Tributació per raó de territori
           9-resultado-de-las-liquidaciones:
             heading: Resultat de les liquidacions
           general:

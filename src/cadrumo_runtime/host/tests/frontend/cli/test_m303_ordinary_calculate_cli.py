@@ -37,7 +37,7 @@ from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
 )
@@ -65,14 +65,14 @@ pytestmark = [
 # The newest exercise the registry authors a closed Modelo 303 design for: every
 # quarter of it has an authored window, so both its first and its terminal quarter
 # can be authored here.
-_EXERCISE = max(revision.valid_from.year for revision in authored_revisions("303") if revision.valid_to is not None)
+_EXERCISE = max(revision.valid_from.year for revision in operated_revisions("303") if revision.valid_to is not None)
 _PERIOD = Period.from_year_and_code(_EXERCISE, "1T")
 _WALLET_DECIDED_AT = datetime(_EXERCISE, 4, 1, 10, tzinfo=UTC)
 # The newest closed-design exercise whose last quarter has already ended: an attestation is
 # observed from the day after the period closes, and a future observation is refused.
 _ATTESTABLE_EXERCISE = max(
     revision.valid_from.year
-    for revision in authored_revisions("303")
+    for revision in operated_revisions("303")
     if revision.valid_to is not None and date(revision.valid_from.year + 1, 1, 1) <= datetime.now(UTC).date()
 )
 

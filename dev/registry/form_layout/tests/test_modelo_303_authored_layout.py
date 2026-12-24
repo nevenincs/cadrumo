@@ -15,7 +15,7 @@ from cadrumo.domain.calculations.registry.schema_form_layouts import (
     FormLayoutDefinition,
     FormRepeatingGroupBlock,
 )
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, open_ended_revision
+from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision, operated_revisions
 
 from ...compiler.form_layout_integrity import form_layout_failures
 from ...compiler.loader import load_modelo_directory
@@ -25,7 +25,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 def _edition(position: int) -> str:
     """The id of the authored Modelo 303 revision at ``position`` in its oldest-first order."""
-    return str(authored_revisions("303")[position].id)
+    return str(operated_revisions("303")[position].id)
 
 
 @cache

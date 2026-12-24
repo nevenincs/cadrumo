@@ -27,7 +27,7 @@ from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.iva.flow import IvaFlowDirection
 from cadrumo.domain.iva.schema import IvaCategory, IvaRateKind
 
-from .authored_edition_support import authored_revisions, revision_covering, source_reference
+from .authored_edition_support import operated_revisions, revision_covering, source_reference
 from .ledger_iva_aggregation_support import calculate_303_from_observations, ledger_iva_aggregation_observation
 from .profile_schema_support import committed_supported_filing_years
 
@@ -99,12 +99,12 @@ def test_the_support_floor_edition_is_an_authored_edition_of_its_own_design() ->
     floor = committed_supported_filing_years().floor
     revision = _floor_revision()
     assert revision.valid_from.year == floor
-    assert revision is authored_revisions("303")[0]
+    assert revision is operated_revisions("303")[0]
 
 
 def test_devengado_box_projections_hydrate_in_every_edition() -> None:
     failures: list[str] = []
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         design = _design(revision)
         for box, carrier in _PROJECTED_BOXES.items():
             formula_id = f"modelo-303-dr303-{box}-projection"
@@ -149,7 +149,7 @@ def test_resultado_chain_hydrates_in_every_edition() -> None:
     failures: list[str] = []
     four_term_result = "( [66] + [77] - [78] + [68] ) [69]"
     assert four_term_result in _design(_floor_revision())
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         design = _design(revision)
         if "Suma de resultados ( [46] + [58] + [76] ) [64]" not in design:
             failures.append(f"{revision.id}: design does not print [64] as [46] + [58] + [76]")
@@ -182,7 +182,7 @@ def test_informativa_box_122_is_bound_in_every_edition() -> None:
     expected = {
         "122": "modelo-303-casilla-122-inversion-sujeto-pasivo-base",
     }
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         design = _design(revision)
         for box, binding in expected.items():
             assert f"[{box}]" in design, (revision.id, box)
@@ -193,7 +193,7 @@ def test_informativa_box_122_is_bound_in_every_edition() -> None:
 
 def test_intracomunitaria_base_and_cuota_select_one_population_in_every_edition() -> None:
     """Box [10] and box [11] read the same acquisitions, whatever rates an edition admits."""
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         providers = {
             str(binding.id): binding.model_dump(mode="json")["provider"]
             for binding in revision.bindings
@@ -213,14 +213,14 @@ def test_intracomunitaria_base_and_cuota_select_one_population_in_every_edition(
 
 
 def test_box_equals_source_predicates_hold_in_every_edition() -> None:
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         declared = {str(predicate.id) for predicate in revision.verification_predicates}
         assert declared >= _EQUALS_PREDICATES, (revision.id, sorted(_EQUALS_PREDICATES - declared))
 
 
 def test_design_scoped_boxes_are_declared_exactly_where_their_design_prints_them() -> None:
     failures: list[str] = []
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         design = _design(revision)
         declared = {str(casilla.id) for casilla in revision.casillas}
         for box in _DESIGN_SCOPED_BOXES:
@@ -278,7 +278,7 @@ def test_floor_exercise_carries_its_sales_to_the_printed_result() -> None:
 
 def test_box_59_collects_goods_and_service_intracommunity_supplies_in_every_edition() -> None:
     """LIVA art. 25 goods and art. 69.Uno.1 services supplied to an EU businessman share one box."""
-    for revision in authored_revisions("303"):
+    for revision in operated_revisions("303"):
         binding = next(
             item
             for item in revision.bindings

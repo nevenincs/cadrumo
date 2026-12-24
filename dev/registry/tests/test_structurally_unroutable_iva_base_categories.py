@@ -13,7 +13,7 @@ from cadrumo.domain.iva.schema import IvaCategory
 from dev.registry.compiler.authority import compiled_bundled_authority
 
 from ..compiler.loader import load_registry_tree
-from .authored_edition_support import authored_revisions
+from .authored_edition_support import operated_revisions
 from .gate_support import mutate_declaration, scratch_registry_tree
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
@@ -26,7 +26,7 @@ def test_mutation_stripping_the_intra_community_supply_binding_reds_the_negative
     scratch_root = scratch_registry_tree(tmp_path, "303")
     whole_year = [
         revision
-        for revision in authored_revisions("303")
+        for revision in operated_revisions("303")
         if revision.valid_to is not None
         and (revision.valid_from.month, revision.valid_from.day) == (1, 1)
         and (revision.valid_to.month, revision.valid_to.day) == (12, 31)

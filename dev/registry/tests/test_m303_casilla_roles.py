@@ -11,13 +11,13 @@ from cadrumo.domain.calculations.registry.m303_casilla_roles import (
     m303_resultado_final_casilla,
 )
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
-from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions, split_exercise_revisions
+from cadrumo.domain.calculations.registry.tests.authored_editions import operated_revisions, split_exercise_revisions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 # Box numbers carried from the earlier fixed checks: box 71 states the result in every edition,
 # and box 111 first appears in the edition applying from September and 3T of 2024.
-_AUTHORED = authored_revisions("303")
+_AUTHORED = operated_revisions("303")
 _EDITION_APPLYING_FROM_SEPTEMBER = split_exercise_revisions("303", early_period="2T", late_period="3T")[1]
 _FIRST_WITH_RECTIFICACION = _AUTHORED.index(_EDITION_APPLYING_FROM_SEPTEMBER)
 
