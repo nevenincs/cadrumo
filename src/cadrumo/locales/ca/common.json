@@ -6267,6 +6267,14 @@
 "operation.definition.ledger.invoice.preview.request.model.PublicDecimal.summary": "Un discriminador decimal explícit conserva el tipus escalar d'una dada.",
 "operation.definition.ledger.invoice.remove.description": "Treu una factura dels teus registres.",
 "operation.definition.ledger.invoice.remove.name": "Treure una factura",
+"operation.definition.ledger.invoice.totals.description": "Suma les factures que vas emetre, o les que vas rebre, entre dues dates d'emissió, totes dues incloses, estiguin pagades o no. Els imports són en euros. Una factura rectificativa compta com el canvi que produeix. Comunica `basis_note`, `accrual_note` i `left_out` juntament amb el total: diuen què s'ha sumat, què s'ha deixat fora i que aquesta no és la xifra del Modelo 303 ni de cap altre modelo.",
+"operation.definition.ledger.invoice.totals.name": "Totals de factures entre dues dates",
+"operation.definition.ledger.invoice.totals.request.field.issued_from.description": "Primera data d'emissió, inclosa. Obligatòria.",
+"operation.definition.ledger.invoice.totals.request.field.issued_to.description": "Última data d'emissió, inclosa. Obligatòria.",
+"operation.definition.ledger.invoice.totals.request.field.kind.description": "Quines factures sumar. Les factures emeses i les rebudes no se sumen mai juntes.",
+"operation.definition.ledger.invoice.totals.request.field.output_language.description": "Idioma de les frases del resultat.",
+"operation.definition.ledger.invoice.totals.request.model.InvoiceKind.summary": "Si l'autònom va emetre la factura (``ISSUED``, una venda) o la va rebre (``RECEIVED``, una compra).",
+"operation.definition.ledger.invoice.totals.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.ledger.invoice.update.description": "Canvia les dades d'una factura.",
 "operation.definition.ledger.invoice.update.name": "Editar una factura",
 "operation.definition.ledger.invoice.update.request.model.CatalogueInvoiceSnapshot.summary": "Els camps de lectura del catàleg existent, sense les rutes completes d'origen.",
@@ -10968,5 +10976,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b42d15aa95302a1095adce1479bf0353be27add5cfe21dfa604fc81940783a08"
+"source_sha256": "861f9ae1eadae8636b31cd493483126e5a75d656d0a1f8a7cc6e1a5e3074711a"
 }

@@ -1231,6 +1231,23 @@ application:
         diferencia: A számla csak a helyesbítés összegét tünteti fel
         sustitucion: A számla a helyesbítés utáni teljes összegeket és a helyesbítés
           összegét is feltünteti
+    totals:
+      accrual_note: 'Az itt talált számlák közül ennyinél az adófizetési kötelezettség
+        a kért dátumokon kívül keletkezik: {count}. Azok a számlák, amelyeknél az
+        adófizetési kötelezettség ezeken a dátumokon belül keletkezik, de a dátumokon
+        kívül állították ki őket, nincsenek benne, és ez az összesítés nem tudja beszámítani
+        őket.'
+      basis_note: Ez a számlákat a kiállítási dátumuk szerint adja össze, akár ki
+        vannak fizetve, akár nem, és nem von le forrásadót. Ez nem a Modelo 303 és
+        nem is bármely más modelo számadata.
+      left_out:
+        nothing: Egyetlen számla sem maradt ki az összesítésből.
+        rectifying: 'Kimaradt helyesbítő számlák, mert az általuk okozott változást
+          nem lehetett kiszámítani: {count}.'
+        unconverted: 'Kimaradt, mert más pénznemben van, és nincs hozzá tárolt árfolyam:
+          {count}.'
+        unreadable: 'Kimaradt, mert a tárolt számlát nem lehetett beolvasni, vagy
+          nem felel meg a számlaellenőrzéseknek: {count}.'
     wizard:
       errors:
         build_failed: 'a számlavarázsló elutasította: %{detail}'

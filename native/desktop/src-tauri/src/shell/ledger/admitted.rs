@@ -151,6 +151,7 @@ const ADMITTED: &[(&str, Kind)] = &[
     ("ledger.invoice.match", Read),
     ("ledger.invoice.preview", Read),
     ("ledger.invoice.remove", Write),
+    ("ledger.invoice.totals", Read),
     ("ledger.invoice.update", Write),
     ("ledger.invoice.view", Read),
     ("ledger.invoice.wizard", Write),

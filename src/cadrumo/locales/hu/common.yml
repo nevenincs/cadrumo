@@ -9839,6 +9839,40 @@ operation:
         remove:
           description: Eltávolít egy számlát a nyilvántartásodból.
           name: Számla eltávolítása
+        totals:
+          description: 'Add össze az általad kiállított vagy a hozzád beérkezett számlákat
+            két kiállítási dátum között, mindkét napot beleértve, akár ki vannak fizetve,
+            akár nem. Az összegek euróban vannak. A helyesbítő számla az általa okozott
+            változásként számít. Az összeggel együtt közöld a `basis_note`, az `accrual_note`
+            és a `left_out` tartalmát is: ezek megmondják, mi került összeadásra,
+            mi maradt ki, és hogy ez nem a Modelo 303 és nem is bármely más modelo
+            számadata.'
+          name: Számlák összesítése két dátum között
+          request:
+            field:
+              issued_from:
+                description: Az első kiállítási dátum, ezt a napot is beleértve. Kötelező.
+              issued_to:
+                description: Az utolsó kiállítási dátum, ezt a napot is beleértve.
+                  Kötelező.
+              kind:
+                description: Mely számlákat kell összeadni. A kiállított és a beérkezett
+                  számlák sosem adódnak össze egymással.
+              output_language:
+                description: Az eredményben szereplő mondatok nyelve.
+            model:
+              InvoiceKind:
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
+              OutputLanguage:
+                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
+                  zárt felsorolás.
+
+
+                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         update:
           description: Módosítja egy számla adatait.
           name: Számla szerkesztése

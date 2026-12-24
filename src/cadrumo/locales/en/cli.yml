@@ -616,6 +616,11 @@ cli:
         stream_source_sha256: Workbook SHA-256 {sha256}
         stream_source_sha256_help: SHA-256 of the workbook bytes as reported by the
           preview.
+        totals_from_help: First issue date, included (YYYY-MM-DD).
+        totals_help: Add up the invoices of one kind issued between two dates. It
+          is not the figure of any modelo.
+        totals_invalid: The first issue date must not be later than the last one.
+        totals_to_help: Last issue date, included (YYYY-MM-DD).
         update_figures_stdin_conflict: Use --figures-stdin or the figure options,
           one source per correction.
         update_figures_stdin_help: Read correction figures as decimal strings in one

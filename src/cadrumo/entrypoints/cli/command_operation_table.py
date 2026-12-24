@@ -129,6 +129,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("app", "ledger", "invoice", "match"), "ledger.invoice.match"),
     (("app", "ledger", "invoice", "preview"), "ledger.invoice.preview"),
     (("app", "ledger", "invoice", "remove"), "ledger.invoice.remove"),
+    (("app", "ledger", "invoice", "totals"), "ledger.invoice.totals"),
     (("app", "ledger", "invoice", "update"), "ledger.invoice.update"),
     (("app", "ledger", "invoice", "view"), "ledger.invoice.view"),
     (("app", "ledger", "invoice", "wizard"), "ledger.invoice.wizard"),

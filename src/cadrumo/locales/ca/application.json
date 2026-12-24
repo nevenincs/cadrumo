@@ -529,6 +529,12 @@
 "application.invoices.stated_vocabulary.rectification_direction.minoracion": "La rectificació redueix la base i la quota",
 "application.invoices.stated_vocabulary.rectification_method.diferencia": "La factura indica només l'import de la rectificació",
 "application.invoices.stated_vocabulary.rectification_method.sustitucion": "La factura indica les xifres completes ja rectificades i també l'import de la rectificació",
+"application.invoices.totals.accrual_note": "Factures trobades aquí que es meriten fora de les dates que has demanat: {count}. Les factures que es meriten dins d'aquestes dates però es van emetre fora no hi són incloses, i aquest total no les pot comptar.",
+"application.invoices.totals.basis_note": "Això suma les factures per la seva data d'emissió, estiguin pagades o no, i no resta cap retenció. No és la xifra del Modelo 303 ni de cap altre modelo.",
+"application.invoices.totals.left_out.nothing": "No s'ha deixat cap factura fora del total.",
+"application.invoices.totals.left_out.rectifying": "Factures rectificatives que es deixen fora perquè no s'ha pogut calcular el canvi que produeixen: {count}.",
+"application.invoices.totals.left_out.unconverted": "Es deixen fora perquè són en una altra moneda i no tenen cap tipus de canvi desat: {count}.",
+"application.invoices.totals.left_out.unreadable": "Es deixen fora perquè no s'ha pogut llegir la factura desada o no supera les comprovacions de factura: {count}.",
 "application.invoices.wizard.errors.build_failed": "l'assistent de factures ha rebutjat: %{detail}",
 "application.invoices.wizard.errors.field_errors": "l'assistent de factures ha rebutjat camps (%{field_count}): %{detail}",
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "S'ha seleccionat l'última observació vàlida de la cartera de l'AEAT; no hi havia recurrència local disponible per contrastar-la.",
@@ -2908,5 +2914,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6b09d01c827cc7f903bf85494044f78c424b7ffd7cc74239417ff3567d71557d"
+"source_sha256": "97700e4f0b1860a584058fdfcebeb4d24ff1323b0615a85830e19b34170c7e78"
 }

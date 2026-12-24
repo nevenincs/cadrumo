@@ -299,6 +299,7 @@ export const LEDGER_DEFINITIONS = [
   "ledger.invoice.match",
   "ledger.invoice.preview",
   "ledger.invoice.remove",
+  "ledger.invoice.totals",
   "ledger.invoice.update",
   "ledger.invoice.view",
   "ledger.invoice.wizard",

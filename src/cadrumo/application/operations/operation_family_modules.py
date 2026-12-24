@@ -86,6 +86,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.invoices.payment_match_operation",
     "cadrumo.application.invoices.figures_preview_operation",
     "cadrumo.application.invoices.catalogue_remove_operation",
+    "cadrumo.application.invoices.totals_operation",
     "cadrumo.application.invoices.catalogue_update_operation",
     "cadrumo.application.ledger.known_values_operation",
     "cadrumo.application.ledger.link_operation",

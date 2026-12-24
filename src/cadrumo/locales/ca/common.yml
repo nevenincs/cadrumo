@@ -9879,6 +9879,38 @@ operation:
         remove:
           description: Treu una factura dels teus registres.
           name: Treure una factura
+        totals:
+          description: 'Suma les factures que vas emetre, o les que vas rebre, entre
+            dues dates d''emissió, totes dues incloses, estiguin pagades o no. Els
+            imports són en euros. Una factura rectificativa compta com el canvi que
+            produeix. Comunica `basis_note`, `accrual_note` i `left_out` juntament
+            amb el total: diuen què s''ha sumat, què s''ha deixat fora i que aquesta
+            no és la xifra del Modelo 303 ni de cap altre modelo.'
+          name: Totals de factures entre dues dates
+          request:
+            field:
+              issued_from:
+                description: Primera data d'emissió, inclosa. Obligatòria.
+              issued_to:
+                description: Última data d'emissió, inclosa. Obligatòria.
+              kind:
+                description: Quines factures sumar. Les factures emeses i les rebudes
+                  no se sumen mai juntes.
+              output_language:
+                description: Idioma de les frases del resultat.
+            model:
+              InvoiceKind:
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
+              OutputLanguage:
+                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
+                  de sortida de la CLI i l''API.
+
+
+                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
+                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
+                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
+                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         update:
           description: Canvia les dades d'una factura.
           name: Editar una factura

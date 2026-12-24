@@ -307,6 +307,17 @@ def compose_ledger_rule_trial_operation(inputs: OperationCompositionInputs) -> O
     return built((definition,), (build_ledger_rule_trial_registration(definition),))
 
 
+def compose_ledger_invoice_totals_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Bind the read of what the invoices issued between two dates add up to to the declared invoice reader."""
+    from ..application.invoices.totals_operation import (
+        build_ledger_invoice_totals_definition,
+        build_ledger_invoice_totals_registration,
+    )
+
+    definition = build_ledger_invoice_totals_definition(inputs.invoice_inspection())
+    return built((definition,), (build_ledger_invoice_totals_registration(definition),))
+
+
 def compose_ledger_duplicate_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Bind the read of the stored movements a movement not saved yet may already be."""
     from ..application.ledger.duplicate_check_operation import (

@@ -85,6 +85,7 @@ _LOCAL_READS: Final = (
     "ledger.invoice.match",
     "ledger.invoice.list",
     "ledger.invoice.preview",
+    "ledger.invoice.totals",
     "ledger.invoice.view",
     "ledger.list",
     "ledger.known-values",

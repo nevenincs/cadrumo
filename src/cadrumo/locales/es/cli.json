@@ -304,6 +304,10 @@
 "cli.app.ledger.invoice.stream_preview_rows": "Filas del libro en la vista previa {count}",
 "cli.app.ledger.invoice.stream_source_sha256": "SHA-256 del libro {sha256}",
 "cli.app.ledger.invoice.stream_source_sha256_help": "SHA-256 de los bytes del libro que indica la vista previa.",
+"cli.app.ledger.invoice.totals_from_help": "Primera fecha de emisión, incluida (YYYY-MM-DD).",
+"cli.app.ledger.invoice.totals_help": "Suma las facturas de un tipo emitidas entre dos fechas. No es la cifra de ningún modelo.",
+"cli.app.ledger.invoice.totals_invalid": "La primera fecha de emisión no puede ser posterior a la última.",
+"cli.app.ledger.invoice.totals_to_help": "Última fecha de emisión, incluida (YYYY-MM-DD).",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "Usa --figures-stdin o las opciones de cifras. Elige una sola fuente por corrección.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "Lee las cifras de la corrección como cadenas decimales en un objeto JSON desde la entrada estándar redirigida.",
 "cli.app.ledger.invoice.update_figures_stdin_refused": "Proporciona un objeto JSON UTF-8 de hasta 8192 bytes en la entrada estándar redirigida. Incluye al menos una cadena decimal en taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount o fx_rate.",
@@ -2553,5 +2557,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5cbf194acc20314567835ca179fb08ba356b25ef9409763cd4ee5a0602c6bab1"
+"source_sha256": "8dab37e04836c50ed3fb32a882bc6711de3e39c9cc9d580bf3b7d884bcb42150"
 }

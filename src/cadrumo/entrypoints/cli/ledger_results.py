@@ -279,6 +279,34 @@ class LedgerInvoiceDuplicateEnvelope(OutputSchema):
     same_number: bool
 
 
+class LedgerInvoiceTotalsEnvelope(OutputSchema):
+    """JSON envelope for ``aeat app ledger invoice totals``; amounts are JSON strings, in euros."""
+
+    kind: str
+    issued_from: str
+    issued_to: str
+    date_basis: str
+    count: int
+    included_count: int
+    complete: bool
+    base_eur: str
+    iva_eur: str
+    recargo_eur: str
+    suplido_eur: str
+    total_eur: str
+    currencies: list[str]
+    converted_count: int
+    unconverted_count: int
+    rectifying_count: int
+    rectifying_unresolved_count: int
+    unreadable_count: int
+    accrued_outside_dates_count: int
+    basis_note: str
+    accrual_note: str
+    left_out: str
+    words_language: str
+
+
 class LedgerInvoiceMatchPairPayload(OutputSchema):
     """One movement and one invoice that settle each other, and the evidence the pair stands on."""
 
@@ -1156,6 +1184,7 @@ __all__ = [
     "LedgerInvoiceMatchPairPayload",
     "LedgerInvoiceMatchSuggestionPayload",
     "LedgerInvoicePreviewResult",
+    "LedgerInvoiceTotalsEnvelope",
     "LedgerLinkFieldPayload",
     "LedgerLinkResult",
     "LedgerListResult",

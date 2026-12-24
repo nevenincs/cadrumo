@@ -529,6 +529,12 @@
 "application.invoices.stated_vocabulary.rectification_direction.minoracion": "La rectificación reduce la base y la cuota",
 "application.invoices.stated_vocabulary.rectification_method.diferencia": "La factura indica solo el importe de la rectificación",
 "application.invoices.stated_vocabulary.rectification_method.sustitucion": "La factura indica las cifras completas ya rectificadas y también el importe de la rectificación",
+"application.invoices.totals.accrual_note": "Facturas encontradas aquí que se devengan fuera de las fechas que pediste: {count}. Las facturas que se devengan dentro de esas fechas pero se emitieron fuera de ellas no están incluidas, y este total no puede contarlas.",
+"application.invoices.totals.basis_note": "Esto suma las facturas por su fecha de emisión, estén pagadas o no, y no resta ninguna retención. No es la cifra del Modelo 303 ni de ningún otro modelo.",
+"application.invoices.totals.left_out.nothing": "No se dejó ninguna factura fuera del total.",
+"application.invoices.totals.left_out.rectifying": "Facturas rectificativas que se dejan fuera porque no se pudo calcular el cambio que producen: {count}.",
+"application.invoices.totals.left_out.unconverted": "Se dejan fuera porque están en otra moneda y no tienen un tipo de cambio guardado: {count}.",
+"application.invoices.totals.left_out.unreadable": "Se dejan fuera porque no se pudo leer la factura guardada o no supera las comprobaciones de factura: {count}.",
 "application.invoices.wizard.errors.build_failed": "el asistente de facturas rechazó: %{detail}",
 "application.invoices.wizard.errors.field_errors": "el asistente de facturas rechazó campos (%{field_count}): %{detail}",
 "application.iva_wallet.decision_reason.aeat_wallet_uncrosschecked": "Se ha seleccionado la última observación válida de la cartera de la AEAT; no había recurrencia local disponible para contrastarla.",
@@ -2908,5 +2914,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9b5dfb77d087ee15268e90ff65727717c17eba8489193a2ae88f839bf9bc2e09"
+"source_sha256": "9320fdaadb802a56b5a6763b26aa42dabcf624563983b926eeacd1ed382a209f"
 }

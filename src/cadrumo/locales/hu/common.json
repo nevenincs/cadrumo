@@ -6267,6 +6267,14 @@
 "operation.definition.ledger.invoice.preview.request.model.PublicDecimal.summary": "Egy explicit decimális megkülönböztető megőrzi az adat skaláris típusát.",
 "operation.definition.ledger.invoice.remove.description": "Eltávolít egy számlát a nyilvántartásodból.",
 "operation.definition.ledger.invoice.remove.name": "Számla eltávolítása",
+"operation.definition.ledger.invoice.totals.description": "Add össze az általad kiállított vagy a hozzád beérkezett számlákat két kiállítási dátum között, mindkét napot beleértve, akár ki vannak fizetve, akár nem. Az összegek euróban vannak. A helyesbítő számla az általa okozott változásként számít. Az összeggel együtt közöld a `basis_note`, az `accrual_note` és a `left_out` tartalmát is: ezek megmondják, mi került összeadásra, mi maradt ki, és hogy ez nem a Modelo 303 és nem is bármely más modelo számadata.",
+"operation.definition.ledger.invoice.totals.name": "Számlák összesítése két dátum között",
+"operation.definition.ledger.invoice.totals.request.field.issued_from.description": "Az első kiállítási dátum, ezt a napot is beleértve. Kötelező.",
+"operation.definition.ledger.invoice.totals.request.field.issued_to.description": "Az utolsó kiállítási dátum, ezt a napot is beleértve. Kötelező.",
+"operation.definition.ledger.invoice.totals.request.field.kind.description": "Mely számlákat kell összeadni. A kiállított és a beérkezett számlák sosem adódnak össze egymással.",
+"operation.definition.ledger.invoice.totals.request.field.output_language.description": "Az eredményben szereplő mondatok nyelve.",
+"operation.definition.ledger.invoice.totals.request.model.InvoiceKind.summary": "Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``, értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).",
+"operation.definition.ledger.invoice.totals.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.ledger.invoice.update.description": "Módosítja egy számla adatait.",
 "operation.definition.ledger.invoice.update.name": "Számla szerkesztése",
 "operation.definition.ledger.invoice.update.request.model.CatalogueInvoiceSnapshot.summary": "A meglévő katalógus visszaolvasási mezői, a teljes forrásútvonalak nélkül.",
@@ -10968,5 +10976,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f3bbf8a00a3314b3f215f558c873d5bc910fa7f300389bdea42388cce858e83f"
+"source_sha256": "2b1640cfe6418ffbf43d5c4254e0db6acd55aa65def55f8de217f727d27f5924"
 }

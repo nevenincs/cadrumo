@@ -1240,6 +1240,21 @@ application:
         diferencia: La factura indica només l'import de la rectificació
         sustitucion: La factura indica les xifres completes ja rectificades i també
           l'import de la rectificació
+    totals:
+      accrual_note: 'Factures trobades aquí que es meriten fora de les dates que has
+        demanat: {count}. Les factures que es meriten dins d''aquestes dates però
+        es van emetre fora no hi són incloses, i aquest total no les pot comptar.'
+      basis_note: Això suma les factures per la seva data d'emissió, estiguin pagades
+        o no, i no resta cap retenció. No és la xifra del Modelo 303 ni de cap altre
+        modelo.
+      left_out:
+        nothing: No s'ha deixat cap factura fora del total.
+        rectifying: 'Factures rectificatives que es deixen fora perquè no s''ha pogut
+          calcular el canvi que produeixen: {count}.'
+        unconverted: 'Es deixen fora perquè són en una altra moneda i no tenen cap
+          tipus de canvi desat: {count}.'
+        unreadable: 'Es deixen fora perquè no s''ha pogut llegir la factura desada
+          o no supera les comprovacions de factura: {count}.'
     wizard:
       errors:
         build_failed: 'l''assistent de factures ha rebutjat: %{detail}'

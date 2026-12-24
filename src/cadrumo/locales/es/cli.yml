@@ -653,6 +653,11 @@ cli:
         stream_source_sha256: SHA-256 del libro {sha256}
         stream_source_sha256_help: SHA-256 de los bytes del libro que indica la vista
           previa.
+        totals_from_help: Primera fecha de emisión, incluida (YYYY-MM-DD).
+        totals_help: Suma las facturas de un tipo emitidas entre dos fechas. No es
+          la cifra de ningún modelo.
+        totals_invalid: La primera fecha de emisión no puede ser posterior a la última.
+        totals_to_help: Última fecha de emisión, incluida (YYYY-MM-DD).
         update_figures_stdin_conflict: Usa --figures-stdin o las opciones de cifras.
           Elige una sola fuente por corrección.
         update_figures_stdin_help: Lee las cifras de la corrección como cadenas decimales

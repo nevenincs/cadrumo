@@ -204,6 +204,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_ledger_invoice_match",
         "app_ledger_invoice_list",
         "app_ledger_invoice_preview",
+        "app_ledger_invoice_totals",
         "app_ledger_invoice_view",
         "app_ledger_invoice_attach_document",
         "app_ledger_invoice_detach_document",
