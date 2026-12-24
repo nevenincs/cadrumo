@@ -888,7 +888,9 @@ async def _capture_filed_data_query_pairs(
             # A sync asked to stop writes nothing: what it read is read again by the next run.
             return
         # What is still being read is read on its thread; the pass waits without holding the loop.
-        await receipts.settle()
+        await receipts.settle(cancelled=cancelled)
+        if stop_requested(cancelled):
+            return
         await _store_fetched_pairs(
             fetched,
             accumulator=accumulator,

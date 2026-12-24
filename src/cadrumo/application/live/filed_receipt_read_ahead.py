@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from collections.abc import Callable
 from contextlib import suppress
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -24,6 +25,9 @@ if TYPE_CHECKING:
     from .filed_observation_ports import FiledObservationParserPort
 
 log = get_logger(__name__)
+
+# How long a wait for receipts runs before it asks again whether the capture was told to stop.
+_STOP_CHECK_SECONDS = 0.1
 
 
 class FiledReceiptsReadAhead:
@@ -74,11 +78,21 @@ class FiledReceiptsReadAhead:
                 self._read[digest] = exc
             self._spent += monotonic() - began
 
-    async def settle(self) -> None:
-        """Wait for every receipt begun, so the store pass finds each one read."""
+    async def settle(self, *, cancelled: Callable[[], bool] | None = None) -> None:
+        """Wait for every receipt begun, so the store pass finds each one read.
+
+        The wait ends early once ``cancelled`` says the capture was asked to
+        stop; the caller then stores nothing, so what is unread is not missed.
+        """
         began = monotonic()
-        if self._reader is not None:
-            await self._reader
+        reader = self._reader
+        while reader is not None and not reader.done():
+            if cancelled is not None and cancelled():
+                return
+            await asyncio.wait({reader}, timeout=_STOP_CHECK_SECONDS)
+        if reader is not None:
+            # A reading that failed outright is raised here, not left on the task.
+            await reader
         if self._known:
             log.info(
                 "filed receipts read ahead count=%d read_seconds=%.2f waited_seconds=%.2f",

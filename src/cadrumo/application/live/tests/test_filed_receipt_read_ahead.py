@@ -8,7 +8,7 @@ import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import cast, override
 
 import pytest
 from pydantic import AnyHttpUrl, TypeAdapter
@@ -151,6 +151,38 @@ def test_bytes_not_read_ahead_are_read_when_asked(operation: PinnedAuthorityOper
     assert receipts.parse_justificante(b"read ahead", operation=other_operation) == _receipt(b"read ahead")
     assert parser.read == [b"read ahead", b"held bytes", b"read ahead"]
     assert receipts.csv_from_source_url("https://sede.example/cotejo?CSV=ABC") == "ABC"
+
+
+def test_a_wait_for_receipts_ends_when_the_capture_is_told_to_stop(operation: PinnedAuthorityOperation) -> None:
+    release = threading.Event()
+
+    class _HeldParser(_Parser):
+        @override
+        def parse_justificante(self, body: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
+            release.wait(timeout=30)
+            return super().parse_justificante(body, operation=operation)
+
+    parser = _HeldParser()
+    asked: list[bool] = []
+
+    def told_to_stop() -> bool:
+        asked.append(True)
+        return len(asked) > 1
+
+    async def run() -> None:
+        receipts = FiledReceiptsReadAhead(parser, operation=operation)
+        receipts.begin(_Capture(b"slow receipt", b"never read"))
+        try:
+            await receipts.settle(cancelled=told_to_stop)
+            assert parser.read == []
+        finally:
+            await receipts.abandon()
+            release.set()
+
+    asyncio.run(run())
+
+    assert len(asked) == 2
+    assert b"never read" not in parser.read
 
 
 def test_an_abandoned_pass_holds_nothing_and_reads_nothing_more(operation: PinnedAuthorityOperation) -> None:
