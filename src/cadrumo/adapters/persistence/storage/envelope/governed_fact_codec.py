@@ -96,11 +96,18 @@ def decode_governed_envelope_payload[ModelT: BaseModel](
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
     extra_context: Mapping[str, object] | None = None,
+    governed_validation: GovernedModelValidator[ModelT] | None = None,
 ) -> ModelT:
     """Decode an ``Envelope[ModelT]``, enforce metadata gates, and validate against ``authority``.
 
     ``expected_classification`` is the :class:`~cadrumo.core.classification.policies.SensitivityClass` the stored
     envelope must carry.
+
+    ``governed_validation`` is the model's own governed validation, called in
+    place of :func:`validate_governed_model` when the caller must run it with
+    more than the authority, such as the registry memo of a batch read. It
+    must perform every check ``validate_governed_model`` would; ``validator``
+    and ``recursive`` are then not used.
     """
     selected = require_explicit_authority(
         authority,
@@ -131,6 +138,9 @@ def decode_governed_envelope_payload[ModelT: BaseModel](
     decoded = envelope.payload
     if not isinstance(decoded, model_type):
         raise TypeError(f"{namespace}/{object_key} envelope payload has an unexpected type")
+    if governed_validation is not None:
+        validated = governed_validation(decoded, selected)
+        return decoded if validated is None else validated
     return validate_governed_model(decoded, authority=selected, validator=validator, recursive=recursive)
 
 
