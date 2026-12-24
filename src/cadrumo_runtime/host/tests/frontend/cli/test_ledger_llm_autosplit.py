@@ -22,6 +22,7 @@ from cadrumo.application.ledger.llm_classification import reject_llm_suggestion
 from cadrumo.application.ledger.llm_classification_ports import LLMClassificationSuggestion
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification
 from cadrumo.tests.cli_envelope import unwrap_cli_result, unwrap_envelope_notices
@@ -32,6 +33,7 @@ from .ledger_llm_support import import_one_transaction, ledger_llm_profile
 from .ledger_ux_support import invoke_exact_profile
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
+_YEAR = filing_year_envelope().horizon
 __all__ = ["ledger_llm_profile"]
 
 
@@ -54,8 +56,8 @@ def _import_two_transactions(ledger_llm_profile: NativeCliProfileFixture, tmp_pa
     csv_path = tmp_path / "two-transactions.csv"
     csv_path.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"
-        "2026-04-01,Proveedor A,first invoice,-100.00,EUR,two-001\n"
-        "2026-04-02,Proveedor B,second invoice,-200.00,EUR,two-002\n",
+        f"{_YEAR}-04-01,Proveedor A,first invoice,-100.00,EUR,two-001\n"
+        f"{_YEAR}-04-02,Proveedor B,second invoice,-200.00,EUR,two-002\n",
         encoding="utf-8",
     )
     imported = _invoke(ledger_llm_profile, ["app", "ledger", "import", "--file", str(csv_path), "--provider", "csv"])
@@ -137,7 +139,10 @@ def test_list_hide_llm_rejected_retains_unrelated_rows(
         close_active_bucket_session()
     assert rejection.transaction_id == rejected_id
 
-    filtered = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list", "--hide-llm-rejected"])
+    filtered = _invoke(
+        ledger_llm_profile,
+        ["--format", "json", "app", "ledger", "list", "--year", str(_YEAR), "--period", "2T", "--hide-llm-rejected"],
+    )
     assert filtered.exit_code == 0, filtered.output
     shown = {row["transaction_id"] for row in unwrap_cli_result(filtered)["items"]}
     assert rejected_id not in shown

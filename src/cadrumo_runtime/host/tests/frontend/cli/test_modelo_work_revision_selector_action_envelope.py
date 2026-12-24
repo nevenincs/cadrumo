@@ -81,18 +81,24 @@ def _assert_calculate_recovery(document: dict[str, object], *, verb: str, work_u
     return message
 
 
-def _assert_terminal_refusal(document: dict[str, object], *, verb: str) -> str:
-    """Assert an explicitly closed outcome cannot advertise an executable action."""
+def _assert_discarded_recovery(document: dict[str, object], *, verb: str) -> str:
+    """Assert a discarded declaration opens a new one for the same modelo, year and period."""
     error = document["error"]
     assert isinstance(error, dict)
     action = error["action"]
     assert isinstance(action, dict), document
     assert action["failed_condition_id"] == f"modelo.work.{verb}.calculation_revision.addresses_calculation"
-    assert action["conditionality"] == "not_applicable"
-    assert action["action"] is None
-    assert action["argument_bindings"] == []
+    assert action["conditionality"] == "immediate"
+    assert action["no_recovery_outcome"] is None
+    assert action["action"]["action_id"] == "operator.modelo.work.create"
+    assert {binding["argument_name"]: binding["value"] for binding in action["argument_bindings"]} == {
+        "modelo": "130",
+        "year": _YEAR,
+        "period": "1T",
+    }
     assert action["missing_argument_names"] == []
-    assert action["no_recovery_outcome"] == "terminal"
+    (evidence,) = action["evidence"]
+    assert evidence["values"]["work_unit_state"] == "descartado"
     message = error["message"]
     assert isinstance(message, str)
     return message
@@ -168,14 +174,14 @@ def test_verify_and_file_mistaken_work_unit_selectors_project_canonical_localize
     discarded = invoke_modelo_scenario_cli(["app", "modelo", "work", "discard", work_unit_id, "--yes"])
     assert discarded.exit_code == 0, discarded.output
 
-    terminal_messages: dict[tuple[str, str], str] = {}
+    discarded_messages: dict[tuple[str, str], str] = {}
     for locale in _LOCALES:
         for verb in _VERBS:
-            terminal_messages[(locale, verb)] = _assert_terminal_refusal(
+            discarded_messages[(locale, verb)] = _assert_discarded_recovery(
                 _refusal_document(locale=locale, verb=verb, work_unit_id=work_unit_id),
                 verb=verb,
             )
-    assert len({message for message in terminal_messages.values()}) == len(_LOCALES)
+    assert len({message for message in discarded_messages.values()}) == len(_LOCALES)
 
 
 def test_verify_and_file_absent_targets_report_declared_no_action_envelopes_in_all_locales() -> None:

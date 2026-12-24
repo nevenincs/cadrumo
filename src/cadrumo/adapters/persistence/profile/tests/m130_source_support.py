@@ -69,8 +69,8 @@ def seed_m130_income_transaction(
     bucket_id: str | None = None,
     criterion_declared: bool = True,
     tipo_actividad: TipoActividad | None = None,
-) -> None:
-    """Seed one real actividad-economica income row for source-bound M130 casilla 01.
+) -> str:
+    """Seed one real actividad-economica income row for source-bound M130 casilla 01 and return its id.
 
     A row whose ``tipo_actividad`` is agrarian counts in the agrarian volume of casilla 08 instead.
 
@@ -131,6 +131,7 @@ def seed_m130_income_transaction(
             TransactionCatalogueRepository(bucket_id=bucket_id).save(
                 TransactionCatalogue.from_transactions(transactions, authority=operation), operation=operation
             )
+        return income.transaction_id
 
 
 def seed_m130_expense_transaction(

@@ -94,6 +94,8 @@ def _registered_account(profile: NativeCliProfileFixture, iban: str, label: str)
         label,
         "--holding",
         "titular",
+        "--currency",
+        "EUR",
         "--secrets-stdin",
     )
     assert result.exit_code == 0, result.output
@@ -139,7 +141,7 @@ def test_native_protected_statement_pins_bytes_checks_account_and_totals_and_imp
             (raw + b"\n", digest, correct_account, "source_changed"),
             (raw, digest, wrong_account, "own_account_mismatch"),
             (raw.replace(b"TOTAL;;123,45", b"TOTAL;;800,00"), None, correct_account, "transaction_validation"),
-            (b"secret-col-a,secret-col-b\nsecret-cell,secret-data\n", None, correct_account, "transaction_validation"),
+            (b"secret-col-a,secret-col-b\nsecret-cell,secret-data\n", None, correct_account, "invalid_rows"),
         ):
             request_digest = expected if expected is not None else sha256_hex(content)
             refused = _statement(profile, content, "--apply", "--source-sha256", request_digest, "--account", account)
@@ -147,6 +149,8 @@ def test_native_protected_statement_pins_bytes_checks_account_and_totals_and_imp
             refusal = unwrap_cli_result(refused)
             assert refusal["refusal"]["reason_code"] == reason
             assert refusal["imported"] == 0 and "secret-cell" not in refused.output
+            unrecognised = ["columns_unrecognised"] if reason == "invalid_rows" else []
+            assert refusal["refusal"]["statement_problems"] == unrecognised
 
         missing_digest = _statement(profile, raw, "--apply")
         assert missing_digest.exit_code != 0
@@ -192,7 +196,6 @@ class _PdfModel:
 
     def run(self, header: ModelRunHeader, body: ModelRunBody) -> ModelRunOutput:
         self.runs += 1
-        assert not self.reads_off_host
         return ModelRunOutput(
             text=self.reply,
             provider_id="synthetic_statement_reader",
@@ -200,6 +203,10 @@ class _PdfModel:
             model="synthetic-statements",
             agent_version="0.0.0-test",
         )
+
+
+def _booked(authority_operation: PinnedAuthorityOperation) -> str:
+    return date(authority_operation.supported_filing_years().horizon, 3, 19).strftime("%d.%m.%Y")
 
 
 def _pdf_statement(booked: str, closing_balance: str) -> tuple[bytes, str]:
@@ -228,11 +235,27 @@ def _pdf_statement(booked: str, closing_balance: str) -> tuple[bytes, str]:
     return content, reply
 
 
-def test_native_protected_pdf_refuses_off_host_and_uses_local_grounding_for_apply(
+def test_native_protected_pdf_stays_on_this_computer_where_the_installation_bars_off_host_reading(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CADRUMO_EVIDENCE_OFF_HOST_BARRED", "true")
+    raw, reply = _pdf_statement(_booked(authority_operation), "1123,45")
+    agent = _PdfModel(reply=reply)
+    with native_cli_profile_scope(tmp_path) as profile:
+        profile.register(label="native-barred-pdf-statement", facts=native_general_iva_facts(), model_runs=agent)
+
+        off_host = _statement(profile, raw, "--provider", "pdf")
+
+        assert off_host.exit_code == 1, off_host.output
+        assert unwrap_cli_result(off_host)["refusal"]["reason_code"] == "reader_unavailable", off_host.output
+        assert agent.lookups > 0 and agent.runs == 0
+        assert _ledger_row_count(profile) == 0
+
+
+def test_native_protected_pdf_is_read_by_the_chosen_model_and_grounded_locally_for_apply(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
-    booked = date(authority_operation.supported_filing_years().horizon, 3, 19).strftime("%d.%m.%Y")
-    raw, reply = _pdf_statement(booked, "1123,45")
+    raw, reply = _pdf_statement(_booked(authority_operation), "1123,45")
     digest = sha256_hex(raw)
     agent = _PdfModel(reply=reply)
     provider = ("--provider", "pdf")
@@ -244,16 +267,6 @@ def test_native_protected_pdf_refuses_off_host_and_uses_local_grounding_for_appl
         assert unwrap_cli_result(malformed)["refusal"]["reason_code"] == "transaction_validation"
         assert (agent.lookups, agent.runs) == (0, 0)
 
-        off_host = _statement(profile, raw, *provider)
-        assert off_host.exit_code == 1, off_host.output
-        assert unwrap_cli_result(off_host)["refusal"]["reason_code"] == "reader_unavailable", (
-            off_host.output,
-            agent.lookups,
-            agent.runs,
-        )
-        assert agent.lookups > 0 and agent.runs == 0
-
-        agent.reads_off_host = False
         preview = _statement(profile, raw, *provider)
         assert preview.exit_code == 0, preview.output
         result = unwrap_cli_result(preview)
@@ -267,7 +280,7 @@ def test_native_protected_pdf_refuses_off_host_and_uses_local_grounding_for_appl
         assert unwrap_cli_result(changed)["refusal"]["reason_code"] == "source_changed"
         assert agent.runs == before_mismatch
 
-        contradictory, agent.reply = _pdf_statement(booked, "999,00")
+        contradictory, agent.reply = _pdf_statement(_booked(authority_operation), "999,00")
         refused = _statement(profile, contradictory, *provider, "--apply", "--source-sha256", sha256_hex(contradictory))
         assert refused.exit_code == 1, refused.output
         assert unwrap_cli_result(refused)["refusal"]["statement_problems"] == ["balances_contradicted"]

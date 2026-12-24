@@ -33,7 +33,6 @@ from cadrumo.application.modelo.revision_selection_operation import MODELO_WORK_
 from cadrumo.application.modelo.work_create_operation import MODELO_WORK_CREATE_OPERATION_DEFINITION_ID
 from cadrumo.application.user_profile.tests.persona_profile_facts import directa_normal_tax_id
 from cadrumo.application.user_profile.tests.profile_values import complete_profile_facts
-from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -52,6 +51,7 @@ from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import operator_profile
 from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import OrdinaryM303SecureEvidence, joint_return_options
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_schema_envelope
 
+from .left_out_movement_support import left_out_movements
 from .native_api_cli_support import NativeApiCliSession, native_api_cli_session, operation_lifecycle_scope
 from .test_runtime_invoice_add import password_profile_session
 
@@ -274,7 +274,7 @@ def test_work_calculate_persists_ordinary_first_quarter_evidence_from_the_joint_
     assert evidence.m303.regimen_simplificado.calculation_result.activities == ()
 
 
-def test_work_calculate_refuses_a_purchase_whose_declared_deduction_is_inadmissible(
+def test_work_calculate_leaves_out_a_purchase_whose_declared_deduction_is_inadmissible(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
     run_cadrumo_cli: Callable[..., Result],
@@ -283,10 +283,8 @@ def test_work_calculate_refuses_a_purchase_whose_declared_deduction_is_inadmissi
 
     ``domestic_investment`` names a bien de inversión and requires a reciprocal
     register asset identity the row does not carry, so the deduction has no
-    authority. The ledger preflight, the earliest owner of that check, refuses with
-    its registered refusal before any aggregate is built. It must name the ledger
-    row and the typed reason, so the person knows which field to correct, and no
-    calculated cuota is reached.
+    authority. The calculation leaves the purchase out of its figures and names the
+    ledger row and the typed reason, so the person knows which field to correct.
     """
 
     def seed(bucket_id: str, /, *, operation: PinnedAuthorityOperation) -> str:
@@ -298,38 +296,13 @@ def test_work_calculate_refuses_a_purchase_whose_declared_deduction_is_inadmissi
         purchase_id = session.prepared
         work_unit_id = _create_m303_work_unit(session, "1T")
 
-        refused = _calculate(session, work_unit_id, *joint_return_options(joint_return_elected=True))
+        calculated = _calculate(session, work_unit_id, *joint_return_options(joint_return_elected=True))
 
-    assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
-    error = require_error_document(refused.output)["error"]
-    assert isinstance(error, dict)
-    assert error["code"] == "REFUSED_MODELO_LEDGER_PREFLIGHT_BLOCKED", refused.output
-    context = error["context"]
-    assert isinstance(context, dict)
-    assert context["reason"] == "inadmissible_deduction_classification", refused.output
-    # The words name the movement the person knows by date, description and signed
-    # amount; its identity is the refusal evidence the open-movement door is bound
-    # to, never the rendered context.
-    assert context["movement_description"] == f"ledger row ordinary-{_EXERCISE}-purchase"
-    assert context["movement_date"] == f"15 feb {_EXERCISE}"
-    assert context["movement_amount"] == "\u221260,50\u00a0\u20ac"
-    assert "transaction_id" not in context
-    (evidence,) = error["action"]["evidence"]
-    assert evidence["values"]["transaction_id"] == purchase_id
-    assert evidence["values"]["reason_code"] == "inadmissible_deduction_classification"
-    assert evidence["values"]["work_unit_id"] == work_unit_id
-    assert evidence["values"]["modelo"] == "303"
-    assert evidence["values"]["period"] == "1T"
-    assert evidence["values"]["year"] == _EXERCISE
-    # The door reclassifies the row the refusal names, with that row bound, so
-    # it runs as served rather than asking which movement is meant.
-    action = error["action"]
-    assert action["failed_condition_id"] == "modelo.work.calculate.ledger_preflight.ready"
-    assert action["action"]["action_id"] == "operator.ledger.classify.movement"
-    assert action["action"]["target_command_key"] == "ledger.classify"
-    bound = {item["argument_name"]: item["value"] for item in action["argument_bindings"]}
-    assert bound == {"transaction_id": purchase_id}
-    assert action["missing_argument_names"] == []
+    assert calculated.exit_code == 0, calculated.output
+    assert left_out_movements(calculated.output) == {purchase_id: "inadmissible_deduction_classification"}
+    values = unwrap_schema_envelope(calculated.output)["casilla_values"]
+    assert isinstance(values, dict)
+    assert Decimal(str(values["iva.cuota-deducible-total"])) == Decimal("0")
 
 
 def test_work_calculate_refuses_an_attestation_the_period_does_not_ask(

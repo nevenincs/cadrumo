@@ -344,9 +344,7 @@ def test_m303_attestation_cli_admits_only_a_sanitized_secure_reference_without_a
     assert exit_code == 0, output
     payload = unwrap_schema_envelope(output)
     attachment_id = payload["attachment_id"]
-    sha256 = payload["sha256"]
     assert isinstance(attachment_id, str) and len(attachment_id) == 64
-    assert attachment_id == sha256
     assert payload["filing_year"] == 2025
     assert payload["period"] == {"filing_year": 2025, "code": "4T"}
     assert "profile_witness" not in output

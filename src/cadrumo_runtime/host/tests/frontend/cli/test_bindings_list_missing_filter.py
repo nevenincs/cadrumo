@@ -63,9 +63,15 @@ _KNOWN_RESOLVED_BINDING_IDS = frozenset(
         "renta-profile-anualidades-sin-minimo-descendientes",
         "renta-profile-madrid-nacimiento-adopcion-eligible-count",
         "renta-profile-unidad-familiar-otros-miembros-base",
+    },
+)
+
+# The mínimo por descendientes is asked until the profile states its descendants or that it has none.
+_AWAITING_HOUSEHOLD_BINDING_IDS = frozenset(
+    {
         "renta-profile-minimo-descendientes-estatal",
         "renta-profile-minimo-descendientes-autonomico",
-    },
+    }
 )
 
 
@@ -134,6 +140,7 @@ def test_bindings_list_missing_returns_strict_subset_of_unfiltered(
     assert removed_ids >= _KNOWN_RESOLVED_BINDING_IDS
     assert all(all_rows[binding_id][4] == "profile" for binding_id in removed_ids)
     assert missing_ids.isdisjoint(_KNOWN_RESOLVED_BINDING_IDS)
+    assert missing_ids >= _AWAITING_HOUSEHOLD_BINDING_IDS
     # The filter echo line still reflects the flag.
     assert "missing_filter\tTrue" in filtered.output
 

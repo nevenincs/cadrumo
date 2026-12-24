@@ -162,8 +162,8 @@ def test_a_stated_cuota_that_disagrees_is_refused_with_the_backends_figure(tmp_p
         assert worded.exit_code == 0, worded.output
         assert "verdict\twould_refuse" in worded.output
         assert (
-            "The stated IVA amount, 20.00, differs by more than a cent from the subtotal times the rate, 21.0000."
-            in worded.output
+            "The stated IVA amount, 20.00, differs from the subtotal times the rate, 21.0000, "
+            "by more than the 0.01 its rounding allows." in worded.output
         ), worded.output
 
 

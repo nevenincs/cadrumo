@@ -38,7 +38,6 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.application.user_profile.tests.persona_profile_facts import directa_normal_tax_id
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
-from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -53,6 +52,7 @@ from cadrumo.tests.cli_envelope import (
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .cli_runner import invoke_cached_cli
+from .left_out_movement_support import left_out_movements
 from .modelo_profile_seed import ProfileSeeder, seed_profile
 
 __all__ = ["isolated_cli_backend", "seed_profile"]
@@ -404,13 +404,13 @@ def test_the_quarter_files_with_every_purchase_kind_in_it(
     values = _casilla_values(calculated)
     # Devengado: the single taxable sale, base and cuota.
     assert values["07"] == str(_SALE_BASE)
-    assert values["iva.repercutido.general"] == str(_SALE_CUOTA)
+    assert Decimal(values["iva.repercutido.general"]) == _SALE_CUOTA
     # Deducible operaciones interiores corrientes [28]/[29]: the corriente
     # purchase alone, 200.00 of base and 42.00 of cuota. The two zero-cuota rows
     # add nothing to either.
     assert values["28"] == str(_PURCHASE_BASE)
     assert values["29"] == str(_PURCHASE_CUOTA)
-    assert values["iva.soportado.interiores"] == str(_PURCHASE_CUOTA)
+    assert Decimal(values["iva.soportado.interiores"]) == _PURCHASE_CUOTA
     # Deducible operaciones interiores con bienes de inversión [30]/[31]: the
     # ordenador alone, 4000.00 of base and 840.00 of cuota.
     assert values["30"] == str(_INVESTMENT_BASE)
@@ -429,11 +429,13 @@ def test_the_quarter_files_with_every_purchase_kind_in_it(
     assert str(_RETA_QUOTA) not in values.values()
     assert str(_PREMIUM) not in values.values()
     # The exempt premium's absence is reported rather than silent: a base that
-    # reached no box is an advisory the operator sees on the calculation that
-    # omitted it. The RETA quota is no IVA operation at all, so it has no base
+    # belongs to no box is an advisory the operator sees on the calculation that
+    # omitted it, and it holds nothing back. The RETA quota is no IVA operation at all, so it has no base
     # to declare and nothing to report.
-    advisories = "\n".join(str(notice) for notice in unwrap_envelope_notices(calculated.output))
-    assert "unrouted_declarable_quantity" in advisories, advisories
+    notices = unwrap_envelope_notices(calculated.output)
+    advisories = "\n".join(str(notice) for notice in notices)
+    assert "unrouted_declarable_quantity" not in advisories, advisories
+    assert not [notice for notice in notices if (notice["context"] or {}).get("level") == "blocking"], advisories
     assert "domestic_exempt" in advisories
     assert "operacion_no_sujeta" not in advisories
 
@@ -515,14 +517,14 @@ def test_a_reta_quota_without_its_iva_substrate_is_outside_iva_by_its_category(
     assert str(_RETA_QUOTA) not in values.values()
 
 
-def test_an_exempt_premium_without_its_iva_substrate_still_blocks_the_quarter(
+def test_an_exempt_premium_without_its_iva_substrate_is_left_out_and_named(
     request: pytest.FixtureRequest,
 ) -> None:
     """The substrate is asked for, never inferred from the movement.
 
     An exempt premium (LIVA art. 20.Uno.16) is not outside the tax by its
-    category, so a row with no base, tipo, cuota or IVA category blocks readiness
-    with the missing fact named. Deriving the three from the gross would put an
+    category, so a row with no base, tipo, cuota or IVA category is left out of
+    the figures with the missing fact named. Deriving the three from the gross would put an
     undeclared base on a return, so the remedy stays the operator's declaration.
     """
     seeded_profile = cast(ProfileSeeder, request.getfixturevalue(seed_profile.__name__))
@@ -553,19 +555,11 @@ def test_an_exempt_premium_without_its_iva_substrate_still_blocks_the_quarter(
         )
     )
 
-    refused = _calculate_1t()
+    calculated = _calculate_1t()
 
-    assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
-    error = require_error_document(refused.output)["error"]
-    assert isinstance(error, dict)
-    context = error["context"]
-    assert isinstance(context, dict)
-    assert context["reason"] == "missing_taxable_base"
-    # The words name the movement by date, description and amount; its identity is the
-    # refusal evidence the open-movement door is bound to, never the rendered context.
-    assert "transaction_id" not in context
-    (evidence,) = error["action"]["evidence"]
-    assert evidence["values"]["transaction_id"] == bare
+    assert calculated.exit_code == 0, calculated.output
+    assert left_out_movements(calculated.output) == {bare: "uncategorised_movement"}
+    assert _PREMIUM not in {Decimal(value) for value in _casilla_values(calculated).values()}
 
 
 def test_the_declared_substrate_unblocks_the_same_row(request: pytest.FixtureRequest) -> None:
@@ -591,11 +585,11 @@ def test_the_declared_substrate_unblocks_the_same_row(request: pytest.FixtureReq
     assert str(_RETA_QUOTA) not in values.values()
 
 
-def test_a_deduction_claimed_on_the_exempt_premium_is_refused_by_the_cli(
+def test_a_deduction_claimed_on_the_exempt_premium_leaves_it_out_and_named(
     request: pytest.FixtureRequest,
     tmp_path: Path,
 ) -> None:
-    """A premium that bore no cuota cannot claim one, and the refusal names the row."""
+    """A premium that bore no cuota cannot claim one, and the declaration names the row it leaves out."""
     seeded_profile = cast(ProfileSeeder, request.getfixturevalue(seed_profile.__name__))
     seeded_profile(label="operator", facts=profile_facts())
     bucket_id = resolve_active_bucket_id()
@@ -637,22 +631,14 @@ def test_a_deduction_claimed_on_the_exempt_premium_is_refused_by_the_cli(
         )
     )
 
-    refused = _calculate_1t()
+    calculated = _calculate_1t()
 
-    assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
-    error = require_error_document(refused.output)["error"]
-    assert isinstance(error, dict)
-    context = error["context"]
-    assert isinstance(context, dict)
-    assert context["reason"] == "inadmissible_deduction_classification"
-    # The words name the movement by date, description and amount; its identity is the
-    # refusal evidence the open-movement door is bound to, never the rendered context.
-    assert "transaction_id" not in context
-    (evidence,) = error["action"]["evidence"]
-    assert evidence["values"]["transaction_id"] == premium
+    assert calculated.exit_code == 0, calculated.output
+    assert left_out_movements(calculated.output) == {premium: "inadmissible_deduction_classification"}
+    assert _PREMIUM not in {Decimal(value) for value in _casilla_values(calculated).values()}
 
 
-def test_an_asset_identity_on_an_ordinary_deduction_is_refused(
+def test_an_asset_identity_on_an_ordinary_deduction_leaves_the_purchase_out_and_named(
     request: pytest.FixtureRequest,
     tmp_path: Path,
 ) -> None:
@@ -674,16 +660,8 @@ def test_an_asset_identity_on_an_ordinary_deduction_is_refused(
         extra_options=("--investment-asset-id", _INVESTMENT_ASSET_ID),
     )
 
-    refused = _calculate_1t()
+    calculated = _calculate_1t()
 
-    assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
-    error = require_error_document(refused.output)["error"]
-    assert isinstance(error, dict)
-    context = error["context"]
-    assert isinstance(context, dict)
-    assert context["reason"] == "inadmissible_deduction_classification"
-    # The words name the movement by date, description and amount; its identity is the
-    # refusal evidence the open-movement door is bound to, never the rendered context.
-    assert "transaction_id" not in context
-    (evidence,) = error["action"]["evidence"]
-    assert evidence["values"]["transaction_id"] == purchase
+    assert calculated.exit_code == 0, calculated.output
+    assert left_out_movements(calculated.output) == {purchase: "inadmissible_deduction_classification"}
+    assert _PURCHASE_CUOTA not in {Decimal(value) for value in _casilla_values(calculated).values()}

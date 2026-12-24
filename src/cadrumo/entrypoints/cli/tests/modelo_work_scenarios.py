@@ -135,22 +135,22 @@ def create_attribution_entity_intracom_profile() -> None:
 
 
 def create_m130_work_unit(*, period: str = "1T") -> str:
-    return create_modelo_work_unit_via_cli(
-        modelo="130",
-        filing_year=SCENARIO_FILING_YEAR,
-        period=period,
-        revision=open_ended_revision("130").id,
-    )
+    return _create_scenario_work_unit("130", period=period)
 
 
 def create_m303_work_unit() -> str:
+    return _create_scenario_work_unit("303", period="1T")
+
+
+def _create_scenario_work_unit(modelo_id: str, *, period: str) -> str:
+    """Create the declaration under the edition the registry selects for the scenario year and ``period``."""
     modelos, _catalogues = bundled_registry_tree()
-    modelo = next(candidate for candidate in modelos if candidate.id == "303")
+    modelo = next(candidate for candidate in modelos if candidate.id == modelo_id)
     return create_modelo_work_unit_via_cli(
-        modelo="303",
+        modelo=modelo_id,
         filing_year=SCENARIO_FILING_YEAR,
-        period="1T",
-        revision=str(select_revision(modelo, filing_year=SCENARIO_FILING_YEAR, period="1T").id),
+        period=period,
+        revision=str(select_revision(modelo, filing_year=SCENARIO_FILING_YEAR, period=period).id),
     )
 
 

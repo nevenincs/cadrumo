@@ -22,6 +22,7 @@ from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_en
 
 from ...native_profile_facts import native_general_iva_facts
 from .cli_runner import invoke_cached_cli
+from .left_out_movement_support import left_out_movements
 
 __all__ = ["isolated_cli_backend"]
 
@@ -415,14 +416,14 @@ def test_autonoma_m130_first_quarter_calculate_by_natural_key_from_blank_ledger_
     assert Decimal(casillas["19"]) == Decimal(expected_19)
 
 
-def test_modelo_130_with_income_no_document_dates_cannot_be_verified_exported_or_filed(tmp_path: Path) -> None:
+def test_modelo_130_leaves_out_and_names_income_no_document_dates() -> None:
     """With no election the law imputes by accrual (RIRPF art. 7.1), and a bank date does not state accrual.
 
-    The draft may be calculated, but the box it could not work out names the
-    movement with no document and keeps it from every filing step.
+    The movement is left out of the income box, never dated by its bank
+    movement, and the declaration names it and what it lacks.
     """
     _create_first_year_activity_profile()
-    seed_m130_income_transaction(
+    income = seed_m130_income_transaction(
         amount=Decimal("4000.00"),
         filing_year=2025,
         source_key="income-without-document",
@@ -441,30 +442,9 @@ def test_modelo_130_with_income_no_document_dates_cannot_be_verified_exported_or
     )  # fmt: skip
 
     assert calculated.exit_code == 0, calculated.output
-    blockers = [
-        notice["context"]
-        for notice in unwrap_envelope_notices(calculated.output)
-        if notice["context"] is not None and notice["context"].get("level") == "blocks"
-    ]
-    income_blocker = next(context for context in blockers if context.get("box") == "01")
-    assert income_blocker["reason"] == "unresolved_binding"
-    assert "accrual_unknown" in income_blocker["detail"], income_blocker["detail"]
-    assert "irpf.activity_income_imputation_criterion" not in income_blocker["detail"]
-
-    verified = _invoke(["--format", "json", "app", "modelo", "work", "verify", *period])
-    assert verified.exit_code != 0, verified.output
-    assert "REFUSED_MODELO_CALCULATION_BLOCKED" in verified.output
-    assert "unresolved_binding" in verified.output
-
-    out = tmp_path / "modelo-130.txt"
-    exported = _invoke(["--format", "json", "app", "modelo", "export", *period, "--output", str(out)])
-    assert exported.exit_code != 0, exported.output
-    assert not out.exists()
-
-    filed = _invoke(
-        ["--format", "json", "app", "modelo", "work", "file", *period, "--select", "current", "--by", "Daniel"],
-    )
-    assert filed.exit_code != 0, filed.output
+    assert left_out_movements(calculated.output) == {income: "accrual_unknown"}
+    casillas = unwrap_schema_envelope(calculated.output)["casilla_values"]
+    assert Decimal(casillas["01"]) == Decimal("0")
 
 
 def test_modelo_130_first_year_activity_can_file_late_by_natural_key() -> None:

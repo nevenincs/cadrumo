@@ -51,7 +51,7 @@ from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact
-from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
+from cadrumo.tests.cli_envelope import require_error_document, unwrap_envelope_notices, unwrap_schema_envelope
 
 from ...native_profile_facts import native_general_iva_facts
 from .native_api_cli_support import NativeApiCliSession, native_api_cli_session, operation_lifecycle_scope
@@ -227,11 +227,11 @@ def _finding_facts(output: str, *, source_family: str = "withholding") -> dict[s
 def test_verify_refuses_an_empty_190_contradicted_by_invoice_retenciones(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
 ) -> None:
-    """The four practised retenciones the store never received block the resumen anual."""
+    """Four practised retenciones entered after the calculation, and never captured, block the resumen anual."""
     with _profile_session(tmp_path, authority_operation, invoke_cli=run_cadrumo_cli) as session:
+        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
         for index, invoice_date in enumerate(_QUARTERLY_INVOICE_DATES, start=1):
             _add_received_professional_invoice(session, number=f"F-ASESOR-2022-{index:03d}", invoice_date=invoice_date)
-        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
 
         verified = session.invoke_password(
             "app",
@@ -253,6 +253,23 @@ def test_verify_refuses_an_empty_190_contradicted_by_invoice_retenciones(
         assert facts["contradicting_invoice_count"] == "4"
         assert facts["contradicting_ledger_row_count"] == "0"
         assert facts["legal_refs"] != ""
+
+
+def test_verify_refuses_a_190_calculated_beside_retenciones_it_could_not_place(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
+) -> None:
+    """A retención known when calculating and not captured holds the calculation itself, one count per invoice."""
+    with _profile_session(tmp_path, authority_operation, invoke_cli=run_cadrumo_cli) as session:
+        for index, invoice_date in enumerate(_QUARTERLY_INVOICE_DATES, start=1):
+            _add_received_professional_invoice(session, number=f"F-ASESOR-2022-{index:03d}", invoice_date=invoice_date)
+        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
+
+        refused = session.invoke_password("app", "modelo", "work", "verify", calculation_revision_id)
+
+        assert refused.exit_code != 0, refused.output
+        error = require_error_document(refused.output)["error"]
+        assert error["code"] == "REFUSED_MODELO_CALCULATION_BLOCKED", refused.output
+        assert error["context"]["blocking_count"] == str(len(_QUARTERLY_INVOICE_DATES))
 
 
 def test_verify_refuses_an_attested_nil_190_contradicted_by_a_ledger_payment(
@@ -339,10 +356,10 @@ def test_the_refusal_renders_in_every_supported_locale(
 ) -> None:
     """Transport facts stay stable while the operator-facing prose is translated."""
     with _profile_session(tmp_path, authority_operation, invoke_cli=run_cadrumo_cli) as session:
+        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
         _add_received_professional_invoice(
             session, number="F-ASESOR-2022-001", invoice_date=_QUARTERLY_INVOICE_DATES[0]
         )
-        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
 
         rendered: dict[str, str] = {}
         for language in ("en", "es", "ca", "hu"):
@@ -404,10 +421,10 @@ def test_the_refused_revision_cannot_be_filed_locally(
 ) -> None:
     """The gate closes the filing path, not only the verify report."""
     with _profile_session(tmp_path, authority_operation, invoke_cli=run_cadrumo_cli) as session:
+        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
         _add_received_professional_invoice(
             session, number="F-ASESOR-2022-001", invoice_date=_QUARTERLY_INVOICE_DATES[0]
         )
-        calculation_revision_id = _calculate(session, _create_190_work_unit(session))
         refused = session.invoke_password(
             "app",
             "modelo",

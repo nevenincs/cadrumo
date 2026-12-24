@@ -138,7 +138,7 @@ def test_native_cli_api_key_obeys_exact_enrolled_modelo_scope(
             facts=tuple(
                 UserProfileFact(path=path, value=value)
                 for path, value in operator_profile_facts(
-                    activity_start_date=date(SCENARIO_FILING_YEAR, 10, 1).isoformat()
+                    activity_start_date=date(SCENARIO_FILING_YEAR, 1, 1).isoformat()
                 ).items()
             ),
         )
@@ -151,7 +151,7 @@ def test_native_cli_api_key_obeys_exact_enrolled_modelo_scope(
                 authority=authority_operation,
             )
         assert ready.setup_state is ProfileSetupState.COMPLETE
-        return create_m130_work_unit(period="4T")
+        return create_m130_work_unit()
 
     def scope_for_destination(client_id: UUID) -> AccessScope:
         scope = AccessScope(
@@ -193,7 +193,7 @@ def test_native_cli_api_key_obeys_exact_enrolled_modelo_scope(
                     ),
                 )
             ),
-            periods=frozenset((Period.from_year_and_code(SCENARIO_FILING_YEAR, "4T"),)),
+            periods=frozenset((Period.from_year_and_code(SCENARIO_FILING_YEAR, "1T"),)),
             allow_period_independent=False,
             allow_delegation=False,
         )

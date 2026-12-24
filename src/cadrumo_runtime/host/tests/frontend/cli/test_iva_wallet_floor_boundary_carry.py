@@ -128,17 +128,6 @@ def test_readiness_uses_the_saved_opening_balance_before_work_exists(tmp_path: P
             env=_ENGLISH,
         )  # fmt: skip
         assert seeded.exit_code == 0, seeded.output
-        if amount != "0.00":
-            assert MODELO_303_IVA_COMPENSATION_BINDING_ID in _missing_binding_ids(_readiness(floor, "1T"))
-            override = invoke_cached_cli(
-                [
-                    "app", "modelo", "iva-wallet", "override", "--filing-year", str(floor), "--period", "1T",
-                    "--amount", amount, "--reason", "Confirm synthetic opening credit",
-                    "--evidence-locator", "operator-note:synthetic-opening-credit", "--confirm",
-                ],
-                env=_ENGLISH,
-            )  # fmt: skip
-            assert override.exit_code == 0, override.output
         resolved = _readiness(floor, "1T")
 
     assert pending["profile_ready"] is True
@@ -188,7 +177,8 @@ def test_readiness_lists_only_the_movement_still_waiting_for_classification(tmp_
     assert [(issue["transaction_id"], issue["reason"]) for issue in issues] == [
         (transaction_ids[1], "missing_business_classification")
     ]
-    assert readiness["ledger_ready"] is False
+    # The movement is left out of the figures until it is classified, and holds nothing else back.
+    assert readiness["ledger_ready"] is True
     assert MODELO_303_IVA_COMPENSATION_BINDING_ID not in _missing_binding_ids(readiness)
 
 
@@ -250,23 +240,22 @@ def test_the_floor_years_first_303_takes_the_carry_stated_for_the_quarter_before
         )
         assert created.exit_code == 0, created.output
 
-        # The joint-return answer is never presumed, and the refusal names the flags that give it.
-        unanswered = invoke_cached_cli(
-            ["app", "modelo", "work", "calculate", "--modelo", "303", "--year", str(floor), "--period", "1T"],
-            env=_ENGLISH,
-        )
+        # The joint-return answer is never presumed, and the refusal opens the calculation that takes it.
+        unanswered = _calculate(floor)
         assert unanswered.exit_code != 0, unanswered.output
-        assert "--joint-return-elected" in unanswered.output
-        assert "--no-joint-return-elected" in unanswered.output
+        question = _envelope_payload(unanswered)["error"]
+        assert isinstance(question, dict)
+        assert question["action"]["action"]["action_id"] == "operator.modelo.work.calculate_joint_return"
+        assert question["action"]["conditionality"] == "requires_arguments"
+        assert question["action"]["missing_argument_names"] == ["joint_return_elected"]
 
-        # A stated carry with no AEAT wallet behind it is applied only through the override,
-        # which the refusal serves with the stated amount and the target quarter bound.
-        blocked = _calculate(floor, "--no-joint-return-elected")
-        assert blocked.exit_code != 0, blocked.output
-        refusal = json.dumps(_envelope_payload(blocked))
-        assert "local_recurrence_requires_override" in refusal, refusal
-        assert "operator.modelo.iva_wallet.override" in refusal
-        assert _SEEDED in refusal
+        # The opening balance the person stated is the whole balance pending, so nothing asks for it again.
+        calculated = _calculate(floor, "--no-joint-return-elected")
+        assert calculated.exit_code == 0, calculated.output
+        values = _result_payload(calculated)["casilla_values"]
+        assert isinstance(values, dict)
+        work_unit_id = _result_payload(created)["work_unit_id"]
+        assert isinstance(work_unit_id, str)
 
         override = invoke_cached_cli(
             [
@@ -282,14 +271,7 @@ def test_the_floor_years_first_303_takes_the_carry_stated_for_the_quarter_before
         )  # fmt: skip
         assert override.exit_code == 0, override.output
 
-        calculated = _calculate(floor, "--no-joint-return-elected")
-        assert calculated.exit_code == 0, calculated.output
-        values = _result_payload(calculated)["casilla_values"]
-        assert isinstance(values, dict)
-        work_unit_id = _result_payload(created)["work_unit_id"]
-        assert isinstance(work_unit_id, str)
-
-        # One stated figure per quarter: the same figure stated on the declaration changes nothing,
+        # One overriding figure per quarter: the same figure stated on the declaration changes nothing,
         # a different one is refused with the override door, and stating it after replacing the
         # override through that door is accepted.
         same = _attest(work_unit_id, _SEEDED)

@@ -118,13 +118,32 @@ def test_native_own_account_setup_round_trip(tmp_path: Path, run_cadrumo_cli) ->
         assert empty.exit_code == 0, empty.output
         assert unwrap_cli_result(empty)["accounts"] == []
 
-        invalid = run("add", "broken", "--holding", "titular", "--secrets-stdin", stdin={"iban": _ES_IBAN[:-1] + "3"})
-        assert invalid.exit_code == 2, invalid.output
-        assert (
-            require_error_document(invalid.output)["error"]["code"] == "REFUSED_LEDGER_OWN_ACCOUNT_REGISTER_VALIDATION"
+        invalid = run(
+            "add",
+            "broken",
+            "--holding",
+            "titular",
+            "--currency",
+            "EUR",
+            "--secrets-stdin",
+            stdin={"iban": _ES_IBAN[:-1] + "3"},
         )
+        assert invalid.exit_code == 2, invalid.output
+        invalid_error = require_error_document(invalid.output)["error"]
+        assert invalid_error["code"] == "REFUSED_CLI_VALIDATION_BOUNDARY"
+        assert invalid_error["context"]["violation_count"] == "1"
+        assert str(invalid_error["context"]["violations"]).startswith("iban: ")
 
-        added = run("add", "main", "--holding", "titular", "--secrets-stdin", stdin={"iban": _ES_IBAN})
+        added = run(
+            "add",
+            "main",
+            "--holding",
+            "titular",
+            "--currency",
+            "EUR",
+            "--secrets-stdin",
+            stdin={"iban": _ES_IBAN},
+        )
         assert added.exit_code == 0, added.output
         added_payload = unwrap_cli_result(added)
         assert added_payload["own_account_id"] == "acc-01"

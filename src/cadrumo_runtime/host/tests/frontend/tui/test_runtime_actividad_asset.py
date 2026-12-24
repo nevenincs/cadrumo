@@ -298,10 +298,15 @@ def test_activity_asset_tui_door_rebuilds_a_refusal_with_its_specific_key_and_fa
     language: str,
 ) -> None:
     key = "ledger.actividad_asset.errors.profile_modality_mismatch"
+    facts = {
+        "elected": "normal",
+        "declared": "simplified",
+        "declared_table_class_keys": "synthetic_class_one, synthetic_class_two",
+    }
     refusal = ActivityAssetRefusal(
         code=ACTIVITY_ASSET_REFUSED_VALIDATION,
         reason_key=key,
-        reason_facts=project_reason_facts({"elected": "normal", "declared": "simplified"}),
+        reason_facts=project_reason_facts(facts),
     )
     refused = ActivityAssetInspectProjection(
         profile_id=_PROFILE_ID,
@@ -328,5 +333,5 @@ def test_activity_asset_tui_door_rebuilds_a_refusal_with_its_specific_key_and_fa
     assert raised.value.context["declared"] == "simplified"
     assert raised.value.context["refusal_code"] == ACTIVITY_ASSET_REFUSED_VALIDATION
     shown = resolve_error_message(raised.value, locale=language)
-    assert shown == tr(key, locale=language, elected="normal", declared="simplified")
+    assert shown == tr(key, locale=language, **facts)
     assert "{" not in shown

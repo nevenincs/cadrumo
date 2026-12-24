@@ -10,7 +10,7 @@ no box to reach. The quarter must calculate and verify, with every box exactly
 what the sale alone produces.
 
 A received row that IS an IVA operation keeps its obligation: a domestic
-purchase or sale with no cuota on record is still refused before calculation.
+purchase or sale with no cuota on record is left out of the figures and named.
 
 The filing year is the year before the registry's horizon, read from the
 published support envelope rather than written down.
@@ -33,7 +33,6 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.application.user_profile.tests.persona_profile_facts import directa_normal_tax_id
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
-from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
@@ -43,9 +42,10 @@ from cadrumo.domain.calculations.registry.tests.published_authority import (
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import operator_profile_facts
 from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import joint_return_options
-from cadrumo.tests.cli_envelope import require_error_document, unwrap_envelope_notices, unwrap_schema_envelope
+from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 
 from .cli_runner import invoke_cached_cli
+from .left_out_movement_support import left_out_movements
 from .modelo_profile_seed import ProfileSeeder, seed_profile
 
 __all__ = ["isolated_cli_backend", "seed_profile"]
@@ -214,13 +214,16 @@ def test_a_reta_quota_outside_iva_leaves_the_quarter_calculated_and_verified(req
         ("INCOMING", "Venta sin cuota anotada", ("--irpf-category", "actividad_economica")),
     ],
 )
-def test_an_iva_operation_without_its_cuota_is_still_refused(
+def test_an_iva_operation_without_its_cuota_is_left_out_and_named(
     request: pytest.FixtureRequest,
     direction: str,
     description: str,
     category_option: tuple[str, str],
 ) -> None:
-    """A domestic operation at the general tier owes its cuota fact; scope is not inferred from absence."""
+    """A domestic operation at the general tier owes its cuota fact; scope is not inferred from absence.
+
+    The declaration is calculated without it, and names the movement and the fact it lacks.
+    """
     _seed_operator(request)
     incomplete = _added_transaction_id(
         _invoke(
@@ -238,16 +241,10 @@ def test_an_iva_operation_without_its_cuota_is_still_refused(
         )
     )  # fmt: skip
 
-    refused = _calculate(_create_work_unit())
+    calculated = _calculate(_create_work_unit())
 
-    assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
-    error = require_error_document(refused.output)["error"]
-    assert isinstance(error, dict)
-    context = error["context"]
-    assert isinstance(context, dict)
-    assert context["reason"] == "missing_iva_amount"
-    # The words name the movement by date, description and amount; its identity is the
-    # refusal evidence the open-movement door is bound to, never the rendered context.
-    assert "transaction_id" not in context
-    (evidence,) = error["action"]["evidence"]
-    assert evidence["values"]["transaction_id"] == incomplete
+    assert calculated.exit_code == 0, calculated.output
+    assert left_out_movements(calculated.output) == {incomplete: "missing_iva_amount"}
+    values = unwrap_schema_envelope(calculated.output)["casilla_values"]
+    assert isinstance(values, dict)
+    assert _PURCHASE_BASE not in {Decimal(str(value)) for value in values.values()}

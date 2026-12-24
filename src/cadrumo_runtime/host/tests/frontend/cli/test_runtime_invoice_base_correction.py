@@ -5,7 +5,8 @@ whose base was really 1200.00 is corrected in place: the cuota is recomputed at
 the line's own 21 %, 252.00, and the total is 1452.00. The invoice id is
 content-addressed over the total, so the corrected record is kept under a new
 id and the update event names the id it replaced. An invoice a filed Modelo 303
-read is refused instead, with the rectificativa remedy, and stays as filed.
+read is corrected the same way: the ledger is always editable, and the filed
+return keeps the figures and the invoice fingerprint it was worked out from.
 """
 
 from __future__ import annotations
@@ -46,12 +47,13 @@ from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
+from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.modelos.invoice_fingerprint import (
     InvoiceFingerprintSnapshot,
     InvoiceRowFingerprint,
     invoice_snapshot_fingerprint,
 )
-from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
+from cadrumo.tests.cli_envelope import unwrap_cli_result
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
     AccessScope,
@@ -79,6 +81,7 @@ class _Seeded:
     catalogue: InvoiceCatalogue
     open_invoice_id: str
     filed_invoice_id: str
+    filed_revision: CalculationRevision
 
 
 def _issued(profile_id: UUID, number: str, authority: PinnedAuthorityOperation) -> Invoice:
@@ -143,27 +146,22 @@ def _seed(authority: PinnedAuthorityOperation):
         repository = CalculationRevisionCatalogueRepository()
         stored = repository.load(operation=authority)
         (filed,) = (revision for revision in stored.values() if revision.work_unit_id == work_unit_id)
-        repository.save(
-            upsert_calculation_revision(
-                stored,
-                filed.model_copy(
-                    update={
-                        "invoice_fingerprint": InvoiceFingerprintSnapshot(
-                            rows=(row,),
-                            snapshot_fingerprint=invoice_snapshot_fingerprint((row,)),
-                            captured_at=_FILED_AT,
-                            field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION,
-                        )
-                    }
-                ),
-                authority=authority,
-            ),
-            operation=authority,
+        fingerprinted = filed.model_copy(
+            update={
+                "invoice_fingerprint": InvoiceFingerprintSnapshot(
+                    rows=(row,),
+                    snapshot_fingerprint=invoice_snapshot_fingerprint((row,)),
+                    captured_at=_FILED_AT,
+                    field_set_version=CURRENT_INVOICE_FIELD_SET_VERSION,
+                )
+            }
         )
+        repository.save(upsert_calculation_revision(stored, fingerprinted, authority=authority), operation=authority)
         return _Seeded(
             catalogue=catalogue,
             open_invoice_id=open_invoice.invoice_id,
             filed_invoice_id=filed_invoice.invoice_id,
+            filed_revision=fingerprinted,
         )
 
     return prepare
@@ -213,9 +211,11 @@ def _stored(profile_id: UUID, authority: PinnedAuthorityOperation):
     )
     assert login.bucket_id == str(profile_id)
     try:
-        return InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(
-            operation=authority
-        ), BucketEventHistoryRepository().load()
+        return (
+            InvoiceCatalogueRepository(bucket_id=str(profile_id)).load(operation=authority),
+            BucketEventHistoryRepository().load(),
+            CalculationRevisionCatalogueRepository().load(operation=authority),
+        )
     finally:
         close_active_bucket_session()
 
@@ -242,7 +242,7 @@ def test_a_corrected_base_recomputes_the_cuota_and_keeps_the_invoice_under_its_n
         assert Decimal(str(receipt["grand_total"])) == Decimal("1452.00")
         (event_id,) = cast(list[str], receipt["bucket_event_ids"])
 
-        catalogue, events = _stored(session.profile_id, authority_operation)
+        catalogue, events, _revisions = _stored(session.profile_id, authority_operation)
         assert seeded.open_invoice_id not in catalogue.invoices
         corrected = catalogue.invoices[corrected_id]
         assert (corrected.invoice_number, corrected.issued_at, corrected.counterparty_tax_id) == (
@@ -263,7 +263,7 @@ def test_a_corrected_base_recomputes_the_cuota_and_keeps_the_invoice_under_its_n
         assert event.payload["corrected_invoice_id"] == corrected_id
 
 
-def test_a_base_correction_of_an_invoice_a_filed_return_read_is_refused_with_the_rectificativa_remedy(
+def test_a_base_correction_of_an_invoice_a_filed_return_read_leaves_the_filed_return_as_it_was(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
 ) -> None:
     with native_api_cli_session(
@@ -271,17 +271,19 @@ def test_a_base_correction_of_an_invoice_a_filed_return_read_is_refused_with_the
     ) as session:
         seeded = cast(_Seeded, session.prepared)
 
-        refused = session.invoke_credential_reference(
+        updated = session.invoke_credential_reference(
             "app", "ledger", "invoice", "update", seeded.filed_invoice_id, "--taxable-base", "1200.00"
         )
 
-        assert refused.exit_code != 0, refused.output
-        error = require_error_document(refused.output)["error"]
-        context = cast(dict[str, object], error["context"])
-        assert context["effect"] == "none", error
-        message = str(error["message"])
-        assert seeded.filed_invoice_id in message, error
-        assert "rectificativa" in message, error
+        assert updated.exit_code == 0, updated.output
+        receipt = unwrap_cli_result(updated)
+        corrected_id = cast(str, receipt["invoice_id"])
+        assert Decimal(str(receipt["grand_total"])) == Decimal("1452.00")
+        (event_id,) = cast(list[str], receipt["bucket_event_ids"])
 
-        catalogue, _events = _stored(session.profile_id, authority_operation)
-        assert catalogue == seeded.catalogue
+        catalogue, events, revisions = _stored(session.profile_id, authority_operation)
+        assert seeded.filed_invoice_id not in catalogue.invoices
+        assert catalogue.invoices[corrected_id].base_total == Decimal("1200.00")
+        assert events.events[event_id].object_id == seeded.filed_invoice_id
+        filed = seeded.filed_revision
+        assert revisions.get(filed.calculation_revision_id) == filed

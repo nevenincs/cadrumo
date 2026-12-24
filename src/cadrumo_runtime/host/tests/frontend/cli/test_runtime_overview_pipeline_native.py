@@ -164,7 +164,7 @@ def test_native_pipeline_requires_whole_profile_scope_and_keeps_result_receipt(
     authority_operation: PinnedAuthorityOperation,
     run_cadrumo_cli,
 ) -> None:
-    """A selected quarter does not narrow the global ledger counters or its access grant."""
+    """The ledger counters are those of the selected quarter, and reading them takes a whole-profile grant."""
     with native_api_cli_session(
         tmp_path / "finite-period",
         scope_for_destination=lambda client_id: _scope(client_id, periods=frozenset({_TARGET})),
@@ -189,9 +189,9 @@ def test_native_pipeline_requires_whole_profile_scope_and_keeps_result_receipt(
         result = unwrap_cli_result(accepted)
         assert result["period"] == _TARGET.registry_token
         ledger = cast("dict[str, object]", result["ledger"])
-        assert ledger["total_count"] == 2
-        assert ledger["active_count"] == 2
-        assert ledger["pending_review_count"] == 2
+        assert ledger["total_count"] == 1
+        assert ledger["active_count"] == 1
+        assert ledger["pending_review_count"] == 1
         _assert_password_status_matches_pipeline(whole_profile, result)
 
     with native_api_cli_session(
@@ -222,4 +222,4 @@ def test_native_pipeline_requires_whole_profile_scope_and_keeps_result_receipt(
         assert status.exit_code == 0, status.output
         result = unwrap_cli_result(status)
         assert len(result_denied.prepared) == 2
-        assert result["total_count"] == 2
+        assert result["total_count"] == 1
