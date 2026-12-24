@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import zlib
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -305,6 +306,34 @@ def test_a_kept_month_whose_stored_bytes_were_altered_is_named_and_every_month_d
     world.rows.store.derived.clear()
     assert world.from_months(first_quarter) == expected
     assert world.rows.store.derived == []
+
+
+def test_keeping_a_month_is_not_among_the_writes_an_operation_admits(world: _World) -> None:
+    first_quarter = world.period("1T")
+    admitted: list[str] = []
+
+    def admit(write: Callable[[], None]) -> None:
+        admitted.append("commit")
+        write()
+
+    rows = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=world.objects.with_mutation_writer(admit))
+
+    aggregated = aggregate_iva_ledger_observations_from_repositories(
+        bucket_id=BUCKET_ID,
+        period=first_quarter,
+        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=BUCKET_ID, objects=world.objects),
+        transaction_repository=rows,
+        invoice_reader=world.invoices,
+        investment_asset_register=world.register,
+        investment_asset_profile_id=BUCKET_ID,
+        one_stop_shop_unregistered_on=None,
+        operation=world.operation,
+    ).model_dump(mode="json")
+
+    assert aggregated == world.from_every_row(first_quarter)
+    months = [month_of(world.year, month) for month in (1, 2, 3)]
+    assert sorted(world.rows.store.kept_results(world.kind("1T"), months)) == months
+    assert admitted == []
 
 
 def test_a_ledger_whose_months_are_not_held_is_aggregated_from_every_row(world: _World) -> None:

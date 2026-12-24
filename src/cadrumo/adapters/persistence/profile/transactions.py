@@ -1631,10 +1631,14 @@ class TransactionCatalogueRepository:
         )
 
     def kept_month_results(self) -> LedgerMonthResultStore:
-        """Return where this bucket's kept month results live, over the store its rows are read from."""
+        """Return where this bucket's kept month results live, over the store its rows are read from.
+
+        Keeping one changes no record, so an operation that reads through this
+        repository does not account for it among its writes.
+        """
         from .ledger_month_results import LedgerMonthResultStore
 
-        return LedgerMonthResultStore(self._objects, self._bucket_id)
+        return LedgerMonthResultStore(self._objects.for_derived_content(), self._bucket_id)
 
     def _in_window_ids(self, session: Connection, start: date, end: date) -> set[str]:
         """Select from the plain index the ids of the rows whose eligible date span overlaps ``[start, end]``."""
