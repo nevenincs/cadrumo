@@ -598,6 +598,7 @@ def _own_account(gate: Gate, _tmp_path: Path, operation: PinnedAuthorityOperatio
         await _press(pilot, body, "own-account-new")
         body.query_one("#own-account-label", Input).value = "main"
         body.query_one("#own-account-iban", Input).value = SYNTHETIC_ES_IBAN
+        body.query_one("#own-account-currency", Input).value = "EUR"
         await _press(pilot, body, "own-account-review")
         assert body.staged is not None, text(body, "#ledger-refusal")
         await click(pilot, body, "own-account-confirm")
