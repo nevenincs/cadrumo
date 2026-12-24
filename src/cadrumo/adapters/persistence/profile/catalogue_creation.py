@@ -55,7 +55,10 @@ from ....domain.invoices.models import Invoice
 from ....domain.transactions.models import TransactionCatalogue
 from ..storage.attachment import AttachmentStore
 from ..storage.errors import SecureObjectRevisionConflictError, StorageError
-from ..storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
+from ..storage.secure_object_namespaces import (
+    LEDGER_READINESS_REPORT_NAMESPACE,
+    OPERATION_SECURE_REFERENCE_NAMESPACE,
+)
 from ..storage.sql.secure_objects import SecureObjectRepository
 from .buckets import BucketEventHistoryRepository
 from .catalogue_reads import build_invoice_catalogue_read_ports
@@ -442,8 +445,11 @@ class CatalogueCorrectionCommitAdapter:
         raise AssertionError("invoice correction exhausted without a conflict")
 
     def _commit(self, plan: InvoiceCorrectionPlan) -> InvoiceCorrection:
-        # Operation operands do not participate in the financial or source reads.
-        excluding = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
+        # Operation operands do not participate in the financial or source reads, and what reads keep
+        # of their own derivations is no source: a read beside this commit may keep one at any moment.
+        excluding = frozenset(
+            {OPERATION_SECURE_REFERENCE_NAMESPACE.namespace, LEDGER_READINESS_REPORT_NAMESPACE.namespace}
+        )
         epoch = self.objects.content_epoch(excluding=excluding)
         catalogue, revision = self.invoices.load_revisioned(operation=self.operation)
         # The movements are read by key after this revision is taken, and the

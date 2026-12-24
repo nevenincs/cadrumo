@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_support.authority_operation import pinned_operation_for_tests
@@ -19,6 +21,7 @@ from cadrumo.adapters.persistence.profile.catalogue_creation import (
     build_catalogue_lifecycle_ports,
 )
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from cadrumo.adapters.persistence.profile.ledger_month_results import LedgerMonthResultStore
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.invoices.catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
@@ -27,6 +30,7 @@ from cadrumo.application.invoices.catalogue_creation_ports import (
     CatalogueInvoicePersistenceError,
 )
 from cadrumo.application.invoices.catalogue_lifecycle import CatalogueInvoicePatch, update_catalogue_invoice
+from cadrumo.application.invoices.catalogue_lifecycle_ports import InvoiceCorrection, InvoiceCorrectionPlan
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.buckets.event_repository import emit_bucket_event
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -78,6 +82,50 @@ def test_create_and_update_reopen_with_their_durable_audit_events(
     assert updated.bucket_event_ids[0] in events
     assert events[created.bucket_event_ids[0]].event_type is BucketEventType.PAYABLE_INVOICE_CREATED
     assert events[updated.bucket_event_ids[0]].event_type is BucketEventType.PAYABLE_INVOICE_UPDATED
+
+
+def test_a_read_keeping_what_it_derived_beside_a_correction_neither_refuses_nor_repeats_it(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        invoice = _invoice()
+        create_catalogue_invoice(
+            invoice=invoice,
+            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID, operation=operation),
+            occurred_at=_OCCURRED_AT,
+            actor="operator",
+        )
+        ports = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation)
+        commit = ports.correction_commit
+        assert commit is not None
+        kept = LedgerMonthResultStore(profile.repository, _BUCKET_ID)
+        month = _OCCURRED_AT.strftime("%Y-%m")
+        planned: list[str] = []
+
+        def commit_beside_a_read(plan: InvoiceCorrectionPlan) -> InvoiceCorrection:
+            def plan_while_a_read_keeps_a_month(*sources: Any) -> InvoiceCorrection:
+                planned.append("plan")
+                kept.keep_result("iva-rows-0A", month, b"derived while the correction was planned")
+                return plan(*sources)
+
+            return commit(plan_while_a_read_keeps_a_month)
+
+        updated = update_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            invoice_id=invoice.invoice_id,
+            patch=CatalogueInvoicePatch(notes="Corrected local reference."),
+            ports=replace(ports, correction_commit=commit_beside_a_read),
+            occurred_at=_OCCURRED_AT,
+            actor="operator",
+            authority=operation,
+        )
+        reloaded = (
+            InvoiceCatalogueRepository(objects=profile.repository).load(operation=operation).get(invoice.invoice_id)
+        )
+        assert sorted(kept.kept_results("iva-rows-0A", (month,))) == [month]
+
+    assert planned == ["plan"]
+    assert reloaded == updated.invoice
 
 
 def test_mid_batch_event_conflict_leaves_neither_invoice_nor_event(tmp_path: Path) -> None:

@@ -729,6 +729,7 @@ def build_verification_publication(
     """
     from ..adapters.persistence.storage.secure_object_namespaces import (
         FILING_DRAFTS_NAMESPACE,
+        LEDGER_READINESS_REPORT_NAMESPACE,
         MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
         OPERATION_SECURE_REFERENCE_NAMESPACE,
         WORKFLOW_RUN_NAMESPACE,
@@ -736,10 +737,16 @@ def build_verification_publication(
     from ..core.secure_object_write import SecureObjectRevisionAssertion
 
     # The verify workflow writes the draft and run history as outputs. The
-    # supervisor's result/operand storage is also outside the grant inputs.
+    # supervisor's result/operand storage is also outside the grant inputs, and
+    # so is what the workflow's own ledger reads keep of their derivations.
     excluding = frozenset(
         namespace.namespace
-        for namespace in (FILING_DRAFTS_NAMESPACE, OPERATION_SECURE_REFERENCE_NAMESPACE, WORKFLOW_RUN_NAMESPACE)
+        for namespace in (
+            FILING_DRAFTS_NAMESPACE,
+            LEDGER_READINESS_REPORT_NAMESPACE,
+            OPERATION_SECURE_REFERENCE_NAMESPACE,
+            WORKFLOW_RUN_NAMESPACE,
+        )
     )
     parent = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
 
