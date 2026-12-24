@@ -137,7 +137,7 @@ class SettledOperation:
     definition_id: str
     condition: OperationTerminalCondition
     published: BaseModel | None
-    """The recorded error detail, the public result, or ``None`` when neither can be read."""
+    """The public result, a refusal's declared result detail or the recorded error detail; ``None`` when none is read."""
 
 
 class ProjectionResolver(Protocol):
@@ -157,13 +157,16 @@ async def read_published(
     definition_id: str,
     operation_id: str,
     condition: OperationTerminalCondition,
+    refusal_ref: str | None,
     revision: int,
     result_type: type[BaseModel],
 ) -> SettledOperation:
-    """Read the detail of a stopped operation or the public result of a successful one."""
+    """Read what a client reads: the result of a success or of a refusal the contract details, else the error detail."""
     contract = registry.lookup_public_contract(definition_id)
-    succeeded = condition is OperationTerminalCondition.SUCCEEDED
-    schema = contract.result_schema if succeeded else operation_error_detail_schema()
+    carries_result = condition is OperationTerminalCondition.SUCCEEDED or (
+        condition is OperationTerminalCondition.REFUSED and refusal_ref in contract.refusal_detail_codes
+    )
+    schema = contract.result_schema if carries_result else operation_error_detail_schema()
     assert schema is not None
     resolved = await resolve(
         OperationResultProjectionRequestV1(
@@ -172,7 +175,7 @@ async def read_published(
             definition_contract_digest=contract.definition_contract_digest,
             result_schema=schema,
         ),
-        result_type if succeeded else OperationErrorDetailV1,
+        result_type if carries_result else OperationErrorDetailV1,
     )
     published = resolved.projection if isinstance(resolved, OperationResultProjectionSuccessV1) else None
     return SettledOperation(definition_id=definition_id, condition=condition, published=published)
@@ -236,6 +239,7 @@ class OperationRuntime:
                 definition_id=definition_id,
                 operation_id=observed.operation_id,
                 condition=observed.terminal_condition,
+                refusal_ref=observed.refusal_ref,
                 revision=observed.revision,
                 result_type=result_type,
             )

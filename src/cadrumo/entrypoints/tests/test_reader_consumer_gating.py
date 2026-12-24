@@ -34,8 +34,9 @@ Local AI operation rows:
 - Behaviour. Each operation row settles its operation through the production
   registry and the real supervisor, journal and encrypted operand store, in an
   enrolled profile, against the same refusing service. What a client in another
-  process reads of it, the recorded error detail of a stopped operation or the
-  public result of a successful one, must carry the consumer's verdict for the
+  process reads of it, the public result of a successful operation or of a
+  refusal whose contract details it with one, and otherwise the recorded error
+  detail of the stopped operation, must carry the consumer's verdict for the
   refusal code and the driven role, with no run sent.
   An operation that swallows the refusal into its result, or stops without
   publishing its detail, fails here.
@@ -1118,6 +1119,7 @@ def _settle_fixture_read(tmp_path: Path, *, swallow: bool, publish: bool) -> tup
                 definition_id=definition_id,
                 operation_id=operation_id,
                 condition=receipt.condition,
+                refusal_ref=receipt.refusal_ref,
                 revision=terminal.revision,
                 result_type=_FixtureReadResult,
             )
