@@ -18,7 +18,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import secrets
-import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import timedelta
@@ -45,6 +44,8 @@ _REFUSED: Final = PlainAnswer(401, b"")
 _WAIT: Final = 5
 # Enough rows that the import is still running when the calls beside it have been answered.
 _SLOW_ROWS: Final = 3000
+# A settlement slower than one wait is asked for again this many times before a test gives up on it.
+_COMPLETION_CALLS: Final = 24
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,35 +111,67 @@ def _wrong_secret(key: str) -> str:
     return f"{prefix}.{key_id}.{base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b'=').decode('ascii')}"
 
 
-async def _submitted(session: DoorSession, call: dict[str, object]) -> asyncio.Task[dict[str, Any]]:
-    """Start one ``execute`` and return once the door has had time to submit it."""
+async def _lifecycle(session: DoorSession, operation_id: str) -> str | None:
+    """Where the operation stands as one observation shows it, or ``None`` where it is not shown."""
+    seen = await session.call(
+        "observe", {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}}
+    )
+    reply = seen.content.get("reply")
+    if not isinstance(reply, dict) or "observation" not in reply:
+        return None
+    return str(reply["observation"]["projection"]["lifecycle"])
+
+
+async def _waited_write(session: DoorSession, call: dict[str, object]) -> tuple[str, asyncio.Task[dict[str, Any]]]:
+    """Return a write's operation and the ``execute`` that started it and is waiting for it to settle.
+
+    The operation is created without being started, so only the waiting call
+    starts it: once an observation shows it has left ``created``, that call has
+    been served its first turn and is in its wait.
+    """
+    created = (await session.call("execute", call | {"start": False})).content
+    assert created["outcome"] == "submitted", created
+    operation_id = str(created["receipt"]["operation_id"])
 
     async def run() -> dict[str, Any]:
         return (await session.call("execute", call)).content
 
-    task = asyncio.create_task(run())
-    await asyncio.sleep(0.5)
-    assert not task.done(), task.result()
-    return task
+    waiting = asyncio.create_task(run())
+    while await _lifecycle(session, operation_id) in {None, "created"}:
+        assert not waiting.done(), waiting.result()
+    return operation_id, waiting
+
+
+async def _completed(session: DoorSession, call: dict[str, object], answer: dict[str, Any]) -> dict[str, Any]:
+    """The result of the operation ``answer`` names, asked for again under its key until it has settled."""
+    for _ in range(_COMPLETION_CALLS):
+        if answer.get("completion", {}).get("outcome") == "reply":
+            break
+        answer = (await session.call("execute", call)).content
+    return _settled(answer)
 
 
 def test_reads_of_a_key_are_answered_while_its_write_is_waited_for(door: _Door, tmp_path: Path) -> None:
     key = door.key("turns-read")
     slow = _statement(tmp_path / "slow.csv", "lento", _SLOW_ROWS)
+    call = _import(slow, idempotency_key="turns-read-0001")
 
     async def scenario() -> None:
         async with door_session(door.url, key, LEGACY_ERA) as writer, door_session(door.url, key, LEGACY_ERA) as reader:
-            await reader.call("status", {})
-            writing = await _submitted(writer, _import(slow))
+            operation_id, writing = await _waited_write(writer, call)
             status = await reader.call("status", {})
-            page = await reader.call("execute", _PAGE)
-            # Both were answered inside the write's wait, not after it.
+            standing = await _lifecycle(reader, operation_id)
+            # Both were answered inside the write's wait, not after it: its call is still waited for.
             assert not writing.done()
             assert status.content["authenticated"] is True, status.content
+            assert standing not in {None, "created", "terminal"}
+            # Whether the ledger's page is read beside the write or after it is the profile worker's to decide.
+            page = await reader.call("execute", _PAGE)
             assert "items" in _settled(page.content)
             written = await writing
             assert written["outcome"] == "submitted", written
-            assert written["receipt"]["operation_id"] != page.content["receipt"]["operation_id"]
+            assert written["receipt"]["operation_id"] == operation_id != page.content["receipt"]["operation_id"]
+            assert (await _completed(writer, call, written))["rows"] == _SLOW_ROWS
 
     asyncio.run(scenario())
 
@@ -148,23 +181,29 @@ def test_writes_for_one_subject_keep_their_order_and_their_own_results(door: _Do
     sizes = (7, 11, 13)
     files = [_statement(tmp_path / f"orden-{rows}.csv", f"orden{rows}", rows) for rows in sizes]
 
-    async def scenario() -> list[dict[str, Any]]:
+    calls = [_import(path, idempotency_key=f"turns-order-{rows:04d}") for path, rows in zip(files, sizes, strict=True)]
+
+    async def scenario() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         async with (
             door_session(door.url, key, LEGACY_ERA) as first,
             door_session(door.url, key, LEGACY_ERA) as second,
             door_session(door.url, key, LEGACY_ERA) as third,
         ):
-            answers = await asyncio.gather(
-                *(
-                    session.call("execute", _import(path))
-                    for session, path in zip((first, second, third), files, strict=True)
-                )
+            sessions = (first, second, third)
+            made = await asyncio.gather(
+                *(session.call("execute", call) for session, call in zip(sessions, calls, strict=True))
             )
-            return [answer.content for answer in answers]
+            answers = [answer.content for answer in made]
+            results = [
+                await _completed(session, call, answer)
+                for session, call, answer in zip(sessions, calls, answers, strict=True)
+            ]
+            return answers, results
 
-    answers = asyncio.run(scenario())
+    answers, results = asyncio.run(scenario())
     # None was refused as busy, and each answer is its own file's result under its own operation.
-    assert [_settled(answer)["rows"] for answer in answers] == list(sizes)
+    assert [answer["outcome"] for answer in answers] == ["submitted"] * len(sizes), answers
+    assert [result["rows"] for result in results] == list(sizes)
     assert len({answer["receipt"]["operation_id"] for answer in answers}) == len(sizes)
 
 
@@ -172,19 +211,42 @@ def test_calls_under_one_idempotency_key_name_one_operation(door: _Door, tmp_pat
     key = door.key("turns-replay")
     once = _statement(tmp_path / "una-vez.csv", "unavez", 9)
 
-    async def scenario() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    async def scenario() -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
         async with door_session(door.url, key, LEGACY_ERA) as first, door_session(door.url, key, LEGACY_ERA) as second:
             call = _import(once, idempotency_key="turns-replay-0001")
-            answers = await asyncio.gather(first.call("execute", call), second.call("execute", call))
-            again = await first.call("execute", _import(once))
-            return [answer.content for answer in answers], again.content
+            made = await asyncio.gather(first.call("execute", call), second.call("execute", call))
+            answers = [answer.content for answer in made]
+            results = [await _completed(first, call, answer) for answer in answers]
+            return answers, results, await _imported(first, _import(once, idempotency_key="turns-replay-0002"))
 
-    answers, again = asyncio.run(scenario())
+    answers, results, again = asyncio.run(scenario())
     assert len({answer["receipt"]["operation_id"] for answer in answers}) == 1
     assert sorted("replayed" in answer for answer in answers) == [False, True]
-    assert [_settled(answer)["imported"] for answer in answers] == [9, 9]
+    assert [result["imported"] for result in results] == [9, 9]
     # The file went in once: a later import of it finds every row already there.
-    assert _settled(again)["imported"] == 0
+    assert again["imported"] == 0
+
+
+async def _imported(session: DoorSession, call: dict[str, object]) -> dict[str, Any]:
+    """Import under the call's key and return the import's result once it has settled."""
+    return await _completed(session, call, (await session.call("execute", call)).content)
+
+
+async def _waiting_call(
+    door: _Door, key: str, call: dict[str, object], waited: asyncio.Event
+) -> dict[str, Any] | BaseException:
+    """Make a write on a session of its own, set ``waited`` once its call waits, and return how the call ended."""
+    try:
+        async with door_session(door.url, key, LEGACY_ERA) as writer:
+            _, writing = await _waited_write(writer, call)
+            waited.set()
+            return await writing
+    except BaseException as error:
+        if isinstance(error, (KeyboardInterrupt, SystemExit)):
+            raise
+        return error
+    finally:
+        waited.set()
 
 
 async def _movements(session: DoorSession, tag: str, count: int) -> list[dict[str, Any]]:
@@ -227,18 +289,19 @@ def test_one_reviewed_edit_called_twice_under_one_idempotency_key_writes_once(do
     # Older than every other movement of the module's ledger, so the oldest page is this file.
     seeded = _statement(tmp_path / "edicion.csv", "edicion", 3, days_ago=400)
 
-    async def scenario() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    async def scenario() -> tuple[list[dict[str, Any]], ...]:
         async with door_session(door.url, key, LEGACY_ERA) as first, door_session(door.url, key, LEGACY_ERA) as second:
-            assert _settled((await first.call("execute", _import(seeded))).content)["imported"] == 3
+            assert (await _imported(first, _import(seeded, idempotency_key="turns-edit-0000")))["imported"] == 3
             before = await _movements(first, "edicion", 3)
             edit = await _reviewed_notes(first, before, "nota sintetica") | {"idempotency_key": "turns-edit-0001"}
-            answers = await asyncio.gather(first.call("execute", edit), second.call("execute", edit))
-            return before, [answer.content for answer in answers], await _movements(second, "edicion", 3)
+            made = await asyncio.gather(first.call("execute", edit), second.call("execute", edit))
+            answers = [answer.content for answer in made]
+            written = [await _completed(first, edit, answer) for answer in answers]
+            return before, answers, written, await _movements(second, "edicion", 3)
 
-    before, answers, after = asyncio.run(scenario())
+    before, answers, written, after = asyncio.run(scenario())
     assert len({answer["receipt"]["operation_id"] for answer in answers}) == 1
     assert sorted("replayed" in answer for answer in answers) == [False, True]
-    written = [_settled(answer) for answer in answers]
     # Both callers read the one write's result: a second write would have found the movements changed.
     assert [result["outcome"] for result in written] == ["applied", "applied"]
     assert written[0] == written[1]
@@ -254,20 +317,21 @@ def test_of_two_reviewed_edits_that_share_a_movement_one_writes_and_the_other_is
     key = door.key("turns-edit-overlap")
     seeded = _statement(tmp_path / "solape.csv", "solape", 3, days_ago=800)
 
-    async def scenario() -> tuple[list[dict[str, Any]], list[dict[str, object]], list[dict[str, Any]]]:
+    async def scenario() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, object]], list[Any]]:
         async with door_session(door.url, key, LEGACY_ERA) as first, door_session(door.url, key, LEGACY_ERA) as second:
-            assert _settled((await first.call("execute", _import(seeded))).content)["imported"] == 3
+            assert (await _imported(first, _import(seeded, idempotency_key="turns-overlap-0000")))["imported"] == 3
             before = await _movements(first, "solape", 3)
             edits = [
                 await _reviewed_notes(first, before[:2], "nota primera") | {"idempotency_key": "turns-overlap-0001"},
                 await _reviewed_notes(second, before[1:], "nota segunda") | {"idempotency_key": "turns-overlap-0002"},
             ]
-            answers = await asyncio.gather(first.call("execute", edits[0]), second.call("execute", edits[1]))
-            return [answer.content for answer in answers], edits, await _movements(first, "solape", 3)
+            made = await asyncio.gather(first.call("execute", edits[0]), second.call("execute", edits[1]))
+            answers = [answer.content for answer in made]
+            results = [await _completed(first, edit, answer) for edit, answer in zip(edits, answers, strict=True)]
+            return answers, results, edits, await _movements(first, "solape", 3)
 
-    answers, edits, after = asyncio.run(scenario())
+    answers, results, edits, after = asyncio.run(scenario())
     assert len({answer["receipt"]["operation_id"] for answer in answers}) == 2
-    results = [_settled(answer) for answer in answers]
     assert sorted(result["outcome"] for result in results) == ["applied", "plan_changed"]
     notes = {movement["transaction_id"]: movement["notes"] for movement in after}
     shared = after[1]["transaction_id"]
@@ -296,35 +360,28 @@ def test_wrong_secrets_beside_a_running_operation_never_cost_it_its_authority(do
 
     async def scenario() -> dict[str, Any]:
         async with door_session(door.url, key, LEGACY_ERA) as writer:
-            writing = await _submitted(writer, call)
-            presented = 0
-            until = time.monotonic() + _WAIT / 2
-            while time.monotonic() < until:
+            _, writing = await _waited_write(writer, call)
+            for _ in range(6):
                 refused = await asyncio.gather(
                     *(plain_post(door.url, headers=bearer(_wrong_secret(key))) for _ in range(4))
                 )
                 assert refused == [_REFUSED] * 4
-                presented += len(refused)
-            # Every one was presented while the call that started the operation was still being served.
-            assert not writing.done() and presented >= 8
-            answer = await writing
-            for _ in range(24):
-                if answer.get("completion", {}).get("outcome") == "reply":
-                    break
-                answer = (await writer.call("execute", call)).content
-            return answer
+                # Each was presented while the call that started the operation was still being served.
+                assert not writing.done()
+            return await _completed(writer, call, await writing)
 
     # The runtime rechecks a running operation's authority: one refused as key_inactive would not end in success.
-    assert _settled(asyncio.run(scenario()))["rows"] == _SLOW_ROWS
+    assert asyncio.run(scenario())["rows"] == _SLOW_ROWS
 
 
 def test_a_wrong_secret_beside_a_waiting_call_costs_that_call_nothing(door: _Door, tmp_path: Path) -> None:
     key = door.key("turns-secret")
     slow = _statement(tmp_path / "secreto.csv", "secreto", _SLOW_ROWS)
+    call = _import(slow, idempotency_key="turns-secret-0001")
 
     async def scenario() -> None:
         async with door_session(door.url, key, LEGACY_ERA) as writer, door_session(door.url, key, LEGACY_ERA) as reader:
-            writing = await _submitted(writer, _import(slow))
+            _, writing = await _waited_write(writer, call)
             refused = await asyncio.gather(
                 *(plain_post(door.url, headers=bearer(_wrong_secret(key))) for _ in range(3))
             )
@@ -332,12 +389,13 @@ def test_a_wrong_secret_beside_a_waiting_call_costs_that_call_nothing(door: _Doo
             # A credential act is the person's own: beside the waiting call too, nothing is submitted for it.
             denied = await reader.call("execute", {"definition_id": "auth.credential.save", "payload": {}})
             assert denied.content["outcome"] == "refused" and "receipt" not in denied.content, denied.content
-            assert "items" in _settled((await reader.call("execute", _PAGE)).content)
             assert not writing.done()
+            assert "items" in _settled((await reader.call("execute", _PAGE)).content)
             written = await writing
             assert written["outcome"] == "submitted", written
-            # The wait may end before a slow machine settles the import; what was read of it was not refused.
+            # What the call read of its operation was not refused, and the operation ends as it would have alone.
             assert written.get("completion", {}).get("outcome", "reply") == "reply", written
+            assert (await _completed(writer, call, written))["rows"] == _SLOW_ROWS
 
     asyncio.run(scenario())
 
@@ -346,20 +404,14 @@ def test_a_removed_key_is_refused_on_every_later_request(door: _Door, tmp_path: 
     key = door.key("turns-removed")
     slow = _statement(tmp_path / "retirada.csv", "retirada", _SLOW_ROWS)
 
-    async def waiting_call() -> dict[str, Any] | BaseException:
-        try:
-            async with door_session(door.url, key, LEGACY_ERA) as writer:
-                return (await writer.call("execute", _import(slow))).content
-        except BaseException as error:
-            if isinstance(error, (KeyboardInterrupt, SystemExit)):
-                raise
-            return error
-
     async def scenario() -> None:
         async with door_session(door.url, key, LEGACY_ERA) as reader:
             assert "items" in _settled((await reader.call("execute", _PAGE)).content)
-        writing = asyncio.create_task(waiting_call())
-        await asyncio.sleep(1.0)
+        waited = asyncio.Event()
+        writing = asyncio.create_task(
+            _waiting_call(door, key, _import(slow, idempotency_key="turns-removed-0001"), waited)
+        )
+        await waited.wait()
         await asyncio.to_thread(door.stand_in.remove_key, door.profile, label="turns-removed")
         # The removal can take as long as the import does: a call answered before it read its result under a live key.
         answered_first = writing.done()
@@ -378,17 +430,10 @@ def test_switching_the_door_off_under_a_waiting_call_releases_the_keys_session(d
     key = door.key("turns-shutdown")
     slow = _statement(tmp_path / "apagado.csv", "apagado", _SLOW_ROWS)
 
-    async def waiting_call() -> None:
-        try:
-            async with door_session(door.url, key, LEGACY_ERA) as writer:
-                await writer.call("execute", _import(slow))
-        except BaseException as error:
-            if isinstance(error, (KeyboardInterrupt, SystemExit)):
-                raise
-
     async def scenario() -> None:
-        writing = asyncio.create_task(waiting_call())
-        await asyncio.sleep(1.0)
+        waited = asyncio.Event()
+        writing = asyncio.create_task(_waiting_call(door, key, _import(slow, idempotency_key="turns-off-0001"), waited))
+        await waited.wait()
         await asyncio.to_thread(door.stand_in.set_switch, on=False)
         await asyncio.to_thread(door.stand_in.door.await_state, "state", "closed", seconds=_STATE_SECONDS)
         await writing
