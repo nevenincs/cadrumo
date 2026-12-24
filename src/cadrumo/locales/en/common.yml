@@ -7716,35 +7716,39 @@ mcp:
       title: Find operations
     status:
       description: 'Current exact-profile authorization and availability. You work
-        only inside the one profile the person authorized. authenticated describes
-        this connection; grant_required says whether an automation key grant is needed.
-        When grant_required is false, grant_valid=false is not a sign-in failure.
-        Provider and published-authority requirements are assessed for each operation,
-        not by this status. The profile is the one the person signed in to in Cadrumo,
-        or the one a key the person configured is for, and every tool but this one
-        needs that: with neither, each answers refused, and remedy says to ask the
-        person to sign in to Cadrumo. You never sign in, and never ask for a password,
-        a key or any other secret. A notice member carries the runtime''s lifecycle
-        notice: upgrade_pending says an update is ready and the runtime restarts for
-        it once idle, after which the next call re-establishes the session. A call
-        refused because the runtime would not sign this connection in answers with
-        the runtime''s code and, where the runtime gave them, the facts the command
-        line reports with it: sign_in_reason, why the sign-in was refused (absent,
-        expired_idle, throttled and so on); sign_in_binding, why a stored sign-in
-        no longer counts here (generation_changed after a sign-out or lock elsewhere,
-        login_mismatch when it was made at another login); sign_in_keychain, why this
-        server''s logon cannot use the protected credential store that holds a stored
-        sign-in (logon_without_credentials when the Windows logon holds no credentials;
-        no_backend; refused); and seconds, how long a throttled sign-in waits before
-        the password is tried again. status reports the same facts beside denial The
-        status''s effective_scope counts the disclosures the session may release:
-        disclosure_count, disclosure_summary with the count in each category, and
-        disclosure_digest. For the entries themselves pass disclosures, an object
-        with offset, starting at 0, and expected_digest, the disclosure_digest: the
-        reply then carries disclosure_page, with at most %{disclosure_page_entries}
+        only inside the one profile the person authorized. The reply says whether
+        this connection is authenticated, on which surface, for which profile_id and
+        until when (session_expires_at), with denial and remedy when it is refused.
+        Pass detail=full to also get how the session was admitted (session, grant_required),
+        the service''s build, and status, the runtime''s own document that lists every
+        operation the session admits. In that reply grant_required says whether an
+        automation key grant is needed; when it is false, grant_valid=false is not
+        a sign-in failure. Provider and published-authority requirements are assessed
+        for each operation, not by this status. The profile is the one the person
+        signed in to in Cadrumo, or the one a key the person configured is for, and
+        every tool but this one needs that: with neither, each answers refused, and
+        remedy says to ask the person to sign in to Cadrumo. You never sign in, and
+        never ask for a password, a key or any other secret. A notice member carries
+        the runtime''s lifecycle notice: upgrade_pending says an update is ready and
+        the runtime restarts for it once idle, after which the next call re-establishes
+        the session. A call refused because the runtime would not sign this connection
+        in answers with the runtime''s code and, where the runtime gave them, the
+        facts the command line reports with it: sign_in_reason, why the sign-in was
+        refused (absent, expired_idle, throttled and so on); sign_in_binding, why
+        a stored sign-in no longer counts here (generation_changed after a sign-out
+        or lock elsewhere, login_mismatch when it was made at another login); sign_in_keychain,
+        why this server''s logon cannot use the protected credential store that holds
+        a stored sign-in (logon_without_credentials when the Windows logon holds no
+        credentials; no_backend; refused); and seconds, how long a throttled sign-in
+        waits before the password is tried again. status reports the same facts beside
+        denial. In the full reply, status''s effective_scope counts the disclosures
+        the session may release: disclosure_count, disclosure_summary with the count
+        in each category, and disclosure_digest. For the entries themselves pass disclosures,
+        an object with offset, starting at 0, and expected_digest, the disclosure_digest:
+        the reply then carries disclosure_page, with at most %{disclosure_page_entries}
         entries and a next_offset to pass for the next page until it is null. A list
         that changed since its digest, or an offset past its end, is refused with
-        operation_unavailable; read status again and start over'
+        operation_unavailable; read status with detail=full again and start over'
       title: Session and profile status
     views:
       description: 'Find the views of Cadrumo''s window a link can open, and check

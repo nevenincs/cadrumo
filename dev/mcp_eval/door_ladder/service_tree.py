@@ -238,7 +238,7 @@ async def _stdio_status(
     parameters = StdioServerParameters(command=str(command), args=arguments, env=dict(environment), cwd=cwd)
     with anyio.fail_after(_STATUS_SECONDS):
         async with Client(parameters, mode="legacy") as client:
-            result = await client.call_tool("status", {})
+            result = await client.call_tool("status", {"detail": "full"})
     return result.structured_content if isinstance(result.structured_content, dict) else {}
 
 

@@ -7897,40 +7897,46 @@ mcp:
       title: Műveletek keresése
     status:
       description: 'A pontos profil aktuális jogosultsága és elérhetősége. Csak abban
-        az egyetlen profilban dolgozol, amelyet a felhasználó engedélyezett. Az ``authenticated``
-        ezt a kapcsolatot írja le; a grant_required megmondja, hogy szükség van-e
-        automatizálási kulcsengedélyre. Ha a grant_required értéke ``false``, a grant_valid=false
-        nem bejelentkezési hiba. A szolgáltatóra és a közzétett adóhatóságra vonatkozó
-        követelményeket műveletenként értékeljük, nem ez az állapot. A profil az,
-        amelybe a felhasználó bejelentkezett a Cadrumóban, vagy amelyhez a felhasználó
-        által beállított kulcs tartozik, és ezen az egy eszközön kívül mindegyiknek
-        erre van szüksége: ezek nélkül mindegyik ``refused`` választ ad, és a ``remedy``
-        azt írja, hogy kérd meg a felhasználót, hogy jelentkezzen be a Cadrumóba.
-        Te soha nem jelentkezel be, és soha nem kérsz jelszót, kulcsot vagy bármilyen
-        más titkot. A ``notice`` tag a runtime életciklus-értesítését hordozza: az
-        upgrade_pending jelzi, hogy egy frissítés készen áll, és a runtime tétlen
-        állapotban újraindul a telepítéséhez, ezután a következő hívás újra létrehozza
-        a munkamenetet. Az a hívás, amelyet azért utasítottak el, mert a runtime nem
-        engedte bejelentkezni ezt a kapcsolatot, a runtime kódjával válaszol, és ha
-        a runtime megadta, a parancssor által vele együtt jelzett adatokkal: sign_in_reason,
-        miért utasították el a bejelentkezést (``absent``, expired_idle, ``throttled``
-        és így tovább); sign_in_binding, miért nem számít itt többé egy mentett bejelentkezés
-        (generation_changed egy máshol történt kijelentkezés vagy zárolás után, login_mismatch,
-        ha másik bejelentkezéssel jött létre); sign_in_keychain, miért nem tudja ennek
-        a kiszolgálónak a bejelentkezése használni a mentett bejelentkezést tároló
-        védett hitelesítőadat-tárat (logon_without_credentials, ha a Windows-bejelentkezés
-        nem tartalmaz hitelesítő adatokat; no_backend; ``refused``); és ``seconds``,
-        mennyit vár egy korlátozott bejelentkezés, mielőtt a jelszót újra kipróbálják.
-        A ``status`` ugyanezeket az adatokat jelzi a ``denial`` mellett. Az állapot
-        effective_scope eleme megszámolja a munkamenet által kiadható közzétételeket:
-        disclosure_count, disclosure_summary kategóriánkénti számmal, és disclosure_digest.
-        A bejegyzésekért add meg a ``disclosures`` értéket, egy objektumot ``offset``-tel,
-        amely 0-tól indul, és expected_digest-tel, vagyis a disclosure_digest értékével:
-        a válasz ekkor disclosure_page-et hordoz, legfeljebb %{disclosure_page_entries}
-        bejegyzéssel és egy next_offset értékkel, amelyet a következő laphoz kell
-        megadnod, amíg ``null`` nem lesz. Az a lista, amely a ``disclosure_digest``
-        óta megváltozott, vagy a végén túli ``offset`` operation_unavailable hibával
-        elutasításra kerül; olvasd be újra a ``status``-t, és kezdd elölről'
+        az egyetlen profilban dolgozol, amelyet a felhasználó engedélyezett. A válasz
+        megmondja, hogy ez a kapcsolat ``authenticated``-e, melyik ``surface``-en,
+        melyik profile_id-hoz és meddig (session_expires_at), elutasítás esetén pedig
+        ``denial``-t és ``remedy``-t ad. Add meg a detail=full értéket, hogy azt is
+        megkapd, hogyan lett befogadva a munkamenet (``session``, grant_required),
+        a szolgáltatás ``build``-jét, valamint a ``status``-t, a runtime saját dokumentumát,
+        amely felsorolja a munkamenet által befogadott összes műveletet. Abban a válaszban
+        a grant_required megmondja, hogy szükség van-e automatizálási kulcsengedélyre;
+        ha az értéke ``false``, a grant_valid=false nem bejelentkezési hiba. A szolgáltatóra
+        és a közzétett adóhatóságra vonatkozó követelményeket műveletenként értékeljük,
+        nem ez az állapot. A profil az, amelybe a felhasználó bejelentkezett a Cadrumóban,
+        vagy amelyhez a felhasználó által beállított kulcs tartozik, és ezen az egy
+        eszközön kívül mindegyiknek erre van szüksége: ezek nélkül mindegyik ``refused``
+        választ ad, és a ``remedy`` azt írja, hogy kérd meg a felhasználót, hogy jelentkezzen
+        be a Cadrumóba. Te soha nem jelentkezel be, és soha nem kérsz jelszót, kulcsot
+        vagy bármilyen más titkot. A ``notice`` tag a runtime életciklus-értesítését
+        hordozza: az upgrade_pending jelzi, hogy egy frissítés készen áll, és a runtime
+        tétlen állapotban újraindul a telepítéséhez, ezután a következő hívás újra
+        létrehozza a munkamenetet. Az a hívás, amelyet azért utasítottak el, mert
+        a runtime nem engedte bejelentkezni ezt a kapcsolatot, a runtime kódjával
+        válaszol, és ha a runtime megadta, a parancssor által vele együtt jelzett
+        adatokkal: sign_in_reason, miért utasították el a bejelentkezést (``absent``,
+        expired_idle, ``throttled`` és így tovább); sign_in_binding, miért nem számít
+        itt többé egy mentett bejelentkezés (generation_changed egy máshol történt
+        kijelentkezés vagy zárolás után, login_mismatch, ha másik bejelentkezéssel
+        jött létre); sign_in_keychain, miért nem tudja ennek a kiszolgálónak a bejelentkezése
+        használni a mentett bejelentkezést tároló védett hitelesítőadat-tárat (logon_without_credentials,
+        ha a Windows-bejelentkezés nem tartalmaz hitelesítő adatokat; no_backend;
+        ``refused``); és ``seconds``, mennyit vár egy korlátozott bejelentkezés, mielőtt
+        a jelszót újra kipróbálják. A ``status`` ugyanezeket az adatokat jelzi a ``denial``
+        mellett. A teljes válaszban a ``status`` effective_scope eleme megszámolja
+        a munkamenet által kiadható közzétételeket: disclosure_count, disclosure_summary
+        kategóriánkénti számmal, és disclosure_digest. A bejegyzésekért add meg a
+        ``disclosures`` értéket, egy objektumot ``offset``-tel, amely 0-tól indul,
+        és expected_digest-tel, vagyis a disclosure_digest értékével: a válasz ekkor
+        disclosure_page-et hordoz, legfeljebb %{disclosure_page_entries} bejegyzéssel
+        és egy next_offset értékkel, amelyet a következő laphoz kell megadnod, amíg
+        ``null`` nem lesz. Az a lista, amely a ``disclosure_digest`` óta megváltozott,
+        vagy a végén túli ``offset`` operation_unavailable hibával elutasításra kerül;
+        olvasd be újra a ``status``-t detail=full értékkel, és kezdd elölről'
       title: Munkamenet és profil állapota
     views:
       description: 'Megkeresi a Cadrumo ablakának azokat a nézeteit, amelyeket egy

@@ -96,7 +96,7 @@ async def test_installed_missing_reference_keeps_public_stdio_and_fences_private
                     "result_page",
                 } <= names
 
-                status_call = await client.call_tool("status", {})
+                status_call = await client.call_tool("status", {"detail": "full"})
                 assert status_call.is_error is False
                 status = _object(status_call.structured_content)
                 assert status["outcome"] == "status"
@@ -147,6 +147,6 @@ async def test_installed_missing_reference_keeps_public_stdio_and_fences_private
                 retried = await client.call_tool("authenticate", {"credential_reference": str(reference)})
                 assert retried.is_error is True
                 assert retried.structured_content == {"outcome": "refused", "code": "unknown_tool"}
-                after = await client.call_tool("status", {})
+                after = await client.call_tool("status", {"detail": "full"})
                 assert after.structured_content == status
                 assert str(reference) not in repr(after.structured_content)

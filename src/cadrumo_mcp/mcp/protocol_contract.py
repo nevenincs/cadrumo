@@ -41,6 +41,7 @@ from cadrumo_client.transport.frontend_client_contracts import (
 )
 
 from .bounded_pages import REPLY_BYTES, ROWS_MAX
+from .reply_detail import DETAIL_ARGUMENT, ReplyDetail
 from .served_words import McpNotice, argument_description_key, notice, tool_word, tool_word_key
 from .view_register import VIEW_PAGE_MAX
 
@@ -101,6 +102,7 @@ def _observation_arguments_schema() -> _ToolSchema:
 _TEXT: _FieldSchema = {"type": "string"}
 _DOC: _FieldSchema = {"type": "object"}
 _FLAG: _FieldSchema = {"type": "boolean"}
+_DETAIL: _FieldSchema = {"type": "string", "enum": [detail.value for detail in ReplyDetail]}
 SEARCH_PAGE_DEFAULT = 10
 """How many operations a search page holds when the call names no limit: few, so a page is cheap to read."""
 SEARCH_PAGE_MAX = 200
@@ -163,7 +165,7 @@ def _acts(*, destructive: bool, open_world: bool) -> ToolHints:
 _DECLARED_TOOLS: Final[tuple[tuple[str, _ToolSchema, ToolHints], ...]] = (
     (
         "status",
-        _schema({}, {"disclosures": _DOC}),
+        _schema({}, {"disclosures": _DOC, DETAIL_ARGUMENT: _DETAIL}),
         _reads(),
     ),
     (

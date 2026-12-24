@@ -7918,40 +7918,45 @@ mcp:
       title: Buscar operaciones
     status:
       description: 'Autorización y disponibilidad actuales del perfil exacto. Trabajas
-        solo dentro del único perfil que la persona autorizó. ``authenticated`` describe
-        esta conexión; grant_required indica si hace falta un permiso de clave de
-        automatización. Cuando grant_required es ``false``, grant_valid=false no es
-        un fallo de inicio de sesión. Los requisitos de proveedor y de autoridad publicada
-        se evalúan para cada operación, no en este estado. El perfil es aquel en el
-        que la persona inició sesión en Cadrumo, o aquel al que pertenece una clave
-        que la persona configuró, y todas las herramientas excepto esta lo necesitan:
-        sin ninguno de los dos, cada una responde ``refused``, y ``remedy`` indica
-        que le pidas a la persona que inicie sesión en Cadrumo. Nunca inicias sesión,
-        y nunca pides una contraseña, una clave ni ningún otro secreto. Un miembro
-        ``notice`` lleva el aviso de ciclo de vida del runtime: upgrade_pending indica
-        que hay una actualización lista y que el runtime se reinicia para aplicarla
-        en cuanto esté inactivo, tras lo cual la siguiente llamada restablece la sesión.
-        Una llamada rechazada porque el runtime no quiso iniciar sesión con esta conexión
-        responde con el código del runtime y, cuando el runtime los dio, con los datos
-        que la línea de comandos informa junto a él: sign_in_reason, por qué se rechazó
-        el inicio de sesión (``absent``, expired_idle, ``throttled`` y así sucesivamente);
-        sign_in_binding, por qué un inicio de sesión guardado ya no cuenta aquí (generation_changed
+        solo dentro del único perfil que la persona autorizó. La respuesta indica
+        si esta conexión está ``authenticated``, en qué ``surface``, para qué profile_id
+        y hasta cuándo (session_expires_at), con ``denial`` y ``remedy`` cuando se
+        rechaza. Pasa detail=full para obtener además cómo se admitió la sesión (``session``,
+        grant_required), la ``build`` del servicio y ``status``, el documento propio
+        del runtime que enumera todas las operaciones que la sesión admite. En esa
+        respuesta, grant_required indica si hace falta un permiso de clave de automatización;
+        cuando es ``false``, grant_valid=false no es un fallo de inicio de sesión.
+        Los requisitos de proveedor y de autoridad publicada se evalúan para cada
+        operación, no en este estado. El perfil es aquel en el que la persona inició
+        sesión en Cadrumo, o aquel al que pertenece una clave que la persona configuró,
+        y todas las herramientas excepto esta lo necesitan: sin ninguno de los dos,
+        cada una responde ``refused``, y ``remedy`` indica que le pidas a la persona
+        que inicie sesión en Cadrumo. Nunca inicias sesión, y nunca pides una contraseña,
+        una clave ni ningún otro secreto. Un miembro ``notice`` lleva el aviso de
+        ciclo de vida del runtime: upgrade_pending indica que hay una actualización
+        lista y que el runtime se reinicia para aplicarla en cuanto esté inactivo,
+        tras lo cual la siguiente llamada restablece la sesión. Una llamada rechazada
+        porque el runtime no quiso iniciar sesión con esta conexión responde con el
+        código del runtime y, cuando el runtime los dio, con los datos que la línea
+        de comandos informa junto a él: sign_in_reason, por qué se rechazó el inicio
+        de sesión (``absent``, expired_idle, ``throttled`` y así sucesivamente); sign_in_binding,
+        por qué un inicio de sesión guardado ya no cuenta aquí (generation_changed
         tras cerrar sesión o bloquear en otro lugar, login_mismatch cuando se hizo
         en otro inicio de sesión); sign_in_keychain, por qué el inicio de sesión de
         este servidor no puede usar el almacén protegido de credenciales que guarda
         un inicio de sesión guardado (logon_without_credentials cuando el inicio de
         sesión de Windows no contiene credenciales; no_backend; ``refused``); y ``seconds``,
         cuánto espera un inicio de sesión limitado antes de volver a probar la contraseña.
-        ``status`` informa de los mismos datos junto a ``denial``. El effective_scope
-        del estado cuenta las divulgaciones que la sesión puede liberar: disclosure_count,
-        disclosure_summary con el recuento de cada categoría y disclosure_digest.
-        Para ver las entradas pasa ``disclosures``, un objeto con ``offset``, que
-        empieza en 0, y expected_digest, el disclosure_digest: la respuesta lleva
-        entonces disclosure_page, con como máximo %{disclosure_page_entries} entradas
-        y un next_offset que debes pasar para la página siguiente hasta que sea ``null``.
-        Una lista que cambió desde su ``disclosure_digest``, o un ``offset`` más allá
-        de su final, se rechaza con operation_unavailable; vuelve a leer ``status``
-        y empieza de nuevo'
+        ``status`` informa de los mismos datos junto a ``denial``. En la respuesta
+        completa, el effective_scope de ``status`` cuenta las divulgaciones que la
+        sesión puede liberar: disclosure_count, disclosure_summary con el recuento
+        de cada categoría y disclosure_digest. Para ver las entradas pasa ``disclosures``,
+        un objeto con ``offset``, que empieza en 0, y expected_digest, el disclosure_digest:
+        la respuesta lleva entonces disclosure_page, con como máximo %{disclosure_page_entries}
+        entradas y un next_offset que debes pasar para la página siguiente hasta que
+        sea ``null``. Una lista que cambió desde su ``disclosure_digest``, o un ``offset``
+        más allá de su final, se rechaza con operation_unavailable; vuelve a leer
+        ``status`` con detail=full y empieza de nuevo'
       title: Estado de la sesión y del perfil
     views:
       description: 'Busca las vistas de la ventana de Cadrumo que un enlace puede

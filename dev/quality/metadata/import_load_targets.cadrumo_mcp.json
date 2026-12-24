@@ -34,6 +34,7 @@
         "cadrumo_mcp.mcp.progress_relay",
         "cadrumo_mcp.mcp.protocol_contract",
         "cadrumo_mcp.mcp.record_links",
+        "cadrumo_mcp.mcp.reply_detail",
         "cadrumo_mcp.mcp.request_diagnostics",
         "cadrumo_mcp.mcp.result_request",
         "cadrumo_mcp.mcp.runtime_adapter",

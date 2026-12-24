@@ -7913,23 +7913,28 @@ mcp:
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes
-        només dins de l''únic perfil que la persona ha autoritzat. ``authenticated``
-        descriu aquesta connexió; grant_required indica si cal un permís de clau d''automatització.
-        Quan grant_required és ``false``, grant_valid=false no és un error d''inici
-        de sessió. Els requisits de proveïdor i d''autoritat publicada s''avaluen
-        per a cada operació, no en aquest estat. El perfil és aquell en què la persona
-        ha iniciat la sessió a Cadrumo, o aquell al qual pertany una clau que la persona
-        ha configurat, i totes les eines tret d''aquesta ho necessiten: sense cap
-        dels dos, cadascuna respon ``refused``, i ``remedy`` indica que demanis a
-        la persona que iniciï la sessió a Cadrumo. Mai inicies la sessió, i mai demanes
-        una contrasenya, una clau ni cap altre secret. Un membre ``notice`` porta
-        l''avís de cicle de vida del runtime: upgrade_pending indica que hi ha una
-        actualització a punt i que el runtime es reinicia per aplicar-la quan estigui
-        inactiu, després de la qual la crida següent restableix la sessió. Una crida
-        rebutjada perquè el runtime no va voler iniciar la sessió amb aquesta connexió
-        respon amb el codi del runtime i, quan el runtime els ha donat, amb les dades
-        que la línia d''ordres informa amb ell: sign_in_reason, per què s''ha rebutjat
-        l''inici de sessió (``absent``, expired_idle, ``throttled`` i així successivament);
+        només dins de l''únic perfil que la persona ha autoritzat. La resposta indica
+        si aquesta connexió està ``authenticated``, en quina ``surface``, per a quin
+        profile_id i fins quan (session_expires_at), amb ``denial`` i ``remedy`` quan
+        es rebutja. Passa detail=full per obtenir també com s''ha admès la sessió
+        (``session``, grant_required), la ``build`` del servei i ``status``, el document
+        propi del runtime que enumera totes les operacions que la sessió admet. En
+        aquesta resposta, grant_required indica si cal un permís de clau d''automatització;
+        quan és ``false``, grant_valid=false no és un error d''inici de sessió. Els
+        requisits de proveïdor i d''autoritat publicada s''avaluen per a cada operació,
+        no en aquest estat. El perfil és aquell en què la persona ha iniciat la sessió
+        a Cadrumo, o aquell al qual pertany una clau que la persona ha configurat,
+        i totes les eines tret d''aquesta ho necessiten: sense cap dels dos, cadascuna
+        respon ``refused``, i ``remedy`` indica que demanis a la persona que iniciï
+        la sessió a Cadrumo. Mai inicies la sessió, i mai demanes una contrasenya,
+        una clau ni cap altre secret. Un membre ``notice`` porta l''avís de cicle
+        de vida del runtime: upgrade_pending indica que hi ha una actualització a
+        punt i que el runtime es reinicia per aplicar-la quan estigui inactiu, després
+        de la qual la crida següent restableix la sessió. Una crida rebutjada perquè
+        el runtime no va voler iniciar la sessió amb aquesta connexió respon amb el
+        codi del runtime i, quan el runtime els ha donat, amb les dades que la línia
+        d''ordres informa amb ell: sign_in_reason, per què s''ha rebutjat l''inici
+        de sessió (``absent``, expired_idle, ``throttled`` i així successivament);
         sign_in_binding, per què un inici de sessió desat ja no compta aquí (generation_changed
         després de tancar la sessió o bloquejar en un altre lloc, login_mismatch quan
         es va fer en un altre inici de sessió); sign_in_keychain, per què l''inici
@@ -7937,16 +7942,16 @@ mcp:
         que guarda un inici de sessió desat (logon_without_credentials quan l''inici
         de sessió de Windows no conté credencials; no_backend; ``refused``); i ``seconds``,
         quant espera un inici de sessió limitat abans de tornar a provar la contrasenya.
-        ``status`` informa de les mateixes dades al costat de ``denial``. L''effective_scope
-        de l''estat compta les divulgacions que la sessió pot alliberar: disclosure_count,
-        disclosure_summary amb el recompte de cada categoria i disclosure_digest.
-        Per veure les entrades passa ``disclosures``, un objecte amb ``offset``, que
-        comença a 0, i expected_digest, el disclosure_digest: la resposta porta llavors
-        disclosure_page, amb com a màxim %{disclosure_page_entries} entrades i un
-        next_offset que has de passar per a la pàgina següent fins que sigui ``null``.
-        Una llista que ha canviat des del seu ``disclosure_digest``, o un ``offset``
-        més enllà del seu final, es rebutja amb operation_unavailable; torna a llegir
-        ``status`` i comença de nou'
+        ``status`` informa de les mateixes dades al costat de ``denial``. En la resposta
+        completa, l''effective_scope de ``status`` compta les divulgacions que la
+        sessió pot alliberar: disclosure_count, disclosure_summary amb el recompte
+        de cada categoria i disclosure_digest. Per veure les entrades passa ``disclosures``,
+        un objecte amb ``offset``, que comença a 0, i expected_digest, el disclosure_digest:
+        la resposta porta llavors disclosure_page, amb com a màxim %{disclosure_page_entries}
+        entrades i un next_offset que has de passar per a la pàgina següent fins que
+        sigui ``null``. Una llista que ha canviat des del seu ``disclosure_digest``,
+        o un ``offset`` més enllà del seu final, es rebutja amb operation_unavailable;
+        torna a llegir ``status`` amb detail=full i comença de nou'
       title: Estat de la sessió i del perfil
     views:
       description: 'Cerca les vistes de la finestra de Cadrumo que un enllaç pot obrir,

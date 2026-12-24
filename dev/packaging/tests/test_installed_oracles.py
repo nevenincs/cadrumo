@@ -1116,7 +1116,7 @@ async def _call_dev_installed_mcp_authenticate(
                     authentication = await client.call_tool(
                         "authenticate", {"credential_reference": credential_reference}
                     )
-                    status = await client.call_tool("status", {})
+                    status = await client.call_tool("status", {"detail": "full"})
             except Exception:
                 raise AssertionError("installed MCP process exited before protocol response") from None
     assert isinstance(authentication.structured_content, dict)
@@ -1243,6 +1243,7 @@ def test_dev_installed_mcp_authenticate_fails_closed_for_an_unavailable_or_missi
             "authenticated": False,
             "session": "none",
             "surface": "full",
+            "build": {"version": version("cadrumo"), "build_id": None},
             "denial": expected_refusal,
             "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
         }
