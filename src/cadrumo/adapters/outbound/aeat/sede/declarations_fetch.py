@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import re
 from contextlib import suppress
+from dataclasses import dataclass
 from http import HTTPStatus
 from time import monotonic
 from typing import TYPE_CHECKING, Final, Literal
@@ -343,7 +344,12 @@ async def _cotejo_address_by_pop_up(
 
 
 async def _fetched_document(
-    context: BrowserContext, url: str, *, read_policy: RemoteStateGuardPolicy, subject: str
+    context: BrowserContext,
+    url: str,
+    *,
+    read_policy: RemoteStateGuardPolicy,
+    subject: str,
+    page_opening: asyncio.Lock | None = None,
 ) -> FetchedAnswer:
     """Fetch one document; say that the session ended where AEAT sent the request to its sign-in.
 
@@ -368,7 +374,7 @@ async def _fetched_document(
     failure: PlaywrightError | None = None
     fetched: FetchedAnswer | None = None
     try:
-        fetched = await GuardedApiRequests(context, (read_policy,)).get(url)
+        fetched = await GuardedApiRequests(context, (read_policy,), page_opening=page_opening).get(url)
     except PlaywrightError as exc:
         failure = exc
     finally:
@@ -391,6 +397,17 @@ async def _fetched_document(
     return fetched
 
 
+@dataclass(frozen=True, slots=True)
+class RowDocumentAddress:
+    """Where one document of a register row is fetched from, as the form gave it."""
+
+    kind: Literal["justificante_pdf", "declaration_pdf", "submitted_file"]
+    url: AnyHttpUrl
+    subject: str
+    read_from: str
+    address_seconds: float
+
+
 async def capture_row_pdf_artefact(
     *,
     context: BrowserContext,
@@ -401,7 +418,30 @@ async def capture_row_pdf_artefact(
     read_policy: RemoteStateGuardPolicy,
     engine_page: Page | None = None,
 ) -> tuple[FiledDeclaracionArtefact, bytes]:
-    """Open a row's cotejo PDF and return its artefact record with the bytes fetched in memory.
+    """Open a row's cotejo PDF and return its artefact record with the bytes fetched in memory."""
+    address = await take_row_pdf_address(
+        context=context,
+        row_locator=row_locator,
+        declaration=declaration,
+        cell_index=cell_index,
+        kind=kind,
+        read_policy=read_policy,
+        engine_page=engine_page,
+    )
+    return await fetch_row_pdf_artefact(context, address, read_policy=read_policy)
+
+
+async def take_row_pdf_address(
+    *,
+    context: BrowserContext,
+    row_locator: Locator,
+    declaration: ExpedientesDeclaration,
+    cell_index: int,
+    kind: Literal["justificante_pdf", "declaration_pdf"],
+    read_policy: RemoteStateGuardPolicy,
+    engine_page: Page | None = None,
+) -> RowDocumentAddress:
+    """Have the form give the address of a row's cotejo PDF, admitted by the read guard.
 
     With ``engine_page`` the page that shows the row presses the button itself
     and the address is read from the answer; the pop-up a pointer opens stays
@@ -433,8 +473,23 @@ async def capture_row_pdf_artefact(
     csv = extract_csv_from_url(cotejo_url)
     pdf_url = AnyHttpUrl(cotejo_document_url(origin_of(cotejo_url), csv))
     assert_declarations_read_http("GET", str(pdf_url), policy=read_policy)
+    return RowDocumentAddress(
+        kind=kind, url=pdf_url, subject=f"CSV={csv!r}", read_from=read_from, address_seconds=address_seconds
+    )
+
+
+async def fetch_row_pdf_artefact(
+    context: BrowserContext,
+    address: RowDocumentAddress,
+    *,
+    read_policy: RemoteStateGuardPolicy,
+    page_opening: asyncio.Lock | None = None,
+) -> tuple[FiledDeclaracionArtefact, bytes]:
+    """Fetch the cotejo PDF at an address the form gave; return its artefact record with the bytes in memory."""
     began = monotonic()
-    response = await _fetched_document(context, str(pdf_url), read_policy=read_policy, subject=f"CSV={csv!r}")
+    response = await _fetched_document(
+        context, str(address.url), read_policy=read_policy, subject=address.subject, page_opening=page_opening
+    )
     content_type = response.headers.get("content-type", "")
     body = await response.body()
     # The browser hands over the answer with its bytes already read, so one
@@ -443,9 +498,9 @@ async def capture_row_pdf_artefact(
     log.info(
         "declarations register document fetched kind=%s address_from=%s address_seconds=%.2f "
         "exchange_seconds=%.2f status=%d bytes=%d",
-        kind,
-        read_from,
-        address_seconds,
+        address.kind,
+        address.read_from,
+        address.address_seconds,
         monotonic() - began,
         response.status,
         len(body),
@@ -454,12 +509,12 @@ async def capture_row_pdf_artefact(
         status=response.status,
         content_type=content_type,
         body=body,
-        subject=f"CSV={csv!r}",
+        subject=address.subject,
     )
     return (
         FiledDeclaracionArtefact(
-            kind=kind,
-            source_url=pdf_url,
+            kind=address.kind,
+            source_url=address.url,
             content_type=content_type,
             byte_count=len(body),
             sha256=sha256_hex(body),
@@ -478,6 +533,21 @@ async def capture_submitted_file_artefact(
     cell_index: int,
     read_policy: RemoteStateGuardPolicy,
 ) -> tuple[FiledDeclaracionArtefact, bytes]:
+    """Download a row's submitted file and return its artefact record with the bytes fetched in memory."""
+    address = await take_submitted_file_address(
+        page=page, row_locator=row_locator, declaration=declaration, cell_index=cell_index, read_policy=read_policy
+    )
+    return await fetch_submitted_file_artefact(context, address, declaration=declaration, read_policy=read_policy)
+
+
+async def take_submitted_file_address(
+    *,
+    page: Page,
+    row_locator: Locator,
+    declaration: ExpedientesDeclaration,
+    cell_index: int,
+    read_policy: RemoteStateGuardPolicy,
+) -> RowDocumentAddress:
     # The click triggers a real browser download (AEAT serves the archive
     # with a Content-Disposition attachment header). Two independent things
     # keep the taxpayer's bytes off disk entirely:
@@ -498,7 +568,7 @@ async def capture_submitted_file_artefact(
     #     authenticated request context -- the identical shape
     #     `capture_row_pdf_artefact` uses for the cotejo PDF.
     # (sensitive-financial-data-secure-storage-only)
-    """Download a row's submitted file and return its artefact record with the bytes fetched in memory."""
+    """Start a row's submitted-file download only to learn its address, admitted by the read guard."""
     button = row_locator.locator(".z-listcell").nth(cell_index).locator(".z-button").first
     began = monotonic()
     try:
@@ -531,20 +601,34 @@ async def capture_submitted_file_artefact(
         )
     source_url = AnyHttpUrl(download_url)
     assert_declarations_read_http("GET", str(source_url), policy=read_policy)
-    address_seconds = monotonic() - began
+    return RowDocumentAddress(
+        kind="submitted_file",
+        url=source_url,
+        subject=f"submitted file of {declaration.expediente_id!r}",
+        read_from="download",
+        address_seconds=monotonic() - began,
+    )
+
+
+async def fetch_submitted_file_artefact(
+    context: BrowserContext,
+    address: RowDocumentAddress,
+    *,
+    declaration: ExpedientesDeclaration,
+    read_policy: RemoteStateGuardPolicy,
+    page_opening: asyncio.Lock | None = None,
+) -> tuple[FiledDeclaracionArtefact, bytes]:
+    """Fetch the submitted file at the address its download gave; return its artefact record with the bytes."""
     began = monotonic()
     response = await _fetched_document(
-        context,
-        str(source_url),
-        read_policy=read_policy,
-        subject=f"submitted file of {declaration.expediente_id!r}",
+        context, str(address.url), read_policy=read_policy, subject=address.subject, page_opening=page_opening
     )
     body = await response.body()
     # The same two durations the receipt reports, so a read's time is accounted for part by part.
     log.info(
         "declarations register document fetched kind=submitted_file address_from=download "
         "address_seconds=%.2f exchange_seconds=%.2f status=%d bytes=%d",
-        address_seconds,
+        address.address_seconds,
         monotonic() - began,
         response.status,
         len(body),
@@ -556,7 +640,7 @@ async def capture_submitted_file_artefact(
     return (
         FiledDeclaracionArtefact(
             kind="submitted_file",
-            source_url=source_url,
+            source_url=address.url,
             content_type=BINARY_MIME_TYPE,
             byte_count=len(body),
             sha256=sha256_hex(body),

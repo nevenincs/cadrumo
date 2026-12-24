@@ -119,6 +119,15 @@ class CadrumoTimeoutSettings(BaseSettings):
             "`1` asks every question on the one form."
         ),
     )
+    cadrumo_live_filed_register_concurrent_downloads: int = Field(
+        default=4,
+        ge=1,
+        le=8,
+        description=(
+            "How many filed returns have their documents downloaded at once while the register form goes on "
+            "to the next return. `1` downloads each return's documents in place, before the form moves on."
+        ),
+    )
     cadrumo_live_iva_cancellation_drain_ms: int = Field(
         default=250,
         ge=0,
@@ -131,8 +140,8 @@ class CadrumoTimeoutSettings(BaseSettings):
         default=15,
         gt=0,
         description=(
-            "Timeout (seconds) for one ECB Data Portal euro reference-rate lookup. A lookup asks for "
-            "one currency's calendar year, so this budget bounds a single such request rather than "
-            "a whole ledger import."
+            "Timeout (seconds) for one ECB euro reference-rate request: the reference-rate history "
+            "file, or one calendar year of a currency the file has no column for. It bounds a single "
+            "such request rather than a whole ledger import."
         ),
     )

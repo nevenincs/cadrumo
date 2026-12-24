@@ -205,7 +205,7 @@ class TestEveryLookalikeWasGenuinelyAdmittedBefore:
 class TestEveryCapturePathRoutesThroughTheContract:
     """No capture path may re-grow its own copy of the checks."""
 
-    _CAPTURE_SITES = ((declarations_fetch, "capture_row_pdf_artefact"),)
+    _CAPTURE_SITES = ((declarations_fetch, "fetch_row_pdf_artefact"),)
 
     @pytest.mark.parametrize(("module", "function"), _CAPTURE_SITES)
     def test_the_capture_path_calls_the_canonical_validator(self, module: object, function: str) -> None:

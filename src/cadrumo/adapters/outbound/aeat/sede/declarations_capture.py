@@ -6,6 +6,8 @@ Core types:
 
 from __future__ import annotations
 
+import asyncio
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -30,10 +32,15 @@ from .....domain.modelos.filing_kind_evidence import (
 )
 from ..playwright import BrowserContext, Locator, Page, Playwright
 from .declarations_fetch import (
+    RowDocumentAddress,
     capture_row_pdf_artefact,
     capture_submitted_file_artefact,
+    fetch_row_pdf_artefact,
+    fetch_submitted_file_artefact,
     listing_url_for,
     origin_of,
+    take_row_pdf_address,
+    take_submitted_file_address,
 )
 from .declarations_observations import (
     FiledDeclaracionArtefactSink,
@@ -149,26 +156,56 @@ async def _capture_submitted_file_if_available(
                 body=submitted_body,
             )
             artefacts = (submitted_artefact,)
-            began = monotonic()
-            try:
-                casillas, headers, filing_kind_marker, extraction_coverage = read_submitted_file(
-                    snapshot=snapshot,
-                    declaration=declaration,
-                    body=submitted_body,
-                    artefact=submitted_artefact,
-                    operation=operation,
-                )
-            except (RegistryValidationError, SedeParseError) as exc:
-                record_submitted_file_extraction_error(metadata, exc)
-            # Local work between two requests to the AEAT, timed so a slow read is told from a slow answer.
-            log.info(
-                "declarations register submitted file read modelo=%s ejercicio=%d seconds=%.2f figures=%d",
-                declaration.modelo,
-                declaration.ejercicio,
-                monotonic() - began,
-                len(casillas),
+            casillas, headers, filing_kind_marker, extraction_coverage = _submitted_file_figures(
+                declaration=declaration,
+                snapshot=snapshot,
+                operation=operation,
+                body=submitted_body,
+                artefact=submitted_artefact,
+                metadata=metadata,
             )
     return artefacts, casillas, headers, filing_kind_marker, extraction_coverage
+
+
+def _submitted_file_figures(
+    *,
+    declaration: ExpedientesDeclaration,
+    snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
+    body: bytes,
+    artefact: FiledDeclaracionArtefact,
+    metadata: dict[str, str],
+) -> tuple[
+    tuple[ObservedCasillaValue, ...],
+    tuple[ObservedHeaderFact, ...],
+    SubmittedFileFilingKindMarker | None,
+    dict[str, float],
+]:
+    """Read a submitted file's figures, recording a refused read on the return instead of raising."""
+    casillas: tuple[ObservedCasillaValue, ...] = ()
+    headers: tuple[ObservedHeaderFact, ...] = ()
+    filing_kind_marker: SubmittedFileFilingKindMarker | None = None
+    extraction_coverage: dict[str, float] = {}
+    began = monotonic()
+    try:
+        casillas, headers, filing_kind_marker, extraction_coverage = read_submitted_file(
+            snapshot=snapshot,
+            declaration=declaration,
+            body=body,
+            artefact=artefact,
+            operation=operation,
+        )
+    except (RegistryValidationError, SedeParseError) as exc:
+        record_submitted_file_extraction_error(metadata, exc)
+    # Local work beside requests to the AEAT, timed so a slow read is told from a slow answer.
+    log.info(
+        "declarations register submitted file read modelo=%s ejercicio=%d seconds=%.2f figures=%d",
+        declaration.modelo,
+        declaration.ejercicio,
+        monotonic() - began,
+        len(casillas),
+    )
+    return casillas, headers, filing_kind_marker, extraction_coverage
 
 
 def _resolve_captured_casillas(
@@ -313,6 +350,196 @@ async def capture_filed_declaration_observation_from_row(
         metadata=metadata,
         extraction_coverage=extraction_coverage,
         registry_snapshot_ref=snapshot.snapshot_ref,
+    )
+
+
+@dataclass(slots=True)
+class FiledDeclarationDocumentsTaken:
+    """One return's document addresses as the form gave them, downloaded after the form has moved on."""
+
+    declaration: ExpedientesDeclaration
+    authenticated_identity: str
+    snapshot: RegistrySnapshot
+    read_policy: RemoteStateGuardPolicy
+    operation: PinnedAuthorityOperation
+    context: BrowserContext
+    page_opening: asyncio.Lock
+    register_row: FiledDeclaracionArtefact
+    register_row_body: bytes
+    receipt: RowDocumentAddress
+    declaration_copy: RowDocumentAddress | None
+    submitted_file: RowDocumentAddress | None
+    metadata: dict[str, str]
+
+    async def download(self, *, artefact_sink: FiledDeclaracionArtefactSink | None) -> FiledDeclaracionObservation:
+        """Fetch every document at its address and return the return as the form's own capture would.
+
+        A document that cannot be fetched fails the whole download, the
+        submitted file included: the return is then taken again on the form.
+        """
+        declaration = self.declaration
+        began = monotonic()
+        key = (declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id)
+        metadata = dict(self.metadata)
+        artefacts = [
+            store_artefact(artefact_sink, observation_key=key, artefact=self.register_row, body=self.register_row_body),
+        ]
+        receipt, receipt_body = await fetch_row_pdf_artefact(
+            self.context, self.receipt, read_policy=self.read_policy, page_opening=self.page_opening
+        )
+        artefacts.append(store_artefact(artefact_sink, observation_key=key, artefact=receipt, body=receipt_body))
+        declaration_pdf_body: bytes | None = None
+        if self.declaration_copy is not None:
+            declaration_pdf, declaration_pdf_body = await fetch_row_pdf_artefact(
+                self.context, self.declaration_copy, read_policy=self.read_policy, page_opening=self.page_opening
+            )
+            artefacts.append(
+                store_artefact(artefact_sink, observation_key=key, artefact=declaration_pdf, body=declaration_pdf_body)
+            )
+        casillas: tuple[ObservedCasillaValue, ...] = ()
+        headers: tuple[ObservedHeaderFact, ...] = ()
+        filing_kind_marker: SubmittedFileFilingKindMarker | None = None
+        extraction_coverage: dict[str, float] = {}
+        if self.submitted_file is not None:
+            submitted, submitted_body = await fetch_submitted_file_artefact(
+                self.context,
+                self.submitted_file,
+                declaration=declaration,
+                read_policy=self.read_policy,
+                page_opening=self.page_opening,
+            )
+            submitted = store_artefact(artefact_sink, observation_key=key, artefact=submitted, body=submitted_body)
+            artefacts.append(submitted)
+            casillas, headers, filing_kind_marker, extraction_coverage = _submitted_file_figures(
+                declaration=declaration,
+                snapshot=self.snapshot,
+                operation=self.operation,
+                body=submitted_body,
+                artefact=submitted,
+                metadata=metadata,
+            )
+        casillas, extraction_coverage = _resolve_captured_casillas(
+            casillas=casillas,
+            declaration_pdf_body=declaration_pdf_body,
+            declaration=declaration,
+            snapshot=self.snapshot,
+            metadata=metadata,
+            extraction_coverage=extraction_coverage,
+            operation=self.operation,
+        )
+        log.info(
+            "declarations register return downloaded modelo=%s ejercicio=%d documents=%d seconds=%.2f",
+            declaration.modelo,
+            declaration.ejercicio,
+            len(artefacts),
+            monotonic() - began,
+        )
+        return FiledDeclaracionObservation(
+            modelo=declaration.modelo,
+            ejercicio=declaration.ejercicio,
+            period=declaration.period,
+            expediente_id=declaration.expediente_id,
+            status=declaration.estado,
+            presented_at=declaration.presented_at,
+            authenticated_identity=self.authenticated_identity,
+            artefacts=tuple(artefacts),
+            casillas=casillas,
+            headers=headers,
+            filing_kind_marker=filing_kind_marker,
+            metadata=metadata,
+            extraction_coverage=extraction_coverage,
+            registry_snapshot_ref=self.snapshot.snapshot_ref,
+        )
+
+
+async def take_filed_declaration_documents_from_row(
+    session: AeatSession,
+    declaration: ExpedientesDeclaration,
+    *,
+    row_locator: Locator,
+    page: Page,
+    context: BrowserContext,
+    registry_snapshot: RegistrySnapshot | None,
+    operation: PinnedAuthorityOperation,
+    page_opening: asyncio.Lock,
+    through_engine: bool = False,
+) -> FiledDeclarationDocumentsTaken:
+    """Have the form give the address of each of a return's documents, fetching none of them.
+
+    The steps and their order are those of the capture that fetches in place.
+    ``page_opening`` is held throughout, since the form watches the browser
+    for the window a document button opens.
+    """
+    from pydantic import AnyHttpUrl
+
+    engine_page = page if through_engine else None
+    began = monotonic()
+    snapshot = registry_snapshot or registry_snapshot_for_declaration(declaration, operation=operation)
+    read_policy = register_read_guard_policy(declaration, operation=operation)
+    listing_url = AnyHttpUrl(
+        listing_url_for(
+            origin_of(getattr(page, "url", None)), modelo=declaration.modelo, ejercicio=declaration.ejercicio
+        )
+    )
+    register_row, register_row_body = register_row_artefact(declaration, source_url=listing_url)
+    metadata = {"tipo_solicitud": declaration.tipo_solicitud or "", "observaciones": declaration.observaciones or ""}
+    declaration_copy: RowDocumentAddress | None = None
+    submitted_file: RowDocumentAddress | None = None
+    async with page_opening:
+        receipt = await take_row_pdf_address(
+            context=context,
+            row_locator=row_locator,
+            declaration=declaration,
+            cell_index=declaration.justificante_cell_index,
+            kind="justificante_pdf",
+            read_policy=read_policy,
+            engine_page=engine_page,
+        )
+        if bool(declaration.declaration_copy_link_text) and declaration.declaration_copy_cell_index is not None:
+            declaration_copy = await take_row_pdf_address(
+                context=context,
+                row_locator=row_locator,
+                declaration=declaration,
+                cell_index=declaration.declaration_copy_cell_index,
+                kind="declaration_pdf",
+                read_policy=read_policy,
+                engine_page=engine_page,
+            )
+        if bool(declaration.archive_link_text) and declaration.archive_cell_index is not None:
+            try:
+                submitted_file = await take_submitted_file_address(
+                    page=page,
+                    row_locator=row_locator,
+                    declaration=declaration,
+                    cell_index=declaration.archive_cell_index,
+                    read_policy=read_policy,
+                )
+            except (JustificanteFetchError, SedeNavigationError) as exc:
+                # An ended session is not this file's failure: it stops the capture, and the return is asked again.
+                if exc.failure_mode == SedeFailureMode.SESSION_ENDED.value:
+                    raise
+                metadata["submitted_file_capture_error"] = str(exc)
+    log.info(
+        "declarations register return addresses taken modelo=%s ejercicio=%d documents=%d seconds=%.2f",
+        declaration.modelo,
+        declaration.ejercicio,
+        1 + (declaration_copy is not None) + (submitted_file is not None),
+        monotonic() - began,
+    )
+    return FiledDeclarationDocumentsTaken(
+        declaration=declaration,
+        authenticated_identity=(session.identity_nif or "").strip(),
+        snapshot=snapshot,
+        read_policy=read_policy,
+        operation=operation,
+        context=context,
+        page_opening=page_opening,
+        register_row=register_row,
+        register_row_body=register_row_body,
+        receipt=receipt,
+        declaration_copy=declaration_copy,
+        submitted_file=submitted_file,
+        metadata=metadata,
     )
 
 
