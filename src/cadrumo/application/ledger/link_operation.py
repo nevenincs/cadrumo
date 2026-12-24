@@ -463,6 +463,7 @@ def build_ledger_link_definition(
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         refusal_detail_codes=frozenset({LEDGER_LINK_VALIDATION_REFUSAL_CODE}),
+        public_error_detail=True,
     )
 
 

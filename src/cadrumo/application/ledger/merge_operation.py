@@ -19,7 +19,7 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import SplitRole, TransactionLifecycleState
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
@@ -188,8 +188,9 @@ class LedgerMergeExecutor:
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     projection = await asyncio.to_thread(merge)
-                except LedgerWriteRefusedBeforeWriteError:
-                    # The repository refused a row before storing any byte of the one co-commit.
+                except (LedgerWriteRefusedBeforeWriteError, TransactionIdPrefixError):
+                    # The id names no movement to change, or the repository refused a row
+                    # before storing any byte of the one co-commit.
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 await context.events.effect(OperationEffect.UPDATED)
@@ -329,6 +330,7 @@ def build_ledger_merge_definition(
         executor_type=LedgerMergeExecutor,
         build=lambda: LedgerMergeExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        public_error_detail=True,
     )
 
 

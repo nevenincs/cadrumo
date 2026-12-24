@@ -53,6 +53,7 @@ from .actions_common import (
 from .actions_lifecycle import reviewed_exclusion
 from .actions_manual import link_manual_transaction_invoice
 from .batch_update_contracts import LEDGER_BATCH_UPDATE_MAX_ROW_MESSAGES, LedgerBatchRowCause
+from .id_resolution import replaced_transaction_messages
 from .manual_update import attach_manual_transaction_evidence
 from .persistence_ports import LedgerWriteRefusedBeforeWriteError
 from .read_access import resolve_ledger_request_commit_access
@@ -191,7 +192,12 @@ class LedgerRowBatchRun:
         current: Transaction | None,
     ) -> LedgerRowBatchRowResult:
         if current is None:
-            return _refused(row.transaction_id, "not_found")
+            replaced = replaced_transaction_messages(
+                row.transaction_id,
+                resolve_transaction_repository(bucket_id=self.bucket_id, repository=self.ports.transaction_repository),
+                operation=self.ports.operation,
+            )
+            return _refused(row.transaction_id, "not_found", replaced)
         if current.modified_at != row.expected_modified_instant():
             return _refused(row.transaction_id, "changed_since_seen")
         if not takes_changes(current.lifecycle_state):

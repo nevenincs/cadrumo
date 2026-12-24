@@ -50,6 +50,7 @@ from .batch_update_contracts import (
 )
 from .classify_patch import resolve_classification_patch_values
 from .classify_requests import require_primary_classification
+from .id_resolution import replaced_transaction_messages
 from .manual_update import command_from_patch, prepare_manual_transaction_update
 from .models import ManualLedgerTransactionPatch
 from .validation_messages import ledger_refusal_sentence
@@ -168,7 +169,12 @@ def _plan_row(
     transaction_id = row.transaction_id
     current = working.transactions.get(transaction_id)
     if current is None:
-        return _RowPlan(_refusal(transaction_id, "not_found"), working)
+        replaced = replaced_transaction_messages(
+            transaction_id,
+            resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository),
+            operation=ports.operation,
+        )
+        return _RowPlan(_refusal(transaction_id, "not_found", replaced), working)
     if current.modified_at != row.expected_modified_instant():
         return _RowPlan(_refusal(transaction_id, "changed_since_seen"), working)
     if not takes_changes(current.lifecycle_state):

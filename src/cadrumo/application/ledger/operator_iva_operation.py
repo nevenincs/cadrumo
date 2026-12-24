@@ -190,6 +190,7 @@ def build_ledger_operator_iva_definition(
         build=lambda: LedgerOperatorIvaExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         refusal_detail_codes=frozenset({LEDGER_CLASSIFY_VALIDATION_REFUSAL_CODE}),
+        public_error_detail=True,
     )
 
 
