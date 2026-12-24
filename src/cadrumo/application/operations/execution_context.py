@@ -35,6 +35,7 @@ from .persistence.events import (
 from .persistence.journal import OperationPersistedSnapshot, OperationSecureReferenceStore
 from .registry import OperationRegistry
 from .supervisor_snapshot import SnapshotAdvance
+from .write_turn import WriteTurns
 
 _LOGGER = get_logger(__name__)
 
@@ -46,10 +47,12 @@ class _Cancellation:
         context: DefinitionBoundContext,
         acknowledge: Callable[[OperationPersistedSnapshot], Awaitable[OperationPersistedSnapshot]],
         set_deferred: Callable[[OperationPersistedSnapshot, bool], Awaitable[OperationPersistedSnapshot]],
+        section_turns: WriteTurns | None,
     ) -> None:
         self._context = context
         self._acknowledge = acknowledge
         self._set_deferred = set_deferred
+        self._section_turns = section_turns
         self._irreversible_section_depth = 0
         self._irreversible_owner: asyncio.Task[object] | None = None
         self._irreversible_lock = asyncio.Lock()
@@ -89,6 +92,9 @@ class _Cancellation:
         async with AsyncExitStack() as authority:
             if task is not self._irreversible_owner:
                 await authority.enter_async_context(self._irreversible_lock)
+            if self._section_turns is not None and self._irreversible_section_depth == 0:
+                # Waited for before the stop check, so a stop asked for meanwhile still refuses the section.
+                authority.callback(self._section_turns.give_back, await self._section_turns.take())
             if self.cancellation_requested:
                 raise ValueError("cancellation was requested before the irreversible section began")
             if self._irreversible_section_depth == 0:
@@ -147,8 +153,13 @@ class DefinitionBoundContext:
         acknowledge_cancellation: Callable[[OperationPersistedSnapshot], Awaitable[OperationPersistedSnapshot]],
         set_cancellation_deferred: Callable[[OperationPersistedSnapshot, bool], Awaitable[OperationPersistedSnapshot]],
         execution_authority: OperationExecutionAuthority | None = None,
+        section_turns: WriteTurns | None = None,
     ) -> None:
-        """Bind the operation snapshot, registry, clock and transition callbacks for this executor view."""
+        """Bind the operation snapshot, registry, clock and transition callbacks for this executor view.
+
+        ``section_turns`` is given for an operation that takes its profile's
+        write turn for each irreversible section instead of for its whole run.
+        """
         self.registry = registry
         self.clock = clock
         self.resources = resources
@@ -160,6 +171,7 @@ class DefinitionBoundContext:
             context=self,
             acknowledge=acknowledge_cancellation,
             set_deferred=set_cancellation_deferred,
+            section_turns=section_turns,
         )
         self.deadlines = _Deadlines(self)
         self.events = _DefinitionBoundEvents(self)

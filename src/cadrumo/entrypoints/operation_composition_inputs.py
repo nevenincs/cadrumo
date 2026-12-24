@@ -404,6 +404,8 @@ class OperationCompositionInputs:
     #: The capture memory list-shaped reads share for the session's profile; ``None`` shares none.
     #: Its owner closes it when a session ends, which only a composition that hears of that may promise.
     capture_memory: WorkbenchCaptureMemoryOwner | None = None
+    #: A host's own keeper of refused Apply prerequisites; ``None`` keeps them in this composition.
+    edit_prerequisite_store: ModeloEditRefusalProjectionStore | None = None
 
     @cached_property
     def resolved_settings(self) -> Settings:
@@ -438,7 +440,7 @@ class OperationCompositionInputs:
         """
         from ..application.modelo.edit_refusal_projection import ModeloEditRefusalProjectionStore
 
-        return ModeloEditRefusalProjectionStore()
+        return self.edit_prerequisite_store or ModeloEditRefusalProjectionStore()
 
     @cached_property
     def own_accounts(self) -> OwnAccountRepositoryFactory:

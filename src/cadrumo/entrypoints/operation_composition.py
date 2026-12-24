@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from ..application.modelo.calculation_action_ports import CalculationActionPortsFactory
     from ..application.modelo.dependency_read_ports import DependencyReadPortsFactory
     from ..application.modelo.edit_receipt_ports import ModeloEditReceiptRepositoryFactory
+    from ..application.modelo.edit_refusal_projection import ModeloEditRefusalProjectionStore
     from ..application.modelo.export_ports import ModeloExportPortsFactory
     from ..application.modelo.filing_action_ports import FilingActionPortsFactory
     from ..application.modelo.history_ports import ModeloHistoryPortsFactory
@@ -705,6 +706,7 @@ def compose_operation_dependencies(
     door_switch_store: DoorSwitchStoreFactory | None = None,
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None = None,
     capture_memory: WorkbenchCaptureMemoryOwner | None = None,
+    edit_prerequisite_store: ModeloEditRefusalProjectionStore | None = None,
     fixed_clock_instant: datetime | None = None,
     second_process_reads: SecondProcessReads | None = None,
 ) -> OperationComposedServices:
@@ -725,7 +727,9 @@ def compose_operation_dependencies(
     is refused. ``capture_memory`` is the owner of what
     this graph's reads keep for one session, for a host that reads through it
     as well; without one the graph owns a fresh owner. Either way the services
-    close it whenever a session ends. ``fixed_clock_instant`` is the test-host
+    close it whenever a session ends. ``edit_prerequisite_store`` replaces the
+    graph's own memory of refused Apply prerequisites, for a process that
+    serves no Apply and so must not answer for one. ``fixed_clock_instant`` is the test-host
     fixed clock a profile worker admitted: the supervisor runs each operation's
     application work at that instant, and the journal then keeps wall time,
     because a frozen journal stamp would precede the wall stamps around it.
@@ -785,6 +789,7 @@ def compose_operation_dependencies(
         secret_reply_opener=secret_reply_opener,
         door_switch_store=door_switch_store,
         capture_memory=capture_memory,
+        edit_prerequisite_store=edit_prerequisite_store,
     )
     resolved_settings = inputs.resolved_settings
     storage_root = effective_storage_root(settings=resolved_settings)

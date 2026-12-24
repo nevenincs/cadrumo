@@ -83,6 +83,7 @@ from .supervisor_settlement import SupervisorSettlementMixin
 from .supervisor_snapshot import SnapshotAdvance
 from .supervisor_submission import SupervisorSubmissionMixin
 from .typed_financial_operand_submission import OperationTypedFinancialOperandBroker
+from .write_turn import WriteTurns
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -90,6 +91,9 @@ if TYPE_CHECKING:
     from .second_process_read import SecondProcessReads
 
 _log = get_logger(__name__)
+
+# The longest one write keeps the profile's other writes waiting before they run beside it.
+_WRITE_TURN_HOLD_SECONDS = 60.0
 
 
 def _validate_supervisor_configuration(
@@ -162,6 +166,7 @@ class OperationSupervisor(
         self._clock = clock
         self._fixed_clock_instant = fixed_clock_instant
         self._second_process_reads = second_process_reads
+        self._write_turns = WriteTurns(hold_seconds=_WRITE_TURN_HOLD_SECONDS)
         self._lease_duration = lease_duration
         self._execution_timeout = execution_timeout
         self._cleanup_timeout = cleanup_timeout

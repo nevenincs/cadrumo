@@ -74,6 +74,7 @@ from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.provenance import OperationAdmissionProvenance
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.second_process_read import reads_in_serving_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .run_index import (
@@ -557,6 +558,8 @@ async def read_operation_history(
     )
 
 
+# It indexes and settles the run index as it reads, beside the indexer of the process that journals.
+@reads_in_serving_process
 class OperationHistoryListExecutor:
     """Read the history inside the exact profile worker, journaling nothing."""
 

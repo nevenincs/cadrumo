@@ -25,6 +25,7 @@ from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationSchemaBindingV1,
 )
+from ..operations.second_process_read import reads_in_serving_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .evidence import PurchaseInvoiceEvidenceService
@@ -96,6 +97,8 @@ class LedgerEvidenceExtractExecutionResult(BaseModel):
     result: LedgerEvidenceExtractProjection
 
 
+# The model run it asks for is bound to the operation only where the operation is supervised.
+@reads_in_serving_process
 class LedgerEvidenceExtractExecutor:
     """Extract one verified source on the reading role's selected lane."""
 

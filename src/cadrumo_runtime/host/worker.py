@@ -238,6 +238,7 @@ def _serve_connected_worker(
             identity,
             storage_root=options.storage_root,
             generation=lambda: operations.pinned().generation.logical_generation,
+            caller=lambda admitted: operations.execution_caller(admitted),
         )
         custody.material_released = second_process.key_released
         operations = ProfileWorkerOperationHost(

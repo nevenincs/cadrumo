@@ -353,7 +353,7 @@ class ProfileWorkerOperationHost:
                 workbench_home_reader=self._workbench_home,
                 profile_rotation_finalizer=self._finalize_password_rotation,
                 modelo_profile_resolver=self._modelo_profile,
-                execution_caller_reader=self._execution_caller,
+                execution_caller_reader=self.execution_caller,
                 sede_view_stream_opener=None if self._view_streams is None else self._open_sede_view,
                 profile_data_key_lender=self._lend_profile_data_key,
                 secret_reply_opener=self._open_secret_reply,
@@ -470,6 +470,9 @@ class ProfileWorkerOperationHost:
         # The person's key is held from the admission on, which is all the upgrade needs.
         if services is not None and not self.closed:
             await self._adopt_profile_store(services)
+            if self._second_process is not None:
+                # Started only now: its registry must pin the generation this worker composed over.
+                self._second_process.prepare()
 
     def _compose_ahead(self, freeze_epoch: int | None) -> None:
         """Compose for the person, then freeze the warm heap unless a session ended since ``freeze_epoch``."""
@@ -597,7 +600,7 @@ class ProfileWorkerOperationHost:
         with startup_phase(_log, "worker_operation_prepare"):
             self.composed()
 
-    def _execution_caller(self, identity: OperationIdentity) -> OperationExecutionCaller:
+    def execution_caller(self, identity: OperationIdentity) -> OperationExecutionCaller:
         """Answer from this worker's own admission binding, never from caller-supplied facts."""
         if self.execution is None or self.closed:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)

@@ -1,4 +1,4 @@
-"""A profile worker's second process answers ledger reads with what the worker itself would answer."""
+"""A profile worker's second processes answer its reads as the worker would, beside writes that take turns."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import asyncio
 import json
 import sys
 import time
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -14,6 +16,7 @@ import psutil
 import pytest
 
 from cadrumo.adapters.persistence.storage.custody.tests.automation_support import MemoryNativePort
+from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
@@ -39,12 +42,13 @@ pytestmark = [
 ]
 
 _ROWS = 300
+_LARGER_ROWS = 1500
 _BUDGET_SECONDS = 120.0
 _STATEMENT_YEAR = filing_year_envelope().horizon - 1
 
 
-def _run(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Run one operation to its end and return its result document, or ``None`` when it stores none to read."""
+def _start(client: FrontendClient, definition_id: str, payload: dict[str, Any], *, settle_wait_ms: int = 0) -> str:
+    """Submit and start one operation, and return its id without waiting for its end."""
     deadline = time.monotonic() + _BUDGET_SECONDS
     contract = client.contract(definition_id, deadline=deadline)
     subject = expected_operation_subject(contract.subject_reference, profile_id=client.profile_id, payload=payload)
@@ -57,39 +61,51 @@ def _run(client: FrontendClient, definition_id: str, payload: dict[str, Any]) ->
             definition_id=definition_id,
             subject_ref=subject,
             payload_json=json.dumps(payload),
-            settle_wait_ms=10_000,
+            settle_wait_ms=settle_wait_ms,
         ),
         deadline=deadline,
     )
     assert isinstance(ran, OperationRan)
     assert ran.started, ran.start_refusal
-    observation = ran.observation
-    while not (
-        isinstance(observation, OperationObservationSuccessV1) and observation.projection.terminal_condition is not None
-    ):
+    return ran.receipt.operation_id
+
+
+def _observe(client: FrontendClient, operation_id: str) -> OperationPublicProjectionV1:
+    observed = client.operation(
+        OperationObserve(
+            request_id=uuid4(),
+            profile_id=client.profile_id,
+            session_id=client.session_id,
+            observation=OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=1),
+        ),
+        deadline=time.monotonic() + _BUDGET_SECONDS,
+    )
+    assert isinstance(observed, OperationObserved)
+    assert isinstance(observed.observation, OperationObservationSuccessV1)
+    return observed.observation.projection
+
+
+def _settled(client: FrontendClient, operation_id: str) -> OperationPublicProjectionV1:
+    deadline = time.monotonic() + _BUDGET_SECONDS
+    while True:
+        projection = _observe(client, operation_id)
+        if projection.terminal_condition is not None:
+            return projection
         assert time.monotonic() < deadline
         time.sleep(0.02)
-        observed = client.operation(
-            OperationObserve(
-                request_id=uuid4(),
-                profile_id=client.profile_id,
-                session_id=client.session_id,
-                observation=OperationObservationRequestV1(
-                    operation_id=ran.receipt.operation_id, after_cursor=0, page_limit=1
-                ),
-            ),
-            deadline=deadline,
-        )
-        assert isinstance(observed, OperationObserved)
-        observation = observed.observation
-    projection = observation.projection
+
+
+def _run(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Run one operation to its end and return its result document, or ``None`` when it stores none to read."""
+    operation_id = _start(client, definition_id, payload, settle_wait_ms=10_000)
+    projection = _settled(client, operation_id)
     assert projection.terminal_condition is not None
     assert projection.terminal_condition.value == "succeeded"
     if projection.result_ref is None:
         return None
     return client.read_result_document(
         OperationResultProjectionRequestV1(
-            operation_id=ran.receipt.operation_id,
+            operation_id=operation_id,
             terminal_revision=projection.revision,
             definition_contract_digest=projection.definition_contract.definition_contract_digest,
             result_schema=projection.definition_contract.result_schema,
@@ -117,10 +133,11 @@ def _processor_seconds(processes: list[psutil.Process]) -> float:
     return total
 
 
-def _statement(path: Path) -> None:
+def _statement(path: Path, *, rows: int = _ROWS, month: int = 3) -> None:
     lines = ["date,payee,reference,amount,currency,memo"]
     lines.extend(
-        f"{_STATEMENT_YEAR}-03-{1 + n % 28:02d},Payee {n},Ref {n},-{n + 1}.00,EUR,row-{n}" for n in range(_ROWS)
+        f"{_STATEMENT_YEAR}-{month:02d}-{1 + n % 28:02d},Payee {month}-{n},Ref {month}-{n},-{n + 1}.00,EUR,row-{month}-{n}"
+        for n in range(rows)
     )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
 
@@ -131,7 +148,9 @@ def _rows(document: dict[str, Any] | None) -> list[dict[str, Any]]:
     return list(projection["items"])
 
 
-def test_reads_in_the_second_process_match_the_worker_and_follow_its_writes(tmp_path: Path) -> None:
+@contextmanager
+def _signed_in(tmp_path: Path, name: str) -> Generator[tuple[FrontendClient, str]]:
+    """Serve one synthetic profile from a real runtime and worker, signed in, with one statement imported."""
     with worker_profiles(tmp_path) as (root, targets):
         profile_id: UUID = targets[0][0].binding.profile_id
         endpoint = WindowsEndpoint(storage_root=root)
@@ -140,7 +159,7 @@ def test_reads_in_the_second_process_match_the_worker_and_follow_its_writes(tmp_
         with serving_runtime(
             endpoint,
             root,
-            capture_login=lambda _channel: SyntheticLogin("second-process-reads"),
+            capture_login=lambda _channel: SyntheticLogin(name),
             secret_store=lambda: native,
             workers=4,
             drain_seconds=60,
@@ -157,48 +176,135 @@ def test_reads_in_the_second_process_match_the_worker_and_follow_its_writes(tmp_
                     "ledger.import",
                     {"profile_id": str(profile_id), "files": [str(statement)], "provider": "csv"},
                 )
-                listing = {"profile_id": str(profile_id), "limit": _ROWS}
-
-                # No second process exists yet, so the worker answers this one itself and starts one.
-                assert _second_processes() == []
-                from_worker = _rows(_run(client, "ledger.list", listing))
-                assert len(from_worker) == _ROWS
-
-                # An idle second process whose processor time grows across a read is the one that ran it.
-                deadline = time.monotonic() + _BUDGET_SECONDS
-                while True:
-                    assert time.monotonic() < deadline, "no read ran in a second process"
-                    assert _rows(_run(client, "ledger.list", listing)) == from_worker
-                    second = _second_processes()
-                    if not second:
-                        continue
-                    settled = _processor_seconds(second)
-                    time.sleep(0.5)
-                    if _processor_seconds(second) != settled:
-                        continue
-                    assert _rows(_run(client, "ledger.list", listing)) == from_worker
-                    if _processor_seconds(second) > settled:
-                        break
-
-                changed = from_worker[0]["transaction"]["transaction_id"]
-                _run(
-                    client,
-                    "ledger.exclude",
-                    {"profile_id": str(profile_id), "transaction_id": changed, "reason": "second process read"},
-                )
-                after_write = _rows(_run(client, "ledger.list", listing))
-                assert after_write != from_worker
-                assert [row for row in after_write if row["transaction"]["transaction_id"] != changed] == [
-                    row for row in from_worker if row["transaction"]["transaction_id"] != changed
-                ]
-
-                check = _run(client, "ledger.check", {"profile_id": str(profile_id), "every_period": True})
-                assert check is not None
-                started = _second_processes()
-                assert started
+                yield client, str(profile_id)
             finally:
                 client.close()
-        deadline = time.monotonic() + 30
-        while any(process.is_running() for process in started):
-            assert time.monotonic() < deadline, "a second process outlived its worker"
-            time.sleep(0.1)
+
+
+def _quiet_second_processes() -> list[psutil.Process]:
+    """Wait until a second process has started and none is using the processor, and return them."""
+    deadline = time.monotonic() + _BUDGET_SECONDS
+    while True:
+        assert time.monotonic() < deadline, "no second process became ready"
+        second = _second_processes()
+        if second:
+            settled = _processor_seconds(second)
+            time.sleep(0.5)
+            if _processor_seconds(second) == settled:
+                return second
+        time.sleep(0.1)
+
+
+def _read_in_second_process(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Run one read and require that a second process, idle before it, spent processor time on it."""
+    deadline = time.monotonic() + _BUDGET_SECONDS
+    while True:
+        assert time.monotonic() < deadline, f"{definition_id} never ran in a second process"
+        second = _quiet_second_processes()
+        settled = _processor_seconds(second)
+        document = _run(client, definition_id, payload)
+        assert document is not None
+        if _processor_seconds(second) > settled:
+            return document
+
+
+def _read_in_worker(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Run one read with every second process stopped, so the worker answers it itself."""
+    for process in _second_processes():
+        with suppress(psutil.Error):
+            process.kill()
+            process.wait(timeout=30)
+    document = _run(client, definition_id, payload)
+    assert document is not None
+    return document
+
+
+def test_reads_in_a_second_process_match_the_worker_and_see_every_acknowledged_write(tmp_path: Path) -> None:
+    with _signed_in(tmp_path, "second-process-reads") as (client, profile_id):
+        period = {"filing_year": _STATEMENT_YEAR, "code": "1T"}
+        listing = {"profile_id": profile_id, "limit": _ROWS}
+        reads: dict[str, tuple[str, dict[str, Any]]] = {
+            "list": ("ledger.list", listing),
+            "check": ("ledger.check", {"profile_id": profile_id, "period": period}),
+            "check-all": ("ledger.check", {"profile_id": profile_id, "every_period": True}),
+            "preflight": ("ledger.preflight", {"profile_id": profile_id, "period": period}),
+            "status": ("ledger.status", {"profile_id": profile_id, "period": period}),
+        }
+        before = _rows(_read_in_second_process(client, "ledger.list", listing))
+        assert len(before) == _ROWS
+
+        # The write is acknowledged by the worker; the read that follows runs in another process.
+        changed = before[0]["transaction"]["transaction_id"]
+        _run(
+            client, "ledger.exclude", {"profile_id": profile_id, "transaction_id": changed, "reason": "second process"}
+        )
+        after = _rows(_read_in_second_process(client, "ledger.list", listing))
+        assert after != before
+        assert [row for row in after if row["transaction"]["transaction_id"] != changed] == [
+            row for row in before if row["transaction"]["transaction_id"] != changed
+        ]
+
+        elsewhere = {name: _read_in_second_process(client, *read) for name, read in reads.items()}
+        in_worker = {name: _read_in_worker(client, *read) for name, read in reads.items()}
+        assert in_worker == elsewhere
+
+
+def test_a_read_is_served_beside_a_running_write_and_writes_take_turns_in_arrival_order(tmp_path: Path) -> None:
+    with _signed_in(tmp_path, "write-turns") as (client, profile_id):
+        listing = {"profile_id": profile_id, "limit": _ROWS}
+        before = _rows(_read_in_second_process(client, "ledger.list", listing))
+        larger = tmp_path / "larger.csv"
+        _statement(larger, rows=_LARGER_ROWS, month=4)
+
+        first = _start(client, "ledger.import", {"profile_id": profile_id, "files": [str(larger)], "provider": "csv"})
+        refused = _start(
+            client,
+            "ledger.exclude",
+            {"profile_id": profile_id, "transaction_id": "0" * 64, "reason": "names no stored row"},
+        )
+        kept = before[0]["transaction"]
+        last = _start(
+            client,
+            "ledger.exclude.batch",
+            {
+                "profile_id": profile_id,
+                "rows": [{"transaction_id": kept["transaction_id"], "expected_modified_at": kept["modified_at"]}],
+                "reason": "queued behind the import",
+            },
+        )
+
+        # The read is answered while the first write still runs and the others wait their turn behind it.
+        second = _quiet_second_processes()
+        settled = _processor_seconds(second)
+        during = _rows(_run(client, "ledger.list", listing))
+        waiting = [_observe(client, operation_id).terminal_condition for operation_id in (first, refused, last)]
+        assert waiting == [None, None, None]
+        assert _processor_seconds(second) > settled
+        assert during == before
+
+        ended: dict[str, float] = {}
+        deadline = time.monotonic() + _BUDGET_SECONDS
+        while len(ended) < 3:
+            assert time.monotonic() < deadline
+            for operation_id in (first, refused, last):
+                if operation_id not in ended and _observe(client, operation_id).terminal_condition is not None:
+                    ended[operation_id] = time.monotonic()
+            time.sleep(0.01)
+        assert list(ended) == [first, refused, last]
+        conditions = [_settled(client, operation_id).terminal_condition for operation_id in (first, refused, last)]
+        assert [None if condition is None else condition.value == "succeeded" for condition in conditions] == [
+            True,
+            False,
+            True,
+        ]
+
+        # Each write was acknowledged before this read began, and a second process shows them all.
+        everything = _read_in_second_process(client, "ledger.list", listing)
+        assert everything.get("projection", everything)["total"] == _ROWS + _LARGER_ROWS
+        assert _rows(everything) != before
+        started = _second_processes()
+        assert started
+    deadline = time.monotonic() + 30
+    while any(process.is_running() for process in started):
+        assert time.monotonic() < deadline, "a second process outlived its worker"
+        time.sleep(0.1)

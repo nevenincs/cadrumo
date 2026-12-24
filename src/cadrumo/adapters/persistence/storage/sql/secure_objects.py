@@ -15,6 +15,7 @@ from .....core.classification.policies import SensitivityClass
 from .....core.errors.hierarchy import InternalInvariantError
 from .....core.external_constants import UTF_8_ENCODING
 from .....core.logging import get_logger
+from .....core.reading_process import refuse_migration_in_reading_process
 from .....core.secure_object_write import SecureObjectWrite
 from .....core.time.clock import now as clock_utc_now
 from .....core.time.clock import wall_now
@@ -1130,6 +1131,7 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         old_targets = self._old_migration_targets(unique_targets, records, stored_versions)
         if not old_targets:
             return records
+        refuse_migration_in_reading_process()
         validate_upgraded_payloads({key: record.payload for key, record in records.items()})
         self._apply_migration_targets(old_targets, records, write_provenance)
         return records

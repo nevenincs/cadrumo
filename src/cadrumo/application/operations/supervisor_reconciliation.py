@@ -41,6 +41,7 @@ from .supervisor_execution import fixed_clock_application_work
 from .supervisor_host import SupervisorHost
 from .supervisor_lease import declared_lease_scope_reference
 from .supervisor_snapshot import SnapshotAdvance
+from .write_turn import WriteTurnScope, write_turn_scope
 
 if TYPE_CHECKING:
     pass
@@ -384,16 +385,19 @@ class SupervisorReconciliationMixin(SupervisorHost):
                 result_ref = await self._execute_with_deadlines(
                     identity=snapshot.identity,
                     context=context,
-                    executor=invoke_authorized(
-                        self._execution_authority,
-                        identity=snapshot.identity,
-                        request=request,
-                        action=AccessAction.RESUME,
-                        executor=lambda: run_with_model_runs(
-                            operation_model_run_port(self._execution_authority, snapshot.identity),
-                            fixed_clock_application_work(
-                                self._fixed_clock_instant,
-                                resumable_executor.resume(request, checkpoint, executor_context),
+                    executor=self._write_turns.run(
+                        write_turn_scope(definition),
+                        invoke_authorized(
+                            self._execution_authority,
+                            identity=snapshot.identity,
+                            request=request,
+                            action=AccessAction.RESUME,
+                            executor=lambda: run_with_model_runs(
+                                operation_model_run_port(self._execution_authority, snapshot.identity),
+                                fixed_clock_application_work(
+                                    self._fixed_clock_instant,
+                                    resumable_executor.resume(request, checkpoint, executor_context),
+                                ),
                             ),
                         ),
                     ),
@@ -406,6 +410,7 @@ class SupervisorReconciliationMixin(SupervisorHost):
 
     @override
     def _build_context(self, snapshot: OperationPersistedSnapshot) -> DefinitionBoundContext:
+        scope = write_turn_scope(self._require_pinned_definition(snapshot))
         return DefinitionBoundContext(
             snapshot=snapshot,
             registry=self.registry,
@@ -416,6 +421,7 @@ class SupervisorReconciliationMixin(SupervisorHost):
             acknowledge_cancellation=self._acknowledge_cancellation,
             set_cancellation_deferred=self.set_cancellation_deferred,
             execution_authority=self._execution_authority,
+            section_turns=self._write_turns if scope is WriteTurnScope.SECTION else None,
         )
 
     async def _record_reconciliation(

@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from .secret_submission import EphemeralSecretBroker, OperationSecretRequirement
     from .supervisor_snapshot import SnapshotAdvance
     from .typed_financial_operand_submission import OperationTypedFinancialOperandBroker
+    from .write_turn import WriteTurns
 
 
 class SupervisorHost:
@@ -75,6 +76,7 @@ class SupervisorHost:
         _clock: Callable[[], datetime]
         _fixed_clock_instant: datetime | None
         _second_process_reads: SecondProcessReads | None
+        _write_turns: WriteTurns
         _execution_timeout: timedelta | None
         _cleanup_timeout: timedelta | None
         _response_authority_issuer: OperationResponseAuthorityIssuer | None
