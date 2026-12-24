@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..aggregation.iva_transaction import IvaTransactionAdmissions
 
 if TYPE_CHECKING:
+    from ...core.period import Period
     from ...domain.transactions.date_partition import LedgerDatePartition
     from ...domain.transactions.dates import TransactionDateKind
     from ...domain.transactions.models import Transaction, TransactionCatalogue
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+    from ..aggregation.invoice_iva_source import PeriodInvoiceIvaSide
 
 
 class MemoizedTransactionCatalogueRepository:
@@ -28,18 +31,57 @@ class MemoizedTransactionCatalogueRepository:
         "_dated_catalogues",
         "_dated_ids",
         "_id_catalogues",
+        "_invoice_sides",
         "_partition_catalogues",
         "_repository",
+        "iva_admissions",
     )
 
     def __init__(self, repository: TransactionCatalogueRepositoryProtocol) -> None:
         """Wrap the repository and start with every catalogue view uncached."""
         self._repository = repository
+        self.iva_admissions = IvaTransactionAdmissions()
         self._date_range_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
         self._id_catalogues: dict[tuple[str, ...], TransactionCatalogue] = {}
         self._partition_catalogues: dict[tuple[date, date], LedgerDatePartition] = {}
         self._dated_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
         self._dated_ids: dict[tuple[TransactionDateKind, date | None, date | None], Mapping[str, date]] = {}
+        self._invoice_sides: dict[tuple[str, Period], tuple[tuple[object, ...], PeriodInvoiceIvaSide]] = {}
+
+    def period_invoice_iva_side(
+        self,
+        bucket_id: str,
+        period: Period,
+        sources: tuple[object, ...],
+        compute: Callable[[], PeriodInvoiceIvaSide],
+    ) -> PeriodInvoiceIvaSide:
+        """Return the invoice side ``compute`` makes of ``sources`` for the period, computing it at most once.
+
+        The kept side is served only for the very rows, invoices and authority
+        it was computed from, so a reader holding those of another read
+        computes its own.
+        """
+        key = (bucket_id, period)
+        kept = self._invoice_sides.get(key)
+        if (
+            kept is not None
+            and len(kept[0]) == len(sources)
+            and all(held is given for held, given in zip(kept[0], sources, strict=True))
+        ):
+            return kept[1]
+        side = compute()
+        self._invoice_sides[key] = (sources, side)
+        return side
+
+    def forget(self) -> None:
+        """Drop every kept read and everything derived from one."""
+        self._date_range_catalogues.clear()
+        self._id_catalogues.clear()
+        self._partition_catalogues.clear()
+        self._dated_catalogues.clear()
+        self._dated_ids.clear()
+        self._invoice_sides.clear()
+        self.iva_admissions.forget()
 
     @property
     def bucket_id(self) -> str:
@@ -201,11 +243,7 @@ class MemoizedTransactionCatalogueRepository:
     def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:
         """Delegate a :class:`TransactionCatalogue` write to the authority repository."""
         self._repository.save(catalogue, operation=operation)
-        self._date_range_catalogues.clear()
-        self._id_catalogues.clear()
-        self._partition_catalogues.clear()
-        self._dated_catalogues.clear()
-        self._dated_ids.clear()
+        self.forget()
 
 
 __all__ = ["MemoizedTransactionCatalogueRepository"]

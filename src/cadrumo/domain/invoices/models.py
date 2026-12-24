@@ -200,6 +200,11 @@ _AUTHENTICATED_STORED_READ_KEY: Final[str] = "_invoice_authenticated_stored_read
 _VALIDATION_MEMO_KEY: Final[str] = "_invoice_validation_memo"
 
 
+def invoice_validation_context(memo: GovernedValidationMemo) -> dict[str, object]:
+    """Return the validation context entry through which an invoice's own validators answer from ``memo``."""
+    return {_VALIDATION_MEMO_KEY: memo}
+
+
 def _memo_from_context(context: object) -> GovernedValidationMemo | None:
     if is_object_mapping(context):
         memo = context.get(_VALIDATION_MEMO_KEY)
@@ -1825,7 +1830,7 @@ def load_invoice(
             if isinstance(data, Mapping)
             else data
         )
-        extra: dict[str, object] = {_VALIDATION_MEMO_KEY: active_memo}
+        extra = invoice_validation_context(active_memo)
         if authenticated_stored_read:
             extra[_AUTHENTICATED_STORED_READ_KEY] = AUTHENTICATED_STORED_READ
         invoice = Invoice.model_validate(

@@ -72,6 +72,10 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return False
 
     @override
+    def stored_relation_override_keys(self, catalogue: CalculationRevisionCatalogue) -> None:
+        return None
+
+    @override
     def load_revisioned(
         self, *, operation: PinnedAuthorityOperation | None = None
     ) -> tuple[CalculationRevisionCatalogue, str]:

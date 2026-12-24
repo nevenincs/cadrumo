@@ -21,6 +21,7 @@ from ...adapters.outbound.aeat.sede.errors import SedeFailureMode, SedeNavigatio
 from ...adapters.persistence.operations.journal import OperationJournalRepository
 from ...adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...application.live.notification_ports import (
+    NotificationDocumentsPull,
     NotificationsPorts,
     NotificationsSnapshot,
     NotificationType,
@@ -179,6 +180,24 @@ def _snapshot() -> NotificationsSnapshot:
     )
 
 
+@asynccontextmanager
+async def _open_browser(session: object, *, settings: object) -> AsyncGenerator[object]:
+    yield SimpleNamespace(session=session, settings=settings)
+
+
+class _Documents:
+    """Counts the listed messages as not read, which is what the listed row is."""
+
+    async def pull_missing(
+        self, *, rows: tuple[RemoteNotification, ...], **_kwargs: object
+    ) -> NotificationDocumentsPull:
+        assert all(row.leida is not True for row in rows)
+        return NotificationDocumentsPull(not_read=tuple(row.certificado_id for row in rows))
+
+    def list_documents(self, *, bucket_id: str) -> tuple[()]:
+        raise AssertionError(f"a capture does not list the documents of {bucket_id}")
+
+
 def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -189,8 +208,10 @@ def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
     repository = _SnapshotRepository(events)
 
     class Query:
-        async def fetch(self, session: object, *, settings: object) -> NotificationsSnapshot:
-            del settings
+        open_browser = staticmethod(_open_browser)
+
+        async def fetch(self, session: object, *, settings: object, browser: object) -> NotificationsSnapshot:
+            del settings, browser
             assert cast(Any, session).identity_nif == "X0001500M"
             events.append("remote-fetch")
             return _snapshot()
@@ -198,6 +219,7 @@ def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
     ports = NotificationsPorts(
         snapshot_query=cast(Any, Query()),
         snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
+        documents=_Documents(),
     )
     composition = SimpleNamespace(
         notifications_ports=ports,
@@ -273,7 +295,13 @@ def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
         "persisted_at",
         "row_count",
         "source_url",
+        "listed_at_aeat",
+        "documents_stored",
+        "documents_already_held",
+        "documents_not_read",
+        "documents_failed",
     }
+    assert (projection.documents_stored, projection.documents_not_read, projection.documents_failed) == (0, 1, ())
 
 
 def _supervised_capture(
@@ -301,6 +329,7 @@ def _supervised_capture(
     ports = NotificationsPorts(
         snapshot_query=cast(Any, query),
         snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
+        documents=_Documents(),
     )
     composition = SimpleNamespace(
         notifications_ports=ports,
@@ -369,8 +398,10 @@ def test_supervisor_settles_capture_with_fresh_commit_and_dedup_receipts(
         repository = _SnapshotRepository(events, bucket_id=profile.bucket_id)
 
         class Query:
-            async def fetch(self, session: object, *, settings: object) -> NotificationsSnapshot:
-                del settings
+            open_browser = staticmethod(_open_browser)
+
+            async def fetch(self, session: object, *, settings: object, browser: object) -> NotificationsSnapshot:
+                del settings, browser
                 assert cast(Any, session).identity_nif == "X0001500M"
                 events.append("remote-fetch")
                 return _snapshot()
@@ -460,6 +491,12 @@ def test_an_ended_aeat_session_during_the_notifications_query_settles_as_its_own
             translated_message="adapters.sede.errors.session_expired_nav_failed",
         )
 
+    @asynccontextmanager
+    async def opened_browser(session: object, *, settings: object) -> AsyncGenerator[object]:
+        del session, settings
+        yield object()
+
+    monkeypatch.setattr(live_state_composition, "open_notifications_browser", opened_browser)
     monkeypatch.setattr(live_state_composition, "fetch_notifications_query", failing_query)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile, bundled_indexed_authority().operation() as authority:
         events: list[str] = []

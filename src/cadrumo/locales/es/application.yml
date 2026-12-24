@@ -5511,6 +5511,8 @@ application:
           la AEAT
         local_justificante: 'Modelo %{modelo}, %{period}: justificante leído de un
           PDF local'
+        message_waiting: 'Pendiente en la AEAT, cuenta como notificada el %{date}
+          como muy pronto: %{subject}'
       holiday_coverage:
         calendar_unavailable: calendario de festivos no disponible; el plazo original
           no se ha comprobado

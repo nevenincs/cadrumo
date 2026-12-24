@@ -13,12 +13,15 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import output_language
 from ....core.notificacion_estado_servicio import NotificacionEstadoServicio
 from ....core.post_filing_event import ACTIONABLE_POST_FILING_EVENT_KINDS, PostFilingEventKind
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...live.notification_ports import RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
+from ...modelo.value_presentation import date_words
 from ..calendar_events import actionable_post_filing_events, calendar_events_from_notification_snapshots
 from ..calendar_models import OverviewCalendarRange
 from .calendar_test_support import BUCKET_ID, SOURCE_URL
@@ -86,16 +89,50 @@ def test_an_accessed_row_projects_as_accedida_past_the_window() -> None:
     assert event.notificacion_estado_servicio is NotificacionEstadoServicio.ACCEDIDA
 
 
-def test_an_undelivered_row_projects_as_no_entregada() -> None:
-    """A pendiente row has no puesta a disposicion, so no window has started.
+@pytest.mark.parametrize("as_of_day", [11, 19, 20, 31])
+def test_a_waiting_row_names_its_earliest_day_of_service_and_never_claims_it(as_of_day: int) -> None:
+    """A waiting row carries only its issue date, so the ten days give a lower bound.
 
-    The row still projects (it falls back to ``fecha_emision`` for its event
-    date), which is why the state must be NO_ENTREGADA rather than absent: an
-    absent state would be indistinguishable from a non-notification event.
+    Issued on day 10, it can count as notified on day 20 at the earliest. The
+    state stays EN_PLAZO after that day: AEAT, not the calendar, says when it
+    was served.
     """
-    event = _project_one(leida=None, as_of=date(_YEAR, 3, 31), fecha_notificacion=None)
+    event = _project_one(leida=None, as_of=date(_YEAR, 3, as_of_day), fecha_notificacion=None)
 
-    assert event.notificacion_estado_servicio is NotificacionEstadoServicio.NO_ENTREGADA
+    assert event.notificacion_estado_servicio is NotificacionEstadoServicio.EN_PLAZO
+    assert event.notified_not_before == date(_YEAR, 3, 20)
+    assert date_words(date(_YEAR, 3, 20), OutputLanguage(output_language())) in event.summary
+    assert "Notificación cuyo concepto" in event.summary
+
+
+def test_a_waiting_row_with_a_long_subject_keeps_its_date() -> None:
+    """The elided summary loses the end of the subject, never the date."""
+    snapshot = _snapshot(leida=None, fecha_notificacion=None)
+    row = snapshot.rows[0].model_copy(update={"concepto": "Notificación " * 19})
+    with bundled_indexed_authority().operation() as operation:
+        (event,) = calendar_events_from_notification_snapshots(
+            (snapshot.model_copy(update={"rows": (row,)}),), _RANGE, as_of=date(_YEAR, 3, 13), operation=operation
+        )
+
+    assert date_words(date(_YEAR, 3, 20), OutputLanguage(output_language())) in event.summary
+
+
+def test_a_communication_without_a_date_names_no_day_of_service() -> None:
+    """A plain communication is notified by neither access nor lapse."""
+    snapshot = _snapshot(leida=None, fecha_notificacion=None)
+    row = snapshot.rows[0].model_copy(update={"tipo": "comunicacion"})
+    with bundled_indexed_authority().operation() as operation:
+        (event,) = calendar_events_from_notification_snapshots(
+            (snapshot.model_copy(update={"rows": (row,)}),), _RANGE, as_of=date(_YEAR, 3, 13), operation=operation
+        )
+
+    assert event.notified_not_before is None
+    assert event.summary == row.concepto
+
+
+def test_a_notified_row_names_no_earliest_day() -> None:
+    """AEAT's own date of notification replaces the lower bound."""
+    assert _project_one(leida=False, as_of=date(_YEAR, 3, 21)).notified_not_before is None
 
 
 def test_a_deemed_served_plain_notificacion_reaches_the_actionable_set() -> None:

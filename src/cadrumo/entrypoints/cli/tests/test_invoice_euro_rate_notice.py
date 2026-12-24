@@ -48,9 +48,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtu
 
 _PROFILE = UUID("50505050-5050-4505-8505-505050505050")
 # Both provider paths are deterministic and network-free. The USD test transport
-# explicitly reports no observations; the EUR case does not need a conversion.
+# publishes no USD rate at all; the EUR case does not need a conversion.
 _OPERATION_ID = "e" * 64
-_RATELESS_PROVIDER = EcbReferenceRateProvider(fetch=ecb_csv_fetch({}))
+_RATELESS_PROVIDER = EcbReferenceRateProvider(fetch=ecb_csv_fetch({"GBP": {date.min: Decimal("0.84")}}))
 _RATE_ACTION_ID = "operator.ledger.invoice.update.fx_rate"
 #: The placeholder each language shows for the rate, written out here as the
 #: independent expectation for the catalogue text.

@@ -3,15 +3,14 @@ tags:
   - '#adr'
   - '#aeat-liabilities-sanciones'
 date: '2026-08-13'
-modified: '2026-10-03'
+modified: '2026-12-24'
 body_schema: 'body-v1'
-body_hash: 'sha256:c3318f8e30e2b3d2ed61342f900dadfdf0cc8db5156f97197f0f83f96dd004b8'
+body_hash: 'sha256:f9a3850ffc00efa1d24bb4aa374ad8ed0acfb5e8f2e27a728539c33962af4d37'
 related:
   - "[[2026-08-07-aeat-liabilities-sanciones-adr]]"
   - "[[2026-08-12-aeat-liabilities-sanciones-p05-p06-closeout-honesty-audit]]"
   - "[[2026-08-07-aeat-liabilities-sanciones-research]]"
 ---
-
 # `aeat-liabilities-sanciones` adr: `Notification documents: fetch, encrypt, parse deterministically` | (**status:** `accepted`)
 
 ## Problem Statement
@@ -122,7 +121,9 @@ arises.
    taxpayer, and the act it precedes is irreversible and legally consequential.
    A confirmation prompt cannot supply the taxpayer's signature, and an agent
    that can be talked into the fetch is a worse guarantee than a predicate that
-   cannot represent it.
+   cannot represent it. The amendment of 2026-12-24 admits a narrower case that
+   this reasoning does not reach: the notice is shown to the person, who
+   accepts it, and no agent can start the act.
 3. **Extract the fields with a vision or language model over the PDF.**
    Rejected by operator directive and on its merits: these are numbers filed
    against, and a model that is usually right produces an unsignalled wrong
@@ -142,7 +143,10 @@ arises.
 
 ## Constraints
 
-- **The comparecencia predicate is binding and may only narrow.** No plan Step,
+- **The comparecencia predicate is binding and may only narrow.** One separate
+  path exists beside it, for one message the person opens themselves in the
+  desktop: see the amendment of 2026-12-24. The predicate itself is unchanged
+  and governs every other caller. No plan Step,
   no later record and no operator convenience may widen
   `assert_notification_content_readable` beyond `leida is True`. A row AEAT does
   not already report as read is refused, including one already served but
@@ -386,3 +390,55 @@ pre-judged fix into the empirical question it actually is — establish whether
 this surface's text layer emits the NBSP separators, admit them in the anchored
 pattern only if it does, and pin both the accepted and refused forms with a
 mutation proof.
+
+## Amendment (2026-12-24): the person may open one unread message in the desktop
+
+**Authority.** Approved by the person on 2026-12-24, relayed by the coordinator
+of the AEAT sync work, together with the requirement for a legal notice that the
+person accepts.
+
+**Decision.** Cadrumo may press the AEAT's own button that opens an unread
+message, when the person starts it in the desktop, for one message, after
+accepting a legal notice. `assert_notification_content_readable` stays as it is
+and governs every sync, batch, command-line, agent and MCP path; the new act is
+a separate path, not a flag or parameter on the existing fetch.
+
+**Conditions.**
+
+- Only the signed-in person in the desktop can start it. No MCP caller, agent,
+  command, sync or schedule can start it or accept on the person's behalf.
+- One message at a time. An acceptance covers the one message it names and is
+  spent by the attempt.
+- Before anything is pressed, the desktop shows a legal notice in the person's
+  language. It says that opening the message at the AEAT is the legal act of
+  accessing it (comparecencia en sede electrónica, art. 43 Ley 39/2015), that
+  the message counts as notified from that moment, that the periods to appeal,
+  pay or answer start that day, and that the person accepts that effect.
+- The person accepts actively, by a checkbox that starts empty or by typing a
+  confirmation. A default button is not acceptance.
+- The acceptance is recorded before the button is pressed: message id, time,
+  version of the notice text and profile. It is kept with the message and its
+  PDF in encrypted custody and can be shown later.
+- If the AEAT asks for a signature, or its page differs in any way from the one
+  the path was built against, Cadrumo presses nothing and shows the AEAT page to
+  the person.
+- If the press was sent and no document came back, the outcome is reported as
+  unknown. It is not retried, because the message may already count as
+  notified.
+- When the document arrives it is stored and shown at once.
+
+**Order of work.** Nobody has yet seen the page of an unread message. Its
+structure is captured first, read-only and with nothing pressed, and the path is
+built against what that capture shows. Until then no code can open an unread
+message.
+
+**Calendar.** A message still waiting is shown with the earliest day it can
+count as notified, its issue date plus the ten natural days of art. 43.2 Ley
+39/2015, and not as undelivered. That day is a lower bound and never evidence of
+service.
+
+**Why this does not reopen option 2.** That option was refused because its
+warning would have reached an agent instead of the taxpayer. Here the person
+reads the notice, accepts it and starts the act, and the agent paths still
+cannot represent it. Reading the person's mail remains their act; the desktop
+only carries it out.

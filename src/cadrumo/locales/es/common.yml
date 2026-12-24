@@ -11085,7 +11085,8 @@ operation:
           name: Ver un justificante de presentación
       notifications:
         capture:
-          description: Lee tus notificaciones de la AEAT.
+          description: Lee tus notificaciones de la AEAT y descarga el PDF de cada
+            una ya leída.
           name: Leer notificaciones
         document:
           capture:
@@ -11112,6 +11113,10 @@ operation:
               PageLimit:
                 summary: Cuántos snapshots de notificaciones devolver como máximo,
                   de 1 a 500. Si no lo indicas, se devuelven 50.
+        messages:
+          description: Muestra tus mensajes de la AEAT con sus fechas y si el PDF
+            de cada uno está guardado aquí.
+          name: Mensajes de la AEAT
         show:
           description: Muestra una lectura guardada de tus notificaciones.
           name: Ver notificaciones guardadas

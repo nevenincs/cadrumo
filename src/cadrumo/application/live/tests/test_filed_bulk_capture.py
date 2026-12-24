@@ -18,6 +18,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ....core.casilla_value_kind import CasillaValueKind
 from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
+from ....core.logging import flush_logging
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.operations import OperationEffect
 from ....core.period import Period
@@ -65,7 +66,7 @@ from ..filed_observation_ports import (
 )
 from ..filed_register_ledger import FiledRegisterLedger
 from ..iva_remote_state_ports import IvaRemoteStatePort
-from ..notification_ports import NotificationSnapshotQueryProtocol, NotificationsPorts
+from ..notification_ports import NotificationDocumentsProtocol, NotificationSnapshotQueryProtocol, NotificationsPorts
 from ..remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -1471,6 +1472,7 @@ def test_a_pull_lends_the_open_register_session_and_browser_to_the_notifications
                 notifications_ports=NotificationsPorts(
                     snapshot_query=cast(NotificationSnapshotQueryProtocol, Query()),
                     snapshot_repository_factory=repository,
+                    documents=cast(NotificationDocumentsProtocol, _UNREACHED_PORT),
                 ),
                 ports=replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger()),
                 output_root=tmp_path,
@@ -1514,3 +1516,254 @@ def test_bulk_capture_effect_is_an_update_only_when_a_sync_run_was_recorded(
     )
 
     assert bulk_capture_effect(report) is effect
+
+
+_APART_YEAR = _Declaration().ejercicio
+
+
+class _OpenGuard:
+    """An effect guard that admits every local write and counts none."""
+
+    async def __aenter__(self) -> None:
+        return None
+
+    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> bool:
+        del exc_type, exc, traceback
+        return False
+
+
+class _DownloadingApartRegister(_AccountingRegister):
+    """A register whose form gives addresses at once and whose downloads the test holds or fails."""
+
+    def __init__(
+        self,
+        rows: Mapping[tuple[str, int], tuple[_Declaration, ...]],
+        *,
+        concurrent_downloads: int = 4,
+        fail_download: frozenset[str] = frozenset(),
+        fail_capture: str | None = None,
+        release_after_taken: int = 0,
+    ) -> None:
+        super().__init__(rows, fail_capture=fail_capture)
+        self.concurrent_downloads = concurrent_downloads
+        #: Expedientes whose download fails once handed to the pool.
+        self.fail_download = fail_download
+        #: Downloads are answered only once the form has taken this many returns' addresses.
+        self.release_after_taken = release_after_taken
+        self.events: list[str] = []
+        self.downloading = 0
+        self.most_downloading = 0
+        self.released = asyncio.Event()
+
+    def _staged(self, declaration: FiledRegisterDeclarationProtocol) -> object:
+        register = self
+
+        class Staged:
+            def persist_artefacts(self, sink: object) -> _AccountingObservation:
+                del sink
+                register.events.append(f"store:{declaration.expediente_id}")
+                return _AccountingObservation(
+                    modelo=declaration.modelo,
+                    ejercicio=declaration.ejercicio,
+                    period=declaration.period,
+                    expediente_id=declaration.expediente_id,
+                    presented_at=declaration.presented_at,
+                )
+
+        return Staged()
+
+    async def take_observation_deferred(self, declaration: FiledRegisterDeclarationProtocol) -> object:
+        register = self
+        self.events.append(f"take:{declaration.expediente_id}")
+        # The form waits on the AEAT here, which is when a handed download runs.
+        await asyncio.sleep(0)
+        if sum(event.startswith("take:") for event in self.events) >= self.release_after_taken:
+            self.released.set()
+
+        class Downloads:
+            async def download(self) -> object:
+                register.downloading += 1
+                register.most_downloading = max(register.most_downloading, register.downloading)
+                register.events.append(f"download:{declaration.expediente_id}")
+                try:
+                    await register.released.wait()
+                    await asyncio.sleep(0)
+                    if declaration.expediente_id in register.fail_download:
+                        raise RuntimeError("synthetic download failure")
+                    return register._staged(declaration)
+                finally:
+                    register.downloading -= 1
+                    register.events.append(f"downloaded:{declaration.expediente_id}")
+
+        return Downloads()
+
+    async def capture_observation_deferred(self, declaration: FiledRegisterDeclarationProtocol) -> object:
+        self.events.append(f"in_place:{declaration.expediente_id}")
+        self.captures.append(declaration.expediente_id)
+        if declaration.expediente_id == self.fail_capture:
+            raise RuntimeError("synthetic declaration capture failure")
+        return self._staged(declaration)
+
+
+def _apart_rows(count: int) -> dict[tuple[str, int], tuple[_Declaration, ...]]:
+    """Spread ``count`` synthetic annual returns over two years of one modelo."""
+    older = count // 2
+    return {
+        ("100", _APART_YEAR): tuple(_annual_declaration(_APART_YEAR, str(n)) for n in range(count - older)),
+        ("100", _APART_YEAR - 1): tuple(
+            replace(_annual_declaration(_APART_YEAR - 1, str(n)), expediente_id=f"2234567890123456789{n}")
+            for n in range(older)
+        ),
+    }
+
+
+def _capture_apart(
+    register: _DownloadingApartRegister,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    **scope: Any,
+) -> BulkFiledDataCaptureReport:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+
+    async def capture(operation: PinnedAuthorityOperation) -> BulkFiledDataCaptureReport:
+        return await asyncio.wait_for(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=tuple(register.rows),
+                output_root=tmp_path,
+                sync_run_repository=_AccountingRunRepository(),
+                effect_guard=cast(FiledEffectGuard, _OpenGuard),
+                operation=operation,
+                **scope,
+            ),
+            timeout=60,
+        )
+
+    with bundled_indexed_authority().operation() as operation:
+        return asyncio.run(capture(operation))
+
+
+def _named(events: list[str], kind: str) -> list[str]:
+    return [event.partition(":")[2] for event in events if event.startswith(f"{kind}:")]
+
+
+def test_the_form_takes_every_return_while_at_most_four_are_downloaded_and_stores_only_afterwards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = _apart_rows(10)
+    listed = [row.expediente_id for pair in rows.values() for row in pair]
+    # No download ends before the form has taken the last return: a form that waited for one would never get there.
+    register = _DownloadingApartRegister(rows, release_after_taken=len(listed))
+
+    report = _capture_apart(register, tmp_path, monkeypatch)
+
+    report.require_consistent()
+    events = register.events
+    assert _named(events, "take") == listed
+    assert register.most_downloading == 4
+    assert _named(events, "in_place") == []
+    assert sorted(_named(events, "downloaded")) == sorted(listed)
+    # Returns are stored in the order the form took them, and none before the last download has ended.
+    assert _named(events, "store") == listed
+    assert events.index(f"store:{listed[0]}") > max(events.index(f"downloaded:{one}") for one in listed)
+    assert report.failed_count == 0
+    assert [(pair.row_count, pair.reached_count, pair.captured_count) for pair in report.pair_outcomes] == [
+        (5, 5, 5),
+        (5, 5, 5),
+    ]
+
+
+def test_a_return_whose_download_fails_is_read_again_on_the_form_after_every_download_and_keeps_its_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    rows = _apart_rows(6)
+    listed = [row.expediente_id for pair in rows.values() for row in pair]
+    register = _DownloadingApartRegister(rows, fail_download=frozenset({listed[1], listed[4]}))
+
+    with caplog.at_level(logging.INFO, logger=capture_module.__name__):
+        report = _capture_apart(register, tmp_path, monkeypatch)
+
+    report.require_consistent()
+    events = register.events
+    assert _named(events, "in_place") == [listed[1], listed[4]]
+    assert events.index(f"in_place:{listed[1]}") > max(events.index(f"downloaded:{one}") for one in listed)
+    assert _named(events, "store") == listed
+    assert report.failed_count == 0
+    assert report.reached_count == report.captured_count == len(listed)
+    # Records reach their handlers from a dispatch thread.
+    assert flush_logging()
+    (counted,) = [record.getMessage() for record in caplog.records if "downloads deferred=" in record.getMessage()]
+    assert "deferred=6 retried=2 failed=0" in counted
+    assert all(one not in caplog.text for one in listed)
+
+
+def test_a_return_that_fails_on_the_form_too_is_reported_as_one_read_in_place_and_the_others_are_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    rows = _apart_rows(4)
+    listed = [row.expediente_id for pair in rows.values() for row in pair]
+    lost = listed[2]
+    in_place = _DownloadingApartRegister(_apart_rows(4), concurrent_downloads=1, fail_capture=lost)
+    expected = _capture_apart(in_place, tmp_path / "in_place", monkeypatch)
+    register = _DownloadingApartRegister(rows, fail_download=frozenset({lost}), fail_capture=lost)
+
+    with caplog.at_level(logging.INFO, logger=capture_module.__name__):
+        report = _capture_apart(register, tmp_path / "apart", monkeypatch)
+
+    report.require_consistent()
+    assert _named(register.events, "store") == [one for one in listed if one != lost]
+    assert report.failed_count == 1
+    assert [row.model_dump_json() for row in report.failures] == [row.model_dump_json() for row in expected.failures]
+    assert report.failures[0].expediente_id == lost
+    assert [(pair.row_count, pair.reached_count, pair.captured_count) for pair in report.pair_outcomes] == [
+        (pair.row_count, pair.reached_count, pair.captured_count) for pair in expected.pair_outcomes
+    ]
+    # Records reach their handlers from a dispatch thread.
+    assert flush_logging()
+    (counted,) = [record.getMessage() for record in caplog.records if "downloads deferred=" in record.getMessage()]
+    assert "deferred=4 retried=1 failed=1" in counted
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [{"concurrent_downloads": 1}, {"limit": 2}, {"dry_run": True}],
+    ids=["one_at_a_time", "capped", "preview"],
+)
+def test_returns_are_read_in_place_when_downloads_are_one_at_a_time_or_the_capture_is_capped_or_a_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scope: dict[str, Any]
+) -> None:
+    register = _DownloadingApartRegister(_apart_rows(4), concurrent_downloads=scope.get("concurrent_downloads", 4))
+
+    report = _capture_apart(
+        register, tmp_path, monkeypatch, **{key: value for key, value in scope.items() if key != "concurrent_downloads"}
+    )
+
+    report.require_consistent()
+    assert _named(register.events, "take") == []
+    assert _named(register.events, "download") == []
+    assert len(register.captures) == (2 if "limit" in scope else 4)
+
+
+def test_a_capture_told_to_stop_starts_no_further_download_and_stores_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = _apart_rows(10)
+    # The downloads the pool started are never answered; the rest wait for a place in it.
+    register = _DownloadingApartRegister(rows, release_after_taken=len(rows) * 100)
+
+    def told_to_stop() -> bool:
+        return len(_named(register.events, "take")) >= 6
+
+    _capture_apart(register, tmp_path, monkeypatch, cancelled=told_to_stop)
+
+    assert len(_named(register.events, "download")) <= 4
+    assert _named(register.events, "store") == []
+    assert _named(register.events, "in_place") == []
+    assert register.downloading == 0

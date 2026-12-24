@@ -21,6 +21,9 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def stored_catalogue_is_known_override_free(self) -> bool:
         raise AssertionError("this unit test does not probe this catalogue's stored bytes")
 
+    def stored_relation_override_keys(self, catalogue: object) -> Never:
+        raise AssertionError("this unit test does not probe this catalogue's stored bytes")
+
     def load(self, **_kwargs: object) -> CatalogueT:
         raise AssertionError("this unit test does not read this catalogue")
 

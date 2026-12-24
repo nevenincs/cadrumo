@@ -98,8 +98,11 @@ class RawProvenance(BaseModel):
         """
         name = value.name
         # A path with no filename component (e.g. a bare directory) keeps its
-        # string form rather than collapsing to an empty name.
-        return Path(name) if name else value
+        # string form rather than collapsing to an empty name. A stored row
+        # already holds the bare name, which is kept rather than parsed again.
+        if not name or name == str(value):
+            return value
+        return Path(name)
 
     @field_validator("source_sha256", mode="before")
     @classmethod

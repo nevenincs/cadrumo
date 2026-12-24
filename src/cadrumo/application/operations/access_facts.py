@@ -124,6 +124,7 @@ _LOCAL_READS: Final = (
     "live.notifications.document.view",
     "live.notifications.latest",
     "live.notifications.list",
+    "live.notifications.messages",
     "live.notifications.show",
     "live.sync.status",
     "live.verify.latest",

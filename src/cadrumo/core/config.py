@@ -683,8 +683,12 @@ class Settings(CadrumoLlmSettings, AuthorityRootSettings, GoogleOAuthClientSetti
     )
     # ── Justificante parser ─────────────────────────────────────────────────
     cadrumo_justificante_parser_backend: JustificanteParserBackendSetting = Field(
-        default=JustificanteParserBackendSetting.PDFPLUMBER,
-        description="Parser backend for `cadrumo.adapters.inbound.justificante`",
+        default=JustificanteParserBackendSetting.PDFIUM,
+        description=(
+            "Text reader for `cadrumo.adapters.inbound.justificante`: `pdfium` reads a receipt's text as the "
+            "document states it, and a receipt it cannot read is read again with `pdfplumber`; `pdfplumber` "
+            "rebuilds the text from character positions for every receipt, which is many times slower."
+        ),
     )
 
     # ── Filing history ──────────────────────────────────────────────────────

@@ -1052,7 +1052,8 @@ class RevisionsValidatedOnFirstRead(Mapping[str, CalculationRevision]):
     Iterating every value validates every revision, in stored order.
 
     :meth:`with_revision` gives the revisions with one inserted or replaced,
-    leaving every other still undecoded; each mapping so derived keeps the
+    and :meth:`without` with one removed, leaving every other still
+    undecoded; each mapping so derived keeps the
     :attr:`origin` it descends from, whose stored bytes its undecoded
     revisions are.
     """
@@ -1093,6 +1094,13 @@ class RevisionsValidatedOnFirstRead(Mapping[str, CalculationRevision]):
         with self._lock:
             validated = dict(self._validated)
         validated[key] = revision
+        return RevisionsValidatedOnFirstRead(work_units, self._decode, validated=validated, origin=self._origin)
+
+    def without(self, key: str) -> RevisionsValidatedOnFirstRead:
+        """These revisions with the one under ``key`` removed, decoding no other."""
+        work_units = {stored: unit for stored, unit in self._work_units.items() if stored != key}
+        with self._lock:
+            validated = {stored: revision for stored, revision in self._validated.items() if stored != key}
         return RevisionsValidatedOnFirstRead(work_units, self._decode, validated=validated, origin=self._origin)
 
     def _belonging(self, key: str, revision: CalculationRevision) -> CalculationRevision:

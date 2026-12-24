@@ -46,6 +46,7 @@ from .....domain.modelos.calculation_revision import (
 )
 from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
+from ...storage.errors import SecureObjectRevisionConflictError
 from ...storage.secure_object_namespaces import MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ..justificante import JustificanteRepository
@@ -206,6 +207,20 @@ def decoded(monkeypatch: pytest.MonkeyPatch) -> Iterator[Counter[str]]:
     yield seen
 
 
+@pytest.fixture
+def fetched(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[None]]:
+    """Record each time a repository fetches and decrypts the catalogue row, fetching it as before."""
+    fetches: list[None] = []
+    fetch = CalculationRevisionCatalogueRepository._stored_record
+
+    def fetching(self: CalculationRevisionCatalogueRepository) -> Any:
+        fetches.append(None)
+        return fetch(self)
+
+    monkeypatch.setattr(CalculationRevisionCatalogueRepository, "_stored_record", fetching)
+    yield fetches
+
+
 def _break_revision(store: _Store, key: str) -> None:
     def break_it(envelope: dict[str, Any]) -> None:
         envelope["payload"]["revisions"][key]["state"] = "not_a_calculation_state"
@@ -335,3 +350,74 @@ def test_a_stored_revision_stating_an_amendment_has_the_read_take_the_authoritie
         "work_unit_id": store.saved.revisions[amended_key].work_unit_id,
         "calculation_revision_id": amended_key,
     }
+
+
+def test_one_repository_fetches_an_unmoved_row_once_and_its_write_carries_every_other_revision_byte_for_byte(
+    tmp_path: Path, decoded: Counter[str], fetched: list[None]
+) -> None:
+    with _seeded_store(tmp_path) as store:
+        before = store.stored()
+        repository = store.reader()
+        first = repository.load(operation=store.operation)
+        again = repository.load(operation=store.operation)
+        catalogue, revision_id = repository.load_revisioned(operation=store.operation)
+        fetches = len(fetched)
+        unit = repository.to_secure_object_write_unit(
+            upsert_calculation_revision(catalogue, store.added, authority=store.operation),
+            expected_revision_id=revision_id,
+            operation=store.operation,
+        )
+        store.profile.repository.apply_batch(unit.writes, assertions=unit.assertions)
+        decoded_by_the_write = Counter(decoded)
+        after = store.stored()
+        read_back = tuple(store.reader().load(operation=store.operation).values())
+
+    assert fetches == 1
+    assert list(first.revisions) == list(again.revisions) == list(catalogue.revisions) == list(store.saved.revisions)
+    assert decoded_by_the_write == Counter()
+    assert list(after.keys) == [*before.keys, store.added.calculation_revision_id]
+    for key in before.keys:
+        assert after.revision_json(key) == before.revision_json(key)
+        assert after.layout.renderings[key] == before.layout.renderings[key]
+    assert _dumps(read_back) == _dumps((*store.saved.values(), store.added))
+
+
+def test_a_row_another_writer_moved_between_two_reads_of_one_repository_is_fetched_again(
+    tmp_path: Path, fetched: list[None]
+) -> None:
+    with _seeded_store(tmp_path) as store:
+        repository = store.reader()
+        first, first_revision_id = repository.load_revisioned(operation=store.operation)
+        store.write_added()
+        fetched.clear()
+        second, second_revision_id = repository.load_revisioned(operation=store.operation)
+        fetches = len(fetched)
+        added = second.get(store.added.calculation_revision_id)
+
+    assert fetches == 1
+    assert store.added.calculation_revision_id not in first.revisions
+    assert second_revision_id != first_revision_id
+    assert added == store.added
+
+
+def test_a_row_moved_after_the_last_read_of_a_repository_still_refuses_the_write_descending_from_that_read(
+    tmp_path: Path,
+) -> None:
+    with _seeded_store(tmp_path) as store:
+        repository = store.reader()
+        repository.load(operation=store.operation)
+        catalogue, revision_id = repository.load_revisioned(operation=store.operation)
+        store.write_added()
+        before = store.stored()
+        unit = repository.to_secure_object_write_unit(
+            upsert_calculation_revision(catalogue, store.added, authority=store.operation),
+            expected_revision_id=revision_id,
+            operation=store.operation,
+        )
+        with pytest.raises(SecureObjectRevisionConflictError):
+            store.profile.repository.apply_batch(unit.writes, assertions=unit.assertions)
+        after = store.stored()
+
+    assert list(after.keys) == list(before.keys)
+    for key in before.keys:
+        assert after.revision_json(key) == before.revision_json(key)

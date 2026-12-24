@@ -2382,6 +2382,7 @@
 "application.overview.calendar.event.filing_record": "Modelo %{modelo}, %{period}: filing record",
 "application.overview.calendar.event.live_justificante": "Modelo %{modelo}, %{period}: justificante read at AEAT",
 "application.overview.calendar.event.local_justificante": "Modelo %{modelo}, %{period}: filing receipt read from a held PDF",
+"application.overview.calendar.event.message_waiting": "Waiting at AEAT, counts as notified on %{date} at the earliest: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "holiday calendar unavailable; the original deadline has not been checked",
 "application.overview.calendar.holiday_coverage.national_only": "weekends and national non-working days checked; regional and local holidays do not move a filing deadline",
 "application.overview.calendar.holiday_coverage.not_shifted": "this modelo's deadline does not move for non-working days",
@@ -2914,5 +2915,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "168a314aee2db9c85be093d321eb1c7abe8b3752931c0a1e604b3ca671adfbc7"
+"source_sha256": "87cde44235240e5e70e15064f219c1c2250aa501a86a6e9e9df7bbba3cd4c53f"
 }

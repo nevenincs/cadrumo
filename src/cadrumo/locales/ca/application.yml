@@ -5507,6 +5507,8 @@ application:
         live_justificante: Justificant del Model %{modelo}, %{period}, llegit a l'AEAT
         local_justificante: 'Model %{modelo}, %{period}: justificant llegit d''un
           PDF local'
+        message_waiting: 'Pendent a l''AEAT, compta com a notificada el %{date} com
+          a molt aviat: %{subject}'
       holiday_coverage:
         calendar_unavailable: calendari de festius no disponible; el termini original
           no s'ha comprovat

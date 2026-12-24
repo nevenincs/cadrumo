@@ -449,7 +449,18 @@ def evaluate_import_rows(
     preview does.
     """
     keys = import_row_keys(parsed_rows) if row_keys is None else row_keys
-    conversion = _BatchConversion(parsed_rows, currency_normalizer, name_unreachable=name_unreachable_rates)
+    # A row the ledger already holds is skipped before any conversion, so its
+    # rate is not read ahead: a statement read again asks the rate authority
+    # only for the rows that can still import.
+    conversion = _BatchConversion(
+        (
+            parsed
+            for parsed, row in zip(parsed_rows, keys, strict=True)
+            if row.import_fingerprint not in stored.fingerprints and row.transaction_id not in stored.transaction_ids
+        ),
+        currency_normalizer,
+        name_unreachable=name_unreachable_rates,
+    )
     imported: list[Transaction] = []
     skipped_refs: list[BucketTransactionRef] = []
     likely_duplicate_refs: list[BucketTransactionRef] = []

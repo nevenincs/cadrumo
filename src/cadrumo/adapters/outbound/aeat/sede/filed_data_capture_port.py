@@ -26,6 +26,7 @@ from .....application.live.filed_data_ports import (
     FiledDataRegisterPort,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
+    FiledReturnDownloads,
 )
 from .....application.live.filed_observation_ports import FiledObservationProtocol
 from .....application.live.filed_register_sweep import FiledRegisterPairAnswer, FiledRegisterQuestionPort
@@ -41,6 +42,7 @@ from .declarations import (
     shared_playwright,
 )
 from .declarations_capture import (
+    FiledDeclarationDocumentsTaken,
     capture_previous_filing_observations,
     capture_relation_source_observations,
 )
@@ -120,6 +122,10 @@ class _DeferredSedeObservation:
         stored = tuple(concrete_sink(key, artefact, body) for key, artefact, body in staged)
         return self.observation.model_copy(update={"artefacts": stored})
 
+    def receipt_bodies(self) -> tuple[bytes, ...]:
+        """Return the receipt PDFs still staged, so they can be read before they are stored."""
+        return tuple(body for _, artefact, body in self.staged if artefact.kind == "justificante_pdf")
+
 
 @dataclass(slots=True)
 class DeferredSedeObservations:
@@ -166,6 +172,26 @@ async def capture_deferred_sede_observation(
     return _DeferredSedeObservation(observation=observation, staged=staged)
 
 
+@dataclass(frozen=True, slots=True)
+class _SedeReturnDownloads:
+    """One row's document addresses as the form gave them, downloaded into staged bytes."""
+
+    taken: FiledDeclarationDocumentsTaken
+
+    async def download(self) -> DeferredFiledObservation:
+        """Fetch the documents without invoking a local persistence callback."""
+        staged: list[tuple[tuple[str, int, Period, str], FiledDeclaracionArtefact, bytes]] = []
+
+        def stage(
+            key: tuple[str, int, Period, str], artefact: FiledDeclaracionArtefact, body: bytes
+        ) -> FiledDeclaracionArtefact:
+            staged.append((key, artefact, body))
+            return artefact
+
+        observation = await call_adapter("filed_declaration_capture", lambda: self.taken.download(artefact_sink=stage))
+        return _DeferredSedeObservation(observation=observation, staged=staged)
+
+
 class SedeRegisterQuestions(FiledRegisterQuestionPort):
     """One form of the Sede register, with its failures translated at the port."""
 
@@ -201,6 +227,7 @@ class _SedeFiledDataRegisterPort(FiledDataRegisterPort):
         self._register = register
         self._walk_timeout_ms = settings.cadrumo_live_filed_register_walk_timeout_ms
         self._settings = settings
+        self._concurrent_downloads = settings.cadrumo_live_filed_register_concurrent_downloads
         self._question_forms = tuple(SedeRegisterQuestions(form) for form in register.question_forms)
 
     @property
@@ -262,6 +289,19 @@ class _SedeFiledDataRegisterPort(FiledDataRegisterPort):
             "filed_declaration_capture", lambda: capture_deferred_sede_observation(self._register, declaration)
         )
 
+    @property
+    def concurrent_downloads(self) -> int:
+        """Return how many returns may be downloaded at once while the form goes on."""
+        return self._concurrent_downloads
+
+    async def take_observation_deferred(self, declaration: FiledRegisterDeclarationProtocol) -> FiledReturnDownloads:
+        """Take one row's document addresses on the form, leaving its documents to be downloaded apart."""
+        if not isinstance(declaration, ExpedientesDeclaration):
+            raise TypeError("filed register port returned a non-Sede declaration")
+        return _SedeReturnDownloads(
+            await call_adapter("filed_declaration_capture", lambda: self._register.take_observation(declaration))
+        )
+
 
 class SedeFiledDataCapturePort(FiledDataCapturePort):
     """Compose authenticated Sede register and source-capture capabilities."""
@@ -311,6 +351,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                     playwright=playwright,
                     workers=settings.cadrumo_live_filed_register_sweep_workers,
                     through_engine=settings.cadrumo_live_filed_register_questions == "engine",
+                    engine_forms=settings.cadrumo_live_filed_register_engine_forms,
                 ) as register,
             ):
                 yield _SedeFiledDataRegisterPort(register, settings=settings)

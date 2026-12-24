@@ -31,9 +31,11 @@ class JustificanteParserBackend(StrEnum):
     """Closed set of supported parser backends.
 
     Attributes:
-        PDFPLUMBER: Fidelity-first default backend.
+        PDFIUM: Default backend; reads each page's text as the document states it.
+        PDFPLUMBER: Layout reader; rebuilds each page's text from character positions.
     """
 
+    PDFIUM = "PDFIUM"
     PDFPLUMBER = "PDFPLUMBER"
 
 

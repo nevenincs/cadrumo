@@ -92,6 +92,7 @@ from ..aggregation.iva_one_stop_shop_gate import (
 from ..aggregation.iva_one_stop_shop_gate import (
     one_stop_shop_unregistered_on as profile_one_stop_shop_unregistered_on,
 )
+from ..aggregation.iva_transaction import IvaTransactionAdmissions, iva_admissions_of
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import format_casilla_value
@@ -620,6 +621,7 @@ def preflight_transaction_catalogue(
         censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
         missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
         home_office=home_office,
+        admissions=iva_admissions_of(movement_reader),
     )
     issues = [issue for _transaction, found in checked for issue in found]
     issues.extend(invoice_side_preflight_issues(invoice_side, cash_accounting_enrolled=cash_accounting_enrolled))
@@ -642,6 +644,7 @@ def period_row_issues(
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
     home_office: HomeOfficeRatioScreen | None = None,
+    admissions: IvaTransactionAdmissions | None = None,
 ) -> tuple[tuple[Transaction, tuple[LedgerPreflightIssue, ...]], ...]:
     """Return each active row of ``transactions`` filed in ``period`` with the issues found on it, in report order.
 
@@ -651,7 +654,8 @@ def period_row_issues(
     ``linked_invoices`` nor ``paid_transaction_ids``, so what is found on it
     depends on nothing but the row, the period, the authority and the
     one-stop-shop registration. ``home_office`` is the call's screen when the
-    caller holds one; otherwise one is made for these rows.
+    caller holds one; otherwise one is made for these rows. ``admissions``
+    are the enclosing operation's kept IVA admissions, when it keeps them.
     """
     unregistered_on = (
         one_stop_shop_unregistered_on
@@ -672,6 +676,7 @@ def period_row_issues(
                 paid_by_invoice=transaction.transaction_id in paid_transaction_ids,
                 one_stop_shop_unregistered_on=unregistered_on,
                 home_office=screen,
+                admissions=admissions,
             ),
         )
         for transaction in _period_transactions(period=period, transactions=transactions)
@@ -1167,6 +1172,7 @@ def _iva_preflight_issues(
     period: Period,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
     operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None,
 ) -> tuple[LedgerPreflightIssue, ...]:
     # Trabajo (nómina) incoming rows are IVA-exempt by definition: an
     # employer-paid wage/salary carries no taxable_base / iva_rate / iva_amount
@@ -1201,6 +1207,7 @@ def _iva_preflight_issues(
         transaction,
         period=period,
         operation=operation,
+        admissions=admissions,
     )
     if deduction_issue is not None:
         issues.append(
@@ -1235,6 +1242,7 @@ def issues_for_transaction(
     paid_by_invoice: bool = False,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     home_office: HomeOfficeRatioScreen | None = None,
+    admissions: IvaTransactionAdmissions | None = None,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Return the preflight issues found on one transaction for a period.
 
@@ -1243,6 +1251,8 @@ def issues_for_transaction(
     ``linked_invoices`` finds the invoice the movement is linked to, whose kind
     decides whether the document it holds makes it a purchase. ``home_office``
     is the call's home-office ratio screen; omitted, one is made for this row.
+    ``admissions`` are the enclosing operation's kept IVA admissions, when it
+    keeps them.
     """
     if transaction.direction not in {
         TransactionDirection.INCOMING,
@@ -1297,6 +1307,7 @@ def issues_for_transaction(
                     else profile_one_stop_shop_unregistered_on(None)
                 ),
                 operation=operation,
+                admissions=admissions,
             )
         )
     return tuple(issues)

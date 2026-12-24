@@ -270,6 +270,7 @@ LIVE_BUILDERS: dict[str, PayloadBuilder] = {
     "live.expedientes.latest": _live_expedientes_seeded_profile_only,
     "live.notifications.list": _live_notifications_seeded_profile_only,
     "live.notifications.latest": _live_notifications_seeded_profile_only,
+    "live.notifications.messages": _live_notifications_seeded_profile_only,
     "live.notifications.show": _live_notifications_show,
     "live.notifications.document.view": _live_notifications_document_view,
     "live.notifications.document.history": _live_notifications_document_history,

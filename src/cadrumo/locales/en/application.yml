@@ -5258,6 +5258,8 @@ application:
         live_justificante: 'Modelo %{modelo}, %{period}: justificante read at AEAT'
         local_justificante: 'Modelo %{modelo}, %{period}: filing receipt read from
           a held PDF'
+        message_waiting: 'Waiting at AEAT, counts as notified on %{date} at the earliest:
+          %{subject}'
       holiday_coverage:
         calendar_unavailable: holiday calendar unavailable; the original deadline
           has not been checked

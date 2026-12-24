@@ -444,6 +444,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             ("notifications-latest.read", "notifications-latest.result"),
         ),
         RegisteredExecutorConformanceCase(
+            "live.notifications.messages",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.NONE,
+            ("notification-messages.read", "notification-messages.result"),
+        ),
+        RegisteredExecutorConformanceCase(
             "live.notifications.document.view",
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,

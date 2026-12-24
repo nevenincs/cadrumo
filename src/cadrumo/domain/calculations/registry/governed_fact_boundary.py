@@ -367,7 +367,10 @@ def _validated_child_updates(
     updates: dict[str, object] | None = None
     for field_name in fields:
         current: object = getattr(value, field_name)
-        if type(current) in _PRIMITIVE_EXACT_TYPES:
+        current_type = type(current)
+        # An empty tuple holds nothing to walk; a stored row carries several, and
+        # each otherwise took the whole recursive dispatch to come back unchanged.
+        if current_type in _PRIMITIVE_EXACT_TYPES or (current_type is tuple and not current):
             continue
         updated, child_changed = _validate_value_recursive(current, authority=authority)
         if child_changed:
