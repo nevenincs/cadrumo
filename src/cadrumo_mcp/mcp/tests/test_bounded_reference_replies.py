@@ -30,6 +30,7 @@ from ..protocol_contract import mcp_tool_catalogue, validate_tool_arguments
 from ..served_words import McpNotice, notice
 from ..server import build_server
 from .admitted_lease import admitted_adapter
+from .notices import integer_refusal
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -420,4 +421,4 @@ async def test_the_wire_serves_a_page_whose_text_block_is_within_the_bound() -> 
         (block,) = result.content
         assert isinstance(block, TextContent) and len(block.text.encode()) <= REPLY_BYTES
     assert second.structured_content is not None and second.structured_content["paging"]["offset"] == paging["returned"]
-    assert refused.is_error is True and refused.structured_content == {"outcome": "refused", "code": "invalid_request"}
+    assert refused.is_error is True and refused.structured_content == integer_refusal("authority", "limit")

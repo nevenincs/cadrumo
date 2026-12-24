@@ -377,13 +377,41 @@ def tool_title(name: str, language: str) -> str:
     return tool_word(tool_word_key(name, "title"), language)
 
 
-def _field_matches(kind: str, value: object, declaration: _FieldSchema) -> bool:
-    if not _field_type_matches(kind, value, declaration):
-        return False
-    return _enum_value_matches(value, declaration)
+_KIND_NOTICES: Final[Mapping[str, McpNotice]] = {
+    "string": McpNotice.FIELD_NOT_TEXT,
+    "object": McpNotice.FIELD_NOT_OBJECT,
+    "boolean": McpNotice.FIELD_NOT_BOOLEAN,
+    "array": McpNotice.FIELD_NOT_TEXT_LIST,
+}
+"""What a value of the wrong type is told it must be, by the type its argument declares."""
 
 
-def _field_type_matches(kind: str, value: object, declaration: _FieldSchema) -> bool:
+def _value_fault(value: object, declaration: _FieldSchema) -> _ValueFault | None:
+    """Say how a value breaks what its argument declares, with the limits it declares, or ``None``."""
+    kind = declaration["type"]
+    if kind == "integer":
+        return _integer_fault(value, declaration)
+    if not _field_type_matches(kind, value):
+        return _ValueFault("wrong_type", _KIND_NOTICES[kind], {})
+    if "enum" in declaration and value not in declaration["enum"]:
+        return _ValueFault("not_a_choice", McpNotice.FIELD_NOT_A_CHOICE, {"choices": declaration["enum"]})
+    return None
+
+
+def _integer_fault(value: object, declaration: _FieldSchema) -> _ValueFault | None:
+    limits = {"minimum": declaration.get("minimum", 0)}
+    message = McpNotice.FIELD_BELOW_MINIMUM
+    if "maximum" in declaration:
+        limits["maximum"] = declaration["maximum"]
+        message = McpNotice.FIELD_OUT_OF_RANGE
+    if not isinstance(value, int) or isinstance(value, bool):
+        return _ValueFault("wrong_type", message, limits)
+    if limits["minimum"] <= value <= limits.get("maximum", value):
+        return None
+    return _ValueFault("out_of_range", message, limits)
+
+
+def _field_type_matches(kind: str, value: object) -> bool:
     if kind == "string":
         return isinstance(value, str)
     if kind == "object":
@@ -392,21 +420,44 @@ def _field_type_matches(kind: str, value: object, declaration: _FieldSchema) -> 
         return isinstance(value, bool)
     if kind == "array":
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
-    if kind == "integer":
-        return _integer_value_matches(value, declaration)
     return True
 
 
-def _integer_value_matches(value: object, declaration: _FieldSchema) -> bool:
-    if not isinstance(value, int) or isinstance(value, bool):
-        return False
-    return value >= declaration.get("minimum", 0) and ("maximum" not in declaration or value <= declaration["maximum"])
+@dataclass(frozen=True, slots=True)
+class _ValueFault:
+    """How one argument's value breaks its declaration: the fault, its sentence and the declared limits."""
+
+    type: str
+    message: McpNotice
+    limits: Mapping[str, object]
 
 
-def _enum_value_matches(value: object, declaration: _FieldSchema) -> bool:
-    if "enum" not in declaration:
-        return True
-    return isinstance(value, str) and value in declaration["enum"]
+class ToolValuesRefusedError(ValueError):
+    """A tool given an argument whose value is not one it takes."""
+
+    def __init__(self, faults: Mapping[str, _ValueFault]) -> None:
+        """Hold each argument at fault, by name, with what its declaration allows."""
+        super().__init__("invalid tool field")
+        self._faults = faults
+
+    def refusal(self, language: str) -> dict[str, Any]:
+        """Name each argument at fault and the limits it declares; the value itself is never repeated."""
+        return {
+            "faults": [
+                {
+                    "location": [name],
+                    "type": fault.type,
+                    "message": notice(fault.message, language, field=name, **_worded_limits(fault.limits)),
+                    **fault.limits,
+                }
+                for name, fault in sorted(self._faults.items())
+            ]
+        }
+
+
+def _worded_limits(limits: Mapping[str, object]) -> dict[str, object]:
+    """The limits as a sentence names them: a list of choices is read out, a number stands as it is."""
+    return {key: ", ".join(value) if isinstance(value, list) else value for key, value in limits.items()}
 
 
 class ToolArgumentsRefusedError(ValueError):
@@ -450,10 +501,9 @@ def validate_tool_arguments(name: str, args: dict[str, object]) -> None:
         raise ToolArgumentsRefusedError(
             unknown=frozenset(unknown), missing=frozenset(missing), accepted=frozenset(properties)
         )
-    for key, value in args.items():
-        declaration = properties[key]
-        if not _field_matches(declaration["type"], value, declaration):
-            raise ValueError("invalid tool field")
+    faults = {key: fault for key, value in args.items() if (fault := _value_fault(value, properties[key])) is not None}
+    if faults:
+        raise ToolValuesRefusedError(faults)
 
 
 def public_value(value: object) -> Any:

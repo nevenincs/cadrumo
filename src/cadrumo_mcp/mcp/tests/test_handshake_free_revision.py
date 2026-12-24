@@ -24,7 +24,7 @@ from ..protocol_contract import MCP_TOOL_CATALOGUE
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..served_words import McpNotice
 from ..server import build_server
-from .notices import default_notice
+from .notices import default_notice, integer_refusal
 from .session import connected_handshake_free_client, connected_server_and_client_session
 from .test_execute_typed_input_tool import AnsweringClient
 
@@ -155,7 +155,7 @@ async def test_a_read_tool_and_a_refusal_answer_a_handshake_free_client_as_they_
     }
     assert modern["search"][:2] == (True, refused)
     assert modern["observe"][:2] == (True, refused)
-    assert modern["mistyped"][:2] == (True, {"outcome": "refused", "code": "invalid_request"})
+    assert modern["mistyped"][:2] == (True, integer_refusal("search", "limit", "wrong_type"))
 
 
 @pytest.mark.anyio

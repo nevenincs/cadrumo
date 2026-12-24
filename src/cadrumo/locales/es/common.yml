@@ -7647,6 +7647,13 @@ mcp:
     faults_cover: los campos propios del payload por nombre, según el esquema de solicitud
       que devuelve ``describe``; el modelo de solicitud puede rechazar un payload
       por una regla sobre un valor, que esta lista no muestra
+    field_below_minimum: '%{field} debe ser un número entero igual o superior a %{minimum}'
+    field_not_a_choice: '%{field} debe ser uno de estos: %{choices}'
+    field_not_boolean: '%{field} debe ser verdadero o falso'
+    field_not_object: '%{field} debe ser un objeto con sus propios campos'
+    field_not_text: '%{field} debe ser un texto'
+    field_not_text_list: '%{field} debe ser una lista de textos'
+    field_out_of_range: '%{field} debe ser un número entero entre %{minimum} y %{maximum}'
     field_required: este campo es obligatorio
     field_unknown: la solicitud no tiene ese campo
     formulas_detail: 'Las filas son resúmenes sin la expresión: léela con ``query=casilla``,

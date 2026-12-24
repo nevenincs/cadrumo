@@ -26,6 +26,7 @@ from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGen
 from ..bounded_pages import REPLY_BYTES
 from ..server import build_server
 from .admitted_lease import admitted_adapter
+from .notices import integer_refusal
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -186,22 +187,24 @@ async def test_reported_generation_is_the_pin_the_citation_lookup_used(monkeypat
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    ("args", "code"),
+    ("args", "refusal"),
     (
-        ({"query": "   "}, "query_empty"),
-        ({"query": "¿?"}, "query_has_no_searchable_terms"),
-        ({"query": "recargo", "limit": 0}, "invalid_request"),
-        ({"query": "recargo", "limit": 51}, "invalid_request"),
+        ({"query": "   "}, {"outcome": "refused", "code": "query_empty"}),
+        ({"query": "¿?"}, {"outcome": "refused", "code": "query_has_no_searchable_terms"}),
+        ({"query": "recargo", "limit": 0}, integer_refusal("corpus_search", "limit")),
+        ({"query": "recargo", "limit": 51}, integer_refusal("corpus_search", "limit")),
     ),
 )
 @pytest.mark.usefixtures("sample_corpus")
-async def test_invalid_corpus_queries_refuse_with_typed_codes(args: dict[str, object], code: str) -> None:
+async def test_invalid_corpus_queries_refuse_with_typed_codes(
+    args: dict[str, object], refusal: dict[str, object]
+) -> None:
     adapter = admitted_adapter()
     try:
         async with connected_server_and_client_session(build_server(adapter)) as client:
             refused = await client.call_tool("corpus_search", args)
         assert refused.is_error is True
-        assert refused.structured_content == {"outcome": "refused", "code": code}
+        assert refused.structured_content == refusal
     finally:
         await adapter.close()
 

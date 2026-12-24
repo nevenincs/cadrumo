@@ -8,7 +8,7 @@ from typing import Any
 
 from cadrumo.core.i18n.render import output_language
 
-from ..protocol_contract import sign_in_remedy_notice
+from ..protocol_contract import MCP_TOOL_CATALOGUE, sign_in_remedy_notice
 from ..served_words import McpNotice, notice
 
 
@@ -26,3 +26,15 @@ def default_sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) ->
 def profile_view_storing_no_language(page_kinds: tuple[object, ...]) -> SimpleNamespace:
     """A profile's preferences page, as the registered view reads it, where no output language is stored."""
     return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
+
+
+def integer_refusal(tool: str, field: str, fault: str = "out_of_range") -> dict[str, object]:
+    """The refusal of a call whose ``field`` is no whole number within the limits ``tool`` declares for it."""
+    declared = next(schema for name, _key, schema in MCP_TOOL_CATALOGUE if name == tool)["properties"][field]
+    limits = {"minimum": declared["minimum"], "maximum": declared["maximum"]}
+    message = default_notice(McpNotice.FIELD_OUT_OF_RANGE, field=field, **limits)
+    return {
+        "outcome": "refused",
+        "code": "invalid_request",
+        "faults": [{"location": [field], "type": fault, "message": message, **limits}],
+    }

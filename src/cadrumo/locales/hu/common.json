@@ -5618,6 +5618,13 @@
 "mcp.notice.effect_unknown": "A művelet rögzítette, hogy a hatásának mértéke nem ismert, ami nem hiba, és nem bizonyíték arra, hogy semmi sem változott. Ne küldd be újra: olvasd el a rekordokat, amelyeket ír, és mondd meg a felhasználónak, hogy a kimenet nem ismert.",
 "mcp.notice.expression_detail": "a formula_expression_json a kifejezés JSON-szövegként, ablakokra vágva: egyesítsd az ablakokat sorrendben, majd elemezd",
 "mcp.notice.faults_cover": "a payload saját mezőit név szerint, a ``describe`` által visszaadott kérésséma alapján; a kérésmodell elutasíthat egy payload-ot egy értékre vonatkozó szabály miatt, amelyet ez a lista nem mutat",
+"mcp.notice.field_below_minimum": "%{field} értéke csak %{minimum} vagy annál nagyobb egész szám lehet",
+"mcp.notice.field_not_a_choice": "%{field} értéke csak ezek egyike lehet: %{choices}",
+"mcp.notice.field_not_boolean": "%{field} értéke csak igaz vagy hamis lehet",
+"mcp.notice.field_not_object": "%{field} értéke csak saját mezőkkel rendelkező objektum lehet",
+"mcp.notice.field_not_text": "%{field} értéke csak szöveg lehet",
+"mcp.notice.field_not_text_list": "%{field} értéke csak szövegek listája lehet",
+"mcp.notice.field_out_of_range": "%{field} értéke csak egész szám lehet %{minimum} és %{maximum} között",
 "mcp.notice.field_required": "ez a mező kötelező",
 "mcp.notice.field_unknown": "a kérésnek nincs ilyen mezője",
 "mcp.notice.formulas_detail": "A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``, ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period`` értékekkel olvasd",
@@ -10953,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "eeebcc4cf0c0bbb621b4933dbd1e4d61896c32510d5aa45c2b5647749524de4c"
+"source_sha256": "57e48d89b392a58d0c22d5ac3d4cb8153a2b007bb4cb53be7c4714cf31f7b4cc"
 }

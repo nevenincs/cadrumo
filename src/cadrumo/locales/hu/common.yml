@@ -7617,6 +7617,15 @@ mcp:
     faults_cover: a payload saját mezőit név szerint, a ``describe`` által visszaadott
       kérésséma alapján; a kérésmodell elutasíthat egy payload-ot egy értékre vonatkozó
       szabály miatt, amelyet ez a lista nem mutat
+    field_below_minimum: '%{field} értéke csak %{minimum} vagy annál nagyobb egész
+      szám lehet'
+    field_not_a_choice: '%{field} értéke csak ezek egyike lehet: %{choices}'
+    field_not_boolean: '%{field} értéke csak igaz vagy hamis lehet'
+    field_not_object: '%{field} értéke csak saját mezőkkel rendelkező objektum lehet'
+    field_not_text: '%{field} értéke csak szöveg lehet'
+    field_not_text_list: '%{field} értéke csak szövegek listája lehet'
+    field_out_of_range: '%{field} értéke csak egész szám lehet %{minimum} és %{maximum}
+      között'
     field_required: ez a mező kötelező
     field_unknown: a kérésnek nincs ilyen mezője
     formulas_detail: 'A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``,
