@@ -1995,6 +1995,8 @@
 "cli.ledger.detach.attachment_help": "Id de l'adjunt que se separa; repetible.",
 "cli.ledger.detach.help": "Separa adjunts d'un moviment dels teus registres sense esborrar-ne els bytes.",
 "cli.ledger.detach.id_help": "Id del moviment (o un prefix inequívoc).",
+"cli.ledger.duplicate_help": "Respon quins moviments desats pot estar repetint un moviment que encara no has desat, sense escriure res.",
+"cli.ledger.duplicate_invalid": "El moviment necessita una data comptable, un import sense signe i un sentit, cadascun amb la forma esperada.",
 "cli.ledger.entry_options_help": "Mostra els valors que ofereix un formulari d'entrada del llibre.",
 "cli.ledger.errors.business_pct_out_of_range": "La proporció d'ús professional %{value} (= %{percent}) està fora de rang. Introdueix una proporció entre 0 i 1, p. ex. 0.5 per al 50 per cent.",
 "cli.ledger.errors.command_input_invalid": "Rebutjat. La transacció no és vàlida: {details}",
@@ -2551,5 +2553,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "70c1245e5a6d18b877f8654ef72a99250d6bdc1aac4bb9d77dd7e9aad825ce20"
+"source_sha256": "eb18a3bd757c42b82b98ddf62d9ade2e2fc66c8b6e22bee5573d7d6294f6d295"
 }

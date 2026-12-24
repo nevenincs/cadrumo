@@ -3843,6 +3843,10 @@ cli:
       help: Detach attachments from a transaction in your records without deleting
         their bytes.
       id_help: Transaction id (or an unambiguous prefix).
+    duplicate_help: Answer which stored movements a movement you have not saved yet
+      may repeat, without writing anything.
+    duplicate_invalid: The movement needs a booking date, an amount without a sign
+      and a direction, each in the expected shape.
     entry_options_help: Show the values a ledger entry form offers.
     errors:
       business_pct_out_of_range: Business-use share %{value} (= %{percent}) is out

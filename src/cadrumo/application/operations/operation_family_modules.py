@@ -55,6 +55,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.ledger.llm_review_execution",
     "cadrumo.application.ledger.classify_operation",
     "cadrumo.application.ledger.counterparty_operation",
+    "cadrumo.application.ledger.duplicate_check_operation",
     "cadrumo.application.ledger.entry_options_operation",
     "cadrumo.application.ledger.evidence_add_operation",
     "cadrumo.application.ledger.evidence_followup_registration",

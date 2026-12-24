@@ -307,6 +307,18 @@ def compose_ledger_rule_trial_operation(inputs: OperationCompositionInputs) -> O
     return built((definition,), (build_ledger_rule_trial_registration(definition),))
 
 
+def compose_ledger_duplicate_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Bind the read of the stored movements a movement not saved yet may already be."""
+    from ..application.ledger.duplicate_check_operation import (
+        build_ledger_duplicate_definition,
+        build_ledger_duplicate_registration,
+    )
+
+    del inputs
+    definition = build_ledger_duplicate_definition()
+    return built((definition,), (build_ledger_duplicate_registration(definition),))
+
+
 def compose_ledger_split_check_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the read that answers an unsaved split the way the split writer would take it."""
     from ..application.ledger.split_check_operation import (

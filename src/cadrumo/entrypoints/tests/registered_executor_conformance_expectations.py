@@ -803,6 +803,9 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             ("ledger.rule.trial",),
         ),
         RegisteredExecutorConformanceCase(
+            "ledger.duplicate", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, ("ledger.duplicate",)
+        ),
+        RegisteredExecutorConformanceCase(
             "ledger.invoice.duplicate",
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,

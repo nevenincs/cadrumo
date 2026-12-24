@@ -59,6 +59,7 @@ from ...application.ledger.check_operation import LedgerCheckProjection, LedgerC
 from ...application.ledger.classify_requests import LedgerClassifyRequest
 from ...application.ledger.classify_result_contracts import LedgerClassifyOperationResult
 from ...application.ledger.counterparty_operation import LedgerCounterpartyRequest, LedgerCounterpartyResult
+from ...application.ledger.duplicate_check_operation import LedgerDuplicateRequest, LedgerDuplicateResult
 from ...application.ledger.entry_option_families import EntryOptionFamily
 from ...application.ledger.entry_options_operation import LedgerEntryOptionsProjection, LedgerEntryOptionsRequest
 from ...application.ledger.evidence_add_operation import (
@@ -769,6 +770,16 @@ def assert_ledger_invoice_match_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
+def assert_ledger_duplicate_outcome(ctx: ExecutorOutcome) -> None:
+    """Check the ledger.duplicate answer, which looks a movement up and stores nothing."""
+    assert isinstance(ctx.payload, LedgerDuplicateRequest)
+    answer = ctx.resolve(LedgerDuplicateResult)
+    assert isinstance(answer, LedgerDuplicateResult)
+    assert answer.profile_id == ctx.profile_id
+    assert (answer.checked, answer.match_count, answer.matches) == (True, 0, ())
+    assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
+
+
 def assert_ledger_invoice_duplicate_outcome(ctx: ExecutorOutcome) -> None:
     """Check the ledger.invoice.duplicate answer, which compares a document and stores nothing."""
     assert isinstance(ctx.payload, LedgerInvoiceDuplicateRequest)
@@ -1049,6 +1060,7 @@ LEDGER_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {
     "ledger.preflight": assert_ledger_preflight_outcome,
     "ledger.entry-options": assert_ledger_entry_options_outcome,
     "ledger.rule.trial": assert_ledger_rule_trial_outcome,
+    "ledger.duplicate": assert_ledger_duplicate_outcome,
     "ledger.invoice.duplicate": assert_ledger_invoice_duplicate_outcome,
     "ledger.invoice.match": assert_ledger_invoice_match_outcome,
     "ledger.split.check": assert_ledger_split_check_outcome,

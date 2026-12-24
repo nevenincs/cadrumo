@@ -8785,6 +8785,32 @@ operation:
                 Adding a new operator-facing language requires landing the catalogue
                 first and then extending this enum so the loader-side gates remain
                 in sync.'
+      duplicate:
+        description: 'Before you save a movement, report the stored movements it may
+          repeat. The rule `same_date_and_amount` compares one date (the value date,
+          or the booking date when there is none) and the amount. Each match says
+          whether it also shares the direction, the currency and the account. Two
+          equal payments on one day are normal: a match is a question for you, not
+          a reason to refuse the movement. When `checked` is false, nothing was compared,
+          and having no match says nothing.'
+        name: Look for a duplicate movement
+        request:
+          field:
+            amount:
+              description: Amount without a sign, such as 12.50.
+            booked_date:
+              description: Date the bank booked the movement.
+            currency:
+              description: Three-letter currency code. EUR when left out.
+            direction:
+              description: Whether the money came in, went out or moved between your
+                own accounts.
+            own_account_id:
+              description: Your own account the movement belongs to, so that each
+                match can say whether it is on the same one.
+            value_date:
+              description: Value date, when the bank states one. When given, it is
+                the date compared.
       entry-options:
         description: Show the lists of choices for entering a movement.
         name: Movement form choices

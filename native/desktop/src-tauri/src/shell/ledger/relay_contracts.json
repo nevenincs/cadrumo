@@ -298,6 +298,14 @@
         "path": []
       }
     },
+    "ledger.duplicate": {
+      "may_write": false,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "ledger.entry-options": {
       "may_write": false,
       "review": false,

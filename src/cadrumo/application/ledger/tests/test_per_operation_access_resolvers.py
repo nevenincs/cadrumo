@@ -127,6 +127,7 @@ from ..classify_operation import (
     resolve_ledger_classify_access,
 )
 from ..classify_requests import LedgerClassifyRequest
+from ..duplicate_check_operation import LedgerDuplicateRequest, resolve_ledger_duplicate_access
 from ..entry_options_operation import (
     LedgerEntryOptionsRequest,
     resolve_ledger_entry_options_access,
@@ -294,6 +295,9 @@ _RESOLVERS = [
     ),
     pytest.param(
         resolve_invoice_update_access, "ledger.invoice.update", InvoiceUpdateRequest, True, id="ledger.invoice.update"
+    ),
+    pytest.param(
+        resolve_ledger_duplicate_access, "ledger.duplicate", LedgerDuplicateRequest, False, id="ledger.duplicate"
     ),
     pytest.param(
         resolve_ledger_invoice_duplicate_access,

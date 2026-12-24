@@ -6027,6 +6027,14 @@
 "operation.definition.ledger.detach.description": "Quita un documento de un movimiento; el documento se conserva.",
 "operation.definition.ledger.detach.name": "Separar un documento de un movimiento",
 "operation.definition.ledger.detach.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
+"operation.definition.ledger.duplicate.description": "Antes de guardar un movimiento, indica los movimientos guardados que puede estar repitiendo. La regla `same_date_and_amount` compara una fecha (la fecha valor, o la fecha contable cuando no la hay) y el importe. Cada coincidencia dice si además comparte el sentido, la moneda y la cuenta. Dos pagos iguales en un mismo día son normales: una coincidencia es una pregunta para ti, no un motivo para rechazar el movimiento. Cuando `checked` es false, no se ha comparado nada, y no tener coincidencias no dice nada.",
+"operation.definition.ledger.duplicate.name": "Buscar un movimiento duplicado",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Importe sin signo, como 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Fecha en la que el banco anotó el movimiento.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Código de moneda de tres letras. EUR si lo omites.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Si el dinero entró, salió o se movió entre tus propias cuentas.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "Tu cuenta propia a la que pertenece el movimiento, para que cada coincidencia pueda decir si está en la misma.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Fecha valor, cuando el banco la indica. Si la das, es la fecha que se compara.",
 "operation.definition.ledger.entry-options.description": "Muestra las listas de opciones para anotar un movimiento.",
 "operation.definition.ledger.entry-options.name": "Opciones para anotar movimientos",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Dos días, el primero y el último de un tramo cuyo período de tenencia más corto se quiere hallar.",
@@ -10960,5 +10968,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7e913f6b664075d1674c6ab8e341f6b941e7ff362ac41f0fb9a2d50b88a2bdfb"
+"source_sha256": "f9b033bb00a07a46103bb6617c0e5e683b919f4d07d7d150274c199e8642efcb"
 }

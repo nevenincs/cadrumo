@@ -6027,6 +6027,14 @@
 "operation.definition.ledger.detach.description": "Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.",
 "operation.definition.ledger.detach.name": "Dokumentum leválasztása egy tételről",
 "operation.definition.ledger.detach.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
+"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
+"operation.definition.ledger.duplicate.name": "Tételismétlődés keresése",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Előjel nélküli összeg, például 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Az a dátum, amikor a bank könyvelte a tételt.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Hárombetűs pénznemkód. Ha kihagyod, EUR.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Hogy a pénz bejött, kiment, vagy a saját számláid között mozgott.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "A saját számlád, amelyhez a tétel tartozik, hogy minden egyezés megmondhassa, ugyanazon a számlán van-e.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Értékdátum, ha a bank megadja. Ha megadod, ezt a dátumot hasonlítjuk össze.",
 "operation.definition.ledger.entry-options.description": "Megmutatja a tétel rögzítésekor választható listákat.",
 "operation.definition.ledger.entry-options.name": "Tételűrlap választási lehetőségei",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Két nap, egy időszak első és utolsó napja, amelynek a legrövidebb tartási idejét keresik.",
@@ -10960,5 +10968,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4cb6c78c5e532dfeb2f8ad5f146b8d9ae80685d918f14939cd8acf1b477868ad"
+"source_sha256": "f3bbf8a00a3314b3f215f558c873d5bc910fa7f300389bdea42388cce858e83f"
 }

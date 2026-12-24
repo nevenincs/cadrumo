@@ -4065,6 +4065,10 @@ cli:
       help: Csatolmányok leválasztása egy tranzakcióról a nyilvántartásban, a bájtjaik
         törlése nélkül.
       id_help: A tranzakció azonosítója (vagy egyértelmű előtagja).
+    duplicate_help: Megválaszolja, mely tárolt tételeket ismételheti meg egy még el
+      nem mentett tétel, és nem ír semmit.
+    duplicate_invalid: A tételhez könyvelési dátum, előjel nélküli összeg és irány
+      kell, mindegyik a várt alakban.
     entry_options_help: Megmutatja, milyen értékeket kínál a könyvelési beviteli űrlap.
     errors:
       business_pct_out_of_range: A(z) %{value} (= %{percent}) üzleti használati arány

@@ -1995,6 +1995,8 @@
 "cli.ledger.detach.attachment_help": "Id del adjunto que se separa; repetible.",
 "cli.ledger.detach.help": "Separa adjuntos de un movimiento de tus registros sin borrar sus bytes.",
 "cli.ledger.detach.id_help": "Id del movimiento (o un prefijo inequívoco).",
+"cli.ledger.duplicate_help": "Responde qué movimientos guardados puede estar repitiendo un movimiento que aún no has guardado, sin escribir nada.",
+"cli.ledger.duplicate_invalid": "El movimiento necesita una fecha contable, un importe sin signo y un sentido, cada uno con la forma esperada.",
 "cli.ledger.entry_options_help": "Muestra los valores que ofrece un formulario de entrada del libro.",
 "cli.ledger.errors.business_pct_out_of_range": "La proporción de uso profesional %{value} (= %{percent}) está fuera de rango. Introduce una proporción entre 0 y 1, p. ej. 0.5 para el 50 por ciento.",
 "cli.ledger.errors.command_input_invalid": "Rechazado. La transacción no es válida: {details}",
@@ -2551,5 +2553,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "caf3ba693301507c352031cbd60bdce748c0362b674da00d06922fda9936afed"
+"source_sha256": "5cbf194acc20314567835ca179fb08ba356b25ef9409763cd4ee5a0602c6bab1"
 }

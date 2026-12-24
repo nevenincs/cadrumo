@@ -9020,6 +9020,32 @@ operation:
                 katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
                 a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                 a betöltő oldali ellenőrzések szinkronban maradjanak.'
+      duplicate:
+        description: 'Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket,
+          amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az
+          értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja
+          össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is
+          azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés
+          hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit
+          sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.'
+        name: Tételismétlődés keresése
+        request:
+          field:
+            amount:
+              description: Előjel nélküli összeg, például 12.50.
+            booked_date:
+              description: Az a dátum, amikor a bank könyvelte a tételt.
+            currency:
+              description: Hárombetűs pénznemkód. Ha kihagyod, EUR.
+            direction:
+              description: Hogy a pénz bejött, kiment, vagy a saját számláid között
+                mozgott.
+            own_account_id:
+              description: A saját számlád, amelyhez a tétel tartozik, hogy minden
+                egyezés megmondhassa, ugyanazon a számlán van-e.
+            value_date:
+              description: Értékdátum, ha a bank megadja. Ha megadod, ezt a dátumot
+                hasonlítjuk össze.
       entry-options:
         description: Megmutatja a tétel rögzítésekor választható listákat.
         name: Tételűrlap választási lehetőségei

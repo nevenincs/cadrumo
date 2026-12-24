@@ -1995,6 +1995,8 @@
 "cli.ledger.detach.attachment_help": "Id of the attachment to detach; repeatable.",
 "cli.ledger.detach.help": "Detach attachments from a transaction in your records without deleting their bytes.",
 "cli.ledger.detach.id_help": "Transaction id (or an unambiguous prefix).",
+"cli.ledger.duplicate_help": "Answer which stored movements a movement you have not saved yet may repeat, without writing anything.",
+"cli.ledger.duplicate_invalid": "The movement needs a booking date, an amount without a sign and a direction, each in the expected shape.",
 "cli.ledger.entry_options_help": "Show the values a ledger entry form offers.",
 "cli.ledger.errors.business_pct_out_of_range": "Business-use share %{value} (= %{percent}) is out of range. Enter a share between 0 and 1, e.g. 0.5 for 50 percent.",
 "cli.ledger.errors.command_input_invalid": "Refused. The transaction is invalid: {details}",
@@ -2551,5 +2553,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6bd30a32ee743512cb8d011a0649c45dbcb0af501bf2b0a087b88122f0f0c2b6"
+"source_sha256": "ec50e7fd740f93a38ecdda093820393ddaf1887ccfbc179cbd2d3a86c5ec27be"
 }

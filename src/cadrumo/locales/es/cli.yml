@@ -4113,6 +4113,10 @@ cli:
       attachment_help: Id del adjunto que se separa; repetible.
       help: Separa adjuntos de un movimiento de tus registros sin borrar sus bytes.
       id_help: Id del movimiento (o un prefijo inequívoco).
+    duplicate_help: Responde qué movimientos guardados puede estar repitiendo un movimiento
+      que aún no has guardado, sin escribir nada.
+    duplicate_invalid: El movimiento necesita una fecha contable, un importe sin signo
+      y un sentido, cada uno con la forma esperada.
     entry_options_help: Muestra los valores que ofrece un formulario de entrada del
       libro.
     errors:

@@ -250,6 +250,26 @@ class LedgerRuleTrialEnvelope(OutputSchema):
     pending: list[str]
 
 
+class LedgerDuplicateMatchPayload(OutputSchema):
+    """One stored movement of the same date and amount, and what else it shares."""
+
+    transaction_id: str
+    lifecycle_state: str
+    same_direction: bool
+    same_currency: bool
+    same_account: bool | None
+
+
+class LedgerDuplicateEnvelope(OutputSchema):
+    """JSON envelope for ``aeat app ledger duplicate``."""
+
+    checked: bool
+    not_checked_reason: str | None
+    rule: str
+    match_count: int
+    matches: list[LedgerDuplicateMatchPayload]
+
+
 class LedgerInvoiceDuplicateEnvelope(OutputSchema):
     """JSON envelope for ``aeat app ledger invoice duplicate``."""
 
@@ -1113,6 +1133,8 @@ __all__ = [
     "LedgerClassifyResult",
     "LedgerClassifySingleResult",
     "LedgerDetachResult",
+    "LedgerDuplicateEnvelope",
+    "LedgerDuplicateMatchPayload",
     "LedgerEntryClassificationPayload",
     "LedgerEntryDecimalRulePayload",
     "LedgerEntryLimitsPayload",

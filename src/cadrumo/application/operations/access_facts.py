@@ -68,6 +68,7 @@ _LOCAL_READS: Final = (
     "ledger.evidence.query",
     "ledger.evidence.review.list",
     "ledger.evidence.review.summary",
+    "ledger.duplicate",
     "ledger.entry-options",
     "ledger.rule.trial",
     "ledger.split.check",

@@ -100,6 +100,7 @@ const ADMITTED: &[(&str, Kind)] = &[
     ("ledger.classify.single", Write),
     ("ledger.counterparty", Write),
     ("ledger.detach", Write),
+    ("ledger.duplicate", Read),
     ("ledger.entry-options", Read),
     ("ledger.evidence.add", Write),
     ("ledger.evidence.attachment_queue", Read),

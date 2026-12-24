@@ -9053,6 +9053,32 @@ operation:
                 a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
                 cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                 de manera que les comprovacions del carregador es mantinguin sincronitzades.'
+      duplicate:
+        description: 'Abans de desar un moviment, indica els moviments desats que
+          pot estar repetint. La regla `same_date_and_amount` compara una data (la
+          data valor, o la data comptable quan no n''hi ha) i l''import. Cada coincidència
+          diu si també comparteix el sentit, la moneda i el compte. Dos pagaments
+          iguals en un mateix dia són normals: una coincidència és una pregunta per
+          a tu, no un motiu per rebutjar el moviment. Quan `checked` és false, no
+          s''ha comparat res, i no tenir cap coincidència no diu res.'
+        name: Cercar un moviment duplicat
+        request:
+          field:
+            amount:
+              description: Import sense signe, com ara 12.50.
+            booked_date:
+              description: Data en què el banc va anotar el moviment.
+            currency:
+              description: Codi de moneda de tres lletres. EUR si l'omets.
+            direction:
+              description: Si els diners han entrat, han sortit o s'han mogut entre
+                els teus propis comptes.
+            own_account_id:
+              description: El teu compte propi al qual pertany el moviment, perquè
+                cada coincidència pugui dir si és al mateix.
+            value_date:
+              description: Data valor, quan el banc la indica. Si la dones, és la
+                data que es compara.
       entry-options:
         description: Mostra les llistes d'opcions per anotar un moviment.
         name: Opcions per anotar moviments

@@ -1995,6 +1995,8 @@
 "cli.ledger.detach.attachment_help": "A leválasztandó csatolmány azonosítója; ismételhető.",
 "cli.ledger.detach.help": "Csatolmányok leválasztása egy tranzakcióról a nyilvántartásban, a bájtjaik törlése nélkül.",
 "cli.ledger.detach.id_help": "A tranzakció azonosítója (vagy egyértelmű előtagja).",
+"cli.ledger.duplicate_help": "Megválaszolja, mely tárolt tételeket ismételheti meg egy még el nem mentett tétel, és nem ír semmit.",
+"cli.ledger.duplicate_invalid": "A tételhez könyvelési dátum, előjel nélküli összeg és irány kell, mindegyik a várt alakban.",
 "cli.ledger.entry_options_help": "Megmutatja, milyen értékeket kínál a könyvelési beviteli űrlap.",
 "cli.ledger.errors.business_pct_out_of_range": "A(z) %{value} (= %{percent}) üzleti használati arány tartományon kívül esik. Adj meg 0 és 1 közötti arányt, pl. 0.5 az 50 százalékhoz.",
 "cli.ledger.errors.command_input_invalid": "Elutasítva. A tranzakció érvénytelen: {details}",
@@ -2551,5 +2553,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e6424d13cecfb2b19e9e649128bc0693d461990111452dad215c42d86a44b0f7"
+"source_sha256": "86b8eeacf350e1eafcdbe8cee365543b493e022d0396c36eeb9d95eb321fe606"
 }

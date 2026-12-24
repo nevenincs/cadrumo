@@ -6027,6 +6027,14 @@
 "operation.definition.ledger.detach.description": "Treu un document d'un moviment; el document es conserva.",
 "operation.definition.ledger.detach.name": "Separar un document d'un moviment",
 "operation.definition.ledger.detach.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
+"operation.definition.ledger.duplicate.description": "Abans de desar un moviment, indica els moviments desats que pot estar repetint. La regla `same_date_and_amount` compara una data (la data valor, o la data comptable quan no n'hi ha) i l'import. Cada coincidència diu si també comparteix el sentit, la moneda i el compte. Dos pagaments iguals en un mateix dia són normals: una coincidència és una pregunta per a tu, no un motiu per rebutjar el moviment. Quan `checked` és false, no s'ha comparat res, i no tenir cap coincidència no diu res.",
+"operation.definition.ledger.duplicate.name": "Cercar un moviment duplicat",
+"operation.definition.ledger.duplicate.request.field.amount.description": "Import sense signe, com ara 12.50.",
+"operation.definition.ledger.duplicate.request.field.booked_date.description": "Data en què el banc va anotar el moviment.",
+"operation.definition.ledger.duplicate.request.field.currency.description": "Codi de moneda de tres lletres. EUR si l'omets.",
+"operation.definition.ledger.duplicate.request.field.direction.description": "Si els diners han entrat, han sortit o s'han mogut entre els teus propis comptes.",
+"operation.definition.ledger.duplicate.request.field.own_account_id.description": "El teu compte propi al qual pertany el moviment, perquè cada coincidència pugui dir si és al mateix.",
+"operation.definition.ledger.duplicate.request.field.value_date.description": "Data valor, quan el banc la indica. Si la dones, és la data que es compara.",
 "operation.definition.ledger.entry-options.description": "Mostra les llistes d'opcions per anotar un moviment.",
 "operation.definition.ledger.entry-options.name": "Opcions per anotar moviments",
 "operation.definition.ledger.entry-options.request.model.LedgerPeriodSpanRequest.summary": "Dos dies, el primer i l'últim d'un tram del qual es vol trobar el període de tinença més curt.",
@@ -10960,5 +10968,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d24c71ab5b7234f753247ef3f2bf9856426c277aea5b246230ba18647f785944"
+"source_sha256": "b42d15aa95302a1095adce1479bf0353be27add5cfe21dfa604fc81940783a08"
 }

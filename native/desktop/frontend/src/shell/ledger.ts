@@ -248,6 +248,7 @@ export const LEDGER_DEFINITIONS = [
   "ledger.classify.single",
   "ledger.counterparty",
   "ledger.detach",
+  "ledger.duplicate",
   "ledger.entry-options",
   "ledger.evidence.add",
   "ledger.evidence.attachment_queue",

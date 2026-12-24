@@ -4095,6 +4095,10 @@ cli:
       help: Separa adjunts d'un moviment dels teus registres sense esborrar-ne els
         bytes.
       id_help: Id del moviment (o un prefix inequívoc).
+    duplicate_help: Respon quins moviments desats pot estar repetint un moviment que
+      encara no has desat, sense escriure res.
+    duplicate_invalid: El moviment necessita una data comptable, un import sense signe
+      i un sentit, cadascun amb la forma esperada.
     entry_options_help: Mostra els valors que ofereix un formulari d'entrada del llibre.
     errors:
       business_pct_out_of_range: La proporció d'ús professional %{value} (= %{percent})

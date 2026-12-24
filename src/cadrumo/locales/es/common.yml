@@ -9083,6 +9083,32 @@ operation:
                 operador hay que incorporar primero el catálogo y después ampliar
                 esta enumeración, de modo que las comprobaciones del cargador sigan
                 sincronizadas.'
+      duplicate:
+        description: 'Antes de guardar un movimiento, indica los movimientos guardados
+          que puede estar repitiendo. La regla `same_date_and_amount` compara una
+          fecha (la fecha valor, o la fecha contable cuando no la hay) y el importe.
+          Cada coincidencia dice si además comparte el sentido, la moneda y la cuenta.
+          Dos pagos iguales en un mismo día son normales: una coincidencia es una
+          pregunta para ti, no un motivo para rechazar el movimiento. Cuando `checked`
+          es false, no se ha comparado nada, y no tener coincidencias no dice nada.'
+        name: Buscar un movimiento duplicado
+        request:
+          field:
+            amount:
+              description: Importe sin signo, como 12.50.
+            booked_date:
+              description: Fecha en la que el banco anotó el movimiento.
+            currency:
+              description: Código de moneda de tres letras. EUR si lo omites.
+            direction:
+              description: Si el dinero entró, salió o se movió entre tus propias
+                cuentas.
+            own_account_id:
+              description: Tu cuenta propia a la que pertenece el movimiento, para
+                que cada coincidencia pueda decir si está en la misma.
+            value_date:
+              description: Fecha valor, cuando el banco la indica. Si la das, es la
+                fecha que se compara.
       entry-options:
         description: Muestra las listas de opciones para anotar un movimiento.
         name: Opciones para anotar movimientos
