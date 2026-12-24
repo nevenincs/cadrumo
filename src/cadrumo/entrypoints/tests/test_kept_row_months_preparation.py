@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
 
@@ -12,7 +13,9 @@ from ...adapters.persistence.profile.ledger_month_results import LedgerMonthResu
 from ...adapters.persistence.profile.tests.kept_row_months_support import month_of, monthly_purchase
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from ...application.modelo.calculate_input import revision_for_work_unit
 from ...application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
+from ...core.aggregation import BindingSourceKind
 from ...core.config import load_settings, override_settings
 from ...core.external_constants import OutputLanguage
 from ...domain.transactions.models import TransactionCatalogue
@@ -25,10 +28,9 @@ _QUARTER_MONTHS = (1, 2, 3)
 _LEDGER_MONTHS = (1, 2, 3, 4)
 
 
-@pytest.fixture
-def work(tmp_path: Path) -> Iterator[SeededOperatorWork]:
-    """A first-quarter Modelo 303 over a ledger with a purchase in each of the year's first four months."""
-    with seeded_operator_work(tmp_path, modelo="303") as seeded:
+@contextmanager
+def _work_over_four_months(tmp_path: Path, modelo: str) -> Generator[SeededOperatorWork]:
+    with seeded_operator_work(tmp_path, modelo=modelo) as seeded:
         unit = seeded.work_unit
         TransactionCatalogueRepository(bucket_id=unit.bucket_id).save(
             TransactionCatalogue.from_transactions(
@@ -36,6 +38,13 @@ def work(tmp_path: Path) -> Iterator[SeededOperatorWork]:
             ),
             operation=seeded.operation,
         )
+        yield seeded
+
+
+@pytest.fixture
+def work(tmp_path: Path) -> Iterator[SeededOperatorWork]:
+    """A first-quarter Modelo 303 over a ledger with a purchase in each of the year's first four months."""
+    with _work_over_four_months(tmp_path, "303") as seeded:
         yield seeded
 
 
@@ -76,6 +85,30 @@ def test_the_sign_in_refresh_keeps_the_row_months_the_declaration_calculates_fro
         "iva-rows-0A": [month_of(year, month) for month in _LEDGER_MONTHS],
         f"preflight-rows-{work.work_unit.period.code}": quarter,
     }
+
+
+def test_a_declaration_whose_edition_binds_no_ledger_iva_source_keeps_no_iva_row_month(tmp_path: Path) -> None:
+    with _work_over_four_months(tmp_path, "130") as work:
+        unit = work.work_unit
+        assert not any(
+            binding.source is BindingSourceKind.LEDGER_IVA_AGGREGATION
+            for binding in revision_for_work_unit(unit, operation=work.operation).bindings
+        )
+        owner = WorkbenchCaptureMemoryOwner()
+        try:
+            thread = _refresh(work, owner)
+            assert thread is not None
+            thread.join(timeout=120)
+            assert not thread.is_alive()
+        finally:
+            owner.close()
+
+        # Every declaration is checked for readiness before it calculates, so those months are kept.
+        assert _kept(work) == {
+            f"iva-rows-{unit.period.code}": [],
+            "iva-rows-0A": [],
+            f"preflight-rows-{unit.period.code}": [month_of(unit.filing_year, month) for month in _QUARTER_MONTHS],
+        }
 
 
 def test_a_session_that_ends_while_requests_are_served_keeps_no_row_month(work: SeededOperatorWork) -> None:
