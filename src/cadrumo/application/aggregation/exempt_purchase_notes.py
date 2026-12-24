@@ -1,9 +1,10 @@
 """What the box for exempt purchases rests on or leaves out, said on the return that has the box.
 
 The box draws a purchase by the IVA category its row states. These notes say
-three things about it: that an insurance purchase counts by its premium alone,
-that a purchase its spending category reads as exempt was recorded under another
-IVA category, and that a 0 % purchase has no box because the instructions of the
+three things about it: that an insurance purchase counts in full because nothing
+separates the taxes and surcharges of its receipt from the premium, that a
+purchase its spending category reads as exempt was recorded under another IVA
+category, and that a 0 % purchase has no box because the instructions of the
 edition name exempt purchases only. None of them changes a figure.
 """
 
@@ -51,7 +52,13 @@ def exempt_purchase_diagnostics(
     resolver_id: str,
     operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Name the insurance purchases the box counts and the exempt-looking ones it leaves out.
+    """Name the insurance purchases counted without a split and the exempt-looking ones left out.
+
+    The box asks for the exempt acquisition itself (LIVA art. 20), which in an
+    insurance receipt is the premium: the insurance tax falls on the premium and
+    is no part of it (Ley 13/1996 art. 12), nor are the surcharges the insurer
+    collects for others. A receipt that separates them is counted by its premium
+    and needs no note, and the part holding them is no exempt purchase at all.
 
     Nothing is said on a revision without the box. A purchase stated as exempt
     or 0 % that the box still leaves out is an amount without a box, which its
@@ -67,6 +74,8 @@ def exempt_purchase_diagnostics(
     }
     notes: list[CalculationSourceDiagnostic] = []
     for purchase in purchases:
+        if purchase.insurance and purchase.surcharges_apart:
+            continue
         if purchase.record_ref in counted:
             if purchase.insurance:
                 notes.append(
@@ -74,7 +83,7 @@ def exempt_purchase_diagnostics(
                         purchase,
                         reason="insurance_premium_declared",
                         sentence=CalculationNoteSentence.INSURANCE_PREMIUM_DECLARED,
-                        message="an insurance purchase is declared by its premium, without the taxes and surcharges",
+                        message="an insurance purchase counts in full, its surcharges not being apart from the premium",
                         resolver_id=resolver_id,
                     )
                 )

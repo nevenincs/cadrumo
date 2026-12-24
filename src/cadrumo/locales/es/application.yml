@@ -2224,12 +2224,14 @@ application:
         what_to_do: Revisa la retención con la factura o el certificado de tu cliente
           en tus registros, corrige el registro si es distinta y vuelve a calcular.
       insurance_premium_declared:
-        what: Una compra de seguro cuenta entre las compras exentas solo por su prima,
-          sin los impuestos ni los recargos del recibo.
-        what_to_do: Comprueba que la base imponible registrada en esa compra sea solo
-          la prima. Si incluye el impuesto sobre el seguro o los recargos, registra
-          el recibo como una factura con ellos en una línea aparte no sujeta a IVA,
-          vincúlala al pago y vuelve a calcular.
+        what: 'Un pago de seguro cuenta entero entre las compras exentas: su prima
+          incluye los impuestos y los recargos que haya, porque no hay ningún desglose
+          registrado.'
+        what_to_do: En la casilla solo va la prima. Si el recibo muestra el impuesto
+          sobre el seguro o los recargos, divide el pago en el Libro en la prima y
+          una parte no sujeta a IVA, o registra el recibo como una factura con ellos
+          en una línea aparte no sujeta a IVA y vincúlala al pago. Después, vuelve
+          a calcular. Si el recibo no los muestra, puedes dejarlo como está.
       inventory_book_claimed_purchase:
         what: Una compra de existencias se deja fuera de tus gastos, porque tu inventario
           la declara como compra de existencias.
@@ -2712,8 +2714,9 @@ application:
       instalment_free_gap: '{element}: no hay dotación registrada de {start} a {end}.
         Su método deja el importe a tu elección, así que no suma nada a la casilla
         {box}.'
-      insurance_premium_declared: El pago del seguro del {row_date}, «{row_description}»,
-        {row_amount}, cuenta por su base imponible, que tiene que ser solo la prima.
+      insurance_premium_declared: 'El pago del seguro del {row_date}, «{row_description}»,
+        {row_amount}, cuenta entero: la prima incluye los recargos, porque el desglose
+        no figura en el recibo.'
       inventory_book_missing: Falta el libro de existencias de {year} de tu actividad
         en estimación directa, así que no se conocen sus existencias. En Libro › Activos
         › Existencias, añade el libro de existencias de {year} y fija su valor de

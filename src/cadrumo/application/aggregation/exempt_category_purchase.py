@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
 
 from pydantic import BaseModel, Field
@@ -9,6 +11,7 @@ from pydantic import BaseModel, Field
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ...domain.categories.iva_hint import resolve_iva_deductibility_hint_catalogue
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.registry import resolve_category_profile
@@ -35,6 +38,8 @@ class ExemptCategoryPurchase(BaseModel):
     """The IVA category the row states, which decides the box whatever the spending category says."""
     insurance: bool
     """Whether it is an insurance operation, whose premium alone is the amount declared."""
+    surcharges_apart: bool
+    """Whether the record states an amount not subject to IVA beside it, as a receipt's taxes and surcharges are."""
 
 
 def stated_category_profile(
@@ -52,10 +57,32 @@ def stated_category_profile(
     return resolve_category_profile(category, year, operation=operation)
 
 
+def split_groups_with_an_amount_not_subject(
+    transactions: Iterable[Transaction], *, operation: PinnedAuthorityOperation
+) -> frozenset[str]:
+    """Return the split payments that hold a part not subject to IVA beside a part that is.
+
+    A person separates the insurance tax and the surcharges of a receipt from
+    its premium by splitting the payment that settled both.
+    """
+    parts: defaultdict[str, set[bool]] = defaultdict(set)
+    for transaction in transactions:
+        if transaction.split_lineage is None or transaction.iva_category is None:
+            continue
+        outside = registry_category_projection(
+            "received_outside_iva_scope",
+            effective_date=transaction_operation_date(transaction),
+            authority=operation,
+        )
+        parts[transaction.split_lineage.split_group_id].add(transaction.iva_category in outside)
+    return frozenset(group for group, kinds in parts.items() if len(kinds) > 1)
+
+
 def exempt_category_purchase(
     transaction: Transaction,
     *,
     record_ref: str,
+    surcharges_apart: bool,
     year: int,
     operation: PinnedAuthorityOperation,
 ) -> ExemptCategoryPurchase | None:
@@ -88,7 +115,13 @@ def exempt_category_purchase(
         operation_date=transaction_operation_date(transaction),
         iva_category=transaction.iva_category,
         insurance=article == hints.insurance_exemption_article,
+        surcharges_apart=surcharges_apart,
     )
 
 
-__all__ = ["ExemptCategoryPurchase", "exempt_category_purchase", "stated_category_profile"]
+__all__ = [
+    "ExemptCategoryPurchase",
+    "exempt_category_purchase",
+    "split_groups_with_an_amount_not_subject",
+    "stated_category_profile",
+]

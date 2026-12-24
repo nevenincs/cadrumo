@@ -62,6 +62,7 @@ legal_refs = [
     "ley-37-1992:art-9-1-c",
     "ley-37-1992:art-97",
     "rd-1065-2007:art-31",
+    "ley-13-1996:art-12",
     "real-decreto-ley-11-2022:art-18",
 ]
 source_refs = [
