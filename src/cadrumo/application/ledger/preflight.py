@@ -480,20 +480,37 @@ def _preflight_ledger_tax_readiness(
             "transaction repository bucket_id does not match the ledger preflight bucket",
             context={"bucket_id": bucket_id, "repository_bucket_id": repository.bucket_id},
         )
-    transactions = (
-        catalogue if catalogue is not None else load_period_preflight_catalogue(repository, period, operation=operation)
-    )
+    from .preflight_row_months import kept_period_preflight
+
     censo_ratio_mismatch_detail = None
     missing_home_office_afectacion_detail = None
     invoices = tuple(invoice_reader.load(operation=operation).values())
     home_office = HomeOfficeRatioScreen(operation)
-    uses_home_office_ratio = _catalogue_uses_home_office_usage_ratio(
-        period=period, transactions=transactions, screen=home_office
+    # A bucket that keeps what was found on its months' rows answers from them. The reading of
+    # every row is what that answer equals, and what answers for a bucket that keeps nothing.
+    kept = (
+        kept_period_preflight(repository, period, invoices=invoices, home_office=home_office, operation=operation)
+        if catalogue is None and period.has_date_span()
+        else None
     )
+    if kept is None:
+        transactions = (
+            catalogue
+            if catalogue is not None
+            else load_period_preflight_catalogue(repository, period, operation=operation)
+        )
+        uses_home_office_ratio = _catalogue_uses_home_office_usage_ratio(
+            period=period, transactions=transactions, screen=home_office
+        )
+        has_issued_rows = _catalogue_has_issued_rows(transactions)
+    else:
+        transactions = kept.window
+        uses_home_office_ratio = kept.uses_home_office_ratio
+        has_issued_rows = kept.has_issued_rows
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
         bucket_profile_record(bucket_id, operation=operation)
-        if invoices or uses_home_office_ratio or _catalogue_has_issued_rows(transactions)
+        if invoices or uses_home_office_ratio or has_issued_rows
         else None
     )
     if uses_home_office_ratio:
@@ -512,18 +529,50 @@ def _preflight_ledger_tax_readiness(
             operation=operation,
             profile_record=profile_record,
         )
-    return preflight_transaction_catalogue(
+    cash_accounting_enrolled = _cash_accounting_enrolled(profile_record, period=period)
+    unregistered_on = profile_one_stop_shop_unregistered_on(profile_record)
+    if kept is None:
+        return preflight_transaction_catalogue(
+            bucket_id=bucket_id,
+            period=period,
+            transactions=transactions,
+            invoices=invoices,
+            movement_reader=repository,
+            cash_accounting_enrolled=cash_accounting_enrolled,
+            one_stop_shop_unregistered_on=unregistered_on,
+            operation=operation,
+            censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
+            missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+            home_office=home_office,
+        )
+    invoice_side = period_invoice_iva_side(
+        invoices, bucket_id=bucket_id, period=period, window=kept.window, repository=repository, operation=operation
+    )
+    linked_invoices = {invoice.invoice_id: invoice for invoice in invoices}
+    paid_transaction_ids = invoice_side.payments.paid_transaction_ids
+    admissions = iva_admissions_of(repository)
+
+    def check(transaction: Transaction) -> tuple[LedgerPreflightIssue, ...]:
+        return issues_for_transaction(
+            transaction,
+            period=period,
+            operation=operation,
+            censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
+            missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
+            linked_invoices=linked_invoices,
+            paid_by_invoice=transaction.transaction_id in paid_transaction_ids,
+            one_stop_shop_unregistered_on=unregistered_on,
+            home_office=home_office,
+            admissions=admissions,
+        )
+
+    checked_transaction_count, issues = kept.row_issues(check)
+    issues.extend(invoice_side_preflight_issues(invoice_side, cash_accounting_enrolled=cash_accounting_enrolled))
+    return LedgerPreflightReport(
         bucket_id=bucket_id,
         period=period,
-        transactions=transactions,
-        invoices=invoices,
-        movement_reader=repository,
-        cash_accounting_enrolled=_cash_accounting_enrolled(profile_record, period=period),
-        one_stop_shop_unregistered_on=profile_one_stop_shop_unregistered_on(profile_record),
-        operation=operation,
-        censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
-        missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
-        home_office=home_office,
+        checked_transaction_count=checked_transaction_count,
+        issues=tuple(issues),
     )
 
 
@@ -1654,6 +1703,7 @@ __all__ = [
     "LedgerPreflightIssueReason",
     "LedgerPreflightReport",
     "bucket_profile_record",
+    "issues_for_transaction",
     "load_period_preflight_catalogue",
     "period_row_issues",
     "preflight_ledger_tax_readiness",

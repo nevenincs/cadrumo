@@ -223,7 +223,10 @@ def build_calculation_action_ports(
     )
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.usage_ratios import load_usage_ratios
-    from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
+    from ..adapters.persistence.storage.secure_object_namespaces import (
+        LEDGER_READINESS_REPORT_NAMESPACE,
+        OPERATION_SECURE_REFERENCE_NAMESPACE,
+    )
     from ..application.aggregation.percepciones_observations_repository import PercepcionObservationPorts
     from ..application.aggregation.retencion_soportada_repository import RetencionSoportadaPorts
     from ..application.ledger.preflight_memo import HeldLedgerPreflight, LedgerPreflightReports
@@ -266,8 +269,13 @@ def build_calculation_action_ports(
     )
     # One ledger repository serves the calculation and its invoice reads, so a row decoded once is not decoded again.
     transaction_repository = TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects)
-    # The calculation journals its own request and result there; no readiness input is.
-    journal_only = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
+    # The calculation journals its own request and result in the first, and no readiness input is
+    # there. The second holds only what reads keep of their own derivations: each is derived from
+    # objects of other namespaces and served only while the state it names stands, so a read that
+    # keeps one there has changed nothing a held read was computed from.
+    journal_only = frozenset(
+        {OPERATION_SECURE_REFERENCE_NAMESPACE.namespace, LEDGER_READINESS_REPORT_NAMESPACE.namespace}
+    )
 
     return CalculationActionPorts(
         operation=operation,

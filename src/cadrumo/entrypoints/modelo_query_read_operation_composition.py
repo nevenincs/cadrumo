@@ -34,14 +34,21 @@ def build_modelo_query_read_ports(
     if require_active_bucket_id() != normalized_bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-    from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
+    from ..adapters.persistence.storage.secure_object_namespaces import (
+        LEDGER_READINESS_REPORT_NAMESPACE,
+        OPERATION_SECURE_REFERENCE_NAMESPACE,
+    )
     from ..application.ledger.preflight_memo import HeldLedgerPreflight
 
     objects = secure_object_repository_for_bucket(normalized_bucket_id)
     read_ports = build_state_projection_read_ports(operation=operation, objects=objects, bucket_id=normalized_bucket_id)
     if capture_memory is not None:
-        # Every operation, this read included, keeps its request and result there; no readiness input is.
-        unread = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
+        # Every operation, this read included, keeps its request and result in the first, and no
+        # readiness input is there. The second holds only what reads keep of their own derivations,
+        # each derived from objects of other namespaces and served only while the state it names stands.
+        unread = frozenset(
+            {OPERATION_SECURE_REFERENCE_NAMESPACE.namespace, LEDGER_READINESS_REPORT_NAMESPACE.namespace}
+        )
         read_ports = replace(
             read_ports,
             ledger_preflight=HeldLedgerPreflight(
