@@ -58,6 +58,7 @@ from ..live.live_operation_execution import (
     require_live_executor_identity,
 )
 from ..live.live_operation_registration import build_live_operation_definition
+from ..live.notification_ports import WAITS_FOR_ACCESS, RemoteNotification
 from ..live.verify import VerifySurface
 from ..live.verify_capture_operation import UNSERVED_VERIFY_SURFACES
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -67,6 +68,7 @@ from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..overview.calendar_evidence_sources import is_active_aeat_filing_status
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from ..user_profile.censal_readback import CENSAL_CAPTURE_HISTORY
@@ -100,6 +102,7 @@ if TYPE_CHECKING:
     from ...domain.modelos.work_unit import WorkUnit
     from ..live.borrador_100 import Borrador100RefusedSnapshot, Borrador100Snapshot, Borrador100SnapshotReading
     from ..live.expedientes import PersistedExpedientesSnapshot
+    from ..live.filed_register_ledger import FiledRegisterStoredAnswer
     from ..live.notifications import PersistedNotificationsSnapshot
     from ..live.verify import VerifyObservation
     from ..overview.evidence import AeatCalendarEvidenceSources, CalendarEvidenceReadOutcome
@@ -161,7 +164,7 @@ class AeatSyncStatusPorts:
     latest_expedientes: Callable[[], PersistedExpedientesSnapshot | None]
     held_notification_documents: Callable[[], frozenset[str]]
     """The certificados whose documents the profile already holds."""
-    filed_register_pairs: Callable[[], frozenset[tuple[str, int]]]
+    filed_register_answers: Callable[[], tuple[FiledRegisterStoredAnswer, ...]]
     """The modelo and year pairs the stored register reading holds an answer for."""
     auth_provider: Callable[[], AuthProviderKind | None]
     """The AEAT sign-in method the profile declares, or ``None`` when it declares none."""
@@ -193,14 +196,38 @@ def _require_bucket(bucket_id: str, *stored: str) -> None:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
 
+def _is_unread(row: RemoteNotification) -> bool:
+    """Whether AEAT shows a message as not read.
+
+    AEAT leaves the read mark empty on a notification that waits to be opened
+    and on one it served by public notice, and neither has been read. A plain
+    communication with an empty mark claims nothing.
+    """
+    return row.leida is False or (row.leida is None and row.tipo in WAITS_FOR_ACCESS)
+
+
 def _notification_capture(snapshot: PersistedNotificationsSnapshot | None) -> AeatSyncNotificationsCapture | None:
     """Project the stored notification capture into its status counts."""
     if snapshot is None:
         return None
     return AeatSyncNotificationsCapture(
         captured_at=snapshot.captured_at,
-        unread_count=sum(1 for row in snapshot.rows if row.leida is False),
+        unread_count=sum(1 for row in snapshot.rows if _is_unread(row)),
     )
+
+
+def _register_listed(answers: Iterable[FiledRegisterStoredAnswer]) -> dict[tuple[str, int, str], UtcInstant]:
+    """Index each return the register lists as filed by when it was asked.
+
+    The stored figures cannot stand for this list: a return held as documents
+    only, because no figures could be read from it, has none.
+    """
+    return {
+        (row.modelo, row.ejercicio, row.period.registry_token): stored.asked_at
+        for stored in answers
+        for row in stored.answer.rows
+        if is_active_aeat_filing_status(row.estado)
+    }
 
 
 def _documents_to_bring(
@@ -411,6 +438,7 @@ def _load_aeat_sync_status(
             None,
         )
     )
+    register_answers = guarded(filed_areas, ports.filed_register_answers, ())
     notifications = guarded((AeatSyncStatusArea.NOTIFICATIONS,), ports.latest_notifications, None)
     if notifications is not None:
         _require_bucket(bucket_id, notifications.bucket_id)
@@ -433,6 +461,7 @@ def _load_aeat_sync_status(
         filings=filings,
         drafts=drafts,
         filed_evidence=evidence,
+        register_listed=_register_listed(register_answers),
         filed_attempt=guarded(filed_areas, ports.filed_attempt, None),
         notifications=_notification_capture(notifications),
         iva_wallet_captured_at=guarded((AeatSyncStatusArea.IVA_WALLET,), ports.iva_wallet_captured_at, None),
@@ -448,7 +477,7 @@ def _load_aeat_sync_status(
     provider = guarded((AeatSyncStatusArea.IDENTITY_CHECKS,), ports.auth_provider, None)
     today = observed_at.astimezone(MADRID_TZ).date()
     known = (
-        *guarded(filed_areas, ports.filed_register_pairs, frozenset()),
+        *(stored.answer.pair for stored in register_answers),
         *((record.modelo, record.filing_year) for record in filings),
     )
     first_asked = filed_history_default_first_year(operation)
