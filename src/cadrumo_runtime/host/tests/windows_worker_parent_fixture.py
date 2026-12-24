@@ -300,7 +300,7 @@ def _host_browser_owner(directory: Path) -> None:
     from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
     from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
     from cadrumo_client.contracts.contracts import ClientHello
-    from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin, ProfileStatus
+    from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin
     from cadrumo_client.transport.framing import VerifiedConnection
     from cadrumo_client.transport.installation import installation
     from cadrumo_client.transport.transport_cleanup import TransportCleanup
@@ -424,16 +424,8 @@ def _host_browser_owner(directory: Path) -> None:
                     deadline=time.monotonic() + 75,
                 )
                 assert not any(proof)
-                denial_code = (
-                    admitted.code.value
-                    if isinstance(admitted, AccessRefusal)
-                    else admitted.status.denial.value
-                    if isinstance(admitted, ProfileStatus) and admitted.status.denial is not None
-                    else None
-                )
-                assert isinstance(admitted, ProfileStatus) and admitted.status.denial is None, (
-                    f"native login was not admitted: response={type(admitted).__name__}, denial_code={denial_code!r}"
-                )
+                assert not isinstance(admitted, AccessRefusal), f"native login was refused: {admitted.code.value}"
+                assert admitted.status.denial is None, f"native login was denied: {admitted.status.denial}"
                 session_id = admitted.status.session_id
                 assert session_id is not None
                 host = profiles._profiles[profile_id]
