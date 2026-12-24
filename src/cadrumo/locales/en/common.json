@@ -5953,11 +5953,15 @@
 "operation.definition.ledger.add.description": "Add a movement to your records by hand.",
 "operation.definition.ledger.add.name": "Add a movement",
 "operation.definition.ledger.add.request.field.amount.description": "The size of the movement, never negative: direction says which way the money went. Every amount here takes at most two decimals.",
+"operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Why the operation stays out of the prorrata percentage, one of the `art_104_tres_exclusion` values `ledger.entry-options` lists.",
 "operation.definition.ledger.add.request.field.booked_date.description": "The day the movement was booked, as YYYY-MM-DD, the form of every date here.",
 "operation.definition.ledger.add.request.field.business_pct.description": "The share used for the activity, as a fraction from 0 to 1, for example 0.5 for half.",
 "operation.definition.ledger.add.request.field.category_id.description": "Spending category, one of the `spending_category` values `ledger.entry-options` lists; irpf_category and deduction_fact_kind take the values it lists under their own names. The figures of an outgoing payment settled net of an IRPF withholding agree only under a net-paid category_id paired with its irpf_category; otherwise the movement is recorded, but every declaration leaves it out. The `categories` query of the `authority` tool lists the pairs.",
+"operation.definition.ledger.add.request.field.concepto_capital_mobiliario.description": "What the movement is within its savings position, one of the `concepto_capital_mobiliario` values `ledger.entry-options` lists; it needs posicion_ref.",
+"operation.definition.ledger.add.request.field.input_classification.description": "How the purchase is used under prorrata especial, one of the `input_classification` values `ledger.entry-options` lists.",
 "operation.definition.ledger.add.request.field.irpf_category.description": "IRPF withholding category, which explains an amount below the sum of the declared base, IVA and recargo.",
 "operation.definition.ledger.add.request.field.iva_rate.description": "IVA rate as a decimal fraction, for example 0.21 for 21%; a percentage such as 21 is refused.",
+"operation.definition.ledger.add.request.field.iva_vehicle_use.description": "What the movement's vehicle is used for, one of the `iva_vehicle_use` values `ledger.entry-options` lists.",
 "operation.definition.ledger.allocate.description": "Record which share of a movement is for the business.",
 "operation.definition.ledger.allocate.name": "Split business and private use",
 "operation.definition.ledger.archive.description": "Archive one movement in your records.",
@@ -10887,5 +10891,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e7486750c21a5ee776261834850ffe399829e8160d812ba786eec9512bda4f22"
+"source_sha256": "257eaeee3f5c3d6b4f370cc4501a2e9dae86e520afdf9ce8f5495bea0dbd7194"
 }

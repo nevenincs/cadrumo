@@ -223,7 +223,15 @@ class LedgerAddRequest(BaseModel):
         _AddOptionalId,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.investment_asset_id")),
     ] = None
-    iva_vehicle_use: Annotated[str, Field(max_length=128)] | None = None
+    iva_vehicle_use: Annotated[
+        Annotated[str, Field(max_length=128)] | None,
+        Field(
+            description=(
+                "What the movement's vehicle is used for, one of the `iva_vehicle_use` values "
+                "`ledger.entry-options` lists."
+            )
+        ),
+    ] = None
     regularized_year: Annotated[str, Field(max_length=16)] | None = None
     """The earlier ejercicio the movement regularises, written with four digits."""
     counterparty_country: Annotated[
@@ -264,7 +272,15 @@ class LedgerAddRequest(BaseModel):
         ),
     ] = None
     posicion_ref: Annotated[str, Field(max_length=64)] | None = None
-    concepto_capital_mobiliario: Annotated[str, Field(max_length=128)] | None = None
+    concepto_capital_mobiliario: Annotated[
+        Annotated[str, Field(max_length=128)] | None,
+        Field(
+            description=(
+                "What the movement is within its savings position, one of the `concepto_capital_mobiliario` values "
+                "`ledger.entry-options` lists; it needs posicion_ref."
+            )
+        ),
+    ] = None
     recargo_amount: Annotated[
         _AddOptionalDecimalText,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.recargo_amount")),
@@ -289,11 +305,23 @@ class LedgerAddRequest(BaseModel):
     ] = None
     art_104_tres_exclusion: Annotated[
         Annotated[str, Field(max_length=128)] | None,
-        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.art_104_tres_exclusion")),
+        Field(
+            description=(
+                "Why the operation stays out of the prorrata percentage, one of the `art_104_tres_exclusion` values "
+                "`ledger.entry-options` lists."
+            ),
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.art_104_tres_exclusion"),
+        ),
     ] = None
     input_classification: Annotated[
         Annotated[str, Field(max_length=128)] | None,
-        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.input_classification")),
+        Field(
+            description=(
+                "How the purchase is used under prorrata especial, one of the `input_classification` values "
+                "`ledger.entry-options` lists."
+            ),
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.input_classification"),
+        ),
     ] = None
     prorrata_sector: Annotated[
         Annotated[str, Field(max_length=64)] | None,

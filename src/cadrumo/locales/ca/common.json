@@ -5953,11 +5953,15 @@
 "operation.definition.ledger.add.description": "Afegeix a mà un moviment als teus registres.",
 "operation.definition.ledger.add.name": "Afegir un moviment",
 "operation.definition.ledger.add.request.field.amount.description": "La magnitud del moviment, mai negativa: direction indica en quin sentit han anat els diners. Tots els imports d'aquí admeten com a màxim dos decimals.",
+"operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Per què l'operació queda fora del percentatge de prorrata, un dels valors de `art_104_tres_exclusion` que llista `ledger.entry-options`.",
 "operation.definition.ledger.add.request.field.booked_date.description": "El dia en què es va apuntar el moviment, com a YYYY-MM-DD, el format de totes les dates d'aquí.",
 "operation.definition.ledger.add.request.field.business_pct.description": "La part usada per a l'activitat, com a fracció de 0 a 1, per exemple 0.5 per a la meitat.",
 "operation.definition.ledger.add.request.field.category_id.description": "Categoria de despesa, un dels valors de `spending_category` que llista `ledger.entry-options`; irpf_category i deduction_fact_kind prenen els valors que llista amb els seus propis noms. Les xifres d'un pagament sortint liquidat net d'una retenció de l'IRPF només quadren amb un category_id de pagament net emparellat amb la seva irpf_category; si no, el moviment es registra, però totes les declaracions el deixen fora. La consulta `categories` de l'eina `authority` llista les parelles.",
+"operation.definition.ledger.add.request.field.concepto_capital_mobiliario.description": "Què és el moviment dins de la seva posició d'estalvi, un dels valors de `concepto_capital_mobiliario` que llista `ledger.entry-options`; necessita posicion_ref.",
+"operation.definition.ledger.add.request.field.input_classification.description": "Com s'utilitza l'adquisició en la prorrata especial, un dels valors de `input_classification` que llista `ledger.entry-options`.",
 "operation.definition.ledger.add.request.field.irpf_category.description": "Categoria de retenció de l'IRPF, que explica un import inferior a la suma de la base declarada, l'IVA i el recàrrec.",
 "operation.definition.ledger.add.request.field.iva_rate.description": "Tipus d'IVA com a fracció decimal, per exemple 0.21 per al 21 %; un percentatge com 21 es rebutja.",
+"operation.definition.ledger.add.request.field.iva_vehicle_use.description": "Per a què s'utilitza el vehicle del moviment, un dels valors de `iva_vehicle_use` que llista `ledger.entry-options`.",
 "operation.definition.ledger.allocate.description": "Anota quina part d'un moviment correspon a l'activitat.",
 "operation.definition.ledger.allocate.name": "Repartir ús professional i privat",
 "operation.definition.ledger.archive.description": "Arxiva un moviment dels teus registres.",
@@ -10887,5 +10891,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0cd5ad70a23c54f4e05d2701eb5c4c7a5d000a17fa6a82eb4cbc4949fc765a0b"
+"source_sha256": "5db55def44e28da82cbffc2d38118ff8aba25a17dea3154220901e2fa97ade71"
 }

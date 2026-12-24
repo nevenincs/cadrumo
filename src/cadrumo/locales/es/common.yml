@@ -8692,6 +8692,9 @@ operation:
               description: 'La magnitud del movimiento, nunca negativa: direction
                 indica en qué sentido fue el dinero. Todos los importes aquí admiten
                 como máximo dos decimales.'
+            art_104_tres_exclusion:
+              description: Por qué la operación queda fuera del porcentaje de prorrata,
+                uno de los valores de `art_104_tres_exclusion` que enumera `ledger.entry-options`.
             booked_date:
               description: El día en que se apuntó el movimiento, como YYYY-MM-DD,
                 la forma de todas las fechas aquí.
@@ -8707,12 +8710,22 @@ operation:
                 si no, el movimiento se registra, pero todas las declaraciones lo
                 dejan fuera. La consulta `categories` de la herramienta `authority`
                 enumera los pares.
+            concepto_capital_mobiliario:
+              description: Qué es el movimiento dentro de su posición de ahorro, uno
+                de los valores de `concepto_capital_mobiliario` que enumera `ledger.entry-options`;
+                necesita posicion_ref.
+            input_classification:
+              description: Cómo se utiliza la adquisición en la prorrata especial,
+                uno de los valores de `input_classification` que enumera `ledger.entry-options`.
             irpf_category:
               description: Categoría de retención del IRPF, que explica un importe
                 inferior a la suma de la base declarada, el IVA y el recargo.
             iva_rate:
               description: Tipo de IVA como fracción decimal, por ejemplo 0.21 para
                 el 21 %; un porcentaje como 21 se rechaza.
+            iva_vehicle_use:
+              description: Para qué se utiliza el vehículo del movimiento, uno de
+                los valores de `iva_vehicle_use` que enumera `ledger.entry-options`.
       allocate:
         description: Anota qué parte de un movimiento corresponde a la actividad.
         name: Repartir uso profesional y privado

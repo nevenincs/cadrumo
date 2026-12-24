@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from uuid import UUID
 
 import pytest
 
@@ -12,7 +13,7 @@ from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.request_schema_wording import request_description_key
 from ...reference_catalogue import read_ledger_categories
-from ..entry_options_operation import LEDGER_ENTRY_OPTIONS_OPERATION_DEFINITION_ID
+from ..entry_options_operation import LEDGER_ENTRY_OPTIONS_OPERATION_DEFINITION_ID, ledger_entry_options
 from ..ledger_add_contracts import LEDGER_ADD_OPERATION_DEFINITION_ID
 from ..list_operation import LEDGER_LIST_OPERATION_DEFINITION_ID
 
@@ -42,6 +43,20 @@ def test_the_net_paid_pairing_is_stated_once_and_names_where_its_values_are_read
     assert {"`spending_category`", "`categories`", "`authority`"} <= set(re.findall(r"`[^`]+`", category))
     assert "deduction_fact_kind" in category and category.count("irpf_category") == 2
     assert "category_id" not in withholding
+
+
+@pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
+@pytest.mark.parametrize(
+    "field", ["iva_vehicle_use", "concepto_capital_mobiliario", "art_104_tres_exclusion", "input_classification"]
+)
+def test_a_declared_use_names_the_list_its_values_are_read_from(
+    field: str, language: str, authority_operation: PinnedAuthorityOperation
+) -> None:
+    served = {item.family for item in ledger_entry_options(UUID(int=1), operation=authority_operation).families}
+    named = re.findall(r"`([^`]+)`", _words(LEDGER_ADD_OPERATION_DEFINITION_ID, f"field.{field}.description", language))
+
+    assert sorted(named) == sorted([field, LEDGER_ENTRY_OPTIONS_OPERATION_DEFINITION_ID])
+    assert field in served
 
 
 def test_the_categories_the_words_point_to_carry_the_net_paid_pairs(

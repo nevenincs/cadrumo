@@ -1515,6 +1515,15 @@ application:
         impuesto, así que no se leyó como retención de IRPF. Indica la retención si
         lo es.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Operación desde un establecimiento permanente
+          situado fuera del territorio de aplicación del IVA
+        non_habitual_real_estate_or_financial: Operación inmobiliaria o financiera
+          que no forma parte de la actividad habitual
+      concepto_capital_mobiliario:
+        dividendos: Dividendos
+        gasto_administracion_deposito: Gastos de administración y depósito
+        intereses: Intereses
       deduction_fact_kind:
         domestic_current: Operaciones interiores corrientes
         domestic_investment: Operaciones interiores con bienes de inversión
@@ -1537,6 +1546,23 @@ application:
         servicios_terceros: Servicios prestados por terceros
         suministros: Servicios y suministros
         tributos: Tributos, recargos y tasas
+      input_classification:
+        common: Utilizada en operaciones con y sin derecho a deducción
+        exclusively_deductible: Utilizada solo en operaciones con derecho a deducción
+        exclusively_non_deductible: Utilizada solo en operaciones sin derecho a deducción
+      iva_vehicle_use:
+        commercial_agent_travel: Desplazamientos profesionales de los representantes
+          o agentes comerciales
+        manufacturer_testing_or_promotion: Pruebas, ensayos, demostraciones o promoción
+          de ventas de los fabricantes
+        mixed_vehicle_goods_transport: Vehículo mixto utilizado en el transporte de
+          mercancías
+        outside_presumed_classes: Vehículo de una clase que la presunción del 50 por
+          100 no abarca, como un camión
+        paid_driver_or_pilot_training: Enseñanza de conductores o pilotos mediante
+          contraprestación
+        paid_passenger_transport: Transporte de viajeros mediante contraprestación
+        surveillance: Servicios de vigilancia
       m210_income_concept:
         canones: Cánones
         dividend: Dividendos

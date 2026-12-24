@@ -5953,11 +5953,15 @@
 "operation.definition.ledger.add.description": "Kézzel felvesz egy tételt a nyilvántartásodba.",
 "operation.definition.ledger.add.name": "Tétel hozzáadása",
 "operation.definition.ledger.add.request.field.amount.description": "A mozgás összege, soha nem negatív: a pénz irányát a direction adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.",
+"operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Miért marad ki az ügylet az arányosítási százalék számításából: a `ledger.entry-options` által felsorolt `art_104_tres_exclusion` értékek egyike.",
 "operation.definition.ledger.add.request.field.booked_date.description": "A mozgás könyvelési dátuma, YYYY-MM-DD alakban; itt minden dátum ilyen alakú.",
 "operation.definition.ledger.add.request.field.business_pct.description": "A tevékenységhez használt rész, 0 és 1 közötti törtként, például 0.5, ha ez a fele.",
 "operation.definition.ledger.add.request.field.category_id.description": "Kiadási kategória, a `ledger.entry-options` által felsorolt `spending_category` értékek egyike; az irpf_category és a deduction_fact_kind csak olyan értéket tartalmazhat, amelyet ugyanez a művelet a mező saját neve alatt sorol fel. Az IRPF-levonással csökkentett nettó összegben rendezett kimenő kifizetés összegei csak olyan nettó fizetési category_id mellett egyeznek egymással, amely a saját irpf_category értékével alkot párt; különben a mozgás rögzítve lesz, de minden bevallásból kimarad. A párokat az `authority` eszköz `categories` lekérdezése sorolja fel.",
+"operation.definition.ledger.add.request.field.concepto_capital_mobiliario.description": "Mi a mozgás a megtakarítási pozícióján belül: a `ledger.entry-options` által felsorolt `concepto_capital_mobiliario` értékek egyike; posicion_ref szükséges hozzá.",
+"operation.definition.ledger.add.request.field.input_classification.description": "Hogyan használják fel a beszerzést különleges arányosítás esetén: a `ledger.entry-options` által felsorolt `input_classification` értékek egyike.",
 "operation.definition.ledger.add.request.field.irpf_category.description": "IRPF-levonási kategória, amely magyarázza, ha az összeg kisebb a megadott alap, az ÁFA és az egyenértékűségi pótdíj együttes összegénél.",
 "operation.definition.ledger.add.request.field.iva_rate.description": "Az ÁFA-kulcs tizedes törtként, például 0.21 a 21 %-hoz; a százalékos érték, például 21, elutasításra kerül.",
+"operation.definition.ledger.add.request.field.iva_vehicle_use.description": "Mire használják a mozgáshoz tartozó járművet: a `ledger.entry-options` által felsorolt `iva_vehicle_use` értékek egyike.",
 "operation.definition.ledger.allocate.description": "Rögzíti, hogy egy tétel mekkora része tartozik a tevékenységhez.",
 "operation.definition.ledger.allocate.name": "Üzleti és magáncélú arány megadása",
 "operation.definition.ledger.archive.description": "Archivál egy tételt a nyilvántartásodban.",
@@ -10887,5 +10891,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "af7d7166c8417c45aceebaae7ee65196bda98ec43076c16030a2084ff2a067cf"
+"source_sha256": "155c9130b597770b29ff2ba95b0db648f469298f54530d993eff83e127868c27"
 }

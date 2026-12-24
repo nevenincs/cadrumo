@@ -8654,6 +8654,10 @@ operation:
             amount:
               description: 'A mozgás összege, soha nem negatív: a pénz irányát a direction
                 adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.'
+            art_104_tres_exclusion:
+              description: 'Miért marad ki az ügylet az arányosítási százalék számításából:
+                a `ledger.entry-options` által felsorolt `art_104_tres_exclusion`
+                értékek egyike.'
             booked_date:
               description: A mozgás könyvelési dátuma, YYYY-MM-DD alakban; itt minden
                 dátum ilyen alakú.
@@ -8670,6 +8674,14 @@ operation:
                 alkot párt; különben a mozgás rögzítve lesz, de minden bevallásból
                 kimarad. A párokat az `authority` eszköz `categories` lekérdezése
                 sorolja fel.
+            concepto_capital_mobiliario:
+              description: 'Mi a mozgás a megtakarítási pozícióján belül: a `ledger.entry-options`
+                által felsorolt `concepto_capital_mobiliario` értékek egyike; posicion_ref
+                szükséges hozzá.'
+            input_classification:
+              description: 'Hogyan használják fel a beszerzést különleges arányosítás
+                esetén: a `ledger.entry-options` által felsorolt `input_classification`
+                értékek egyike.'
             irpf_category:
               description: IRPF-levonási kategória, amely magyarázza, ha az összeg
                 kisebb a megadott alap, az ÁFA és az egyenértékűségi pótdíj együttes
@@ -8677,6 +8689,9 @@ operation:
             iva_rate:
               description: Az ÁFA-kulcs tizedes törtként, például 0.21 a 21 %-hoz;
                 a százalékos érték, például 21, elutasításra kerül.
+            iva_vehicle_use:
+              description: 'Mire használják a mozgáshoz tartozó járművet: a `ledger.entry-options`
+                által felsorolt `iva_vehicle_use` értékek egyike.'
       allocate:
         description: Rögzíti, hogy egy tétel mekkora része tartozik a tevékenységhez.
         name: Üzleti és magáncélú arány megadása

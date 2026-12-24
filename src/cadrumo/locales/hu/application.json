@@ -654,6 +654,11 @@
 "application.ledger.draft_finding.withheld_not_rate_of_base": "A levont {amount} nem a megadott alap ({base}) {rate}%-a ({expected}).",
 "application.ledger.draft_finding.withheld_total_disagrees": "A dokumentum összesen {stated} levonást tüntet fel, a levont adók összege viszont {summed}.",
 "application.ledger.draft_finding.withheld_unnamed_tax": "A dokumentum {amount} levonást tüntet fel az adó megnevezése nélkül, ezért nem lett IRPF-levonásként beolvasva. Add meg a levonást, ha az.",
+"application.ledger.entry_options.art_104_tres_exclusion.foreign_permanent_establishment": "Az ÁFA alkalmazási területén kívüli állandó telephelyről végzett ügylet",
+"application.ledger.entry_options.art_104_tres_exclusion.non_habitual_real_estate_or_financial": "A szokásos tevékenységhez nem tartozó ingatlan- vagy pénzügyi ügylet",
+"application.ledger.entry_options.concepto_capital_mobiliario.dividendos": "Osztalék",
+"application.ledger.entry_options.concepto_capital_mobiliario.gasto_administracion_deposito": "Kezelési és letéti költségek",
+"application.ledger.entry_options.concepto_capital_mobiliario.intereses": "Kamat",
 "application.ledger.entry_options.deduction_fact_kind.domestic_current": "Belföldi beszerzés, forgóeszköz",
 "application.ledger.entry_options.deduction_fact_kind.domestic_investment": "Belföldi beszerzés, beruházási tárgyi eszköz",
 "application.ledger.entry_options.deduction_fact_kind.import_current": "Import, forgóeszköz",
@@ -674,6 +679,16 @@
 "application.ledger.entry_options.gasto_capital_inmobiliario.servicios_terceros": "Harmadik fél által nyújtott szolgáltatások",
 "application.ledger.entry_options.gasto_capital_inmobiliario.suministros": "Szolgáltatások és közművek",
 "application.ledger.entry_options.gasto_capital_inmobiliario.tributos": "Adók, pótlékok és illetékek",
+"application.ledger.entry_options.input_classification.common": "Levonásra jogosító és nem jogosító ügyletekhez egyaránt használt",
+"application.ledger.entry_options.input_classification.exclusively_deductible": "Kizárólag levonásra jogosító ügyletekhez használt",
+"application.ledger.entry_options.input_classification.exclusively_non_deductible": "Kizárólag levonásra nem jogosító ügyletekhez használt",
+"application.ledger.entry_options.iva_vehicle_use.commercial_agent_travel": "Kereskedelmi képviselők vagy ügynökök szakmai utazásai",
+"application.ledger.entry_options.iva_vehicle_use.manufacturer_testing_or_promotion": "A gyártók tesztjei, próbái, bemutatói vagy értékesítésösztönzése",
+"application.ledger.entry_options.iva_vehicle_use.mixed_vehicle_goods_transport": "Áruszállításra használt vegyes használatú jármű",
+"application.ledger.entry_options.iva_vehicle_use.outside_presumed_classes": "Olyan járműfajta, amelyre az 50 százalékos vélelem nem vonatkozik, például teherautó",
+"application.ledger.entry_options.iva_vehicle_use.paid_driver_or_pilot_training": "Járművezetők vagy pilóták díjazás ellenében végzett oktatása",
+"application.ledger.entry_options.iva_vehicle_use.paid_passenger_transport": "Díjazás ellenében végzett személyszállítás",
+"application.ledger.entry_options.iva_vehicle_use.surveillance": "Őrzési és felügyeleti szolgáltatások",
 "application.ledger.entry_options.m210_income_concept.canones": "Jogdíj",
 "application.ledger.entry_options.m210_income_concept.dividend": "Osztalék",
 "application.ledger.entry_options.m210_income_concept.ganancia_patrimonial": "Vagyonnyereség",
@@ -2910,5 +2925,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "51ac6fb41dce88112688edbe4662f908d18b82aff137b2ed2d1d1194c710e58a"
+"source_sha256": "d401fd49177b9ab32d3b71e1cc4ddce58855222f5be4ccf99fe98fc69a300d38"
 }

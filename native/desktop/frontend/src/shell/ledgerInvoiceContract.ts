@@ -82,6 +82,10 @@ export type EntryOptionFamily =
   | "import_extension"
   | "export_format"
   | "gasto_capital_inmobiliario"
+  | "iva_vehicle_use"
+  | "concepto_capital_mobiliario"
+  | "art_104_tres_exclusion"
+  | "input_classification"
   | "rental_lease"
   | "rental_property"
   | "withholding_certificate_figure";

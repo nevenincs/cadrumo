@@ -56,17 +56,21 @@ from ...core.retencion_soportada import RetencionSoportadaClase
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bienes_inversion_catalogue import resolve_bienes_inversion_catalogue
+from ...domain.calculations.registry.capital_mobiliario_facts import resolve_capital_mobiliario_concept_vocabulary
 from ...domain.calculations.registry.gasto_capital_inmobiliario import resolve_gasto_capital_inmobiliario_catalogue
 from ...domain.calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ...domain.calculations.registry.irnr_tipo_renta import resolve_tipo_renta_irnr_catalogue
 from ...domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ...domain.calculations.registry.iva_deduction_catalogue import iva_deduction_fact_kinds
+from ...domain.calculations.registry.prorrata_exclusions import resolve_art104_tres_exclusion_catalogue
 from ...domain.calculations.registry.prorrata_register_catalogue import resolve_prorrata_register_catalogue
+from ...domain.calculations.registry.prorrata_vocabulary import input_classification_tokens
 from ...domain.categories.spending_category_catalogue import resolve_spending_category_catalogue
 from ...domain.contribuyente.inmueble_facts import ARRENDAMIENTO_SECTION, INMUEBLE_SECTION, rows_from_facts
 from ...domain.invoices.business_premises import SituacionInmueble
 from ...domain.invoices.enums import default_invoice_class, invoice_class_rectificativa, invoice_class_simplificada
 from ...domain.iva.establishment import catalogued_country_codes
+from ...domain.iva.vehicle_use import IvaVehicleUse
 from ...domain.renta.retencion_soportada import certificate_figures
 from ...domain.transactions.classification_effects import keeps_category, takes_usage_ratio
 from ...domain.transactions.enums import (
@@ -345,6 +349,34 @@ def _rental_concept_options(
     return _worded("gasto_capital_inmobiliario", tuple(str(concept.token) for concept in catalogue.concepts))
 
 
+def _savings_concept_options(
+    on_date: date | None, operation: PinnedAuthorityOperation
+) -> tuple[LedgerEntryOptionProjection, ...]:
+    """Offer what a row may be within its savings position, in the registry's order."""
+    vocabulary = resolve_capital_mobiliario_concept_vocabulary(effective_date=on_date, authority=operation)
+    return _worded("concepto_capital_mobiliario", vocabulary.tokens)
+
+
+def _prorrata_exclusion_options(
+    on_date: date | None, operation: PinnedAuthorityOperation
+) -> tuple[LedgerEntryOptionProjection, ...]:
+    """Offer the exclusions a person declares; the registry derives the others, so a calculation refuses them stated."""
+    catalogue = resolve_art104_tres_exclusion_catalogue(effective_date=on_date, authority=operation)
+    declared = catalogue.operator_declared
+    return _worded(
+        "art_104_tres_exclusion",
+        tuple(str(item.token) for item in catalogue.definitions if item.token in declared),
+    )
+
+
+def _input_classification_options(
+    on_date: date | None, operation: PinnedAuthorityOperation
+) -> tuple[LedgerEntryOptionProjection, ...]:
+    """Offer the uses of an input that the special prorrata tells apart, in the registry's order."""
+    tokens = input_classification_tokens(effective_date=on_date, authority=operation)
+    return _worded("input_classification", tuple(str(token) for token in tokens))
+
+
 def ledger_entry_options(
     profile_id: UUID,
     *,
@@ -399,6 +431,10 @@ def ledger_entry_options(
         ("import_extension", _import_extension_options()),
         ("export_format", _plain(ExportSerializationFormat)),
         ("gasto_capital_inmobiliario", _rental_concept_options(on_date, operation)),
+        ("iva_vehicle_use", _worded("iva_vehicle_use", tuple(use.value for use in IvaVehicleUse))),
+        ("concepto_capital_mobiliario", _savings_concept_options(on_date, operation)),
+        ("art_104_tres_exclusion", _prorrata_exclusion_options(on_date, operation)),
+        ("input_classification", _input_classification_options(on_date, operation)),
         ("rental_lease", _rental_row_options(ARRENDAMIENTO_SECTION, profile_facts, language)),
         ("rental_property", _rental_row_options(INMUEBLE_SECTION, profile_facts, language)),
         ("withholding_certificate_figure", _withholding_figure_options()),

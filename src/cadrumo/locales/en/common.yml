@@ -8445,6 +8445,10 @@ operation:
             amount:
               description: 'The size of the movement, never negative: direction says
                 which way the money went. Every amount here takes at most two decimals.'
+            art_104_tres_exclusion:
+              description: Why the operation stays out of the prorrata percentage,
+                one of the `art_104_tres_exclusion` values `ledger.entry-options`
+                lists.
             booked_date:
               description: The day the movement was booked, as YYYY-MM-DD, the form
                 of every date here.
@@ -8459,12 +8463,22 @@ operation:
                 a net-paid category_id paired with its irpf_category; otherwise the
                 movement is recorded, but every declaration leaves it out. The `categories`
                 query of the `authority` tool lists the pairs.
+            concepto_capital_mobiliario:
+              description: What the movement is within its savings position, one of
+                the `concepto_capital_mobiliario` values `ledger.entry-options` lists;
+                it needs posicion_ref.
+            input_classification:
+              description: How the purchase is used under prorrata especial, one of
+                the `input_classification` values `ledger.entry-options` lists.
             irpf_category:
               description: IRPF withholding category, which explains an amount below
                 the sum of the declared base, IVA and recargo.
             iva_rate:
               description: IVA rate as a decimal fraction, for example 0.21 for 21%;
                 a percentage such as 21 is refused.
+            iva_vehicle_use:
+              description: What the movement's vehicle is used for, one of the `iva_vehicle_use`
+                values `ledger.entry-options` lists.
       allocate:
         description: Record which share of a movement is for the business.
         name: Split business and private use

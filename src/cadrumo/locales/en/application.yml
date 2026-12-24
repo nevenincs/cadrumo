@@ -1440,6 +1440,15 @@ application:
         tax, so it was not read as an IRPF retención. State the retención if it is
         one.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Operation from a permanent establishment
+          outside the territory where IVA applies
+        non_habitual_real_estate_or_financial: Real-estate or financial operation
+          that is not part of the usual activity
+      concepto_capital_mobiliario:
+        dividendos: Dividends
+        gasto_administracion_deposito: Administration and deposit costs
+        intereses: Interest
       deduction_fact_kind:
         domestic_current: Domestic purchases, current goods
         domestic_investment: Domestic purchases, capital goods
@@ -1462,6 +1471,20 @@ application:
         servicios_terceros: Services provided by third parties
         suministros: Services and supplies
         tributos: Taxes, surcharges and fees
+      input_classification:
+        common: Used in operations with and without the right to deduct
+        exclusively_deductible: Used only in operations with the right to deduct
+        exclusively_non_deductible: Used only in operations without the right to deduct
+      iva_vehicle_use:
+        commercial_agent_travel: Professional travel of sales representatives or agents
+        manufacturer_testing_or_promotion: Manufacturer's tests, trials, demonstrations
+          or sales promotion
+        mixed_vehicle_goods_transport: Mixed vehicle used to transport goods
+        outside_presumed_classes: Vehicle of a class the 50 per cent presumption does
+          not cover, such as a lorry
+        paid_driver_or_pilot_training: Paid driver or pilot training
+        paid_passenger_transport: Paid passenger transport
+        surveillance: Surveillance services
       m210_income_concept:
         canones: Royalties
         dividend: Dividends

@@ -5953,11 +5953,15 @@
 "operation.definition.ledger.add.description": "Añade a mano un movimiento a tus registros.",
 "operation.definition.ledger.add.name": "Añadir un movimiento",
 "operation.definition.ledger.add.request.field.amount.description": "La magnitud del movimiento, nunca negativa: direction indica en qué sentido fue el dinero. Todos los importes aquí admiten como máximo dos decimales.",
+"operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Por qué la operación queda fuera del porcentaje de prorrata, uno de los valores de `art_104_tres_exclusion` que enumera `ledger.entry-options`.",
 "operation.definition.ledger.add.request.field.booked_date.description": "El día en que se apuntó el movimiento, como YYYY-MM-DD, la forma de todas las fechas aquí.",
 "operation.definition.ledger.add.request.field.business_pct.description": "La proporción usada para la actividad, como fracción de 0 a 1, por ejemplo 0.5 para la mitad.",
 "operation.definition.ledger.add.request.field.category_id.description": "Categoría de gasto, uno de los valores de `spending_category` que enumera `ledger.entry-options`; irpf_category y deduction_fact_kind toman los valores que enumera con sus propios nombres. Las cifras de un pago saliente liquidado neto de una retención del IRPF solo cuadran con un category_id de pago neto emparejado con su irpf_category; si no, el movimiento se registra, pero todas las declaraciones lo dejan fuera. La consulta `categories` de la herramienta `authority` enumera los pares.",
+"operation.definition.ledger.add.request.field.concepto_capital_mobiliario.description": "Qué es el movimiento dentro de su posición de ahorro, uno de los valores de `concepto_capital_mobiliario` que enumera `ledger.entry-options`; necesita posicion_ref.",
+"operation.definition.ledger.add.request.field.input_classification.description": "Cómo se utiliza la adquisición en la prorrata especial, uno de los valores de `input_classification` que enumera `ledger.entry-options`.",
 "operation.definition.ledger.add.request.field.irpf_category.description": "Categoría de retención del IRPF, que explica un importe inferior a la suma de la base declarada, el IVA y el recargo.",
 "operation.definition.ledger.add.request.field.iva_rate.description": "Tipo de IVA como fracción decimal, por ejemplo 0.21 para el 21 %; un porcentaje como 21 se rechaza.",
+"operation.definition.ledger.add.request.field.iva_vehicle_use.description": "Para qué se utiliza el vehículo del movimiento, uno de los valores de `iva_vehicle_use` que enumera `ledger.entry-options`.",
 "operation.definition.ledger.allocate.description": "Anota qué parte de un movimiento corresponde a la actividad.",
 "operation.definition.ledger.allocate.name": "Repartir uso profesional y privado",
 "operation.definition.ledger.archive.description": "Archiva un movimiento de tus registros.",
@@ -10887,5 +10891,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e553c6bb1f6ce3811df7800edd89fad8d3561a3cce3e0eded0c90bf7fe4f612d"
+"source_sha256": "f2c14a15b19e613e25ea777fde18b65abb15c1602c4160c9aabbfba891ecacd0"
 }

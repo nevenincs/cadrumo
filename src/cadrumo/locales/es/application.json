@@ -654,6 +654,11 @@
 "application.ledger.draft_finding.withheld_not_rate_of_base": "La retención de {amount} no es el {rate} % de su base indicada {base} ({expected}).",
 "application.ledger.draft_finding.withheld_total_disagrees": "El documento totaliza {stated} retenidos, pero sus impuestos retenidos suman {summed}.",
 "application.ledger.draft_finding.withheld_unnamed_tax": "El documento indica {amount} retenidos sin nombrar el impuesto, así que no se leyó como retención de IRPF. Indica la retención si lo es.",
+"application.ledger.entry_options.art_104_tres_exclusion.foreign_permanent_establishment": "Operación desde un establecimiento permanente situado fuera del territorio de aplicación del IVA",
+"application.ledger.entry_options.art_104_tres_exclusion.non_habitual_real_estate_or_financial": "Operación inmobiliaria o financiera que no forma parte de la actividad habitual",
+"application.ledger.entry_options.concepto_capital_mobiliario.dividendos": "Dividendos",
+"application.ledger.entry_options.concepto_capital_mobiliario.gasto_administracion_deposito": "Gastos de administración y depósito",
+"application.ledger.entry_options.concepto_capital_mobiliario.intereses": "Intereses",
 "application.ledger.entry_options.deduction_fact_kind.domestic_current": "Operaciones interiores corrientes",
 "application.ledger.entry_options.deduction_fact_kind.domestic_investment": "Operaciones interiores con bienes de inversión",
 "application.ledger.entry_options.deduction_fact_kind.import_current": "Importaciones de bienes corrientes",
@@ -674,6 +679,16 @@
 "application.ledger.entry_options.gasto_capital_inmobiliario.servicios_terceros": "Servicios prestados por terceros",
 "application.ledger.entry_options.gasto_capital_inmobiliario.suministros": "Servicios y suministros",
 "application.ledger.entry_options.gasto_capital_inmobiliario.tributos": "Tributos, recargos y tasas",
+"application.ledger.entry_options.input_classification.common": "Utilizada en operaciones con y sin derecho a deducción",
+"application.ledger.entry_options.input_classification.exclusively_deductible": "Utilizada solo en operaciones con derecho a deducción",
+"application.ledger.entry_options.input_classification.exclusively_non_deductible": "Utilizada solo en operaciones sin derecho a deducción",
+"application.ledger.entry_options.iva_vehicle_use.commercial_agent_travel": "Desplazamientos profesionales de los representantes o agentes comerciales",
+"application.ledger.entry_options.iva_vehicle_use.manufacturer_testing_or_promotion": "Pruebas, ensayos, demostraciones o promoción de ventas de los fabricantes",
+"application.ledger.entry_options.iva_vehicle_use.mixed_vehicle_goods_transport": "Vehículo mixto utilizado en el transporte de mercancías",
+"application.ledger.entry_options.iva_vehicle_use.outside_presumed_classes": "Vehículo de una clase que la presunción del 50 por 100 no abarca, como un camión",
+"application.ledger.entry_options.iva_vehicle_use.paid_driver_or_pilot_training": "Enseñanza de conductores o pilotos mediante contraprestación",
+"application.ledger.entry_options.iva_vehicle_use.paid_passenger_transport": "Transporte de viajeros mediante contraprestación",
+"application.ledger.entry_options.iva_vehicle_use.surveillance": "Servicios de vigilancia",
 "application.ledger.entry_options.m210_income_concept.canones": "Cánones",
 "application.ledger.entry_options.m210_income_concept.dividend": "Dividendos",
 "application.ledger.entry_options.m210_income_concept.ganancia_patrimonial": "Ganancia patrimonial",
@@ -2910,5 +2925,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a051ba93df3b7ad82a9a20d8f0b8a2fb58e17fc62184ec2a71149bcbc196518f"
+"source_sha256": "5ed1e245ea045be4c5136bf2b4039bfada7355a6a210e7f7e2c76f87bb813712"
 }

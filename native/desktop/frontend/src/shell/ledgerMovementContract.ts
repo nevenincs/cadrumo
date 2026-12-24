@@ -137,6 +137,10 @@ export type LedgerAddRequest = {
   iva_category?: string | null;
   deduction_fact_kind?: string | null;
   investment_asset_id?: string | null;
+  /**
+   * What the movement's vehicle is used for, one of the `iva_vehicle_use`
+   * values `ledger.entry-options` lists.
+   */
   iva_vehicle_use?: string | null;
   regularized_year?: string | null;
   counterparty_country?: string | null;
@@ -145,6 +149,11 @@ export type LedgerAddRequest = {
   inmueble_ref?: string | null;
   gasto_capital_inmobiliario?: string | null;
   posicion_ref?: string | null;
+  /**
+   * What the movement is within its savings position, one of the
+   * `concepto_capital_mobiliario` values `ledger.entry-options` lists; it
+   * needs posicion_ref.
+   */
   concepto_capital_mobiliario?: string | null;
   recargo_amount?: string | null;
   /**
@@ -154,7 +163,15 @@ export type LedgerAddRequest = {
   irpf_category?: string | null;
   usage_ratio_id?: string | null;
   prorrata_reference?: string | null;
+  /**
+   * Why the operation stays out of the prorrata percentage, one of the
+   * `art_104_tres_exclusion` values `ledger.entry-options` lists.
+   */
   art_104_tres_exclusion?: string | null;
+  /**
+   * How the purchase is used under prorrata especial, one of the
+   * `input_classification` values `ledger.entry-options` lists.
+   */
   input_classification?: string | null;
   prorrata_sector?: string | null;
   purchase_invoice_evidence_id?: string | null;
