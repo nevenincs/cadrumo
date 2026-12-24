@@ -23,14 +23,16 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from .operation_contract_cache import OperationContractCache
 from .operation_search import rank_operation_names, rank_operations
+from .payload_signature import payload_signature
 from .protocol_contract import SEARCH_PAGE_DEFAULT, refusal_code
 from .runtime_admission import McpAdmission, require_exact_admitted_status
 from .surfaces import McpSurface
 
-KEY_PROFILE_FIELD: Final = "profile_id"
-"""The request field a key's session fills with the key's own profile when the agent leaves it out."""
+SESSION_PROFILE_FIELD: Final = "profile_id"
+"""The request field a session fills with its own profile when the agent leaves it out."""
 
-_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
+_ONE_PROFILE_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR, McpAdmission.ATTENDED})
+"""The admissions that bind a connection to exactly one profile for as long as its session lasts."""
 
 # An operation outside the connection's surface or the session's scope is simply not offered, and
 # neither is a person's own act, which the runtime describes to no agent.
@@ -259,21 +261,30 @@ def _described(
         raise
 
 
-def fills_key_profile(admission: McpAdmission, description: OperationPublicDefinitionDescriptionV1) -> bool:
-    """Whether a payload of this operation, on a session so admitted, takes its profile from the key.
+def fills_session_profile(admission: McpAdmission, description: OperationPublicDefinitionDescriptionV1) -> bool:
+    """Whether a payload of this operation, on a session so admitted, takes its profile from the session.
 
-    A key belongs to exactly one profile, so its session fills the request's
-    own ``profile_id`` when the agent leaves it out. A different profile stays
-    the runtime's to refuse. Typed operator input is not the registered
+    A key belongs to exactly one profile, and an attended connection is bound
+    to the profile its person approved it for, so the session fills the
+    request's own ``profile_id`` when the agent leaves it out. A different
+    profile stays the runtime's to refuse. Typed operator input is not the registered
     request, so it is left as given.
     """
     properties = description.request_json_schema.get("properties")
     return (
-        admission in _KEY_ADMISSIONS
+        admission in _ONE_PROFILE_ADMISSIONS
         and description.contract.transient_financial_operand is None
         and isinstance(properties, dict)
-        and KEY_PROFILE_FIELD in properties
+        and SESSION_PROFILE_FIELD in properties
     )
+
+
+def operation_signature(description: OperationPublicDefinitionDescriptionV1, *, admission: McpAdmission) -> str | None:
+    """Write the operation's payload on one line for a session so admitted, or None for a typed operator input."""
+    if description.contract.transient_financial_operand is not None:
+        return None
+    filled = fills_session_profile(admission, description)
+    return payload_signature(description.request_json_schema, omit={SESSION_PROFILE_FIELD} if filled else ())
 
 
 def operation_summary(
@@ -284,8 +295,10 @@ def operation_summary(
     A row is small so that a page of them is cheap to read. The members that
     carry a contract's own value keep the contract's name for it. ``required``
     names the payload's own fields a call must give, as ``describe`` shows the
-    request schema to this session. The whole contract and the request schema
-    are what ``describe`` returns.
+    request schema to this session, and ``signature`` writes the whole payload
+    on one line. An operation that takes a typed operator input in place of its
+    registered request has no signature. The whole contract and the request
+    schema are what ``describe`` returns.
     """
     contract = description.contract
     row: dict[str, Any] = {"definition_id": contract.definition_id}
@@ -299,12 +312,15 @@ def operation_summary(
     row["interaction_kinds"] = sorted(kind.value for kind in contract.interaction_kinds)
     row["ephemeral_secret_required"] = contract.ephemeral_secret_required
     required = description.request_json_schema.get("required")
-    filled = fills_key_profile(admission, description)
+    filled = fills_session_profile(admission, description)
     row["required"] = (
-        [name for name in required if isinstance(name, str) and not (filled and name == KEY_PROFILE_FIELD)]
+        [name for name in required if isinstance(name, str) and not (filled and name == SESSION_PROFILE_FIELD)]
         if isinstance(required, list)
         else []
     )
+    signature = operation_signature(description, admission=admission)
+    if signature is not None:
+        row["signature"] = signature
     return row
 
 

@@ -62,7 +62,7 @@ async def test_a_refused_configured_key_fences_every_private_route_and_offers_no
             # No tool names, requests or presents a credential: the key comes from the launch configuration.
             assert "status" in names
             assert not names & _REMOVED_TOOLS
-            status = await sdk.call_tool("status", {})
+            status = await sdk.call_tool("status", {"detail": "full"})
             assert status.is_error is False
             assert status.structured_content is not None
             assert status.structured_content["authenticated"] is False
@@ -126,7 +126,7 @@ async def test_a_configured_key_the_runtime_refused_admits_the_server_once_the_r
         await adapter.bootstrap_reference(reference)
         assert adapter.client is None
         async with connected_server_and_client_session(build_server(adapter)) as sdk:
-            current = await sdk.call_tool("status", {})
+            current = await sdk.call_tool("status", {"detail": "full"})
             assert current.is_error is False
             assert current.structured_content == {
                 "outcome": "status",

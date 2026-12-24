@@ -480,7 +480,7 @@ def _refused_set(run: DoorRun) -> RungCheck:
 def _admitted(run: DoorRun) -> RungCheck:
     async def status(url: str, key: str) -> Mapping[str, object]:
         async with door_session(url, key, LEGACY_ERA) as session:
-            answer = await session.call("status", {})
+            answer = await session.call("status", {"detail": "full"})
             if answer.is_error:
                 raise LadderCheckError("the key-admitted status call was refused")
             return answer.content

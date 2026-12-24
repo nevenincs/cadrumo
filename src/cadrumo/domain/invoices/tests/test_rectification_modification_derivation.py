@@ -46,8 +46,10 @@ from ...iva.schema import InvoiceKind
 from ..enums import InvoiceClass, IvaRate, PaymentStatus
 from ..models import Invoice, InvoiceLine, validate_invoice
 from ..rectification_modification import (
+    RectificationEffect,
     RectificationModificationRefusal,
     derive_rectification_modification,
+    stated_rectification_effect,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -186,6 +188,47 @@ def test_the_record_keeps_its_non_negative_magnitudes_whatever_the_derivation_si
     assert invoice.iva_total == Decimal("21.00")
     assert derived.modification is not None
     assert derived.modification.base < Decimal("0")
+
+
+def test_the_stated_effect_has_the_sign_the_derivation_gives_a_difference(operation: GovernedFactSource) -> None:
+    """What a document alone says about its amounts agrees with the modification derived from them."""
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=operation)
+    diferencia, _ = _methods(authority=operation)
+    minoracion, aumento = _directions(authority=operation)
+
+    for direction, effect in ((minoracion, RectificationEffect.REDUCES), (aumento, RectificationEffect.INCREASES)):
+        invoice = _rectificativa(method=diferencia, direction=direction, authority=operation)
+        modification = derive_rectification_modification(invoice, authority=operation).modification
+        assert modification is not None
+        assert (modification.base < 0) is (effect is RectificationEffect.REDUCES)
+        stated = stated_rectification_effect(
+            invoice_class=str(invoice.invoice_class), method=diferencia, direction=direction, catalogue=catalogue
+        )
+        assert stated is effect
+
+
+def test_the_effect_a_document_alone_does_not_state_is_unresolved(operation: GovernedFactSource) -> None:
+    """A substitution states the figures after it, and a missing or unknown fact states nothing."""
+    catalogue = resolve_invoice_legal_classification_catalogue(effective_date=_ISSUED_AT, authority=operation)
+    diferencia, sustitucion = _methods(authority=operation)
+    minoracion, _ = _directions(authority=operation)
+
+    for method, direction in (
+        (sustitucion, minoracion),
+        (diferencia, None),
+        (diferencia, "unknown"),
+        (None, minoracion),
+    ):
+        stated = stated_rectification_effect(
+            invoice_class=str(catalogue.rectificativa_token), method=method, direction=direction, catalogue=catalogue
+        )
+        assert stated is RectificationEffect.UNRESOLVED, (method, direction)
+    assert (
+        stated_rectification_effect(
+            invoice_class=str(catalogue.ordinaria_token), method=None, direction=None, catalogue=catalogue
+        )
+        is None
+    )
 
 
 def test_a_substitution_is_the_substitute_minus_the_original(operation: GovernedFactSource) -> None:

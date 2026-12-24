@@ -99,7 +99,7 @@ async def _served(url: str, key: str, other: str, language: str) -> tuple[tuple[
     """List the tools, read the status, search, then patch the output language and read it back."""
     async with door_session(url, key, LEGACY_ERA) as session:
         tools = await session.tool_names()
-        status = await session.call("status", {})
+        status = await session.call("status", {"detail": "full"})
         found = await session.call("search", {"query": "profile"})
         assert not found.is_error, found.content
         refused = await _other_profile_read(session, other)

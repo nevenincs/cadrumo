@@ -105,10 +105,12 @@ def answer(body: Mapping[str, Any]) -> dict[str, Any]:
     status = next((name for name in _tool_names(body) if name.rsplit("_", 1)[-1] == "status"), None)
     if status is None:
         return {"role": "assistant", "content": "no status tool was offered"}
+    # The full status names the session, by which the relayed result is tied to the mounted tool server.
+    function = {"name": status, "arguments": json.dumps({"detail": "full"})}
     return {
         "role": "assistant",
         "content": None,
-        "tool_calls": [{"id": "call_status_1", "type": "function", "function": {"name": status, "arguments": "{}"}}],
+        "tool_calls": [{"id": "call_status_1", "type": "function", "function": function}],
     }
 
 

@@ -84,8 +84,8 @@ async def test_no_tool_signs_in_administers_sessions_or_carries_a_secret_and_the
         try:
             await attended_status(runtime, person, adapter)
             async with connected_server_and_client_session(build_server(adapter)) as sdk:
-                names = {tool.name for tool in (await sdk.list_tools()).tools}
-                status = await sdk.call_tool("status", {})
+                tools = {tool.name: tool for tool in (await sdk.list_tools()).tools}
+                status = await sdk.call_tool("status", {"detail": "full"})
                 assert status.structured_content is not None
                 assert status.structured_content["session"] == "attended"
                 logins_before = _logins(runtime)
@@ -119,13 +119,26 @@ async def test_no_tool_signs_in_administers_sessions_or_carries_a_secret_and_the
             finally:
                 person.close()
 
-    assert not names & {name for name, _args in _REMOVED_CALLS}
+    assert not set(tools) & {name for name, _args in _REMOVED_CALLS}
     for (name, _args), answer in zip(_REMOVED_CALLS, answers, strict=True):
         assert answer.is_error is True, name
         assert answer.structured_content == {"outcome": "refused", "code": "unknown_tool"}, name
     # A secret given to execute is refused at the wire, and the operation that needs one is the person's act.
     assert given.is_error is True
-    assert given.structured_content == {"outcome": "refused", "code": "invalid_request"}
+    assert "secret" not in tools["execute"].input_schema["properties"]
+    # No tool takes such an argument, so the refusal repeats neither its name nor its value.
+    assert given.structured_content == {
+        "outcome": "refused",
+        "code": "invalid_request",
+        "faults": [
+            {
+                "location": [],
+                "type": "extra_forbidden",
+                "message": notice(McpNotice.FIELD_UNKNOWN, output_language()),
+            }
+        ],
+        "arguments": sorted(tools["execute"].input_schema["properties"]),
+    }
     assert export.is_error is True
     assert export.structured_content == {
         "outcome": "refused",
@@ -139,4 +152,4 @@ async def test_no_tool_signs_in_administers_sessions_or_carries_a_secret_and_the
     assert not any("submit" in action for action in handed), handed
     assert adapter.client is None and held is not None
     assert stored_after == stored
-    assert PROFILE_INPUT not in repr([answer.structured_content for answer in answers])
+    assert PROFILE_INPUT not in repr([answer.structured_content for answer in (*answers, given)])

@@ -130,7 +130,7 @@ class _ReleasedResult:
 
 
 async def _authenticate(sdk: ClientSession) -> ProfileAccessStatus:
-    authenticated = await sdk.call_tool("status", {})
+    authenticated = await sdk.call_tool("status", {"detail": "full"})
     assert authenticated.is_error is False, _structured(authenticated)
     assert _structured(authenticated)["session"] == "key", _structured(authenticated)
     authenticated_status = ProfileAccessStatus.model_validate_json(
@@ -214,7 +214,7 @@ async def _release_result(
 
 
 async def _assert_still_admitted(sdk: ClientSession, authenticated_status: ProfileAccessStatus) -> None:
-    still_admitted = await sdk.call_tool("status", {})
+    still_admitted = await sdk.call_tool("status", {"detail": "full"})
     assert still_admitted.is_error is False, _structured(still_admitted)
     status_value = _structured(still_admitted)["status"]
     status = ProfileAccessStatus.model_validate_json(canonical_json_bytes(status_value))
@@ -274,7 +274,7 @@ async def _assert_fresh_admission_refused(enrolled: NativeApiCliSession[None]) -
     try:
         await fresh_adapter.bootstrap_reference(enrolled.credential_reference)
         async with connected_server_and_client_session(build_server(fresh_adapter)) as sdk:
-            refused = await sdk.call_tool("status", {})
+            refused = await sdk.call_tool("status", {"detail": "full"})
             response = _structured(refused)
             assert response["outcome"] == "status" and response["authenticated"] is False, response
             assert response["denial"] in {"missing", "key_inactive", "grant_inactive"}

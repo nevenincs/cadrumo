@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, NoReturn, cast, override
@@ -49,7 +49,7 @@ from ..runtime_admission import McpAdmission
 from ..served_words import McpNotice
 from ..server import build_server
 from .admitted_lease import admitted_access_status, public_descriptions
-from .notices import default_notice
+from .notices import default_notice, integer_refusal, text_refusal
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -433,18 +433,23 @@ async def test_search_family_narrows_the_scope_before_any_contract_is_read(famil
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    "args",
+    ("args", "refusal"),
     (
-        {"limit": 0},
-        {"limit": 201},
-        {"limit": True},
-        {"cursor": 7},
-        # A listing cursor names a definition; a ranked cursor is a position.
-        {"cursor": "7"},
-        {"query": "ledger", "cursor": LEDGER_ATTACH_OPERATION_DEFINITION_ID},
+        ({"limit": 0}, lambda: integer_refusal("search", "limit")),
+        ({"limit": 201}, lambda: integer_refusal("search", "limit")),
+        ({"limit": True}, lambda: integer_refusal("search", "limit", "wrong_type")),
+        ({"cursor": 7}, lambda: text_refusal("cursor")),
+        # A listing cursor names a definition; a ranked cursor is a position. Either is text, as declared.
+        ({"cursor": "7"}, lambda: {"outcome": "refused", "code": "invalid_request"}),
+        (
+            {"query": "ledger", "cursor": LEDGER_ATTACH_OPERATION_DEFINITION_ID},
+            lambda: {"outcome": "refused", "code": "invalid_request"},
+        ),
     ),
 )
-async def test_search_refuses_malformed_paging_before_reading_any_contract(args: dict[str, object]) -> None:
+async def test_search_refuses_malformed_paging_before_reading_any_contract(
+    args: dict[str, object], refusal: Callable[[], dict[str, object]]
+) -> None:
     profile_id = uuid4()
     client = AdmittedClient(profile_id, operation_search_tool_registry())
     adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
@@ -452,7 +457,7 @@ async def test_search_refuses_malformed_paging_before_reading_any_contract(args:
         result = await adapter.call("search", args)
     finally:
         await adapter.close()
-    assert result == {"outcome": "refused", "code": "invalid_request"}
+    assert result == refusal()
     assert client.described == []
 
 
@@ -511,7 +516,7 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
     summary = {"definition_id", "description", "subject_kind", "permitted_effects", "interaction_kinds"}
     for row in operations:
         # A row is a summary and nothing else: the contract and the request schema are left to describe.
-        assert set(row) == summary | {"ephemeral_secret_required", "required"}
+        assert set(row) == summary | {"ephemeral_secret_required", "required", "signature"}
         assert isinstance(row["description"], str) and row["description"] and "\n" not in row["description"]
         # Each of these three addresses the admitted profile, and the row says so.
         assert row["subject_kind"] == "profile"
@@ -523,24 +528,25 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
         for item in map(operation_search_tool_registry().describe_public_definition, _PERMITTED_IDS)
     }
     for row in operations:
-        # The fields a call must give, as describe shows them to this key's session: the key fills profile_id.
+        # The fields a call must give, as describe shows them to this session, which fills profile_id itself.
         required = registered[str(row["definition_id"])]["required"]
         assert isinstance(required, list) and "profile_id" in required
         assert row["required"] == [name for name in required if name != "profile_id"]
 
 
-@pytest.mark.parametrize(
-    ("admission", "names_profile"),
-    [(McpAdmission.ATTENDED, True), (McpAdmission.KEY, False), (McpAdmission.DOOR, False)],
-)
-def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmission, names_profile: bool) -> None:
+@pytest.mark.parametrize("admission", list(McpAdmission))
+def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmission) -> None:
     description = operation_search_tool_registry().describe_public_definition(LEDGER_ATTACH_OPERATION_DEFINITION_ID)
     required = description.request_json_schema["required"]
-    assert isinstance(required, list) and len(required) > 1
+    assert isinstance(required, list) and "profile_id" in required and len(required) > 1
 
     row = operation_summary(description, admission=admission, language="en")
 
-    assert row["required"] == [name for name in required if names_profile or name != "profile_id"]
+    assert row["required"] == [name for name in required if name != "profile_id"]
+    assert row["signature"] == (
+        "transaction_id: str, purchase_invoice_evidence_id?: str, attachment_ids?: [str], actor?: str, "
+        "output_language?: 'es'|'en'|'ca'|'hu'"
+    )
 
 
 class _WideScopeClient(AdmittedClient):
