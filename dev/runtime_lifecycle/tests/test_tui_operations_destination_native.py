@@ -448,6 +448,7 @@ async def _assert_mcp_execute_names_the_same_subject(client: FrontendClient, lis
         "execute",
         {"definition_id": _RULE_LIST, "payload": {"profile_id": str(client.profile_id)}},
     )
+    assert isinstance(executed, dict)
     assert executed["outcome"] == "submitted"
     by_mcp = await _settled_projection(client, executed["receipt"]["operation_id"])
     by_form = await _settled_projection(client, listed_by_form)

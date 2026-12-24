@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from threading import Event
 from typing import Any, Final, TypeVar, cast
 from uuid import UUID
@@ -29,10 +31,11 @@ from cadrumo_client.transport.credentials import open_installed_credential_clien
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.installed_client import open_installed_client
+from cadrumo_client.transport.operation_changes import AsyncOperationChanges
 from cadrumo_client.transport.profile_language import read_profile_language
 
 from .access_scope import surface_scope
-from .admitted_operations import call_admitted_operation
+from .admitted_operations import AwaitedSettlement, SubjectOrder, call_admitted_operation
 from .authority_query import authority_query
 from .corpus_query import corpus_query
 from .lifecycle_notices import LifecycleNoticeBoard
@@ -226,6 +229,8 @@ class RuntimeMcpAdapter:
         self._named_profile_id = profile_id
         self._retired = Event()
         self._lock = asyncio.Lock()
+        # Each subject some call holds or waits for, with how many calls do.
+        self._subject_orders: dict[SubjectOrder, tuple[asyncio.Lock, int]] = {}
         self._admission_denial: AdmissionDenial | None = None
         self._contracts = OperationContractCache()
         self._retiring_resources: dict[int, AsyncCloseable] = {}
@@ -535,13 +540,80 @@ class RuntimeMcpAdapter:
         async with self._lock:
             return await self._reply_language()
 
+    @asynccontextmanager
+    async def turn(self) -> AsyncGenerator[None]:
+        """Hold the session's connection for one turn, between the turns of the calls in flight."""
+        async with self._lock:
+            yield
+
     async def call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        """Serialize all blocking wire calls; cancellation waits for cleanup."""
+        """Serve one tool call in turns on the session's connection; cancellation waits for cleanup.
+
+        Calls take their turns in the order they ask for them, and a turn is
+        never held across a wait for an operation to settle, so a call waits
+        for another only while that one is using the connection.
+        """
         if name not in MCP_TOOL_NAMES or name not in self.surface.tools:
             _LOGGER.warning("MCP tool refused: reason=unknown_tool")
             return {"outcome": "refused", "code": "unknown_tool"}
+        reply = await self._served(name, args, None)
+        while isinstance(reply, SubjectOrder):
+            async with self._subject_order(reply):
+                reply = await self._served(name, args, reply)
+        return reply
+
+    async def _served(
+        self, name: str, args: dict[str, Any], ordered: SubjectOrder | None
+    ) -> dict[str, Any] | SubjectOrder:
+        """Answer one call, or name the subject whose order it must hold before it submits anything."""
         async with self._lock:
-            return await self._settled(name, args, await self._answer(name, args))
+            answer = await self._answer(name, args, ordered)
+            if isinstance(answer, dict):
+                return await self._settled(name, args, answer)
+        if isinstance(answer, SubjectOrder):
+            return answer
+        reply = await self._settlement_awaited(answer)
+        async with self._lock:
+            return await self._settled(name, args, reply)
+
+    @asynccontextmanager
+    async def _subject_order(self, order: SubjectOrder) -> AsyncGenerator[None]:
+        """Hold one subject's order through a whole call, its wait for settlement included.
+
+        The runtime refuses a second run on such a subject while the first has
+        not settled, so the calls made for it are served one after another, as
+        they asked. A call for any other subject, or for none, does not wait.
+        """
+        lock, calls = self._subject_orders.get(order) or (asyncio.Lock(), 0)
+        self._subject_orders[order] = lock, calls + 1
+        try:
+            async with lock:
+                yield
+        finally:
+            lock, calls = self._subject_orders[order]
+            if calls > 1:
+                self._subject_orders[order] = lock, calls - 1
+            else:
+                del self._subject_orders[order]
+
+    async def _settlement_awaited(self, awaited: AwaitedSettlement) -> dict[str, Any]:
+        """Wait on the runtime's cues for an execute's operation, observing it in turns of the connection.
+
+        The cue is armed before each observation, so one that arrives while
+        the observation is in flight still ends the wait that follows it.
+        """
+        try:
+            with AsyncOperationChanges(awaited.client) as changes:
+                while time.monotonic() < awaited.until:
+                    changes.arm()
+                    async with self._lock:
+                        complete = await self._wire(awaited.observe)
+                    if complete:
+                        break
+                    await changes.wait(max(0.0, awaited.until - time.monotonic()))
+        except Exception as error:
+            awaited.unresolved(error)
+        return awaited.response
 
     async def _settled(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
         """Add the remedy, log a refusal and annotate the notice of one answered call."""
@@ -570,7 +642,9 @@ class RuntimeMcpAdapter:
             reply["next_call"] = _setup_read_call(self.profile_id)
         return McpNotice.PERSON_ACT_REMEDY
 
-    async def _answer(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    async def _answer(
+        self, name: str, args: dict[str, Any], ordered: SubjectOrder | None
+    ) -> dict[str, Any] | AwaitedSettlement | SubjectOrder:
         """Serve one tool call, turning every failure into its stable refusal.
 
         ``status`` answers whatever holds; every other tool needs a session
@@ -588,7 +662,7 @@ class RuntimeMcpAdapter:
                 return await self._wire(lambda: corpus_query(args, self.served_language()))
             if name == "views":
                 return await self._wire(lambda: view_register_query(args, self.served_language()))
-            return await self._wire(lambda: call_admitted_operation(self, name, args))
+            return await self._wire(lambda: call_admitted_operation(self, name, args, ordered=ordered))
         except Exception as error:
             return await self._refusal(name, error)
 
