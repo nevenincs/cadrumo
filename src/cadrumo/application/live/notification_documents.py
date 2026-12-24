@@ -40,6 +40,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
+from time import monotonic
 from typing import Final, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -521,44 +522,51 @@ class NotificationDocumentService:
 
         A document that cannot be downloaded is named and the next one is
         tried. An ended AEAT session, a refusal and a failed local write stop
-        the pull instead.
+        the pull instead. One log line per run states how many documents were
+        requested and the seconds they took, a stopped run included.
         """
         held = {record.certificado_id for record in self.list_documents(bucket_id=bucket_id)}
         stored: list[AeatCertificadoId] = []
         already_held: list[AeatCertificadoId] = []
         not_read: list[AeatCertificadoId] = []
         failed: list[AeatCertificadoId] = []
-        for row in {row.certificado_id: row for row in rows}.values():
-            if row.certificado_id in held:
-                already_held.append(row.certificado_id)
-                continue
-            if row.leida is not True:
-                not_read.append(row.certificado_id)
-                continue
-            tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
-            try:
-                await self.pull_document(
-                    bucket_id=bucket_id,
-                    session=session,
-                    row=row,
-                    effect_guard=tracker.enter if tracker is not None else None,
-                    operation=operation,
-                    browser=browser,
-                )
-            except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
-                raise
-            except Exception as exc:
-                if has_async_cleanup_failure(exc) or (tracker is not None and (tracker.started or tracker.failed)):
+        requested = 0
+        began = monotonic()
+        try:
+            for row in {row.certificado_id: row for row in rows}.values():
+                if row.certificado_id in held:
+                    already_held.append(row.certificado_id)
+                    continue
+                if row.leida is not True:
+                    not_read.append(row.certificado_id)
+                    continue
+                requested += 1
+                tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
+                try:
+                    await self.pull_document(
+                        bucket_id=bucket_id,
+                        session=session,
+                        row=row,
+                        effect_guard=tracker.enter if tracker is not None else None,
+                        operation=operation,
+                        browser=browser,
+                    )
+                except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
                     raise
-                raise_if_aeat_session_ended(exc)
-                log.warning(
-                    "notification document not downloaded: certificado=%s error=%s",
-                    row.certificado_id,
-                    type(exc).__name__,
-                )
-                failed.append(row.certificado_id)
-            else:
-                stored.append(row.certificado_id)
+                except Exception as exc:
+                    if has_async_cleanup_failure(exc) or (tracker is not None and (tracker.started or tracker.failed)):
+                        raise
+                    raise_if_aeat_session_ended(exc)
+                    log.warning(
+                        "notification document not downloaded: certificado=%s error=%s",
+                        row.certificado_id,
+                        type(exc).__name__,
+                    )
+                    failed.append(row.certificado_id)
+                else:
+                    stored.append(row.certificado_id)
+        finally:
+            log.info("notification documents: requested=%d seconds=%.1f", requested, monotonic() - began)
         return NotificationDocumentsPull(
             stored=tuple(stored),
             already_held=tuple(already_held),
