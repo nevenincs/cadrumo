@@ -29,11 +29,11 @@ from .reply_detail import DOCUMENT_ENVELOPE
 from .served_words import McpNotice, notice
 
 VIEW_ARGUMENT: Final = "view"
-"""The argument by which a result read names the view it is served, and the reply member that describes it."""
+"""The argument by which a call names the view its result is served in, and the reply member that describes it."""
 
 
 class ResultView(StrEnum):
-    """What a result read can ask for beside the whole document it serves by default."""
+    """What a result can be asked for in, beside the whole document it is served as by default."""
 
     BRIEF = "brief"
 
@@ -144,6 +144,12 @@ def brief_view(
         view["totals_from"] = brief.totals_operation
     kept = {name: item for name, item in document.items() if name not in DOCUMENT_ENVELOPE}
     return {"document": {**kept, "projection": {**projection, "items": rows}}, VIEW_ARGUMENT: view}
+
+
+def brief_result_call(operation_id: str) -> dict[str, Any]:
+    """Return the member that says how to read in brief a result the call that asked for it could not wait for."""
+    arguments = {"result": {"operation_id": operation_id}, VIEW_ARGUMENT: ResultView.BRIEF.value}
+    return {VIEW_ARGUMENT: {"name": ResultView.BRIEF.value, "result_call": {"tool": "result", "arguments": arguments}}}
 
 
 @cache

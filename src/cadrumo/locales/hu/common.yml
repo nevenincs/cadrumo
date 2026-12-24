@@ -7824,7 +7824,8 @@ mcp:
         ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik,
         a detail=full által megtartott megfigyelés helyett pedig az ``effect``-et.
         Egyébként tartsd meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi
-        interakcióra soha nem válaszolnak automatikusan. A start=false nem vár. Soha
+        interakcióra soha nem válaszolnak automatikusan. ``view=brief`` esetén az
+        eredmény olyan, mint a ``result`` ilyen nézete. A start=false nem vár. Soha
         ne küldd be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása
         biztonságossá teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal
         történő ismétlés a már rögzített művelettel válaszol, és nem küld be semmit.

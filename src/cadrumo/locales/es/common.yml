@@ -7844,10 +7844,11 @@ mcp:
         incluye ``completion`` (el sobre de resultado autorizado) cuando la operación
         se asienta a tiempo, y ``effect`` en lugar de la observación que detail=full
         conserva. En otro caso conserva el recibo y sigue next_call; una interacción
-        humana pendiente nunca se responde automáticamente. start=false no espera.
-        Nunca reenvíes para obtener un resultado. idempotency_key es opcional, y darla
-        hace segura una repetición: una repetición con la misma clave, operación y
-        payload responde con la operación ya registrada y no envía nada. Una respuesta
+        humana pendiente nunca se responde automáticamente. Con ``view=brief``, el
+        sobre de resultado llega como la herramienta ``result`` sirve esa vista. start=false
+        no espera. Nunca reenvíes para obtener un resultado. idempotency_key es opcional,
+        y darla hace segura una repetición: una repetición con la misma clave, operación
+        y payload responde con la operación ya registrada y no envía nada. Una respuesta
         cuyo resultado no está resuelto no es un error: se desconoce el efecto, y
         su miembro unknown_outcome indica cómo leer lo ocurrido. No repitas una llamada
         que respondió así a menos que llevara una idempotency_key, y entonces solo

@@ -7838,22 +7838,23 @@ mcp:
         a feines curtes: la resposta inclou ``completion`` (el sobre de resultat autoritzat)
         quan l''operació s''assenta a temps, i ``effect`` en lloc de l''observació
         que detail=full conserva. En un altre cas conserva el rebut i segueix next_call;
-        una interacció humana pendent mai es respon automàticament. start=false no
-        espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és opcional,
-        i donar-ne una fa segura una repetició: una repetició amb la mateixa clau,
-        operació i payload respon amb l''operació ja registrada i no envia res. Una
-        resposta el resultat de la qual no està resolt no és un error: es desconeix
-        l''efecte, i el seu membre unknown_outcome indica com llegir el que ha passat.
-        No repeteixis una crida que ha respost així tret que portés una idempotency_key,
-        i llavors només amb aquesta mateixa clau. Una operació el contracte de la
-        qual inclou aeat_sign_in llegeix l''AEAT amb la sessió del perfil: reutilitza
-        qualsevol sessió de l''AEAT que pugui comprovar i, si no, inicia sessió amb
-        el proveïdor configurat al perfil, un dels indicats. Un inici de sessió clave_movil
-        demana a la persona que l''aprovi al telèfon, així que avisa-la abans d''iniciar-lo;
-        mentre espera, phase_code és aeat.sign-in. Si una resposta porta tell_person,
-        digues a la persona de seguida el que indica: outside_approval, a la seva
-        projecció, porta el codi que ha de coincidir i el termini. Una operació sense
-        aeat_sign_in mai no inicia sessió a l''AEAT'
+        una interacció humana pendent mai es respon automàticament. Amb ``view=brief``,
+        el sobre de resultat arriba tal com l''eina ``result`` serveix aquesta vista.
+        start=false no espera. Mai tornis a enviar per obtenir un resultat. idempotency_key
+        és opcional, i donar-ne una fa segura una repetició: una repetició amb la
+        mateixa clau, operació i payload respon amb l''operació ja registrada i no
+        envia res. Una resposta el resultat de la qual no està resolt no és un error:
+        es desconeix l''efecte, i el seu membre unknown_outcome indica com llegir
+        el que ha passat. No repeteixis una crida que ha respost així tret que portés
+        una idempotency_key, i llavors només amb aquesta mateixa clau. Una operació
+        el contracte de la qual inclou aeat_sign_in llegeix l''AEAT amb la sessió
+        del perfil: reutilitza qualsevol sessió de l''AEAT que pugui comprovar i,
+        si no, inicia sessió amb el proveïdor configurat al perfil, un dels indicats.
+        Un inici de sessió clave_movil demana a la persona que l''aprovi al telèfon,
+        així que avisa-la abans d''iniciar-lo; mentre espera, phase_code és aeat.sign-in.
+        Si una resposta porta tell_person, digues a la persona de seguida el que indica:
+        outside_approval, a la seva projecció, porta el codi que ha de coincidir i
+        el termini. Una operació sense aeat_sign_in mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:

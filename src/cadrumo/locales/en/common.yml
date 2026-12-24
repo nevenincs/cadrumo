@@ -7651,7 +7651,8 @@ mcp:
         (the authorized result envelope) when the operation settles in time, and effect
         in place of the observation that detail=full keeps. Otherwise retain the receipt
         and follow next_call; pending human interaction is never answered automatically.
-        start=false does not wait. Never resubmit to obtain a result. idempotency_key
+        With ``view=brief`` a completion is served as the ``result`` tool serves that
+        view. start=false does not wait. Never resubmit to obtain a result. idempotency_key
         is optional, and giving one makes a repeat safe: a repeat with the same key,
         operation and payload answers with the operation already recorded and submits
         nothing. An answer whose outcome is unresolved is not an error: the effect

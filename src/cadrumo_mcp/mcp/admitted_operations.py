@@ -73,7 +73,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
-from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view
+from .brief_rows import VIEW_ARGUMENT, ResultView, brief_result_call, brief_view
 from .described_request_schema import described_request_schema
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
@@ -482,7 +482,7 @@ def _submitted_response(
             )
         if started[1].lifecycle is OperationLifecycle.TERMINAL:
             # A settled operation's outcome is known now: answer it, whatever the wait.
-            response["completion"] = _settled_completion(client, binding, started, deadline)
+            response["completion"] = _settled_completion(client, binding, started, args, deadline)
             return response
     elif "idempotency_key" in args and _held_from_an_earlier_run(client, response, deadline):
         response["start"] = {"outcome": "refused", "code": AccessDenialCode.OPERATION_UNAVAILABLE.value}
@@ -492,14 +492,23 @@ def _submitted_response(
         return response
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
-        _complete_short_operation(client, binding, response, until, deadline, first=observed)
+        _complete_short_operation(client, binding, response, args, until, deadline, first=observed)
+    if args.get(VIEW_ARGUMENT) == ResultView.BRIEF and response.get("completion", {}).get("outcome") != "reply":
+        response |= brief_result_call(reply.receipt.operation_id)
     return response
+
+
+def _completion_read(args: dict[str, Any], operation_id: str) -> dict[str, Any]:
+    """Ask for a settled operation's result as the call that settles it asked: in its view, or whole."""
+    view = {VIEW_ARGUMENT: args[VIEW_ARGUMENT]} if VIEW_ARGUMENT in args else {}
+    return {"result": {"operation_id": operation_id}, **view}
 
 
 def _complete_short_operation(
     client: FrontendClient,
     binding: _Binding,
     response: dict[str, Any],
+    args: dict[str, Any],
     until: float,
     deadline: float,
     *,
@@ -537,7 +546,7 @@ def _complete_short_operation(
                     response["completion"] = _result(
                         client,
                         binding,
-                        {"result": {"operation_id": operation_id}},
+                        _completion_read(args, operation_id),
                         deadline,
                         observed=reply if isinstance(reply, OperationObserved) else None,
                     )
@@ -809,6 +818,7 @@ def _settled_completion(
     client: FrontendClient,
     binding: _Binding,
     started: tuple[OperationObserved, OperationPublicProjectionV1],
+    args: dict[str, Any],
     deadline: float,
 ) -> dict[str, Any]:
     """Read a settled operation's result, its refusal's code and words included.
@@ -818,7 +828,7 @@ def _settled_completion(
     observed, projection = started
     operation_id = projection.operation_id
     try:
-        return _result(client, binding, {"result": {"operation_id": operation_id}}, deadline, observed=observed)
+        return _result(client, binding, _completion_read(args, operation_id), deadline, observed=observed)
     except Exception:
         # The observation already settled the outcome; only its document went unread.
         settled: dict[str, Any] = {"outcome": "reply"}
@@ -1093,7 +1103,7 @@ def _control(client: FrontendClient, binding: _Binding, args: dict[str, Any], de
             return {
                 "outcome": "reply",
                 "start": _start_of_started(started[1]),
-                "completion": _settled_completion(client, binding, started, deadline),
+                "completion": _settled_completion(client, binding, started, args, deadline),
             }
     else:
         reply = _control_cancel_or_detach(client, action, operation_id, args, deadline)

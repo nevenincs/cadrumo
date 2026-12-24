@@ -16,12 +16,14 @@ from cadrumo.application.operations.contract_manifest import (
     OperationContractManifestEntryV1,
     load_operation_contract_manifest,
 )
-from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
+from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1, OperationSubmissionReceiptV1
 from cadrumo.application.operations.registry_schema_validation import strict_model_json_schema
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.hashing import sha256_hex
+from cadrumo.core.operations import OperationLifecycle
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo_client.contracts.operation_access import OperationObserve, OperationRan, OperationRun
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..brief_rows import BRIEF_ROWS, EFFECT_FIELDS, brief_operations, brief_view
@@ -29,6 +31,7 @@ from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..served_words import McpNotice, notice
 from ..server import build_server
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 from .test_result_page_tool import ObservedClient, auth_registry, observed_operation_id
 
@@ -271,11 +274,121 @@ async def test_another_view_and_a_view_of_a_page_are_refused() -> None:
     assert paged["outcome"] == "refused" and paged["faults"][0]["type"] == "extra_forbidden"
 
 
+class _WaitedClient(_ListClient):
+    """A lease that runs a list read and observes it settled, or still running."""
+
+    def __init__(
+        self, definition_id: str, document: dict[str, JsonValue], *, settles: bool = True, result_is_lost: bool = False
+    ) -> None:
+        super().__init__(definition_id, document)
+        self.settles = settles
+        self.result_is_lost = result_is_lost
+
+    @override
+    def operation(self, request: Any, *, deadline: float) -> Any:
+        if isinstance(request, OperationObserve):
+            return super().operation(request, deadline=deadline)
+        assert isinstance(request, OperationRun), request
+        return OperationRan(
+            request_id=request.request_id,
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            receipt=OperationSubmissionReceiptV1(operation_id=observed_operation_id(), secret_requirement=None),
+            started=True,
+            observation=self._settled(),
+        )
+
+    @override
+    def read_result_document(self, result: Any, *, deadline: float) -> Any:
+        if self.result_is_lost:
+            raise ConnectionResetError
+        return super().read_result_document(result, deadline=deadline)
+
+    @override
+    def _settled(self) -> OperationObservationSuccessV1:
+        observed = super()._settled()
+        if self.settles:
+            return observed
+        running = {"lifecycle": OperationLifecycle.RUNNING, "terminal_condition": None, "result_ref": None}
+        return observed.model_copy(update={"projection": observed.projection.model_copy(update=running)})
+
+    @override
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> Any:
+        return profile_view_storing_no_language(page_kinds)
+
+
+async def _execute(client: _WaitedClient, **arguments: object) -> dict[str, Any]:
+    definition_id = client.entry.contract.definition_id
+    call = {"definition_id": definition_id, "payload": {"profile_id": str(client.profile_id)}, "wait_seconds": 1}
+    adapter = RuntimeMcpAdapter(profile_id=client.profile_id, client=cast(FrontendClient, client))
+    try:
+        async with connected_server_and_client_session(build_server(adapter)) as sdk:
+            called = await sdk.call_tool("execute", call | arguments)
+    finally:
+        await adapter.close()
+    assert called.structured_content is not None
+    assert called.structured_content["outcome"] == "submitted", called.structured_content
+    return called.structured_content
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("definition_id", "row"), [("ledger.invoice.list", _INVOICE), ("ledger.list", _movement_row(description="ñ" * 81))]
+)
+async def test_a_waited_execute_serves_its_completion_in_the_view_a_result_read_serves(
+    definition_id: str, row: dict[str, JsonValue]
+) -> None:
+    page = _document(row)
+
+    waited = (await _execute(_WaitedClient(definition_id, page), view="brief"))["completion"]
+    read = await _read(definition_id, page, view="brief")
+
+    assert (waited["document"], waited["view"]) == (read["document"], read["view"])
+    whole = await _execute(_WaitedClient(definition_id, page))
+    assert whole["completion"]["document"]["projection"] == page["projection"]
+    assert "view" not in whole and "view" not in whole["completion"]
+
+
+@pytest.mark.anyio
+async def test_a_waited_execute_with_no_brief_view_is_served_whole_and_says_so() -> None:
+    document: dict[str, JsonValue] = {"outcome": "success", "projection": {"kind": "status"}}
+
+    reply = await _execute(_WaitedClient("ledger.status", document), view="brief")
+
+    assert reply["completion"]["document"] == document
+    assert reply["completion"]["view"]["name"] == "full"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("lease", "arguments"),
+    [
+        pytest.param({"settles": False}, {}, id="still-running"),
+        pytest.param({"settles": False}, {"wait_seconds": 0}, id="no-wait"),
+        pytest.param({"result_is_lost": True}, {}, id="lost-read"),
+    ],
+)
+async def test_an_execute_that_served_no_result_names_the_read_that_serves_it_in_brief(
+    lease: dict[str, bool], arguments: dict[str, object]
+) -> None:
+    page = _document(_movement_row())
+
+    reply = await _execute(_WaitedClient("ledger.list", page, **lease), view="brief", **arguments)
+
+    assert reply.get("completion", {}).get("outcome") != "reply"
+    named = reply["view"]["result_call"]
+    assert named["tool"] == "result"
+    assert named["arguments"] == {"result": {"operation_id": observed_operation_id()}, "view": "brief"}
+    assert (await _read("ledger.list", page, view=named["arguments"]["view"]))["view"]["name"] == "brief"
+    assert "view" not in await _execute(_WaitedClient("ledger.list", page, **lease), **arguments)
+
+
 @pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
 def test_the_result_tool_names_the_operations_with_a_brief_view_and_no_unregistered_one(language: str) -> None:
     described = next(words for name, words, _schema in mcp_tool_catalogue(language) if name == "result")
 
     assert "view=brief" in described and brief_operations() in described
+    assert "view=brief" in next(words for name, words, _schema in mcp_tool_catalogue(language) if name == "execute")
     assert [name for name in BRIEF_ROWS if name not in _entries()] == []
     unregistered = {brief.totals_operation for brief in BRIEF_ROWS.values()} - set(_entries())
     assert not [name for name in unregistered if name in described]
