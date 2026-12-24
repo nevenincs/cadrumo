@@ -34,6 +34,9 @@ CATEGORY_PROJECTION_NAMES = frozenset(
     },
 )
 
+#: The governed fact every projection of this module reads.
+COMPONENT_CATALOGUE_FACT_ID = "iva-category-component-catalogue"
+
 _CUOTA_SETTLEMENT_ORDER_KEY = "cuota_settlement.order"
 _CUOTA_SETTLEMENT_NO_SETTLEMENT_KEY = "cuota_settlement.no_settlement"
 _CUOTA_SETTLEMENT_PREFIX = "cuota_settlement."
@@ -51,7 +54,7 @@ def resolve_component_catalogue_entries(
     """Resolve and type-check the raw 0084 mapping entries once."""
     resolved = authority.resolve_governed_fact(
         MappingFactQuery(
-            fact_id="iva-category-component-catalogue",
+            fact_id=COMPONENT_CATALOGUE_FACT_ID,
             date_axis=DateAxis.FILING_PERIOD,
             effective_date=effective_date,
         ),

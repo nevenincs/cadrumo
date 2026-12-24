@@ -19,6 +19,7 @@ from pydantic import Field, ValidationInfo, model_validator
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.registry_token import StrictRegistryToken
 from ...core.type_guards import is_object_mapping
+from ..calculations.registry.governed_fact_boundary import answer_for_authority_edition
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
 )
@@ -26,6 +27,7 @@ from ..calculations.registry.iva_category_catalogue import (
     resolve_iva_category_catalogue,
 )
 from .component_fact_projection import (
+    COMPONENT_CATALOGUE_FACT_ID,
     component_vocabulary_from_entries,
     cuota_settlement_catalogue_from_entries,
     resolve_component_catalogue_entries,
@@ -498,11 +500,16 @@ def registry_component_vocabulary(
     authority: GovernedFactSource,
 ) -> IvaComponentVocabulary:
     """Resolve the four typed component-axis memberships from fact 0084."""
-    entries = resolve_component_catalogue_entries(
-        effective_date=effective_date,
-        authority=authority,
+    # Read once per edition span: every row asks on its own devengo date.
+    return answer_for_authority_edition(
+        (COMPONENT_CATALOGUE_FACT_ID,), _edition_vocabulary, effective_date=effective_date, authority=authority
     )
-    return component_vocabulary_from_entries(entries)
+
+
+def _edition_vocabulary(*, effective_date: date, authority: GovernedFactSource) -> IvaComponentVocabulary:
+    return component_vocabulary_from_entries(
+        resolve_component_catalogue_entries(effective_date=effective_date, authority=authority)
+    )
 
 
 def registry_component_presence_token(
@@ -573,6 +580,23 @@ def registry_category_projection(
     malformed, duplicate, or stale projection entries fail through
     :class:`IvaValidationError`.
     """
+    return answer_for_authority_edition(
+        (COMPONENT_CATALOGUE_FACT_ID,),
+        _edition_category_projection,
+        projection,
+        kind,
+        effective_date=effective_date,
+        authority=authority,
+    )
+
+
+def _edition_category_projection(
+    projection: CategoryProjectionName,
+    kind: InvoiceKind | None,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource,
+) -> frozenset[IvaCategory]:
     entries = resolve_component_catalogue_entries(
         effective_date=effective_date,
         authority=authority,
@@ -596,7 +620,9 @@ def registry_component_catalogue(
     can pass an isolated generation to inspect another projection without
     introducing a second source of row data.
     """
-    return project_component_catalogue(effective_date=effective_date, authority=authority)
+    return answer_for_authority_edition(
+        (COMPONENT_CATALOGUE_FACT_ID,), project_component_catalogue, effective_date=effective_date, authority=authority
+    )
 
 
 def category_components(
