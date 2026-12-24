@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from pydantic import JsonValue
 
+from cadrumo.application.operations.form_field_annotation import OPERATION_FORM_FIELD_SCHEMA_KEY
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
@@ -101,6 +102,9 @@ from .runtime_admission import NO_SESSION, AdmissionDenial, McpAdmission, status
 from .served_words import McpNotice, notice
 from .service_build import service_build
 from .surfaces import McpSurface
+
+#: What a registered request schema tells the frontends that build a form from it: no caller of this protocol does.
+_FRONTEND_SCHEMA_KEYS: Final = frozenset({OPERATION_FILLED_BY_SCHEMA_KEY, OPERATION_FORM_FIELD_SCHEMA_KEY})
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
 TIMEOUT = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
@@ -335,14 +339,14 @@ def described_reply(
 
 
 def _caller_filled_schema(schema: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """Return the schema without the desktop host's field marks: over this protocol the caller states every field."""
+    """Return the schema without the marks a frontend's form reads: over this protocol the caller states every field."""
 
     def unmarked(value: JsonValue) -> JsonValue:
         if isinstance(value, dict):
-            return {key: unmarked(member) for key, member in value.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
+            return {key: unmarked(member) for key, member in value.items() if key not in _FRONTEND_SCHEMA_KEYS}
         return [unmarked(member) for member in value] if isinstance(value, list) else value
 
-    return {key: unmarked(member) for key, member in schema.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
+    return {key: unmarked(member) for key, member in schema.items() if key not in _FRONTEND_SCHEMA_KEYS}
 
 
 def _operator_input_json_schema() -> dict[str, object]:
