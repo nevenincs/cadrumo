@@ -13,6 +13,7 @@ from ..operations.persistence.journal import (
     OperationRecoveryInventoryDisposition,
     OperationSecureReferenceStore,
 )
+from ..persistence_errors import PersistenceDegradationError
 from .censal_observation import CensalObservation
 from .censal_operation import CENSAL_OPERATION_DEFINITION_ID, CensalOperationResult, CensalReviewedOperand
 from .censal_preview_operation import CENSAL_PREVIEW_OPERATION_DEFINITION_ID, CensalPreviewOperationResult
@@ -40,13 +41,15 @@ async def read_latest_censal_observation(
     a second mutable snapshot store. Failed operations cannot replace a previous
     capture, and a historical preview without evidence is not an empty census.
     Only the journal records opened for a census definition are read; one that
-    cannot be read, or whose definition cannot, refuses the lookup. Among
-    captures of one instant the first in identifier order answers.
+    cannot be read, or whose definition cannot, might hold a newer capture, so
+    the lookup says its history is unavailable instead of answering from the
+    others; each caller degrades that one read. Among captures of one instant
+    the first in identifier order answers.
     """
     subjects = _census_subjects(profile_id)
     captures = await journal.definition_inventory(definition_ids=frozenset(subjects))
     if any(entry.disposition is OperationRecoveryInventoryDisposition.REFUSED for entry in captures):
-        raise InternalInvariantError("census capture history cannot be verified")
+        raise PersistenceDegradationError("censal_capture_history")
     latest: CensalObservation | None = None
     for entry in captures:
         if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL:

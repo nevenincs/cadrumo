@@ -123,6 +123,7 @@ from .overview.payer_fact_answers import (
     current_payer_fact_answers,
     refresh_payer_fact_answers,
 )
+from .persistence_errors import PersistenceDegradationError
 from .user_profile.censal_observation import CensalObservation
 from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
 from .user_profile.profile_read_recorder import active_profile_read_recorder
@@ -444,11 +445,18 @@ class NotificationCustodyCounter(Protocol):
         ...
 
 
+class _CensusRead(NamedTuple):
+    """The stored census observation, or that its capture history could not be read."""
+
+    observation: CensalObservation | None
+    unreadable: bool = False
+
+
 class _AeatSyncSourceReads(NamedTuple):
     """What a generation read for AEAT Sync alone, rechecked unchanged with the declaration sources."""
 
     custody: NotificationCustodyCount | None
-    census_observation: CensalObservation | None
+    census: _CensusRead
 
     @property
     def custody_count(self) -> int | None:
@@ -554,7 +562,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         capture = self._capture_declaration_sources()
         aeat_sync_reads = _AeatSyncSourceReads(
             custody=_timed("custody_count", self._load_custody_count),
-            census_observation=_timed("census_observation", self._load_census_observation),
+            census=_timed("census_observation", self._load_census),
         )
         ledger_ports = self.ledger_action_ports
         ledger_sources = None if capture.ledger_sources is None else capture.ledger_sources.invoices()
@@ -594,7 +602,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 filings=tuple(capture.catalogues.filings.records.values()),
                 custody_count=aeat_sync_reads.custody_count,
                 censo_values=capture.raw_values,
-                census_observation=aeat_sync_reads.census_observation,
+                census_observation=aeat_sync_reads.census.observation,
+                census_unreadable=aeat_sync_reads.census.unreadable,
                 filed_evidence=capture.aeat_projection,
             ),
         )
@@ -1223,8 +1232,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         return aeat_sync_reads is None or (
             _timed("recheck_custody_count", lambda: self._recount_custody(aeat_sync_reads.custody))
             == aeat_sync_reads.custody_count
-            and _timed("recheck_census_observation", self._load_census_observation)
-            == aeat_sync_reads.census_observation
+            and _timed("recheck_census_observation", self._load_census) == aeat_sync_reads.census
         )
 
     def _load_stored_catalogues(self) -> _StoredCatalogues:
@@ -1280,9 +1288,19 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         """Read the bucket event log, or nothing when no host bound one."""
         return None if self.bucket_event_repository is None else self.bucket_event_repository.load()
 
-    def _load_census_observation(self) -> CensalObservation | None:
-        """Read the stored census observation, or nothing when no host bound a reader."""
-        return None if self.census_observation_reader is None else self.census_observation_reader()
+    def _load_census(self) -> _CensusRead:
+        """Read the stored census observation, or nothing when no host bound a reader.
+
+        An unreadable capture history leaves only AEAT Sync's census source
+        unavailable: one stored record never refuses the whole generation.
+        """
+        if self.census_observation_reader is None:
+            return _CensusRead(observation=None)
+        try:
+            return _CensusRead(observation=self.census_observation_reader())
+        except PersistenceDegradationError as error:
+            _LOGGER.warning("stored census left unavailable: %s", error)
+            return _CensusRead(observation=None, unreadable=True)
 
     def _ledger_revision(self) -> tuple[str, str] | None:
         """State both ledger stores' revisions without decrypting them, when both can.
@@ -1480,6 +1498,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         custody_count: int | None,
         censo_values: Mapping[str, object],
         census_observation: CensalObservation | None = None,
+        census_unreadable: bool = False,
         filed_evidence: CalendarEvidenceProjection | None = None,
     ) -> tuple[AeatSyncWorkspaceProjectionV1 | None, NamespacedId]:
         """Project the pre-pull AEAT Sync workspace against composed contracts.
@@ -1512,6 +1531,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                     custody_count=custody_count,
                     censo_values={key: value for key, value in censo_values.items() if isinstance(value, str)},
                     census_observation=census_observation,
+                    census_unreadable=census_unreadable,
                     filed_evidence=filed_evidence,
                     reconciliations=None if self.reconciliation_reader is None else self.reconciliation_reader(),
                 ),

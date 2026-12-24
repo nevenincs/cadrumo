@@ -9,6 +9,7 @@ journal's own create and settlement doors.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -27,6 +28,7 @@ from ...adapters.persistence.operations.tests.test_journal import STARTED, journ
 from ...adapters.persistence.profile.notification_documents import notification_document_repository
 from ...adapters.persistence.profile.snapshots import SecureSnapshotRepository
 from ...adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from ...application.aeat_sync.workspace import AeatSyncWorkspaceAvailability, AeatSyncWorkspaceSource
 from ...application.live.notification_documents import NotificationDocumentRecord
 from ...application.live.notification_ports import NotificationParseRefusal
 from ...application.operations.models import OperationIdentity, OperationTerminalReceipt
@@ -40,9 +42,18 @@ from ...application.operations.persistence.leases import (
     OperationOwnerLease,
     operation_conflict_scope_reference,
 )
+from ...application.operations.registry import OperationPublicContractSetV1
 from ...application.overview.home import HomeAccountSession, HomeSessionPosture
-from ...application.tests.workbench_generation_support import NOW, Repository, plain_generation_door, profile_record
+from ...application.persistence_errors import PersistenceDegradationError
+from ...application.tests.workbench_generation_support import (
+    NOW,
+    Repository,
+    censal_test_operation_definition,
+    plain_generation_door,
+    profile_record,
+)
 from ...application.user_profile.censal_observation import CensalObservation
+from ...application.user_profile.censal_operation import build_censal_operation_registration
 from ...application.user_profile.censal_preview_operation import (
     CENSAL_PREVIEW_OPERATION_DEFINITION_ID,
     CensalPreviewOperationResult,
@@ -58,6 +69,7 @@ from ...core.operations import (
 )
 from ...core.paths import effective_storage_root
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.user_profile.values import UserProfileFact
 from ...tests.aeat_literal_fixtures import NOTIFICATION_DETALLE_SEDE_URL_FIXTURE
 from ..censal_readback_composition import read_stored_censal_observation
 from ..workbench_generation_composition import StoredNotificationCustodyCounter
@@ -250,7 +262,7 @@ def test_a_census_record_removed_between_reads_no_longer_answers(tmp_path: Path)
         assert census() == older
 
 
-def test_a_damaged_census_record_refuses_an_indexed_read(tmp_path: Path) -> None:
+def test_a_damaged_census_record_makes_an_indexed_read_unavailable(tmp_path: Path) -> None:
     with _profile(tmp_path) as operands:
         _capture_census("b" * 64, operands, _observation(0))
         census = _CountedCensus()
@@ -258,7 +270,7 @@ def test_a_damaged_census_record_refuses_an_indexed_read(tmp_path: Path) -> None
         path = OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for("b" * 64)
         path.write_text("{}", encoding="utf-8")
 
-        with pytest.raises(InternalInvariantError, match="cannot be verified"):
+        with pytest.raises(PersistenceDegradationError, match="censal_capture_history"):
             census()
 
 
@@ -296,6 +308,61 @@ def test_a_generation_reads_the_census_and_rechecks_it_once(
         _generation_door(authority_operation, census, mid_generation=lambda: None).read_workbench_generation_inputs()
 
         assert census.reads == 2
+
+
+def _truncate(path: Path) -> None:
+    path.write_text(path.read_text(encoding="utf-8")[:40], encoding="utf-8")
+
+
+def _written_by_a_newer_build(path: Path) -> None:
+    """Give the record's events a member this build's models do not know."""
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for event in (*document["history"], *document["snapshot"]["events"]):
+        event["acknowledged_by"] = "later-build"
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("damaged", "damage"),
+    [("c", _written_by_a_newer_build), ("c", _truncate), ("a", _truncate)],
+    ids=["census-of-a-newer-build", "census-truncated", "other-truncated"],
+)
+def test_one_unreadable_record_leaves_only_the_census_unavailable_and_the_generation_reads(
+    tmp_path: Path,
+    authority_operation: PinnedAuthorityOperation,
+    damaged: str,
+    damage: Callable[[Path], None],
+) -> None:
+    with _profile(tmp_path) as operands:
+        _other_operations("a", "b", operands=operands)
+        _capture_census("c" * 64, operands, _observation(0))
+        path = OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for(damaged * 64)
+        damage(path)
+        stored = path.read_bytes()
+
+        door = replace(
+            _generation_door(authority_operation, _CountedCensus(), mid_generation=lambda: None),
+            profile_repository=Repository(
+                profile_record(authority_operation, facts=(UserProfileFact(path="identity.tax_id", value="X0001500M"),))
+            ),
+            operation_contracts=OperationPublicContractSetV1.build(
+                (build_censal_operation_registration(censal_test_operation_definition()).contract,)
+            ),
+        )
+
+        inputs = door.read_workbench_generation_inputs()
+
+        aeat_sync = inputs.aeat_sync.value
+        assert aeat_sync is not None
+        census = {
+            (source.availability, source.refusal)
+            for zone in aeat_sync.zones
+            for source in zone.sources
+            if source.source is AeatSyncWorkspaceSource.AEAT_CENSUS
+        }
+        assert census == {(AeatSyncWorkspaceAvailability.UNAVAILABLE, "workbench.aeat_sync.census_history_unreadable")}
+        assert aeat_sync.census_observation is None
+        assert path.read_bytes() == stored
 
 
 def test_a_census_capture_landing_mid_generation_refuses_the_generation(

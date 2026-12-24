@@ -264,3 +264,45 @@ def test_a_settlement_that_cannot_run_leaves_the_record_for_lapse_reconciliation
         # The stop itself is settled; the record stays as the worker left it.
         assert result.uncontained == result.unsettled == ()
         assert asyncio.run(journal.load(running)) == before
+
+
+def test_a_lost_worker_is_settled_past_a_record_this_build_cannot_read(tmp_path: Path) -> None:
+    """The unreadable record stays as it is, and the lost worker's own work still settles, so the stop completes."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        root = tmp_path / "runtime"
+        journal, leases, operands = operation_repositories(storage_root=root, profile_objects=profile.repository)
+        registry = supervisor_registry(executor_type=IdleExecutor, build=IdleExecutor)
+        profiles, stop = _profiles(root, registry)
+        identity = _identity(profiles.boot)
+        unreadable, running = "2" * 64, "3" * 64
+
+        async def seed() -> None:
+            for owner_id, token, subject, operation_id in (
+                ("6" * 64, "7" * 64, "subject:foreign", unreadable),
+                (identity.operation_owner_id, "2" * 64, "subject:running", running),
+            ):
+                supervisor = operation_supervisor(
+                    registry=registry,
+                    journal=journal,
+                    leases=leases,
+                    operands=operands,
+                    owner_id=owner_id,
+                    token=token,
+                    clock=now,
+                )
+                await supervisor.submit(supervisor_request(subject_ref=subject), operation_id=operation_id)
+
+        asyncio.run(seed())
+        path = root / "operation-journals" / f"{unreadable}.json"
+        path.write_text(path.read_text(encoding="utf-8")[:40], encoding="utf-8")
+        stored = path.read_bytes()
+        _host(profiles, _DrainedWorker(identity, (), contain=True))
+        stop.request(ExitReason.SESSION_END_SETTLE)
+
+        result = profiles.drain(deadline=time.monotonic() + 15)
+
+        assert result.uncontained == result.unsettled == ()
+        assert result.parent_settled_profiles == (identity.binding.profile_id,)
+        settled = asyncio.run(journal.load(running))
+        assert settled.terminal_condition is OperationTerminalCondition.INTERRUPTED
+        assert path.read_bytes() == stored

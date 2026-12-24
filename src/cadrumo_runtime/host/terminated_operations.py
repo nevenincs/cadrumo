@@ -11,8 +11,11 @@ from cadrumo.application.operations.models import OperationId
 from cadrumo.application.operations.persistence.journal import OperationRecoveryInventoryDisposition
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.operations.terminated_owner import settle_terminated_operation
+from cadrumo.core.logging import get_logger
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
+
+_LOGGER = get_logger(__name__)
 
 
 async def settle_terminated_worker_operations(
@@ -20,8 +23,10 @@ async def settle_terminated_worker_operations(
 ) -> None:
     """Scan credential-free records only after native containment is confirmed.
 
-    A corrupt or unreadable record leaves settlement incomplete. An expired
-    matching lease stays with ordinary reconciliation. The caller retains this
+    A record this build cannot read is never written: it is logged and passed
+    over, and its lease, if the dead worker held it, keeps its subject until
+    whoever can read the record settles it. An expired matching lease stays
+    with ordinary reconciliation. The caller retains this
     attempt until completion; a timed-out thread is never termination evidence.
     """
     journal = OperationJournalRepository(storage_root=root)
@@ -35,7 +40,8 @@ async def settle_terminated_worker_operations(
             if time.monotonic() >= deadline:
                 raise TimeoutError("terminated worker settlement budget exhausted")
             if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED:
-                raise ValueError("terminated worker operation inventory is unreadable")
+                _LOGGER.warning("terminated worker operation left unsettled operation=%s", entry.operation_id)
+                continue
             await settle_terminated_operation(
                 operation_id=entry.operation_id,
                 terminated_owner_id=identity.operation_owner_id,

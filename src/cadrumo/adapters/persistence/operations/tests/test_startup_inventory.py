@@ -30,10 +30,10 @@ from cadrumo.application.operations.persistence.leases import (
     operation_conflict_scope_reference,
 )
 from cadrumo.application.operations.tests.authority_test_support import unread_authority_operation
+from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.application.user_profile.censal_operation import CENSAL_OPERATION_DEFINITION_ID
 from cadrumo.application.user_profile.censal_readback import read_latest_censal_observation
 from cadrumo.core.errors.error_codes import RETIRED_ERROR_CODE_SUCCESSORS, declared_error_codes_by_qualname
-from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
 
 from .supervisor_test_support import WaitingExecutor, supervisor_registry
@@ -262,14 +262,14 @@ def test_the_census_readback_reads_again_only_records_opened_for_a_census_defini
     assert asyncio.run(exercise()) == 1
 
 
-def test_the_census_readback_still_refuses_a_history_holding_an_unreadable_record(tmp_path: Path) -> None:
+def test_the_census_readback_is_unavailable_over_a_history_holding_an_unreadable_record(tmp_path: Path) -> None:
     """An unread record might be a census capture, so passing over records never passes over this one."""
 
     async def exercise() -> None:
         await _create(tmp_path, "a" * 64, terminal=True)
         unreadable = _journal_path(tmp_path, "a" * 64)
         unreadable.write_text(unreadable.read_text(encoding="utf-8")[:-40], encoding="utf-8")
-        with pytest.raises(InternalInvariantError, match="cannot be verified"):
+        with pytest.raises(PersistenceDegradationError, match="censal_capture_history"):
             await read_latest_censal_observation(
                 UUID(int=1),
                 journal=OperationJournalRepository(storage_root=tmp_path),

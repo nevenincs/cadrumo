@@ -15,6 +15,7 @@ from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTE
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.hashing import canonical_json_bytes
+from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect
 from ...core.time.clock import now
@@ -34,6 +35,7 @@ from ..operations.registry import (
     OperationReconciliationPolicy,
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..persistence_errors import PersistenceDegradationError
 from .access_errors import ProfileAccessRefusedError
 from .censal_access import bind_whole_profile_censal_access
 from .censal_observation import CensalObservation
@@ -45,6 +47,8 @@ from .projections import record_to_effective_facts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
+_LOGGER = get_logger(__name__)
 
 CENSAL_PREPARE_OPERATION_DEFINITION_ID = "user-profile.censo-prepare"
 CENSAL_PREPARE_PHASE_READ = "user-profile.censo-prepare.read"
@@ -177,7 +181,12 @@ class CensalPrepareOperationExecutor:
             authority_operation=context.authority_operation,
         )
         if self._observation_reader is not None:
-            observation = await self._observation_reader(payload.profile_id)
+            try:
+                observation = await self._observation_reader(payload.profile_id)
+            except PersistenceDegradationError as error:
+                # The preparation then offers no stored read to adopt, and a fresh AEAT read stays open.
+                _LOGGER.warning("censal preparation without its stored observation: %s", error)
+                observation = None
             projection = projection.model_copy(update={"observation": observation})
         if len(canonical_json_bytes(projection.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)

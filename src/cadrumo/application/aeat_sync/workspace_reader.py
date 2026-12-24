@@ -105,6 +105,8 @@ _AEAT_SOURCES: Final[frozenset[AeatSyncWorkspaceSource]] = frozenset(
 )
 
 _NEVER_PULLED: Final[str] = "workbench.aeat_sync.never_pulled"
+_CENSUS_HISTORY_UNREADABLE: Final[str] = "workbench.aeat_sync.census_history_unreadable"
+"""A stored record that might hold the newest census capture cannot be read, so none is vouched for."""
 _CAPTURE_REFUSED: Final[NamespacedId] = "aeat_sync.status.capture_refused"
 """Every stored capture of the area was refused, so none can date it."""
 _SNAPSHOT_SCHEMA_OUTDATED: Final[NamespacedId] = "aeat_sync.status.snapshot_schema_outdated"
@@ -264,6 +266,7 @@ def _observation(
     filing_count: int,
     custody_count: int | None,
     census_observation: CensalObservation | None,
+    census_unreadable: bool,
     filed_source: AeatSyncWorkspaceSourceObservationV1,
     reconciliation_count: int | None,
 ) -> AeatSyncWorkspaceSourceObservationV1:
@@ -275,6 +278,12 @@ def _observation(
                 refusal=_AEAT_FIGURES_NOT_READ,
             )
         return filed_source
+    if source is AeatSyncWorkspaceSource.AEAT_CENSUS and census_unreadable:
+        return AeatSyncWorkspaceSourceObservationV1(
+            source=source,
+            availability=AeatSyncWorkspaceAvailability.UNAVAILABLE,
+            refusal=_CENSUS_HISTORY_UNREADABLE,
+        )
     if source is AeatSyncWorkspaceSource.AEAT_CENSUS and census_observation is not None:
         return AeatSyncWorkspaceSourceObservationV1(
             source=source,
@@ -683,6 +692,7 @@ def read_local_aeat_sync_workspace_projection(
     custody_count: int | None = None,
     censo_values: Mapping[str, str] | None = None,
     census_observation: CensalObservation | None = None,
+    census_unreadable: bool = False,
     filed_evidence: CalendarEvidenceProjection | None = None,
     reconciliations: tuple[ModeloReconciliationRecord, ...] | None = None,
 ) -> AeatSyncWorkspaceProjectionV1:
@@ -692,6 +702,9 @@ def read_local_aeat_sync_workspace_projection(
     filed-declaration captures, already scoped to `subject_key`. `None` means
     this session composed no such read, and the AEAT filing side stays never
     captured; otherwise its availability and capture time are preserved.
+
+    `census_unreadable` says the stored census history could not be read, which
+    leaves the census source unavailable, never "never captured".
 
     `custody_count` is how many notification documents this profile already
     holds locally. `None` means this session did not read the store -- distinct
@@ -732,6 +745,7 @@ def read_local_aeat_sync_workspace_projection(
                         filing_count=len(filings),
                         custody_count=custody_count,
                         census_observation=census_observation,
+                        census_unreadable=census_unreadable,
                         filed_source=filed_source,
                         reconciliation_count=None if reconciliations is None else len(reconciliations),
                     )

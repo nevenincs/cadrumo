@@ -23,6 +23,13 @@ from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.capsule_record import ProfileRecordStore
 from cadrumo.application.user_profile.censal_operation import CensalProfileBaseline
+from cadrumo.application.user_profile.censal_prepare_operation import (
+    CENSAL_PREPARE_OPERATION_DEFINITION_ID,
+    CensalPrepareOperationProjection,
+    CensalPrepareOperationRequest,
+    build_censal_prepare_operation_definition,
+    build_censal_prepare_operation_registration,
+)
 from cadrumo.application.user_profile.censal_preview_operation import (
     CENSAL_PREVIEW_OPERATION_DEFINITION_ID,
     CensalPreviewOperationRequest,
@@ -295,6 +302,59 @@ def test_censal_preview_admits_its_exact_profile_and_settles_without_mutation(
             pinned_operations,
             resources,
         )
+
+
+@pytest.mark.usefixtures("operation")
+def test_a_censal_review_is_still_prepared_when_the_capture_history_cannot_be_read(tmp_path: Path) -> None:
+    """One damaged journal record costs the preparation its stored read, never the preparation itself."""
+    history_root = tmp_path / "history"
+    damaged = history_root / "operation-journals" / f"{'a' * 64}.json"
+    damaged.parent.mkdir(parents=True)
+    damaged.write_text("{", encoding="utf-8")
+
+    async def read_stored(profile_id: UUID):
+        return await read_latest_censal_observation(
+            profile_id,
+            journal=OperationJournalRepository(storage_root=history_root),
+            operands=operation_secure_reference_repository(),
+        )
+
+    definition = build_censal_prepare_operation_definition(read_stored)
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_censal_prepare_operation_registration(definition),)
+    )
+    conformance.conformance_registry(
+        before_irreversible_section=None,
+        amendment_action_ports_factory=None,
+        execution_caller_reader=None,
+    )
+    with (
+        conformance.conformance_operation_runtime(
+            tmp_path / "censal-prepare", cleanup=conformance.OperationRuntimeCloseWitness(), registry=registry
+        ) as (driver, runtime_registry, profile_id),
+        override_settings(cadrumo_active_profile=str(profile_id)),
+    ):
+        submission, observed = asyncio.run(
+            driver.run(
+                definition_id=CENSAL_PREPARE_OPERATION_DEFINITION_ID,
+                subject_ref=profile_operation_subject(str(profile_id)),
+                payload=CensalPrepareOperationRequest(profile_id=profile_id),
+            )
+        )
+        assert observed.projection.terminal_condition is OperationTerminalCondition.SUCCEEDED
+        prepared = conformance.resolve_result_projection(
+            driver,
+            runtime_registry,
+            definition_id=CENSAL_PREPARE_OPERATION_DEFINITION_ID,
+            operation_id=submission.receipt.operation_id,
+            terminal_revision=observed.projection.revision,
+            projection_type=CensalPrepareOperationProjection,
+        )
+
+    assert isinstance(prepared, CensalPrepareOperationProjection)
+    assert prepared.profile_id == profile_id
+    assert prepared.observation is None
+    assert damaged.read_text(encoding="utf-8") == "{"
 
 
 def test_censal_preview_declares_that_its_remote_read_may_sign_in_to_aeat() -> None:
