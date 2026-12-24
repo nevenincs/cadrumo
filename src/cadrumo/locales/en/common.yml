@@ -7451,6 +7451,18 @@ mcp:
       AEAT session. You may start the AEAT sign-in with the person's configured method
       by running next_call; a Cl@ve Móvil sign-in waits for the person's approval
       on their phone
+    brief_view: 'These are brief rows. ``full_rows`` is the call that reads this same
+      result whole, and ``one_row`` names the operation that reads a single row by
+      its id. Do not add the rows up: their amounts carry no sign, and a page may
+      hold only part of the list. When ``totals_from`` is given, it names the operation
+      to use for totals.'
+    brief_view_invoices: A null euro amount means the invoice has no stored exchange
+      rate yet; it is not zero. On a factura rectificativa, ``effect`` says whether
+      its amounts reduce (``reduces``) or increase (``increases``) what was invoiced;
+      ``unresolved`` means the row alone cannot say, for example because the document
+      replaces the original invoice's figures.
+    brief_view_not_offered: This is the whole document. The brief view covers only
+      the results of %{operations}.
     casillas_detail: 'Rows are summaries: read one in full with query=casilla, casilla=<casilla_id>
       and the same modelo, filing_year and period'
     cursor_citation_only: cursor applies only to an exact citation whose text is too
@@ -7591,24 +7603,25 @@ mcp:
         for the next window'
       title: Search the bundled legal corpus
     describe:
-      description: 'Read one current registered operation contract and input schema.
+      description: 'Read one current registered operation contract and request schema.
         The contract''s subject_reference says what the operation''s subject is: the
         admitted profile, the payload field its payload_path names, a fixed literal,
-        or the work unit that owns the stored record its payload_path names. A contract
-        that declares a transient_financial_operand is described with operator_input_json_schema,
-        the typed input execute submits for it. A contract whose payload names values
-        its schema cannot enumerate is described with payload_vocabulary: for user-profile.patch,
-        use user-profile.view page_kind=questions for saved answers, question_id,
-        prompts and choices. For an operation whose request has an iva_category field
-        (invoice add and preview, classify, update batch), payload_vocabulary also
-        lists the IVA category tokens with their meanings as iva_categories, plus
-        iva_category_paths naming where the field sits; the tokens come in pages set
-        by vocabulary_limit and vocabulary_cursor. accepted_values lists every value
-        an invoice''s class, rectification facts, issuer elections and line rate accept,
-        each with its meaning, beside the paths that take it. The default description
-        omits the catalogue to keep the schema small. For optional vocabulary pages
-        set vocabulary_limit (1–20), then vocabulary_cursor to next_cursor; pages
-        are byte-bounded. Keep logical_generation unchanged across pages'
+        or the work unit that owns the stored record its payload_path names. on_request
+        names the arguments that would add something for this operation. operator_input=true
+        adds operator_input_json_schema, for a contract that declares a transient_financial_operand:
+        the typed input execute submits instead of what the request schema describes.
+        vocabulary=true adds payload_vocabulary, for a payload that names values its
+        schema cannot enumerate: for user-profile.patch, use user-profile.view page_kind=questions
+        for saved answers, question_id, prompts and choices. For an operation whose
+        request has an iva_category field (invoice add and preview, classify, update
+        batch), payload_vocabulary also lists the IVA category tokens with their meanings
+        as iva_categories, plus iva_category_paths naming where the field sits; the
+        tokens come in pages set by vocabulary_limit and vocabulary_cursor. accepted_values
+        lists every value an invoice''s class, rectification facts, issuer elections
+        and line rate accept, each with its meaning, beside the paths that take it.
+        For pages of tokens or questions set vocabulary_limit (1–20), which needs
+        no vocabulary=true, then vocabulary_cursor to next_cursor; pages are byte-bounded.
+        Keep logical_generation unchanged across pages'
       title: Describe an operation
     execute:
       description: 'Submit one registered operation under current profile authority.
@@ -7635,22 +7648,23 @@ mcp:
         link the person can open to see the operation''s records; it is navigation,
         not evidence of a change. Every call submits a new operation, so two identical
         calls run twice. Use wait_seconds=2 for short work: the reply includes completion
-        (the authorized result envelope) when the operation settles in time. Otherwise
-        retain the receipt and follow next_call; pending human interaction is never
-        answered automatically. start=false does not wait. Never resubmit to obtain
-        a result. idempotency_key is optional, and giving one makes a repeat safe:
-        a repeat with the same key, operation and payload answers with the operation
-        already recorded and submits nothing. An answer whose outcome is unresolved
-        is not an error: the effect is not known, and its unknown_outcome member says
-        how to read what happened. Do not repeat a call that answered so unless it
-        carried an idempotency_key, and then only with that same key. An operation
-        whose contract lists aeat_sign_in reads AEAT through the profile''s session:
-        it reuses any AEAT session it can prove and otherwise signs in with the profile''s
-        configured provider, one of those listed. A clave_movil sign-in asks the person
-        to approve it on the phone, so tell them before you start it; while it waits,
-        phase_code is aeat.sign-in. When a reply carries tell_person, tell them what
-        it says at once: outside_approval in its projection holds the code to match
-        and the deadline. An operation without aeat_sign_in never signs in to AEAT'
+        (the authorized result envelope) when the operation settles in time, and effect
+        in place of the observation that detail=full keeps. Otherwise retain the receipt
+        and follow next_call; pending human interaction is never answered automatically.
+        start=false does not wait. Never resubmit to obtain a result. idempotency_key
+        is optional, and giving one makes a repeat safe: a repeat with the same key,
+        operation and payload answers with the operation already recorded and submits
+        nothing. An answer whose outcome is unresolved is not an error: the effect
+        is not known, and its unknown_outcome member says how to read what happened.
+        Do not repeat a call that answered so unless it carried an idempotency_key,
+        and then only with that same key. An operation whose contract lists aeat_sign_in
+        reads AEAT through the profile''s session: it reuses any AEAT session it can
+        prove and otherwise signs in with the profile''s configured provider, one
+        of those listed. A clave_movil sign-in asks the person to approve it on the
+        phone, so tell them before you start it; while it waits, phase_code is aeat.sign-in.
+        When a reply carries tell_person, tell them what it says at once: outside_approval
+        in its projection holds the code to match and the deadline. An operation without
+        aeat_sign_in never signs in to AEAT'
       title: Run an operation
     observe:
       argument:
@@ -7686,7 +7700,10 @@ mcp:
         some of its items, carries recovery_action_ids, each action once. A succeeded
         result that names exactly one transaction or invoice carries record: its view,
         ``params`` with select, and link, the ``cadrumo://view`` link that opens that
-        record for the person'
+        record for the person. ``view=brief`` serves each row of a list result with
+        only the fields that identify and summarise it, for %{operations}, and its
+        ``view`` member says what was left out and where to read the rest; leave ``view``
+        out for the whole document'
       title: Read an operation's result
     result_page:
       description: Read one bounded settled result page with fresh disclosure checks;
@@ -7716,35 +7733,39 @@ mcp:
       title: Find operations
     status:
       description: 'Current exact-profile authorization and availability. You work
-        only inside the one profile the person authorized. authenticated describes
-        this connection; grant_required says whether an automation key grant is needed.
-        When grant_required is false, grant_valid=false is not a sign-in failure.
-        Provider and published-authority requirements are assessed for each operation,
-        not by this status. The profile is the one the person signed in to in Cadrumo,
-        or the one a key the person configured is for, and every tool but this one
-        needs that: with neither, each answers refused, and remedy says to ask the
-        person to sign in to Cadrumo. You never sign in, and never ask for a password,
-        a key or any other secret. A notice member carries the runtime''s lifecycle
-        notice: upgrade_pending says an update is ready and the runtime restarts for
-        it once idle, after which the next call re-establishes the session. A call
-        refused because the runtime would not sign this connection in answers with
-        the runtime''s code and, where the runtime gave them, the facts the command
-        line reports with it: sign_in_reason, why the sign-in was refused (absent,
-        expired_idle, throttled and so on); sign_in_binding, why a stored sign-in
-        no longer counts here (generation_changed after a sign-out or lock elsewhere,
-        login_mismatch when it was made at another login); sign_in_keychain, why this
-        server''s logon cannot use the protected credential store that holds a stored
-        sign-in (logon_without_credentials when the Windows logon holds no credentials;
-        no_backend; refused); and seconds, how long a throttled sign-in waits before
-        the password is tried again. status reports the same facts beside denial The
-        status''s effective_scope counts the disclosures the session may release:
-        disclosure_count, disclosure_summary with the count in each category, and
-        disclosure_digest. For the entries themselves pass disclosures, an object
-        with offset, starting at 0, and expected_digest, the disclosure_digest: the
-        reply then carries disclosure_page, with at most %{disclosure_page_entries}
+        only inside the one profile the person authorized. The reply says whether
+        this connection is authenticated, on which surface, for which profile_id and
+        until when (session_expires_at), with denial and remedy when it is refused.
+        Pass detail=full to also get how the session was admitted (session, grant_required),
+        the service''s build, and status, the runtime''s own document that lists every
+        operation the session admits. In that reply grant_required says whether an
+        automation key grant is needed; when it is false, grant_valid=false is not
+        a sign-in failure. Provider and published-authority requirements are assessed
+        for each operation, not by this status. The profile is the one the person
+        signed in to in Cadrumo, or the one a key the person configured is for, and
+        every tool but this one needs that: with neither, each answers refused, and
+        remedy says to ask the person to sign in to Cadrumo. You never sign in, and
+        never ask for a password, a key or any other secret. A notice member carries
+        the runtime''s lifecycle notice: upgrade_pending says an update is ready and
+        the runtime restarts for it once idle, after which the next call re-establishes
+        the session. A call refused because the runtime would not sign this connection
+        in answers with the runtime''s code and, where the runtime gave them, the
+        facts the command line reports with it: sign_in_reason, why the sign-in was
+        refused (absent, expired_idle, throttled and so on); sign_in_binding, why
+        a stored sign-in no longer counts here (generation_changed after a sign-out
+        or lock elsewhere, login_mismatch when it was made at another login); sign_in_keychain,
+        why this server''s logon cannot use the protected credential store that holds
+        a stored sign-in (logon_without_credentials when the Windows logon holds no
+        credentials; no_backend; refused); and seconds, how long a throttled sign-in
+        waits before the password is tried again. status reports the same facts beside
+        denial. In the full reply, status''s effective_scope counts the disclosures
+        the session may release: disclosure_count, disclosure_summary with the count
+        in each category, and disclosure_digest. For the entries themselves pass disclosures,
+        an object with offset, starting at 0, and expected_digest, the disclosure_digest:
+        the reply then carries disclosure_page, with at most %{disclosure_page_entries}
         entries and a next_offset to pass for the next page until it is null. A list
         that changed since its digest, or an offset past its end, is refused with
-        operation_unavailable; read status again and start over'
+        operation_unavailable; read status with detail=full again and start over'
       title: Session and profile status
     views:
       description: 'Find the views of Cadrumo''s window a link can open, and check
@@ -9361,9 +9382,10 @@ operation:
                   The reply''s fx_rate, fx_rate_date and fx_rate_source (ecb_reference
                   or operator_declared) state the rate used.'
               iva_category:
-                description: The IVA category of the invoice. The accepted values
-                  are listed in the `payload_vocabulary` member of this operation's
-                  `describe` reply.
+                description: 'The IVA category of the invoice. The accepted values
+                  are listed in the `payload_vocabulary` member of this operation''s
+                  `describe` reply, in pages: pass `vocabulary_limit` (1–20) to get
+                  one, and `vocabulary_cursor` for the next.'
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -9379,12 +9401,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'The line''s Spanish IVA rate as one of the slots
-                      `payload_vocabulary` lists, never a percentage. A foreign VAT
-                      has no slot, since it is not Spanish IVA: state the line as
-                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
-                      and subtotal, and an iva_category that is not subject, such
-                      as operacion_no_sujeta for a service or purchase located outside
-                      Spain.'
+                      `payload_vocabulary` lists in the `describe` reply when you
+                      pass `vocabulary=true`, never a percentage. A foreign VAT has
+                      no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT
+                      with iva_amount 0, the foreign tax inside unit_price and subtotal,
+                      and an iva_category that is not subject, such as operacion_no_sujeta
+                      for a service or purchase located outside Spain.'
                 summary: Closed JSON-safe line input resolved into a dated canonical
                   line by the worker.
               InvoiceKind:
@@ -9502,9 +9524,10 @@ operation:
                   The reply''s fx_conversion states the rate used, its date and its
                   source (ecb_reference or operator_declared).'
               iva_category:
-                description: The IVA category of the invoice. The accepted values
-                  are listed in the `payload_vocabulary` member of this operation's
-                  `describe` reply.
+                description: 'The IVA category of the invoice. The accepted values
+                  are listed in the `payload_vocabulary` member of this operation''s
+                  `describe` reply, in pages: pass `vocabulary_limit` (1–20) to get
+                  one, and `vocabulary_cursor` for the next.'
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -9520,12 +9543,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'The line''s Spanish IVA rate as one of the slots
-                      `payload_vocabulary` lists, never a percentage. A foreign VAT
-                      has no slot, since it is not Spanish IVA: state the line as
-                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
-                      and subtotal, and an iva_category that is not subject, such
-                      as operacion_no_sujeta for a service or purchase located outside
-                      Spain.'
+                      `payload_vocabulary` lists in the `describe` reply when you
+                      pass `vocabulary=true`, never a percentage. A foreign VAT has
+                      no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT
+                      with iva_amount 0, the foreign tax inside unit_price and subtotal,
+                      and an iva_category that is not subject, such as operacion_no_sujeta
+                      for a service or purchase located outside Spain.'
                 summary: One draft line. Stated figures are what the document prints;
                   the rest is typed.
               InvoiceFiguresPreviewStored:

@@ -59,7 +59,7 @@ async def test_fresh_adapter_orients_without_claiming_profile_access() -> None:
             "installation",
         } & set(names)
 
-        status = await client.call_tool("status", {})
+        status = await client.call_tool("status", {"detail": "full"})
         assert status.is_error is False
         assert status.structured_content == {
             "outcome": "status",
@@ -158,7 +158,7 @@ async def test_the_configured_key_admits_exact_profile_for_mcp_and_close_release
     try:
         await adapter.bootstrap_reference(credential_reference)
         async with connected_server_and_client_session(build_server(adapter)) as client:
-            status = await client.call_tool("status", {})
+            status = await client.call_tool("status", {"detail": "full"})
             assert status.is_error is False
             assert status.structured_content == {
                 "outcome": "status",

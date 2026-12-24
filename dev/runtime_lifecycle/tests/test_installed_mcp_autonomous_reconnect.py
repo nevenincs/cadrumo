@@ -106,7 +106,7 @@ async def _assert_first_connection_admitted(
     backend: NativeSecretBackend,
     source_metadata: ClientCredentialMetadata,
 ) -> ProfileAccessStatus:
-    first_call = await client.call_tool("status", {})
+    first_call = await client.call_tool("status", {"detail": "full"})
     assert first_call.is_error is False
     first = _status(first_call.structured_content, profile_id=profile.profile_id)
     assert first.connected and first.credential_authenticated and first.profile_bound
@@ -137,7 +137,7 @@ async def _assert_first_connection_admitted(
 async def _assert_second_connection_has_distinct_session(
     client: ClientSession, profile: NativeApiCliSession[None], first: ProfileAccessStatus
 ) -> None:
-    second_call = await client.call_tool("status", {})
+    second_call = await client.call_tool("status", {"detail": "full"})
     assert second_call.is_error is False
     second = _status(second_call.structured_content, profile_id=profile.profile_id)
     assert second.connected and second.credential_authenticated and second.profile_bound
@@ -316,7 +316,7 @@ async def _assert_live_connection_fenced(
 async def _assert_new_connection_refused_after_revocation(
     client: ClientSession, profile: NativeApiCliSession[None], reference: UUID
 ) -> None:
-    revoked_call = await client.call_tool("status", {})
+    revoked_call = await client.call_tool("status", {"detail": "full"})
     assert revoked_call.is_error is False
     revoked = structured_object(revoked_call.structured_content)
     assert revoked["outcome"] == "status"
@@ -569,7 +569,7 @@ async def _assert_independent_admission(
     metadata: ClientCredentialMetadata,
     human_session: UUID,
 ) -> None:
-    status_call = await sdk.call_tool("status", {})
+    status_call = await sdk.call_tool("status", {"detail": "full"})
     assert not status_call.is_error
     status = _status(status_call.structured_content, profile_id=profile.profile_id)
     assert status.credential_authenticated and status.profile_bound and status.grant_valid

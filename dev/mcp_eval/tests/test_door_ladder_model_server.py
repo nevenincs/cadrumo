@@ -29,7 +29,9 @@ def test_the_first_answer_calls_the_status_tool_and_the_next_one_ends_the_turn()
         }
     )
 
-    assert [call["function"]["name"] for call in first["tool_calls"]] == ["cadrumo_status"]
+    assert [call["function"] for call in first["tool_calls"]] == [
+        {"name": "cadrumo_status", "arguments": '{"detail": "full"}'}
+    ]
     assert second == {"role": "assistant", "content": FINAL_TEXT}
 
 

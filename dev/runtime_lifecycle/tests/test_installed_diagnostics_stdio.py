@@ -170,7 +170,7 @@ async def _assert_exact_custody_admission(
     metadata: ClientCredentialMetadata,
     backend: NativeSecretBackend,
 ) -> None:
-    status_call = await client.call_tool("status", {})
+    status_call = await client.call_tool("status", {"detail": "full"})
     assert status_call.is_error is False
     status_document = structured_object(status_call.structured_content)
     assert status_document["outcome"] == "status"

@@ -127,7 +127,7 @@ async def test_installed_stdio_serves_a_client_that_never_sends_the_handshake(tm
             assert client.session.initialize_result is None
             assert client.session.protocol_version == LATEST_PROTOCOL_VERSION
             tools = (await client.list_tools()).tools
-            status = await client.call_tool("status", {})
+            status = await client.call_tool("status", {"detail": "full"})
             refused = [await client.call_tool(name, arguments) for name, arguments in _UNADMITTED]
             # The server serves no document of its own, so a resource read reaches no handler at all.
             with pytest.raises(MCPError) as unread:
@@ -154,7 +154,7 @@ async def test_installed_stdio_answers_a_handshaking_client_the_same_way(tmp_pat
             ClientSession(reader, writer, read_timeout_seconds=45) as client,
         ):
             handshake = await client.initialize()
-            status = await client.call_tool("status", {})
+            status = await client.call_tool("status", {"detail": "full"})
             authority = await client.call_tool(
                 "authority", {"query": "describe", "modelo": "100", "filing_year": 2024, "period": "0A"}
             )

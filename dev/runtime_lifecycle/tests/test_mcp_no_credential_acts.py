@@ -85,7 +85,7 @@ async def test_no_tool_signs_in_administers_sessions_or_carries_a_secret_and_the
             await attended_status(runtime, person, adapter)
             async with connected_server_and_client_session(build_server(adapter)) as sdk:
                 tools = {tool.name: tool for tool in (await sdk.list_tools()).tools}
-                status = await sdk.call_tool("status", {})
+                status = await sdk.call_tool("status", {"detail": "full"})
                 assert status.structured_content is not None
                 assert status.structured_content["session"] == "attended"
                 logins_before = _logins(runtime)

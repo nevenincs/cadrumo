@@ -493,7 +493,7 @@ async def test_installed_sdk_reconnects_tui_rotated_native_reference_and_cli_rev
                     progress("first_sdk_initialize_enter")
                     await sdk.initialize()
                     progress("first_sdk_initialized")
-                    status = await sdk.call_tool("status", {})
+                    status = await sdk.call_tool("status", {"detail": "full"})
                     assert not status.is_error
                     first = _status(status.structured_content, profile.profile_id)
                     assert first.session_id is not None
@@ -723,7 +723,7 @@ async def test_installed_sdk_reconnects_tui_rotated_native_reference_and_cli_rev
                     progress("rotated_sdk_initialize_enter")
                     await sdk.initialize()
                     progress("rotated_sdk_initialized")
-                    status = await sdk.call_tool("status", {})
+                    status = await sdk.call_tool("status", {"detail": "full"})
                     assert not status.is_error
                     second = _status(status.structured_content, profile.profile_id)
                     assert second.session_id is not None and second.session_id != first.session_id
@@ -785,7 +785,7 @@ async def test_installed_sdk_reconnects_tui_rotated_native_reference_and_cli_rev
                     progress("revoked_sdk_initialize_enter")
                     await sdk.initialize()
                     progress("revoked_sdk_initialized")
-                    status = await sdk.call_tool("status", {})
+                    status = await sdk.call_tool("status", {"detail": "full"})
                     assert not status.is_error
                     revoked = record(status.structured_content)
                     assert revoked["outcome"] == "status" and revoked["profile_id"] == str(profile.profile_id)

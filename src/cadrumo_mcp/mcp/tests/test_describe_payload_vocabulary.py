@@ -135,7 +135,10 @@ async def test_default_description_keeps_the_patch_schema_visible_without_dumpin
 
     assert patch["outcome"] == field["outcome"] == read["outcome"] == "described"
     assert "payload_vocabulary" not in field and "payload_vocabulary" not in read
-    vocabulary = patch["payload_vocabulary"]
+    # The default names the argument that serves the vocabulary; that argument alone says how to page it.
+    assert "payload_vocabulary" not in patch and patch["on_request"] == ["vocabulary"]
+    assert "on_request" not in field and "on_request" not in read
+    vocabulary = (await _describe(PROFILE_PATCH_OPERATION_DEFINITION_ID, vocabulary=True))["payload_vocabulary"]
     assert vocabulary["path"] == "values[].question_id"
     assert vocabulary["saved_answers_source"] == {"definition_id": "user-profile.view", "page_kind": "questions"}
     assert "questions" not in vocabulary
@@ -379,9 +382,13 @@ def test_a_described_request_that_names_an_iva_category_points_to_where_it_does(
 ) -> None:
     description = shipped_registry.describe_public_definition(definition_id)
 
-    reply = described_reply(description, language="en")
+    default = described_reply(description, language="en")
+    reply = described_reply(description, language="en", vocabulary=True)
 
-    # The default description keeps the schema small: it says where the category goes and how to page the list.
+    # The default description only names the argument that serves what the schema cannot enumerate.
+    assert "payload_vocabulary" not in default and default["on_request"] == ["vocabulary"]
+    assert "on_request" not in reply
+    # Without a page asked for, it says where the category goes and how to page the list.
     vocabulary = reply["payload_vocabulary"]
     assert {key: vocabulary[key] for key in ("iva_category_paths", "next_cursor")} == {
         "iva_category_paths": paths,
@@ -395,7 +402,9 @@ def test_a_described_request_that_names_an_iva_category_points_to_where_it_does(
 def test_a_described_invoice_lists_every_accepted_classification_value_and_line_rate(
     shipped_registry: OperationRegistry, language: str
 ) -> None:
-    reply = described_reply(shipped_registry.describe_public_definition("ledger.invoice.add"), language=language)
+    reply = described_reply(
+        shipped_registry.describe_public_definition("ledger.invoice.add"), language=language, vocabulary=True
+    )
 
     vocabulary = reply["payload_vocabulary"]
     listed = {item["field"]: item for item in vocabulary["accepted_values"]}

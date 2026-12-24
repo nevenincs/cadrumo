@@ -50,6 +50,7 @@ from cadrumo_client.transport import credentials
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_mcp.mcp.server import build_server
+from cadrumo_mcp.mcp.service_build import service_build
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
 from cadrumo_runtime.host.tests.frontend.cli.native_api_cli_support import NativeApiCliSession, native_api_cli_session
 
@@ -126,7 +127,7 @@ async def _assert_refuses_before_authentication(sdk: ClientSession, enrolled: Na
     # No tool names or presents a credential: the key is given at launch, by the person.
     assert "authenticate" not in names
 
-    unauthenticated = await sdk.call_tool("status", {})
+    unauthenticated = await sdk.call_tool("status", {"detail": "full"})
     assert unauthenticated.is_error is False
     assert _structured(unauthenticated) == {
         "outcome": "status",
@@ -134,6 +135,7 @@ async def _assert_refuses_before_authentication(sdk: ClientSession, enrolled: Na
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": "authentication_required",
         "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
     }
@@ -151,7 +153,7 @@ async def _admit_with_launch_key(
 ) -> UUID:
     # What serve does with the launch configuration's reference.
     await adapter.bootstrap_reference(enrolled.credential_reference)
-    admitted = await sdk.call_tool("status", {})
+    admitted = await sdk.call_tool("status", {"detail": "full"})
     admitted_result = _structured(admitted)
     if admitted.is_error or admitted_result.get("session") != "key":
         pytest.fail(
@@ -183,7 +185,7 @@ async def _assert_session_stands_without_authenticate_tool(
     assert wrong_reference.is_error is True
     assert _structured(wrong_reference) == {"outcome": "refused", "code": "unknown_tool"}
     assert adapter.client is not None and adapter.client.session_id == first_session_id
-    still_admitted = await sdk.call_tool("status", {})
+    still_admitted = await sdk.call_tool("status", {"detail": "full"})
     still_admitted_result = _structured(still_admitted)
     if still_admitted_result["outcome"] != "status":
         prior_session_retained = adapter.client is not None and adapter.client.session_id == first_session_id
@@ -318,7 +320,7 @@ async def _assert_reconnect_opens_a_distinct_session(
     try:
         await reconnected_adapter.bootstrap_reference(enrolled.credential_reference)
         async with connected_server_and_client_session(build_server(reconnected_adapter)) as sdk:
-            reauthenticated = await sdk.call_tool("status", {})
+            reauthenticated = await sdk.call_tool("status", {"detail": "full"})
             assert reauthenticated.is_error is False
             reauthenticated_result = _structured(reauthenticated)
             assert reauthenticated_result["session"] == "key"
@@ -330,7 +332,7 @@ async def _assert_reconnect_opens_a_distinct_session(
             assert isinstance(reauthenticated_session_value, str)
             assert UUID(reauthenticated_session_value) != first_session_id
 
-            status = await sdk.call_tool("status", {})
+            status = await sdk.call_tool("status", {"detail": "full"})
             assert status.is_error is False
             status_result = _structured(status)
             assert status_result["outcome"] == "status"

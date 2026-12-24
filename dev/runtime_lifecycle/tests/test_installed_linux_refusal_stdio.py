@@ -37,6 +37,7 @@ from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.posix import posix_owner_uid
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
+from cadrumo_mcp.mcp.service_build import service_build
 from cadrumo_runtime.host.tests.test_installed_runtime import connect, launch
 
 pytestmark = [
@@ -138,7 +139,7 @@ async def test_installed_linux_native_reference_refusal_preserves_public_stdio(t
                         "result",
                         "result_page",
                     } <= names
-                    status_call = await client.call_tool("status", {})
+                    status_call = await client.call_tool("status", {"detail": "full"})
                     assert status_call.is_error is False
                     status = status_call.structured_content
                     assert isinstance(status, dict)
@@ -146,6 +147,9 @@ async def test_installed_linux_native_reference_refusal_preserves_public_stdio(t
                         "outcome": "status",
                         "profile_id": str(profile_id),
                         "authenticated": False,
+                        "session": "none",
+                        "surface": "full",
+                        "build": service_build(),
                         "denial": denial,
                         "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
                     }
@@ -179,7 +183,7 @@ async def test_installed_linux_native_reference_refusal_preserves_public_stdio(t
                     retried = await client.call_tool("authenticate", {"credential_reference": str(reference)})
                     assert retried.is_error is True
                     assert retried.structured_content == {"outcome": "refused", "code": "unknown_tool"}
-                    after = await client.call_tool("status", {})
+                    after = await client.call_tool("status", {"detail": "full"})
                     assert after.is_error is False
                     assert after.structured_content == status
                     assert str(reference) not in repr(after.structured_content)

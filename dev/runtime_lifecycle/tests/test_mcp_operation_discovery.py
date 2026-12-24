@@ -107,6 +107,7 @@ async def _discover(adapter: RuntimeMcpAdapter) -> dict[str, dict[str, Any]]:
         "family": await adapter.call("search", {"family": "auth", "limit": 200}),
         "read": await adapter.call("describe", {"definition_id": _READ}),
         "patch": await adapter.call("describe", {"definition_id": _PATCH}),
+        "patch_vocabulary": await adapter.call("describe", {"definition_id": _PATCH, "vocabulary": True}),
         "patch_page": await adapter.call("describe", {"definition_id": _PATCH, "vocabulary_limit": 2}),
         "unregistered": await adapter.call("describe", {"definition_id": _UNREGISTERED}),
     }
@@ -164,7 +165,9 @@ async def test_under_a_session_the_runtime_answers_with_the_registrys_descriptio
     scope = ProfileAccessStatus.model_validate_json(canonical_json_bytes(status["status"])).effective_scope
     assert all("session" not in answer for answer in under.values())
     assert set(under["read"]) == {"outcome", "description"}
-    assert set(under["patch"]) == {"outcome", "description", "payload_vocabulary"}
+    assert set(under["patch"]) == {"outcome", "description", "on_request"}
+    assert under["patch"]["on_request"] == ["vocabulary"]
+    assert set(under["patch_vocabulary"]) == {"outcome", "description", "payload_vocabulary"}
     assert under["ranked"]["operations"][0]["definition_id"] == _READ
     listed = [row["definition_id"] for row in under["family"]["operations"]]
     # Every operation of the family in scope, except the person's own acts, which no agent is offered.
@@ -172,7 +175,8 @@ async def test_under_a_session_the_runtime_answers_with_the_registrys_descriptio
     assert len(listed) < len([item for item in scope.operations if item.startswith("auth.")])
     for name, definition_id in (("read", _READ), ("patch", _PATCH)):
         _assert_describes(under[name], definition_id)
-    assert under["patch"]["payload_vocabulary"] == {
+    vocabulary = under["patch_vocabulary"]["payload_vocabulary"]
+    assert vocabulary == {
         "path": "values[].question_id",
         "saved_answers_source": {"definition_id": "user-profile.view", "page_kind": "questions"},
         "next_cursor": 0,
@@ -180,6 +184,6 @@ async def test_under_a_session_the_runtime_answers_with_the_registrys_descriptio
     _assert_describes(under["patch_page"], _PATCH)
     vocabulary_page = under["patch_page"]["payload_vocabulary"]
     assert 0 < len(vocabulary_page["questions"]) <= 2
-    assert vocabulary_page["saved_answers_source"] == under["patch"]["payload_vocabulary"]["saved_answers_source"]
+    assert vocabulary_page["saved_answers_source"] == vocabulary["saved_answers_source"]
     assert vocabulary_page["total"] >= len(vocabulary_page["questions"])
     assert under["unregistered"] == {"outcome": "refused", "code": "operation_denied"}

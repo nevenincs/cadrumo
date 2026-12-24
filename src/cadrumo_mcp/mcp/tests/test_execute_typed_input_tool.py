@@ -225,14 +225,20 @@ async def test_no_tool_declares_an_argument_that_takes_or_names_a_secret() -> No
 async def test_describe_gives_the_typed_operator_input_schema_only_where_the_contract_declares_an_operand() -> None:
     client = AnsweringClient(uuid4())
 
-    edit = await _call(client, "describe", {"definition_id": MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID})
-    read = await _call(client, "describe", {"definition_id": AUTH_READ_OPERATION_DEFINITION_ID})
+    asked = {"operator_input": True}
+    default = await _call(client, "describe", {"definition_id": MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID})
+    edit = await _call(client, "describe", {"definition_id": MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID, **asked})
+    read = await _call(client, "describe", {"definition_id": AUTH_READ_OPERATION_DEFINITION_ID, **asked})
+
+    # The operand's input is long, so the default names the argument that serves it.
+    assert "operator_input_json_schema" not in default and default["on_request"] == ["operator_input"]
+    assert default["description"] == edit["description"]
 
     assert edit["description"]["contract"]["transient_financial_operand"] is not None
     schema = edit["operator_input_json_schema"]
     assert set(schema["properties"]) == {"input_version", "submission", "output_language"}
     assert read["description"]["contract"]["transient_financial_operand"] is None
-    assert "operator_input_json_schema" not in read
+    assert "operator_input_json_schema" not in read and "on_request" not in read
 
 
 @pytest.mark.anyio

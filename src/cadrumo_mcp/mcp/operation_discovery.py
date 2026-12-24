@@ -279,6 +279,14 @@ def fills_session_profile(admission: McpAdmission, description: OperationPublicD
     )
 
 
+def operation_signature(description: OperationPublicDefinitionDescriptionV1, *, admission: McpAdmission) -> str | None:
+    """Write the operation's payload on one line for a session so admitted, or None for a typed operator input."""
+    if description.contract.transient_financial_operand is not None:
+        return None
+    filled = fills_session_profile(admission, description)
+    return payload_signature(description.request_json_schema, omit={SESSION_PROFILE_FIELD} if filled else ())
+
+
 def operation_summary(
     description: OperationPublicDefinitionDescriptionV1, *, admission: McpAdmission, language: str
 ) -> dict[str, Any]:
@@ -310,10 +318,9 @@ def operation_summary(
         if isinstance(required, list)
         else []
     )
-    if contract.transient_financial_operand is None:
-        row["signature"] = payload_signature(
-            description.request_json_schema, omit={SESSION_PROFILE_FIELD} if filled else ()
-        )
+    signature = operation_signature(description, admission=admission)
+    if signature is not None:
+        row["signature"] = signature
     return row
 
 

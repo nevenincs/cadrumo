@@ -269,7 +269,7 @@ def _structured(reply: CallToolResult) -> dict[str, JsonValue]:
 async def _authenticate(sdk: ClientSession, adapter: RuntimeMcpAdapter, runtime: _ParityRuntime) -> ProfileAccessStatus:
     """Admit the server with the key a launch configuration names, as serve does; no tool takes one."""
     await adapter.bootstrap_reference(runtime.reference)
-    reply = await sdk.call_tool("status", {})
+    reply = await sdk.call_tool("status", {"detail": "full"})
     assert not reply.is_error, _structured(reply)
     value = _structured(reply)
     assert value["session"] == "key", value
@@ -433,7 +433,7 @@ async def test_cli_own_lock_and_human_proof_loss_preserve_independent_mcp_grant(
                     screen.action_close()
                     await pilot.pause()
                 await _private_read(sdk, runtime.profile_id)
-                live = await sdk.call_tool("status", {})
+                live = await sdk.call_tool("status", {"detail": "full"})
                 assert not live.is_error, _structured(live)
                 live_status = ProfileAccessStatus.model_validate_json(canonical_json_bytes(_structured(live)["status"]))
                 assert live_status.session_id == first.session_id and live_status.grant_valid

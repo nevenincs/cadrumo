@@ -71,6 +71,8 @@ def _sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | 
 
 _PROFILE_CALL: tuple[str, dict[str, object]] = ("search", {"family": AUTH_READ_OPERATION_DEFINITION_ID})
 """A read of the profile's own operations, answered only under a session."""
+_FULL_STATUS: dict[str, object] = {"detail": "full"}
+"""The status call answered with how the session was admitted and the runtime's own status document."""
 _PAGE = 50
 """A page small enough that reading its contracts stays well inside one call's budget."""
 _SWEEPS = 2.0
@@ -106,7 +108,7 @@ async def _status_while_deciding(
 ) -> Any:
     deciding = asyncio.create_task(asyncio.to_thread(_decide_first_ask, holder, approve=approve))
     try:
-        return await sdk.call_tool(tool, {} if arguments is None else arguments)
+        return await sdk.call_tool(tool, _FULL_STATUS if arguments is None else arguments)
     finally:
         await deciding
 
@@ -186,7 +188,7 @@ async def test_an_approved_attended_connection_reads_the_profile_with_no_stored_
                     private = await sdk.call_tool(*_PROFILE_CALL)
                     assert adapter.admission is McpAdmission.ATTENDED
                     await asyncio.sleep(_SWEEPS)
-                    swept = await sdk.call_tool("status", {})
+                    swept = await sdk.call_tool("status", _FULL_STATUS)
                     await _discovery_offers_no_persons_act(sdk)
             finally:
                 await adapter.close()

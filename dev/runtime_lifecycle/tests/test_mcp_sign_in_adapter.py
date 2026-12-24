@@ -40,6 +40,7 @@ from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.runtime_admission import McpAdmission
 from cadrumo_mcp.mcp.served_words import notice
 from cadrumo_mcp.mcp.server import build_server
+from cadrumo_mcp.mcp.service_build import service_build
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import StoredSignInRuntime, stored_sign_in_runtime
 
@@ -99,6 +100,7 @@ def _no_session(runtime: StoredSignInRuntime, denial: str, **facts: object) -> d
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": denial,
         **facts,
         "remedy": _sign_in_remedy(denial),
@@ -121,7 +123,7 @@ async def test_with_nobody_signed_in_the_adapter_serves_its_tools_and_refuses_th
         try:
             async with connected_server_and_client_session(build_server(adapter)) as sdk:
                 names = [tool.name for tool in (await sdk.list_tools()).tools]
-                status = await sdk.call_tool("status", {})
+                status = await sdk.call_tool("status", {"detail": "full"})
                 private = await sdk.call_tool(*_PROFILE_CALL)
         finally:
             await adapter.close()
@@ -456,7 +458,7 @@ async def test_with_no_profile_selected_only_the_tool_list_and_status_answer_and
             async with connected_server_and_client_session(build_server(adapter)) as sdk:
                 names = [tool.name for tool in (await sdk.list_tools()).tools]
                 support = await sdk.call_tool("authority", {"query": "support"})
-                status = await sdk.call_tool("status", {})
+                status = await sdk.call_tool("status", {"detail": "full"})
                 private = await sdk.call_tool(*_PROFILE_CALL)
         finally:
             await adapter.close()
@@ -475,6 +477,7 @@ async def test_with_no_profile_selected_only_the_tool_list_and_status_answer_and
             "authenticated": False,
             "session": "none",
             "surface": "full",
+            "build": service_build(),
             "denial": "authentication_required",
             "remedy": _sign_in_remedy("authentication_required"),
         }
@@ -509,7 +512,7 @@ async def test_an_adapter_started_with_a_credential_reference_authenticates_with
                 # The launch configuration names the key, as serve does; no tool names one.
                 await adapter.bootstrap_reference(enrolled.credential_reference)
                 async with connected_server_and_client_session(build_server(adapter)) as sdk:
-                    status = await sdk.call_tool("status", {})
+                    status = await sdk.call_tool("status", {"detail": "full"})
                     listed = await sdk.call_tool("search", {})
 
             assert status.structured_content is not None
