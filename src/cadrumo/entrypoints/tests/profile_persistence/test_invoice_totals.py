@@ -279,6 +279,32 @@ def test_a_correction_in_another_currency_is_converted_at_its_own_rate(store: _S
     assert (answer.converted_count, answer.complete) == (1, True)
 
 
+def test_the_total_of_a_foreign_invoice_is_the_one_the_invoice_itself_states_in_euros(store: _Store) -> None:
+    invoice = store.dollars("F-1", rate="0.5", base="0.01", iva="0.00", method=_NO_CORRECTION)
+    with_extras = store.invoice(
+        "F-2",
+        base="100.01",
+        iva="21.01",
+        currency="USD",
+        fx_rate=Decimal("0.5"),
+        fx_rate_date=_INSIDE,
+        fx_rate_source="ECB",
+    )
+    correction = store.dollars("R-1", rate="0.5", base="50.01", iva="10.51", method="difference", rectifies="F-2")
+    store.save(invoice, with_extras)
+
+    whole = store.ask()
+    store.save(correction)
+    change = store.ask()
+
+    # 0.01 x 0.5 rounds to 0.01. 100.01 and 21.01 at 0.5 round to 50.01 and 10.51, which add to
+    # 60.52, while the 121.02 dollars the invoice comes to are 60.51 euros.
+    assert _amounts(whole) == _decimals("50.02", "10.51", "0", "0", "60.52")
+    assert Decimal(whole.total_eur.decimal) == (invoice.grand_total_eur or 0) + (with_extras.grand_total_eur or 0)
+    # 50.01 and 10.51 at 0.5 round to 25.01 and 5.26, which add to 30.27; the 60.52 dollars are 30.26.
+    assert _amounts(change) == _decimals("-25.01", "-5.26", "0", "0", "-30.26")
+
+
 def test_a_correction_whose_change_is_unknown_is_left_out_and_counted(store: _Store) -> None:
     store.save(
         store.invoice("F-1"),

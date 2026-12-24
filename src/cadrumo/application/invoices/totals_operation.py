@@ -93,10 +93,13 @@ class LedgerInvoiceTotalsResult(BaseModel):
     """What the invoices of one kind issued between two dates add up to. Not the figure of any modelo.
 
     The amounts are in euros, at the rate stored on each invoice, over the ``included_count``
-    invoices only; ``total_eur`` is base, IVA, recargo and suplido together, with no retención
-    taken off. A corrective invoice counts as the signed change it makes, so an amount may be
-    negative. ``count`` is every invoice found, and what ``included_count`` lacks of it is split
-    between ``unconverted_count`` (another currency, no stored rate), ``rectifying_unresolved_count``
+    invoices only; ``total_eur`` adds what each invoice comes to, base, IVA, recargo and suplido
+    together, with no retención taken off. Each invoice's total is converted once, as the invoice
+    itself states it in euros, so with another currency it can differ by cents from the sum of the
+    parts, each of which is rounded on its own. A corrective invoice counts as the signed change it
+    makes, so an amount may be negative. ``count`` is every invoice found, and what
+    ``included_count`` lacks of it is split between ``unconverted_count`` (another currency, no
+    stored rate), ``rectifying_unresolved_count``
     (a correction whose change cannot be worked out) and ``unreadable_count`` (a stored record that
     could not be read, or that full validation refuses); ``complete`` is false when any was left out,
     and ``left_out`` says it in words.
@@ -156,6 +159,7 @@ class _Amounts:
     iva: Decimal
     recargo: Decimal
     suplido: Decimal
+    total: Decimal
 
 
 @dataclass(slots=True)
@@ -209,9 +213,10 @@ def _ordinary_amounts(invoice: Invoice) -> _Amounts | None:
     base, iva = invoice.line_amount_eur(invoice.base_total), invoice.line_amount_eur(invoice.iva_total)
     recargo = invoice.line_amount_eur(invoice.recargo_amount or ZERO)
     suplido = invoice.line_amount_eur(invoice.suplido_amount or ZERO)
-    if base is None or iva is None or recargo is None or suplido is None:
+    total = invoice.grand_total_eur
+    if base is None or iva is None or recargo is None or suplido is None or total is None:
         return None
-    return _Amounts(base=base, iva=iva, recargo=recargo, suplido=suplido)
+    return _Amounts(base=base, iva=iva, recargo=recargo, suplido=suplido, total=total)
 
 
 def _correction_amounts(correction: Invoice, derived: DerivedRectificationModification) -> _Amounts | None:
@@ -220,9 +225,10 @@ def _correction_amounts(correction: Invoice, derived: DerivedRectificationModifi
         return None
     base, iva = correction.line_amount_eur(change.base), correction.line_amount_eur(change.cuota)
     recargo = correction.line_amount_eur(change.recargo or ZERO)
-    if base is None or iva is None or recargo is None:
+    total = correction.line_amount_eur(change.base + change.cuota + (change.recargo or ZERO))
+    if base is None or iva is None or recargo is None or total is None:
         return None
-    return _Amounts(base=base, iva=iva, recargo=recargo, suplido=ZERO)
+    return _Amounts(base=base, iva=iva, recargo=recargo, suplido=ZERO, total=total)
 
 
 def _suplido_is_unchanged(correction: Invoice, original: Invoice | None) -> bool:
@@ -352,6 +358,7 @@ def _result(payload: LedgerInvoiceTotalsRequest, tally: _Tally) -> LedgerInvoice
     iva = sum((one.iva for one in tally.included), ZERO)
     recargo = sum((one.recargo for one in tally.included), ZERO)
     suplido = sum((one.suplido for one in tally.included), ZERO)
+    total = sum((one.total for one in tally.included), ZERO)
     left_out = tally.unconverted + tally.unresolved + tally.unreadable
     locale = payload.output_language.value
     return LedgerInvoiceTotalsResult(
@@ -366,7 +373,7 @@ def _result(payload: LedgerInvoiceTotalsRequest, tally: _Tally) -> LedgerInvoice
         iva_eur=project_scalar(iva),
         recargo_eur=project_scalar(recargo),
         suplido_eur=project_scalar(suplido),
-        total_eur=project_scalar(base + iva + recargo + suplido),
+        total_eur=project_scalar(total),
         currencies=tuple(sorted(tally.currencies)),
         converted_count=tally.converted,
         unconverted_count=tally.unconverted,
