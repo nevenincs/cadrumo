@@ -71,7 +71,11 @@ from cadrumo_client.contracts.sign_in_outcomes import ProfileReceiptRefusedError
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
+from cadrumo_runtime.contracts.worker_authorization import (
+    WORKER_START_EVALUATION_SECONDS,
+    WorkerAuthorityRequest,
+    WorkerAuthorizationRequest,
+)
 
 from ...adapters import profile_worker
 from ...adapters.profile_worker import ProfileWorkerProcess
@@ -700,10 +704,7 @@ def test_a_read_in_flight_when_the_worker_is_lost_hears_the_session_is_recoverin
 def test_a_mutation_in_flight_when_the_worker_is_lost_is_unknown_and_never_run_again_after_rebinding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with (
-        _runtime(tmp_path, monkeypatch) as (runtime, _clock),
-        _authority_held(monkeypatch, AccessAction.START, PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID) as hold,
-    ):
+    with _runtime(tmp_path, monkeypatch) as (runtime, _clock):
         person = runtime.connect()
         session_id = _signed_in(runtime, person).status.session_id
         assert session_id is not None
@@ -717,18 +718,21 @@ def test_a_mutation_in_flight_when_the_worker_is_lost_is_unknown_and_never_run_a
         operation_id = submitted.receipt.operation_id
         before = _journal(runtime, operation_id)
 
-        refused = _in_flight_when_lost(
-            runtime,
-            person,
-            OperationControl(
-                action="operation_start",
-                request_id=uuid4(),
-                profile_id=runtime.profile_id,
-                session_id=session_id,
-                operation_id=operation_id,
-            ),
-            hold,
-        )
+        # The submission was answered for its START too; past that answer's life the start asks the runtime itself.
+        time.sleep(WORKER_START_EVALUATION_SECONDS)
+        with _authority_held(monkeypatch, AccessAction.START, PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID) as hold:
+            refused = _in_flight_when_lost(
+                runtime,
+                person,
+                OperationControl(
+                    action="operation_start",
+                    request_id=uuid4(),
+                    profile_id=runtime.profile_id,
+                    session_id=session_id,
+                    operation_id=operation_id,
+                ),
+                hold,
+            )
 
         # The start may have taken effect: the session is recovering, and the start's outcome is unknown.
         assert _recovering(refused) > 0

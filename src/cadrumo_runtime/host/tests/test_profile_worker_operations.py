@@ -505,7 +505,7 @@ def test_custody_control_retires_while_operation_waits_for_profile_authority(tmp
                 with pytest.raises(ProfileAccessRefusedError) as ended:
                     pending.result(timeout=5)
                 assert ended.value.reason is AccessDenialCode.AUTHENTICATION_REQUIRED
-            assert authority.calls == [AccessAction.SUBMIT]
+            assert authority.calls == [AccessAction.SUBMIT, AccessAction.START]
             worker.require_alive()
         finally:
             worker.close()

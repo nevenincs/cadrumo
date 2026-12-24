@@ -171,7 +171,7 @@ def _unknown(worker: ProfileWorkerProcess, session: AccessSession, operation_id:
     )
 
 
-def test_a_delivered_view_result_is_forgotten_and_an_unread_one_ends_with_the_last_session(tmp_path: Path) -> None:
+def test_a_delivered_view_stays_readable_and_every_view_ends_with_the_last_session(tmp_path: Path) -> None:
     with worker_profiles(tmp_path) as profiles:
         root, ((identity, key), _) = profiles
         profile_id = identity.binding.profile_id
@@ -199,16 +199,17 @@ def test_a_delivered_view_result_is_forgotten_and_an_unread_one_ends_with_the_la
                 frontend=_FRONTEND,
             )
             assert projected.document["outcome"] == "success"
-            # The reader has its whole result: the decrypted page is gone from the worker.
-            assert _unknown(worker, session, delivered)
+            # A reader that lost the reply reads its result again within the settled lifetime.
+            assert not _unknown(worker, session, delivered)
 
             unread = _run(worker, session, _view_request(profile_id))
             assert not _unknown(worker, session, unread)
-            # Locking ends the last session; the worker lives on, its unread result does not.
+            # Locking ends the last session; the worker lives on, neither view does.
             worker.retire(session.session_id)
             assert worker.status().sessions == ()
             successor = _session(identity)
             worker.install(successor, bytearray(key))
+            assert _unknown(worker, successor, delivered)
             assert _unknown(worker, successor, unread)
         finally:
             worker.close()

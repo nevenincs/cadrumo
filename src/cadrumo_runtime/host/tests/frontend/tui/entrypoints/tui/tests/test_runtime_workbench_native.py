@@ -70,6 +70,7 @@ from cadrumo.core.operations import (
 )
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.operation_composition import build_production_operation_registry
+from cadrumo.entrypoints.profile_store_adoption import adopt_active_profile_store
 from cadrumo.entrypoints.tests.modelo_operation_test_support import seeded_modelo_calculation_revision
 from cadrumo.entrypoints.tui.account import AccountSessionExpiredError
 from cadrumo.entrypoints.tui.app import CadrumoTuiApp
@@ -245,6 +246,8 @@ def test_in_process_secure_generation_captures_the_seeded_profile(
         assert calculation is not None
         work_unit = WorkUnitCatalogueRepository().load().get(calculation.work_unit_id)
         assert work_unit is not None
+        # Opening a profile brings its stores to the current layout; reading in process opens none.
+        adopt_active_profile_store(operation=operation)
 
         account_session = HomeAccountSession(
             posture=HomeSessionPosture.ACTIVE,

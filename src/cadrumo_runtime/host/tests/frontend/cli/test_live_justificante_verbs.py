@@ -103,8 +103,9 @@ def test_justificante_list_is_empty_on_fresh_bucket(tmp_path: Path, run_cadrumo_
         result = _invoke_justificante(session, ["list"])
     assert result.exit_code == 0, result.output
     result_payload = unwrap_cli_result(result)
-    assert result_payload["count"] == 0
-    assert result_payload["rows"] == []
+    assert result_payload["total"] == 0
+    assert result_payload["items"] == []
+    assert result_payload["next_cursor"] is None
 
 
 def test_justificante_capture_command_is_not_registered() -> None:
@@ -151,8 +152,8 @@ def test_justificante_list_and_view_emit_registry_period_tokens(tmp_path: Path, 
         listed = _invoke_justificante(session, ["list"])
         assert listed.exit_code == 0, listed.output
         listed_payload = unwrap_cli_result(listed)
-        listed_rows = cast("list[dict[str, object]]", listed_payload["rows"])
-        assert listed_payload["count"] == 1
+        listed_rows = cast("list[dict[str, object]]", listed_payload["items"])
+        assert listed_payload["total"] == 1
         assert len(listed_rows) == 1
         assert listed_rows[0]["snapshot_id"] == snapshot.snapshot_id
         assert listed_rows[0]["modelo"] == "130"

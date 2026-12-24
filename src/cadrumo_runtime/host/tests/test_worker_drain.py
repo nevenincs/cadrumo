@@ -109,7 +109,8 @@ def test_drain_contains_worker_and_preserves_created_operation_for_recovery(tmp_
             assert after.lifecycle is OperationLifecycle.CREATED
             assert after.terminal_condition is None
             assert after.effect is OperationEffect.NONE
-            assert authority.calls and set(authority.calls) == {AccessAction.SUBMIT}
+            # One submission asks for its START ahead; nothing here started or committed it.
+            assert authority.calls == [AccessAction.SUBMIT, AccessAction.START]
         finally:
             worker.close()
             worker.settle()

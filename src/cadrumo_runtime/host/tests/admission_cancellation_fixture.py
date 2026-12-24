@@ -63,17 +63,18 @@ class PausedJournal(OperationJournalRepository):
 
 
 class FaultAuthorizationClient(WorkerAuthorizationClient):
-    """Grant explicit test authority while recording the held admission fence."""
+    """Grant explicit test authority, recording what was checked and which fences are held."""
 
     def __init__(self, *, identity: ProfileWorkerIdentity, root: Path) -> None:
         super().__init__(identity=identity, root=root, parent_pid=os.getpid())
         self.held: set[AccessAction] = set()
+        self.checked: list[AccessAction] = []
 
     @override
     async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
-        async with self.guard(request):
-            pass
+        async with self.guard(request) as admitted:
+            self.checked.append(admitted.request.request.action)
 
     @override
     @asynccontextmanager
@@ -156,7 +157,9 @@ async def _exercise_composed(tmp_path: Path) -> None:
                 submitting.cancel()
                 await asyncio.sleep(0.02)
                 assert not submitting.done()
-                assert AccessAction.SUBMIT in client.held
+                # A fresh submission is admitted by one check, so no fence is held while its journal write runs.
+                assert client.checked == [AccessAction.SUBMIT]
+                assert AccessAction.SUBMIT not in client.held
                 assert custody.require(session.session_id) == session
                 snapshot = await OperationJournalRepository(storage_root=root).load(operation_id)
                 assert snapshot.identity.operation_id == operation_id
