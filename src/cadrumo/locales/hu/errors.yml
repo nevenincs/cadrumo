@@ -151,9 +151,10 @@ errors:
     unknown_input_casillas: 'Ismeretlen nyilvántartási bemeneti mező-azonosítók: {casilla_ids}.'
     unknown_text_input_casillas: 'Ismeretlen szövegbeviteli mezőazonosítók: %{casilla_ids}.'
   censo:
-    bucket_id_blank: A censo-szinkronizálási szolgáltatáshoz profil-bucket szükséges.
+    bucket_id_blank: Az adózói nyilvántartási szinkronizálási szolgáltatáshoz profil-bucket
+      szükséges.
     certificado_extraction_unpinned: A kiállított tanúsítvány beolvasása még nem támogatott;
-      add meg a censal adatokat kézzel.
+      add meg az adózói nyilvántartási adatokat kézzel.
     certificado_not_a_pdf: A megadott fájl nem PDF; a Sede-ről letöltött Certificado
       de Situación Censal szükséges.
   context_labels:
@@ -513,7 +514,7 @@ errors:
       ismeretlen: a módosítás lehet, hogy teljesen, részben vagy egyáltalán nem mentődött
       el. Ha újra elérhető, olvasd be a nyilvántartást, mielőtt újra próbálkozol.'
     canonical_workflow_gate_persistence: A munkafolyamat-kaput nem sikerült menteni.
-    censo_sync: A Modelo 036 censo-szinkronizáció meghiúsult.
+    censo_sync: A Modelo 036 adózói nyilvántartási szinkronizálása meghiúsult.
     currency_error: A devizanormalizáció meghiúsult.
     declaration_parse: A benyújtott bevallás exportját nem sikerült egyeztetési célból
       elemezni.
@@ -1134,10 +1135,11 @@ errors:
     integrity_profile_answer_type: Egy profilválasz-mező váratlan típust kapott.
     integrity_profile_bucket_mismatch: A(z) %{profile_id} profil nem tartozik a(z)
       %{bucket_id} tárolóhoz; egy profiltároló pontosan egy profilazonosítót tartalmaz.
-    integrity_profile_cotejo_revision_not_advanced: 'A cenzusösszevetés írt a profilba,
-      de a mentett profil revíziója nem a várt módon lépett előre: a(z) %{published_revision}.
-      revíziónál tart, nem a(z) %{expected_revision}. revíziónál. Nem ismert, mi lett
-      elmentve. Olvasd be a profilt, mielőtt újra megpróbálod.'
+    integrity_profile_cotejo_revision_not_advanced: 'Az adózói nyilvántartási összevetés
+      írt a profilba, de a mentett profil revíziója nem a várt módon lépett előre:
+      a(z) %{published_revision}. revíziónál tart, nem a(z) %{expected_revision}.
+      revíziónál. Nem ismert, mi lett elmentve. Olvasd be a profilt, mielőtt újra
+      megpróbálod.'
     integrity_profile_record_schema_migration_required: A profilrekordot egy korábbi
       profilséma szerint tárolták, ezért olvasás előtt át kell alakítani.
     integrity_profile_snapshot_hash_mismatch: A profil-pillanatkép hashje nem egyezik
@@ -1401,7 +1403,8 @@ errors:
       meg egyetlen támogatott nyomtatvány-útvonalnak sem.
     canonical_withholding_recognition: A megadott bizonyítékokból nem határozható
       meg a forrásadó-levonás elszámolási időpontja.
-    censal_read_identity: A nyilvántartási olvasás nem ehhez a profilhoz tartozó adózóé.
+    censal_read_identity: Az adózói nyilvántartási olvasás nem ehhez a profilhoz tartozó
+      adózóé.
     clave_credentials_incomplete: A kiválasztott Cl@ve hitelesítési módból hiányzik
       egy szükséges hitelesítő adat.
     credit_resolution_refused: A feloldás nem lett mentve.
@@ -1904,7 +1907,7 @@ errors:
     refused_ledger_evidence_filer_postcode_missing: A profilod nem adja meg az adózási
       lakcímed irányítószámát. Enélkül nem ismert az IVA-területed (félsziget és Baleár-szigetek,
       Kanári-szigetek, vagy Ceuta és Melilla), ezért egy számla sem erősíthető meg.
-      Add meg A profilod oldalon, vagy hozd át a cenzusból.
+      Add meg A profilod oldalon, vagy hozd át az adózói nyilvántartásból.
     refused_ledger_evidence_filer_postcode_unreadable: A profilodban megadott adózási
       irányítószám nem érvényes spanyol irányítószám, ezért nem ismert az IVA-területed,
       és egy számla sem erősíthető meg. Javítsd A profilod oldalon.

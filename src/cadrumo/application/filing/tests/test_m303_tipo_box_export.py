@@ -83,7 +83,11 @@ from ....domain.transactions.raw_transaction import RawProvenance, RawTransactio
 from ...aggregation.iva_ledger import IvaLedgerAggregationIssueReason
 from ...aggregation.iva_ledger_apportionment import resolve_iva_ledger_binding_values
 from ...aggregation.m303_arrivals import M303SupplierRegimeArrival, resolve_m303_prorrata_transition_arrival
-from ...aggregation.modelo_bindings_iva import selected_scope_iva_evidence_diagnostics
+from ...aggregation.modelo_bindings_iva import (
+    left_out_iva_movement_diagnostics,
+    selected_scope_iva_evidence_diagnostics,
+)
+from ...aggregation.movements_left_out import MovementGap
 from ...aggregation.source_resolution_operations import source_issue_diagnostics
 from ...aggregation.tests.iva_authority_support import aggregate_iva_ledger_observations
 from ...calculations.tests.filing_evidence import regimen_simplificado_filing_evidence
@@ -777,9 +781,12 @@ def test_a_reduced_row_with_no_stated_rate_is_reported_with_its_movement_as_in_t
 
         assert aggregation.observations == (), period
         assert [issue.reason for issue in aggregation.issues] == [IvaLedgerAggregationIssueReason.MISSING_IVA_RATE]
-        (diagnostic,) = selected_scope_iva_evidence_diagnostics(aggregation.issues, resolver_id="test")
-        assert diagnostic.reason == "iva_selected_scope_evidence_failure", period
+        assert selected_scope_iva_evidence_diagnostics(aggregation.issues, resolver_id="test") == (), period
+        (diagnostic,) = left_out_iva_movement_diagnostics(aggregation.issues, resolver_id="test")
+        assert diagnostic.reason == "ledger_movement_incomplete", period
         assert diagnostic.source_ref == f"transaction:{row.transaction_id}", period
+        assert diagnostic.fact is not None
+        assert dict(diagnostic.fact.values)["movement_gap"] == MovementGap.IVA_RATE.value, period
 
 
 def test_a_reduced_observation_with_no_rate_reaches_no_binding_in_either_design(

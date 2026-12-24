@@ -142,7 +142,7 @@ def _statement_problem_context(refusal: LedgerImportFileRefusal) -> dict[str, st
 def _own_account_required_refusal(result: LedgerImportResultProjection) -> CliRecordedOperationError:
     """Rebuild the worker's refusal of an import that named no own account, naming each account to choose.
 
-    The worker refuses before reading any file and keeps the registered accounts
+    The worker reads the files but refuses before keeping any row, and holds the registered accounts
     as the refusal's own detail, so the command repeats them rather than telling
     the operator to look at a result the refusal never prints.
     """
@@ -290,8 +290,8 @@ def ledger_import(
     )
     result = completed.projection
     if completed.terminal_condition is OperationTerminalCondition.REFUSED and not result.refused_files:
-        # The import named no own account while the profile registers some, so
-        # no file was read at all: the refusal names the accounts to choose from.
+        # The import named no own account for rows no statement ties to one, while the
+        # profile registers some, so no row was kept: the refusal names the accounts.
         raise _own_account_required_refusal(result)
     if not result.validations and result.refused_files:
         refusal = result.refused_files[0]

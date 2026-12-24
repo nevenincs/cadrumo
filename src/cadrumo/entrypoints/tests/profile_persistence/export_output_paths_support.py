@@ -234,7 +234,8 @@ def persist_rectificativa_with_nota_three(
     calc_repo.save(
         upsert_calculation_revision(
             calc_repo.load(operation=operation), rectificativa, aggregate_context=context, authority=operation
-        )
+        ),
+        operation=operation,
     )
     return rectificativa
 

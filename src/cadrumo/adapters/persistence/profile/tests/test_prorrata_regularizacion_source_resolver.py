@@ -468,7 +468,7 @@ def test_unfiled_earlier_quarters_are_named(
         )
 
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
-    assert message == render_tr(f"{_KEY}.source_periods_missing", periods="1T, 3T")
+    assert message == render_tr(f"{_KEY}.source_periods_missing", periods=f"1T {_FILING_YEAR}, 3T {_FILING_YEAR}")
 
 
 def test_an_earlier_quarter_filed_without_its_deducible_boxes_is_refused(
@@ -488,7 +488,7 @@ def test_an_earlier_quarter_filed_without_its_deducible_boxes_is_refused(
 
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
     absent = ", ".join(str(casilla_id) for casilla_id in _DEDUCIBLE_CUOTA_IDS if casilla_id != _SOPORTADO_INTERIORES_ID)
-    assert message == render_tr(f"{_KEY}.source_period_cuotas_missing", period="1T", casillas=absent)
+    assert message == render_tr(f"{_KEY}.source_period_cuotas_missing", period=f"1T {_FILING_YEAR}", casillas=absent)
 
 
 def test_an_earlier_quarter_filed_without_ledger_input_has_no_derivable_gross_base(
@@ -517,7 +517,7 @@ def test_an_earlier_quarter_filed_without_ledger_input_has_no_derivable_gross_ba
         )
 
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
-    assert message == render_tr(f"{_KEY}.source_period_gross_unavailable", period="1T")
+    assert message == render_tr(f"{_KEY}.source_period_gross_unavailable", period=f"1T {_FILING_YEAR}")
 
 
 def test_an_earlier_quarter_that_disagrees_with_the_ledger_is_refused(
@@ -547,7 +547,7 @@ def test_an_earlier_quarter_that_disagrees_with_the_ledger_is_refused(
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
     assert message == render_tr(
         f"{_KEY}.source_period_ledger_divergence",
-        period="1T",
+        period=f"1T {_FILING_YEAR}",
         casilla=str(_SOPORTADO_INTERIORES_ID),
         filed=Decimal("300.00"),
         expected=Decimal("292.00"),
@@ -839,7 +839,9 @@ def test_modelo_390_without_a_filed_settlement_names_every_terminal_period(
         )
 
     message = _sole_unresolved_message(resolution, _M390_BINDING_ID)
-    assert message == render_tr(f"{_KEY}.settlement_observation_missing", periods="4T, 12")
+    assert message == render_tr(
+        f"{_KEY}.settlement_observation_missing", periods=f"4T {_FILING_YEAR}, 12 {_FILING_YEAR}"
+    )
     box = sole_bound_casilla(snapshot.revision, _M390_BINDING_ID)
     assert box is not None, "the annual regularisation fills one box of the Modelo 390"
     assert resolution.diagnostics[0].casilla_id == box
@@ -863,7 +865,9 @@ def test_modelo_390_with_both_cadences_filed_is_ambiguous(
         )
 
     message = _sole_unresolved_message(resolution, _M390_BINDING_ID)
-    assert message == render_tr(f"{_KEY}.settlement_observation_ambiguous", periods="4T, 12")
+    assert message == render_tr(
+        f"{_KEY}.settlement_observation_ambiguous", periods=f"4T {_FILING_YEAR}, 12 {_FILING_YEAR}"
+    )
 
 
 #: The manual's 1T-3T gross deducible cuotas, which the filed liquidations
@@ -994,7 +998,7 @@ def test_an_operator_declaration_the_ledger_contradicts_is_unresolved(
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
     assert message == render_tr(
         f"{_KEY}.source_period_gross_disagreement",
-        period="1T",
+        period=f"1T {_FILING_YEAR}",
         ledger=Decimal("400.00"),
         declared=Decimal("410.00"),
     )
@@ -1018,7 +1022,7 @@ def test_an_operator_declaration_the_filed_liquidation_contradicts_is_unresolved
     message = _sole_unresolved_message(resolution, _M303_BINDING_ID)
     assert message == render_tr(
         f"{_KEY}.source_period_operator_divergence",
-        period="1T",
+        period=f"1T {_FILING_YEAR}",
         filed=Decimal("292.00"),
         expected=Decimal("306.60"),
     )

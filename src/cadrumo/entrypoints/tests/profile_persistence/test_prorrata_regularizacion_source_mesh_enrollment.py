@@ -199,7 +199,10 @@ def test_settlement_liquidation_without_filed_earlier_quarters_stays_unresolved(
     assert _M303_BINDING_ID in resolution.unresolved_binding_ids
     assert _M303_BINDING_ID not in resolution.binding_values
     assert _CASILLA_44_ID not in resolution.bound_inputs_by_casilla_id
-    expected = render_tr(f"{_UNRESOLVED_KEY}.source_periods_missing", periods="1T, 2T, 3T")
+    expected = render_tr(
+        f"{_UNRESOLVED_KEY}.source_periods_missing",
+        periods=", ".join(f"{code} {_FILING_YEAR}" for code in ("1T", "2T", "3T")),
+    )
     assert expected in _binding_messages(resolution, _M303_BINDING_ID)
 
 

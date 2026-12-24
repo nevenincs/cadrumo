@@ -66,9 +66,18 @@ from .revision_carry_gate import observed_edition, revision_carry_outcome
 _HALF_CENT = CENT / 2
 
 
+def _liquidation_name(period: Period) -> str:
+    """Name a liquidation by its period code and year, such as ``4T 2024``.
+
+    The annual summary is read among declarations of several years, so the code
+    alone does not say which liquidation is meant.
+    """
+    return f"{period.registry_token} {period.filing_year}"
+
+
 def format_period_list(periods: Iterable[Period]) -> str:
-    """Render liquidation periods as their comma-separated registry tokens."""
-    return ", ".join(period.registry_token for period in periods)
+    """Name liquidations by period code and year, separated by commas."""
+    return ", ".join(_liquidation_name(period) for period in periods)
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,7 +236,7 @@ def _filed_deduction_divergence(
             return RegularisedPeriodRefusal(
                 tr(
                     "application.calculations.prorrata_regularizacion.unresolved.source_period_ledger_divergence",
-                    period=period.registry_token,
+                    period=_liquidation_name(period),
                     casilla=casilla_id,
                     filed=filed[casilla_id],
                     expected=expected,
@@ -277,7 +286,7 @@ def _declared_expected_deduction(
             return RegularisedPeriodRefusal(
                 tr(
                     "application.calculations.prorrata_regularizacion.unresolved.source_period_ledger_refused",
-                    period=period.registry_token,
+                    period=_liquidation_name(period),
                 )
             )
         expected += declaration.gross_cuota * percentage / HUNDRED
@@ -308,7 +317,7 @@ def _operator_declared_totals(
         return RegularisedPeriodRefusal(
             tr(
                 "application.calculations.prorrata_regularizacion.unresolved.source_period_operator_divergence",
-                period=period.registry_token,
+                period=_liquidation_name(period),
                 filed=filed_total,
                 expected=round_to_cents(expected),
             )
@@ -338,7 +347,7 @@ def _missing_cuotas_refusal(
     return RegularisedPeriodRefusal(
         tr(
             "application.calculations.prorrata_regularizacion.unresolved.source_period_cuotas_missing",
-            period=period.registry_token,
+            period=_liquidation_name(period),
             casillas=", ".join(absent),
         )
     )
@@ -366,7 +375,7 @@ def _empty_ledger_totals(
         return RegularisedPeriodRefusal(
             tr(
                 "application.calculations.prorrata_regularizacion.unresolved.source_period_gross_unavailable",
-                period=period.registry_token,
+                period=_liquidation_name(period),
             )
         )
     return _partitioned_totals((), filed_total=filed_total, casilla_ids=tuple(casilla_bindings), sectorized=False)
@@ -396,7 +405,7 @@ def _ledger_operator_disagreement(
             return RegularisedPeriodRefusal(
                 tr(
                     "application.calculations.prorrata_regularizacion.unresolved.source_period_gross_disagreement",
-                    period=period.registry_token,
+                    period=_liquidation_name(period),
                     ledger=ledger,
                     declared=declaration.gross_cuota,
                 )
@@ -404,7 +413,7 @@ def _ledger_operator_disagreement(
         return RegularisedPeriodRefusal(
             tr(
                 "application.calculations.prorrata_regularizacion.unresolved.source_period_sector_gross_disagreement",
-                period=period.registry_token,
+                period=_liquidation_name(period),
                 sector=declaration.sector_id,
                 ledger=ledger,
                 declared=declaration.gross_cuota,
@@ -584,7 +593,7 @@ class RegularisedPeriodLedger:
             return RegularisedPeriodRefusal(
                 tr(
                     "application.calculations.prorrata_regularizacion.unresolved.source_period_ledger_refused",
-                    period=period.registry_token,
+                    period=_liquidation_name(period),
                 )
             )
         filed_total = sum((filed[casilla_id] for casilla_id in casilla_bindings), Decimal("0"))
