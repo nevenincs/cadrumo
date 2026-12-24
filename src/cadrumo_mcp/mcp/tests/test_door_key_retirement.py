@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import threading
 from collections.abc import Callable, Generator
 from typing import cast
 from uuid import UUID, uuid4
@@ -192,4 +193,46 @@ async def test_a_secret_that_differs_from_a_served_requests_key_never_reaches_th
         assert connection.presented == [right, right, wrong]
         assert binding.live
     finally:
+        await keys.close()
+
+
+@pytest.mark.asyncio
+async def test_a_keys_first_requests_open_one_connection_and_hold_up_no_other_key() -> None:
+    profile_id = uuid4()
+    slow, quick = _KeyConnection(profile_id, uuid4()), _KeyConnection(profile_id, uuid4())
+    opening, release = threading.Event(), threading.Event()
+    connections = iter((slow, quick))
+
+    def connect() -> VerifiedConnection:
+        connection = next(connections)
+        if connection is slow:
+            opening.set()
+            assert release.wait(10)
+        return cast(VerifiedConnection, connection)
+
+    keys = DoorKeys(connect)
+    key_id, key = _key()
+    other_id, other = _key()
+    try:
+        first = asyncio.create_task(_admit(keys, key_id, bytearray(key)))
+        assert await asyncio.to_thread(opening.wait, 10)
+        second = asyncio.create_task(_admit(keys, key_id, bytearray(key)))
+        # Another key is admitted while this one's connection is still being opened.
+        await asyncio.wait_for(_admit(keys, other_id, other), timeout=10)
+        assert not first.done() and not second.done()
+        gone = bytearray(key)
+        leaving = asyncio.create_task(keys._admitted(key_id, gone))
+        await asyncio.sleep(0)
+        leaving.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await leaving
+        # A request that goes away while it waits for the key's connection leaves no key behind.
+        assert not any(gone)
+        release.set()
+        await asyncio.gather(first, second)
+        # One connection for the key: its second request presented its own key on it.
+        assert (slow.verifications, quick.verifications) == (2, 1)
+        assert keys._bindings[key_id].client is not keys._bindings[other_id].client
+    finally:
+        release.set()
         await keys.close()

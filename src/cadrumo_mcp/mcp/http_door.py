@@ -599,7 +599,8 @@ class DoorKeys:
         self._connect = connect
         self._idle_seconds = idle_seconds
         self._bindings: dict[UUID, _KeyBinding] = {}
-        self._admitting = asyncio.Lock()
+        # A key whose connection is being opened, so its other first requests wait for that one connection.
+        self._opening: dict[UUID, asyncio.Task[_KeyBinding | DoorRefusal]] = {}
         self._sweeper: asyncio.Task[None] | None = None
 
     def _open_client(self, key_id: UUID, key: bytearray) -> FrontendClient | DoorRefusal:
@@ -653,19 +654,42 @@ class DoorKeys:
                 if binding.in_flight == 0 and binding.last_used <= deadline:
                     self._retire(binding)
 
+    async def _opened(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
+        try:
+            opened = await self._open(key_id, key)
+            if not isinstance(opened, DoorRefusal):
+                self._bindings[key_id] = opened
+            return opened
+        finally:
+            del self._opening[key_id]
+
     async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
-        """Return the key's binding with this request's key verified, or why it was refused."""
-        async with self._admitting:
+        """Return the key's binding with this request's key verified, or why it was refused.
+
+        A key not yet in use opens its connection without holding up any other
+        key's requests; the key's other first requests wait for that one
+        connection and then present their own key on it.
+        """
+        while True:
             binding = self._bindings.get(key_id)
             if binding is not None and not binding.live:
                 self._retire(binding)
                 binding = None
-            if binding is None:
-                opened = await self._open(key_id, key)
-                if isinstance(opened, DoorRefusal):
-                    return opened
-                self._bindings[key_id] = opened
-                return opened
+            if binding is not None:
+                break
+            opening = self._opening.get(key_id)
+            if opening is None:
+                opening = self._opening[key_id] = asyncio.create_task(
+                    self._opened(key_id, key), name="cadrumo-mcp-door-key-open"
+                )
+                # A request that goes away leaves its connection to be opened for the key's next one.
+                opening.add_done_callback(lambda done: done.cancelled() or done.exception())
+                return await asyncio.shield(opening)
+            try:
+                await asyncio.wait({opening})
+            except BaseException:
+                _wipe(key)
+                raise
         try:
             async with binding.adapter.turn():
                 standing = binding.presented[-1] if binding.presented else None
@@ -729,6 +753,8 @@ class DoorKeys:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._sweeper
             self._sweeper = None
+        if self._opening:
+            await asyncio.wait(tuple(self._opening.values()))
         bindings, self._bindings = tuple(self._bindings.values()), {}
         await asyncio.gather(*(binding.close() for binding in bindings))
 
