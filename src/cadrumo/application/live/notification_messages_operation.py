@@ -38,10 +38,10 @@ from .live_operation_execution import (
 )
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
 from .notification_ports import (
-    WAITS_FOR_ACCESS,
     NotificationHeldDocumentProtocol,
     NotificationTypeValue,
     RemoteNotification,
+    notified_by_access,
 )
 from .notifications import NotificationsService
 from .notifications_read_operation import NotificationsPortsFactory
@@ -168,7 +168,7 @@ def _message(
         fecha_emision=row.fecha_emision,
         fecha_notificacion=row.fecha_notificacion,
         leida=row.leida,
-        waits_for_access=row.tipo in WAITS_FOR_ACCESS,
+        waits_for_access=notified_by_access(row.tipo),
         tacit_rejection_natural_days=tacit_rejection_natural_days,
     )
     return NotificationMessagePublicV1(

@@ -20,7 +20,9 @@ convention. Fetching runs through
 :func:`~adapters.outbound.aeat.sede.notifications.fetch_notification_document`, which calls
 :func:`~adapters.outbound.aeat.sede.notifications.assert_notification_content_readable`
 before anything crosses the wire, so a notification AEAT has not recorded as
-read produces no AEAT contact, no bytes, no attachment and no record. This
+read produces no AEAT contact, no bytes, no attachment and no record. The one
+other way in is a message the person opened themselves, whose bytes were served
+to that act (:meth:`NotificationDocumentService.persist_opened_document`). This
 module re-asserts the same guard before it does any work of its own — not
 because the adapter's check is doubted, but because a future caller reaching
 this service by another route must meet the guard too, and a guard that sits
@@ -375,6 +377,33 @@ class NotificationDocumentService:
                 certificado and the incoming one disagrees with it.
         """
         self._content_guard(row)
+        return self._store(bucket_id=bucket_id, row=row, document=document, operation=operation)
+
+    def persist_opened_document(
+        self,
+        *,
+        bucket_id: str,
+        row: NotificationRowProtocol,
+        document: NotificationDocumentProtocol,
+        operation: PinnedAuthorityOperation,
+    ) -> NotificationDocumentCustody:
+        """Take custody of the document of a message the person has just opened.
+
+        The register reading still shows the message as unread, because it was
+        taken before. The AEAT served these bytes to the person's own act, so
+        the read-state guard, which protects unread messages from every other
+        path, has nothing left to protect here.
+        """
+        return self._store(bucket_id=bucket_id, row=row, document=document, operation=operation)
+
+    def _store(
+        self,
+        *,
+        bucket_id: str,
+        row: NotificationRowProtocol,
+        document: NotificationDocumentProtocol,
+        operation: PinnedAuthorityOperation,
+    ) -> NotificationDocumentCustody:
         if document.certificado_id != row.certificado_id:
             raise LiveApplicationInputError(
                 translated_message="application.live.notifications.errors.document_row_mismatch",

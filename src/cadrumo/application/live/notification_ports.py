@@ -41,9 +41,17 @@ NotificationTypeValue = Literal[
     NotificationType.UNKNOWN,
 ]
 
-#: The kinds that access, or ten days without it, notifies. A plain
-#: communication is neither, and an unrecognised kind claims nothing.
-WAITS_FOR_ACCESS: Final = frozenset({NotificationType.NOTIFICACION, NotificationType.PENDIENTE})
+#: The AEAT's own word in its kind column for what access, or ten days without
+#: it, notifies, and the two values readings stored before kept for it.
+_NOTIFIED_BY_ACCESS: Final = frozenset({"notificación", "notificacion", "pendiente"})
+
+
+def notified_by_access(tipo: str) -> bool:
+    """Tell whether the AEAT's kind column says that opening the message notifies it.
+
+    Only the column is read, never the subject. Any other kind claims nothing.
+    """
+    return tipo.strip().casefold() in _NOTIFIED_BY_ACCESS
 
 
 class RemoteNotification(BaseModel):
@@ -277,7 +285,6 @@ NotificationDocumentFetcher = Callable[..., Awaitable[NotificationDocumentProtoc
 
 
 __all__ = [
-    "WAITS_FOR_ACCESS",
     "LiveSignedInBrowser",
     "NotificationContentGuard",
     "NotificationDocumentFetcher",
@@ -295,4 +302,5 @@ __all__ = [
     "NotificationsPorts",
     "NotificationsSnapshot",
     "RemoteNotification",
+    "notified_by_access",
 ]

@@ -25,7 +25,7 @@ from ...core.post_filing_event import (
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
 from ..calculations.observations_repository import ObservationSourceKind
-from ..live.notification_ports import WAITS_FOR_ACCESS
+from ..live.notification_ports import notified_by_access
 from ..modelo.value_presentation import date_words
 from ..modelo.work_form_wording import period_words
 from .calendar_evidence import (
@@ -248,7 +248,7 @@ def _calendar_event_from_notification(
         fecha_emision=row.fecha_emision,
         fecha_notificacion=row.fecha_notificacion,
         leida=row.leida,
-        waits_for_access=row.tipo in WAITS_FOR_ACCESS,
+        waits_for_access=notified_by_access(row.tipo),
         tacit_rejection_natural_days=window_days,
     )
     if not_before is None:
