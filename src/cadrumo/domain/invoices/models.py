@@ -17,7 +17,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, Self, final, override
+from typing import TYPE_CHECKING, Final, NamedTuple, Self, final, override
 from weakref import WeakValueDictionary
 
 from pydantic import (
@@ -247,6 +247,30 @@ def simplificada_mandatory_tax_id_categories(
         raise RegistryValidationError("invoice applicability contains an unknown IVA category") from exc
 
 
+class _ClassRuleVocabulary(NamedTuple):
+    """The registry tokens the invoice-class rules compare an invoice against."""
+
+    rectificativa: InvoiceClass
+    simplificada: InvoiceClass
+    intra_community_supply: IvaCategory
+    mandating_tax_id: frozenset[IvaCategory]
+
+
+_CLASS_RULE_FACTS: Final = tuple(dict.fromkeys((*IVA_CATEGORY_FACTS, *SIMPLIFICADA_TAX_ID_FACTS)))
+
+
+def _class_rule_vocabulary(*, effective_date: date, authority: GovernedFactSource) -> _ClassRuleVocabulary:
+    """Resolve the class rules' tokens: the two classes as of today, the categories on ``effective_date``."""
+    return _ClassRuleVocabulary(
+        rectificativa=invoice_class_rectificativa(authority=authority),
+        simplificada=invoice_class_simplificada(authority=authority),
+        intra_community_supply=require_iva_category(
+            "intra_community_supply", effective_date=effective_date, authority=authority
+        ),
+        mandating_tax_id=simplificada_mandatory_tax_id_categories(effective_date=effective_date, authority=authority),
+    )
+
+
 def invoice_class_findings(
     *,
     invoice_class: InvoiceClass,
@@ -267,40 +291,18 @@ def invoice_class_findings(
     cannot name every line's slot passes none, and then no relief that needs
     every line applies.
     """
+    vocabulary = answer_once_per_edition(
+        _CLASS_RULE_FACTS, _class_rule_vocabulary, effective_date=effective_date, authority=authority, memo=memo
+    )
     return invoice_class_rule_findings(
-        rectificativa=invoice_class
-        == answer_once(
-            invoice_class_rectificativa,
-            authority=authority,
-            memo=memo,
-        ),
-        simplificada=invoice_class
-        == answer_once(
-            invoice_class_simplificada,
-            authority=authority,
-            memo=memo,
-        ),
+        rectificativa=invoice_class == vocabulary.rectificativa,
+        simplificada=invoice_class == vocabulary.simplificada,
         issued=None if kind is None else kind is InvoiceKind.ISSUED,
         series=series,
         rectifies_invoice_number=rectifies_invoice_number,
-        intra_community_supply=category
-        == answer_once_per_edition(
-            IVA_CATEGORY_FACTS,
-            require_iva_category,
-            "intra_community_supply",
-            effective_date=effective_date,
-            authority=authority,
-            memo=memo,
-        ),
+        intra_community_supply=category == vocabulary.intra_community_supply,
         tax_id_missing=tax_id_missing,
-        category_mandates_tax_id=category
-        in answer_once_per_edition(
-            SIMPLIFICADA_TAX_ID_FACTS,
-            simplificada_mandatory_tax_id_categories,
-            effective_date=effective_date,
-            authority=authority,
-            memo=memo,
-        ),
+        category_mandates_tax_id=category in vocabulary.mandating_tax_id,
         counterparty_operation=counterparty_tax_id_operation(
             category=category,
             counterparty_country=counterparty_country,
@@ -1029,16 +1031,19 @@ class Invoice(BaseModel):
     ) -> None:
         """Refuse a line naming a rate the statute did not offer on the devengo date."""
         devengo_date = self.operation_date or self.issued_at
+        rates: dict[IvaRate, Decimal | None] = {}
         for position, line in enumerate(self.lines, start=1):
             try:
-                rate = answer_once_per_edition(
-                    IVA_RATE_SLOT_FACTS,
-                    iva_rate_percentage,
-                    line.iva_rate,
-                    devengo_date,
-                    authority=authority,
-                    memo=memo,
-                )
+                if line.iva_rate not in rates:
+                    rates[line.iva_rate] = answer_once_per_edition(
+                        IVA_RATE_SLOT_FACTS,
+                        iva_rate_percentage,
+                        line.iva_rate,
+                        devengo_date,
+                        authority=authority,
+                        memo=memo,
+                    )
+                rate = rates[line.iva_rate]
             except IvaRateNotFoundError as exc:
                 raise figure_refusal(
                     rate_refusal_finding(
@@ -1698,10 +1703,11 @@ class Invoice(BaseModel):
         with invoice_validation_pass(selected, memo=memo) as active_memo:
             if self.business_premises_lease is not None:
                 self.business_premises_lease.validate_governed_facts(selected)
-            for line in self.lines:
+            # A line's registry check reads only these two tokens, so equal lines share it.
+            for line in {(line.iva_rate, line.oss_rate_kind): line for line in self.lines}.values():
                 line.validate_governed_facts(selected, memo=active_memo)
             updates = validate_invoice_enum_fields(
-                {name: getattr(self, name) for name in type(self).model_fields},
+                vars(self),
                 issued_at=self.issued_at,
                 authority=selected,
                 memo=active_memo,
