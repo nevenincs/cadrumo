@@ -11,6 +11,8 @@ as it was saved and a later one says only what it declares.
 
 from __future__ import annotations
 
+from .revision_selection_use import RevisionSelectionUse
+
 
 def absent_when_none(value: object) -> bool:
     """Leave an optional registry field out of a dump while it holds nothing."""
@@ -44,4 +46,15 @@ def later_absent_when_false(value: object) -> bool:
     return value is False
 
 
-__all__ = ["absent_when_none", "later_absent_when_empty", "later_absent_when_false", "later_absent_when_none"]
+def later_absent_when_for_an_operation(value: object) -> bool:
+    """Leave the later mark of what an edition was selected for out of every dump while it is an operation."""
+    return value is RevisionSelectionUse.OPERATION
+
+
+__all__ = [
+    "absent_when_none",
+    "later_absent_when_empty",
+    "later_absent_when_false",
+    "later_absent_when_for_an_operation",
+    "later_absent_when_none",
+]

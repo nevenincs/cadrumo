@@ -1070,13 +1070,12 @@ cli:
           other: '{count} casillas de las declaraciones capturadas contienen valores
             que no son importes, por lo que no se incorporaron como evidencia de cálculo:
             {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.'
-        discover_help: Mostrar qué pares de modelo y ejercicio recorrería una descarga
-          del historial.
-        discover_no_profile_denominator: 'Este informe no contiene ningún denominador
-          específico del contribuyente: falta el perfil o su fecha de inicio de actividad,
-          por lo que el número de pares no mide la cobertura. Completa el perfil y
-          vuelve a ejecutar la orden antes de interpretar este resultado como historial
-          completo.'
+        discover_help: Muestra qué declaraciones tiene la AEAT, por modelo y periodo,
+          y cuáles espera tu perfil.
+        discover_no_profile_denominator: 'Este informe no nombra declaraciones esperadas:
+          falta el perfil o su fecha de inicio de actividad, así que no muestra si
+          falta alguna declaración. Completa el perfil y vuelve a ejecutarlo antes
+          de leer este resultado como un historial completo.'
         discover_register_scope_caveat: 'La lista de opciones que ofrece la AEAT no
           es un historial de presentaciones confirmado para este NIF. No está confirmado
           si esa lista se limita al NIF autenticado, por lo que solo amplía el recorrido:
@@ -4560,8 +4559,8 @@ cli:
         live_filed_capture: Descargar declaraciones presentadas en vivo desde la AEAT.
         live_filed_capture_sources: Mostrar los orígenes que puede leer una descarga
           de declaraciones presentadas.
-        live_filed_discover: Muestra qué modelo/ejercicio recorrería una descarga,
-          sin descargar nada.
+        live_filed_discover: Muestra qué declaraciones tiene la AEAT y cuáles espera
+          tu perfil, sin descargarlas.
         live_filed_list: Listar las declaraciones presentadas leídas de la AEAT y
           guardadas en local.
         live_filed_pull_all: Descarga el historial completo de declaraciones de la

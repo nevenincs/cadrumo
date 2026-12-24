@@ -1069,13 +1069,12 @@ cli:
             que no són imports, per la qual cosa no es van incorporar com a evidència
             de càlcul: {affected}. Tot el numèric d''aquestes declaracions es va incorporar
             amb normalitat.'
-        discover_help: Mostrar quins parells de model i exercici recorreria una descàrrega
-          de l'historial.
-        discover_no_profile_denominator: 'Aquest informe no conté cap denominador
-          específic del contribuent: falta el perfil o la seva data d''inici d''activitat,
-          per la qual cosa el nombre de parells no mesura la cobertura. Completa el
-          perfil i torna a executar l''ordre abans d''interpretar aquest resultat
-          com un historial complet.'
+        discover_help: Mostra quines declaracions té l'AEAT, per model i període,
+          i quines espera el teu perfil.
+        discover_no_profile_denominator: 'Aquest informe no anomena declaracions esperades:
+          falta el perfil o la seva data d''inici d''activitat, de manera que no mostra
+          si falta cap declaració. Completa el perfil i torna a executar-lo abans
+          de llegir aquest resultat com un historial complet.'
         discover_register_scope_caveat: 'La llista d''opcions que ofereix l''AEAT
           no és un historial de presentacions confirmat per a aquest NIF. No està
           confirmat si aquesta llista es limita al NIF autenticat, per la qual cosa
@@ -4543,8 +4542,8 @@ cli:
         live_filed_capture: Descarregar declaracions presentades en viu des de l'AEAT.
         live_filed_capture_sources: Mostrar els orígens que pot llegir una descàrrega
           de declaracions presentades.
-        live_filed_discover: Mostra quins parells model/exercici recorreria una baixada,
-          sense baixar res.
+        live_filed_discover: Mostra quines declaracions té l'AEAT i quines espera
+          el teu perfil, sense descarregar-les.
         live_filed_list: Llistar les declaracions presentades llegides de l'AEAT i
           desades en local.
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en

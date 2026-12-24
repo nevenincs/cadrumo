@@ -1006,12 +1006,12 @@ cli:
           other: '{count} casillas in the captured filings hold values that are not
             amounts, so they were not enrolled as calculation evidence: {affected}.
             Everything numeric in those filings was enrolled normally.'
-        discover_help: Show which modelo and ejercicio pairs a history pull would
-          walk.
-        discover_no_profile_denominator: 'This report carries no taxpayer-specific
-          denominator: the profile or its activity start date is missing, so the pair
-          count does not measure coverage. Complete the profile and re-run before
-          reading this result as a complete history.'
+        discover_help: Show which returns AEAT has on file, per modelo and period,
+          and which ones your profile expects.
+        discover_no_profile_denominator: 'This report names no expected returns: the
+          profile or its activity start date is missing, so it does not show whether
+          a return is missing. Complete the profile and re-run before reading this
+          result as a complete history.'
         discover_register_scope_caveat: 'The list of options AEAT offers is not a
           confirmed filing history for this NIF. Whether that list is scoped to the
           authenticated NIF is unconfirmed, so it only widens the walk: a pair absent
@@ -4270,8 +4270,8 @@ cli:
         ledger_view: Inspect one transaction.
         live_filed_capture: Pull a read-only observation from AEAT.
         live_filed_capture_sources: List the sources a filed pull can read.
-        live_filed_discover: Show which modelo/ejercicio pairs a history pull would
-          walk, without pulling.
+        live_filed_discover: Show which returns AEAT has on file and which ones your
+          profile expects, without downloading them.
         live_filed_list: List the filed-declaration observations read from AEAT and
           stored locally.
         live_filed_pull_all: Pull the complete AEAT filed-declaration history in one

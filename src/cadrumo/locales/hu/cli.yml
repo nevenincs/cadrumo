@@ -1055,12 +1055,12 @@ cli:
           other: 'A rögzített bevallásokban {count} rovat értéke nem összeg, ezért
             nem került be számítási bizonyítékként: {affected}. Az érintett bevallások
             minden számszerű adata a szokásos módon bekerült.'
-        discover_help: Megjeleníti, mely nyomtatvány- és adóév-párokat járná be egy
-          előzményletöltés.
-        discover_no_profile_denominator: 'Ez a jelentés nem tartalmaz adózóspecifikus
-          nevezőt: hiányzik a profil vagy annak tevékenységkezdő dátuma, ezért a párok
-          száma nem méri a lefedettséget. Egészítsd ki a profilt, és futtasd újra,
-          mielőtt teljes előzményként értelmezed ezt az eredményt.'
+        discover_help: Megmutatja, mely bevallások vannak az AEAT-nál modelónként
+          és időszakonként, és melyeket vár a profilod.
+        discover_no_profile_denominator: 'Ez a jelentés nem nevez meg várt bevallásokat:
+          hiányzik a profil vagy a tevékenység kezdő dátuma, ezért nem mutatja meg,
+          hiányzik-e bevallás. Egészítsd ki a profilt, és futtasd újra, mielőtt ezt
+          az eredményt teljes előzménynek tekinted.'
         discover_register_scope_caveat: 'Az AEAT által kínált választéklista nem az
           e NIF-hez tartozó megerősített benyújtási előzmény. Nincs megerősítve, hogy
           a lista a hitelesített NIF-re szűkül, ezért csak szélesíti a bejárást: egy
@@ -4513,8 +4513,8 @@ cli:
         ledger_view: Egyetlen tranzakció megtekintése.
         live_filed_capture: Csak olvasható megfigyelés letöltése az AEAT-ből.
         live_filed_capture_sources: Letöltési forráslehetőségek listázása.
-        live_filed_discover: Egy letöltés által bejárandó nyomtatvány-évpárok listázása,
-          letöltés nélkül.
+        live_filed_discover: Megmutatja, mely bevallások vannak az AEAT-nál, és melyeket
+          vár a profilod, letöltés nélkül.
         live_filed_list: Az AEAT-nél benyújtott, onnan beolvasott bevallások listázása.
         live_filed_pull_all: Egyetlen menetben letölti a teljes AEAT-nál benyújtott
           bevallási előzményt.

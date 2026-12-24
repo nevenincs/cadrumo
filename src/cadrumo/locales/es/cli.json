@@ -513,8 +513,8 @@
 "cli.app.live.expedientes.view_help": "Muestra un snapshot de expedientes",
 "cli.app.live.filed.casillas_not_enrolled.one": "{count} casilla de las declaraciones capturadas contiene un valor que no es un importe, por lo que no se incorporó como evidencia de cálculo: {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.",
 "cli.app.live.filed.casillas_not_enrolled.other": "{count} casillas de las declaraciones capturadas contienen valores que no son importes, por lo que no se incorporaron como evidencia de cálculo: {affected}. Todo lo numérico de esas declaraciones se incorporó con normalidad.",
-"cli.app.live.filed.discover_help": "Mostrar qué pares de modelo y ejercicio recorrería una descarga del historial.",
-"cli.app.live.filed.discover_no_profile_denominator": "Este informe no contiene ningún denominador específico del contribuyente: falta el perfil o su fecha de inicio de actividad, por lo que el número de pares no mide la cobertura. Completa el perfil y vuelve a ejecutar la orden antes de interpretar este resultado como historial completo.",
+"cli.app.live.filed.discover_help": "Muestra qué declaraciones tiene la AEAT, por modelo y periodo, y cuáles espera tu perfil.",
+"cli.app.live.filed.discover_no_profile_denominator": "Este informe no nombra declaraciones esperadas: falta el perfil o su fecha de inicio de actividad, así que no muestra si falta alguna declaración. Completa el perfil y vuelve a ejecutarlo antes de leer este resultado como un historial completo.",
 "cli.app.live.filed.discover_register_scope_caveat": "La lista de opciones que ofrece la AEAT no es un historial de presentaciones confirmado para este NIF. No está confirmado si esa lista se limita al NIF autenticado, por lo que solo amplía el recorrido: un par ausente de ella no prueba que no se presentara nada.",
 "cli.app.live.filed.limit_reached_factual.one": "El barrido se detuvo en el --limit de {limit} tras alcanzar {reached} declaración; no se recorrieron los pares posteriores. La ausencia de un par no demuestra que no se presentara nada.",
 "cli.app.live.filed.limit_reached_factual.other": "El barrido se detuvo en el --limit de {limit} tras alcanzar {reached} declaraciones; no se recorrieron los pares posteriores. La ausencia de un par no demuestra que no se presentara nada.",
@@ -2268,7 +2268,7 @@
 "cli.operator_surface.help.app.ledger_view": "Ver el detalle de un movimiento.",
 "cli.operator_surface.help.app.live_filed_capture": "Descargar declaraciones presentadas en vivo desde la AEAT.",
 "cli.operator_surface.help.app.live_filed_capture_sources": "Mostrar los orígenes que puede leer una descarga de declaraciones presentadas.",
-"cli.operator_surface.help.app.live_filed_discover": "Muestra qué modelo/ejercicio recorrería una descarga, sin descargar nada.",
+"cli.operator_surface.help.app.live_filed_discover": "Muestra qué declaraciones tiene la AEAT y cuáles espera tu perfil, sin descargarlas.",
 "cli.operator_surface.help.app.live_filed_list": "Listar las declaraciones presentadas leídas de la AEAT y guardadas en local.",
 "cli.operator_surface.help.app.live_filed_pull_all": "Descarga el historial completo de declaraciones de la AEAT en una sola pasada.",
 "cli.operator_surface.help.app.overview_status": "Mostrar el estado general de la declaración activa.",
@@ -2551,5 +2551,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1875e0b6a8087bb4f323d353559d11991469dacb16e1f0b6c7ade618cef9a75c"
+"source_sha256": "caf3ba693301507c352031cbd60bdce748c0362b674da00d06922fda9936afed"
 }

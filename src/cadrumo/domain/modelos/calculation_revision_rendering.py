@@ -48,6 +48,7 @@ from ..calculations.registry.field_absence import (
     absent_when_none,
     later_absent_when_empty,
     later_absent_when_false,
+    later_absent_when_for_an_operation,
     later_absent_when_none,
 )
 from ..calculations.registry.governed_fact_boundary import (
@@ -80,6 +81,7 @@ _LATER_FIELD_EXCLUSIONS: Final = (
     later_absent_when_none,
     later_absent_when_empty,
     later_absent_when_false,
+    later_absent_when_for_an_operation,
     bracket_kind_is_default,
 )
 # Build 0.6.0+2026120531 wrote these newly declared defaults in complete dumps.

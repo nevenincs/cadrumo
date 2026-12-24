@@ -513,8 +513,8 @@
 "cli.app.live.expedientes.view_help": "Expediente pillanatkép megjelenítése.",
 "cli.app.live.filed.casillas_not_enrolled.one": "A rögzített bevallásokban {count} rovat értéke nem összeg, ezért nem került be számítási bizonyítékként: {affected}. Az érintett bevallások minden számszerű adata a szokásos módon bekerült.",
 "cli.app.live.filed.casillas_not_enrolled.other": "A rögzített bevallásokban {count} rovat értéke nem összeg, ezért nem került be számítási bizonyítékként: {affected}. Az érintett bevallások minden számszerű adata a szokásos módon bekerült.",
-"cli.app.live.filed.discover_help": "Megjeleníti, mely nyomtatvány- és adóév-párokat járná be egy előzményletöltés.",
-"cli.app.live.filed.discover_no_profile_denominator": "Ez a jelentés nem tartalmaz adózóspecifikus nevezőt: hiányzik a profil vagy annak tevékenységkezdő dátuma, ezért a párok száma nem méri a lefedettséget. Egészítsd ki a profilt, és futtasd újra, mielőtt teljes előzményként értelmezed ezt az eredményt.",
+"cli.app.live.filed.discover_help": "Megmutatja, mely bevallások vannak az AEAT-nál modelónként és időszakonként, és melyeket vár a profilod.",
+"cli.app.live.filed.discover_no_profile_denominator": "Ez a jelentés nem nevez meg várt bevallásokat: hiányzik a profil vagy a tevékenység kezdő dátuma, ezért nem mutatja meg, hiányzik-e bevallás. Egészítsd ki a profilt, és futtasd újra, mielőtt ezt az eredményt teljes előzménynek tekinted.",
 "cli.app.live.filed.discover_register_scope_caveat": "Az AEAT által kínált választéklista nem az e NIF-hez tartozó megerősített benyújtási előzmény. Nincs megerősítve, hogy a lista a hitelesített NIF-re szűkül, ezért csak szélesíti a bejárást: egy hiányzó pár nem bizonyítja, hogy semmit sem nyújtottak be.",
 "cli.app.live.filed.limit_reached_factual.one": "A vizsgálat a(z) {limit} értékű --limit elérésekor, {reached} bevallás után leállt; az ezután következő párokat nem járta be. Egy pár hiánya nem bizonyítja, hogy nem nyújtottak be semmit.",
 "cli.app.live.filed.limit_reached_factual.other": "A vizsgálat a(z) {limit} értékű --limit elérésekor, {reached} bevallás után leállt; az ezután következő párokat nem járta be. Egy pár hiánya nem bizonyítja, hogy nem nyújtottak be semmit.",
@@ -2268,7 +2268,7 @@
 "cli.operator_surface.help.app.ledger_view": "Egyetlen tranzakció megtekintése.",
 "cli.operator_surface.help.app.live_filed_capture": "Csak olvasható megfigyelés letöltése az AEAT-ből.",
 "cli.operator_surface.help.app.live_filed_capture_sources": "Letöltési forráslehetőségek listázása.",
-"cli.operator_surface.help.app.live_filed_discover": "Egy letöltés által bejárandó nyomtatvány-évpárok listázása, letöltés nélkül.",
+"cli.operator_surface.help.app.live_filed_discover": "Megmutatja, mely bevallások vannak az AEAT-nál, és melyeket vár a profilod, letöltés nélkül.",
 "cli.operator_surface.help.app.live_filed_list": "Az AEAT-nél benyújtott, onnan beolvasott bevallások listázása.",
 "cli.operator_surface.help.app.live_filed_pull_all": "Egyetlen menetben letölti a teljes AEAT-nál benyújtott bevallási előzményt.",
 "cli.operator_surface.help.app.overview_status": "Az aktuális profil és munkaállapot összefoglalása.",
@@ -2551,5 +2551,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7cc365d7797566f95aa7706b756c8129f3a831ab21911e0d5e617492b3522aae"
+"source_sha256": "e6424d13cecfb2b19e9e649128bc0693d461990111452dad215c42d86a44b0f7"
 }

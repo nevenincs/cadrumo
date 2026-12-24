@@ -24,7 +24,7 @@ from ....core.record_design_epoch import RECORD_DESIGN_EPOCH_RE
 from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES, RevisionReviewStatus
 from ....core.url_validation import ANY_HTTP_URL_ADAPTER
 from .errors import RegistryValidationError
-from .field_absence import later_absent_when_false
+from .field_absence import later_absent_when_false, later_absent_when_for_an_operation
 from .ids import LegalRefId, ModeloId, RevisionId, SourceRefId
 from .revision_selection_use import RevisionSelectionUse
 from .schema_base import (
@@ -161,14 +161,10 @@ DictionaryCasillaIdGrammarField = Annotated[
 """Registry token hydrated into a DictionaryCasillaIdGrammar member."""
 
 
-def _selected_for_an_operation(value: object) -> bool:
-    return value is RevisionSelectionUse.OPERATION
-
-
 RevisionSelectionUseField = Annotated[
     RevisionSelectionUse,
     BeforeValidator(coerce_enum_member(RevisionSelectionUse)),
-    Field(exclude_if=_selected_for_an_operation),
+    Field(exclude_if=later_absent_when_for_an_operation),
 ]
 """What a stored edition was selected for, left out of a dump while it is an operation."""
 
