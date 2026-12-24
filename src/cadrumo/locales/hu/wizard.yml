@@ -287,7 +287,7 @@ wizard:
       activity:
         help: Gazdasági tevékenység egyszerű szövegként, vagy IAE fejezet, ha ismeri
       activity-start-date:
-        help: Adóhatósághoz bejelentkezés / tevékenység kezdési dátuma (ÉÉÉÉ-HH-NN).
+        help: Adózói nyilvántartásba vétel / tevékenység kezdési dátuma (ÉÉÉÉ-HH-NN).
           Opcionális; ha meg van adva, az előtte lévő időszakok kötelezettségei nem
           jelennek meg.
       address-postcode:
@@ -428,10 +428,11 @@ wizard:
       output-language:
         help: CLI kimeneti nyelv ehhez a profilhoz
       pago-fraccionado-art-40-3-elected:
-        help: Megadja, hogy a társaság a cégbejelentésében (declaración censal) élt-e
-          az LIS 40.3. cikkely szerinti választással (részletfizetés az első 3, 9
-          vagy 11 hónap adóalapja után); a tagadó alak azt rögzíti, hogy nem élt vele,
-          vagy lemondott róla. Opcionális; megadás nélkül egyik válasz sem feltételezett.
+        help: Megadja, hogy a társaság az adózói nyilvántartási bejelentésében (declaración
+          censal) élt-e az LIS 40.3. cikkely szerinti választással (részletfizetés
+          az első 3, 9 vagy 11 hónap adóalapja után); a tagadó alak azt rögzíti, hogy
+          nem élt vele, vagy lemondott róla. Opcionális; megadás nélkül egyik válasz
+          sem feltételezett.
       patrimonio-declaration-threshold-met:
         help: Az Impuesto sobre el Patrimonio szerinti adód fizetendő, vagy ha nem,
           a vagyonod és jogaid értéke meghaladja a 2 000 000 eurót
@@ -712,7 +713,7 @@ wizard:
         prompt: Adóügyi lakcím irányítószáma
       iae-epigraph:
         help: Az IAE (gazdasági tevékenységek adója) szerinti csoport vagy IAE-epigrafus,
-          amely alatt a tevékenységet bejelentetted, például 763. A nyilvántartási
+          amely alatt a tevékenységet bejelentetted, például 763. Az adózói nyilvántartási
           bejelentésedben (Modelo 036) találod meg. Hagyd üresen, ha nem tudod.
         prompt: Mi a tevékenységed IAE-epigrafusa? (opcionális)
       iva-regime:
@@ -840,8 +841,8 @@ wizard:
         prompt: Melyik területi adórendszer vonatkozik az adóügyi illetőségedre?
       title: Adóügyi illetőség
     review:
-      registered-non-official-suffix: ' (censal tanúsítványból - az AEAT által nem
-        ellenőrzött)'
+      registered-non-official-suffix: ' (adózói nyilvántartási tanúsítványból - az
+        AEAT által nem ellenőrzött)'
     spouse:
       spouse-birth-date:
         prompt: Házastárs születési dátuma
@@ -1028,8 +1029,8 @@ wizard:
           küszöbértéke alatt van, ettől a választástól függ, hogy a Modelo 202 egyes
           részletei után keletkezik-e befizetés. Ha nem tudod, hagyd megválaszolatlanul:
           egyik válasz sem feltételezett.'
-        prompt: Élt-e a társaság a cégbejelentésében (declaración censal) az LIS 40.3.
-          cikkely szerinti választással a részletfizetésre?
+        prompt: Élt-e a társaság az adózói nyilvántartási bejelentésében (declaración
+          censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?
       title: Adózói típus
     title: Beállítási varázsló
     verifier:

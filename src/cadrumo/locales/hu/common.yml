@@ -6496,15 +6496,16 @@ entries:
     label: Közvetlen banki terhelés beállítása befizetésekhez
     purpose: Közvetlen banki terhelés beállítása önértékelési bevallásokhoz és adóbefizetésekhez.
   portal_m036_censal:
-    label: Modelo 036 - Adóhatósági nyilvántartási bevallás
-    purpose: Bejegyzés, módosítás és törlés a vállalkozások és szakemberek nyilvántartásában.
+    label: Modelo 036 - Adózói nyilvántartási bejelentés
+    purpose: Bejegyzés, módosítás és törlés a vállalkozások és szakemberek adózói
+      nyilvántartásában.
   portal_m037_censal_simplificada:
-    label: Modelo 037 - Egyszerűsített nyilvántartási bevallás (megszűnt)
+    label: Modelo 037 - Egyszerűsített adózói nyilvántartási bejelentés (megszűnt)
     notes:
       '0': A HAC/1526/2024 rendelet hatályon kívül helyezte, 2025-02-03-tól érvényes.
-      '1': A Modelo 036-at kell használni minden további nyilvántartási eljáráshoz.
-    purpose: Egyszerűsített nyilvántartási bevallás önálló vállalkozók számára, 2025-ben
-      megszűnt.
+      '1': A Modelo 036-ot kell használni minden további adózói nyilvántartási eljáráshoz.
+    purpose: Egyszerűsített adózói nyilvántartási bejelentés önálló vállalkozók számára,
+      2025-ben megszűnt.
   portal_m100_renta:
     label: Modelo 100 - Személyi jövedelemadó bevallás
     purpose: Éves személyi jövedelemadó (IRPF) bevallás.
@@ -13685,7 +13686,7 @@ tui:
     action:
       pull_filed: Benyújtott bevallások lekérése
       pull_filed_all: Összes benyújtott bevallás lekérése
-      review_census: Törzsadatok áttekintése
+      review_census: Adózói nyilvántartás áttekintése
     address:
       declaration: Modelo %{modelo} · %{period} %{filing_year}
     aeat_observation_state:
@@ -13694,7 +13695,7 @@ tui:
       rejected: Elutasítva
       submitted: Benyújtás megfigyelve
     area:
-      census: Törzsadatok
+      census: Adózói nyilvántartás
       evidence_comparison: Összehasonlítás az AEAT-tal
       filed_declarations: Benyújtott bevallások
       notifications: Értesítések
@@ -13706,7 +13707,7 @@ tui:
       stale: Elavult
       unavailable: Nem érhető el
     census:
-      title: 'AEAT-szinkron: törzsadatok'
+      title: 'AEAT-szinkron: adózói nyilvántartás'
     census_category:
       activity: Tevékenység
       address: Cím
@@ -13815,7 +13816,7 @@ tui:
       detail: A kiválasztott terület részletei
     source:
       aeat:
-        census: AEAT-törzsadatok
+        census: AEAT adózói nyilvántartás
         filed_declarations: AEAT-benyújtott bevallások
         notifications: AEAT-értesítések
       local:
@@ -13840,7 +13841,7 @@ tui:
       none: '-'
       unobserved: Nem megfigyelt
     zone:
-      census: Törzsadatok
+      census: Adózói nyilvántartás
       evidence_comparison: Összehasonlítás az AEAT-tal
       filed_declarations: Benyújtott bevallások
       notifications: Értesítések

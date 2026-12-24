@@ -2,9 +2,9 @@
 "entries": {
 "profile.errors.foral_regime": "{tax_region} lakosai az illetékes Hacienda Foralnál kötelesek adóbevallást benyújtani, nem az AEAT-nél: a baszk területek a Concierto Económico (Ley 12/2002), Navarra pedig a Convenio Económico (Ley 28/1990) alapján. Ez a CLI nem kezeli a forális adóbevallásokat. Lásd: sede.bizkaia.eus (Vizcaya), gipuzkoa.eus/ogasuna (Guipúzcoa), araba.eus/ogasun (Álava) vagy hacienda.navarra.es (Navarra), attól függően, melyik területen élsz.",
 "profile.errors.not_configured": "Nincs RENTA-hoz konfigurált adóilletékességi profil. Futtasd a(z) `aeat config profile edit NAME --tax-residence-ccaa <ccaa>` parancsot a beállításához.",
-"profile.journey.source.censal_review.action": "Nyilvántartás áttekintése",
-"profile.journey.source.censal_review.description": "Olvasd be az adózó saját nyilvántartási adatait, és tekintsd át a javasolt módosításokat elfogadás előtt.",
-"profile.journey.source.censal_review.title": "AEAT nyilvántartás",
+"profile.journey.source.censal_review.action": "Adózói nyilvántartás áttekintése",
+"profile.journey.source.censal_review.description": "Olvasd be az adózó saját adatait az adózói nyilvántartásból, és tekintsd át a javasolt módosításokat elfogadás előtt.",
+"profile.journey.source.censal_review.title": "AEAT adózói nyilvántartás",
 "profile.journey.source.credential_requirement.held": "AEAT hitelesítő adat rögzítve",
 "profile.journey.source.credential_requirement.missing": "AEAT hitelesítés szükséges (nincs beállítva)",
 "profile.journey.source.filed_history.action": "Előzmények lekérése",
@@ -31,7 +31,7 @@
 "profile.keys.grupo_fiscal.multiples_tipos_impositivos": "Az adócsoport azon egyéb adócsoportok egyike, amelyek két adókulcsot alkalmazhatnak?",
 "profile.keys.grupo_fiscal.normativa_territorio_foral": "Az adózóra vonatkozó forális szabályozás",
 "profile.keys.grupo_fiscal.numero_grupo": "Az AEAT által kiosztott adócsoport-szám",
-"profile.keys.grupo_fiscal.pago_fraccionado_art_40_3_elected": "Élt-e az adócsoport a cégbejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?",
+"profile.keys.grupo_fiscal.pago_fraccionado_art_40_3_elected": "Élt-e az adócsoport az adózói nyilvántartási bejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?",
 "profile.keys.grupo_fiscal.regimen_entidades_capital_riesgo": "A csoportot kizárólag kockázati tőkével foglalkozó, az art. 50 LIS szerinti rendszerbe tartozó szervezetek alkotják",
 "profile.keys.grupo_fiscal.regimen_entidades_navieras_tonelaje": "A csoport a tonnatartalom alapú hajózási társaságokra vonatkozó rendszert alkalmazza",
 "profile.keys.grupo_fiscal.regimen_reducida_dimension": "A csoport megfelel a kisméretű vállalkozásra vonatkozó feltételeknek (art. 101 LIS), és az arra vonatkozó sajátos adókulcsot alkalmazza",
@@ -109,7 +109,7 @@
 "profile.keys.taxpayer_type.legal_entity_form": "Jogi forma",
 "profile.keys.taxpayer_type.marca_instrumental": "Vonatkozik a társaságra a nyomtatványterv 7. megjegyzése szerinti instrumentális jelölés?",
 "profile.keys.taxpayer_type.new_entity_first_two_profit_periods": "Ez egy újonnan létrehozott jogi személy az első két nyereséges adóidőszakának egyikében?",
-"profile.keys.taxpayer_type.pago_fraccionado_art_40_3_elected": "Élt-e a társaság a cégbejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?",
+"profile.keys.taxpayer_type.pago_fraccionado_art_40_3_elected": "Élt-e a társaság az adózói nyilvántartási bejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?",
 "profile.keys.taxpayer_type.principal_cnae": "Mi a társaság fő tevékenységének négyjegyű CNAE-kódja?",
 "profile.keys.taxpayer_type.principal_cnae_classification": "Melyik CNAE-osztályozás szerint adod meg a fő tevékenységed kódját?",
 "profile.keys.taxpayer_type.regimen_entidad_capital_riesgo": "A társaság a LIS 50. cikke szerinti kockázatitőke-társaság?",
@@ -450,8 +450,8 @@
 "profile.schema.field.obligations.premio_loteria_gravamen_especial_trimestres.label": "Nyeremény negyedévei (Modelo 136)",
 "profile.schema.field.obligations.third_party_transactions_above_347_threshold.label": "Modelo 347 küszöbérték túllépve: személyenként vagy szervezetenként 3 005,06 EUR a naptári évben (harmadik felek nevében történő beszedésnél 300,51 EUR)",
 "profile.schema.field.preferences.output_language.label": "Kimeneti nyelv",
-"profile.schema.field.provenance.source.choices.aeat_censo_read": "Az AEAT nyilvántartásából olvasva",
-"profile.schema.field.provenance.source.choices.censo_artefact_g313": "Az általad benyújtott adózói igazolásból olvasva",
+"profile.schema.field.provenance.source.choices.aeat_censo_read": "Az AEAT adózói nyilvántartásából olvasva",
+"profile.schema.field.provenance.source.choices.censo_artefact_g313": "Az általad benyújtott adózói nyilvántartási igazolásból olvasva",
 "profile.schema.field.provenance.source.choices.manual_cli": "Kézzel megadva",
 "profile.schema.field.provenance.source.choices.modelo_036_import": "Modelo 036-ból importálva",
 "profile.schema.field.provenance.source.choices.registry_inference": "Nyilvántartási szabályokból levezetve",
@@ -734,5 +734,5 @@
 "profile.validation.unknown_field": "Ismeretlen mező"
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "294d1ba53669d62fa2646d07cda8bbef68dd3bae2e27cce9324efcca7dc9ffd8"
+"source_sha256": "7062d3288e26978e6e4c8254feed2222866f739a8765f18021d4b2cf77bfe063"
 }

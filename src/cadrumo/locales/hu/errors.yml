@@ -154,7 +154,7 @@ errors:
     bucket_id_blank: Az adózói nyilvántartási szinkronizálási szolgáltatáshoz profil-bucket
       szükséges.
     certificado_extraction_unpinned: A kiállított tanúsítvány beolvasása még nem támogatott;
-      add meg a censal adatokat kézzel.
+      add meg az adózói nyilvántartási adatokat kézzel.
     certificado_not_a_pdf: A megadott fájl nem PDF; a Sede-ről letöltött Certificado
       de Situación Censal szükséges.
   context_labels:
@@ -1403,7 +1403,8 @@ errors:
       meg egyetlen támogatott nyomtatvány-útvonalnak sem.
     canonical_withholding_recognition: A megadott bizonyítékokból nem határozható
       meg a forrásadó-levonás elszámolási időpontja.
-    censal_read_identity: A nyilvántartási olvasás nem ehhez a profilhoz tartozó adózóé.
+    censal_read_identity: Az adózói nyilvántartási olvasás nem ehhez a profilhoz tartozó
+      adózóé.
     clave_credentials_incomplete: A kiválasztott Cl@ve hitelesítési módból hiányzik
       egy szükséges hitelesítő adat.
     credit_resolution_refused: A feloldás nem lett mentve.

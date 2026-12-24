@@ -11,10 +11,10 @@ profile:
   journey:
     source:
       censal_review:
-        action: Nyilvántartás áttekintése
-        description: Olvasd be az adózó saját nyilvántartási adatait, és tekintsd
-          át a javasolt módosításokat elfogadás előtt.
-        title: AEAT nyilvántartás
+        action: Adózói nyilvántartás áttekintése
+        description: Olvasd be az adózó saját adatait az adózói nyilvántartásból,
+          és tekintsd át a javasolt módosításokat elfogadás előtt.
+        title: AEAT adózói nyilvántartás
       credential_requirement:
         held: AEAT hitelesítő adat rögzítve
         missing: AEAT hitelesítés szükséges (nincs beállítva)
@@ -64,8 +64,9 @@ profile:
         két adókulcsot alkalmazhatnak?
       normativa_territorio_foral: Az adózóra vonatkozó forális szabályozás
       numero_grupo: Az AEAT által kiosztott adócsoport-szám
-      pago_fraccionado_art_40_3_elected: Élt-e az adócsoport a cégbejelentésében (declaración
-        censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?
+      pago_fraccionado_art_40_3_elected: Élt-e az adócsoport az adózói nyilvántartási
+        bejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással
+        a részletfizetésre?
       regimen_entidades_capital_riesgo: A csoportot kizárólag kockázati tőkével foglalkozó,
         az art. 50 LIS szerinti rendszerbe tartozó szervezetek alkotják
       regimen_entidades_navieras_tonelaje: A csoport a tonnatartalom alapú hajózási
@@ -183,8 +184,9 @@ profile:
         szerinti instrumentális jelölés?
       new_entity_first_two_profit_periods: Ez egy újonnan létrehozott jogi személy
         az első két nyereséges adóidőszakának egyikében?
-      pago_fraccionado_art_40_3_elected: Élt-e a társaság a cégbejelentésében (declaración
-        censal) az LIS 40.3. cikkely szerinti választással a részletfizetésre?
+      pago_fraccionado_art_40_3_elected: Élt-e a társaság az adózói nyilvántartási
+        bejelentésében (declaración censal) az LIS 40.3. cikkely szerinti választással
+        a részletfizetésre?
       principal_cnae: Mi a társaság fő tevékenységének négyjegyű CNAE-kódja?
       principal_cnae_classification: Melyik CNAE-osztályozás szerint adod meg a fő
         tevékenységed kódját?
@@ -829,8 +831,9 @@ profile:
       provenance:
         source:
           choices:
-            aeat_censo_read: Az AEAT nyilvántartásából olvasva
-            censo_artefact_g313: Az általad benyújtott adózói igazolásból olvasva
+            aeat_censo_read: Az AEAT adózói nyilvántartásából olvasva
+            censo_artefact_g313: Az általad benyújtott adózói nyilvántartási igazolásból
+              olvasva
             manual_cli: Kézzel megadva
             modelo_036_import: Modelo 036-ból importálva
             registry_inference: Nyilvántartási szabályokból levezetve

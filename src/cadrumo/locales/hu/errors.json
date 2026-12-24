@@ -71,7 +71,7 @@
 "errors.calc.unknown_input_casillas": "Ismeretlen nyilvántartási bemeneti mező-azonosítók: {casilla_ids}.",
 "errors.calc.unknown_text_input_casillas": "Ismeretlen szövegbeviteli mezőazonosítók: %{casilla_ids}.",
 "errors.censo.bucket_id_blank": "Az adózói nyilvántartási szinkronizálási szolgáltatáshoz profil-bucket szükséges.",
-"errors.censo.certificado_extraction_unpinned": "A kiállított tanúsítvány beolvasása még nem támogatott; add meg a censal adatokat kézzel.",
+"errors.censo.certificado_extraction_unpinned": "A kiállított tanúsítvány beolvasása még nem támogatott; add meg az adózói nyilvántartási adatokat kézzel.",
 "errors.censo.certificado_not_a_pdf": "A megadott fájl nem PDF; a Sede-ről letöltött Certificado de Situación Censal szükséges.",
 "errors.context_labels.accepted": "elfogadott",
 "errors.context_labels.actual_value": "tényleges érték",
@@ -688,7 +688,7 @@
 "errors.refused.canonical_withholding_observation_mutation": "Az időszak forrásadó-levonási bizonyítékainak módosítása elutasítva.",
 "errors.refused.canonical_withholding_producer": "A forrásadó-levonási bizonyítékok nem felelnek meg egyetlen támogatott nyomtatvány-útvonalnak sem.",
 "errors.refused.canonical_withholding_recognition": "A megadott bizonyítékokból nem határozható meg a forrásadó-levonás elszámolási időpontja.",
-"errors.refused.censal_read_identity": "A nyilvántartási olvasás nem ehhez a profilhoz tartozó adózóé.",
+"errors.refused.censal_read_identity": "Az adózói nyilvántartási olvasás nem ehhez a profilhoz tartozó adózóé.",
 "errors.refused.clave_credentials_incomplete": "A kiválasztott Cl@ve hitelesítési módból hiányzik egy szükséges hitelesítő adat.",
 "errors.refused.credit_resolution_refused": "A feloldás nem lett mentve.",
 "errors.refused.credit_resolution_revision_conflict": "A feloldás megváltozott, amióta elolvastad; olvasd be újra mentés előtt.",
@@ -1132,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b903f94b7e60e8a89a3fb58c1bed719b3ae08d0c2d7ce575841603a0f0344e07"
+"source_sha256": "8dd8d34eb9c51cdbc4dc67df4a077c930f319cbff127bebe50f0b4e0935bed93"
 }
