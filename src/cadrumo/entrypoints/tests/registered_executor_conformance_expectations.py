@@ -219,12 +219,16 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
         RegisteredExecutorConformanceCase(
             "user-profile.record-groups", OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE
         ),
-        RegisteredExecutorConformanceCase(
-            "workbench.generation",
-            OperationTerminalCondition.REFUSED,
-            OperationEffect.NONE,
-            (),
-            expected_refusal_ref="REFUSED_PROFILE_ACCESS",
+        # The matrix composes neither workbench read with its host reader, and each refuses without one.
+        *(
+            RegisteredExecutorConformanceCase(
+                definition_id,
+                OperationTerminalCondition.REFUSED,
+                OperationEffect.NONE,
+                (),
+                expected_refusal_ref="REFUSED_PROFILE_ACCESS",
+            )
+            for definition_id in ("workbench.generation", "workbench.home")
         ),
         # Each workbench read is a single-phase owner read that publishes its own
         # definition id and settles NONE. Its live-human CLI/TUI requirement is an
