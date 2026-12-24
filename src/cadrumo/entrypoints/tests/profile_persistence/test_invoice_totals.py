@@ -82,7 +82,7 @@ class _Store:
         self.repository.save(catalogue, operation=self.operation)
         self.repository.adopt_stored_layout(operation=self.operation)
 
-    def rewrite_stored_field(self, invoice: Invoice, field: str, value: str) -> None:
+    def rewrite_stored_field(self, invoice: Invoice, field: str, value: object) -> None:
         """Rewrite one field in the invoice's encrypted row, and nothing else of it."""
 
         def mutate(envelope: dict[str, Any]) -> None:
@@ -345,6 +345,23 @@ def test_a_stored_invoice_full_validation_refuses_is_counted_and_left_out(
 
     assert _amounts(answer) == _decimals("100.00", "21.00", "0", "0", "121.00")
     assert (answer.count, answer.included_count, answer.unreadable_count, answer.complete) == (2, 1, 1, False)
+
+
+@pytest.mark.parametrize("field", ["counterparty_tax_id", "collected_on_behalf_of_tax_id"])
+@pytest.mark.parametrize("stored", [15016, ["B00015016"], {"value": "B00015016"}], ids=["number", "list", "object"])
+def test_a_stored_invoice_whose_tax_identifier_is_not_text_is_counted_and_left_out(
+    store: _Store, field: str, stored: object
+) -> None:
+    broken = store.invoice("F-2", base="300.00", iva="63.00")
+    received = store.invoice("C-1", base="30.00", iva="6.30", kind=InvoiceKind.RECEIVED)
+    store.save(store.invoice("F-1"), broken, received)
+    store.rewrite_stored_field(broken, field, stored)
+
+    issued, other_kind = store.ask(), store.ask(kind=InvoiceKind.RECEIVED)
+
+    assert _amounts(issued) == _decimals("100.00", "21.00", "0", "0", "121.00")
+    assert (issued.count, issued.included_count, issued.unreadable_count, issued.complete) == (2, 1, 1, False)
+    assert (other_kind.count, other_kind.unreadable_count, other_kind.complete) == (1, 0, True)
 
 
 def test_an_invoice_that_accrues_outside_the_dates_is_in_the_total_and_counted(store: _Store) -> None:

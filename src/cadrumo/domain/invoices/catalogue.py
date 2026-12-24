@@ -245,6 +245,7 @@ class InvoiceCatalogue(BaseModel):
 
 
 _INVOICE_KIND_TOKENS: Final[frozenset[str]] = frozenset(member.value for member in InvoiceKind)
+_TAX_ID_FIELDS: Final = ("counterparty_tax_id", "collected_on_behalf_of_tax_id")
 
 
 @final
@@ -348,6 +349,9 @@ class StoredInvoiceCatalogue:
         answered: dict[str, Invoice | None] = {}
         with invoice_validation_pass(authority, memo=memo) as active_memo:
             for invoice_id, record in self._records_of(kind):
+                if not _tax_ids_are_text(record):
+                    answered[invoice_id] = None
+                    continue
                 try:
                     invoice = _validate_stored_invoice(invoice_id, record, authority=authority, memo=active_memo)
                 except InvoiceValidationError:
@@ -410,6 +414,15 @@ class StoredInvoiceCatalogue:
                 if kind is None or invoice.kind is kind:
                     selected.append(invoice)
         return tuple(selected)
+
+
+def _tax_ids_are_text(record: Mapping[str, object]) -> bool:
+    """Whether each tax identifier of a stored record is text or absent.
+
+    The identifier's normaliser takes text only, and fails on anything else with
+    an error that is no validation refusal.
+    """
+    return all(isinstance(record.get(name), str | None) for name in _TAX_ID_FIELDS)
 
 
 def _validate_stored_invoice(
