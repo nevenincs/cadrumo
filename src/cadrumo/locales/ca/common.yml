@@ -7619,6 +7619,18 @@ mcp:
       vàlida d'AEAT. Pots iniciar la sessió a AEAT amb el mètode configurat per la
       persona executant next_call; un inici de sessió amb Cl@ve Móvil espera l'aprovació
       de la persona al seu telèfon
+    brief_view: 'Aquestes són files breus. ``full_rows`` és la crida que llegeix sencer
+      aquest mateix resultat, i ``one_row`` anomena l''operació que llegeix una sola
+      fila pel seu id. No sumis les files: els seus imports no porten signe, i una
+      pàgina pot contenir només una part de la llista. Quan es dona ``totals_from``,
+      anomena l''operació que cal fer servir per als totals.'
+    brief_view_invoices: Un import en euros nul vol dir que la factura encara no té
+      cap tipus de canvi desat; no és zero. En una factura rectificativa, ``effect``
+      diu si els seus imports redueixen (``reduces``) o augmenten (``increases``)
+      el que s'havia facturat; ``unresolved`` vol dir que la fila sola no ho pot dir,
+      per exemple perquè el document substitueix les xifres de la factura original.
+    brief_view_not_offered: Aquest és el document sencer. La vista breu només cobreix
+      els resultats de %{operations}.
     casillas_detail: 'Les files són resums: llegeix-ne una de completa amb ``query=casilla``,
       ``casilla=<casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``'
     cursor_citation_only: cursor només s'aplica a una cita exacta el text de la qual
@@ -7882,7 +7894,11 @@ mcp:
         dels seus elements, porta recovery_action_ids, cada acció una sola vegada.
         Un resultat ``succeeded`` que anomena exactament una transacció o factura
         porta ``record``: la seva ``view``, ``params`` amb ``select``, i ``link``,
-        l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona'
+        l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona. ``view=brief``
+        serveix cada fila d''un resultat en forma de llista només amb els camps que
+        la identifiquen i la resumeixen, per a %{operations}, i el seu membre ``view``
+        diu què s''ha omès i on llegir la resta; deixa ``view`` fora per obtenir el
+        document sencer'
       title: Llegir el resultat d'una operació
     result_page:
       description: Llegeix una pàgina acotada d'un resultat assentat, amb comprovacions

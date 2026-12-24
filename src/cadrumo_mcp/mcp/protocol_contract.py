@@ -41,6 +41,7 @@ from cadrumo_client.transport.frontend_client_contracts import (
 )
 
 from .bounded_pages import REPLY_BYTES, ROWS_MAX
+from .brief_rows import VIEW_ARGUMENT, ResultView, brief_operations
 from .reply_detail import DETAIL_ARGUMENT, ReplyDetail
 from .served_words import McpNotice, argument_description_key, notice, tool_word, tool_word_key
 from .view_register import VIEW_PAGE_MAX
@@ -103,6 +104,7 @@ _TEXT: _FieldSchema = {"type": "string"}
 _DOC: _FieldSchema = {"type": "object"}
 _FLAG: _FieldSchema = {"type": "boolean"}
 _DETAIL: _FieldSchema = {"type": "string", "enum": [detail.value for detail in ReplyDetail]}
+_VIEW: _FieldSchema = {"type": "string", "enum": [view.value for view in ResultView]}
 SEARCH_PAGE_DEFAULT = 10
 """How many operations a search page holds when the call names no limit: few, so a page is cheap to read."""
 SEARCH_PAGE_MAX = 200
@@ -279,7 +281,7 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, _ToolSchema, ToolHints], ...]] = (
     ),
     (
         "result",
-        _schema({"result": _DOC}),
+        _schema({"result": _DOC}, {VIEW_ARGUMENT: _VIEW}),
         _reads(),
     ),
     (
@@ -345,6 +347,8 @@ def _description_values(name: str, language: str) -> dict[str, object]:
         return {"reply_kb": REPLY_BYTES // 1000}
     if name == "search":
         return {"page_default": SEARCH_PAGE_DEFAULT, "page_max": SEARCH_PAGE_MAX}
+    if name == "result":
+        return {"operations": brief_operations()}
     if name == "execute":
         return {"person_act_remedy": notice(McpNotice.PERSON_ACT_REMEDY, language)}
     return {}

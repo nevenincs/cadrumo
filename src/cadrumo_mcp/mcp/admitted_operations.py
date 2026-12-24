@@ -74,6 +74,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
+from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, names_vocabulary, payload_vocabulary
@@ -998,6 +999,14 @@ def _result(
             reply["recovery_operation_ids"] = list(operation_ids)
     elif actions := published_recovery_actions(document):
         reply["recovery_action_ids"] = list(dict.fromkeys(actions))
+    if args.get(VIEW_ARGUMENT) == ResultView.BRIEF and document.get("outcome") == "success":
+        reply |= brief_view(
+            None if projection is None else projection.definition_id,
+            request.operation_id,
+            document,
+            binding.language,
+            admits=binding.surface.admits,
+        )
     return reply
 
 

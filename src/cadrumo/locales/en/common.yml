@@ -7451,6 +7451,18 @@ mcp:
       AEAT session. You may start the AEAT sign-in with the person's configured method
       by running next_call; a Cl@ve Móvil sign-in waits for the person's approval
       on their phone
+    brief_view: 'These are brief rows. ``full_rows`` is the call that reads this same
+      result whole, and ``one_row`` names the operation that reads a single row by
+      its id. Do not add the rows up: their amounts carry no sign, and a page may
+      hold only part of the list. When ``totals_from`` is given, it names the operation
+      to use for totals.'
+    brief_view_invoices: A null euro amount means the invoice has no stored exchange
+      rate yet; it is not zero. On a factura rectificativa, ``effect`` says whether
+      its amounts reduce (``reduces``) or increase (``increases``) what was invoiced;
+      ``unresolved`` means the row alone cannot say, for example because the document
+      replaces the original invoice's figures.
+    brief_view_not_offered: This is the whole document. The brief view covers only
+      the results of %{operations}.
     casillas_detail: 'Rows are summaries: read one in full with query=casilla, casilla=<casilla_id>
       and the same modelo, filing_year and period'
     cursor_citation_only: cursor applies only to an exact citation whose text is too
@@ -7688,7 +7700,10 @@ mcp:
         some of its items, carries recovery_action_ids, each action once. A succeeded
         result that names exactly one transaction or invoice carries record: its view,
         ``params`` with select, and link, the ``cadrumo://view`` link that opens that
-        record for the person'
+        record for the person. ``view=brief`` serves each row of a list result with
+        only the fields that identify and summarise it, for %{operations}, and its
+        ``view`` member says what was left out and where to read the rest; leave ``view``
+        out for the whole document'
       title: Read an operation's result
     result_page:
       description: Read one bounded settled result page with fresh disclosure checks;

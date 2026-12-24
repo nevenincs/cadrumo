@@ -37,7 +37,7 @@ _STATUS_DENIAL: Final = ("denial", "human_resume_refusal", "recovery_remaining_s
 _SETTLED_FACTS: Final = ("effect", "failure_error_code", "diagnostic_ref")
 """The observed facts of a settled operation its completion does not repeat; the last two are null unless it failed."""
 
-_DOCUMENT_ENVELOPE: Final = frozenset({"definition_contract_digest", "result_projection_version", "result_schema"})
+DOCUMENT_ENVELOPE: Final = frozenset({"definition_contract_digest", "result_projection_version", "result_schema"})
 """The members of a result document that name its schema rather than say what happened."""
 
 
@@ -96,6 +96,6 @@ def _compact_execution(value: dict[str, Any]) -> dict[str, Any]:
         del compact["start"]
     compact["receipt"] = {"operation_id": value["receipt"]["operation_id"]}
     if (document := _member(completion, "document")) is not None:
-        released = {name: item for name, item in document.items() if name not in _DOCUMENT_ENVELOPE}
+        released = {name: item for name, item in document.items() if name not in DOCUMENT_ENVELOPE}
         compact["completion"] = {**completion, "document": released}
     return compact

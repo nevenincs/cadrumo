@@ -7598,6 +7598,19 @@ mcp:
     aeat_sign_in_remedy: A profil AEAT-hozzáférése teljes, de nincs érvényes AEAT-munkamenete.
       A next_call futtatásával elindíthatod az AEAT-bejelentkezést a felhasználó beállított
       módszerével; a Cl@ve Móvil bejelentkezés a felhasználó jóváhagyására vár a telefonján
+    brief_view: 'Ezek rövid sorok. A ``full_rows`` az a hívás, amely ugyanezt az eredményt
+      teljes egészében olvassa be, a ``one_row`` pedig azt a műveletet nevezi meg,
+      amely egyetlen sort olvas be az azonosítója alapján. Ne add össze a sorokat:
+      az összegeknek nincs előjele, és egy lap a listának csak egy részét tartalmazhatja.
+      Ha a ``totals_from`` meg van adva, az összesítésekhez használandó műveletet
+      nevezi meg.'
+    brief_view_invoices: A null euróösszeg azt jelenti, hogy a számlához még nincs
+      tárolt árfolyam; ez nem nulla. Helyesbítő számlánál az ``effect`` megmondja,
+      hogy az összege csökkenti (``reduces``) vagy növeli (``increases``) a számlázott
+      összeget; az ``unresolved`` azt jelenti, hogy ez a sorból önmagában nem állapítható
+      meg, például mert a dokumentum az eredeti számla számadatait váltja fel.
+    brief_view_not_offered: 'Ez a teljes dokumentum. A rövid nézet csak ezek eredményére
+      vonatkozik: %{operations}.'
     casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a ``query=casilla``,
       ``casilla=<casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period``
       értékekkel olvass'
@@ -7866,7 +7879,11 @@ mcp:
         hordoz, minden intézkedést egyszer. Az a ``succeeded`` eredmény, amely pontosan
         egy tranzakciót vagy számlát nevez meg, ``record`` mezőt hordoz: a ``view``
         értékét, a ``params`` értéket a ``select`` mezővel, és a ``link`` értéket,
-        azt a ``cadrumo://view`` hivatkozást, amely megnyitja azt a rekordot a felhasználónak'
+        azt a ``cadrumo://view`` hivatkozást, amely megnyitja azt a rekordot a felhasználónak.
+        A ``view=brief`` a lista eredményének minden sorát csak az azt azonosító és
+        összefoglaló mezőkkel adja vissza ezeknél: %{operations}, a ``view`` tagja
+        pedig megmondja, mi maradt ki, és hol olvasható a többi; ha a teljes dokumentumot
+        szeretnéd, hagyd el a ``view``-t'
       title: Művelet eredményének olvasása
     result_page:
       description: Beolvas egy korlátos, rendeződött eredménylapot friss közzétételi

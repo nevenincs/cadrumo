@@ -7627,6 +7627,18 @@ mcp:
       ninguna sesión válida de AEAT. Puedes iniciar sesión en AEAT con el método configurado
       por la persona ejecutando next_call; un inicio de sesión con Cl@ve Móvil espera
       la aprobación de la persona en su teléfono
+    brief_view: 'Estas son filas breves. ``full_rows`` es la llamada que lee este
+      mismo resultado entero, y ``one_row`` nombra la operación que lee una sola fila
+      por su id. No sumes las filas: sus importes no llevan signo, y una página puede
+      contener solo una parte de la lista. Cuando se indica ``totals_from``, nombra
+      la operación que hay que usar para los totales.'
+    brief_view_invoices: Un importe en euros nulo significa que la factura aún no
+      tiene un tipo de cambio guardado; no es cero. En una factura rectificativa,
+      ``effect`` indica si sus importes reducen (``reduces``) o aumentan (``increases``)
+      lo facturado; ``unresolved`` significa que la fila por sí sola no puede decirlo,
+      por ejemplo porque el documento sustituye las cifras de la factura original.
+    brief_view_not_offered: Este es el documento entero. La vista breve solo abarca
+      los resultados de %{operations}.
     casillas_detail: 'Las filas son resúmenes: lee una completa con ``query=casilla``,
       ``casilla=<casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``'
     cursor_citation_only: cursor solo se aplica a una cita exacta cuyo texto es demasiado
@@ -7887,7 +7899,10 @@ mcp:
         recovery_action_ids, cada acción una sola vez. Un resultado ``succeeded``
         que nombra exactamente una transacción o factura lleva ``record``: su ``view``,
         ``params`` con ``select``, y ``link``, el enlace ``cadrumo://view`` que abre
-        ese registro para la persona'
+        ese registro para la persona. ``view=brief`` sirve cada fila de un resultado
+        de lista solo con los campos que la identifican y resumen, para %{operations},
+        y su miembro ``view`` indica qué se omitió y dónde leer el resto; omite ``view``
+        para obtener el documento entero'
       title: Leer el resultado de una operación
     result_page:
       description: Lee una página acotada de un resultado asentado, con comprobaciones
