@@ -9,13 +9,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
 
+from ...core.decimal.constants import ZERO
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction
 from ..aggregation.currency_predicates import effective_eur_amount, is_non_eur_without_conversion
 
-_ZERO = Decimal("0")
 _LOG = logging.getLogger(__name__)
 
 
@@ -23,8 +23,8 @@ _LOG = logging.getLogger(__name__)
 class BusinessMoneyContribution:
     """One row's gross EUR income and expense, and whether a foreign amount lacks its euro value."""
 
-    income: Decimal = _ZERO
-    expense: Decimal = _ZERO
+    income: Decimal = ZERO
+    expense: Decimal = ZERO
     unconverted: bool = False
 
 

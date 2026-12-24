@@ -28,6 +28,7 @@ from decimal import Decimal
 from typing import Final, override
 
 from ...core.aggregation import RetencionScheme
+from ...core.decimal.constants import ZERO
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -58,7 +59,6 @@ _PROFESSIONAL_SCHEME: Final = "actividades_profesionales"
 _OTHER_ACTIVITY_SCHEME: Final = "actividades_economicas"
 _PROFESSIONAL_CLAVE: Final = "G"
 _OTHER_ACTIVITY_CLAVE: Final = "H"
-_ZERO: Final = Decimal("0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,13 +107,13 @@ class _YearFindings:
     def add(self, quarter: ReceivedInvoiceWithholding) -> None:
         for observation in quarter.observations:
             invoice_id = observation.source_object_id
-            self.declared[invoice_id] = self.declared.get(invoice_id, _ZERO) + observation.retencion_amount
+            self.declared[invoice_id] = self.declared.get(invoice_id, ZERO) + observation.retencion_amount
             # A later payment restates what is outstanding, or settles it.
             self.partly_paid.pop(invoice_id, None)
         for finding in quarter.findings:
             if finding.kind is ReceivedInvoiceWithholdingFindingKind.PARTLY_PAID:
                 self.partly_paid[finding.invoice_id] = replace(
-                    finding, recognised_retencion=self.declared.get(finding.invoice_id, _ZERO)
+                    finding, recognised_retencion=self.declared.get(finding.invoice_id, ZERO)
                 )
             else:
                 self.held_back.setdefault((finding.invoice_id, finding.kind), finding)
@@ -171,7 +171,7 @@ def read_annual_invoice_percepciones(
                     invoice_id=invoice.invoice_id,
                     invoice_number=invoice.invoice_number,
                     counterparty_name=invoice.counterparty_name,
-                    retencion=invoice.retention_amount or _ZERO,
+                    retencion=invoice.retention_amount or ZERO,
                 )
     return AnnualInvoicePercepciones(
         observations=tuple(observations),
@@ -211,16 +211,16 @@ def _percepcion(
         percibido_dinerario=row.taxable_base,
         retencion_practicada=row.retencion_amount,
         base_retenciones=row.taxable_base,
-        incapacity_cash_perception=_ZERO,
-        incapacity_cash_withholding=_ZERO,
-        incapacity_kind_value=_ZERO,
-        incapacity_kind_ingreso_a_cuenta=_ZERO,
-        incapacity_kind_repercutido=_ZERO,
-        foral_retention_estatal=_ZERO,
-        foral_retention_navarra=_ZERO,
-        foral_retention_araba=_ZERO,
-        foral_retention_gipuzkoa=_ZERO,
-        foral_retention_bizkaia=_ZERO,
+        incapacity_cash_perception=ZERO,
+        incapacity_cash_withholding=ZERO,
+        incapacity_kind_value=ZERO,
+        incapacity_kind_ingreso_a_cuenta=ZERO,
+        incapacity_kind_repercutido=ZERO,
+        foral_retention_estatal=ZERO,
+        foral_retention_navarra=ZERO,
+        foral_retention_araba=ZERO,
+        foral_retention_gipuzkoa=ZERO,
+        foral_retention_bizkaia=ZERO,
     )
 
 
@@ -242,7 +242,7 @@ def _clave_and_subclave(scheme: RetencionScheme, invoice: Invoice, *, authority:
         )
     else:
         raise AssertionError(f"a received invoice's activity retención has no other scheme: {scheme!r}")
-    base, retencion = invoice.base_total, invoice.retention_amount or _ZERO
+    base, retencion = invoice.base_total, invoice.retention_amount or ZERO
     settled = [subclave for subclave, rate in by_subclave.items() if conforms_to_fixed_rate(base, retencion, rate)]
     return clave, settled[0] if len(settled) == 1 else ""
 

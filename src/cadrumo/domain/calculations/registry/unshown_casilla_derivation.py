@@ -19,6 +19,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Final
 
 from ....core.casilla_id import CasillaId
+from ....core.decimal.constants import ZERO
 from .ids import FormulaId, LegalRefId, ParameterId, SourceRefId
 from .schema_base import CasillaSignConstraint
 
@@ -26,8 +27,6 @@ if TYPE_CHECKING:
     from .schema import FormulaDefinition, ModeloRevision
     from .schema_formula import FormulaExpression
     from .schema_surfaces import CasillaDefinition
-
-_ZERO: Final = Decimal("0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,14 +83,14 @@ def settled_unshown_casilla(
         non_negative_parameters=frozenset(
             parameter.id
             for parameter in revision.parameters
-            if parameter.values and all(dated.value >= _ZERO for dated in parameter.values)
+            if parameter.values and all(dated.value >= ZERO for dated in parameter.values)
         ),
     )
     found = reading.casilla(casilla_id)
     if found.lower is not None and found.lower == found.upper:
         value = found.lower
-    elif positive_part_only and found.upper is not None and found.upper <= _ZERO:
-        value = _ZERO
+    elif positive_part_only and found.upper is not None and found.upper <= ZERO:
+        value = ZERO
     else:
         return None
     if not reading.formulas_read:
@@ -172,15 +171,15 @@ class _DesignReading:
             return _UNKNOWN
         found = self._expression(base)
         return _Range(
-            _ZERO if found.lower is not None and found.lower >= _ZERO else None,
-            _ZERO if found.upper is not None and found.upper <= _ZERO else None,
+            ZERO if found.lower is not None and found.lower >= ZERO else None,
+            ZERO if found.upper is not None and found.upper <= ZERO else None,
         )
 
 
 def _admitted_range(casilla: CasillaDefinition) -> _Range:
     """The range the edition admits in a box, by the sign it declares for it."""
     if casilla.constraints is not None and casilla.constraints.sign == CasillaSignConstraint.NON_NEGATIVE:
-        return _Range(lower=_ZERO)
+        return _Range(lower=ZERO)
     return _UNKNOWN
 
 
@@ -188,8 +187,8 @@ def _total(ranges: Sequence[_Range]) -> _Range:
     lowers = [item.lower for item in ranges if item.lower is not None]
     uppers = [item.upper for item in ranges if item.upper is not None]
     return _Range(
-        sum(lowers, _ZERO) if len(lowers) == len(ranges) else None,
-        sum(uppers, _ZERO) if len(uppers) == len(ranges) else None,
+        sum(lowers, ZERO) if len(lowers) == len(ranges) else None,
+        sum(uppers, ZERO) if len(uppers) == len(ranges) else None,
     )
 
 
