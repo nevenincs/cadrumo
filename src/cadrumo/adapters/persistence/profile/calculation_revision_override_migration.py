@@ -51,7 +51,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from weakref import WeakSet
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, InstanceOf
 
 from ....core.logging import get_logger
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -62,6 +62,7 @@ from ....domain.modelos.calculation_repository import CalculationRevisionPersist
 from ....domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,
+    RevisionsValidatedOnFirstRead,
     derive_calculation_revision_id_from_revision,
 )
 from ....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
@@ -122,7 +123,9 @@ class CalculationRevisionOverrideMigrationResult(BaseModel):
 
     model_config = _STRICT_FROZEN
 
-    catalogue: CalculationRevisionCatalogue
+    # Held as given: validating it again would decode every revision a
+    # catalogue read from storage holds undecoded.
+    catalogue: InstanceOf[CalculationRevisionCatalogue]
     rekeyed_revisions: tuple[CalculationRevisionIdRemap, ...] = ()
     rekeyed_override_keys: tuple[RelationOverrideRekey, ...] = ()
     unchanged_revision_ids: tuple[str, ...] = ()
@@ -258,10 +261,35 @@ def _rekeyed_overrides_for_revision(
     return dict(sorted(rekeyed.items())), tuple(moves)
 
 
+def _revisions_to_examine(
+    catalogue: CalculationRevisionCatalogue,
+    stored_override_keys: Mapping[str, frozenset[str] | None] | None,
+    *,
+    join: Mapping[RelationId, BindingId],
+    join_targets: frozenset[BindingId],
+) -> tuple[str, ...]:
+    """The stored keys of the revisions this run must decode, in id order.
+
+    Without the stored override keys every revision is decoded. With them, a
+    revision holding no override is skipped, and so is one whose every key is
+    a join target and no retired relation id: the rekey leaves such a key as it
+    is without consulting the snapshot, and distinct keys cannot fold onto one
+    binding, so that revision can neither change nor be refused.
+    """
+    if stored_override_keys is None:
+        return tuple(sorted(catalogue.revisions))
+    examined: list[str] = []
+    for key, override_keys in stored_override_keys.items():
+        if override_keys is None or any(name in join or name not in join_targets for name in override_keys):
+            examined.append(key)
+    return tuple(sorted(examined))
+
+
 def rekey_calculation_revision_overrides(
     catalogue: CalculationRevisionCatalogue,
     *,
     operation: PinnedAuthorityOperation,
+    stored_override_keys: Mapping[str, frozenset[str] | None] | None = None,
 ) -> CalculationRevisionOverrideMigrationResult:
     """Rekey every stored relation override onto its binding id, in memory.
 
@@ -274,9 +302,14 @@ def rekey_calculation_revision_overrides(
     Args:
         catalogue: The catalogue as read from storage.
         operation: Existing generation-pinned authority operation.
+        stored_override_keys: The override keys each revision of ``catalogue``
+            holds as stored, as its repository reports them; only the revisions
+            those keys show could change or be refused are decoded. ``None``
+            decodes every revision.
 
     Returns:
         The migrated catalogue plus the identifier-only record of what moved.
+        A catalogue nothing changed in is returned as it was given.
 
     Raises:
         OrphanedRelationOverrideError: A stored override key could not be
@@ -284,11 +317,12 @@ def rekey_calculation_revision_overrides(
     """
     join = bundled_relation_binding_join()
     join_targets = bundled_relation_binding_join_targets()
-    migrated: dict[str, CalculationRevision] = {}
+    revisions = catalogue.revisions
+    rekeyed_by_key: dict[str, CalculationRevision] = {}
     remaps: list[CalculationRevisionIdRemap] = []
     moves: list[RelationOverrideRekey] = []
-    unchanged: list[str] = []
-    for revision in sorted(catalogue.values(), key=lambda item: item.calculation_revision_id):
+    for key in _revisions_to_examine(catalogue, stored_override_keys, join=join, join_targets=join_targets):
+        revision = revisions[key]
         rekeyed, revision_moves = _rekeyed_overrides_for_revision(
             revision,
             join=join,
@@ -296,8 +330,6 @@ def rekey_calculation_revision_overrides(
             operation=operation,
         )
         if not revision_moves and rekeyed == dict(revision.relation_overrides):
-            migrated[revision.calculation_revision_id] = revision
-            unchanged.append(revision.calculation_revision_id)
             continue
         candidate = revision.model_copy(update={"relation_overrides": rekeyed})
         recomputed = derive_calculation_revision_id_from_revision(candidate)
@@ -315,16 +347,7 @@ def rekey_calculation_revision_overrides(
                     "calculation_revision_id": revision.calculation_revision_id,
                 },
             )
-        if recomputed in migrated:
-            raise CalculationRevisionPersistenceError(
-                "two calculation revisions collide on one content address after rekeying",
-                translated_message=MIGRATION_MESSAGE,
-                context={
-                    "reason": "rekeyed_revision_id_collision",
-                    "calculation_revision_id": recomputed,
-                },
-            )
-        migrated[recomputed] = rekeyed_revision
+        rekeyed_by_key[key] = rekeyed_revision
         remaps.append(
             CalculationRevisionIdRemap(
                 previous_calculation_revision_id=revision.calculation_revision_id,
@@ -333,14 +356,51 @@ def rekey_calculation_revision_overrides(
             ),
         )
         moves.extend(revision_moves)
+    unchanged = tuple(sorted(key for key in revisions if key not in rekeyed_by_key))
+    if not rekeyed_by_key:
+        return CalculationRevisionOverrideMigrationResult(catalogue=catalogue, unchanged_revision_ids=unchanged)
+    occupied = set(unchanged)
+    for rekeyed_revision in rekeyed_by_key.values():
+        recomputed = rekeyed_revision.calculation_revision_id
+        if recomputed in occupied:
+            raise CalculationRevisionPersistenceError(
+                "two calculation revisions collide on one content address after rekeying",
+                translated_message=MIGRATION_MESSAGE,
+                context={
+                    "reason": "rekeyed_revision_id_collision",
+                    "calculation_revision_id": recomputed,
+                },
+            )
+        occupied.add(recomputed)
     return CalculationRevisionOverrideMigrationResult(
         # The loaded catalogue was validated against its joined authorities; a
         # fresh constructor would re-run rectificativa validation without them.
-        catalogue=catalogue.model_copy(update={"revisions": dict(sorted(migrated.items()))}),
+        catalogue=catalogue.model_copy(update={"revisions": _with_rekeyed(revisions, rekeyed_by_key)}),
         rekeyed_revisions=tuple(remaps),
         rekeyed_override_keys=tuple(moves),
-        unchanged_revision_ids=tuple(sorted(unchanged)),
+        unchanged_revision_ids=unchanged,
     )
+
+
+def _with_rekeyed(
+    revisions: Mapping[str, CalculationRevision],
+    rekeyed_by_key: Mapping[str, CalculationRevision],
+) -> Mapping[str, CalculationRevision]:
+    """``revisions`` with each revision stored under a key of ``rekeyed_by_key`` replaced by its rekeyed one.
+
+    Revisions validated on first read stay undecoded, so a write carries every
+    revision this run did not rekey over as its stored bytes.
+    """
+    if isinstance(revisions, RevisionsValidatedOnFirstRead):
+        derived = revisions
+        for key in rekeyed_by_key:
+            derived = derived.without(key)
+        for rekeyed_revision in rekeyed_by_key.values():
+            derived = derived.with_revision(rekeyed_revision)
+        return derived
+    kept = {key: revision for key, revision in revisions.items() if key not in rekeyed_by_key}
+    kept.update((revision.calculation_revision_id, revision) for revision in rekeyed_by_key.values())
+    return dict(sorted(kept.items()))
 
 
 def migrate_stored_relation_overrides_to_binding_ids(
@@ -362,6 +422,9 @@ def migrate_stored_relation_overrides_to_binding_ids(
     A catalogue with no override has nothing to rekey or refuse, so when the
     repository already knows that of the row's exact bytes, nothing is read. The
     caller's own guarded read still validates the catalogue before any write.
+    Otherwise only the revisions whose stored override keys could need a rekey
+    or a refusal are decoded; the others stay undecoded, and a write carries
+    them over as their stored bytes.
 
     Args:
         repository: The bucket-bound calculation-revision catalogue repository.
@@ -380,7 +443,9 @@ def migrate_stored_relation_overrides_to_binding_ids(
     if repository in _SETTLED_REPOSITORIES or repository.stored_catalogue_is_known_override_free():
         return None
     catalogue, expected_revision_id = repository.load_revisioned(operation=operation)
-    result = rekey_calculation_revision_overrides(catalogue, operation=operation)
+    result = rekey_calculation_revision_overrides(
+        catalogue, operation=operation, stored_override_keys=repository.stored_relation_override_keys(catalogue)
+    )
     if not result.changed:
         _SETTLED_REPOSITORIES.add(repository)
         return result

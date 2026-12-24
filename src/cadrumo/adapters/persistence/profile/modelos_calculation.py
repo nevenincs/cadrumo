@@ -477,6 +477,13 @@ class _RevisionLayout:
     """The JSON of the registry coordinate each revision's stored JSON names, by stored key, when it names one."""
     amended: frozenset[str]
     """The stored keys whose revision's JSON states an amendment identity; only these can be rectificativas."""
+    relation_override_keys: Mapping[str, frozenset[str] | None]
+    """The relation override keys each revision's stored JSON holds, by stored key, for those holding any.
+
+    A revision whose ``relation_overrides`` member is absent or the empty
+    object holds none, as it validates to none; one whose member is not an
+    object maps to ``None``, left to its own read to refuse.
+    """
 
     @property
     def names_every_work_unit(self) -> bool:
@@ -562,6 +569,7 @@ def _split_catalogue(payload: bytes) -> _SplitCatalogue | None:
             identities=located.identities,
             coordinates=located.coordinates,
             amended=frozenset(located.amended),
+            relation_override_keys=located.relation_override_keys,
         ),
     )
 
@@ -650,6 +658,7 @@ class _LocatedRevisions:
     identities: dict[str, str]
     coordinates: dict[str, str]
     amended: set[str]
+    relation_override_keys: dict[str, frozenset[str] | None]
 
 
 def _located_revisions(text: str) -> _LocatedRevisions:
@@ -672,6 +681,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
     identities: dict[str, str] = {}
     coordinates: dict[str, str] = {}
     amended: set[str] = set()
+    relation_override_keys: dict[str, frozenset[str] | None] = {}
 
     def revision_end(key: str, value_start: int) -> int:
         if text[value_start] != "{":
@@ -689,6 +699,11 @@ def _located_revisions(text: str) -> _LocatedRevisions:
                 coordinates[key] = json.dumps(coordinate)
             if revision.get("amendment_identity") is not None:
                 amended.add(key)
+            overrides: object = revision.get("relation_overrides", {})
+            if overrides != {}:
+                relation_override_keys[key] = (
+                    frozenset(str(name) for name in overrides) if isinstance(overrides, dict) else None
+                )
             with contextlib.suppress(ValueError):
                 digest = saved_rendering_reference_digest(revision.get("rendering_snapshot"))
                 if digest is not None:
@@ -719,6 +734,7 @@ def _located_revisions(text: str) -> _LocatedRevisions:
         identities=identities,
         coordinates=coordinates,
         amended=amended,
+        relation_override_keys=relation_override_keys,
     )
 
 
@@ -2003,6 +2019,26 @@ class CalculationRevisionCatalogueRepository:
         )
         return digest is not None and digest in _OVERRIDE_FREE_PAYLOADS
 
+    def stored_relation_override_keys(
+        self, catalogue: CalculationRevisionCatalogue
+    ) -> Mapping[str, frozenset[str] | None] | None:
+        """The relation override keys each revision of ``catalogue`` holds as stored, decoding no revision.
+
+        Known only for the catalogue this repository's last read returned from
+        a payload it split into its revisions; ``None`` otherwise. Bytes found
+        to hold no override are remembered as such, so a later operation need
+        not read them again.
+        """
+        loaded = self._loaded
+        if loaded is None or loaded.validated.catalogue is not catalogue:
+            return None
+        layout = loaded.validated.layout
+        if layout is None:
+            return None
+        if not layout.relation_override_keys:
+            _OVERRIDE_FREE_PAYLOADS.remember_override_free(loaded.payload)
+        return layout.relation_override_keys
+
     def _require_parent_coordinates(
         self,
         revisions: Iterable[CalculationRevision],
@@ -2265,6 +2301,7 @@ class CalculationRevisionCatalogueRepository:
         identities: dict[str, str] = {}
         coordinates: dict[str, str] = {}
         amended: set[str] = set()
+        relation_override_keys: dict[str, frozenset[str] | None] = {}
         for index, key in enumerate(catalogue.revisions):
             separator = "," if index else ""
             member = f'{separator}"{key}":'
@@ -2282,6 +2319,8 @@ class CalculationRevisionCatalogueRepository:
                     coordinates[key] = layout.coordinates[key]
                 if key in layout.amended:
                     amended.add(key)
+                if key in layout.relation_override_keys:
+                    relation_override_keys[key] = layout.relation_override_keys[key]
             else:
                 text, fingerprint = _revision_json(key, revision, base=base, context=revision_context)
                 work_units[key] = revision.work_unit_id
@@ -2291,6 +2330,8 @@ class CalculationRevisionCatalogueRepository:
                     renderings[key] = revision.rendering_snapshot.rendering_digest
                 if revision.amendment_identity is not None:
                     amended.add(key)
+                if revision.relation_overrides:
+                    relation_override_keys[key] = frozenset(revision.relation_overrides)
             value_start = offset + len(member)
             spans[key] = _MemberSpan(
                 member_start=offset + len(separator), value_start=value_start, value_end=value_start + len(text)
@@ -2314,6 +2355,7 @@ class CalculationRevisionCatalogueRepository:
                     identities=identities,
                     coordinates=coordinates,
                     amended=frozenset(amended),
+                    relation_override_keys=relation_override_keys,
                 ),
                 operation=operation,
                 serialized_from={key: ref(revision) for key, revision in touched.items()},

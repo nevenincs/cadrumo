@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     # pragma: no cover - typing-only boundary DTO (lives in core, not adapters)
     from ...core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
@@ -52,6 +52,18 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """Return whether the stored catalogue is already known to hold no relation override.
 
         ``False`` means unknown: the caller must read the catalogue to find out.
+        """
+        ...
+
+    def stored_relation_override_keys(
+        self, catalogue: CalculationRevisionCatalogue
+    ) -> Mapping[str, frozenset[str] | None] | None:
+        """Return the override keys each revision of ``catalogue`` holds as stored, decoding no revision.
+
+        ``catalogue`` must be the one this repository's last read returned. Only
+        revisions whose stored JSON holds an override appear, by stored key; a
+        revision whose override member is not an object maps to ``None``.
+        ``None`` means unknown: every revision must be decoded to find out.
         """
         ...
 

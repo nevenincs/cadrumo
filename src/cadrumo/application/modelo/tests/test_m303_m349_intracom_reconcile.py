@@ -165,6 +165,9 @@ class _InMemoryCalculationRevisionRepository:
     def stored_catalogue_is_known_override_free(self) -> bool:
         return False
 
+    def stored_relation_override_keys(self, catalogue: CalculationRevisionCatalogue) -> None:
+        return None
+
     def load_revisioned(
         self, *, operation: PinnedAuthorityOperation | None = None
     ) -> tuple[CalculationRevisionCatalogue, str]:
