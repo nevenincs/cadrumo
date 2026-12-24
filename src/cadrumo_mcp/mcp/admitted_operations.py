@@ -75,7 +75,7 @@ from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
-from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, search_operations
+from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, names_vocabulary, payload_vocabulary
 from .protocol_contract import (
     parse_model,
@@ -430,27 +430,17 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
         submission = _submission(client, contract, args, binding.language)
     except _ContractRefusedError as refused:
         # Nothing was submitted, and the wording quotes only the public contract.
-        return {"outcome": "refused", "code": "invalid_request", "message": str(refused)}
+        reply = {"outcome": "refused", "code": "invalid_request", "message": str(refused)}
+        if faults := _named_field_faults(description, args["payload"], binding.language):
+            reply |= _field_faults_refusal(binding, description, faults)
+        return reply
     submitted_at = time.monotonic()
     try:
         reply = _submit_runtime(client, contract, submission, args, deadline)
     except FrontendRefusedError as refused:
-        if refused.request_faults:
-            # The validators' own reasons, as the runtime returned them and the command line shows them.
-            return {
-                "outcome": "refused",
-                "code": refusal_code(refused),
-                "faults": [public_value(fault) for fault in refused.request_faults],
-            }
-        faults = _named_field_faults(refused, description, args["payload"], binding.language)
-        if not faults:
+        if refused.reason != AutomationCustodyCode.INVALID.value:
             raise
-        return {
-            "outcome": "refused",
-            "code": refusal_code(refused),
-            "faults": faults,
-            "faults_cover": notice(McpNotice.FAULTS_COVER, binding.language),
-        }
+        return _invalid_payload_refusal(refused, binding, description, args["payload"])
     except RefusalError as error:
         return _unresolved_submission(error, submission.request_id, definition_id)
     except TimeoutError:
@@ -574,23 +564,61 @@ def _complete_short_operation(
         response["completion"] = {"outcome": "unresolved", "code": refusal_code(error)}
 
 
-def _named_field_faults(
-    refused: FrontendRefusedError, description: OperationPublicDefinitionDescriptionV1, payload: object, language: str
-) -> list[dict[str, Any]]:
-    """Name the fields that explain why the runtime's request model refused a payload, where names do.
+def _invalid_payload_refusal(
+    refused: FrontendRefusedError,
+    binding: _Binding,
+    description: OperationPublicDefinitionDescriptionV1,
+    payload: object,
+) -> dict[str, Any]:
+    """Answer a payload the runtime refused as invalid with all that one corrected call needs.
 
-    A runtime that returns its model's faults is answered with those. This
-    explains a refusal that came with a code and nothing else. Which fields
-    the model requires and which it knows are in the schema already described,
-    so a missing or unknown field is named from there. Only a refusal the
-    runtime gave is explained: nothing is refused here, and these faults name
-    fields in fixed words, since no validator's message came with the code.
+    The runtime's faults are the validators' own reasons, as the command line
+    shows them. They can stop short of every field: a refusal carries a bounded
+    number of them, and a rule that fails before the fields are read hides the
+    rest. A missing or unknown field they do not name is added from the schema.
+    """
+    given = [public_value(fault) for fault in refused.request_faults]
+    located = {tuple(fault["location"]) for fault in given}
+    named = _named_field_faults(description, payload, binding.language)
+    faults = [*given, *(fault for fault in named if tuple(fault["location"]) not in located)]
+    reply: dict[str, Any] = {"outcome": "refused", "code": refusal_code(refused)}
+    if given:
+        return reply | {"faults": faults} | _signature_member(binding, description)
+    return reply | (
+        _field_faults_refusal(binding, description, faults) if faults else _signature_member(binding, description)
+    )
+
+
+def _field_faults_refusal(
+    binding: _Binding, description: OperationPublicDefinitionDescriptionV1, faults: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Return the members for faults named from the schema alone, saying what they do not cover."""
+    return {
+        "faults": faults,
+        "faults_cover": notice(McpNotice.FAULTS_COVER, binding.language),
+        **_signature_member(binding, description),
+    }
+
+
+def _signature_member(binding: _Binding, description: OperationPublicDefinitionDescriptionV1) -> dict[str, str]:
+    """Return the one-line payload signature a search row carries, where the operation has one."""
+    signature = operation_signature(description, admission=binding.admission)
+    return {} if signature is None else {"signature": signature}
+
+
+def _named_field_faults(
+    description: OperationPublicDefinitionDescriptionV1, payload: object, language: str
+) -> list[dict[str, Any]]:
+    """Name every missing and unknown field of a payload that was refused.
+
+    Which fields the request model requires and which it knows are in the
+    schema already described, so they are named from there in fixed words.
+    Nothing is refused here: only a refusal already given is explained.
     """
     schema = description.request_json_schema
     properties = schema.get("properties")
     if (
-        refused.reason != AutomationCustodyCode.INVALID.value
-        or description.contract.transient_financial_operand is not None
+        description.contract.transient_financial_operand is not None
         or not isinstance(payload, dict)
         or not isinstance(properties, dict)
     ):
