@@ -41,7 +41,7 @@ from cadrumo_client.transport.frontend_client_contracts import (
 )
 
 from .bounded_pages import REPLY_BYTES, ROWS_MAX
-from .brief_rows import VIEW_ARGUMENT, ResultView, brief_operations
+from .brief_rows import AUTOMATIC_BRIEF_ROWS, VIEW_ARGUMENT, ResultView, brief_operations
 from .reply_detail import DETAIL_ARGUMENT, ReplyDetail
 from .served_words import McpNotice, argument_description_key, notice, tool_word, tool_word_key
 from .view_register import VIEW_PAGE_MAX
@@ -349,7 +349,7 @@ def _description_values(name: str, language: str) -> dict[str, object]:
     if name == "search":
         return {"page_default": SEARCH_PAGE_DEFAULT, "page_max": SEARCH_PAGE_MAX}
     if name == "result":
-        return {"operations": brief_operations()}
+        return {"operations": brief_operations(), "rows": AUTOMATIC_BRIEF_ROWS}
     if name == "execute":
         return {"person_act_remedy": notice(McpNotice.PERSON_ACT_REMEDY, language)}
     return {}

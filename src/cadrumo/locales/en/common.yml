@@ -7456,11 +7456,17 @@ mcp:
       its id. Do not add the rows up: their amounts carry no sign, and a page may
       hold only part of the list. When ``totals_from`` is given, it names the operation
       to use for totals.'
+    brief_view_automatic: This page holds %{rows} rows, more than %{limit}, so it
+      is served in brief without being asked. To read the whole rows, call ``result``
+      with ``view=full``.
     brief_view_invoices: A null euro amount means the invoice has no stored exchange
       rate yet; it is not zero. On a factura rectificativa, ``effect`` says whether
       its amounts reduce (``reduces``) or increase (``increases``) what was invoiced;
       ``unresolved`` means the row alone cannot say, for example because the document
       replaces the original invoice's figures.
+    brief_view_last_page: No page follows this one.
+    brief_view_more_pages: 'There may be more rows after these: ``next_cursor`` reads
+      the next page.'
     brief_view_not_offered: This is the whole document. The brief view covers only
       the results of %{operations}.
     casillas_detail: 'Rows are summaries: read one in full with query=casilla, casilla=<casilla_id>
@@ -7654,8 +7660,9 @@ mcp:
         (the authorized result envelope) when the operation settles in time, and effect
         in place of the observation that detail=full keeps. Otherwise retain the receipt
         and follow next_call; pending human interaction is never answered automatically.
-        With ``view=brief`` a completion is served as the ``result`` tool serves that
-        view. start=false does not wait. Never resubmit to obtain a result. idempotency_key
+        With ``view=brief``, or by itself on a long page of rows, a completion is
+        served as the ``result`` tool serves that view; ``view=full`` keeps it whole.
+        start=false does not wait. Never resubmit to obtain a result. idempotency_key
         is optional, and giving one makes a repeat safe: a repeat with the same key,
         operation and payload answers with the operation already recorded and submits
         nothing. An answer whose outcome is unresolved is not an error: the effect
@@ -7706,8 +7713,9 @@ mcp:
         ``params`` with select, and link, the ``cadrumo://view`` link that opens that
         record for the person. ``view=brief`` serves each row of a list result with
         only the fields that identify and summarise it, for %{operations}, and its
-        ``view`` member says what was left out and where to read the rest; leave ``view``
-        out for the whole document'
+        ``view`` member says what was left out and where to read the rest; a page
+        of more than %{rows} rows is served so by itself, and ``view=full`` returns
+        the whole document'
       title: Read an operation's result
     result_page:
       description: Read one bounded settled result page with fresh disclosure checks;

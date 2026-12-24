@@ -7624,11 +7624,17 @@ mcp:
       fila pel seu id. No sumis les files: els seus imports no porten signe, i una
       pàgina pot contenir només una part de la llista. Quan es dona ``totals_from``,
       anomena l''operació que cal fer servir per als totals.'
+    brief_view_automatic: Aquesta pàgina conté %{rows} files, més de %{limit}, així
+      que se serveix en forma breu sense que s'hagi demanat. Per llegir les files
+      senceres, crida ``result`` amb ``view=full``.
     brief_view_invoices: Un import en euros nul vol dir que la factura encara no té
       cap tipus de canvi desat; no és zero. En una factura rectificativa, ``effect``
       diu si els seus imports redueixen (``reduces``) o augmenten (``increases``)
       el que s'havia facturat; ``unresolved`` vol dir que la fila sola no ho pot dir,
       per exemple perquè el document substitueix les xifres de la factura original.
+    brief_view_last_page: No hi ha cap pàgina després d'aquesta.
+    brief_view_more_pages: 'Pot haver-hi més files després d''aquestes: ``next_cursor``
+      llegeix la pàgina següent.'
     brief_view_not_offered: Aquest és el document sencer. La vista breu només cobreix
       els resultats de %{operations}.
     casillas_detail: 'Les files són resums: llegeix-ne una de completa amb ``query=casilla``,
@@ -7842,7 +7848,8 @@ mcp:
         quan l''operació s''assenta a temps, i ``effect`` en lloc de l''observació
         que detail=full conserva. En un altre cas conserva el rebut i segueix next_call;
         una interacció humana pendent mai es respon automàticament. Amb ``view=brief``,
-        el sobre de resultat arriba tal com l''eina ``result`` serveix aquesta vista.
+        o per si sol en una pàgina llarga de files, el sobre de resultat arriba tal
+        com l''eina ``result`` serveix aquesta vista; ``view=full`` el manté sencer.
         start=false no espera. Mai tornis a enviar per obtenir un resultat. idempotency_key
         és opcional, i donar-ne una fa segura una repetició: una repetició amb la
         mateixa clau, operació i payload respon amb l''operació ja registrada i no
@@ -7901,8 +7908,8 @@ mcp:
         l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona. ``view=brief``
         serveix cada fila d''un resultat en forma de llista només amb els camps que
         la identifiquen i la resumeixen, per a %{operations}, i el seu membre ``view``
-        diu què s''ha omès i on llegir la resta; deixa ``view`` fora per obtenir el
-        document sencer'
+        diu què s''ha omès i on llegir la resta; una pàgina de més de %{rows} files
+        se serveix així per si sola, i ``view=full`` retorna el document sencer'
       title: Llegir el resultat d'una operació
     result_page:
       description: Llegeix una pàgina acotada d'un resultat assentat, amb comprovacions

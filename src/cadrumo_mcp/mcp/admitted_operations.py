@@ -74,7 +74,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
-from .brief_rows import VIEW_ARGUMENT, ResultView, brief_result_call, brief_view
+from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view, serves_brief, view_result_call
 from .described_request_schema import described_request_schema
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
@@ -526,13 +526,13 @@ def _submitted_response(
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
         _complete_short_operation(client, binding, response, args, until, deadline, first=observed)
-    if args.get(VIEW_ARGUMENT) == ResultView.BRIEF and response.get("completion", {}).get("outcome") != "reply":
-        response |= brief_result_call(reply.receipt.operation_id)
+    if VIEW_ARGUMENT in args and response.get("completion", {}).get("outcome") != "reply":
+        response |= view_result_call(reply.receipt.operation_id, ResultView(args[VIEW_ARGUMENT]))
     return response
 
 
 def _completion_read(args: dict[str, Any], operation_id: str) -> dict[str, Any]:
-    """Ask for a settled operation's result as the call that settles it asked: in its view, or whole."""
+    """Ask for a settled operation's result as the call that settles it asked: in the view it named, if any."""
     view = {VIEW_ARGUMENT: args[VIEW_ARGUMENT]} if VIEW_ARGUMENT in args else {}
     return {"result": {"operation_id": operation_id}, **view}
 
@@ -1031,14 +1031,19 @@ def _result(
             reply["recovery_operation_ids"] = list(operation_ids)
     elif actions := published_recovery_actions(document):
         reply["recovery_action_ids"] = list(dict.fromkeys(actions))
-    if args.get(VIEW_ARGUMENT) == ResultView.BRIEF and document.get("outcome") == "success":
-        reply |= brief_view(
-            None if projection is None else projection.definition_id,
+    definition_id = None if projection is None else projection.definition_id
+    view = args.get(VIEW_ARGUMENT)
+    if document.get("outcome") == "success" and serves_brief(view, definition_id, document):
+        members = brief_view(
+            definition_id,
             request.operation_id,
             document,
             binding.language,
+            asked=view is not None,
             admits=binding.surface.admits,
         )
+        # What the view leaves out is said before the rows it leaves it out of.
+        reply = {"outcome": reply["outcome"], VIEW_ARGUMENT: members[VIEW_ARGUMENT], **reply, **members}
     return reply
 
 

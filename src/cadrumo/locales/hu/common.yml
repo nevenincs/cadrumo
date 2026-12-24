@@ -7604,11 +7604,17 @@ mcp:
       az összegeknek nincs előjele, és egy lap a listának csak egy részét tartalmazhatja.
       Ha a ``totals_from`` meg van adva, az összesítésekhez használandó műveletet
       nevezi meg.'
+    brief_view_automatic: Ez a lap %{rows} sort tartalmaz, ami több mint %{limit},
+      ezért kérés nélkül is rövid formában érkezik. A teljes sorok beolvasásához hívd
+      meg a ``result`` eszközt ``view=full`` értékkel.
     brief_view_invoices: A null euróösszeg azt jelenti, hogy a számlához még nincs
       tárolt árfolyam; ez nem nulla. Helyesbítő számlánál az ``effect`` megmondja,
       hogy az összege csökkenti (``reduces``) vagy növeli (``increases``) a számlázott
       összeget; az ``unresolved`` azt jelenti, hogy ez a sorból önmagában nem állapítható
       meg, például mert a dokumentum az eredeti számla számadatait váltja fel.
+    brief_view_last_page: Ez után nem következik több lap.
+    brief_view_more_pages: 'Ezek után még lehetnek további sorok: a ``next_cursor``
+      a következő oldalt olvassa be.'
     brief_view_not_offered: 'Ez a teljes dokumentum. A rövid nézet csak ezek eredményére
       vonatkozik: %{operations}.'
     casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a ``query=casilla``,
@@ -7807,41 +7813,41 @@ mcp:
         a típusos operátori bemenetét payload-ként kapja, subject_ref-fel és idempotency_key
         nélkül. Az a payload, amelyet a művelet kérésmodellje elutasít, ``refused``
         választ kap ``invalid`` ``code``-dal, és a ``faults`` minden okot megnevez
-        hely, típus és üzenet szerint. Az üzenet az érvényesítő saját üzenete, ugyanaz
-        a szöveg, amelyet a parancssor ugyanarra az elutasításra megjelenít; idézheti
-        az elutasított értéket. Az üres helyű ``fault`` az egész kérést elutasítja.
-        Egyetlen ``fault`` sem csatolja magát az elutasított bemenetet. A subject_busy
-        ``code``-dal történő elutasítás azt jelenti, hogy ennek a definíciónak egy
-        korábbi, ugyanazon a tárgyon végzett művelete még nem rendeződött, és a holder_operation_id
-        megnevezi; az újbóli bejelentkezés nem változtat semmin. Várd meg, amíg rendeződik,
-        aztán olvasd be újra a tárgyat, és küldd be a módosítást az aktuális állapotához
-        képest; ha a holder_releases_by után is foglalt (ha a válasz megad ilyet),
-        jelezd a felhasználónak ezzel az azonosítóval. A REFUSED_PROFILE_STALE_REVISION
-        ``code``-dal elutasított írás elvesztette a versenyt egy másik írással szemben:
-        olvasd be újra a profilt, és ismételd meg a módosítást az error_detail által
-        megnevezett current_revision-re. A beküldött vagy feloldatlan válasz ``page``-et
-        hordoz, amelynek ``url``-je egy ``cadrumo://view`` hivatkozás, ezt a felhasználó
-        megnyithatja a művelet rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték
-        változásra. Minden hívás új műveletet küld be, ezért két azonos hívás kétszer
-        fut le. Rövid munkához használd a wait_seconds=2-t: a válasz tartalmazza a
-        ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik,
-        a detail=full által megtartott megfigyelés helyett pedig az ``effect``-et.
-        Egyébként tartsd meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi
-        interakcióra soha nem válaszolnak automatikusan. ``view=brief`` esetén az
-        eredmény olyan, mint a ``result`` ilyen nézete. A start=false nem vár. Soha
-        ne küldd be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása
-        biztonságossá teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal
-        történő ismétlés a már rögzített művelettel válaszol, és nem küld be semmit.
-        Az a válasz, amelynek kimenete nem tisztázott, nem hiba: a hatás nem ismert,
-        és az unknown_outcome tagja megmondja, hogyan olvasd ki a történteket. Ne
-        ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott idempotency_key-t,
-        és akkor is csak ugyanazzal a kulccsal. Az az aeat_sign_in-t felsoroló szerződésű
-        művelet a profil munkamenetével olvassa az AEAT-ot: újrahasznál minden AEAT-munkamenetet,
-        amelyet igazolni tud, máskülönben a profilban beállított szolgáltatóval jelentkezik
-        be, amely a felsoroltak egyike. A clave_movil bejelentkezést a személynek
-        a telefonján kell jóváhagynia, ezért szólj neki, mielőtt elindítod; amíg várakozik,
-        a phase_code értéke aeat.sign-in. Ha egy válaszban szerepel a tell_person,
-        azonnal mondd el a személynek, amit tartalmaz: a vetület outside_approval
+        hely, típus és üzenet szerint. Az üzenet az érvényesítő sajátja, amelyet a
+        parancssor ugyanerre az elutasításra kiír; idézheti az elutasított értéket.
+        Az üres helyű ``fault`` az egész kérést elutasítja. Egyetlen ``fault`` sem
+        csatolja magát az elutasított bemenetet. A subject_busy ``code``-ú elutasítás
+        azt jelenti, hogy e definíció egy korábbi, ugyanazon tárgyon végzett művelete
+        még nem rendeződött, és a holder_operation_id megnevezi; az újbóli bejelentkezés
+        nem változtat semmin. Várd meg, amíg rendeződik, aztán olvasd be újra a tárgyat,
+        és küldd be a módosítást az aktuális állapotához képest; ha a holder_releases_by
+        után is foglalt (ha a válasz megad ilyet), jelezd a felhasználónak ezzel az
+        azonosítóval. A REFUSED_PROFILE_STALE_REVISION ``code``-dal elutasított írás
+        elvesztette a versenyt egy másik írással szemben: olvasd be újra a profilt,
+        és ismételd meg a módosítást az error_detail által megnevezett current_revision-re.
+        A beküldött vagy feloldatlan válasz ``page``-et hordoz, amelynek ``url``-je
+        egy ``cadrumo://view`` hivatkozás, ezt a felhasználó megnyithatja a művelet
+        rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték változásra. Minden
+        hívás új műveletet küld be, ezért két azonos hívás kétszer fut le. Rövid munkához
+        használd a wait_seconds=2-t: a válasz tartalmazza a ``completion``-t (a jóváhagyott
+        eredménycsomagot), ha a művelet időben rendeződik, a detail=full által megtartott
+        megfigyelés helyett pedig az ``effect``-et. Egyébként tartsd meg a nyugtát,
+        és kövesd a next_call-t; a függőben lévő emberi interakcióra soha nem válaszolnak
+        automatikusan. ``view=brief`` esetén, vagy soksoros lapnál magától is, az
+        eredmény olyan, mint a ``result`` ilyen nézete; a ``view=full`` egészben hagyja.
+        A start=false nem vár. Soha ne küldd be újra, hogy eredményt kapj. Az idempotency_key
+        opcionális, és megadása biztonságossá teszi az ismétlést: az azonos kulcsú,
+        műveletű és payload-ú ismétlés a már rögzített művelettel válaszol, és nem
+        küld be semmit. Az a válasz, amelynek kimenete nem tisztázott, nem hiba: a
+        hatás nem ismert, és az unknown_outcome tagja megmondja, hogyan olvasd ki
+        a történteket. Ne ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott
+        idempotency_key-t, és akkor is csak ugyanazzal a kulccsal. Az az aeat_sign_in-t
+        felsoroló szerződésű művelet a profil munkamenetével olvassa az AEAT-ot: újrahasznál
+        minden AEAT-munkamenetet, amelyet igazolni tud, máskülönben a profilban beállított
+        szolgáltatóval jelentkezik be, amely a felsoroltak egyike. A clave_movil bejelentkezést
+        a személynek a telefonján kell jóváhagynia, ezért szólj neki, mielőtt elindítod;
+        amíg várakozik, a phase_code értéke aeat.sign-in. Ha egy válaszban szerepel
+        a tell_person, azonnal mondd el a személynek a tartalmát: a vetület outside_approval
         mezőjében van az egyeztetendő kód és a határidő. Az aeat_sign_in nélküli művelet
         soha nem jelentkezik be az AEAT-ba'
       title: Művelet futtatása
@@ -7886,8 +7892,9 @@ mcp:
         azt a ``cadrumo://view`` hivatkozást, amely megnyitja azt a rekordot a felhasználónak.
         A ``view=brief`` a lista eredményének minden sorát csak az azt azonosító és
         összefoglaló mezőkkel adja vissza ezeknél: %{operations}, a ``view`` tagja
-        pedig megmondja, mi maradt ki, és hol olvasható a többi; ha a teljes dokumentumot
-        szeretnéd, hagyd el a ``view``-t'
+        pedig megmondja, mi maradt ki, és hol olvasható a többi; a %{rows} sornál
+        hosszabb lap magától is így érkezik, a ``view=full`` pedig a teljes dokumentumot
+        adja vissza'
       title: Művelet eredményének olvasása
     result_page:
       description: Beolvas egy korlátos, rendeződött eredménylapot friss közzétételi
