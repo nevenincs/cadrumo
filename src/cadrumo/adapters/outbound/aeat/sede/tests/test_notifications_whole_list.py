@@ -7,6 +7,7 @@ captured row with another number and date.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import date, timedelta
 from urllib.parse import urlsplit
@@ -27,6 +28,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 _PAGE = (FIXTURES_DIR / "aeat-sede" / "notifications-query-results.html").read_text(encoding="utf-8")
 _ROW_AT = _PAGE.index('<tr id="filaNum0"')
 _ROW = _PAGE[_ROW_AT : _PAGE.index("</tr>", _ROW_AT) + len("</tr>")]
+#: The captured row prints its issue date first.
+_ROW_ISSUED = re.findall(r"\d{2}-\d{2}-\d{4}", _ROW)[0]
 _COUNTS = "Mostrados los registros 1 a 1 de un total de 1"
 _ROWS_SHOWN = 10
 _UNTIL = date(filing_year_envelope().horizon, 12, 24)
@@ -47,7 +50,7 @@ class _Register:
         found = [row for row in self._rows if not self._applies_window or since <= row[1] <= until]
         shown = found[:_ROWS_SHOWN]
         rows = "".join(
-            _ROW.replace("2699101808461", number).replace("20-04-2026", f"{day:%d-%m-%Y}") for number, day in shown
+            _ROW.replace("2699101808461", number).replace(_ROW_ISSUED, f"{day:%d-%m-%Y}") for number, day in shown
         )
         counts = f"Mostrados los registros 1 a {len(shown)} de un total de {len(found)}" if found else ""
         return parse_notifications_query(_PAGE.replace(_ROW, rows).replace(_COUNTS, counts), source_url=_URL)

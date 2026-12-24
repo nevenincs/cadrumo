@@ -10,7 +10,7 @@ risk -- so the literal stays.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -237,7 +237,7 @@ class TestListSnapshots:
         )
         b = svc.capture(
             bucket_id=secure_engine.bucket_id,
-            snapshot=_snapshot(rows=(_row(concepto="B"),), captured_at=datetime(2025, 3, 15, 10, 1, tzinfo=UTC)),
+            snapshot=_snapshot(rows=(_row(concepto="B"),), captured_at=a.captured_at + timedelta(minutes=1)),
         )
         snapshots = svc.list_snapshots(bucket_id=secure_engine.bucket_id)
         assert tuple(s.snapshot_id for s in snapshots) == (a.snapshot_id, b.snapshot_id)
