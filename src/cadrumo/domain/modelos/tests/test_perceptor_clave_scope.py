@@ -87,9 +87,18 @@ def test_each_design_edition_carries_its_own_subclave_list(operation: PinnedAuth
     assert _scope(operation, 2025).admits(_DESCENDANTS, "B", "99")
 
 
-def test_an_ejercicio_before_every_variant_resolves_no_scope(operation: PinnedAuthorityOperation) -> None:
-    with pytest.raises(RegistryValidationError):
-        _scope(operation, 2021)
+def test_an_ejercicio_before_every_edition_takes_the_oldest_editions_scope(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A year with no edition of its own projects from the nearest one; no year is refused."""
+    supported = operation.modelo_directory("190").supported_filing_years
+    assert supported is not None
+    oldest = _scope(operation, supported.floor)
+
+    projected = _scope(operation, supported.floor - 1)
+
+    assert projected.casillas == oldest.casillas
+    assert projected.casillas != _scope(operation, supported.horizon).casillas
 
 
 def test_row_casillas_map_to_the_row_bindings_that_fill_them(operation: PinnedAuthorityOperation) -> None:
@@ -205,22 +214,13 @@ def test_a_revision_judged_by_a_later_edition_reports_the_casillas_it_lacks(
     ]
 
 
-def test_a_year_without_a_scope_edition_is_refused_once_the_revision_declares_bindings(
+def test_every_supported_year_is_governed_and_a_binding_free_surface_carries_no_perceptor_record(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """A binding-free surface has no perceptor rows; a binding-bearing one needs an edition.
+    """Every supported filing year has a scope, derived from the registry rather than listed.
 
-    The ungoverned year this once used, 2022, is now governed by its own edition,
-    and so is every other supported filing year -- which is the first assertion
-    here, derived from the registry rather than listed. That leaves no supported
-    year for the refusal branch to be reached through, so the case it guarded is
-    reachable only from a year the envelope itself rejects, which
-    ``test_an_ejercicio_before_every_variant_resolves_no_scope`` covers at the
-    resolver.
-
-    What remains live, and is asserted below, is the other direction: a surface
-    declaring no binding carries no perceptor record for the scope to govern, so
-    the check has no claim over it whatever year it is asked about.
+    A surface declaring no binding carries no perceptor record for the scope to
+    govern, so the check has no claim over it whatever year it is asked about.
     """
     casillas, bindings = _revision_surface(operation, 2022)
     assert bindings
