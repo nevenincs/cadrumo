@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -94,6 +95,27 @@ def test_cli_output_text_redacts_sensitive_canaries() -> None:
     assert "private/path" not in rendered
     assert "sha256:" in rendered
     assert "token:sha256:" in rendered
+
+
+def test_a_json_document_stays_one_document_with_its_identifiers_masked() -> None:
+    """A masked value ends inside its own string, whichever string of the document holds it."""
+    document = {
+        "source_ref": _OBJECT_KEY,
+        "message": f'The record "x" of bucket_id=bucket-alpha was kept as object_key={_OBJECT_KEY}',
+        "holder": {"nif": _NIF, "profile": _PROFILE_ID, "quoted": f'he said "{_OBJECT_KEY}"'},
+        "authorization": f"Bearer {_JWT}",
+        "count": 4,
+    }
+
+    rendered = redact_for_cli_output(json.dumps(document, separators=(",", ":")))
+    parsed = json.loads(rendered)
+
+    for private in (_OBJECT_KEY, _NIF, _PROFILE_ID, _JWT, "bucket-alpha"):
+        assert private not in rendered
+    assert parsed["source_ref"] == CLI_OBJECT_KEY_PLACEHOLDER
+    assert parsed["message"].endswith(f"object_key={CLI_OBJECT_KEY_PLACEHOLDER}")
+    assert parsed["holder"]["profile"] == CLI_PROFILE_ID_PLACEHOLDER
+    assert parsed["count"] == 4
 
 
 def test_cli_output_structured_redacts_keyed_values_and_string_leaves() -> None:

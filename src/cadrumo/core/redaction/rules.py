@@ -58,6 +58,7 @@ The redaction strategies, defined in
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Hashable, Mapping
 from functools import cache, lru_cache
@@ -1226,6 +1227,33 @@ def redact_validation_context(context: Mapping[str, object]) -> dict[str, object
     return redacted
 
 
+def _is_json_document(text: str) -> bool:
+    """Whether ``text`` is one whole JSON object, as a structured refusal is written."""
+    if not text.lstrip().startswith("{"):
+        return False
+    try:
+        json.loads(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _redact_json_document(text: str, *, reveal_identifiers: bool, public_uuids: frozenset[str]) -> str:
+    """Redact each string of a JSON document on its own, so a masked value never takes its closing quote.
+
+    The free-text identifier rules read a value up to the next space or comma,
+    which in a document is past the end of the string that holds it. The log
+    rules then read the whole document, where a secret is told by its key.
+    """
+
+    def _redact_literal(match: re.Match[str]) -> str:
+        value = json.loads(match.group(0))
+        redacted = _redact_cli_string(value, reveal_identifiers=reveal_identifiers, public_uuids=public_uuids)
+        return match.group(0) if redacted == value else json.dumps(redacted, ensure_ascii=False)
+
+    return redact_for_log(patterns.JSON_STRING_LITERAL_PATTERN.sub(_redact_literal, text))
+
+
 def redact_for_cli_output(
     text: str,
     *,
@@ -1263,6 +1291,8 @@ def redact_for_cli_output(
         from ..errors.hierarchy import RedactionError
 
         raise RedactionError(f"redact_for_cli_output() expects str; got {type(text).__name__}")
+    if _is_json_document(text):
+        return _redact_json_document(text, reveal_identifiers=reveal_identifiers, public_uuids=public_uuids)
     return _redact_cli_string(text, reveal_identifiers=reveal_identifiers, public_uuids=public_uuids)
 
 

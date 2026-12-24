@@ -213,6 +213,7 @@ CLI_IDENTIFIER_ASSIGNMENT_PATTERN = re.compile(
 CLI_OBJECT_KEY_TOKEN_PATTERN = re.compile(
     r"(?i)\b(?:wallet|transaction-catalogue|invoice|attachment|justificante):[^\s,;]+",
 )
+JSON_STRING_LITERAL_PATTERN = re.compile(r'"(?:[^"\\]|\\.)*"')
 # A tab-delimited column-header row is a list of bare field-name tokens, never a
 # ``label<TAB>value`` data pair. The identifier-assignment redactor treats the
 # ``<TAB>`` between two header cells as ``label<sep>value`` and rewrites the
