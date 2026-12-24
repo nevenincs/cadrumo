@@ -73,10 +73,21 @@ fn a_read_declares_no_effect_that_changes_records() {
 }
 
 #[test]
-fn no_admitted_definition_pauses_for_the_person_or_can_be_cancelled() {
+fn no_admitted_definition_pauses_for_the_person_and_only_filed_returns_can_be_stopped() {
     let contracts = contracts();
+    // These ask AEAT once per form and year, and can stop between two requests.
+    let expected = [
+        "live.expedientes.capture.bulk",
+        "live.filed-discover",
+        "live.filed-history.pull",
+    ];
+    let stoppable: Vec<&str> = ADMITTED
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| contracts[*id]["cancellation"] != "unsupported")
+        .collect();
+    assert_eq!(stoppable, expected);
     for (id, _) in ADMITTED.iter().copied() {
-        assert_eq!(contracts[id]["cancellation"], "unsupported", "{id}");
         assert_eq!(contracts[id]["interaction_kinds"], json!([]), "{id}");
     }
 }
