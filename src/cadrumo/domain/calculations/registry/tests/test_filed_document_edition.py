@@ -93,3 +93,21 @@ def test_a_document_of_a_year_with_no_design_of_its_own_is_read_as_before(
         for year in (min(authored) - 1, _ENVELOPE.horizon + 1):
             read_with = operation.filed_document_snapshot(modelo, filing_year=year, period=period)
             assert read_with is operation.reading_snapshot(modelo, filing_year=year, period=period)
+
+
+def test_an_edition_selected_for_an_operation_is_stored_as_it_was_before_the_selection_was_named(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    calculated = operation.reading_snapshot("303", filing_year=_BELOW, period="4T").snapshot_ref
+    filed = operation.filed_document_ref("303", filing_year=_BELOW, period="4T")
+
+    assert calculated.model_dump_json() == (
+        f'{{"modelo":"303","revision_id":"{calculated.revision_id}","modelo_year":{_BELOW},"period":"4T"}}'
+    )
+    assert type(calculated).model_validate_json(calculated.model_dump_json()) == calculated
+    assert filed.model_dump()["selected_for"] is RevisionSelectionUse.FILED_DOCUMENT
+    assert type(filed).model_validate_json(filed.model_dump_json()) == filed
+    for year in _ENVELOPE.years:
+        assert operation.filed_document_ref("303", filing_year=year, period="4T") == (
+            operation.reading_snapshot("303", filing_year=year, period="4T").snapshot_ref
+        )
