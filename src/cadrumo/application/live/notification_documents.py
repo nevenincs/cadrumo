@@ -40,10 +40,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
+from time import monotonic
 from typing import Final, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from cadrumo_client.contracts.automation_codes import AutomationCustodyError
+from cadrumo_client.contracts.contracts import RefusalError
+
+from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.config import Settings
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import PDF_MIME_TYPE
@@ -59,18 +64,25 @@ from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.notifications.sancion import SancionLiquidacion
+from ..auth.session_types import AeatSession
+from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import (
     LiveApplicationInputError,
     LiveReadPrecondition,
     live_read_no_recovery_verdict,
+    raise_if_aeat_session_ended,
 )
+from .filed_data_ports import LocalEffectTracker
 from .notification_ports import (
+    LiveSignedInBrowser,
     NotificationContentGuard,
     NotificationDocumentFetcher,
     NotificationDocumentProtocol,
     NotificationDocumentReaderProtocol,
+    NotificationDocumentsPull,
     NotificationParseRefusal,
     NotificationRowProtocol,
+    RemoteNotification,
 )
 from .snapshot_base import SnapshotNotFoundError, SnapshotRepository
 
@@ -453,6 +465,7 @@ class NotificationDocumentService:
         row: NotificationRowProtocol,
         effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
         operation: PinnedAuthorityOperation,
+        browser: LiveSignedInBrowser | None = None,
     ) -> NotificationDocumentCustody:
         """Fetch one already-read notification's document and take custody of it.
 
@@ -469,6 +482,8 @@ class NotificationDocumentService:
                 read.
             effect_guard: Fresh authority fence held through encrypted local custody.
             operation: Generation-pinned authority operation.
+            browser: A browser already open on ``session`` to fetch in; without
+                it the fetch starts one of its own.
 
         Returns:
             The :class:`NotificationDocumentCustody` outcome. A second pull of
@@ -481,11 +496,83 @@ class NotificationDocumentService:
                 read, or when the AEAT landing is off-policy.
         """
         self._content_guard(row)
-        document = await self._document_fetcher(session, row, settings=self._settings)
+        document = await self._document_fetcher(session, row, settings=self._settings, browser=browser)
         if effect_guard is not None:
             async with effect_guard():
                 return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
         return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
+
+    async def pull_missing(
+        self,
+        *,
+        bucket_id: str,
+        session: AeatSession,
+        rows: tuple[RemoteNotification, ...],
+        browser: LiveSignedInBrowser,
+        effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None,
+        operation: PinnedAuthorityOperation,
+    ) -> NotificationDocumentsPull:
+        """Download and store the document of every read message not held yet.
+
+        A row AEAT does not report as read is counted and passed over before
+        anything is requested, so it costs no AEAT contact. A document already
+        held is not requested again. The documents are fetched one after the
+        other: they share one AEAT session, and a document is bound to its
+        message only by the request that asked for it.
+
+        A document that cannot be downloaded is named and the next one is
+        tried. An ended AEAT session, a refusal and a failed local write stop
+        the pull instead. One log line per run states how many documents were
+        requested and the seconds they took, a stopped run included.
+        """
+        held = {record.certificado_id for record in self.list_documents(bucket_id=bucket_id)}
+        stored: list[AeatCertificadoId] = []
+        already_held: list[AeatCertificadoId] = []
+        not_read: list[AeatCertificadoId] = []
+        failed: list[AeatCertificadoId] = []
+        requested = 0
+        began = monotonic()
+        try:
+            for row in {row.certificado_id: row for row in rows}.values():
+                if row.certificado_id in held:
+                    already_held.append(row.certificado_id)
+                    continue
+                if row.leida is not True:
+                    not_read.append(row.certificado_id)
+                    continue
+                requested += 1
+                tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
+                try:
+                    await self.pull_document(
+                        bucket_id=bucket_id,
+                        session=session,
+                        row=row,
+                        effect_guard=tracker.enter if tracker is not None else None,
+                        operation=operation,
+                        browser=browser,
+                    )
+                except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
+                    raise
+                except Exception as exc:
+                    if has_async_cleanup_failure(exc) or (tracker is not None and (tracker.started or tracker.failed)):
+                        raise
+                    raise_if_aeat_session_ended(exc)
+                    log.warning(
+                        "notification document not downloaded: certificado=%s error=%s",
+                        row.certificado_id,
+                        type(exc).__name__,
+                    )
+                    failed.append(row.certificado_id)
+                else:
+                    stored.append(row.certificado_id)
+        finally:
+            log.info("notification documents: requested=%d seconds=%.1f", requested, monotonic() - began)
+        return NotificationDocumentsPull(
+            stored=tuple(stored),
+            already_held=tuple(already_held),
+            not_read=tuple(not_read),
+            failed=tuple(failed),
+        )
 
     def show(self, *, bucket_id: str, certificado_id: str) -> NotificationDocumentRecord:
         """Return the stored record for one certificado, or raise if none is stored."""

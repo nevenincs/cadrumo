@@ -8,12 +8,13 @@ being imported by the application service.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, NonNegativeInt
 
 from ...core.config import Settings
 from ...core.identity.aeat_certificado import AeatCertificadoId
@@ -39,6 +40,10 @@ NotificationTypeValue = Literal[
     NotificationType.PENDIENTE,
     NotificationType.UNKNOWN,
 ]
+
+#: The kinds that access, or ten days without it, notifies. A plain
+#: communication is neither, and an unrecognised kind claims nothing.
+WAITS_FOR_ACCESS: Final = frozenset({NotificationType.NOTIFICACION, NotificationType.PENDIENTE})
 
 
 class RemoteNotification(BaseModel):
@@ -71,6 +76,8 @@ class NotificationsSnapshot(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     rows: tuple[RemoteNotification, ...]
+    #: How many items AEAT says it lists; ``None`` when it does not say.
+    listed_total: NonNegativeInt | None = None
     captured_at: datetime
     source_url: str = Field(min_length=1)
     mode: Literal["read"] = "read"
@@ -103,8 +110,72 @@ class NotificationSnapshotQueryProtocol(Protocol):
         """Return one application-owned notifications snapshot, read in ``browser`` when one is open."""
         ...
 
+    def open_browser(
+        self, session: AeatSession, *, settings: Settings
+    ) -> AbstractAsyncContextManager[LiveSignedInBrowser]:
+        """Open one browser on ``session`` that the register read and its documents share."""
+        ...
+
 
 NotificationSnapshotRepositoryFactory = Callable[[str], PagedSnapshotRepository[Any]]
+
+
+@dataclass(frozen=True, slots=True)
+class NotificationDocumentsPull:
+    """What became of the documents of one register reading, each message counted once.
+
+    Attributes:
+        stored: Messages whose PDF this pull downloaded and stored.
+        already_held: Messages whose PDF was stored before; AEAT was not asked again.
+        not_read: Messages AEAT does not report as read. Their documents are
+            never requested: only the person may open them.
+        failed: Read messages whose PDF could not be downloaded this time.
+    """
+
+    stored: tuple[AeatCertificadoId, ...] = ()
+    already_held: tuple[AeatCertificadoId, ...] = ()
+    not_read: tuple[AeatCertificadoId, ...] = ()
+    failed: tuple[AeatCertificadoId, ...] = ()
+
+
+class NotificationHeldDocumentProtocol(Protocol):
+    """Which message a stored document belongs to and where its bytes are kept."""
+
+    @property
+    def certificado_id(self) -> AeatCertificadoId:
+        """Return the message the document was served for."""
+        ...
+
+    @property
+    def attachment_id(self) -> str:
+        """Return the stored bytes' content address."""
+        ...
+
+    @property
+    def byte_size(self) -> int:
+        """Return the size of the stored PDF."""
+        ...
+
+
+class NotificationDocumentsProtocol(Protocol):
+    """Custody of message documents as the register capture and the message list use it."""
+
+    async def pull_missing(
+        self,
+        *,
+        bucket_id: str,
+        session: AeatSession,
+        rows: tuple[RemoteNotification, ...],
+        browser: LiveSignedInBrowser,
+        effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None,
+        operation: PinnedAuthorityOperation,
+    ) -> NotificationDocumentsPull:
+        """Download and store the document of every read message not held yet."""
+        ...
+
+    def list_documents(self, *, bucket_id: str) -> tuple[NotificationHeldDocumentProtocol, ...]:
+        """Return every stored document of the bucket."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +184,7 @@ class NotificationsPorts:
 
     snapshot_query: NotificationSnapshotQueryProtocol
     snapshot_repository_factory: NotificationSnapshotRepositoryFactory
+    documents: NotificationDocumentsProtocol
 
 
 class NotificationRowProtocol(Protocol):
@@ -205,11 +277,15 @@ NotificationDocumentFetcher = Callable[..., Awaitable[NotificationDocumentProtoc
 
 
 __all__ = [
+    "WAITS_FOR_ACCESS",
     "LiveSignedInBrowser",
     "NotificationContentGuard",
     "NotificationDocumentFetcher",
     "NotificationDocumentProtocol",
     "NotificationDocumentReaderProtocol",
+    "NotificationDocumentsProtocol",
+    "NotificationDocumentsPull",
+    "NotificationHeldDocumentProtocol",
     "NotificationParseRefusal",
     "NotificationRowProtocol",
     "NotificationSnapshotQueryProtocol",

@@ -313,6 +313,10 @@ def compose_live_notification_document_read_operation(inputs: OperationCompositi
 
 def compose_live_notifications_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose live notifications read operation."""
+    from ..application.live.notification_messages_operation import (
+        build_notification_messages_definition,
+        build_notification_messages_registration,
+    )
     from ..application.live.notifications_read_operation import (
         build_notifications_latest_definition,
         build_notifications_latest_registration,
@@ -326,12 +330,14 @@ def compose_live_notifications_read_operation(inputs: OperationCompositionInputs
     listing = build_notifications_list_definition(ports)
     show = build_notifications_show_definition(ports)
     latest = build_notifications_latest_definition(ports)
+    messages = build_notification_messages_definition(ports)
     return built(
-        (listing, show, latest),
+        (listing, show, latest, messages),
         (
             build_notifications_list_registration(listing),
             build_notifications_show_registration(show),
             build_notifications_latest_registration(latest),
+            build_notification_messages_registration(messages),
         ),
     )
 

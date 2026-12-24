@@ -146,6 +146,37 @@ class DeferredFiledObservation(Protocol):
         ...
 
 
+@runtime_checkable
+class ReceiptBytesInHand(Protocol):
+    """A deferred capture that can show its receipt bytes before they are stored."""
+
+    def receipt_bodies(self) -> tuple[bytes, ...]:
+        """Return the bytes of each receipt PDF the capture fetched, in capture order."""
+        ...
+
+
+class FiledReturnDownloads(Protocol):
+    """One return whose document addresses the form gave, with its downloads still to make."""
+
+    async def download(self) -> DeferredFiledObservation:
+        """Fetch the return's documents and hold their bytes until an authorized write."""
+        ...
+
+
+@runtime_checkable
+class DownloadsApartFromTheForm(Protocol):
+    """A register that can take a return's addresses on its form and download the documents apart from it."""
+
+    @property
+    def concurrent_downloads(self) -> int:
+        """Return how many returns may be downloaded at once; ``1`` downloads each in place on the form."""
+        ...
+
+    async def take_observation_deferred(self, declaration: FiledRegisterDeclarationProtocol) -> FiledReturnDownloads:
+        """Take one row's document addresses on the form, fetching none of the documents."""
+        ...
+
+
 class DeferredFiledObservations(Protocol):
     """A source capture batch whose artefact bytes await local authorization."""
 
@@ -256,6 +287,7 @@ class FiledDataCapturePort(Protocol):
 __all__ = [
     "DeferredFiledObservation",
     "DeferredFiledObservations",
+    "DownloadsApartFromTheForm",
     "FiledArtefactSink",
     "FiledDataCapturePort",
     "FiledDataRegisterPort",
@@ -263,5 +295,6 @@ __all__ = [
     "FiledDeclarationAvailabilityReportProtocol",
     "FiledEffectGuard",
     "FiledRegisterDeclarationProtocol",
+    "FiledReturnDownloads",
     "SignedInRegister",
 ]

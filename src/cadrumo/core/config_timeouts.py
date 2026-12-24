@@ -98,7 +98,7 @@ class CadrumoTimeoutSettings(BaseSettings):
         description=(
             "How many pages of the AEAT filed-declaration register one sweep asks on at once. "
             "Every page shares the one signed-in browser session. Asking through the page's "
-            "engine uses one page whatever this says."
+            "engine takes its number of pages from `CADRUMO_LIVE_FILED_REGISTER_ENGINE_FORMS` instead."
         ),
     )
     cadrumo_live_filed_register_questions: Literal["engine", "on_screen"] = Field(
@@ -107,6 +107,25 @@ class CadrumoTimeoutSettings(BaseSettings):
             "How a sweep asks the AEAT filed-declaration register: `engine` has the page's own "
             "client engine send the form's events and falls back to the form on screen for "
             "whatever it cannot do; `on_screen` drives the form on screen throughout."
+        ),
+    )
+    cadrumo_live_filed_register_engine_forms: int = Field(
+        default=3,
+        ge=1,
+        le=8,
+        description=(
+            "How many forms of the AEAT filed-declaration register one sweep asks on at once when it asks "
+            "through the page's engine. Each form is its own page of the one signed-in browser session; "
+            "`1` asks every question on the one form."
+        ),
+    )
+    cadrumo_live_filed_register_concurrent_downloads: int = Field(
+        default=4,
+        ge=1,
+        le=8,
+        description=(
+            "How many filed returns have their documents downloaded at once while the register form goes on "
+            "to the next return. `1` downloads each return's documents in place, before the form moves on."
         ),
     )
     cadrumo_live_iva_cancellation_drain_ms: int = Field(
@@ -121,8 +140,8 @@ class CadrumoTimeoutSettings(BaseSettings):
         default=15,
         gt=0,
         description=(
-            "Timeout (seconds) for one ECB Data Portal euro reference-rate lookup. A lookup asks for "
-            "one currency's calendar year, so this budget bounds a single such request rather than "
-            "a whole ledger import."
+            "Timeout (seconds) for one ECB euro reference-rate request: the reference-rate history "
+            "file, or one calendar year of a currency the file has no column for. It bounds a single "
+            "such request rather than a whole ledger import."
         ),
     )

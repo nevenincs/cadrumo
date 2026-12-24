@@ -22,7 +22,7 @@ from cadrumo.application.live.filed_history_pull import (
     capture_filed_history_iva_wallet,
     capture_filed_history_notifications,
 )
-from cadrumo.application.live.notification_ports import NotificationsPorts, NotificationsSnapshot
+from cadrumo.application.live.notification_ports import LiveSignedInBrowser, NotificationsPorts, NotificationsSnapshot
 from cadrumo.application.live.remote_state_models import IvaWalletCaptureReport
 from cadrumo.application.operations.events import OperationEventCode, OperationLogSeverity
 from cadrumo.application.operations.models import OperationDiagnosticReference
@@ -131,6 +131,20 @@ class _Query:
             raise self.failure
         return NotificationsSnapshot(rows=(), captured_at=_NOW, source_url="https://test.invalid/notifications")
 
+    @asynccontextmanager
+    async def open_browser(self, session: AeatSession, *, settings: Settings) -> AsyncGenerator[LiveSignedInBrowser]:
+        yield cast(LiveSignedInBrowser, SimpleNamespace(session=session, settings=settings))
+
+
+class _NoDocuments:
+    """No document is reached: every reading here fails or lists no message."""
+
+    async def pull_missing(self, **_kwargs: object) -> Never:
+        raise AssertionError("no document is asked for when the register was not stored")
+
+    def list_documents(self, *, bucket_id: str) -> Never:
+        raise AssertionError(f"no document of {bucket_id} is listed by a capture that failed")
+
 
 def _served_target(day: date) -> Period:
     assert day == _TODAY
@@ -175,7 +189,9 @@ async def _stage(
                 certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, object()),
                 browser_session_factory=cast(BrowserSessionFactoryPort, object()),
                 operator_scope_ports=cast(OperatorScopePorts, object()),
-                notifications_ports=NotificationsPorts(snapshot_query=query, snapshot_repository_factory=repository),
+                notifications_ports=NotificationsPorts(
+                    snapshot_query=query, snapshot_repository_factory=repository, documents=_NoDocuments()
+                ),
                 effect_guard=guard,
                 operation=operation,
             )
@@ -372,7 +388,9 @@ async def test_the_notifications_stage_reads_with_the_session_and_browser_it_is_
             certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, object()),
             browser_session_factory=cast(BrowserSessionFactoryPort, object()),
             operator_scope_ports=cast(OperatorScopePorts, object()),
-            notifications_ports=NotificationsPorts(snapshot_query=query, snapshot_repository_factory=repository),
+            notifications_ports=NotificationsPorts(
+                snapshot_query=query, snapshot_repository_factory=repository, documents=_NoDocuments()
+            ),
             operation=operation,
             signed_in=lent,
         )

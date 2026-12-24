@@ -643,6 +643,7 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
                         playwright=playwright,
                         workers=settings.cadrumo_live_filed_register_sweep_workers,
                         through_engine=settings.cadrumo_live_filed_register_questions == "engine",
+                        engine_forms=settings.cadrumo_live_filed_register_engine_forms,
                     ) as register,
                 ):
                     yield SedeExpedientesRegister(

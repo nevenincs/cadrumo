@@ -5443,6 +5443,8 @@ application:
         live_justificante: 'Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás'
         local_justificante: '%{modelo} bevallás, %{period}: benyújtási igazolás helyi
           PDF-ből beolvasva'
+        message_waiting: 'Az AEAT-nál vár, legkorábban ekkor számít kézbesítettnek:
+          %{date}. Tárgy: %{subject}'
       holiday_coverage:
         calendar_unavailable: az ünnepnapi naptár nem érhető el; az eredeti határidő
           nincs ellenőrizve

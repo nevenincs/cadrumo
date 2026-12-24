@@ -10429,7 +10429,8 @@ operation:
           name: Beadási igazolás megtekintése
       notifications:
         capture:
-          description: Beolvassa az AEAT-értesítéseidet.
+          description: Beolvassa az AEAT-értesítéseidet, és letölti a már elolvasottak
+            PDF-jét.
           name: Értesítések beolvasása
         document:
           capture:
@@ -10456,6 +10457,10 @@ operation:
               PageLimit:
                 summary: Legfeljebb hány értesítés-pillanatképet adjon vissza, 1 és
                   500 között. Ha nem adod meg, 50 pillanatképet kapsz.
+        messages:
+          description: Felsorolja az AEAT-üzeneteidet a dátumaikkal, és hogy az egyes
+            PDF-ek itt tárolva vannak-e.
+          name: AEAT-üzenetek
         show:
           description: Megmutatja az értesítéseid egy tárolt beolvasását.
           name: Tárolt értesítések megtekintése

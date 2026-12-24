@@ -35,7 +35,7 @@ run.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from enum import StrEnum
 
 
@@ -51,7 +51,10 @@ class NotificacionEstadoServicio(StrEnum):
             names first.
         EN_PLAZO: Put at the taxpayer's disposal and not yet accessed, with
             fewer than ten días naturales elapsed. Still inside the window;
-            not yet served.
+            not yet served. Also the state of a notification AEAT lists as
+            waiting without a ``fecha de notificación``: it can be opened, and
+            only its earliest day of service is known
+            (:func:`earliest_notified_day`).
         RECHAZO_TACITO: Put at the taxpayer's disposal, never accessed, and ten
             or more días naturales elapsed. Deemed rejected and therefore
             legally served — the state that must reach the operator, because
@@ -104,7 +107,36 @@ def resolve_notificacion_estado_servicio(
     return NotificacionEstadoServicio.EN_PLAZO
 
 
+def earliest_notified_day(
+    *,
+    fecha_emision: date,
+    fecha_notificacion: date | None,
+    leida: bool | None,
+    waits_for_access: bool,
+    tacit_rejection_natural_days: int,
+) -> date | None:
+    """Return the first day a waiting notification can count as notified, or ``None`` if it is not waiting.
+
+    AEAT lists a waiting notification with its issue date only. It cannot have
+    been put at the taxpayer's disposal before it was issued, so the art. 43.2
+    window ends on the returned day at the earliest. The day is a lower bound:
+    reaching it does not prove that the notification was served.
+
+    Args:
+        fecha_emision: The issue date AEAT prints.
+        fecha_notificacion: The date AEAT stamps on a notified row.
+        leida: Whether AEAT marks the row accessed.
+        waits_for_access: Whether the row is a kind that access or lapse
+            notifies, which a plain communication is not.
+        tacit_rejection_natural_days: The art. 43.2 window.
+    """
+    if not waits_for_access or fecha_notificacion is not None or leida is True:
+        return None
+    return fecha_emision + timedelta(days=tacit_rejection_natural_days)
+
+
 __all__ = [
     "NotificacionEstadoServicio",
+    "earliest_notified_day",
     "resolve_notificacion_estado_servicio",
 ]

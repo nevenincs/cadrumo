@@ -24,6 +24,7 @@ legal and source references.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
@@ -92,6 +93,7 @@ from .zk_exchange import ZkExchanges
 if TYPE_CHECKING:
     from .....application.auth.session_types import AeatSession
     from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+    from .declarations_capture import FiledDeclarationDocumentsTaken
 
 
 log = get_logger(__name__)
@@ -1138,8 +1140,9 @@ class DeclaracionesRegisterSession:
     ) -> None:
         """Bind the live session, page and browser context this reader drives.
 
-        ``through_engine`` has the page's own engine send the form's events,
-        on the one form of ``page``; ``worker_pages`` are then left alone.
+        ``through_engine`` has each page's own engine send the events of its
+        form. Every page is its own form with its own state; the forms share
+        only the signed-in session.
         """
         self.session = session
         self._page = page
@@ -1147,8 +1150,12 @@ class DeclaracionesRegisterSession:
         self._operation = operation
         self._form = _RegisterForm(page)
         self._through_engine = through_engine
+        self._page_opening = asyncio.Lock()
         self._question_forms: tuple[FiledRegisterQuestionPort, ...] = (
-            (EngineRegisterQuestions(self._form),)
+            (
+                EngineRegisterQuestions(self._form),
+                *(EngineRegisterQuestions.on_page(other) for other in worker_pages),
+            )
             if through_engine
             else (
                 OnScreenRegisterQuestions(self._form),
@@ -1301,6 +1308,50 @@ class DeclaracionesRegisterSession:
                 omitted, the snapshot is resolved from the declaration coordinates.
             artefact_sink: Optional callable storing each captured artefact.
         """
+        snapshot, row_locator = await self._row_on_the_form(declaration, registry_snapshot=registry_snapshot)
+        from .declarations_capture import capture_filed_declaration_observation_from_row
+
+        try:
+            return await capture_filed_declaration_observation_from_row(
+                self.session,
+                declaration,
+                row_locator=row_locator,
+                page=self._page,
+                context=self._context,
+                registry_snapshot=snapshot,
+                operation=self._operation,
+                artefact_sink=artefact_sink,
+                through_engine=self._through_engine,
+            )
+        except BaseException:
+            self._form.forget()
+            raise
+
+    async def take_observation(self, declaration: ExpedientesDeclaration) -> FiledDeclarationDocumentsTaken:
+        """Have the form give the addresses of one row's documents, to be downloaded while the form goes on."""
+        from .declarations_capture import take_filed_declaration_documents_from_row
+
+        snapshot, row_locator = await self._row_on_the_form(declaration, registry_snapshot=None)
+        try:
+            return await take_filed_declaration_documents_from_row(
+                self.session,
+                declaration,
+                row_locator=row_locator,
+                page=self._page,
+                context=self._context,
+                registry_snapshot=snapshot,
+                operation=self._operation,
+                page_opening=self._page_opening,
+                through_engine=self._through_engine,
+            )
+        except BaseException:
+            self._form.forget()
+            raise
+
+    async def _row_on_the_form(
+        self, declaration: ExpedientesDeclaration, *, registry_snapshot: RegistrySnapshot | None
+    ) -> tuple[RegistrySnapshot, Locator]:
+        """Bring the form to show ``declaration``; return the row with the snapshot its return is read under."""
         if not (self.session.identity_nif or "").strip():
             raise SedeNavigationError(
                 "AeatSession.identity_nif is empty; cannot bind live filing observation",
@@ -1329,27 +1380,7 @@ class DeclaracionesRegisterSession:
                 f"for modelo {declaration.modelo}",
                 translated_message=tr("adapters.sede.errors.ejercicio_unavailable"),
             )
-        row_locator = row_locator_for_expediente(
-            self._page,
-            expediente_id=declaration.expediente_id,
-        )
-        from .declarations_capture import capture_filed_declaration_observation_from_row
-
-        try:
-            return await capture_filed_declaration_observation_from_row(
-                self.session,
-                declaration,
-                row_locator=row_locator,
-                page=self._page,
-                context=self._context,
-                registry_snapshot=snapshot,
-                operation=self._operation,
-                artefact_sink=artefact_sink,
-                through_engine=self._through_engine,
-            )
-        except BaseException:
-            self._form.forget()
-            raise
+        return snapshot, row_locator_for_expediente(self._page, expediente_id=declaration.expediente_id)
 
 
 @asynccontextmanager
@@ -1361,18 +1392,22 @@ async def open_declarations_register(
     playwright: Playwright | None = None,
     workers: int = 1,
     through_engine: bool = False,
+    engine_forms: int = 1,
 ) -> AsyncGenerator[DeclaracionesRegisterSession]:
     """Open a :class:`DeclaracionesRegisterSession` for repeated filed-declaration register reads.
 
-    ``workers`` is how many pages a register sweep may ask on at once. They share
-    the one browser context, and so the one signed-in session. ``through_engine``
-    asks through the engine of one page, whatever ``workers`` says.
+    ``workers`` is how many pages a register sweep may ask on at once on
+    screen, and ``engine_forms`` how many when ``through_engine`` asks through
+    each page's engine. The pages share the one browser context, and so the
+    one signed-in session. A page beyond the first loads its form when it is
+    first asked, so the first form never waits for the others.
     """
     async with _open_register_page(session, settings=settings, playwright=playwright) as (
         page,
         context,
     ):
-        worker_pages = [await context.new_page() for _ in range(0 if through_engine else max(1, workers) - 1)]
+        others = max(1, engine_forms if through_engine else workers) - 1
+        worker_pages = list(await asyncio.gather(*(context.new_page() for _ in range(others))))
         yield DeclaracionesRegisterSession(
             session,
             page,

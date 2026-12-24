@@ -173,11 +173,14 @@ export type NoticeSeverity = "info" | "warning";
  * taxpayer has accessed the contents. The notification is served by access,
  * which is the ordinary path and the one art. 43.2 names first. EN_PLAZO: Put
  * at the taxpayer's disposal and not yet accessed, with fewer than ten días
- * naturales elapsed. Still inside the window; not yet served. RECHAZO_TACITO:
- * Put at the taxpayer's disposal, never accessed, and ten or more días
- * naturales elapsed. Deemed rejected and therefore legally served — the state
- * that must reach the operator, because the taxpayer now bears a
- * notification's consequences without ever having read it.
+ * naturales elapsed. Still inside the window; not yet served. Also the state
+ * of a notification AEAT lists as waiting without a `fecha de notificación`:
+ * it can be opened, and only its earliest day of service is known
+ * (`earliest_notified_day`). RECHAZO_TACITO: Put at the taxpayer's disposal,
+ * never accessed, and ten or more días naturales elapsed. Deemed rejected and
+ * therefore legally served — the state that must reach the operator, because
+ * the taxpayer now bears a notification's consequences without ever having
+ * read it.
  */
 export type NotificacionEstadoServicio =
   "no_entregada" | "accedida" | "en_plazo" | "rechazo_tacito";
@@ -365,6 +368,7 @@ export type OverviewCalendarEventSnapshot = {
   event_type: OverviewCalendarEventType;
   post_filing_kind: PostFilingEventKind | null;
   notificacion_estado_servicio: NotificacionEstadoServicio | null;
+  notified_not_before: string | null;
   event_date: string;
   source: string;
   summary: string;

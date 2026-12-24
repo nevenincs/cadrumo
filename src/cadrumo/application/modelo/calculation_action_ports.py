@@ -50,6 +50,7 @@ from .work_lifecycle_ports import WorkLifecyclePorts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from .calculation_shared_reads import CalculationSharedReads
 
 
 class CalculationTransactionRepositoryProtocol(TransactionCatalogueRepositoryProtocol, Protocol):
@@ -90,6 +91,9 @@ class CalculationActionPorts:
     readiness report under the store epoch it was read at, so the refusal check
     before anything is written and the calculation's own check share it while the
     store has not moved; ``None`` computes the report at every check.
+    ``shared_reads`` keeps, for the same invocation and under the same rule,
+    the period's movements and the invoices those checks and the calculation
+    read; ``None`` has every phase read for itself.
     """
 
     operation: PinnedAuthorityOperation
@@ -121,6 +125,7 @@ class CalculationActionPorts:
     credit_resolution_reader: CreditResolutionReader
     relation_override_migration: CalculationRevisionOverrideMigrationProtocol
     ledger_preflight: HeldLedgerPreflight | None = None
+    shared_reads: CalculationSharedReads | None = None
 
 
 class CalculationActionPortsFactory(Protocol):

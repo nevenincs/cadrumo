@@ -43,6 +43,11 @@ def _projection() -> NotificationsCapturePublicResultV1:
         persisted_at=_PERSISTED_AT,
         row_count=3,
         source_url=_SOURCE_URL,
+        listed_at_aeat=12,
+        documents_stored=1,
+        documents_already_held=0,
+        documents_not_read=1,
+        documents_failed=("2699000000001",),
     )
 
 
@@ -155,11 +160,21 @@ def test_pull_preserves_the_existing_payload_and_text_presentation(monkeypatch: 
         persisted_at=_PERSISTED_AT,
         row_count=3,
         source_url=_SOURCE_URL,
+        listed_at_aeat=12,
+        documents_stored=1,
+        documents_already_held=0,
+        documents_not_read=1,
+        documents_failed=["2699000000001"],
     )
     assert envelope["lines"] == [
         f"bucket\t{_PROFILE}",
         f"snapshot_id\t{'2' * 64}",
         f"captured_at\t{_CAPTURED_AT.isoformat()}",
         "row_count\t3",
+        "listed_at_aeat\t12",
         f"source_url\t{_SOURCE_URL}",
+        "documents_stored\t1",
+        "documents_already_held\t0",
+        "documents_not_read\t1",
+        "document_failed\t2699000000001",
     ]

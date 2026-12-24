@@ -31,7 +31,14 @@ _FILED = {
 _YEARS = (YEAR, YEAR - 1, YEAR - 2)
 
 
-def _sweep(register: FakeRegister, plan: tuple[tuple[str, int], ...], *, workers: int = 1) -> FiledRegisterSweepResult:
+def _sweep(
+    register: FakeRegister,
+    plan: tuple[tuple[str, int], ...],
+    *,
+    workers: int = 1,
+    through_engine: bool = False,
+    forms: list[int] | None = None,
+) -> FiledRegisterSweepResult:
     async def run() -> FiledRegisterSweepResult:
         async with browser_page(register) as page:
             others = [await page.context.new_page() for _ in range(workers - 1)]
@@ -39,8 +46,15 @@ def _sweep(register: FakeRegister, plan: tuple[tuple[str, int], ...], *, workers
                 await other.route("**/*", register.serve)
             with bundled_indexed_authority().operation() as operation:
                 session = DeclaracionesRegisterSession(
-                    offline_aeat_session(), page, page.context, operation=operation, worker_pages=others
+                    offline_aeat_session(),
+                    page,
+                    page.context,
+                    operation=operation,
+                    worker_pages=others,
+                    through_engine=through_engine,
                 )
+                if forms is not None:
+                    forms.append(len(session.question_forms))
                 return await sweep_filed_register(plan, forms=session.question_forms, question_timeout_seconds=20)
 
     return asyncio.run(run())
@@ -148,6 +162,34 @@ def test_two_worker_pages_answer_the_plan_between_them_like_one() -> None:
     assert result == alone
     assert sorted(register.searches) == sorted(plan)
     assert register.form_loads == 2
+
+
+def test_three_engine_forms_answer_the_plan_between_them_like_one_form_on_screen() -> None:
+    modelos = ("303", "100", "190")
+    plan = tuple((modelo, year) for modelo in modelos for year in _YEARS)
+    alone = _sweep(FakeRegister(_FILED, modelos=modelos), plan)
+    register = FakeRegister(_FILED, modelos=modelos)
+    forms: list[int] = []
+
+    result = _sweep(register, plan, workers=3, through_engine=True, forms=forms)
+
+    assert forms == [3]
+    assert result == alone
+    # Each pair is asked once, on one form only, and each form loads itself once.
+    assert sorted(register.searches) == sorted(plan)
+    assert register.form_loads == 3
+
+
+def test_one_engine_form_is_what_the_register_gives_without_worker_pages() -> None:
+    plan = tuple(("303", year) for year in _YEARS)
+    register = FakeRegister(_FILED)
+    forms: list[int] = []
+
+    result = _sweep(register, plan, through_engine=True, forms=forms)
+
+    assert forms == [1]
+    assert _answers(result) == {pair: _FILED.get(pair, ()) for pair in plan}
+    assert register.form_loads == 1
 
 
 def test_a_modelo_with_no_year_to_choose_fails_and_does_not_spoil_the_next() -> None:

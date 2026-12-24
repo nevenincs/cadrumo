@@ -33,8 +33,9 @@ See Also:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from time import monotonic
@@ -84,10 +85,12 @@ from .filed_data import (
 )
 from .filed_data_ports import (
     DeferredFiledObservation,
+    DownloadsApartFromTheForm,
     FiledDataCapturePort,
     FiledDataRegisterPort,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
+    FiledReturnDownloads,
 )
 from .filed_held_state import (
     FiledHeldState,
@@ -113,6 +116,7 @@ from .filed_history_events import (
     emit_filed_history_refusal,
 )
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
+from .filed_receipt_read_ahead import FiledReceiptsReadAhead
 from .filed_register_ledger import (
     FiledRegisterLedger,
     FiledRegisterLedgerPort,
@@ -123,6 +127,7 @@ from .filed_register_ledger import (
     store_filed_register_ledger,
 )
 from .filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer
+from .filed_return_downloads import FiledReturnDownloadPool
 from .remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCapturePairOutcome,
@@ -344,6 +349,130 @@ async def _capture_filed_declaration(
         if effect_guard is not None and not dry_run:
             return _require_deferred_filed_capture(deferred)
         return _require_immediate_filed_capture(observation)
+
+
+@dataclass(frozen=True, slots=True)
+class _HandedReturn:
+    """One return whose addresses the form gave and whose downloads were handed to the pool."""
+
+    pair: _FetchedPair
+    declaration: FiledRegisterDeclarationProtocol
+    download: asyncio.Task[DeferredFiledObservation]
+
+
+def _register_downloading_apart(
+    opened_register: FiledDataRegisterPort | None,
+    *,
+    limit: int | None,
+    dry_run: bool,
+    effect_guard: FiledEffectGuard | None,
+) -> DownloadsApartFromTheForm | None:
+    """Return the register when its downloads are to run while its form goes on, else ``None``.
+
+    Only a capture that holds its bytes for the guarded store pass downloads
+    apart. One capped by ``limit`` downloads in place: the cap counts returns
+    read, which is not known while a download is still running.
+    """
+    if effect_guard is None or dry_run or limit is not None:
+        return None
+    if not isinstance(opened_register, DownloadsApartFromTheForm) or opened_register.concurrent_downloads <= 1:
+        return None
+    return opened_register
+
+
+async def _take_filed_declaration(
+    declaration: FiledRegisterDeclarationProtocol,
+    *,
+    register: DownloadsApartFromTheForm,
+    pair: _FetchedPair,
+    failures: list[FiledDataCaptureFailureRow],
+    events: FiledHistoryEventSink | None,
+) -> FiledReturnDownloads | None:
+    """Take one declaration's addresses on the form, converting ordinary errors into failure rows."""
+    try:
+        return await register.take_observation_deferred(declaration)
+    except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
+        raise
+    except Exception as exc:
+        raise_if_aeat_session_ended(exc)
+        await _record_filed_declaration_capture_failure(
+            exc, declaration, modelo=pair.code, year=pair.year, failures=failures, events=events
+        )
+        return None
+
+
+async def _collect_handed_returns(
+    handed: Sequence[_HandedReturn],
+    *,
+    pool: FiledReturnDownloadPool,
+    opened_register: FiledDataRegisterPort,
+    ports: FiledObservationPersistencePorts,
+    failures: list[FiledDataCaptureFailureRow],
+    effect_guard: FiledEffectGuard | None,
+    events: FiledHistoryEventSink | None,
+    cancelled: Callable[[], bool] | None,
+    receipts: FiledReceiptsReadAhead,
+) -> int:
+    """Wait for the handed downloads and give each pair its returns in the order the form took them.
+
+    A return whose download failed is read again on the form, one at a time
+    and in place, now that no other download is running; only a return that
+    fails there too is reported. Returns how many returns were read.
+    """
+    waited = monotonic()
+    if not await pool.settle():
+        return 0
+    read = retried = failed = 0
+    for one in handed:
+        error = one.download.exception()
+        if error is None:
+            one.pair.captures.append(_DeferredFiledDeclarationCapture(one.download.result()))
+            read += 1
+            continue
+        if not isinstance(error, Exception) or isinstance(
+            error, (ProfileAccessRefusedError, AutomationCustodyError, RefusalError)
+        ):
+            raise error
+        raise_if_aeat_session_ended(error)
+        if stop_requested(cancelled):
+            break
+        # Types only: the message of either may hold what the AEAT answered.
+        log.info(
+            "filed declaration download gave up modelo=%s ejercicio=%d error=%s cause=%s",
+            one.pair.code,
+            one.pair.year,
+            type(error).__name__,
+            "none" if error.__cause__ is None else type(error.__cause__).__name__,
+        )
+        retried += 1
+        captured = await _capture_filed_declaration(
+            one.declaration,
+            opened_register=opened_register,
+            ports=ports,
+            dry_run=False,
+            modelo=one.pair.code,
+            year=one.pair.year,
+            failures=failures,
+            effect_guard=effect_guard,
+            events=events,
+        )
+        if captured is None:
+            failed += 1
+            continue
+        one.pair.captures.append(captured)
+        read += 1
+        if isinstance(captured, _DeferredFiledDeclarationCapture):
+            receipts.begin(captured.deferred)
+    # Whether an address outlives the form's next question shows in how many downloads had to be retried.
+    log.info(
+        "filed declaration downloads deferred=%d retried=%d failed=%d download_seconds=%.2f waited_seconds=%.2f",
+        len(handed),
+        retried,
+        failed,
+        pool.download_seconds,
+        monotonic() - waited,
+    )
+    return read
 
 
 async def _absorb_filed_declaration_capture(
@@ -601,6 +730,7 @@ async def _fetch_pair_declarations(
     pair_outcomes: dict[tuple[str, int], FiledCapturePairOutcome],
     cancelled: Callable[[], bool] | None,
     asked: Callable[[str, int], bool],
+    receipts: FiledReceiptsReadAhead,
 ) -> list[_FetchedPair]:
     """Read from the AEAT every declaration the register listed and Cadrumo does not hold yet.
 
@@ -619,6 +749,15 @@ async def _fetch_pair_declarations(
     reached = 0
     capture_announced = False
     listed: list[tuple[str, int, FiledRegisterPairAnswer]] = []
+    apart = _register_downloading_apart(opened_register, limit=limit, dry_run=dry_run, effect_guard=effect_guard)
+    pool = (
+        None
+        if apart is None
+        else FiledReturnDownloadPool(
+            concurrent=apart.concurrent_downloads, cancelled=cancelled, downloaded=receipts.begin
+        )
+    )
+    handed: list[_HandedReturn] = []
     # Every pair is accounted for by what the register said before any declaration is read.
     for code, year in query_pairs:
         answer = reading.answer(code, year)
@@ -633,75 +772,108 @@ async def _fetch_pair_declarations(
         )
         failures.append(register_failure_row(answer))
         await emit_filed_history_refusal(events, FILED_HISTORY_PAIR_REFUSAL_CODE)
-    for code, year, answer in listed:
-        wanted = tuple(row for row in answer.rows if held is None or held.to_fetch(row))
-        within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached) or ()
-        # A return held whose figures are not in use yet is neither fetched again nor forgotten.
-        unread = () if held is None else _held_unread_observations(answer.rows, held=held)
-        pair_outcomes[code, year] = _pair_outcome(
-            code,
-            year,
-            attempted=asked(code, year),
-            completed=True,
-            row_count=len(answer.rows),
-            held_count=len(answer.rows) - len(wanted) - len(unread),
-            limit_skipped_count=len(wanted) - len(within_limit),
-        )
-        reread = (
-            ()
-            if held is None
-            else _reread_held_unread(
-                unread, held=held, ports=ports, failures=failures, evidence_notices=evidence_notices
+    try:
+        for code, year, answer in listed:
+            wanted = tuple(row for row in answer.rows if held is None or held.to_fetch(row))
+            within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached) or ()
+            # A return held whose figures are not in use yet is neither fetched again nor forgotten.
+            unread = () if held is None else _held_unread_observations(answer.rows, held=held)
+            pair_outcomes[code, year] = _pair_outcome(
+                code,
+                year,
+                attempted=asked(code, year),
+                completed=True,
+                row_count=len(answer.rows),
+                held_count=len(answer.rows) - len(wanted) - len(unread),
+                limit_skipped_count=len(wanted) - len(within_limit),
             )
-        )
-        reads_nothing = not within_limit or session_ended or (cancelled is not None and cancelled())
-        if held is not None:
-            _report_files_not_brought(
-                wanted, asked_now=() if reads_nothing else within_limit, held=held, failures=failures
+            reread = (
+                ()
+                if held is None
+                else _reread_held_unread(
+                    unread, held=held, ports=ports, failures=failures, evidence_notices=evidence_notices
+                )
             )
-        if reads_nothing:
-            if reread:
-                fetched.append(_FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread]))
-            continue
-        if opened_register is None:
-            raise InternalInvariantError("filed declarations to read but no open register")
-        if not capture_announced:
-            await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DECLARATION_CAPTURE)
-            capture_announced = True
-        pair = _FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread])
-        await emit_filed_history_progress(
-            events, completed=0, total=len(within_limit), unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT
-        )
-        for completed, declaration in enumerate(within_limit, start=1):
-            began = monotonic()
-            captured = await _capture_filed_declaration(
-                declaration,
+            reads_nothing = not within_limit or session_ended or (cancelled is not None and cancelled())
+            if held is not None:
+                _report_files_not_brought(
+                    wanted, asked_now=() if reads_nothing else within_limit, held=held, failures=failures
+                )
+            if reads_nothing:
+                if reread:
+                    fetched.append(_FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread]))
+                continue
+            if opened_register is None:
+                raise InternalInvariantError("filed declarations to read but no open register")
+            if not capture_announced:
+                await emit_filed_history_phase(events, FILED_HISTORY_PHASE_DECLARATION_CAPTURE)
+                capture_announced = True
+            pair = _FetchedPair(code=code, year=year, row_count=len(answer.rows), captures=[*reread])
+            await emit_filed_history_progress(
+                events, completed=0, total=len(within_limit), unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT
+            )
+            for completed, declaration in enumerate(within_limit, start=1):
+                began = monotonic()
+                if apart is not None and pool is not None:
+                    taken = await _take_filed_declaration(
+                        declaration, register=apart, pair=pair, failures=failures, events=events
+                    )
+                    if taken is not None:
+                        handed.append(_HandedReturn(pair=pair, declaration=declaration, download=pool.hand(taken)))
+                    log.info(
+                        "filed declaration addresses taken modelo=%s ejercicio=%d taken=%s seconds=%.2f",
+                        code,
+                        year,
+                        taken is not None,
+                        monotonic() - began,
+                    )
+                else:
+                    captured = await _capture_filed_declaration(
+                        declaration,
+                        opened_register=opened_register,
+                        ports=ports,
+                        dry_run=dry_run,
+                        modelo=code,
+                        year=year,
+                        failures=failures,
+                        effect_guard=effect_guard,
+                        events=events,
+                    )
+                    log.info(
+                        "filed declaration read modelo=%s ejercicio=%d read=%s seconds=%.2f",
+                        code,
+                        year,
+                        captured is not None,
+                        monotonic() - began,
+                    )
+                    if captured is not None:
+                        pair.captures.append(captured)
+                        reached += 1
+                        if isinstance(captured, _DeferredFiledDeclarationCapture):
+                            receipts.begin(captured.deferred)
+                await emit_filed_history_progress(
+                    events,
+                    completed=completed,
+                    total=len(within_limit),
+                    unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
+                )
+            fetched.append(pair)
+        if pool is not None and opened_register is not None:
+            # The form has taken its last address: nothing is read on it again until every download has ended.
+            reached += await _collect_handed_returns(
+                handed,
+                pool=pool,
                 opened_register=opened_register,
                 ports=ports,
-                dry_run=dry_run,
-                modelo=code,
-                year=year,
                 failures=failures,
                 effect_guard=effect_guard,
                 events=events,
+                cancelled=cancelled,
+                receipts=receipts,
             )
-            log.info(
-                "filed declaration read modelo=%s ejercicio=%d read=%s seconds=%.2f",
-                code,
-                year,
-                captured is not None,
-                monotonic() - began,
-            )
-            if captured is not None:
-                pair.captures.append(captured)
-                reached += 1
-            await emit_filed_history_progress(
-                events,
-                completed=completed,
-                total=len(within_limit),
-                unit_code=FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
-            )
-        fetched.append(pair)
+    finally:
+        if pool is not None:
+            await pool.abandon()
     log.info(
         "filed declarations read pairs=%d listed=%d read=%d held=%d over_limit=%d",
         len(query_pairs),
@@ -819,6 +991,7 @@ async def _capture_filed_data_query_pairs(
             held is None or held.to_fetch(row) for code, year in query_pairs for row in reading.answer(code, year).rows
         )
 
+    receipts = FiledReceiptsReadAhead(ports.parser, operation=operation)
     fetch = partial(
         _fetch_pair_declarations,
         query_pairs,
@@ -832,6 +1005,7 @@ async def _capture_filed_data_query_pairs(
         events=events,
         pair_outcomes=pair_outcomes,
         cancelled=cancelled,
+        receipts=receipts,
     )
 
     def asked(reading: FiledRegisterReading) -> Callable[[str, int], bool]:
@@ -846,51 +1020,58 @@ async def _capture_filed_data_query_pairs(
 
         return asked_pair
 
-    if sweep_needed or lists_something_new():
-        async with filed_data_port.open_register(
-            operation="live-expedientes-read",
-            authority_operation=operation,
-            effect_guard=effect_guard,
-            on_session_write=on_session_write,
-        ) as opened_register:
-            if sweep_needed:
-                reading = await read_filed_register(
-                    query_pairs,
-                    ledger=ledger,
-                    register=opened_register,
-                    today=today,
-                    moment=moment,
-                    answered_since=answered_since,
-                    answered_at=now,
-                    full=full,
-                    cancelled=cancelled,
-                    on_answer=answered,
+    try:
+        if sweep_needed or lists_something_new():
+            async with filed_data_port.open_register(
+                operation="live-expedientes-read",
+                authority_operation=operation,
+                effect_guard=effect_guard,
+                on_session_write=on_session_write,
+            ) as opened_register:
+                if sweep_needed:
+                    reading = await read_filed_register(
+                        query_pairs,
+                        ledger=ledger,
+                        register=opened_register,
+                        today=today,
+                        moment=moment,
+                        answered_since=answered_since,
+                        answered_at=now,
+                        full=full,
+                        cancelled=cancelled,
+                        on_answer=answered,
+                    )
+                await every_pair_accounted()
+                # Nothing more can be read once the AEAT has ended the session.
+                fetched = await fetch(
+                    reading,
+                    opened_register=opened_register,
+                    session_ended=reading.session_ended,
+                    asked=asked(reading),
                 )
+        else:
             await every_pair_accounted()
-            # Nothing more can be read once the AEAT has ended the session.
-            fetched = await fetch(
-                reading,
-                opened_register=opened_register,
-                session_ended=reading.session_ended,
-                asked=asked(reading),
-            )
-    else:
-        await every_pair_accounted()
-        fetched = await fetch(reading, opened_register=None, asked=asked(reading))
-    if stop_requested(cancelled):
-        # A sync asked to stop writes nothing: what it read is read again by the next run.
-        return
-    await _store_fetched_pairs(
-        fetched,
-        accumulator=accumulator,
-        ports=ports,
-        bucket_id=bucket_id,
-        output_root=output_root,
-        dry_run=dry_run,
-        effect_guard=effect_guard,
-        events=events,
-        pair_outcomes=pair_outcomes,
-    )
+            fetched = await fetch(reading, opened_register=None, asked=asked(reading))
+        if stop_requested(cancelled):
+            # A sync asked to stop writes nothing: what it read is read again by the next run.
+            return
+        # What is still being read is read on its thread; the pass waits without holding the loop.
+        await receipts.settle(cancelled=cancelled)
+        if stop_requested(cancelled):
+            return
+        await _store_fetched_pairs(
+            fetched,
+            accumulator=accumulator,
+            ports=replace(ports, parser=receipts),
+            bucket_id=bucket_id,
+            output_root=output_root,
+            dry_run=dry_run,
+            effect_guard=effect_guard,
+            events=events,
+            pair_outcomes=pair_outcomes,
+        )
+    finally:
+        await receipts.abandon()
     if register_ledger is not None and reading.sweep is not None and not dry_run:
         await store_filed_register_ledger(register_ledger, reading.ledger, effect_guard=effect_guard)
     if reading.session_ended:

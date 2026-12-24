@@ -42,6 +42,11 @@ class MemoizedInvoiceCatalogueReader:
             self._operation = operation
         return self._catalogue
 
+    def forget(self) -> None:
+        """Drop the kept catalogue, so the next load reads the store."""
+        self._catalogue = None
+        self._operation = None
+
 
 def with_shared_invoice_read(ports: CalculationActionPorts) -> CalculationActionPorts:
     """Return ``ports`` for one calculation, whose invoice readers share a single catalogue read.

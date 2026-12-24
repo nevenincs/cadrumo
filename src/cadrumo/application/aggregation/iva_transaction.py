@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Protocol, runtime_checkable
 
 from ...core.i18n.render import tr
 from ...core.period import Period
@@ -1188,11 +1188,75 @@ def _missing_deduction_classification_issue(
     )
 
 
+class IvaTransactionAdmissions:
+    """The IVA admissions one operation has made, each kept for the very movement it was made from.
+
+    The ledger readiness check and the aggregation of one operation run the
+    same gates over the same rows. A row is admitted once: the admission is
+    served again only for the same decoded movement, period and authority. A
+    store hands out a new decoded movement whenever the stored row has another
+    revision, so a changed row is admitted afresh.
+    """
+
+    __slots__ = ("_kept",)
+
+    def __init__(self) -> None:
+        """Start with no admission kept."""
+        self._kept: dict[
+            tuple[str, Period],
+            tuple[Transaction, PinnedAuthorityOperation, _IvaTransactionAdmission | _IvaTransactionOutcome],
+        ] = {}
+
+    def admission(
+        self, transaction: Transaction, *, resolved_period: Period, operation: PinnedAuthorityOperation
+    ) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
+        """Return the admission of ``transaction`` for the period, running the gates at most once."""
+        key = (transaction.transaction_id, resolved_period)
+        kept = self._kept.get(key)
+        if kept is not None and kept[0] is transaction and kept[1] is operation:
+            return kept[2]
+        admission = _admit_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
+        self._kept[key] = (transaction, operation, admission)
+        return admission
+
+    def forget(self) -> None:
+        """Drop every kept admission."""
+        self._kept.clear()
+
+
+@runtime_checkable
+class KeepsIvaTransactionAdmissions(Protocol):
+    """A movement reader serving one operation that keeps the IVA admissions made of the rows it read."""
+
+    @property
+    def iva_admissions(self) -> IvaTransactionAdmissions:
+        """The admissions kept for the operation this reader serves."""
+        ...
+
+
+def iva_admissions_of(reader: object) -> IvaTransactionAdmissions | None:
+    """Return the admissions ``reader`` keeps for its operation, or ``None`` when it keeps none."""
+    return reader.iva_admissions if isinstance(reader, KeepsIvaTransactionAdmissions) else None
+
+
+def _admitted(
+    transaction: Transaction,
+    *,
+    resolved_period: Period,
+    operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None,
+) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
+    if admissions is None:
+        return _admit_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
+    return admissions.admission(transaction, resolved_period=resolved_period, operation=operation)
+
+
 def classify_iva_transaction(
     transaction: Transaction,
     *,
     resolved_period: Period,
     operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None = None,
 ) -> _IvaTransactionOutcome:
     """Filter + classify one ledger transaction against the IVA aggregation pipeline.
 
@@ -1202,9 +1266,10 @@ def classify_iva_transaction(
     :class:`IvaLedgerAggregationIssueReason`. The observation-eligible
     path constructs the observation and (when present) the prorrata
     reference; an invalid prorrata reference is reported as a
-    ``prorrata_issue`` alongside the observation.
+    ``prorrata_issue`` alongside the observation. ``admissions`` are the
+    operation's kept admissions, when it keeps them.
     """
-    admission = _admit_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
+    admission = _admitted(transaction, resolved_period=resolved_period, operation=operation, admissions=admissions)
     if isinstance(admission, _IvaTransactionOutcome):
         return admission
     return _project_iva_transaction(
@@ -1222,6 +1287,7 @@ def iva_transaction_gate_issue(
     *,
     resolved_period: Period,
     operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None = None,
 ) -> IvaLedgerAggregationIssue | None:
     """Return the first pre-observation gate issue for one row, or ``None``.
 
@@ -1233,9 +1299,11 @@ def iva_transaction_gate_issue(
 
     Running the same gates in the same order is the point: a readiness verdict
     derived independently would eventually disagree with the calculation's, and
-    an operator cannot act on two answers.
+    an operator cannot act on two answers. ``admissions`` are the operation's
+    kept admissions, when it keeps them, so the calculation that follows does
+    not run the gates over the row again.
     """
-    admission = _admit_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
+    admission = _admitted(transaction, resolved_period=resolved_period, operation=operation, admissions=admissions)
     if isinstance(admission, _IvaTransactionOutcome):
         return admission.gate_issue
     return admission.classification.withheld_deduction

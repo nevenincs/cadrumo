@@ -13,8 +13,13 @@ both downstream of the parser and neither legible as a parse problem:
   exchange rate, converting every amount to nothing at all — a wrong answer
   rather than a refusal.
 
-The transport here is the suite's declared ECB CSV boundary, not a double of
-the code under test: the provider's own parsing, window handling, fallback and
+That is the Data Portal's answer, which a currency without a column in the
+reference-rate history file is still read from. The history file itself carries
+plain decimal quotes or ``N/A`` and nothing else, so a file with any other cell is
+not the ECB's file and is refused whole.
+
+The transport here is the suite's declared ECB boundary, not a double of the
+code under test: the provider's own parsing, window handling, fallback and
 inversion all run for real.
 """
 
@@ -26,6 +31,7 @@ from decimal import Decimal
 import pytest
 
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from .....domain.currency.errors import ExchangeRateProviderError
 from .....tests.ecb_stub import ecb_csv_fetch
 from ..ecb_provider import EcbReferenceRateProvider
 
@@ -38,7 +44,8 @@ _GOOD_QUOTE = Decimal("1.0830")
 
 
 def _provider(quotes: dict[date, Decimal]) -> EcbReferenceRateProvider:
-    return EcbReferenceRateProvider(fetch=ecb_csv_fetch({"USD": quotes}))
+    """A provider reading ``quotes`` as a currency the history file has no column for."""
+    return EcbReferenceRateProvider(fetch=ecb_csv_fetch({"GBP": {_GOOD_DAY: Decimal("0.84")}}, series={"USD": quotes}))
 
 
 _UNUSABLE = (
@@ -101,3 +108,19 @@ def test_an_infinite_quote_does_not_invert_to_an_effectively_zero_rate() -> None
     rate = provider.lookup_eur_rate("USD", _BAD_DAY).rate
 
     assert rate is None
+
+
+@pytest.mark.parametrize("quote", _UNUSABLE[:4])
+def test_a_history_file_with_a_non_finite_quote_is_refused_whole(quote: Decimal) -> None:
+    """The history file never writes a non-finite quote; one that does is not the ECB's file."""
+    provider = EcbReferenceRateProvider(fetch=ecb_csv_fetch({"USD": {_GOOD_DAY: _GOOD_QUOTE, _BAD_DAY: quote}}))
+
+    with pytest.raises(ExchangeRateProviderError, match="refusing the ECB reference-rate history file"):
+        provider.lookup_eur_rate("USD", _GOOD_DAY)
+
+
+def test_a_zero_quote_in_the_history_file_is_a_gap() -> None:
+    """A plain zero is in the file's shape, but no rate: the publication behind it answers."""
+    provider = EcbReferenceRateProvider(fetch=ecb_csv_fetch({"USD": {_GOOD_DAY: _GOOD_QUOTE, _BAD_DAY: Decimal("0")}}))
+
+    assert provider.lookup_eur_rate("USD", _BAD_DAY).rate == Decimal("1") / _GOOD_QUOTE

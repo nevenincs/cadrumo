@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.i18n.render import tr as render_tr
 from ...core.period import Period
@@ -69,6 +69,9 @@ from .iva_ledger import (
     IvaLedgerAggregationIssueReason,
 )
 from .iva_ledger_apportionment import deducible_cuota_binding_ids, resolve_iva_ledger_binding_values
+
+if TYPE_CHECKING:
+    from .iva_transaction import IvaTransactionAdmissions
 
 
 def _unclassified_deducible_soportado_count(observations: Sequence[IvaLedgerObservation]) -> int:
@@ -393,6 +396,7 @@ def validate_iva_ledger_deduction_classification(
     *,
     period: Period,
     operation: PinnedAuthorityOperation,
+    admissions: IvaTransactionAdmissions | None = None,
 ) -> IvaLedgerAggregationIssue | None:
     """Return the deduction-admissibility gate issue for a ledger row, or ``None``.
 
@@ -422,7 +426,7 @@ def validate_iva_ledger_deduction_classification(
         return None
     from .iva_transaction import iva_transaction_gate_issue
 
-    issue = iva_transaction_gate_issue(transaction, resolved_period=period, operation=operation)
+    issue = iva_transaction_gate_issue(transaction, resolved_period=period, operation=operation, admissions=admissions)
     if issue is None or issue.reason not in IVA_LEDGER_DEDUCTION_GATE_REASONS:
         return None
     return issue

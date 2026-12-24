@@ -124,6 +124,8 @@ class OverviewCalendarEventPayload(OutputSchema):
     #: absent instead: it carries a taxpayer NIF and is ``exclude=True`` at the
     #: source, so it never reaches this projection and must not be added.
     notificacion_estado_servicio: str | None = None
+    #: Earliest day a notification still waiting at AEAT can count as notified.
+    notified_not_before: str | None = None
     event_date: str
     source: str
     summary: str

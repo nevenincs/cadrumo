@@ -64,7 +64,8 @@ def test_service_fetches_only_after_legal_guard_and_persists_under_fresh_fence(
     def legal_guard(_row: object) -> None:
         events.append("legal-guard")
 
-    async def fetch(_session: object, _row: object, *, settings: object) -> object:
+    async def fetch(_session: object, _row: object, *, settings: object, browser: object) -> object:
+        assert browser is None
         assert settings is not None
         events.append("remote-fetch")
         return document

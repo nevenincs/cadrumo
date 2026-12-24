@@ -122,6 +122,11 @@ class _CalculationRepository(CalculationRevisionCatalogueRepositoryProtocol):
         return False
 
     @override
+    def stored_relation_override_keys(self, catalogue: CalculationRevisionCatalogue) -> None:
+        """Report unknown: this fake holds no stored bytes to read override keys from."""
+        return None
+
+    @override
     def load_revisioned(
         self, *, operation: PinnedAuthorityOperation | None = None
     ) -> tuple[CalculationRevisionCatalogue, str]:

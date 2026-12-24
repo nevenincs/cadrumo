@@ -120,7 +120,7 @@ def _capture(
     """
 
     class _Requests:
-        def __init__(self, *_bound: object) -> None:
+        def __init__(self, *_bound: object, **_named: object) -> None:
             pass
 
         async def get(self, url: str) -> _Answer:

@@ -9,10 +9,12 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING, Protocol
 
-from ...core.i18n.render import tr
+from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import output_language, tr
 from ...core.identity.tax_id import same_tax_identifier
 from ...core.notificacion_estado_servicio import (
     NotificacionEstadoServicio,
+    earliest_notified_day,
     resolve_notificacion_estado_servicio,
 )
 from ...core.post_filing_event import (
@@ -23,6 +25,8 @@ from ...core.post_filing_event import (
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
 from ..calculations.observations_repository import ObservationSourceKind
+from ..live.notification_ports import WAITS_FOR_ACCESS
+from ..modelo.value_presentation import date_words
 from ..modelo.work_form_wording import period_words
 from .calendar_evidence import (
     dedupe_calendar_events,
@@ -239,16 +243,35 @@ def _calendar_event_from_notification(
         filing_period=as_of,
         submission_date=row.fecha_notificacion or as_of,
     )
-    estado_servicio = resolve_notificacion_estado_servicio(
+    window_days = facts.integer("dehu-tacit-rejection-natural-days")
+    not_before = earliest_notified_day(
+        fecha_emision=row.fecha_emision,
         fecha_notificacion=row.fecha_notificacion,
         leida=row.leida,
-        as_of=as_of,
-        tacit_rejection_natural_days=facts.integer("dehu-tacit-rejection-natural-days"),
+        waits_for_access=row.tipo in WAITS_FOR_ACCESS,
+        tacit_rejection_natural_days=window_days,
     )
+    if not_before is None:
+        estado_servicio = resolve_notificacion_estado_servicio(
+            fecha_notificacion=row.fecha_notificacion,
+            leida=row.leida,
+            as_of=as_of,
+            tacit_rejection_natural_days=window_days,
+        )
+    else:
+        # The earliest day is a lower bound, so passing it never proves service:
+        # the row stays open until AEAT itself prints a date of notification.
+        estado_servicio = NotificacionEstadoServicio.EN_PLAZO
+        summary = tr(
+            "application.overview.calendar.event.message_waiting",
+            subject=summary,
+            date=date_words(not_before, OutputLanguage(output_language())),
+        )
     return OverviewCalendarEvent(
         event_type=OverviewCalendarEventType.MESSAGE,
         post_filing_kind=post_filing_kind,
         notificacion_estado_servicio=estado_servicio,
+        notified_not_before=not_before,
         event_date=event_date,
         source="aeat_sede_notifications",
         summary=summary,

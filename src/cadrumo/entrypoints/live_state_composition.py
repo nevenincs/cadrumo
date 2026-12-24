@@ -9,8 +9,8 @@ dependency on a frontend package.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Generator
-from contextlib import contextmanager, nullcontext
+from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -50,9 +50,11 @@ from ..adapters.outbound.aeat.sede.iva_compensation_wallet import (
     fetch_iva_compensation_wallet,
 )
 from ..adapters.outbound.aeat.sede.notifications import (
+    NotificationDocument,
     assert_notification_content_readable,
     fetch_notification_document,
     fetch_notifications_query,
+    open_notifications_browser,
 )
 from ..adapters.outbound.aeat.sede.observation_store import FiledDeclaracionObservationStore
 from ..adapters.outbound.aeat.sede.schema import (
@@ -203,9 +205,25 @@ class _SedeNotificationSnapshotQuery(NotificationSnapshotQueryProtocol):
             ) from exc
         return NotificationsSnapshot(
             rows=tuple(_notification_row(row) for row in captured.rows),
+            listed_total=captured.listed_total,
             captured_at=captured.captured_at,
             source_url=str(captured.source_url),
         )
+
+    @override
+    @asynccontextmanager
+    async def open_browser(self, session: AeatSession, *, settings: Settings) -> AsyncGenerator[LiveSignedInBrowser]:
+        """Open one Sede browser the register read and its documents share."""
+        async with open_notifications_browser(session, settings=settings) as context:
+            yield SedeSignedInBrowser(session=session, settings=settings, context=context)
+
+
+async def _fetch_notification_document(
+    session: AeatSession, row: Any, *, settings: Settings, browser: LiveSignedInBrowser | None = None
+) -> NotificationDocument:
+    """Fetch one read message's document, in ``browser`` when the Sede opened it."""
+    context = browser.context if isinstance(browser, SedeSignedInBrowser) else None
+    return await fetch_notification_document(session, row, settings=settings, context=context)
 
 
 def _notification_row(row: Any) -> RemoteNotification:
@@ -259,6 +277,7 @@ def compose_notifications_ports(*, settings: Settings) -> NotificationsPorts:
             settings=settings,
             bucket_id=bucket_id,
         ),
+        documents=compose_notification_document_service(settings=settings),
     )
 
 
@@ -273,7 +292,7 @@ def compose_notification_document_service(*, settings: Settings) -> Notification
         attachment_store=AttachmentStore(),
         repository_factory=repository_factory,
         content_guard=assert_notification_content_readable,
-        document_fetcher=fetch_notification_document,
+        document_fetcher=_fetch_notification_document,
         document_reader=NotificationDocumentReader(),
     )
 

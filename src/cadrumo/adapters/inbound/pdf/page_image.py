@@ -31,6 +31,7 @@ from ....application.ledger.evidence_page_errors import (
     LedgerEvidencePageTooLargeError,
     LedgerEvidencePageUnreadableError,
 )
+from ....core.pdfium_turn import PDFIUM_TURN
 from ..einvoice.xml import MAX_XML_PAYLOAD_BYTES
 
 __all__ = ["EVIDENCE_PAGE_MAX_HEIGHT", "EVIDENCE_PAGE_MAX_PIXELS", "PageImageRenderer"]
@@ -109,38 +110,41 @@ class PageImageRenderer:
 
     @staticmethod
     def _pdf_page(source: bytes, *, page: int, max_width: int, max_image_bytes: int) -> RenderedEvidencePage:
-        try:
-            document = pdfium.PdfDocument(source)
-        except pdfium.PdfiumError:
-            raise LedgerEvidencePageUnreadableError() from None
-        try:
-            page_count = len(document)
-            if page_count < 1:
-                raise LedgerEvidencePageUnreadableError()
-            if page > page_count:
-                raise LedgerEvidencePageOutOfRangeError()
-            pdf_page = document[page - 1]
+        with PDFIUM_TURN:
             try:
-                points_wide, points_high = pdf_page.get_size()
-                if not (points_wide > 0 and points_high > 0):
+                document = pdfium.PdfDocument(source)
+            except pdfium.PdfiumError:
+                raise LedgerEvidencePageUnreadableError() from None
+            try:
+                page_count = len(document)
+                if page_count < 1:
                     raise LedgerEvidencePageUnreadableError()
-                width, _ = _fitted(points_wide, points_high, max_width, enlarge=True)
-                bitmap = pdf_page.render(scale=min(width / points_wide, _MAX_PDF_SCALE))
+                if page > page_count:
+                    raise LedgerEvidencePageOutOfRangeError()
+                pdf_page = document[page - 1]
                 try:
-                    # The raster shares the bitmap's memory, so it is copied out
-                    # before the bitmap is released. A rotated page draws turned,
-                    # so the raster is held to the bounds again.
-                    raster = bitmap.to_pil()
-                    fitted = _fitted(raster.width, raster.height, max_width, enlarge=False)
-                    image = raster.resize(fitted, Image.Resampling.LANCZOS) if fitted != raster.size else raster.copy()
+                    points_wide, points_high = pdf_page.get_size()
+                    if not (points_wide > 0 and points_high > 0):
+                        raise LedgerEvidencePageUnreadableError()
+                    width, _ = _fitted(points_wide, points_high, max_width, enlarge=True)
+                    bitmap = pdf_page.render(scale=min(width / points_wide, _MAX_PDF_SCALE))
+                    try:
+                        # The raster shares the bitmap's memory, so it is copied out
+                        # before the bitmap is released. A rotated page draws turned,
+                        # so the raster is held to the bounds again.
+                        raster = bitmap.to_pil()
+                        fitted = _fitted(raster.width, raster.height, max_width, enlarge=False)
+                        image = (
+                            raster.resize(fitted, Image.Resampling.LANCZOS) if fitted != raster.size else raster.copy()
+                        )
+                    finally:
+                        bitmap.close()
                 finally:
-                    bitmap.close()
+                    pdf_page.close()
+            except pdfium.PdfiumError:
+                raise LedgerEvidencePageUnreadableError() from None
             finally:
-                pdf_page.close()
-        except pdfium.PdfiumError:
-            raise LedgerEvidencePageUnreadableError() from None
-        finally:
-            document.close()
+                document.close()
         return RenderedEvidencePage(
             page_count=page_count,
             width=image.width,

@@ -26,10 +26,11 @@ from cadrumo.domain.iva.rates import IVA_RATE_FACT_ID
 
 from ....core.identity.documents import IdentityError
 from .. import models
-from ..catalogue import load_invoice_catalogue_json
+from ..catalogue import decode_authenticated_invoice_catalogue, load_invoice_catalogue_json
 from ..enums import IvaRate
 from ..errors import InvoiceValidationError
 from ..models import Invoice, load_invoice_json
+from ..validation_pass import invoice_validation_pass
 from .invoice_catalogue_seed import (
     CENT,
     SLOT_FRACTIONS,
@@ -98,6 +99,28 @@ def test_a_catalogue_decodes_each_invoice_to_what_it_validates_to_alone(operatio
         assert decoded == alone
         assert decoded.model_dump_json() == alone.model_dump_json()
         assert fields_set(decoded) == fields_set(alone)
+
+
+def test_stored_invoices_read_one_by_one_in_one_pass_are_what_each_reads_alone(
+    operation: GovernedFactSource,
+) -> None:
+    """A page reading stored invoices one at a time inside one pass gets what each invoice reads to alone."""
+    alone = [_decode_alone(payload, authority=operation) for payload in seed_payloads()]
+    stored = decode_authenticated_invoice_catalogue(
+        {invoice.invoice_id: json.loads(invoice.model_dump_json()) for invoice in alone}, authority=operation
+    )
+
+    with invoice_validation_pass(operation) as memo:
+        shared = [stored.get(invoice.invoice_id, authority=operation, memo=memo) for invoice in alone]
+
+    assert len(alone) > 50
+    for invoice, read in zip(alone, shared, strict=True):
+        by_itself = stored.get(invoice.invoice_id, authority=operation)
+        assert read is not None
+        assert by_itself is not None
+        assert read == by_itself
+        assert read.model_dump_json() == by_itself.model_dump_json()
+        assert fields_set(read) == fields_set(by_itself)
 
 
 def test_the_catalogue_round_trips_through_its_own_json(operation: GovernedFactSource) -> None:

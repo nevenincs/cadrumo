@@ -6504,7 +6504,7 @@
 "operation.definition.live.justificante.list.request.model.PageLimit.summary": "Cuántos justificantes activos devolver como máximo, de 1 a 500. Si no lo indicas, se devuelven 50.",
 "operation.definition.live.justificante.show.description": "Muestra un justificante de presentación guardado.",
 "operation.definition.live.justificante.show.name": "Ver un justificante de presentación",
-"operation.definition.live.notifications.capture.description": "Lee tus notificaciones de la AEAT.",
+"operation.definition.live.notifications.capture.description": "Lee tus notificaciones de la AEAT y descarga el PDF de cada una ya leída.",
 "operation.definition.live.notifications.capture.name": "Leer notificaciones",
 "operation.definition.live.notifications.document.capture.description": "Lee el documento de una notificación que ya has abierto.",
 "operation.definition.live.notifications.document.capture.name": "Leer el documento de una notificación",
@@ -6518,6 +6518,8 @@
 "operation.definition.live.notifications.list.name": "Notificaciones guardadas",
 "operation.definition.live.notifications.list.request.model.PageCursor.summary": "El cursor que ha devuelto la página anterior, para leer los snapshots que vienen después. Omítelo para empezar por el snapshot más reciente.",
 "operation.definition.live.notifications.list.request.model.PageLimit.summary": "Cuántos snapshots de notificaciones devolver como máximo, de 1 a 500. Si no lo indicas, se devuelven 50.",
+"operation.definition.live.notifications.messages.description": "Muestra tus mensajes de la AEAT con sus fechas y si el PDF de cada uno está guardado aquí.",
+"operation.definition.live.notifications.messages.name": "Mensajes de la AEAT",
 "operation.definition.live.notifications.show.description": "Muestra una lectura guardada de tus notificaciones.",
 "operation.definition.live.notifications.show.name": "Ver notificaciones guardadas",
 "operation.definition.live.sede.view.description": "Abre la Sede de la AEAT para este perfil.",
@@ -10884,5 +10886,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0c0266a0371a418e440b7a6751e239d72efeed8fc81be3da646ce6e7e62e21c6"
+"source_sha256": "b2aecfa273c6570631fb6d02149820c42c5b2f5b112f9e8cb1bedcd7451d485f"
 }

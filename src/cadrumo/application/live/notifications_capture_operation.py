@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.bucket_pointer import require_active_bucket_id
+from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import SnapshotId
 from ...core.operations import OperationEffect
@@ -36,7 +37,7 @@ from .live_operation_execution import (
     require_live_executor_identity,
 )
 from .live_operation_registration import build_live_operation_definition, require_live_capture_receipt
-from .notification_ports import NotificationsPorts
+from .notification_ports import NotificationDocumentsPull, NotificationsPorts
 from .notifications import PersistedNotificationsSnapshot, capture_notifications_with_outcome
 from .session import LiveSessionWriteReceipt
 
@@ -63,6 +64,7 @@ class NotificationsCaptureOperationReport(BaseModel):
     model_config = _PUBLIC_CONFIG
     snapshot: PersistedNotificationsSnapshot
     newly_persisted: bool
+    documents: NotificationDocumentsPull = NotificationDocumentsPull()
 
 
 class NotificationsCapturePublicResultV1(BaseModel):
@@ -74,7 +76,14 @@ class NotificationsCapturePublicResultV1(BaseModel):
     captured_at: datetime
     persisted_at: datetime
     row_count: NonNegativeInt
+    #: How many messages AEAT says it lists. More than ``row_count`` means some
+    #: could not be read; ``None`` means AEAT did not say.
+    listed_at_aeat: NonNegativeInt | None
     source_url: str = Field(min_length=1)
+    documents_stored: NonNegativeInt
+    documents_already_held: NonNegativeInt
+    documents_not_read: NonNegativeInt
+    documents_failed: tuple[AeatCertificadoId, ...]
 
 
 class NotificationsCaptureComposition(Protocol):
@@ -126,7 +135,7 @@ def _project_capture(result: BaseModel, receipt: OperationTerminalReceipt, /) ->
         receipt,
         definition_id=NOTIFICATIONS_CAPTURE_DEFINITION_ID,
         bucket_id=snapshot.bucket_id,
-        stored=report.newly_persisted,
+        stored=report.newly_persisted or bool(report.documents.stored),
         message=_RECEIPT_CONTRADICTION,
     )
     return NotificationsCapturePublicResultV1(
@@ -135,7 +144,12 @@ def _project_capture(result: BaseModel, receipt: OperationTerminalReceipt, /) ->
         captured_at=snapshot.captured_at,
         persisted_at=snapshot.persisted_at,
         row_count=len(snapshot.rows),
+        listed_at_aeat=snapshot.listed_total,
         source_url=snapshot.source_url,
+        documents_stored=len(report.documents.stored),
+        documents_already_held=len(report.documents.already_held),
+        documents_not_read=len(report.documents.not_read),
+        documents_failed=report.documents.failed,
     )
 
 
@@ -190,10 +204,13 @@ class NotificationsCaptureExecutor:
             )
 
         _require_snapshot_bucket(outcome.snapshot, bucket_id)
-        effect = OperationEffect.UPDATED if outcome.newly_persisted else OperationEffect.NONE
+        effect = (
+            OperationEffect.UPDATED if outcome.newly_persisted or outcome.documents.stored else OperationEffect.NONE
+        )
         report = NotificationsCaptureOperationReport(
             snapshot=outcome.snapshot,
             newly_persisted=outcome.newly_persisted,
+            documents=outcome.documents,
         )
         return await publish_live_capture_report(
             context, report, result_phase=_PHASES[3], effect=session_receipt.combine(effect)
