@@ -320,12 +320,17 @@ class StoredInvoiceCatalogue:
         invoice_id: str,
         *,
         authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
     ) -> Invoice | None:
-        """Validate and return one stored invoice, or ``None`` when no record has that id."""
+        """Validate and return one stored invoice, or ``None`` when no record has that id.
+
+        ``memo`` is the caller's validation pass, so invoices read one by one
+        within it ask each registry question once, as :meth:`values` does.
+        """
         record = self._records.get(invoice_id)
         if record is None:
             return None
-        return _validate_stored_invoice(invoice_id, record, authority=authority)
+        return _validate_stored_invoice(invoice_id, record, authority=authority, memo=memo)
 
     def require(
         self,

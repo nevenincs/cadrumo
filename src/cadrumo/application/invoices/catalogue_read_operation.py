@@ -35,6 +35,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.invoices.models import Invoice
+from ...domain.invoices.validation_pass import invoice_validation_pass
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -424,7 +425,12 @@ def _payment_group_reads(
     others: list[Invoice] = []
     if wanted:
         stored = _own_invoices(ports.invoices.load_authenticated_by_ids(sorted(wanted), operation=operation), profile)
-        others = [invoice for invoice_id in sorted(wanted) if (invoice := stored.get(invoice_id, authority=operation))]
+        with invoice_validation_pass(operation) as memo:
+            others = [
+                invoice
+                for invoice_id in sorted(wanted)
+                if (invoice := stored.get(invoice_id, authority=operation, memo=memo))
+            ]
     pool = {transaction_id: movement for found in linked.values() for transaction_id, movement in found.items()}
     if others:
         for found in _linked_movements(others, movements, operation=operation).values():
@@ -471,39 +477,41 @@ def _capture_invoice_page(
     chosen: list[Invoice] = []
     named = _named_invoice_ids(payload, ports)
     more = named is None
-    if named is not None:
-        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named, operation=authority), profile)
-        found = (stored.get(invoice_id, authority=authority) for invoice_id in stored.invoice_ids())
-        chosen = sorted(
-            (
-                invoice
-                for invoice in found
-                if invoice is not None and (payload.kind is None or invoice.kind is payload.kind)
-            ),
-            key=lambda invoice: (invoice.issued_at, invoice.invoice_id),
-            reverse=True,
-        )
-        if len(chosen) > limit:
-            raise CoreValidationError("more invoices answer this narrowing than the page limit allows")
-    while more and len(chosen) < limit:
-        pairs = ports.invoices.invoice_page(
-            limit=limit, after=position, issued_from=payload.issued_from, issued_to=payload.issued_to
-        )
-        more = len(pairs) == limit
-        stored = _own_invoices(
-            ports.invoices.load_authenticated_by_ids((invoice_id for _, invoice_id in pairs), operation=authority),
-            profile,
-        )
-        for index, pair in enumerate(pairs):
-            position = pair
-            # An invoice removed since the index was read is simply not listed.
-            invoice = stored.get(pair[1], authority=authority)
-            if invoice is None or (payload.kind is not None and invoice.kind is not payload.kind):
-                continue
-            chosen.append(invoice)
-            if len(chosen) == limit:
-                more = more or index < len(pairs) - 1
-                break
+    # One pass for the page: its invoices ask the registry the same questions, answered once.
+    with invoice_validation_pass(authority) as memo:
+        if named is not None:
+            stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named, operation=authority), profile)
+            found = (stored.get(invoice_id, authority=authority, memo=memo) for invoice_id in stored.invoice_ids())
+            chosen = sorted(
+                (
+                    invoice
+                    for invoice in found
+                    if invoice is not None and (payload.kind is None or invoice.kind is payload.kind)
+                ),
+                key=lambda invoice: (invoice.issued_at, invoice.invoice_id),
+                reverse=True,
+            )
+            if len(chosen) > limit:
+                raise CoreValidationError("more invoices answer this narrowing than the page limit allows")
+        while more and len(chosen) < limit:
+            pairs = ports.invoices.invoice_page(
+                limit=limit, after=position, issued_from=payload.issued_from, issued_to=payload.issued_to
+            )
+            more = len(pairs) == limit
+            stored = _own_invoices(
+                ports.invoices.load_authenticated_by_ids((invoice_id for _, invoice_id in pairs), operation=authority),
+                profile,
+            )
+            for index, pair in enumerate(pairs):
+                position = pair
+                # An invoice removed since the index was read is simply not listed.
+                invoice = stored.get(pair[1], authority=authority, memo=memo)
+                if invoice is None or (payload.kind is not None and invoice.kind is not payload.kind):
+                    continue
+                chosen.append(invoice)
+                if len(chosen) == limit:
+                    more = more or index < len(pairs) - 1
+                    break
     documents = InvoiceDocumentIndex.read(ports.documents, [invoice.invoice_id for invoice in chosen])
     groups = _payment_group_reads(chosen, ports, movements, profile=profile, operation=authority)
     return InvoiceListResult(
