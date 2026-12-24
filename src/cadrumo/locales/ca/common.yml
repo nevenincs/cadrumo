@@ -8687,8 +8687,8 @@ operation:
         request:
           field:
             amount:
-              description: 'La magnitud del moviment, mai negativa: direction indica
-                en quin sentit han anat els diners. Tots els imports d''aquí admeten
+              description: 'La magnitud del moviment, mai negativa: el sentit indica
+                si els diners han entrat o han sortit. Tots els imports d''aquí admeten
                 com a màxim dos decimals.'
             art_104_tres_exclusion:
               description: Per què l'operació queda fora del percentatge de prorrata,

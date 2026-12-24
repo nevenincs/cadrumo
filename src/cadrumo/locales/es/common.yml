@@ -8697,8 +8697,8 @@ operation:
         request:
           field:
             amount:
-              description: 'La magnitud del movimiento, nunca negativa: direction
-                indica en qué sentido fue el dinero. Todos los importes aquí admiten
+              description: 'La magnitud del movimiento, nunca negativa: el sentido
+                indica si el dinero entró o salió. Todos los importes aquí admiten
                 como máximo dos decimales.'
             art_104_tres_exclusion:
               description: Por qué la operación queda fuera del porcentaje de prorrata,

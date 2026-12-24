@@ -8659,8 +8659,9 @@ operation:
         request:
           field:
             amount:
-              description: 'A mozgás összege, soha nem negatív: a pénz irányát a direction
-                adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.'
+              description: 'A mozgás összege, soha nem negatív: azt, hogy a pénz befolyt
+                vagy kiment, az irány adja meg. Itt minden összeg legfeljebb két tizedesjegyet
+                tartalmazhat.'
             art_104_tres_exclusion:
               description: 'Miért marad ki az ügylet az arányosítási százalék számításából:
                 a `ledger.entry-options` által felsorolt `art_104_tres_exclusion`
@@ -8834,7 +8835,7 @@ operation:
           értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja
           össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is
           azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés
-          hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit
+          hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke hamis, semmit
           sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.'
         name: Tételismétlődés keresése
         request:

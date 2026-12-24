@@ -5955,7 +5955,7 @@
 "operation.definition.ledger.actividad-asset.timeline.name": "Historia de un elemento",
 "operation.definition.ledger.add.description": "Añade a mano un movimiento a tus registros.",
 "operation.definition.ledger.add.name": "Añadir un movimiento",
-"operation.definition.ledger.add.request.field.amount.description": "La magnitud del movimiento, nunca negativa: direction indica en qué sentido fue el dinero. Todos los importes aquí admiten como máximo dos decimales.",
+"operation.definition.ledger.add.request.field.amount.description": "La magnitud del movimiento, nunca negativa: el sentido indica si el dinero entró o salió. Todos los importes aquí admiten como máximo dos decimales.",
 "operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Por qué la operación queda fuera del porcentaje de prorrata, uno de los valores de `art_104_tres_exclusion` que enumera `ledger.entry-options`.",
 "operation.definition.ledger.add.request.field.booked_date.description": "El día en que se apuntó el movimiento, como YYYY-MM-DD, la forma de todas las fechas aquí.",
 "operation.definition.ledger.add.request.field.business_pct.description": "La proporción usada para la actividad, como fracción de 0 a 1, por ejemplo 0.5 para la mitad.",
@@ -10909,5 +10909,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d68cadd3999b3e82e935fcf2668e9fd5f60638dd00b5a6f79b275275e2ca4a94"
+"source_sha256": "384607ba78d06ee8612e0f47a7e43b3adb6f23f08005aedb7e54432b3ae9f193"
 }

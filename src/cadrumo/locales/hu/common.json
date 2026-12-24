@@ -5955,7 +5955,7 @@
 "operation.definition.ledger.actividad-asset.timeline.name": "Eszköz története",
 "operation.definition.ledger.add.description": "Kézzel felvesz egy tételt a nyilvántartásodba.",
 "operation.definition.ledger.add.name": "Tétel hozzáadása",
-"operation.definition.ledger.add.request.field.amount.description": "A mozgás összege, soha nem negatív: a pénz irányát a direction adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.",
+"operation.definition.ledger.add.request.field.amount.description": "A mozgás összege, soha nem negatív: azt, hogy a pénz befolyt vagy kiment, az irány adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.",
 "operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Miért marad ki az ügylet az arányosítási százalék számításából: a `ledger.entry-options` által felsorolt `art_104_tres_exclusion` értékek egyike.",
 "operation.definition.ledger.add.request.field.booked_date.description": "A mozgás könyvelési dátuma, YYYY-MM-DD alakban; itt minden dátum ilyen alakú.",
 "operation.definition.ledger.add.request.field.business_pct.description": "A tevékenységhez használt rész, 0 és 1 közötti törtként, például 0.5, ha ez a fele.",
@@ -6017,7 +6017,7 @@
 "operation.definition.ledger.counterparty.request.model.CounterpartyFilingNameRendering.summary": "Rövidebb változat, amelyet a személy egy adott szélességű mezőhöz megad.",
 "operation.definition.ledger.detach.description": "Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.",
 "operation.definition.ledger.detach.name": "Dokumentum leválasztása egy tételről",
-"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
+"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke hamis, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
 "operation.definition.ledger.duplicate.name": "Tételismétlődés keresése",
 "operation.definition.ledger.duplicate.request.field.amount.description": "Előjel nélküli összeg, például 12.50.",
 "operation.definition.ledger.duplicate.request.field.booked_date.description": "Az a dátum, amikor a bank könyvelte a tételt.",
@@ -10909,5 +10909,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5f8298c7bbf10a35e6747c0d2289442f0a92cf3c10f464d427839caa02b4892e"
+"source_sha256": "e975d272f4772d2dbeaf7cbab6a2c55162abef750f1a0d7c1505b318a83aae69"
 }
