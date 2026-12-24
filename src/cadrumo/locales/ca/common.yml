@@ -7904,16 +7904,20 @@ mcp:
         un resum: el definition_id de l''operació, una descripció d''una línia, el
         tipus de subjecte sobre el qual actua, els efectes que pot tenir, les interaccions
         que pot demanar i si requereix un secret, cosa que la converteix en un acte
-        de la persona i no en alguna cosa que ``execute`` enviï. El contracte i l''esquema
-        de la sol·licitud no són en una fila: passa un ``limit`` petit i després usa
-        ``describe`` amb l''operació que triïs. Una pàgina conté %{page_default} files
-        quan s''omet ``limit`` i com a màxim %{page_max}: passa un next_cursor retornat
-        com a cursor per a la pàgina següent, i ``family`` per acotar a una família
-        de definicions. Prefereix ``describe`` directament per a un definition_id
-        conegut. Les consultes d''id exacte i ``mode=names`` ordenen els noms admesos
-        i només obtenen els contractes de la pàgina; ``mode=semantic`` (per defecte)
-        cerca al vocabulari de l''esquema i pot llegir tots els contractes de la família
-        seleccionada. Les files cobreixen l''àmbit d''aquesta sessió'
+        de la persona i no en alguna cosa que ``execute`` enviï. ``signature`` és
+        el payload en una línia: cada camp i el seu tipus, ? després d''un nom que
+        pots ometre, … on s''ha tallat la línia; una ``signature`` buida admet un
+        payload buit, i una fila sense ella admet una entrada tipada que només ``describe``
+        mostra. El contracte i l''esquema complet de la sol·licitud no són en una
+        fila: passa un ``limit`` petit i després usa ``describe`` amb l''operació
+        que triïs. Una pàgina conté %{page_default} files quan s''omet ``limit`` i
+        com a màxim %{page_max}: passa un next_cursor retornat com a cursor per a
+        la pàgina següent, i ``family`` per acotar a una família de definicions. Prefereix
+        ``describe`` directament per a un definition_id conegut. Les consultes d''id
+        exacte i ``mode=names`` ordenen els noms admesos i només obtenen els contractes
+        de la pàgina; ``mode=semantic`` (per defecte) cerca al vocabulari de l''esquema
+        i pot llegir tots els contractes de la família seleccionada. Les files cobreixen
+        l''àmbit d''aquesta sessió'
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes

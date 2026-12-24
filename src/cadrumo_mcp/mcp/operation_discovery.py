@@ -23,6 +23,7 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 
 from .operation_contract_cache import OperationContractCache
 from .operation_search import rank_operation_names, rank_operations
+from .payload_signature import payload_signature
 from .protocol_contract import SEARCH_PAGE_DEFAULT, refusal_code
 from .runtime_admission import McpAdmission, require_exact_admitted_status
 from .surfaces import McpSurface
@@ -286,8 +287,10 @@ def operation_summary(
     A row is small so that a page of them is cheap to read. The members that
     carry a contract's own value keep the contract's name for it. ``required``
     names the payload's own fields a call must give, as ``describe`` shows the
-    request schema to this session. The whole contract and the request schema
-    are what ``describe`` returns.
+    request schema to this session, and ``signature`` writes the whole payload
+    on one line. An operation that takes a typed operator input in place of its
+    registered request has no signature. The whole contract and the request
+    schema are what ``describe`` returns.
     """
     contract = description.contract
     row: dict[str, Any] = {"definition_id": contract.definition_id}
@@ -307,6 +310,10 @@ def operation_summary(
         if isinstance(required, list)
         else []
     )
+    if contract.transient_financial_operand is None:
+        row["signature"] = payload_signature(
+            description.request_json_schema, omit={SESSION_PROFILE_FIELD} if filled else ()
+        )
     return row
 
 

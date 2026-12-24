@@ -7708,12 +7708,15 @@ mcp:
         a query; without one, list them. Each row is a summary: the operation''s definition_id,
         a one-line description, the kind of subject it acts on, the effects it may
         have, the interactions it may ask for and whether it takes a secret, which
-        makes it the person''s act and not one execute submits. The contract and the
-        request schema are not in a row: pass a small limit, then describe the operation
-        you pick. A page holds %{page_default} rows when limit is omitted and at most
-        %{page_max}: pass a returned next_cursor as cursor for the next page, and
-        family to narrow to one definition family. Prefer describe directly for a
-        known definition_id. Exact-id queries and ``mode=names`` rank the admitted
+        makes it the person''s act and not one execute submits. signature is the payload
+        on one line: each field and its type, ? after a name you may leave out, …
+        where the line was cut; an empty signature takes an empty payload, and a row
+        without one takes a typed input only describe shows. The contract and the
+        whole request schema are not in a row: pass a small limit, then describe the
+        operation you pick. A page holds %{page_default} rows when limit is omitted
+        and at most %{page_max}: pass a returned next_cursor as cursor for the next
+        page, and family to narrow to one definition family. Prefer describe directly
+        for a known definition_id. Exact-id queries and ``mode=names`` rank the admitted
         names and fetch only the page''s contracts; ``mode=semantic`` (default) searches
         schema vocabulary and may read every contract in the selected family. The
         rows cover this session''s scope'

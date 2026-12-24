@@ -511,7 +511,7 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
     summary = {"definition_id", "description", "subject_kind", "permitted_effects", "interaction_kinds"}
     for row in operations:
         # A row is a summary and nothing else: the contract and the request schema are left to describe.
-        assert set(row) == summary | {"ephemeral_secret_required", "required"}
+        assert set(row) == summary | {"ephemeral_secret_required", "required", "signature"}
         assert isinstance(row["description"], str) and row["description"] and "\n" not in row["description"]
         # Each of these three addresses the admitted profile, and the row says so.
         assert row["subject_kind"] == "profile"
@@ -538,6 +538,10 @@ def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmis
     row = operation_summary(description, admission=admission, language="en")
 
     assert row["required"] == [name for name in required if name != "profile_id"]
+    assert row["signature"] == (
+        "transaction_id: str, purchase_invoice_evidence_id?: str, attachment_ids?: [str], actor?: str, "
+        "output_language?: 'es'|'en'|'ca'|'hu'"
+    )
 
 
 class _WideScopeClient(AdmittedClient):
