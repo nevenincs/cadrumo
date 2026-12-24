@@ -9367,9 +9367,10 @@ operation:
                   The reply''s fx_rate, fx_rate_date and fx_rate_source (ecb_reference
                   or operator_declared) state the rate used.'
               iva_category:
-                description: The IVA category of the invoice. The accepted values
-                  are listed in the `payload_vocabulary` member of this operation's
-                  `describe` reply.
+                description: 'The IVA category of the invoice. The accepted values
+                  are listed in the `payload_vocabulary` member of this operation''s
+                  `describe` reply, in pages: pass `vocabulary_limit` (1–20) to get
+                  one, and `vocabulary_cursor` for the next.'
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -9385,12 +9386,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'The line''s Spanish IVA rate as one of the slots
-                      `payload_vocabulary` lists, never a percentage. A foreign VAT
-                      has no slot, since it is not Spanish IVA: state the line as
-                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
-                      and subtotal, and an iva_category that is not subject, such
-                      as operacion_no_sujeta for a service or purchase located outside
-                      Spain.'
+                      `payload_vocabulary` lists in the `describe` reply when you
+                      pass `vocabulary=true`, never a percentage. A foreign VAT has
+                      no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT
+                      with iva_amount 0, the foreign tax inside unit_price and subtotal,
+                      and an iva_category that is not subject, such as operacion_no_sujeta
+                      for a service or purchase located outside Spain.'
                 summary: Closed JSON-safe line input resolved into a dated canonical
                   line by the worker.
               InvoiceKind:
@@ -9508,9 +9509,10 @@ operation:
                   The reply''s fx_conversion states the rate used, its date and its
                   source (ecb_reference or operator_declared).'
               iva_category:
-                description: The IVA category of the invoice. The accepted values
-                  are listed in the `payload_vocabulary` member of this operation's
-                  `describe` reply.
+                description: 'The IVA category of the invoice. The accepted values
+                  are listed in the `payload_vocabulary` member of this operation''s
+                  `describe` reply, in pages: pass `vocabulary_limit` (1–20) to get
+                  one, and `vocabulary_cursor` for the next.'
               retention_rate:
                 description: 'The IRPF retención as a fraction of the base, not a
                   percentage: 0.15 means 15 %. It lies between 0 and 1, needs retention_amount
@@ -9526,12 +9528,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'The line''s Spanish IVA rate as one of the slots
-                      `payload_vocabulary` lists, never a percentage. A foreign VAT
-                      has no slot, since it is not Spanish IVA: state the line as
-                      NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price
-                      and subtotal, and an iva_category that is not subject, such
-                      as operacion_no_sujeta for a service or purchase located outside
-                      Spain.'
+                      `payload_vocabulary` lists in the `describe` reply when you
+                      pass `vocabulary=true`, never a percentage. A foreign VAT has
+                      no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT
+                      with iva_amount 0, the foreign tax inside unit_price and subtotal,
+                      and an iva_category that is not subject, such as operacion_no_sujeta
+                      for a service or purchase located outside Spain.'
                 summary: One draft line. Stated figures are what the document prints;
                   the rest is typed.
               InvoiceFiguresPreviewStored:

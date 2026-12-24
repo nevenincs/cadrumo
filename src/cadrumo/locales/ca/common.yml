@@ -9662,9 +9662,10 @@ operation:
                   i fx_rate_source (ecb_reference o operator_declared) de la resposta
                   indiquen el tipus usat.'
               iva_category:
-                description: La categoria d'IVA de la factura. Els valors acceptats
+                description: 'La categoria d''IVA de la factura. Els valors acceptats
                   es llisten al membre `payload_vocabulary` de la resposta de `describe`
-                  d'aquesta operació.
+                  d''aquesta operació, per pàgines: passa `vocabulary_limit` (1–20)
+                  per obtenir-ne una, i `vocabulary_cursor` per a la següent.'
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
                   com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
@@ -9682,12 +9683,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipus d''IVA espanyol de la línia, com un dels
-                      tokens que llista `payload_vocabulary`, mai un percentatge.
-                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
-                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
-                      dins d''unit_price i subtotal, i una iva_category no subjecta,
-                      com operacion_no_sujeta per a un servei o una compra localitzats
-                      fora d''Espanya.'
+                      tokens que llista `payload_vocabulary` a la resposta de `describe`
+                      quan passes `vocabulary=true`, mai un percentatge. Un IVA estranger
+                      no té token, perquè no és IVA espanyol: indica la línia com
+                      a NOT_SUBJECT amb iva_amount 0, l''impost estranger dins d''unit_price
+                      i subtotal, i una iva_category no subjecta, com operacion_no_sujeta
+                      per a un servei o una compra localitzats fora d''Espanya.'
                 summary: Entrada de línia tancada i segura per a JSON que el treballador
                   resol en una línia canònica amb data.
               InvoiceKind:
@@ -9810,9 +9811,10 @@ operation:
                   indica el tipus usat, la seva data i el seu origen (ecb_reference
                   o operator_declared).'
               iva_category:
-                description: La categoria d'IVA de la factura. Els valors acceptats
+                description: 'La categoria d''IVA de la factura. Els valors acceptats
                   es llisten al membre `payload_vocabulary` de la resposta de `describe`
-                  d'aquesta operació.
+                  d''aquesta operació, per pàgines: passa `vocabulary_limit` (1–20)
+                  per obtenir-ne una, i `vocabulary_cursor` per a la següent.'
               retention_rate:
                 description: 'La retenció de l''IRPF com a fracció de la base, no
                   com a percentatge: 0.15 vol dir un 15 %. Va de 0 a 1, necessita
@@ -9830,12 +9832,12 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipus d''IVA espanyol de la línia, com un dels
-                      tokens que llista `payload_vocabulary`, mai un percentatge.
-                      Un IVA estranger no té token, perquè no és IVA espanyol: indica
-                      la línia com a NOT_SUBJECT amb iva_amount 0, l''impost estranger
-                      dins d''unit_price i subtotal, i una iva_category no subjecta,
-                      com operacion_no_sujeta per a un servei o una compra localitzats
-                      fora d''Espanya.'
+                      tokens que llista `payload_vocabulary` a la resposta de `describe`
+                      quan passes `vocabulary=true`, mai un percentatge. Un IVA estranger
+                      no té token, perquè no és IVA espanyol: indica la línia com
+                      a NOT_SUBJECT amb iva_amount 0, l''impost estranger dins d''unit_price
+                      i subtotal, i una iva_category no subjecta, com operacion_no_sujeta
+                      per a un servei o una compra localitzats fora d''Espanya.'
                 summary: Una línia de l'esborrany. Les xifres declarades són les que
                   imprimeix el document; la resta és tipat.
               InvoiceFiguresPreviewStored:

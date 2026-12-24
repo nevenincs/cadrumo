@@ -67,10 +67,10 @@ DeclaredFxRate = Annotated[
 
 # LIVA art. 92 lets a taxpayer deduct only the cuotas accrued in the Spanish territory, so a foreign VAT is cost.
 LINE_IVA_RATE_DESCRIPTION: Final = (
-    "The line's Spanish IVA rate as one of the slots payload_vocabulary lists, never a percentage. A foreign VAT has "
-    "no slot, since it is not Spanish IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax inside "
-    "unit_price and subtotal, and an iva_category that is not subject, such as operacion_no_sujeta for a service or "
-    "purchase located outside Spain."
+    "The line's Spanish IVA rate as one of the slots payload_vocabulary lists in the describe reply when you pass "
+    "vocabulary=true, never a percentage. A foreign VAT has no slot, since it is not Spanish IVA: state the line as "
+    "NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price and subtotal, and an iva_category that is not "
+    "subject, such as operacion_no_sujeta for a service or purchase located outside Spain."
 )
 """The one wire description of a line's rate, shared by add and preview."""
 
@@ -237,7 +237,8 @@ class InvoiceAddRequest(BaseModel):
         max_length=128,
         description=(
             "The IVA category of the invoice. The accepted values are listed in the payload_vocabulary "
-            "member of this operation's describe reply."
+            "member of this operation's describe reply, in pages: pass vocabulary_limit (1–20) to get one, "
+            "and vocabulary_cursor for the next."
         ),
     )
     operation_type: IntracomOperationType | None = None

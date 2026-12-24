@@ -9703,9 +9703,10 @@ operation:
                   y fx_rate_source (ecb_reference u operator_declared) de la respuesta
                   indican el tipo usado.'
               iva_category:
-                description: La categoría de IVA de la factura. Los valores aceptados
+                description: 'La categoría de IVA de la factura. Los valores aceptados
                   se listan en el miembro `payload_vocabulary` de la respuesta de
-                  `describe` de esta operación.
+                  `describe` de esta operación, por páginas: pasa `vocabulary_limit`
+                  (1–20) para obtener una, y `vocabulary_cursor` para la siguiente.'
               retention_rate:
                 description: 'La retención del IRPF como fracción de la base, no como
                   porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
@@ -9722,7 +9723,8 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipo de IVA español de la línea, como uno de
-                      los tokens que lista `payload_vocabulary`, nunca un porcentaje.
+                      los tokens que lista `payload_vocabulary` en la respuesta de
+                      `describe` cuando pasas `vocabulary=true`, nunca un porcentaje.
                       Un IVA extranjero no tiene token, porque no es IVA español:
                       indica la línea como NOT_SUBJECT con iva_amount 0, el impuesto
                       extranjero dentro de unit_price y subtotal, y una iva_category
@@ -9850,9 +9852,10 @@ operation:
                   la respuesta indica el tipo usado, su fecha y su origen (ecb_reference
                   u operator_declared).'
               iva_category:
-                description: La categoría de IVA de la factura. Los valores aceptados
+                description: 'La categoría de IVA de la factura. Los valores aceptados
                   se listan en el miembro `payload_vocabulary` de la respuesta de
-                  `describe` de esta operación.
+                  `describe` de esta operación, por páginas: pasa `vocabulary_limit`
+                  (1–20) para obtener una, y `vocabulary_cursor` para la siguiente.'
               retention_rate:
                 description: 'La retención del IRPF como fracción de la base, no como
                   porcentaje: 0.15 significa un 15 %. Va de 0 a 1, necesita que indiques
@@ -9869,7 +9872,8 @@ operation:
                 field:
                   iva_rate:
                     description: 'El tipo de IVA español de la línea, como uno de
-                      los tokens que lista `payload_vocabulary`, nunca un porcentaje.
+                      los tokens que lista `payload_vocabulary` en la respuesta de
+                      `describe` cuando pasas `vocabulary=true`, nunca un porcentaje.
                       Un IVA extranjero no tiene token, porque no es IVA español:
                       indica la línea como NOT_SUBJECT con iva_amount 0, el impuesto
                       extranjero dentro de unit_price y subtotal, y una iva_category

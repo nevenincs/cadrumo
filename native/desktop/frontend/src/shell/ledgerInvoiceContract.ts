@@ -148,12 +148,12 @@ export type InvoiceAddLine = {
   unit_price: PublicDecimal;
   subtotal: PublicDecimal;
   /**
-   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists,
-   * never a percentage. A foreign VAT has no slot, since it is not Spanish
-   * IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax
-   * inside unit_price and subtotal, and an iva_category that is not subject,
-   * such as operacion_no_sujeta for a service or purchase located outside
-   * Spain.
+   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists
+   * in the describe reply when you pass vocabulary=true, never a percentage. A
+   * foreign VAT has no slot, since it is not Spanish IVA: state the line as
+   * NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price and
+   * subtotal, and an iva_category that is not subject, such as
+   * operacion_no_sujeta for a service or purchase located outside Spain.
    */
   iva_rate: string;
   iva_amount: PublicDecimal;
@@ -178,7 +178,9 @@ export type InvoiceAddRequest = {
   notes?: string;
   /**
    * The IVA category of the invoice. The accepted values are listed in the
-   * payload_vocabulary member of this operation's describe reply.
+   * payload_vocabulary member of this operation's describe reply, in pages:
+   * pass vocabulary_limit (1–20) to get one, and vocabulary_cursor for the
+   * next.
    */
   iva_category?: string | null;
   operation_type?: IntracomOperationType | null;
@@ -342,12 +344,12 @@ export type InvoiceFiguresPreviewLine = {
   quantity?: PublicDecimal | null;
   unit_price?: PublicDecimal | null;
   /**
-   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists,
-   * never a percentage. A foreign VAT has no slot, since it is not Spanish
-   * IVA: state the line as NOT_SUBJECT with iva_amount 0, the foreign tax
-   * inside unit_price and subtotal, and an iva_category that is not subject,
-   * such as operacion_no_sujeta for a service or purchase located outside
-   * Spain.
+   * The line's Spanish IVA rate as one of the slots payload_vocabulary lists
+   * in the describe reply when you pass vocabulary=true, never a percentage. A
+   * foreign VAT has no slot, since it is not Spanish IVA: state the line as
+   * NOT_SUBJECT with iva_amount 0, the foreign tax inside unit_price and
+   * subtotal, and an iva_category that is not subject, such as
+   * operacion_no_sujeta for a service or purchase located outside Spain.
    */
   iva_rate?: string | null;
   subtotal?: PublicDecimal | null;
@@ -419,7 +421,9 @@ export type InvoiceFiguresPreviewRequest = {
   invoice_class?: string | null;
   /**
    * The IVA category of the invoice. The accepted values are listed in the
-   * payload_vocabulary member of this operation's describe reply.
+   * payload_vocabulary member of this operation's describe reply, in pages:
+   * pass vocabulary_limit (1–20) to get one, and vocabulary_cursor for the
+   * next.
    */
   iva_category?: string | null;
   operation_type?: IntracomOperationType | null;

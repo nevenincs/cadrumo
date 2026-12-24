@@ -9623,9 +9623,10 @@ operation:
                   (ecb_reference vagy operator_declared) mezője adja meg a használt
                   árfolyamot.'
               iva_category:
-                description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
+                description: 'A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
                   a műveletnek a `describe`-válaszában a `payload_vocabulary` tagja
-                  sorolja fel.
+                  sorolja fel, lapokként: a `vocabulary_limit` (1–20) megadásával
+                  jön egy lap, a `vocabulary_cursor` megadásával pedig a következő.'
               retention_rate:
                 description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
                   nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
@@ -9642,12 +9643,13 @@ operation:
                 field:
                   iva_rate:
                     description: 'A tétel spanyol áfakulcsa a `payload_vocabulary`
-                      által felsorolt tokenek egyikeként, soha nem százalékként. A
-                      külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
-                      NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
-                      `unit_price` és a `subtotal` része, az iva_category pedig legyen
-                      áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
-                      kívül teljesített szolgáltatásnál vagy vásárlásnál.'
+                      által a `describe`-válaszban a `vocabulary=true` megadásakor
+                      felsorolt tokenek egyikeként, soha nem százalékként. A külföldi
+                      áfának nincs tokenje, mert nem spanyol áfa: a tételt NOT_SUBJECT
+                      értékkel add meg, iva_amount 0, a külföldi adó a `unit_price`
+                      és a `subtotal` része, az iva_category pedig legyen áfa hatályán
+                      kívüli, például operacion_no_sujeta a Spanyolországon kívül
+                      teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: Zárt, JSON-biztos sorbemenet, amelyet a munkavégző keltezett
                   kanonikus sorrá old fel.
               InvoiceKind:
@@ -9771,9 +9773,10 @@ operation:
                   meg a használt árfolyamot, annak dátumát és forrását (ecb_reference
                   vagy operator_declared).'
               iva_category:
-                description: A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
+                description: 'A számla ÁFA-kategóriája. Az elfogadott értékeket ennek
                   a műveletnek a `describe`-válaszában a `payload_vocabulary` tagja
-                  sorolja fel.
+                  sorolja fel, lapokként: a `vocabulary_limit` (1–20) megadásával
+                  jön egy lap, a `vocabulary_cursor` megadásával pedig a következő.'
               retention_rate:
                 description: 'Az IRPF-visszatartás (retención) az alap törtrészeként,
                   nem százalékként: a 0.15 15 %-ot jelent. 0 és 1 között van, mellé
@@ -9790,12 +9793,13 @@ operation:
                 field:
                   iva_rate:
                     description: 'A tétel spanyol áfakulcsa a `payload_vocabulary`
-                      által felsorolt tokenek egyikeként, soha nem százalékként. A
-                      külföldi áfának nincs tokenje, mert nem spanyol áfa: a tételt
-                      NOT_SUBJECT értékkel add meg, iva_amount 0, a külföldi adó a
-                      `unit_price` és a `subtotal` része, az iva_category pedig legyen
-                      áfa hatályán kívüli, például operacion_no_sujeta a Spanyolországon
-                      kívül teljesített szolgáltatásnál vagy vásárlásnál.'
+                      által a `describe`-válaszban a `vocabulary=true` megadásakor
+                      felsorolt tokenek egyikeként, soha nem százalékként. A külföldi
+                      áfának nincs tokenje, mert nem spanyol áfa: a tételt NOT_SUBJECT
+                      értékkel add meg, iva_amount 0, a külföldi adó a `unit_price`
+                      és a `subtotal` része, az iva_category pedig legyen áfa hatályán
+                      kívüli, például operacion_no_sujeta a Spanyolországon kívül
+                      teljesített szolgáltatásnál vagy vásárlásnál.'
                 summary: A tervezet egy sora. A megadott összegek azok, amelyeket
                   a dokumentum kinyomtat; a többi típusos.
               InvoiceFiguresPreviewStored:
