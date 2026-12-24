@@ -361,11 +361,13 @@ def test_a_removed_key_is_refused_on_every_later_request(door: _Door, tmp_path: 
         writing = asyncio.create_task(waiting_call())
         await asyncio.sleep(1.0)
         await asyncio.to_thread(door.stand_in.remove_key, door.profile, label="turns-removed")
+        # The removal can take as long as the import does: a call answered before it read its result under a live key.
+        answered_first = writing.done()
         refused = await asyncio.gather(*(plain_post(door.url, headers=bearer(key)) for _ in range(4)))
         assert refused == [_REFUSED] * 4
         answered = await writing
         # The call that was waiting ends with its stream, or keeps its receipt without a result read under the key.
-        if isinstance(answered, dict):
+        if isinstance(answered, dict) and not answered_first:
             assert answered.get("completion", {}).get("outcome") != "reply", answered
         assert await plain_post(door.url, headers=bearer(key)) == _REFUSED
 
