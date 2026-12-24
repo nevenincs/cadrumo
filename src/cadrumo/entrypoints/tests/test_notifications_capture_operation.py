@@ -295,6 +295,7 @@ def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
         "persisted_at",
         "row_count",
         "source_url",
+        "listed_at_aeat",
         "documents_stored",
         "documents_already_held",
         "documents_not_read",

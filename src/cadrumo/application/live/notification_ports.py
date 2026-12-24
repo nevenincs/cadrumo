@@ -12,9 +12,9 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, NonNegativeInt
 
 from ...core.config import Settings
 from ...core.identity.aeat_certificado import AeatCertificadoId
@@ -40,6 +40,10 @@ NotificationTypeValue = Literal[
     NotificationType.PENDIENTE,
     NotificationType.UNKNOWN,
 ]
+
+#: The kinds that access, or ten days without it, notifies. A plain
+#: communication is neither, and an unrecognised kind claims nothing.
+WAITS_FOR_ACCESS: Final = frozenset({NotificationType.NOTIFICACION, NotificationType.PENDIENTE})
 
 
 class RemoteNotification(BaseModel):
@@ -72,6 +76,8 @@ class NotificationsSnapshot(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     rows: tuple[RemoteNotification, ...]
+    #: How many items AEAT says it lists; ``None`` when it does not say.
+    listed_total: NonNegativeInt | None = None
     captured_at: datetime
     source_url: str = Field(min_length=1)
     mode: Literal["read"] = "read"
@@ -271,6 +277,7 @@ NotificationDocumentFetcher = Callable[..., Awaitable[NotificationDocumentProtoc
 
 
 __all__ = [
+    "WAITS_FOR_ACCESS",
     "LiveSignedInBrowser",
     "NotificationContentGuard",
     "NotificationDocumentFetcher",

@@ -294,6 +294,7 @@ class OverviewCalendarEventSnapshot(BaseModel):
     event_type: OverviewCalendarEventType
     post_filing_kind: PostFilingEventKind | None
     notificacion_estado_servicio: NotificacionEstadoServicio | None
+    notified_not_before: date | None
     event_date: date
     source: str
     summary: str

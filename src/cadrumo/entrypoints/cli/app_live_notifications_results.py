@@ -77,6 +77,8 @@ class NotificationsCaptureResult(OutputSchema):
     captured_at: datetime
     persisted_at: datetime
     row_count: NonNegativeInt
+    #: How many messages AEAT says it lists; ``None`` when it does not say.
+    listed_at_aeat: NonNegativeInt | None
     source_url: NonEmptyStr
     documents_stored: NonNegativeInt
     documents_already_held: NonNegativeInt

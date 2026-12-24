@@ -38,7 +38,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, override
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, NonNegativeInt
 
 from ...core.hashing import content_hash_hex, sha256_hex
 from ...core.identity.bucket import BucketId
@@ -88,6 +88,8 @@ class PersistedNotificationsSnapshot(BaseModel):
     source_url: str = Field(min_length=1)
     authenticated_identity: str | None = Field(default=None, min_length=1, max_length=32)
     rows: tuple[RemoteNotification, ...]
+    #: How many items AEAT said it listed; ``None`` when it did not say.
+    listed_total: NonNegativeInt | None = None
     persisted_at: datetime
 
 
@@ -226,6 +228,11 @@ class NotificationsService(
         return max(snapshots, key=lambda s: s.captured_at)
 
     @override
+    def list_snapshots(self, *, bucket_id: str) -> tuple[PersistedNotificationsSnapshot, ...]:
+        """Return every stored snapshot, the oldest capture first; the store itself keeps no such order."""
+        return tuple(sorted(super().list_snapshots(bucket_id=bucket_id), key=lambda item: item.captured_at))
+
+    @override
     def _derive_snapshot_id(self, capture: _NotificationsCaptureRequest) -> str:
         return _derive_snapshot_id(
             capture.snapshot,
@@ -248,6 +255,7 @@ class NotificationsService(
             source_url=snapshot.source_url,
             authenticated_identity=_normalise_authenticated_identity(capture.authenticated_identity),
             rows=snapshot.rows,
+            listed_total=snapshot.listed_total,
             persisted_at=now(),
         )
 
