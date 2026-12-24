@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ...core.auth_provider import AuthProviderDescription, AuthProviderKind
 from ...core.errors.hierarchy import InternalInvariantError
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..auth_credentials import ActiveCertificateCredentials
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .operator_scope_ports import OperatorScopePorts
@@ -19,6 +18,7 @@ from .session_types import AeatLoginAssertion, AeatSession
 if TYPE_CHECKING:
     from ...core.config import Settings
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 @runtime_checkable

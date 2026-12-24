@@ -35,15 +35,15 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import wraps
 from threading import Lock
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final, TypeIs, cast
 from weakref import ReferenceType, ref
 
 from ....core.errors.hierarchy import InternalInvariantError
-from .authority import PinnedAuthorityOperation
-from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 
 if TYPE_CHECKING:
+    from .authority import PinnedAuthorityOperation
     from .facts.schema import GovernedFact
+    from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +70,17 @@ _EDGES_BY_SOURCE: dict[tuple[int, tuple[str, ...]], tuple[ReferenceType[Governed
 _EDGES_LOCK = Lock()
 
 
+def _is_pinned(authority: object) -> TypeIs[PinnedAuthorityOperation]:
+    """Whether ``authority`` is a published authority, whose class loads only once a fact is asked for.
+
+    A profile worker imports this module before it is ready, and the person
+    signing in waits for whatever its import loads.
+    """
+    from .authority import PinnedAuthorityOperation
+
+    return isinstance(authority, PinnedAuthorityOperation)
+
+
 def governed_fact_edition_span(
     authority: GovernedFactSource,
     fact_ids: Iterable[str],
@@ -80,7 +91,7 @@ def governed_fact_edition_span(
     ``None`` when the authority does not expose its fact definitions, so the
     caller resolves ``coordinate`` itself, exactly as before.
     """
-    if isinstance(authority, PinnedAuthorityOperation):
+    if _is_pinned(authority):
         named = fact_ids if isinstance(fact_ids, tuple) else tuple(fact_ids)
         return authority.remembered_answer(
             (governed_fact_edition_span, named, coordinate),
@@ -104,7 +115,7 @@ def _edition_span(authority: GovernedFactSource, fact_ids: Iterable[str], coordi
 
 
 def _declared_edges(authority: GovernedFactSource, fact_ids: tuple[str, ...]) -> tuple[date, ...] | None:
-    if isinstance(authority, PinnedAuthorityOperation):
+    if _is_pinned(authority):
         generation_key = (authority.generation.logical_generation, fact_ids)
         with _EDGES_LOCK:
             cached = _EDGES_BY_GENERATION.get(generation_key)
@@ -116,6 +127,8 @@ def _declared_edges(authority: GovernedFactSource, fact_ids: tuple[str, ...]) ->
                 _EDGES_BY_GENERATION.pop(next(iter(_EDGES_BY_GENERATION)))
             _EDGES_BY_GENERATION[generation_key] = edges
         return edges
+    from .governed_fact_scope import CandidateFactAuthority
+
     if isinstance(authority, CandidateFactAuthority):
         return _candidate_edges(authority, fact_ids)
     return None
@@ -215,7 +228,7 @@ def answer_per_edition[T](
     the exact date it was asked for, so a repeated read skips the span.
     """
     selected = authority
-    if isinstance(selected, PinnedAuthorityOperation):
+    if _is_pinned(selected):
         return selected.remembered_answer(
             (answer_per_edition, fact_ids, projection, args, effective_date),
             lambda: _answer_per_span(fact_ids, projection, args, effective_date=effective_date, authority=selected),
@@ -308,7 +321,7 @@ def remembered_registry_answer[**P, R](question: Callable[P, R]) -> Callable[P, 
     @wraps(question)
     def remembered(*args: P.args, **kwargs: P.kwargs) -> R:
         authority = kwargs.get("authority", kwargs.get("operation"))
-        if not isinstance(authority, PinnedAuthorityOperation):
+        if not _is_pinned(authority):
             return question(*args, **kwargs)
         key = (question, args, tuple(item for item in kwargs.items() if item[1] is not authority))
         return authority.remembered_answer(key, lambda: question(*args, **kwargs))

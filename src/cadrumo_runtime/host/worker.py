@@ -40,7 +40,6 @@ from . import worker_cleanup, worker_service
 from .operation_host import ProfileWorkerOperationHost
 from .profile_login import ProfileWorkerHumanLogin
 from .second_process import SECOND_PROCESS_ARGUMENT, WorkerSecondProcess
-from .second_process_reader import serve_second_process, take_worker_pipes
 from .warm_heap import WarmHeapFreeze
 from .worker_stall_watchdog import watch_event_loop
 from .worker_view_stream import WorkerViewStreams, require_native_parent
@@ -272,6 +271,8 @@ def _run_worker(
     # Before any channel opens: a worker given an unbound fixed clock never starts.
     fixed_clock = admitted_worker_fixed_clock(options.storage_root, os.environ)
     if pipes is not None:
+        from .second_process_reader import serve_second_process
+
         serve_second_process(
             pipes,
             storage_root=options.storage_root,
@@ -358,8 +359,13 @@ def run(
     composition_factory: Callable[[], AbstractContextManager[None]] | None = None,
 ) -> int:
     """Admit only an exact native runtime parent and a contained current-cohort worker."""
-    # A second process's pipes leave the standard streams before anything can log to them.
-    pipes = take_worker_pipes() if SECOND_PROCESS_ARGUMENT in (sys.argv if arguments is None else arguments) else None
+    pipes = None
+    if SECOND_PROCESS_ARGUMENT in (sys.argv if arguments is None else arguments):
+        # Only a second process loads its reader: the worker a person signs in to waits for no registry import.
+        from .second_process_reader import take_worker_pipes
+
+        # Its pipes leave the standard streams before anything can log to them.
+        pipes = take_worker_pipes()
     register_first_party_logger("cadrumo_runtime")
     register_first_party_logger("cadrumo_client")
     with diagnostic_process("profile_worker"), diagnostic_scope():

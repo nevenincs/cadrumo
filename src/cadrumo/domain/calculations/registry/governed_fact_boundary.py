@@ -58,10 +58,10 @@ from pydantic import BaseModel
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.time.clock import today_madrid
 from .governed_fact_editions import answer_per_edition, governed_fact_edition_span
-from .governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from .authority import PinnedAuthorityOperation
+    from .governed_fact_scope import GovernedFactSource
 
 AUTHORITY_CONTEXT_KEY: Final[str] = "governed_fact_authority"
 """Canonical Pydantic context dictionary key carrying an explicit authority."""

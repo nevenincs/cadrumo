@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid5
 
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -9,9 +10,11 @@ from cadrumo_client.transport.posix_channel import PosixChannel
 from cadrumo_client.transport.windows_channel import WindowsChannel
 from cadrumo_client.transport.windows_process import WindowsProcessScope
 
-from .linux_worker_process import LinuxProcessScope
-from .macos_worker_process import MacosProcessScope
 from .worker_transport import WorkerChannel
+
+if TYPE_CHECKING:
+    from .linux_worker_process import LinuxProcessScope
+    from .macos_worker_process import MacosProcessScope
 
 
 def worker_operation_namespace(worker_id: UUID) -> UUID:
@@ -38,6 +41,10 @@ def verify_worker_native_pid(
     channel: WorkerChannel, scope: WindowsProcessScope | LinuxProcessScope | MacosProcessScope, os_owner_id: str
 ) -> int:
     """Require the exact native worker process and owner on its retained channel."""
+    # Only the runtime verifies a worker; the worker itself imports this module for its namespaces while a person waits.
+    from .linux_worker_process import LinuxProcessScope
+    from .macos_worker_process import MacosProcessScope
+
     if isinstance(scope, LinuxProcessScope | MacosProcessScope):
         if not isinstance(channel, PosixChannel):
             raise RefusalError(RefusalCode.PEER_UNTRUSTED)
