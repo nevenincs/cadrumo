@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from pydantic import TypeAdapter
 
+from ...core.decimal.grammar import european_thousands_reading_is_ambiguous
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.schema import BindingDefinition
 from ...domain.calculations.registry.schema_scalars import CalendarDate, DecimalValue, validate_registry_text_scalar
@@ -47,6 +48,8 @@ def _validate_decimal_value(
     targets: tuple[CasillaDefinition, ...],
 ) -> None:
     if len(raw) > 128:
+        raise ModeloBindingValueInvalidError()
+    if european_thousands_reading_is_ambiguous(raw):
         raise ModeloBindingValueInvalidError()
     number = _DECIMAL.validate_python(raw)
     if not number.is_finite():

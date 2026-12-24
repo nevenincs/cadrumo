@@ -126,7 +126,7 @@ def _refusals(error: ValidationError) -> list[str]:
 
 
 @pytest.mark.parametrize("field", ["taxable_base", "iva_amount"])
-@pytest.mark.parametrize("value", ["12.345", "12.50", "12,5", "not a number", "1e2", " 12"])
+@pytest.mark.parametrize("value", ["12.345", "84.500", "12,5", "not a number", "1e2", " 12"])
 def test_a_batch_value_a_single_correction_refuses_is_refused_the_same_way(field: str, value: str) -> None:
     with pytest.raises(ValidationError) as single:
         LedgerUpdatePatch.model_validate({field: value})

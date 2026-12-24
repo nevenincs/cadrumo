@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from ...tests.inventory import FIXTURES_DIR
+from ..decimal.grammar import DecimalSeparator
 from ..tabular import TabularSourceError, normalize_tabular_bytes, normalize_tabular_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -181,3 +182,21 @@ def test_utf8_export_reports_no_encoding_fallback() -> None:
     assert table.dialect.encoding == "utf-8"
     assert table.rows[0].cells[1] == "Café Aranda, gestión"
     assert not any(notice.code == "encoding_fallback" for notice in table.notices)
+
+
+@pytest.mark.parametrize(
+    ("amounts", "proved"),
+    [
+        (("7,50", "1.234"), DecimalSeparator.COMMA),
+        (("7.50", "1.234"), DecimalSeparator.PERIOD),
+        (("1.234", "250"), None),
+        (("1.234.567", "250"), None),
+    ],
+)
+def test_a_table_says_which_decimal_mark_its_cells_proved(
+    amounts: tuple[str, ...], proved: DecimalSeparator | None
+) -> None:
+    rows = "".join(f"0{day}/02/2026;Synthetic payee;{amount}\n" for day, amount in enumerate(amounts, start=1))
+    table = normalize_tabular_text(f"Fecha;Concepto;Importe\n{rows}", encoding="utf-8")
+
+    assert table.proved_decimal_separator == proved

@@ -7,7 +7,7 @@ from typing import Self
 
 from pydantic import BaseModel, Field
 
-from ...application.operations.public_scalar import PublicDecimal, project_scalar
+from ...application.operations.public_scalar import PublicDecimal, stated_decimal
 from ...core.filing_year import FilingYear
 from ...core.hex import Hex64Str
 from ...core.identity.transaction_ids import TransactionId
@@ -83,7 +83,7 @@ class OpeningHistorySnapshot(BaseModel):
         return cls(
             status=value.status,
             accumulated_amount=(
-                project_scalar(value.accumulated_amount) if value.accumulated_amount is not None else None
+                stated_decimal(value.accumulated_amount) if value.accumulated_amount is not None else None
             ),
             amortization_method=value.amortization_method,
             covered_through_tax_year=value.covered_through_tax_year,
@@ -133,7 +133,7 @@ class ActivityAssetBasisSnapshot(BaseModel):
         data = value.model_dump(mode="python")
         for name in decimal_names:
             amount = data[name]
-            data[name] = PublicDecimal(decimal=str(amount)) if amount is not None else None
+            data[name] = stated_decimal(amount) if amount is not None else None
         return cls(**data)
 
     def to_domain(self) -> ActivityAssetBasis:

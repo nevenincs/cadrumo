@@ -41,7 +41,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .id_resolution import resolve_stored_transaction_id
+from .id_resolution import names_replaced_transaction, resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .models import ManualLedgerTransactionResult
 from .persistence_ports import LedgerPersistenceConflictError, LedgerWriteRefusedBeforeWriteError
@@ -212,8 +212,10 @@ class LedgerPurchaseEvidenceReleaseExecutor:
             transaction_id = await asyncio.to_thread(
                 resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository, operation=operation
             )
-        except (TransactionIdPrefixError, TransactionNotFoundError):
+        except (TransactionIdPrefixError, TransactionNotFoundError) as error:
             await context.events.effect(OperationEffect.NONE)
+            if names_replaced_transaction(error):
+                raise
             return await _publish_refusal(
                 context,
                 payload,
@@ -362,6 +364,7 @@ def build_ledger_purchase_evidence_release_definition(
         ),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         refusal_detail_codes=frozenset({LEDGER_PURCHASE_EVIDENCE_RELEASE_REFUSAL_CODE}),
+        public_error_detail=True,
     )
 
 

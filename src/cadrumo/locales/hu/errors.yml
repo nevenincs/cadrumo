@@ -2326,6 +2326,16 @@ errors:
       nélkül, például 1234.56.
     decimal_text: Ez a mező ezt nem fogadja el számként. Írj számjegyeket, szükség
       esetén tizedesponttal, ezres elválasztó nélkül, például 1234.56.
+    decimal_thousands: A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen
+      olvasható. Az összeget a pont után egy vagy két tizedesjeggyel írd, például
+      1234.5 vagy 1234.50, az ezreseket pedig pont nélkül, például 1234.
+    decimal_thousands_or_three: A számban lévő pont ezres elválasztó is lehet, ezért
+      kétféleképpen olvasható. A pont után írj egy vagy két tizedesjegyet, például
+      1234.5 vagy 1234.50, három tizedesjegyet egy utánuk írt nullával, például 1.2340,
+      az ezreseket pedig pont nélkül írd, például 1234.
+    field_of_another_operation: 'A(z) %{operation} művelet nem fogadja a(z) %{field}
+      mezőt, amely ide tartozik: %{owners}. Hagyd ki a(z) %{field} mezőt, és küldd
+      el újra a kérést.'
   snapshot:
     ambiguous_revision_selection: 'Egynél több nyilvántartási revízió illeszkedik
       a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}.'

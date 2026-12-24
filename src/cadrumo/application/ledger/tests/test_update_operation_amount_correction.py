@@ -23,6 +23,7 @@ from uuid import UUID
 import pytest
 
 from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -38,6 +39,7 @@ from .. import update_contracts as contracts
 from .. import update_operation
 from ..action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from ..own_account_ports import OwnAccountRepositoryProtocol
+from ..view_operation import read_selected_manual_transaction
 from .ledger_input_rule_support import Cancellation, RecordingEvents, RecordingOperands
 from .test_classification_rule_plan import BUCKET, ClassificationScenario
 
@@ -111,12 +113,26 @@ async def _correct(
     language: OutputLanguage = OutputLanguage.EN,
     **patch: str,
 ) -> _Run:
-    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: BUCKET)
     stored = _office_rent()
     scenario = ClassificationScenario(
         TransactionCatalogue.from_transactions((stored,), authority=operation), operation=operation
     )
     run = _Run(scenario, stored)
+    await _update(run, operation, monkeypatch, transaction_id=stored.transaction_id[:12], language=language, **patch)
+    return run
+
+
+async def _update(
+    run: _Run,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    transaction_id: str,
+    language: OutputLanguage = OutputLanguage.EN,
+    **patch: str,
+) -> None:
+    """Send one correction of the movement ``transaction_id`` names to the run's ledger."""
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: BUCKET)
     context = SimpleNamespace(
         identity=SimpleNamespace(
             definition_id=contracts.LEDGER_UPDATE_OPERATION_DEFINITION_ID,
@@ -127,7 +143,7 @@ async def _correct(
         events=run.events,
         operands=run.operands,
     )
-    ports: LedgerActionPorts = scenario.ports
+    ports: LedgerActionPorts = run.scenario.ports
     executor = update_operation.LedgerUpdateExecutor(
         cast(LedgerActionPortsFactory, lambda **_kwargs: ports),
         own_account_repository_factory=_unused_own_accounts,
@@ -137,14 +153,13 @@ async def _correct(
         subject_ref=context.identity.subject_ref,
         payload=contracts.LedgerUpdateRequest(
             profile_id=_PROFILE,
-            transaction_id=stored.transaction_id[:12],
+            transaction_id=transaction_id,
             patch=contracts.LedgerUpdatePatch.model_validate(patch),
             patch_fields=cast(tuple[contracts.LedgerUpdatePatchField, ...], tuple(sorted(patch))),
             output_language=language,
         ),
     )
     run.result = await executor.execute(request, cast(OperationExecutorContext, context))
-    return run
 
 
 @pytest.mark.asyncio
@@ -167,3 +182,51 @@ async def test_a_new_amount_with_a_base_and_iva_amount_that_agree_is_written_wit
     recorded = tuple(run.scenario.ports.bucket_event_repository.load().events.values())
     assert BucketEventType.LEDGER_TRANSACTION_UPDATED in {event.event_type for event in recorded}
     assert {event.event_id for event in recorded} == set(run.detail.result.bucket_event_ids)
+
+
+@pytest.mark.asyncio
+async def test_the_reply_carries_the_new_id_and_the_replaced_id_leads_to_it(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = await _correct(operation, monkeypatch, amount="850.00", taxable_base="702.48", iva_amount="147.52")
+    old_id = run.stored.transaction_id
+    (saved,) = every_transaction(run.scenario.ports.transaction_repository, operation=operation).transactions.values()
+
+    reply = run.detail.result
+    assert reply is not None and saved.transaction_id != old_id
+    assert reply.transaction is not None
+    assert (reply.source_transaction_id, reply.transaction.transaction_id) == (old_id, saved.transaction_id)
+    # A read follows the replaced id to the row that now carries the movement.
+    _ports, selected, _catalogue, viewed = read_selected_manual_transaction(
+        cast(LedgerActionPortsFactory, lambda **_kwargs: run.scenario.ports),
+        bucket_id=BUCKET,
+        prefix=old_id,
+        operation=operation,
+    )
+    assert selected == viewed.ref.transaction_id == saved.transaction_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", list(OutputLanguage))
+async def test_a_change_sent_to_the_replaced_id_is_refused_with_the_id_to_use(
+    language: OutputLanguage, operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = await _correct(operation, monkeypatch, amount="850", taxable_base="702.48", iva_amount="147.52")
+    (saved,) = every_transaction(run.scenario.ports.transaction_repository, operation=operation).transactions.values()
+
+    await _update(
+        run,
+        operation,
+        monkeypatch,
+        transaction_id=run.stored.transaction_id,
+        language=language,
+        description="Office rent, corrected",
+    )
+
+    assert isinstance(run.result, OperationRefusalEvidence)
+    assert run.detail.outcome == "validation_error"
+    (message,) = run.detail.validation_messages
+    assert saved.transaction_id in message
+    assert message != tr("application.ledger.errors.transaction_id_superseded", locale=language.value)
+    unchanged = every_transaction(run.scenario.ports.transaction_repository, operation=operation).transactions
+    assert tuple(unchanged.values()) == (saved,)

@@ -12,6 +12,7 @@ import {
   formatAmount,
   formatCount,
   formatPercent,
+  heldDecimal,
 } from "../../../shared/numbers";
 import {
   CallLine,
@@ -61,7 +62,7 @@ export function DiagnosticsPane({ port, locale }: SetupProps) {
         {
           since: from.kind === "value" ? from.value : null,
           until: to.kind === "value" ? to.value : null,
-          low_confidence_threshold: { decimal: low.value },
+          low_confidence_threshold: { decimal: heldDecimal(low.value) },
         },
         false,
       ),

@@ -1515,6 +1515,15 @@ application:
         nélkül, ezért nem lett IRPF-levonásként beolvasva. Add meg a levonást, ha
         az.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Az ÁFA alkalmazási területén kívüli állandó
+          telephelyről végzett ügylet
+        non_habitual_real_estate_or_financial: A szokásos tevékenységhez nem tartozó
+          ingatlan- vagy pénzügyi ügylet
+      concepto_capital_mobiliario:
+        dividendos: Osztalék
+        gasto_administracion_deposito: Kezelési és letéti költségek
+        intereses: Kamat
       deduction_fact_kind:
         domestic_current: Belföldi beszerzés, forgóeszköz
         domestic_investment: Belföldi beszerzés, beruházási tárgyi eszköz
@@ -1537,6 +1546,21 @@ application:
         servicios_terceros: Harmadik fél által nyújtott szolgáltatások
         suministros: Szolgáltatások és közművek
         tributos: Adók, pótlékok és illetékek
+      input_classification:
+        common: Levonásra jogosító és nem jogosító ügyletekhez egyaránt használt
+        exclusively_deductible: Kizárólag levonásra jogosító ügyletekhez használt
+        exclusively_non_deductible: Kizárólag levonásra nem jogosító ügyletekhez használt
+      iva_vehicle_use:
+        commercial_agent_travel: Kereskedelmi képviselők vagy ügynökök szakmai utazásai
+        manufacturer_testing_or_promotion: A gyártók tesztjei, próbái, bemutatói vagy
+          értékesítésösztönzése
+        mixed_vehicle_goods_transport: Áruszállításra használt vegyes használatú jármű
+        outside_presumed_classes: Olyan járműfajta, amelyre az 50 százalékos vélelem
+          nem vonatkozik, például teherautó
+        paid_driver_or_pilot_training: Járművezetők vagy pilóták díjazás ellenében
+          végzett oktatása
+        paid_passenger_transport: Díjazás ellenében végzett személyszállítás
+        surveillance: Őrzési és felügyeleti szolgáltatások
       m210_income_concept:
         canones: Jogdíj
         dividend: Osztalék
@@ -1592,6 +1616,9 @@ application:
         hexadecimális karaktereket tartalmaz
       transaction_id_prefix_too_long: a(z) %{prefix} tranzakcióazonosító-előtag hosszabb
         mint %{max_length} karakter
+      transaction_id_superseded: a(z) %{prefix} tranzakcióazonosítót a tranzakció
+        szerkesztésekor új váltotta fel; a tranzakció azonosítója most %{transaction_id},
+        ezt használd
       transaction_not_found: 'tranzakció nem található: %{transaction_id}'
     evidence:
       errors:

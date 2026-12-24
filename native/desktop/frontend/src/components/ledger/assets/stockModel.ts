@@ -3,6 +3,7 @@ import {
   isPurchaseLedgerRow,
   type PurchaseLedgerRow,
 } from "../../../shell/ledgerContract";
+import { heldDecimal } from "../../../shared/numbers";
 import type { FileToken } from "../../../shell/ledger";
 import type { PublicDecimal } from "../../../shell/ledgerInvoiceContract";
 import {
@@ -67,7 +68,10 @@ export type Built<Request> = {
   missing: ReadonlySet<string>;
 };
 
-const decimal = (text: string): PublicDecimal => ({ decimal: text });
+/** A number someone settled, on the wire as the backend reads it one way. */
+const decimal = (text: string): PublicDecimal => ({
+  decimal: heldDecimal(text),
+});
 
 function collector() {
   const problems: Record<string, GrammarRefusal> = {};

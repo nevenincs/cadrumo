@@ -23,7 +23,7 @@ from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ...domain.iva.prorrata import ProrrataReferenceText
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ...domain.transactions.model_validation import (
     classification_for_business_share,
     validate_figures_without_business,
@@ -254,8 +254,9 @@ class LedgerAllocateExecutor:
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     result = await asyncio.to_thread(allocate, operation=context.authority_operation)
-                except LedgerWriteRefusedBeforeWriteError:
-                    # The repository refused a row before storing any byte of the one co-commit.
+                except (LedgerWriteRefusedBeforeWriteError, TransactionIdPrefixError):
+                    # The id names no movement to change, or the repository refused a row
+                    # before storing any byte of the one co-commit.
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 projection = operation_result(
@@ -287,6 +288,7 @@ def build_ledger_allocate_definition(
         build=lambda: LedgerAllocateExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         refusal_detail_codes=frozenset({LEDGER_RULE_VALIDATION_REFUSAL_CODE}),
+        public_error_detail=True,
     )
 
 

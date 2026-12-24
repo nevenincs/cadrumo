@@ -24,7 +24,11 @@ import { vocabularyEmpty } from "../movements/movementWords";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { useStrings } from "../../../shell/strings";
 import { WriteHold, type Landing, type LandingCheck } from "../WritePause";
-import { formatAmount, formatPercent } from "../../../shared/numbers";
+import {
+  formatAmount,
+  formatPercent,
+  heldDecimal,
+} from "../../../shared/numbers";
 import { PeriodSelector } from "../PeriodSelector";
 import { listOptions, textOptions } from "../suggestions/setupSuggestions";
 import {
@@ -280,7 +284,9 @@ export function ProrrataPane({
     if (!action || !ready) return;
     const election = () => ({
       ejercicio,
-      percentage: { decimal: points.kind === "value" ? points.value : "" },
+      percentage: {
+        decimal: points.kind === "value" ? heldDecimal(points.value) : "",
+      },
       provenance: provenance || null,
       reference: reference.trim() || null,
       sector_id: sector || null,
@@ -340,10 +346,16 @@ export function ProrrataPane({
                 ejercicio,
                 sector_id: sector,
                 con_derecho_volume: {
-                  decimal: conVolume.kind === "value" ? conVolume.value : "",
+                  decimal:
+                    conVolume.kind === "value"
+                      ? heldDecimal(conVolume.value)
+                      : "",
                 },
                 sin_derecho_volume: {
-                  decimal: sinVolume.kind === "value" ? sinVolume.value : "",
+                  decimal:
+                    sinVolume.kind === "value"
+                      ? heldDecimal(sinVolume.value)
+                      : "",
                 },
               },
               true,
@@ -357,7 +369,10 @@ export function ProrrataPane({
                 period: grossPeriod,
                 sector_id: sector || null,
                 gross_cuota: {
-                  decimal: grossValue.kind === "value" ? grossValue.value : "",
+                  decimal:
+                    grossValue.kind === "value"
+                      ? heldDecimal(grossValue.value)
+                      : "",
                 },
                 evidence_reference: evidence.trim(),
                 replace,

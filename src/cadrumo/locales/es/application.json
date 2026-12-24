@@ -660,6 +660,11 @@
 "application.ledger.draft_finding.withheld_not_rate_of_base": "La retención de {amount} no es el {rate} % de su base indicada {base} ({expected}).",
 "application.ledger.draft_finding.withheld_total_disagrees": "El documento totaliza {stated} retenidos, pero sus impuestos retenidos suman {summed}.",
 "application.ledger.draft_finding.withheld_unnamed_tax": "El documento indica {amount} retenidos sin nombrar el impuesto, así que no se leyó como retención de IRPF. Indica la retención si lo es.",
+"application.ledger.entry_options.art_104_tres_exclusion.foreign_permanent_establishment": "Operación desde un establecimiento permanente situado fuera del territorio de aplicación del IVA",
+"application.ledger.entry_options.art_104_tres_exclusion.non_habitual_real_estate_or_financial": "Operación inmobiliaria o financiera que no forma parte de la actividad habitual",
+"application.ledger.entry_options.concepto_capital_mobiliario.dividendos": "Dividendos",
+"application.ledger.entry_options.concepto_capital_mobiliario.gasto_administracion_deposito": "Gastos de administración y depósito",
+"application.ledger.entry_options.concepto_capital_mobiliario.intereses": "Intereses",
 "application.ledger.entry_options.deduction_fact_kind.domestic_current": "Operaciones interiores corrientes",
 "application.ledger.entry_options.deduction_fact_kind.domestic_investment": "Operaciones interiores con bienes de inversión",
 "application.ledger.entry_options.deduction_fact_kind.import_current": "Importaciones de bienes corrientes",
@@ -680,6 +685,16 @@
 "application.ledger.entry_options.gasto_capital_inmobiliario.servicios_terceros": "Servicios prestados por terceros",
 "application.ledger.entry_options.gasto_capital_inmobiliario.suministros": "Servicios y suministros",
 "application.ledger.entry_options.gasto_capital_inmobiliario.tributos": "Tributos, recargos y tasas",
+"application.ledger.entry_options.input_classification.common": "Utilizada en operaciones con y sin derecho a deducción",
+"application.ledger.entry_options.input_classification.exclusively_deductible": "Utilizada solo en operaciones con derecho a deducción",
+"application.ledger.entry_options.input_classification.exclusively_non_deductible": "Utilizada solo en operaciones sin derecho a deducción",
+"application.ledger.entry_options.iva_vehicle_use.commercial_agent_travel": "Desplazamientos profesionales de los representantes o agentes comerciales",
+"application.ledger.entry_options.iva_vehicle_use.manufacturer_testing_or_promotion": "Pruebas, ensayos, demostraciones o promoción de ventas de los fabricantes",
+"application.ledger.entry_options.iva_vehicle_use.mixed_vehicle_goods_transport": "Vehículo mixto utilizado en el transporte de mercancías",
+"application.ledger.entry_options.iva_vehicle_use.outside_presumed_classes": "Vehículo de una clase que la presunción del 50 por 100 no abarca, como un camión",
+"application.ledger.entry_options.iva_vehicle_use.paid_driver_or_pilot_training": "Enseñanza de conductores o pilotos mediante contraprestación",
+"application.ledger.entry_options.iva_vehicle_use.paid_passenger_transport": "Transporte de viajeros mediante contraprestación",
+"application.ledger.entry_options.iva_vehicle_use.surveillance": "Servicios de vigilancia",
 "application.ledger.entry_options.m210_income_concept.canones": "Cánones",
 "application.ledger.entry_options.m210_income_concept.dividend": "Dividendos",
 "application.ledger.entry_options.m210_income_concept.ganancia_patrimonial": "Ganancia patrimonial",
@@ -710,6 +725,7 @@
 "application.ledger.errors.transaction_id_prefix_no_match": "ninguna transacción coincide con el prefijo de id %{prefix}",
 "application.ledger.errors.transaction_id_prefix_non_hex": "el prefijo de id de transacción %{prefix} contiene caracteres no hexadecimales",
 "application.ledger.errors.transaction_id_prefix_too_long": "el prefijo de id de transacción %{prefix} tiene más de %{max_length} caracteres",
+"application.ledger.errors.transaction_id_superseded": "el id de transacción %{prefix} se sustituyó al editar la transacción; su id es ahora %{transaction_id}, usa ese",
 "application.ledger.errors.transaction_not_found": "transacción no encontrada: %{transaction_id}",
 "application.ledger.evidence.errors.document_already_confirmed": "Este documento ya generó la factura %{stored_invoice_id}, y esta confirmación difiere en: %{divergent_fields}. Corrige o elimina la factura almacenada en lugar de confirmar dos veces el mismo documento.",
 "application.ledger.evidence.label_reading.no_model_selected.one": "No has elegido ningún modelo para leer, así que %{count} campo que las etiquetas no cubrían sigue vacío: %{fields}. Elige un modelo y vuelve a leer el documento, o rellénalo tú.",
@@ -2915,5 +2931,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f85d3be1114807979e920d15cfe4c6d964d25d1dc336e612f1be040be5e7a19b"
+"source_sha256": "59ba10a3a169452cc61afd3dff2fd2ab963c216b29256d948c282606070c0dbe"
 }

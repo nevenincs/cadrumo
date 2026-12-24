@@ -31,6 +31,7 @@ from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.i18n.render import lookup_translation, output_language
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
+from cadrumo_mcp.mcp.described_request_schema import described_request_schema
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import stored_sign_in_runtime
@@ -65,9 +66,10 @@ def _assert_describes(reply: dict[str, Any], definition_id: str) -> None:
     """Hold a ``describe`` reply to the registry's description, but for its words and the profile the session fills in.
 
     The registered schema carries no prose and requires ``profile_id``. With
-    the words taken out and that one requirement put back, the reply must
-    again be the typed description, whose own validator checks the schema
-    against the contract's fingerprint.
+    the words taken out and that one requirement put back, the schema shown
+    must be what the adapter shows of the registered one. The rest of the
+    reply with the registered schema must be the typed description, whose own
+    validator checks that schema against the contract's fingerprint.
     """
     assert reply["outcome"] == "described", reply
     registered = _registry().describe_public_definition(definition_id)
@@ -82,7 +84,8 @@ def _assert_describes(reply: dict[str, Any], definition_id: str) -> None:
     assert isinstance(required, list) and "profile_id" in required
     assert shown.get("required", []) == [name for name in required if name != "profile_id"]
     restored = {**text_free_json_schema(shown), "required": required}
-    described = {**reply["description"], "request_json_schema": restored}
+    assert restored == described_request_schema(registered.request_json_schema)
+    described = {**reply["description"], "request_json_schema": registered.request_json_schema}
     assert OperationPublicDefinitionDescriptionV1.model_validate_json(json.dumps(described)) == registered
 
 

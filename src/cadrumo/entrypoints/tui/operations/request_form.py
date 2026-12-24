@@ -24,6 +24,7 @@ from ....application.operations.subject_reference import (
     expected_operation_subject,
 )
 from ....core.decimal.coercion import coerce_finite_european_decimal
+from ....core.decimal.request_text import request_decimal_text
 from ....core.errors.error_codes import resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
 
@@ -350,7 +351,7 @@ def _public_decimal_value(stripped: str) -> object:
     parsed = coerce_finite_european_decimal(stripped)
     if parsed is None:
         return RequestFieldProblem.NUMBER
-    return {_PUBLIC_DECIMAL_KEY: str(parsed)}
+    return {_PUBLIC_DECIMAL_KEY: request_decimal_text(parsed)}
 
 
 def request_document(

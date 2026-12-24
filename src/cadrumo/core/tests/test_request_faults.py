@@ -8,12 +8,24 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from ..decimal.request_text import RequestDecimalText
+from ..decimal.request_text import (
+    RequestDecimalText,
+    ThousandsReadingError,
+    canonical_request_decimal,
+    require_request_decimal,
+)
 from ..errors.error_codes import build_error_envelope
 from ..i18n.render import tr
 from ..models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ..period import Period, PeriodError
-from ..request_faults import MAX_REQUEST_FAULTS, RequestFault, registered_error_fault, request_faults
+from ..request_faults import (
+    FIELD_OF_ANOTHER_OPERATION,
+    MAX_REQUEST_FAULTS,
+    FieldsOfAnotherOperationError,
+    RequestFault,
+    registered_error_fault,
+    request_faults,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -196,3 +208,84 @@ def test_other_text_a_decimal_field_refuses_is_told_the_accepted_form_and_no_com
 
     assert fault.message == tr("errors.request.decimal_text")
     assert _PRIVATE not in fault.message
+
+
+class _InCents(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    amount: RequestDecimalText
+
+    @field_validator("amount")
+    @classmethod
+    def _cents(cls, value: str) -> str:
+        return canonical_request_decimal(value, field_name="amount", signed=False, max_fraction_digits=2)
+
+
+@pytest.mark.parametrize("text", ["84.500", "84.505"])
+def test_a_point_that_may_separate_thousands_is_refused_with_the_forms_that_read_one_way(text: str) -> None:
+    with pytest.raises(ValidationError) as refused:
+        _InCents(amount=text)
+
+    (fault,) = request_faults(refused.value)
+
+    assert (fault.location, fault.type) == (("amount",), "value_error")
+    assert fault.message == tr("errors.request.decimal_thousands")
+    assert text not in fault.message
+    for language in ("en", "es", "ca", "hu"):
+        words = tr("errors.request.decimal_thousands", locale=language)
+        assert "1234.5" in words and "1234.50" in words
+
+
+class _Shared(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    @model_validator(mode="after")
+    def _takes_no_field_of_another_operation(self) -> _Shared:
+        raise FieldsOfAnotherOperationError(
+            "synthetic.list", {"first": ("synthetic.one", "synthetic.two"), "second": ("synthetic.two",)}
+        )
+
+
+class _Enclosing(BaseModel):
+    payload: _Shared
+
+
+def test_each_field_of_another_operation_is_a_fault_of_its_own_naming_the_operations_that_take_it() -> None:
+    with pytest.raises(ValidationError) as refused:
+        _Enclosing.model_validate({"payload": {}})
+    first, second = request_faults(refused.value)
+
+    assert (first.location, second.location) == (("payload", "first"), ("payload", "second"))
+    assert first.type == second.type == FIELD_OF_ANOTHER_OPERATION
+    assert all(word in first.message for word in ("first", "synthetic.list", "synthetic.one, synthetic.two"))
+    assert "second" in second.message and "synthetic.one" not in second.message
+
+
+class _Rate(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    rate: str
+
+    @field_validator("rate")
+    @classmethod
+    def _below_a_nested_value(cls, value: str) -> str:
+        try:
+            return require_request_decimal(value, field_name="rate")
+        except ThousandsReadingError as error:
+            raise ThousandsReadingError(
+                str(error), takes_three_decimals=error.takes_three_decimals, path=("parts", 1)
+            ) from error
+
+
+def test_a_field_that_reads_three_decimals_says_how_to_write_them_and_where_the_number_is() -> None:
+    with pytest.raises(ValidationError) as refused:
+        _Rate.model_validate({"rate": "7.891"})
+    (fault,) = request_faults(refused.value)
+
+    assert fault.location == ("rate", "parts", 1)
+    assert fault.message == tr("errors.request.decimal_thousands_or_three")
+    assert "7.891" not in fault.message
+    for language in ("en", "es", "ca", "hu"):
+        words = tr("errors.request.decimal_thousands_or_three", locale=language)
+        assert words != tr("errors.request.decimal_thousands", locale=language)
+        assert "1234.50" in words and "1.2340" in words

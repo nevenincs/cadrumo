@@ -613,7 +613,7 @@ class RuntimeMcpAdapter:
                     await changes.wait(max(0.0, awaited.until - time.monotonic()))
         except Exception as error:
             awaited.unresolved(error)
-        return awaited.response
+        return awaited.answer()
 
     async def _settled(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
         """Add the remedy, log a refusal and annotate the notice of one answered call."""

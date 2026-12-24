@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.aggregation import IntracomOperationType
 from ...core.country_code import CountryCodeAlpha2
@@ -30,7 +30,7 @@ from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
 from ...domain.iva.schema import InvoiceKind, IvaRateKind
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH
 from ..operations.models import OperationTerminalReceipt, require_succeeded_receipt_references
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from .catalogue_read_projection import CatalogueInvoiceSnapshot
 
 INVOICE_ADD_OPERATION_DEFINITION_ID = "ledger.invoice.add"
@@ -98,6 +98,8 @@ class InvoiceAddLine(BaseModel):
     iva_amount: PublicDecimal
     spending_category_id: str | None = Field(default=None, max_length=128)
     oss_rate_kind: str | None = Field(default=None, max_length=128)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_invoice_line(cls, line: InvoiceLine) -> InvoiceAddLine:
@@ -291,6 +293,8 @@ class InvoiceAddRequest(BaseModel):
     iva_amount: PublicDecimal | None = None
     #: The total the invoice prints, a check on the figures the record keeps.
     total: PublicDecimal | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _line_keys_unique(self) -> InvoiceAddRequest:

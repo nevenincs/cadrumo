@@ -44,7 +44,7 @@ from ...domain.contribuyente.inventory.records import (
     derive_inventory_acquisition_totals,
 )
 from ...domain.filing_evidence import FilingEvidenceReference
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 
 if TYPE_CHECKING:
     from ...domain.contribuyente.inventory.closing_authority_records import InventoryClosingAuthorityRecord
@@ -127,6 +127,8 @@ class InventoryCreateRequest(_InventoryRequest):
     valuation_method: str = Field(min_length=1)
     opening_stock: PublicDecimal = Field(default_factory=lambda: PublicDecimal(decimal="0"))
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 def _stated_or(stated: PublicDecimal | None, derived: Decimal) -> Decimal:
     return derived if stated is None else Decimal(stated.decimal)
@@ -143,6 +145,8 @@ class InventoryAttributableCostComponentRequest(BaseModel):
     iva_amount: PublicDecimal
     deductible_iva_ratio: PublicDecimal
     evidence_references: tuple[FilingEvidenceReference, ...] = Field(min_length=1)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(
@@ -176,6 +180,8 @@ class InventoryAcquisitionCostRequest(BaseModel):
     nonrecoverable_iva_included: PublicDecimal | None = None
     recoverable_iva_excluded: PublicDecimal | None = None
     total_acquisition_cost: PublicDecimal | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(cls, acquisition: InventoryAcquisitionCost) -> InventoryAcquisitionCostRequest:
@@ -266,6 +272,8 @@ class InventoryMovementAddRequest(_InventoryRequest):
     ledger_row: PurchaseLedgerRow = PurchaseLedgerRow.UNSTATED
     claimed_transaction_id: TransactionId | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class InventoryValuationPreviewRequest(_InventoryRequest):
     """Run and audit a valuation preview for one exact activity ledger."""
@@ -303,6 +311,8 @@ class InventoryCorrectRequest(InventoryLedgerChangeRequest):
     opening_stock: PublicDecimal | None = None
     valuation_method: ValuationMethod | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class InventoryMovementCorrectRequest(InventoryLedgerChangeRequest):
     """Supersede one movement with a replacement under a new ``movement_id``."""
@@ -316,6 +326,8 @@ class InventoryMovementCorrectRequest(InventoryLedgerChangeRequest):
     unit_cost: PublicDecimal | None = None
     taxable_base: PublicDecimal | None = None
     acquisition_cost: InventoryAcquisitionCostRequest | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class InventoryMovementReverseRequest(InventoryLedgerChangeRequest):
@@ -358,6 +370,8 @@ class InventoryPhysicalCountFactsInput(BaseModel):
     closing_value: PublicDecimal
     valuation_basis: InventoryClosingValuationBasis
     evidence: tuple[PhysicalClosingEvidence, ...] = Field(min_length=2)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class InventoryClosingValueFactsInput(BaseModel):
@@ -447,6 +461,8 @@ class InventoryPriorClosingLinkRequest(BaseModel):
     prior_authoritative_closing_fingerprint: ContentDigest
     evidence: tuple[PriorClosingContinuityEvidence, ...] = Field(min_length=1)
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class InventoryPhysicalClosingObservationRequest(BaseModel):
     """Strict wire DTO for a physical closing observation and its evidence."""
@@ -461,6 +477,8 @@ class InventoryPhysicalClosingObservationRequest(BaseModel):
     closing_value: PublicDecimal
     valuation_basis: InventoryClosingValuationBasis
     evidence: tuple[PhysicalClosingEvidence, ...] = Field(min_length=2)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class InventoryClosingAuthorityRecordInput(BaseModel):

@@ -160,19 +160,19 @@ export function parseField(found: FormField, raw: string): Parsed<FormValue> {
     case "amount": {
       const parsed = parseDecimal(raw, TAX_AMOUNT_RULE);
       return parsed.kind === "value"
-        ? value({ decimal: parsed.value })
+        ? value({ decimal: heldDecimal(parsed.value) })
         : parsed;
     }
     case "quantity": {
       const parsed = parseDecimal(raw, QUANTITY_RULE);
       return parsed.kind === "value"
-        ? value({ decimal: parsed.value })
+        ? value({ decimal: heldDecimal(parsed.value) })
         : parsed;
     }
     case "share": {
       const parsed = parseFractionPercent(raw);
       return parsed.kind === "value"
-        ? value({ decimal: parsed.value })
+        ? value({ decimal: heldDecimal(parsed.value) })
         : parsed;
     }
     case "whole":

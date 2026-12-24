@@ -7604,11 +7604,17 @@ mcp:
       az összegeknek nincs előjele, és egy lap a listának csak egy részét tartalmazhatja.
       Ha a ``totals_from`` meg van adva, az összesítésekhez használandó műveletet
       nevezi meg.'
+    brief_view_automatic: Ez a lap %{rows} sort tartalmaz, ami több mint %{limit},
+      ezért kérés nélkül is rövid formában érkezik. A teljes sorok beolvasásához hívd
+      meg a ``result`` eszközt ``view=full`` értékkel.
     brief_view_invoices: A null euróösszeg azt jelenti, hogy a számlához még nincs
       tárolt árfolyam; ez nem nulla. Helyesbítő számlánál az ``effect`` megmondja,
       hogy az összege csökkenti (``reduces``) vagy növeli (``increases``) a számlázott
       összeget; az ``unresolved`` azt jelenti, hogy ez a sorból önmagában nem állapítható
       meg, például mert a dokumentum az eredeti számla számadatait váltja fel.
+    brief_view_last_page: Ez után nem következik több lap.
+    brief_view_more_pages: 'Ezek után még lehetnek további sorok: a ``next_cursor``
+      a következő oldalt olvassa be.'
     brief_view_not_offered: 'Ez a teljes dokumentum. A rövid nézet csak ezek eredményére
       vonatkozik: %{operations}.'
     casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a ``query=casilla``,
@@ -7665,6 +7671,9 @@ mcp:
     outside_approval_waiting: 'Szólj most azonnal a felhasználónak, mielőtt bármi
       mást tennél: „%{prompt}” A határidő: %{until}, a számítógép helyi ideje szerint.
       Utána figyeld meg újra a műveletet'
+    own_profile_calendar_remedy: Ez a munkamenet csak azt a profilt éri el, amelyhez
+      megnyitották, ezért a naptár itt soha nem sorol fel más profilokat. Küldd el
+      újra a kérést all_profiles nélkül
     person_act_remedy: 'Ezt csak a bejelentkezett felhasználó teheti meg, a Cadrumo
       asztali alkalmazásában: a hitelesítő adatok és titkok megadása vagy módosítása,
       annak kezelése, hogy ki férhet hozzá ehhez a profilhoz, az élő AEAT Sede-n végzett
@@ -7804,40 +7813,41 @@ mcp:
         a típusos operátori bemenetét payload-ként kapja, subject_ref-fel és idempotency_key
         nélkül. Az a payload, amelyet a művelet kérésmodellje elutasít, ``refused``
         választ kap ``invalid`` ``code``-dal, és a ``faults`` minden okot megnevez
-        hely, típus és üzenet szerint. Az üzenet az érvényesítő saját üzenete, ugyanaz
-        a szöveg, amelyet a parancssor ugyanarra az elutasításra megjelenít; idézheti
-        az elutasított értéket. Az üres helyű ``fault`` az egész kérést elutasítja.
-        Egyetlen ``fault`` sem csatolja magát az elutasított bemenetet. A subject_busy
-        ``code``-dal történő elutasítás azt jelenti, hogy ennek a definíciónak egy
-        korábbi, ugyanazon a tárgyon végzett művelete még nem rendeződött, és a holder_operation_id
-        megnevezi; az újbóli bejelentkezés nem változtat semmin. Várd meg, amíg rendeződik,
-        aztán olvasd be újra a tárgyat, és küldd be a módosítást az aktuális állapotához
-        képest; ha a holder_releases_by után is foglalt (ha a válasz megad ilyet),
-        jelezd a felhasználónak ezzel az azonosítóval. A REFUSED_PROFILE_STALE_REVISION
-        ``code``-dal elutasított írás elvesztette a versenyt egy másik írással szemben:
-        olvasd be újra a profilt, és ismételd meg a módosítást az error_detail által
-        megnevezett current_revision-re. A beküldött vagy feloldatlan válasz ``page``-et
-        hordoz, amelynek ``url``-je egy ``cadrumo://view`` hivatkozás, ezt a felhasználó
-        megnyithatja a művelet rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték
-        változásra. Minden hívás új műveletet küld be, ezért két azonos hívás kétszer
-        fut le. Rövid munkához használd a wait_seconds=2-t: a válasz tartalmazza a
-        ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik,
-        a detail=full által megtartott megfigyelés helyett pedig az ``effect``-et.
-        Egyébként tartsd meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi
-        interakcióra soha nem válaszolnak automatikusan. A start=false nem vár. Soha
-        ne küldd be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása
-        biztonságossá teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal
-        történő ismétlés a már rögzített művelettel válaszol, és nem küld be semmit.
-        Az a válasz, amelynek kimenete nem tisztázott, nem hiba: a hatás nem ismert,
-        és az unknown_outcome tagja megmondja, hogyan olvasd ki a történteket. Ne
-        ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott idempotency_key-t,
-        és akkor is csak ugyanazzal a kulccsal. Az az aeat_sign_in-t felsoroló szerződésű
-        művelet a profil munkamenetével olvassa az AEAT-ot: újrahasznál minden AEAT-munkamenetet,
-        amelyet igazolni tud, máskülönben a profilban beállított szolgáltatóval jelentkezik
-        be, amely a felsoroltak egyike. A clave_movil bejelentkezést a személynek
-        a telefonján kell jóváhagynia, ezért szólj neki, mielőtt elindítod; amíg várakozik,
-        a phase_code értéke aeat.sign-in. Ha egy válaszban szerepel a tell_person,
-        azonnal mondd el a személynek, amit tartalmaz: a vetület outside_approval
+        hely, típus és üzenet szerint. Az üzenet az érvényesítő sajátja, amelyet a
+        parancssor ugyanerre az elutasításra kiír; idézheti az elutasított értéket.
+        Az üres helyű ``fault`` az egész kérést elutasítja. Egyetlen ``fault`` sem
+        csatolja magát az elutasított bemenetet. A subject_busy ``code``-ú elutasítás
+        azt jelenti, hogy e definíció egy korábbi, ugyanazon tárgyon végzett művelete
+        még nem rendeződött, és a holder_operation_id megnevezi; az újbóli bejelentkezés
+        nem változtat semmin. Várd meg, amíg rendeződik, aztán olvasd be újra a tárgyat,
+        és küldd be a módosítást az aktuális állapotához képest; ha a holder_releases_by
+        után is foglalt (ha a válasz megad ilyet), jelezd a felhasználónak ezzel az
+        azonosítóval. A REFUSED_PROFILE_STALE_REVISION ``code``-dal elutasított írás
+        elvesztette a versenyt egy másik írással szemben: olvasd be újra a profilt,
+        és ismételd meg a módosítást az error_detail által megnevezett current_revision-re.
+        A beküldött vagy feloldatlan válasz ``page``-et hordoz, amelynek ``url``-je
+        egy ``cadrumo://view`` hivatkozás, ezt a felhasználó megnyithatja a művelet
+        rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték változásra. Minden
+        hívás új műveletet küld be, ezért két azonos hívás kétszer fut le. Rövid munkához
+        használd a wait_seconds=2-t: a válasz tartalmazza a ``completion``-t (a jóváhagyott
+        eredménycsomagot), ha a művelet időben rendeződik, a detail=full által megtartott
+        megfigyelés helyett pedig az ``effect``-et. Egyébként tartsd meg a nyugtát,
+        és kövesd a next_call-t; a függőben lévő emberi interakcióra soha nem válaszolnak
+        automatikusan. ``view=brief`` esetén, vagy soksoros lapnál magától is, az
+        eredmény olyan, mint a ``result`` ilyen nézete; a ``view=full`` egészben hagyja.
+        A start=false nem vár. Soha ne küldd be újra, hogy eredményt kapj. Az idempotency_key
+        opcionális, és megadása biztonságossá teszi az ismétlést: az azonos kulcsú,
+        műveletű és payload-ú ismétlés a már rögzített művelettel válaszol, és nem
+        küld be semmit. Az a válasz, amelynek kimenete nem tisztázott, nem hiba: a
+        hatás nem ismert, és az unknown_outcome tagja megmondja, hogyan olvasd ki
+        a történteket. Ne ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott
+        idempotency_key-t, és akkor is csak ugyanazzal a kulccsal. Az az aeat_sign_in-t
+        felsoroló szerződésű művelet a profil munkamenetével olvassa az AEAT-ot: újrahasznál
+        minden AEAT-munkamenetet, amelyet igazolni tud, máskülönben a profilban beállított
+        szolgáltatóval jelentkezik be, amely a felsoroltak egyike. A clave_movil bejelentkezést
+        a személynek a telefonján kell jóváhagynia, ezért szólj neki, mielőtt elindítod;
+        amíg várakozik, a phase_code értéke aeat.sign-in. Ha egy válaszban szerepel
+        a tell_person, azonnal mondd el a személynek a tartalmát: a vetület outside_approval
         mezőjében van az egyeztetendő kód és a határidő. Az aeat_sign_in nélküli művelet
         soha nem jelentkezik be az AEAT-ba'
       title: Művelet futtatása
@@ -7882,8 +7892,9 @@ mcp:
         azt a ``cadrumo://view`` hivatkozást, amely megnyitja azt a rekordot a felhasználónak.
         A ``view=brief`` a lista eredményének minden sorát csak az azt azonosító és
         összefoglaló mezőkkel adja vissza ezeknél: %{operations}, a ``view`` tagja
-        pedig megmondja, mi maradt ki, és hol olvasható a többi; ha a teljes dokumentumot
-        szeretnéd, hagyd el a ``view``-t'
+        pedig megmondja, mi maradt ki, és hol olvasható a többi; a %{rows} sornál
+        hosszabb lap magától is így érkezik, a ``view=full`` pedig a teljes dokumentumot
+        adja vissza'
       title: Művelet eredményének olvasása
     result_page:
       description: Beolvas egy korlátos, rendeződött eredménylapot friss közzétételi
@@ -8066,15 +8077,6 @@ operation:
           name: Ellenőrzési sor
           request:
             model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
               PublicDecimal:
                 field:
                   decimal:
@@ -8091,76 +8093,21 @@ operation:
         view:
           description: Megmutat egy tételt, amely az ellenőrzésedre vár.
           name: Ellenőrizendő tétel megtekintése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
     auth:
       apoderado:
         check:
           description: Megkérdezi az AEAT-ot, hogy a képviselet érvényes-e; még nem
             érhető el.
           name: Képviselet ellenőrzése az AEAT-nál
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         clear:
           description: Törli a profilban mentett képviseleti beállításokat.
           name: Képviseleti beállítások törlése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         configure:
           description: Elmenti a profilban, hogy kinek a nevében jársz el képviselőként.
           name: Képviselet beállítása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         status:
           description: Megmutatja a profilban mentett képviseleti beállításokat.
           name: Képviseleti beállítások
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       certificate:
         secret:
           remove:
@@ -8173,17 +8120,6 @@ operation:
           check:
             description: Ellenőrzi, hogy minden mentett tanúsítvány használható-e.
             name: Tanúsítványok ellenőrzése
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                    zárt felsorolás.
-
-
-                    A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt
-                    nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához
-                    először a katalógust kell beemelni, majd bővíteni ezt a felsorolást,
-                    hogy a betöltő oldali ellenőrzések szinkronban maradjanak.'
           list:
             description: Listázza a profilban mentett tanúsítványokat.
             name: Tanúsítványok
@@ -8209,29 +8145,9 @@ operation:
             model:
               AuthDiagnosticPhoneState:
                 summary: A Cl@ve Móvil alkalmazás megfigyelt állapotainak zárt szókincse.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       local-read:
         description: Megmutatja a gépen mentett bejelentkezési adatokat.
         name: Bejelentkezési adatok
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       profile:
         passphrase-rotate:
           description: Lecseréli a profilt feloldó jelmondatot.
@@ -8321,17 +8237,6 @@ operation:
         description: Egy mentett számítás áttekintését Excel-fájlként menti az általad
           választott helyre.
         name: Számítási áttekintés exportálása Excelbe
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       google-review:
         description: Egy mentett számítás áttekintését a profil Google Drive-mappájába
           teszi.
@@ -8652,15 +8557,6 @@ operation:
               ActivityAssetDisposalSnapshot:
                 summary: Az eszköz kivezetési nyilatkozata; az okát és az összegét
                   a rögzítéskor ellenőrizzük.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
               PriorFreeDepreciationRegime:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
@@ -8703,17 +8599,6 @@ operation:
         filing-handoff:
           description: Megmutatja a 100-as és a 130-as nyomtatványba kerülő értékcsökkenést.
           name: Értékcsökkenés a bevallásokhoz
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         forecast:
           description: Előre jelzi egy eszköz értékcsökkenését egy adott napig.
           name: Értékcsökkenés előrejelzése
@@ -8741,31 +8626,9 @@ operation:
         list:
           description: Listázza a tevékenységed eszközeit.
           name: Eszközök
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         plan:
           description: Kiszámítja egy eszköz értékcsökkenési tervét.
           name: Értékcsökkenési terv
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         split-acquisition:
           description: Egy beszerzést feloszt a beszerzett elemekre, mindegyiket saját
             adóalappal és ÁFA-val.
@@ -8795,57 +8658,53 @@ operation:
         name: Tétel hozzáadása
         request:
           field:
+            amount:
+              description: 'A mozgás összege, soha nem negatív: a pénz irányát a direction
+                adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.'
+            art_104_tres_exclusion:
+              description: 'Miért marad ki az ügylet az arányosítási százalék számításából:
+                a `ledger.entry-options` által felsorolt `art_104_tres_exclusion`
+                értékek egyike.'
+            booked_date:
+              description: A mozgás könyvelési dátuma, YYYY-MM-DD alakban; itt minden
+                dátum ilyen alakú.
+            business_pct:
+              description: A tevékenységhez használt rész, 0 és 1 közötti törtként,
+                például 0.5, ha ez a fele.
             category_id:
-              description: Kiadási kategória. Az IRPF-levonással csökkentett nettó
-                összegben rendezett kimenő kifizetés csak olyan nettó fizetési kategóriával
-                fogadható el, amely párosítva van az irpf_category értékével, ahogyan
-                az IRPF főkönyvi kategóriataxonómia előírja.
+              description: Kiadási kategória, a `ledger.entry-options` által felsorolt
+                `spending_category` értékek egyike; az irpf_category és a deduction_fact_kind
+                csak olyan értéket tartalmazhat, amelyet ugyanez a művelet a mező
+                saját neve alatt sorol fel. Az IRPF-levonással csökkentett nettó összegben
+                rendezett kimenő kifizetés összegei csak olyan nettó fizetési category_id
+                mellett egyeznek egymással, amely a saját irpf_category értékével
+                alkot párt; különben a mozgás rögzítve lesz, de minden bevallásból
+                kimarad. A párokat az `authority` eszköz `categories` lekérdezése
+                sorolja fel.
+            concepto_capital_mobiliario:
+              description: 'Mi a mozgás a megtakarítási pozícióján belül: a `ledger.entry-options`
+                által felsorolt `concepto_capital_mobiliario` értékek egyike; posicion_ref
+                szükséges hozzá.'
+            input_classification:
+              description: 'Hogyan használják fel a beszerzést különleges arányosítás
+                esetén: a `ledger.entry-options` által felsorolt `input_classification`
+                értékek egyike.'
             irpf_category:
-              description: IRPF-levonási kategória, amely a megadott alapnál és az
-                ÁFA-nál kisebb készpénzt is elfogad. Kimenő kifizetésnél párosítani
-                kell egy nettó fizetési category_id értékkel, ahogyan az IRPF főkönyvi
-                kategóriataxonómia előírja.
+              description: IRPF-levonási kategória, amely magyarázza, ha az összeg
+                kisebb a megadott alap, az ÁFA és az egyenértékűségi pótdíj együttes
+                összegénél.
             iva_rate:
               description: Az ÁFA-kulcs tizedes törtként, például 0.21 a 21 %-hoz;
                 a százalékos érték, például 21, elutasításra kerül.
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
+            iva_vehicle_use:
+              description: 'Mire használják a mozgáshoz tartozó járművet: a `ledger.entry-options`
+                által felsorolt `iva_vehicle_use` értékek egyike.'
       allocate:
         description: Rögzíti, hogy egy tétel mekkora része tartozik a tevékenységhez.
         name: Üzleti és magáncélú arány megadása
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       archive:
         description: Archivál egy tételt a nyilvántartásodban.
         name: Tétel archiválása
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       attach:
         batch:
           description: Már tárolt igazoló dokumentumokat csatol több tételhez.
@@ -8854,28 +8713,8 @@ operation:
             model:
               LedgerAttachBatchRow:
                 summary: Egy tétel és a hozzá csatolandó tárolt igazolás.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Egy már tárolt igazoló dokumentumot csatol egy tételhez.
         name: Dokumentum csatolása egy tételhez
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       bienes_inversion:
         declare:
           description: Bejelent egy beruházási jószágot az áfa-kiigazításhoz.
@@ -8906,31 +8745,9 @@ operation:
         bulk:
           description: Besorolja az általad választott fájlban felsorolt tételeket.
           name: Több tétel besorolása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         iva-derive:
           description: Megadja egy tétel áfakategóriáját, és ebből levezeti a többit.
           name: Tétel áfakategóriájának megadása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         job:
           apply:
             description: Alkalmazza az általad elfogadott besorolási javaslatokat.
@@ -8989,15 +8806,6 @@ operation:
                   soha nem hordoz alapértelmezett CLI-karakterláncot. A ``CLASSIFY_AUTO_SPLIT``
                   és a ``SPLIT_LLM`` szándékosan különböző eredetek a két CLI-útvonalhoz,
                   amelyek a felosztási folyamaton osztoznak.'
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         single:
           description: Megadja egy tétel kategóriáját.
           name: Tétel besorolása
@@ -9008,15 +8816,6 @@ operation:
                   karakterláncokból álló ábrázolása.
               LedgerClassifyPatch:
                 summary: Korlátozott, JSON-stabil értékek a kézi besorolási módosításhoz.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       counterparty:
         description: Megtekinti, megerősíti vagy visszavonja, amit egy partnerről
           megadtál.
@@ -9029,17 +8828,6 @@ operation:
       detach:
         description: Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.
         name: Dokumentum leválasztása egy tételről
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       duplicate:
         description: 'Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket,
           amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az
@@ -9077,15 +8865,6 @@ operation:
             LedgerPeriodsQuery:
               summary: Milyen időszaki adatokat kér egy olvasás, a szavainak nyelvétől
                 eltekintve.
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       evidence:
         add:
           description: Egy igazoló dokumentumot tárol a profilban.
@@ -9222,28 +9001,8 @@ operation:
               LedgerExcludeBatchRow:
                 summary: Egy tétel, amelyet átnézettnek és a bevallásokból kizártnak
                   kell jelölni.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Szándékosan kizártnak jelöl egy átnézett tételt a bevallásokból.
         name: Tétel kizárása a bevallásokból
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       export:
         description: Fájlba menti a nyilvántartásodat az általad választott helyre.
           Az =, +, - vagy @ jellel kezdődő szöveges cellát a program kezdő aposztróffal
@@ -9254,15 +9013,6 @@ operation:
           model:
             ExportSerializationFormat:
               summary: A táblázatformátumok, amelyekben a mozgások exportálhatók.
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             PublicPeriod:
               summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                 műveletsémában.
@@ -9888,15 +9638,6 @@ operation:
               InvoiceKind:
                 summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
                   értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         update:
           description: Módosítja egy számla adatait.
           name: Számla szerkesztése
@@ -10013,28 +9754,8 @@ operation:
               LedgerLinkBatchRow:
                 summary: Egy tétel és a vele összekapcsolandó tárolt számla pontos
                   azonosítója.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Összekapcsol egy tételt a nyilvántartásod egy számlájával.
         name: Tétel összekapcsolása számlával
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       list:
         description: Listázza a nyilvántartásod tételeit.
         name: Tételek
@@ -10056,55 +9777,20 @@ operation:
                 megadásával működik.'
           model:
             LedgerSortField:
-              summary: 'Azon mezők zárt halmaza, amelyek szerint egy ``ledger list``
-                eredmény rendezhető.
-
-
-                A ``date`` a tényleges értéknap (value_date vagy booked_date); a ``value_date``
-                a nyers értéknap; az ``amount`` a nemnegatív nagyságrend; a ``description``,
-                a ``lifecycle_state`` és a ``classification`` a lexikai / kategorikus
-                tengelyek; a ``created_at`` / ``modified_at`` a D6 tárolási rekord
-                életciklus-időbélyegei; a ``classified_at`` az aktív döntés időbélyege.
-                A kiválasztott kulccsal nem rendelkező sor (a tengely létrejötte előtt
-                készült sor ``None`` időbélyege) mindkét sorrendben determinisztikusan
-                utolsóként rendeződik, a rendezés soha nem szakad meg.
-
-
-                Az értékhalmazt a command-spec futtatókörnyezet és a :func:`cadrumo.application.ledger.list_query.sort_field_value`
-                használja, ezért minden új tagot a :class:`~cadrumo.domain.transactions.models.Transaction`
-                fölötti vetítéssel kell felvenni, és a tárház valódi rendezési tesztjeinek
-                le kell fedniük.
-
-
-                Attribútumok: DATE: Tényleges értéknap, ennek hiányában a könyvelési
-                nap. VALUE_DATE: Az importált vagy kézi tranzakció nyers értéknapja.
-                AMOUNT: A tranzakció nemnegatív nagyságrendje. DESCRIPTION: A tranzakció
-                kezelőnek szóló leírása. CREATED_AT: A tárolási rekord létrehozásának
-                időbélyege. MODIFIED_AT: A tárolási rekord módosításának időbélyege.
-                CLASSIFIED_AT: Az aktív besorolási döntés időbélyege. LIFECYCLE_STATE:
-                A tranzakció életciklus-állapotának tokenje. CLASSIFICATION: Az üzleti
-                besorolás tokenje.'
+              summary: 'Ami szerint a mozgások sorba rendezhetők. `date`: az értéknap,
+                vagy ahol nincs értéknap, a könyvelési dátum. `value_date`: csak az
+                értéknap. `amount`: az összeg mértéke, az iránya nélkül. `description`,
+                `lifecycle_state` és `classification`: a szöveg vagy a token, a karakterek
+                sorrendjében. `created_at` és `modified_at`: mikor jött létre a rekord,
+                és mikor módosult utoljára. `classified_at`: a jelenlegi besorolást
+                megadó döntés időpontja. Az a mozgás, amelynek a kiválasztott mezőben
+                nincs értéke, mindkét sorrendben a végére kerül.'
             LedgerSortOrder:
-              summary: 'Egy ``ledger list`` rendezés növekvő vagy csökkenő sorrendje.
-
-
-                A :class:`LedgerSortOrder` csak a :class:`LedgerSortField` által kiválasztott
-                elsődleges tengelyt szabályozza; a tartalom szerint címzett ``transaction_id``
-                végső holtverseny-feloldás továbbra is növekvő a ``cadrumo.entrypoints.cli.ledger_list._sort_results``
-                függvényben.
-
-
-                Attribútumok: ASC: Az elsődleges tengely növekvő rendezése. DESC:
-                Az elsődleges tengely csökkenő rendezése.'
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
+              summary: 'A rendezés iránya: `asc` növekvő, `desc` csökkenő. Csak a
+                sort_by által megnevezett mezőre vonatkozik, és ilyen mező nélkül
+                semmit sem változtat. Az azonos értékű mozgások mindkét esetben transaction_id
+                szerint növekvő sorrendben követik egymást. A by_group megadásakor
+                a mozgások minden csoporton belül sorba vannak rendezve.'
             PageCursor:
               summary: Az előző oldal által visszaadott kurzor, amellyel az utána
                 következő tételeket olvashatod. Hagyd el, ha a lista első tételétől
@@ -10356,32 +10042,10 @@ operation:
         release:
           description: Leválasztja a tételhez kapcsolt beszerzési bizonylatot.
           name: Beszerzési bizonylat leválasztása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       ratios:
         eligible:
           description: Megmutatja, mely kategóriákhoz adható meg arányszám egy adóévben.
           name: Arányszám-kategóriák
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         list:
           description: Listázza az egy adóévre megadott arányszámaidat.
           name: Saját arányszámok
@@ -10403,17 +10067,6 @@ operation:
       restore:
         description: Visszaállít egy archivált vagy félretett tételt.
         name: Tétel visszaállítása
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       retencion_soportada:
         attest_absence:
           description: Megadja, hogy egy jövedelemfajtánál egyetlen kifizető sem vont
@@ -10536,16 +10189,6 @@ operation:
                 (kis- és nagybetűtől függetlenül); account: egy saját számla azonosítója,
                 például acc-01. A period és a year megadása kötelező, kivéve, ha a
                 transaction_prefix egyetlen tételt nevez meg.'
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       rule:
         add:
           description: Szabályt ment, amely besorolja az egyező tételeket.
@@ -10600,17 +10243,6 @@ operation:
       search:
         description: Szavakat vagy összegeket keres a nyilvántartásodban.
         name: Keresés a nyilvántartásban
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       split:
         check:
           description: Mentés előtt ellenőrzi egy tétel felosztott részeit.
@@ -10646,15 +10278,6 @@ operation:
                   soha nem hordoz alapértelmezett CLI-karakterláncot. A ``CLASSIFY_AUTO_SPLIT``
                   és a ``SPLIT_LLM`` szándékosan különböző eredetek a két CLI-útvonalhoz,
                   amelyek a felosztási folyamaton osztoznak.'
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       staged:
         check:
           description: A nyilvántartásodhoz méri a még nem mentett módosításokat.
@@ -10671,29 +10294,9 @@ operation:
               LedgerStagedRow:
                 summary: Egy eltárolt tétel úgy olvasva, ahogyan az előkészített munka
                   mentése után lenne.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       stash:
         description: Félretesz egy tételt anélkül, hogy törölné.
         name: Tétel félretétele
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       status:
         description: Összegzi a nyilvántartásodat és annak készültségét.
         name: Nyilvántartás állapota
@@ -10705,31 +10308,9 @@ operation:
       track:
         description: Megmutatja egy tétel eseményeit.
         name: Tétel eseményei
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       unlink:
         description: Megszünteti a kapcsolatot egy tétel és egy számla között.
         name: Tétel és számla szétkapcsolása
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       update:
         batch:
           description: Egy átnézett módosítást több tételre alkalmaz.
@@ -10752,15 +10333,6 @@ operation:
                     törlődik, és minden ki nem választott értéknek ``null``-nak kell
                     lennie. Az ablak ezt másolja ki egy tételből, és ezt illeszti
                     be másokra.'
-                OutputLanguage:
-                  summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                    zárt felsorolás.
-
-
-                    A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt
-                    nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához
-                    először a katalógust kell beemelni, majd bővíteni ezt a felsorolást,
-                    hogy a betöltő oldali ellenőrzések szinkronban maradjanak.'
           request:
             model:
               LedgerBatchUpdateRow:
@@ -10776,15 +10348,6 @@ operation:
                   törlődik, és minden ki nem választott értéknek ``null``-nak kell
                   lennie. Az ablak ezt másolja ki egy tételből, és ezt illeszti be
                   másokra.'
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         description: Módosítja egy tétel adatait.
         name: Tétel szerkesztése
         request:
@@ -10792,46 +10355,15 @@ operation:
             LedgerUpdatePatch:
               summary: A munkavégző folyamat korlátozott kérésértékei a ``ledger update``
                 által elérhetővé tett mezőkhöz.
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       view:
         description: Megmutat egy tételt és az adatait.
         name: Tétel megtekintése
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
     live:
       borrador:
         '100':
           compare:
             description: Egy év Renta-adatait összeveti az AEAT tervezetével.
             name: Összevetés a Renta-tervezettel
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                    zárt felsorolás.
-
-
-                    A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt
-                    nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához
-                    először a katalógust kell beemelni, majd bővíteni ezt a felsorolást,
-                    hogy a betöltő oldali ellenőrzések szinkronban maradjanak.'
           import:
             description: Egy általad választott fájlból importálja a 100-as Modelo
               tervezetét.
@@ -11205,31 +10737,9 @@ operation:
         list:
           description: Listázza a bevallásaidat és azok állapotát.
           name: Bevallások
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         search:
           description: Szavakat keres a bevallásaidban.
           name: Bevallások keresése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       edit:
         apply:
           description: Elmenti a bevallás értékein végzett módosításaidat.
@@ -11237,31 +10747,9 @@ operation:
         apply_prerequisite:
           description: Megadja, ami egy bevallásmódosítás mentéséhez előbb szükséges.
           name: Módosítás előfeltételének teljesítése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         preflight:
           description: Mentés előtt ellenőrzi a bevallás értékein végzett módosításokat.
           name: Bevallásmódosítás ellenőrzése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         renew:
           description: Mentés előtt naprakésszé teszi a bevallás nyitott módosítását.
           name: Módosítás frissítése
@@ -11387,15 +10875,6 @@ operation:
                   szándékaival együtt.
               OperationSchemaIdentityV1:
                 summary: Egy pontos, szigorú Pydantic JSON-séma stabil nyilvános azonossága.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       export:
         description: Elmenti a bevallást abban a fájlban, amelyet feltöltesz az AEAT-hoz.
         name: Bevallásfájl exportálása
@@ -11406,15 +10885,6 @@ operation:
                 a benyújtási fájl, amelyet az AEAT-nál nyújtasz be, valamint ``CALCULATION_REPORT_CSV``,
                 ``CALCULATION_REPORT_PDF`` és ``CALCULATION_REVIEW_XLSX``, a számítás
                 helyi nyilvántartásai, amelyek soha nem nyújthatók be.'
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             PaymentElection:
               summary: 'A pozitív eredmény elszámolásának szemantikai választása.
 
@@ -11486,17 +10956,6 @@ operation:
         view:
           description: Megmutat egy rögzített beadást és az igazolását.
           name: Beadás megtekintése
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
       history:
         description: Megmutatja egy Modelo előzményeit.
         name: Bevallás előzményei
@@ -11695,15 +11154,6 @@ operation:
         name: Bevallás készültsége
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             PublicPeriod:
               summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                 műveletsémában.
@@ -11712,15 +11162,6 @@ operation:
           name: Készültség összegzése
           request:
             model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
               PublicPeriod:
                 summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                   műveletsémában.
@@ -11728,17 +11169,6 @@ operation:
         export-xlsx:
           description: Excel-fájlba menti az AEAT-tal való egyeztetést.
           name: Egyeztetés exportálása Excelbe
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         import:
           description: AEAT-dokumentumot importál egy bevallás egyeztetéséhez.
           name: Bizonyíték importálása egyeztetéshez
@@ -11777,15 +11207,6 @@ operation:
         name: Mi kell egy bevalláshoz
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             PublicPeriod:
               summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                 műveletsémában.
@@ -11809,17 +11230,6 @@ operation:
         accept_disagreement:
           description: Megtartja a számításban használt értéket, ha egy forrás eltér.
           name: Eltérés elfogadása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         amend:
           description: Helyesbítést indít egy beadott bevalláshoz, indoklással.
           name: Bevallás helyesbítése
@@ -11867,17 +11277,6 @@ operation:
         amendment_context:
           description: Megmutatja a beadott bevallást, amelyet egy helyesbítés javítana.
           name: Helyesbítés kiindulópontja
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         calculate:
           description: Kiszámít egy bevallást a jelenlegi nyilvántartásodból.
           name: Bevallás kiszámítása
@@ -11936,17 +11335,6 @@ operation:
         casilla_help:
           description: Elmagyarázza a bevallási űrlap egy mezőjét.
           name: Mező magyarázata
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         compare_taxation:
           description: Összeveti az együttes és az egyéni adózás eredményét.
           name: Együttes és egyéni adózás összevetése
@@ -11969,17 +11357,6 @@ operation:
         disagreements:
           description: Listázza egy bevallás eltéréseit és azok rendezését.
           name: Eltérések
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         discard:
           description: Elvet egy folyamatban lévő bevallást, indoklással.
           name: Bevallás elvetése
@@ -12032,45 +11409,12 @@ operation:
         filing_state:
           description: Megmutatja, hogy egy bevallás be van-e adva és meg van-e erősítve.
           name: Beadási állapot
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         form:
           description: Megmutatja egy bevallás űrlapját az értékekkel.
           name: Bevallási űrlap
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         history:
           description: Időrendben megmutatja, mi történt egy bevallással.
           name: Bevallás munkatörténete
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         list:
           description: Listázza az előkészítés alatt álló bevallásaidat.
           name: Folyamatban lévő bevallások
@@ -12125,17 +11469,6 @@ operation:
         revoke_disagreement:
           description: Visszavonja, ahogyan egy eltérést rendeztél.
           name: Eltérési döntés visszavonása
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         verify:
           description: Beadás előtt ellenőrzi a kiszámított bevallást.
           name: Bevallás ellenőrzése
@@ -12211,15 +11544,6 @@ operation:
                   Az ``actor`` értéke személyi munkamenet esetén úgy kerül rögzítésre,
                   ahogy érkezett. Egy automatizálás munkamenete a saját munkamenet-címkéje
                   alatt kerül rögzítésre, bármit is tartalmaz a kérés.'
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
               RescateType:
                 summary: 'Hogyan veszik fel a nyugdíjterv tőkéjét: egyszerre (``TOTAL``)
                   vagy részletekben (``PARCIAL``), amelyek mind ugyanazt, a biztosítási
@@ -12227,17 +11551,6 @@ operation:
         wizard_context:
           description: Megmutatja egy bevallás irányított kérdéseit.
           name: Bevallási útmutató
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
     operations:
       history:
         list:
@@ -12259,30 +11572,12 @@ operation:
                   a ``started_before`` (nyílt) azt korlátozza, mikor indult a futtatás.'
               OperationTerminalCondition:
                 summary: Az ok, amiért egy művelet elérte a lezárt, végső életciklusát.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
     overview:
       agenda:
         description: Megmutatja, mi következik és mikor.
         name: Napirend
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12294,15 +11589,6 @@ operation:
         name: Függő teendők
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12314,15 +11600,6 @@ operation:
         name: Adónaptár
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12334,15 +11611,6 @@ operation:
         name: Kötelezettség magyarázata
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12354,15 +11622,6 @@ operation:
         name: Bevallások előrehaladása
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             PublicPeriod:
               summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                 műveletsémában.
@@ -12371,15 +11630,6 @@ operation:
         name: Mit kell előkészíteni
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12391,15 +11641,6 @@ operation:
         name: Áttekintés
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             OverviewReadKind:
               summary: Telepített olvasólevelek, amelyek ugyanazon a hitelesített
                 rögzítési illesztésen osztoznak.
@@ -12465,17 +11706,6 @@ operation:
         search:
           description: Szavakat vagy hivatkozást keres a mellékelt adóügyi forrásokban.
           name: Keresés a referenciatárban
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
     user-profile:
       api-key:
         add:
@@ -12725,17 +11955,6 @@ operation:
         read:
           description: Megmutatja, mit választottál egy adóév jövedelem-hozzárendeléséről.
           name: Jövedelem-hozzárendelési választás
-          request:
-            model:
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         set:
           description: Megadja vagy törli egy adóév jövedelem-hozzárendelési választását.
           name: Jövedelem-hozzárendelés megadása
@@ -12773,15 +11992,6 @@ operation:
         name: Profilbejegyzések
         request:
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             ProfileRecordGroupKind:
               summary: 'Mely sorok állnak a csoportok élén: az a tartalomtípus, amelyet
                 egy felület elágazás nélkül jelenít meg.'
@@ -12879,15 +12089,6 @@ operation:
                 amelyeket a beállítás ennek a profilnak felvet, mindegyikhez a megadott
                 válasszal. Olvasd el a tényleges adatokat, mielőtt kérdezel a felhasználótól.
           model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
             ProfileViewHouseholdDraft:
               summary: Egy háztartássor válaszai, amelyeket az operátor begépelt,
                 de nem mentett el.
@@ -12900,31 +12101,9 @@ operation:
       generation:
         description: Összegyűjti a profil adatait a munkaterülethez.
         name: Munkaterület előkészítése
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
       home:
         description: Összegyűjti a profil adatait a Kezdőlaphoz.
         name: Kezdőlap előkészítése
-        request:
-          model:
-            OutputLanguage:
-              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
-                felsorolás.
-
-
-                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                a betöltő oldali ellenőrzések szinkronban maradjanak.'
     workflow:
       resume:
         context:
@@ -13219,14 +12398,6 @@ operation:
           alkalmazza.'
       OperationSchemaIdentityV1:
         summary: Egy pontos, szigorú Pydantic JSON-séma stabil nyilvános azonossága.
-      OutputLanguage:
-        summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.
-
-
-          A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal.
-          Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni,
-          majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban
-          maradjanak.'
     summary: 'A emberi bevitel pontos, korlátozott kódolása a szándék mind a négy
       kanonikus családjához.
 

@@ -660,6 +660,11 @@
 "application.ledger.draft_finding.withheld_not_rate_of_base": "A levont {amount} nem a megadott alap ({base}) {rate}%-a ({expected}).",
 "application.ledger.draft_finding.withheld_total_disagrees": "A dokumentum összesen {stated} levonást tüntet fel, a levont adók összege viszont {summed}.",
 "application.ledger.draft_finding.withheld_unnamed_tax": "A dokumentum {amount} levonást tüntet fel az adó megnevezése nélkül, ezért nem lett IRPF-levonásként beolvasva. Add meg a levonást, ha az.",
+"application.ledger.entry_options.art_104_tres_exclusion.foreign_permanent_establishment": "Az ÁFA alkalmazási területén kívüli állandó telephelyről végzett ügylet",
+"application.ledger.entry_options.art_104_tres_exclusion.non_habitual_real_estate_or_financial": "A szokásos tevékenységhez nem tartozó ingatlan- vagy pénzügyi ügylet",
+"application.ledger.entry_options.concepto_capital_mobiliario.dividendos": "Osztalék",
+"application.ledger.entry_options.concepto_capital_mobiliario.gasto_administracion_deposito": "Kezelési és letéti költségek",
+"application.ledger.entry_options.concepto_capital_mobiliario.intereses": "Kamat",
 "application.ledger.entry_options.deduction_fact_kind.domestic_current": "Belföldi beszerzés, forgóeszköz",
 "application.ledger.entry_options.deduction_fact_kind.domestic_investment": "Belföldi beszerzés, beruházási tárgyi eszköz",
 "application.ledger.entry_options.deduction_fact_kind.import_current": "Import, forgóeszköz",
@@ -680,6 +685,16 @@
 "application.ledger.entry_options.gasto_capital_inmobiliario.servicios_terceros": "Harmadik fél által nyújtott szolgáltatások",
 "application.ledger.entry_options.gasto_capital_inmobiliario.suministros": "Szolgáltatások és közművek",
 "application.ledger.entry_options.gasto_capital_inmobiliario.tributos": "Adók, pótlékok és illetékek",
+"application.ledger.entry_options.input_classification.common": "Levonásra jogosító és nem jogosító ügyletekhez egyaránt használt",
+"application.ledger.entry_options.input_classification.exclusively_deductible": "Kizárólag levonásra jogosító ügyletekhez használt",
+"application.ledger.entry_options.input_classification.exclusively_non_deductible": "Kizárólag levonásra nem jogosító ügyletekhez használt",
+"application.ledger.entry_options.iva_vehicle_use.commercial_agent_travel": "Kereskedelmi képviselők vagy ügynökök szakmai utazásai",
+"application.ledger.entry_options.iva_vehicle_use.manufacturer_testing_or_promotion": "A gyártók tesztjei, próbái, bemutatói vagy értékesítésösztönzése",
+"application.ledger.entry_options.iva_vehicle_use.mixed_vehicle_goods_transport": "Áruszállításra használt vegyes használatú jármű",
+"application.ledger.entry_options.iva_vehicle_use.outside_presumed_classes": "Olyan járműfajta, amelyre az 50 százalékos vélelem nem vonatkozik, például teherautó",
+"application.ledger.entry_options.iva_vehicle_use.paid_driver_or_pilot_training": "Járművezetők vagy pilóták díjazás ellenében végzett oktatása",
+"application.ledger.entry_options.iva_vehicle_use.paid_passenger_transport": "Díjazás ellenében végzett személyszállítás",
+"application.ledger.entry_options.iva_vehicle_use.surveillance": "Őrzési és felügyeleti szolgáltatások",
 "application.ledger.entry_options.m210_income_concept.canones": "Jogdíj",
 "application.ledger.entry_options.m210_income_concept.dividend": "Osztalék",
 "application.ledger.entry_options.m210_income_concept.ganancia_patrimonial": "Vagyonnyereség",
@@ -710,6 +725,7 @@
 "application.ledger.errors.transaction_id_prefix_no_match": "egyetlen tranzakció sem egyezik a(z) %{prefix} azonosító-előtaggal",
 "application.ledger.errors.transaction_id_prefix_non_hex": "a(z) %{prefix} tranzakcióazonosító-előtag nem hexadecimális karaktereket tartalmaz",
 "application.ledger.errors.transaction_id_prefix_too_long": "a(z) %{prefix} tranzakcióazonosító-előtag hosszabb mint %{max_length} karakter",
+"application.ledger.errors.transaction_id_superseded": "a(z) %{prefix} tranzakcióazonosítót a tranzakció szerkesztésekor új váltotta fel; a tranzakció azonosítója most %{transaction_id}, ezt használd",
 "application.ledger.errors.transaction_not_found": "tranzakció nem található: %{transaction_id}",
 "application.ledger.evidence.errors.document_already_confirmed": "Ez a dokumentum már létrehozta a(z) %{stored_invoice_id} számlát, és ez a megerősítés a következőkben tér el: %{divergent_fields}. Javítsd vagy töröld a tárolt számlát ahelyett, hogy ugyanazt a dokumentumot kétszer erősítenéd meg.",
 "application.ledger.evidence.label_reading.no_model_selected.one": "Nincs kiválasztva olvasásra szolgáló modell, ezért a címkék által nem lefedett %{count} mező üres marad: %{fields}. Válassz modellt, majd olvasd be újra a dokumentumot, vagy töltsd ki magad.",
@@ -2915,5 +2931,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f54c1bd762692dc71d041ded0c4beb1cb517045fef5f88c4b82324eb34b31ce2"
+"source_sha256": "8cd71f23712dec18f1299dd381b11fe0afac3f970f2decf5594c410179c5de9e"
 }

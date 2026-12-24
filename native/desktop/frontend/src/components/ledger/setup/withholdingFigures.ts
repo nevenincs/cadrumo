@@ -13,6 +13,7 @@ import {
   TAX_AMOUNT_RULE,
   type Parsed,
 } from "../../../shell/ledgerGrammar";
+import { heldDecimal } from "../../../shared/numbers";
 import type { PublicDecimal } from "../../../shell/ledgerInvoiceContract";
 import type {
   RetencionSoportadaAmountColumnProjection,
@@ -69,7 +70,8 @@ export function requestFigures(
 ): Record<string, { decimal: string }> {
   const sent: Record<string, { decimal: string }> = {};
   for (const { figure, parsed } of readings)
-    if (parsed.kind === "value") sent[figure.field] = { decimal: parsed.value };
+    if (parsed.kind === "value")
+      sent[figure.field] = { decimal: heldDecimal(parsed.value) };
   return sent;
 }
 

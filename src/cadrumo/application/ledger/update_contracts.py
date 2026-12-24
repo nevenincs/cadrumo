@@ -7,7 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
-from ...core.decimal.grammar import CENT_FRACTION_DIGITS, DECIMAL_TEXT_MAX_LENGTH, try_parse_canonical_decimal
+from ...core.decimal.grammar import CENT_FRACTION_DIGITS
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.identity.transaction_ids import TransactionId
@@ -17,7 +18,6 @@ from ...core.parsing.dates import parse_iso8601_date
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..review.filter import LedgerReviewStatus
-from .actions_common import display_decimal
 from .eur_figures import EurFiguresEffect
 from .transaction_projection import LedgerTransactionProjection
 
@@ -80,7 +80,10 @@ LEDGER_UPDATE_TEXT_MAX = 4096
 LEDGER_GROUP_LABEL_MAX = 64
 """The longest group label a ledger correction takes."""
 _UpdateText = Annotated[str, Field(max_length=LEDGER_UPDATE_TEXT_MAX)]
-_DecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)]
+_NEGATIVE_AMOUNT_REFUSAL = (
+    "ledger update amount must be a non-negative magnitude; "
+    "set the flow with direction (OUTGOING / INCOMING / INTERNAL_TRANSFER), not a negative amount"
+)
 _IsoDateText = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 _TransactionPrefix = Annotated[str, Field(min_length=1, max_length=128)]
 _ValidationMessage = Annotated[str, Field(min_length=1, max_length=2048)]
@@ -98,17 +101,17 @@ class LedgerUpdatePatch(BaseModel):
     value_date: _IsoDateText | None = None
     operation_date: _IsoDateText | None = None
     accrual_date: _IsoDateText | None = None
-    amount: _DecimalText | None = None
+    amount: RequestDecimalText | None = None
     direction: Annotated[str, Field(min_length=1, max_length=32)] | None = None
     currency: Annotated[str, Field(min_length=1, max_length=16)] | None = None
     counterparty: _UpdateText | None = None
     description: _UpdateText | None = None
-    taxable_base: _DecimalText | None = None
-    iva_rate: _DecimalText | None = None
-    iva_amount: _DecimalText | None = None
-    taxable_base_eur: _DecimalText | None = None
-    iva_amount_eur: _DecimalText | None = None
-    recargo_amount_eur: _DecimalText | None = None
+    taxable_base: RequestDecimalText | None = None
+    iva_rate: RequestDecimalText | None = None
+    iva_amount: RequestDecimalText | None = None
+    taxable_base_eur: RequestDecimalText | None = None
+    iva_amount_eur: RequestDecimalText | None = None
+    recargo_amount_eur: RequestDecimalText | None = None
     irpf_category: _UpdateText | None = None
     notes: _UpdateText | None = None
     group_label: Annotated[str, Field(max_length=LEDGER_GROUP_LABEL_MAX)] | None = None
@@ -137,19 +140,14 @@ class LedgerUpdatePatch(BaseModel):
         field_name = info.field_name or ""
         is_amount = field_name in {"amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"}
         # Only euro amounts are held to cents; a rate keeps the fraction digits it has (0.052).
-        parsed = try_parse_canonical_decimal(
-            value, signed=not is_amount, max_fraction_digits=None if field_name == "iva_rate" else CENT_FRACTION_DIGITS
+        return canonical_request_decimal(
+            value,
+            field_name=field_name,
+            signed=not is_amount,
+            max_fraction_digits=None if field_name == "iva_rate" else CENT_FRACTION_DIGITS,
+            refusal="ledger update decimal values must use canonical decimal text",
+            negative_refusal=_NEGATIVE_AMOUNT_REFUSAL if is_amount else None,
         )
-        if parsed is None:
-            if is_amount and try_parse_canonical_decimal(value, max_fraction_digits=CENT_FRACTION_DIGITS) is not None:
-                raise ValueError(
-                    "ledger update amount must be a non-negative magnitude; "
-                    "set the flow with direction (OUTGOING / INCOMING / INTERNAL_TRANSFER), not a negative amount"
-                )
-            raise ValueError("ledger update decimal values must use canonical decimal text")
-        if display_decimal(parsed) != value:
-            raise ValueError("ledger update decimal values must use canonical decimal text")
-        return value
 
     @field_validator("direction")
     @classmethod

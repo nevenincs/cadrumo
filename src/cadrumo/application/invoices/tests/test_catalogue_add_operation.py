@@ -649,7 +649,7 @@ def test_invalid_invoice_is_a_typed_refusal_with_no_effect_or_write(monkeypatch)
                 "lines": (
                     InvoiceAddLine(
                         description="Service",
-                        quantity=PublicDecimal(decimal="1E+30"),
+                        quantity=PublicDecimal(decimal="1" + "0" * 30),
                         unit_price=PublicDecimal(decimal="100.00"),
                         subtotal=PublicDecimal(decimal="100.00"),
                         iva_rate="RATE_21",

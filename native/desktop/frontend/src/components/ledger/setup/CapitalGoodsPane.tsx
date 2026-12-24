@@ -26,7 +26,11 @@ import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { useStrings } from "../../../shell/strings";
 import { WriteHold } from "../WritePause";
 import { formatDay } from "../../../shared/dateFormats";
-import { formatAmount, formatPercent } from "../../../shared/numbers";
+import {
+  formatAmount,
+  formatPercent,
+  heldDecimal,
+} from "../../../shared/numbers";
 import {
   CallLine,
   ChoiceField,
@@ -178,10 +182,14 @@ export function CapitalGoodsPane({ port, reader, locale, rows }: SetupProps) {
             acquisition_year: acquired,
             acquisition_ledger_id: movement.trim(),
             cuota_soportada: {
-              decimal: cuotaParsed.kind === "value" ? cuotaParsed.value : "",
+              decimal:
+                cuotaParsed.kind === "value"
+                  ? heldDecimal(cuotaParsed.value)
+                  : "",
             },
             prorrata_inicial_pct: {
-              decimal: pctParsed.kind === "value" ? pctParsed.value : "",
+              decimal:
+                pctParsed.kind === "value" ? heldDecimal(pctParsed.value) : "",
             },
             kind,
             art108_elegible: art108 === "yes",

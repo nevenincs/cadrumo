@@ -7624,11 +7624,17 @@ mcp:
       fila pel seu id. No sumis les files: els seus imports no porten signe, i una
       pàgina pot contenir només una part de la llista. Quan es dona ``totals_from``,
       anomena l''operació que cal fer servir per als totals.'
+    brief_view_automatic: Aquesta pàgina conté %{rows} files, més de %{limit}, així
+      que se serveix en forma breu sense que s'hagi demanat. Per llegir les files
+      senceres, crida ``result`` amb ``view=full``.
     brief_view_invoices: Un import en euros nul vol dir que la factura encara no té
       cap tipus de canvi desat; no és zero. En una factura rectificativa, ``effect``
       diu si els seus imports redueixen (``reduces``) o augmenten (``increases``)
       el que s'havia facturat; ``unresolved`` vol dir que la fila sola no ho pot dir,
       per exemple perquè el document substitueix les xifres de la factura original.
+    brief_view_last_page: No hi ha cap pàgina després d'aquesta.
+    brief_view_more_pages: 'Pot haver-hi més files després d''aquestes: ``next_cursor``
+      llegeix la pàgina següent.'
     brief_view_not_offered: Aquest és el document sencer. La vista breu només cobreix
       els resultats de %{operations}.
     casillas_detail: 'Les files són resums: llegeix-ne una de completa amb ``query=casilla``,
@@ -7681,6 +7687,9 @@ mcp:
     outside_approval_waiting: 'Digues-ho ara mateix a la persona, abans de fer res
       més: «%{prompt}» El termini s''acaba a les %{until}, hora local d''aquest ordinador.
       Després, torna a observar l''operació'
+    own_profile_calendar_remedy: Aquesta sessió només accedeix al perfil per al qual
+      es va obrir, així que el calendari no mostra mai altres perfils aquí. Torna
+      a enviar la sol·licitud sense all_profiles
     person_act_remedy: 'Només la persona que ha iniciat la sessió ho pot fer, a l''aplicació
       d''escriptori de Cadrumo: introduir o canviar credencials i secrets, gestionar
       qui pot accedir a aquest perfil, actuar a la Sede de l''AEAT en directe, triar
@@ -7838,22 +7847,24 @@ mcp:
         a feines curtes: la resposta inclou ``completion`` (el sobre de resultat autoritzat)
         quan l''operació s''assenta a temps, i ``effect`` en lloc de l''observació
         que detail=full conserva. En un altre cas conserva el rebut i segueix next_call;
-        una interacció humana pendent mai es respon automàticament. start=false no
-        espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és opcional,
-        i donar-ne una fa segura una repetició: una repetició amb la mateixa clau,
-        operació i payload respon amb l''operació ja registrada i no envia res. Una
-        resposta el resultat de la qual no està resolt no és un error: es desconeix
-        l''efecte, i el seu membre unknown_outcome indica com llegir el que ha passat.
-        No repeteixis una crida que ha respost així tret que portés una idempotency_key,
-        i llavors només amb aquesta mateixa clau. Una operació el contracte de la
-        qual inclou aeat_sign_in llegeix l''AEAT amb la sessió del perfil: reutilitza
-        qualsevol sessió de l''AEAT que pugui comprovar i, si no, inicia sessió amb
-        el proveïdor configurat al perfil, un dels indicats. Un inici de sessió clave_movil
-        demana a la persona que l''aprovi al telèfon, així que avisa-la abans d''iniciar-lo;
-        mentre espera, phase_code és aeat.sign-in. Si una resposta porta tell_person,
-        digues a la persona de seguida el que indica: outside_approval, a la seva
-        projecció, porta el codi que ha de coincidir i el termini. Una operació sense
-        aeat_sign_in mai no inicia sessió a l''AEAT'
+        una interacció humana pendent mai es respon automàticament. Amb ``view=brief``,
+        o per si sol en una pàgina llarga de files, el sobre de resultat arriba tal
+        com l''eina ``result`` serveix aquesta vista; ``view=full`` el manté sencer.
+        start=false no espera. Mai tornis a enviar per obtenir un resultat. idempotency_key
+        és opcional, i donar-ne una fa segura una repetició: una repetició amb la
+        mateixa clau, operació i payload respon amb l''operació ja registrada i no
+        envia res. Una resposta el resultat de la qual no està resolt no és un error:
+        es desconeix l''efecte, i el seu membre unknown_outcome indica com llegir
+        el que ha passat. No repeteixis una crida que ha respost així tret que portés
+        una idempotency_key, i llavors només amb aquesta mateixa clau. Una operació
+        el contracte de la qual inclou aeat_sign_in llegeix l''AEAT amb la sessió
+        del perfil: reutilitza qualsevol sessió de l''AEAT que pugui comprovar i,
+        si no, inicia sessió amb el proveïdor configurat al perfil, un dels indicats.
+        Un inici de sessió clave_movil demana a la persona que l''aprovi al telèfon,
+        així que avisa-la abans d''iniciar-lo; mentre espera, phase_code és aeat.sign-in.
+        Si una resposta porta tell_person, digues a la persona de seguida el que indica:
+        outside_approval, a la seva projecció, porta el codi que ha de coincidir i
+        el termini. Una operació sense aeat_sign_in mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:
@@ -7897,8 +7908,8 @@ mcp:
         l''enllaç ``cadrumo://view`` que obre aquest registre per a la persona. ``view=brief``
         serveix cada fila d''un resultat en forma de llista només amb els camps que
         la identifiquen i la resumeixen, per a %{operations}, i el seu membre ``view``
-        diu què s''ha omès i on llegir la resta; deixa ``view`` fora per obtenir el
-        document sencer'
+        diu què s''ha omès i on llegir la resta; una pàgina de més de %{rows} files
+        se serveix així per si sola, i ``view=full`` retorna el document sencer'
       title: Llegir el resultat d'una operació
     result_page:
       description: Llegeix una pàgina acotada d'un resultat assentat, amb comprovacions
@@ -8079,15 +8090,6 @@ operation:
           name: Cua de revisió
           request:
             model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               PublicDecimal:
                 field:
                   decimal:
@@ -8104,76 +8106,21 @@ operation:
         view:
           description: Mostra un element que espera la teva revisió.
           name: Veure un element per revisar
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     auth:
       apoderado:
         check:
           description: Pregunta a l'AEAT si l'apoderament és vigent; encara no està
             disponible.
           name: Comprovar l'apoderament a l'AEAT
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         clear:
           description: Esborra la configuració d'apoderat desada en aquest perfil.
           name: Treure la configuració d'apoderat
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         configure:
           description: Desa en aquest perfil per qui actues com a apoderat.
           name: Configurar l'apoderament
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         status:
           description: Mostra la configuració d'apoderat desada en aquest perfil.
           name: Configuració d'apoderat
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       certificate:
         secret:
           remove:
@@ -8186,18 +8133,6 @@ operation:
           check:
             description: Comprova que cada certificat desat es pot fer servir.
             name: Comprovar els certificats
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                    de sortida de la CLI i l''API.
-
-
-                    Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                    a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a
-                    l''operador cal incorporar primer el catàleg i després ampliar
-                    aquesta enumeració, de manera que les comprovacions del carregador
-                    es mantinguin sincronitzades.'
           list:
             description: Llista els certificats desats en aquest perfil.
             name: Certificats
@@ -8222,29 +8157,9 @@ operation:
             model:
               AuthDiagnosticPhoneState:
                 summary: Vocabulari tancat dels estats observats de l'app Cl@ve Móvil.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       local-read:
         description: Mostra les dades d'accés desades en aquest ordinador.
         name: Dades d'accés
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       profile:
         passphrase-rotate:
           description: Substitueix la frase de pas que desbloqueja aquest perfil.
@@ -8340,17 +8255,6 @@ operation:
       calculation-review-xlsx:
         description: Desa la revisió d'un càlcul com a fitxer d'Excel on triïs.
         name: Exportar la revisió del càlcul a Excel
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       google-review:
         description: Publica la revisió d'un càlcul a la carpeta de Google Drive d'aquest
           perfil.
@@ -8680,15 +8584,6 @@ operation:
               ActivityAssetDisposalSnapshot:
                 summary: La declaració de baixa del bé; el motiu i l'import es comproven
                   en registrar-la.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               PriorFreeDepreciationRegime:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
@@ -8731,17 +8626,6 @@ operation:
           description: Mostra les amortitzacions que passen al Model 100 i al Model
             130.
           name: Amortitzacions per a les declaracions
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         forecast:
           description: Preveu les amortitzacions d'un element fins a una data.
           name: Preveure l'amortització
@@ -8770,31 +8654,9 @@ operation:
         list:
           description: Llista els elements de l'immobilitzat de la teva activitat.
           name: Elements de l'immobilitzat
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         plan:
           description: Calcula el pla d'amortització d'un element.
           name: Pla d'amortització
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         split-acquisition:
           description: Divideix una compra en els elements que vas adquirir, cadascun
             amb la seva base imposable i el seu IVA.
@@ -8824,57 +8686,50 @@ operation:
         name: Afegir un moviment
         request:
           field:
+            amount:
+              description: 'La magnitud del moviment, mai negativa: direction indica
+                en quin sentit han anat els diners. Tots els imports d''aquí admeten
+                com a màxim dos decimals.'
+            art_104_tres_exclusion:
+              description: Per què l'operació queda fora del percentatge de prorrata,
+                un dels valors de `art_104_tres_exclusion` que llista `ledger.entry-options`.
+            booked_date:
+              description: El dia en què es va apuntar el moviment, com a YYYY-MM-DD,
+                el format de totes les dates d'aquí.
+            business_pct:
+              description: La part usada per a l'activitat, com a fracció de 0 a 1,
+                per exemple 0.5 per a la meitat.
             category_id:
-              description: Categoria de despesa. Un pagament sortint liquidat net
-                d'una retenció de l'IRPF només s'accepta amb una categoria de pagament
-                net emparellada amb la seva irpf_category, segons declara la taxonomia
-                de categories del llibre de l'IRPF.
+              description: Categoria de despesa, un dels valors de `spending_category`
+                que llista `ledger.entry-options`; irpf_category i deduction_fact_kind
+                prenen els valors que llista amb els seus propis noms. Les xifres
+                d'un pagament sortint liquidat net d'una retenció de l'IRPF només
+                quadren amb un category_id de pagament net emparellat amb la seva
+                irpf_category; si no, el moviment es registra, però totes les declaracions
+                el deixen fora. La consulta `categories` de l'eina `authority` llista
+                les parelles.
+            concepto_capital_mobiliario:
+              description: Què és el moviment dins de la seva posició d'estalvi, un
+                dels valors de `concepto_capital_mobiliario` que llista `ledger.entry-options`;
+                necessita posicion_ref.
+            input_classification:
+              description: Com s'utilitza l'adquisició en la prorrata especial, un
+                dels valors de `input_classification` que llista `ledger.entry-options`.
             irpf_category:
-              description: Categoria de retenció de l'IRPF, que accepta un efectiu
-                inferior a la base declarada i a l'IVA. En un pagament sortint s'ha
-                d'emparellar amb un category_id de pagament net, segons declara la
-                taxonomia de categories del llibre de l'IRPF.
+              description: Categoria de retenció de l'IRPF, que explica un import
+                inferior a la suma de la base declarada, l'IVA i el recàrrec.
             iva_rate:
               description: Tipus d'IVA com a fracció decimal, per exemple 0.21 per
                 al 21 %; un percentatge com 21 es rebutja.
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
+            iva_vehicle_use:
+              description: Per a què s'utilitza el vehicle del moviment, un dels valors
+                de `iva_vehicle_use` que llista `ledger.entry-options`.
       allocate:
         description: Anota quina part d'un moviment correspon a l'activitat.
         name: Repartir ús professional i privat
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       archive:
         description: Arxiva un moviment dels teus registres.
         name: Arxivar un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       attach:
         batch:
           description: Adjunta a diversos moviments justificants que ja tens desats.
@@ -8883,28 +8738,8 @@ operation:
             model:
               LedgerAttachBatchRow:
                 summary: Un moviment i el justificant desat que cal adjuntar-hi.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Adjunta a un moviment un justificant que ja tens desat.
         name: Adjuntar un document a un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       bienes_inversion:
         declare:
           description: Declara un bé d'inversió per a la regularització de l'IVA.
@@ -8935,31 +8770,9 @@ operation:
         bulk:
           description: Classifica els moviments d'un fitxer que tries.
           name: Classificar molts moviments
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         iva-derive:
           description: Indica la categoria d'IVA d'un moviment i en dedueix la resta.
           name: Indicar la categoria d'IVA d'un moviment
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         job:
           apply:
             description: Aplica els suggeriments de classificació que has acceptat.
@@ -9021,15 +8834,6 @@ operation:
                   CLI per defecte. ``CLASSIFY_AUTO_SPLIT`` i ``SPLIT_LLM`` són orígens
                   deliberadament diferents per a les dues rutes de la CLI que comparteixen
                   el flux de divisió.'
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         single:
           description: Indica la categoria d'un moviment.
           name: Classificar un moviment
@@ -9041,15 +8845,6 @@ operation:
               LedgerClassifyPatch:
                 summary: Valors acotats i estables en JSON per al pedaç de classificació
                   manual.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       counterparty:
         description: Consulta, confirma o retira el que vas indicar sobre una contrapart.
         name: Contraparts
@@ -9061,17 +8856,6 @@ operation:
       detach:
         description: Treu un document d'un moviment; el document es conserva.
         name: Separar un document d'un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       duplicate:
         description: 'Abans de desar un moviment, indica els moviments desats que
           pot estar repetint. La regla `same_date_and_amount` compara una data (la
@@ -9109,15 +8893,6 @@ operation:
             LedgerPeriodsQuery:
               summary: Quines dades de període demana una lectura, a part de l'idioma
                 en què s'expressen les seves paraules.
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       evidence:
         add:
           description: Desa un justificant en aquest perfil.
@@ -9254,28 +9029,8 @@ operation:
               LedgerExcludeBatchRow:
                 summary: Un moviment que cal marcar com a revisat i exclòs de les
                   declaracions.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Marca un moviment revisat com a exclòs expressament de les declaracions.
         name: Excloure un moviment de les declaracions
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       export:
         description: Desa els teus registres en un fitxer on triïs. Una cel·la de
           text que comença per =, +, - o @ s'escriu amb un apòstrof al davant perquè
@@ -9286,15 +9041,6 @@ operation:
           model:
             ExportSerializationFormat:
               summary: Els formats de taula que pot escriure una exportació de moviments.
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             PublicPeriod:
               summary: Any i codi sense ganxos de coerció de domini en un esquema
                 d'operació públic.
@@ -9923,15 +9669,6 @@ operation:
               InvoiceKind:
                 summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
                   o la va rebre (``RECEIVED``, una compra).
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         update:
           description: Canvia les dades d'una factura.
           name: Editar una factura
@@ -10048,28 +9785,8 @@ operation:
             model:
               LedgerLinkBatchRow:
                 summary: Un moviment i l'id exacte de la factura desada que cal vincular-hi.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Vincula un moviment amb una factura dels teus registres.
         name: Vincular un moviment a una factura
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       list:
         description: Llista els moviments dels teus registres.
         name: Moviments
@@ -10090,58 +9807,20 @@ operation:
                 diferent de date només es responen amb period i year.'
           model:
             LedgerSortField:
-              summary: 'El conjunt tancat de camps pels quals es pot ordenar un resultat
-                de ``ledger list``.
-
-
-                ``date`` és la data valor efectiva (value_date o booked_date); ``value_date``
-                és la data valor sense tractar; ``amount`` és la magnitud no negativa;
-                ``description``, ``lifecycle_state`` i ``classification`` són els
-                eixos lèxics / categòrics; ``created_at`` / ``modified_at`` són les
-                marques de temps del cicle de vida del registre de persistència D6;
-                ``classified_at`` és la marca de temps de la decisió activa. Una fila
-                que no té la clau triada (una marca de temps ``None`` en una fila
-                creada abans que existís l''eix) s''ordena de manera determinista
-                en l''últim lloc amb tots dos ordres, sense fer fallar mai l''ordenació.
-
-
-                El conjunt de valors el consumeixen l''entorn d''execució de command-spec
-                i :func:`cadrumo.application.ledger.list_query.sort_field_value`,
-                de manera que tot membre nou s''ha d''afegir amb una projecció sobre
-                :class:`~cadrumo.domain.transactions.models.Transaction` i quedar
-                cobert per les proves reals d''ordenació del repositori.
-
-
-                Atributs: DATE: Data valor efectiva, amb la data d''apunt com a alternativa.
-                VALUE_DATE: Data valor sense tractar de la transacció importada o
-                manual. AMOUNT: Magnitud no negativa de la transacció. DESCRIPTION:
-                Descripció de la transacció de cara a l''operador. CREATED_AT: Marca
-                de temps de creació del registre de persistència. MODIFIED_AT: Marca
-                de temps de modificació del registre de persistència. CLASSIFIED_AT:
-                Marca de temps de la decisió de classificació activa. LIFECYCLE_STATE:
-                Token de l''estat del cicle de vida de la transacció. CLASSIFICATION:
-                Token de la classificació empresarial.'
+              summary: 'Allò pel qual s''ordenen els moviments. `date`: la data valor,
+                o la data d''apunt quan no hi ha data valor. `value_date`: només la
+                data valor. `amount`: la magnitud de l''import, sense el seu sentit.
+                `description`, `lifecycle_state` i `classification`: el text o el
+                token, en ordre de caràcters. `created_at` i `modified_at`: quan es
+                va crear i es va modificar per última vegada el registre. `classified_at`:
+                quan es va decidir la seva classificació actual. Un moviment sense
+                valor per al camp triat va al final en qualsevol dels dos ordres.'
             LedgerSortOrder:
-              summary: 'Ordre ascendent o descendent d''una ordenació de ``ledger
-                list``.
-
-
-                :class:`LedgerSortOrder` controla només l''eix principal triat amb
-                :class:`LedgerSortField`; el desempat final per ``transaction_id``,
-                adreçat per contingut, continua sent ascendent a ``cadrumo.entrypoints.cli.ledger_list._sort_results``.
-
-
-                Atributs: ASC: Ordena l''eix principal de manera ascendent. DESC:
-                Ordena l''eix principal de manera descendent.'
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
+              summary: 'El sentit de l''ordenació: `asc` és ascendent, `desc` descendent.
+                S''aplica només al camp que indica sort_by, i sense cap camp no canvia
+                res. Els moviments amb valors iguals segueixen el transaction_id en
+                ordre ascendent en tots dos casos. Amb by_group, els moviments s''ordenen
+                dins de cada grup.'
             PageCursor:
               summary: El cursor que va retornar la pàgina anterior, per llegir els
                 moviments que hi van després. Omet-lo per començar pel primer moviment
@@ -10394,33 +10073,11 @@ operation:
         release:
           description: Desvincula el justificant de compra vinculat a un moviment.
           name: Alliberar un justificant de compra
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       ratios:
         eligible:
           description: Mostra les categories a què es pot fixar un percentatge en
             un exercici.
           name: Categories de percentatge
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         list:
           description: Llista els percentatges que vas fixar per a un exercici.
           name: Els teus percentatges
@@ -10443,17 +10100,6 @@ operation:
       restore:
         description: Recupera un moviment arxivat o apartat.
         name: Recuperar un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       retencion_soportada:
         attest_absence:
           description: Indica que cap pagador no va practicar retencions en una classe
@@ -10580,16 +10226,6 @@ operation:
                 i year; direction: incoming, outgoing, internal_transfer (sense distingir
                 majúscules); account: l''id d''un compte propi, com ara acc-01. period
                 i year són obligatoris, tret que transaction_prefix indiqui un moviment.'
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       rule:
         add:
           description: Desa una regla que classifica els moviments que hi coincideixen.
@@ -10643,17 +10279,6 @@ operation:
       search:
         description: Cerca paraules o imports als teus registres.
         name: Cercar als teus registres
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       split:
         check:
           description: Comprova les parts d'un moviment dividit abans de desar-les.
@@ -10690,15 +10315,6 @@ operation:
                   CLI per defecte. ``CLASSIFY_AUTO_SPLIT`` i ``SPLIT_LLM`` són orígens
                   deliberadament diferents per a les dues rutes de la CLI que comparteixen
                   el flux de divisió.'
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       staged:
         check:
           description: Comprova els canvis que encara no has desat amb els teus registres.
@@ -10715,29 +10331,9 @@ operation:
               LedgerStagedRow:
                 summary: Un moviment emmagatzemat, llegit tal com quedaria un cop
                   desat el seu treball preparat.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       stash:
         description: Aparta un moviment sense esborrar-lo.
         name: Apartar un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       status:
         description: Resumeix els teus registres i fins a quin punt estan a punt.
         name: Estat dels teus registres
@@ -10749,31 +10345,9 @@ operation:
       track:
         description: Mostra els esdeveniments d'un moviment.
         name: Esdeveniments d'un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       unlink:
         description: Treu el vincle entre un moviment i una factura.
         name: Desvincular un moviment d'una factura
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       update:
         batch:
           description: Aplica un canvi revisat a diversos moviments.
@@ -10795,16 +10369,6 @@ operation:
                     seleccionada el valor de la qual és ``null`` s''esborra, i tot
                     valor no seleccionat ha de ser ``null``. És també el que la finestra
                     copia d''un moviment i enganxa en d''altres.'
-                OutputLanguage:
-                  summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                    de sortida de la CLI i l''API.
-
-
-                    Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                    a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a
-                    l''operador cal incorporar primer el catàleg i després ampliar
-                    aquesta enumeració, de manera que les comprovacions del carregador
-                    es mantinguin sincronitzades.'
           request:
             model:
               LedgerBatchUpdateRow:
@@ -10819,15 +10383,6 @@ operation:
                   seleccionada el valor de la qual és ``null`` s''esborra, i tot valor
                   no seleccionat ha de ser ``null``. És també el que la finestra copia
                   d''un moviment i enganxa en d''altres.'
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         description: Canvia les dades d'un moviment.
         name: Editar un moviment
         request:
@@ -10835,29 +10390,9 @@ operation:
             LedgerUpdatePatch:
               summary: Valors de sol·licitud acotats del treballador per als camps
                 que exposa ``ledger update``.
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       view:
         description: Mostra un moviment i les seves dades.
         name: Veure un moviment
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     live:
       borrador:
         '100':
@@ -10865,18 +10400,6 @@ operation:
             description: Compara les teves xifres de la Renda amb l'esborrany de l'AEAT
               d'un any.
             name: Comparar amb l'esborrany de la Renda
-            request:
-              model:
-                OutputLanguage:
-                  summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                    de sortida de la CLI i l''API.
-
-
-                    Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                    a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a
-                    l''operador cal incorporar primer el catàleg i després ampliar
-                    aquesta enumeració, de manera que les comprovacions del carregador
-                    es mantinguin sincronitzades.'
           import:
             description: Importa l'esborrany del Model 100 des d'un fitxer que tries.
             name: Importar l'esborrany de la Renda
@@ -11250,31 +10773,9 @@ operation:
         list:
           description: Llista les teves declaracions i el seu estat.
           name: Declaracions
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         search:
           description: Cerca paraules a les teves declaracions.
           name: Cercar declaracions
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       edit:
         apply:
           description: Desa els canvis que vas fer als valors d'una declaració.
@@ -11283,31 +10784,9 @@ operation:
           description: Aporta el que necessita un canvi de la declaració abans de
             desar-se.
           name: Completar el que necessita un canvi
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         preflight:
           description: Revisa els canvis als valors d'una declaració abans de desar-los.
           name: Revisar canvis d'una declaració
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         renew:
           description: Posa al dia un canvi obert d'una declaració abans de desar-lo.
           name: Actualitzar un canvi
@@ -11433,15 +10912,6 @@ operation:
               OperationSchemaIdentityV1:
                 summary: Identitat pública estable d'un esquema JSON de Pydantic estricte
                   exacte.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       export:
         description: Desa una declaració com el fitxer que puges a l'AEAT.
         name: Exportar el fitxer d'una declaració
@@ -11452,15 +10922,6 @@ operation:
                 el fitxer que presentes a l''AEAT, i ``CALCULATION_REPORT_CSV``, ``CALCULATION_REPORT_PDF``
                 i ``CALCULATION_REVIEW_XLSX``, registres locals del càlcul que no
                 es poden presentar mai.'
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             PaymentElection:
               summary: 'L''elecció semàntica de liquidació per a un resultat positiu.
 
@@ -11532,17 +10993,6 @@ operation:
         view:
           description: Mostra una presentació anotada i el seu justificant.
           name: Veure una presentació
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       history:
         description: Mostra l'historial d'un model.
         name: Historial d'una declaració
@@ -11745,15 +11195,6 @@ operation:
         name: Preparació d'una declaració
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             PublicPeriod:
               summary: Any i codi sense ganxos de coerció de domini en un esquema
                 d'operació públic.
@@ -11762,15 +11203,6 @@ operation:
           name: Resum de preparació
           request:
             model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               PublicPeriod:
                 summary: Any i codi sense ganxos de coerció de domini en un esquema
                   d'operació públic.
@@ -11778,17 +11210,6 @@ operation:
         export-xlsx:
           description: Desa una conciliació amb l'AEAT com a fitxer d'Excel.
           name: Exportar la conciliació a Excel
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         import:
           description: Importa un document de l'AEAT per conciliar una declaració.
           name: Importar un justificant per conciliar
@@ -11827,15 +11248,6 @@ operation:
         name: Què necessita una declaració
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             PublicPeriod:
               summary: Any i codi sense ganxos de coerció de domini en un esquema
                 d'operació públic.
@@ -11859,17 +11271,6 @@ operation:
         accept_disagreement:
           description: Manté el valor que va usar el càlcul quan una font discrepa.
           name: Acceptar una discrepància
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         amend:
           description: Inicia la rectificació d'una declaració presentada i n'indica
             el motiu.
@@ -11919,17 +11320,6 @@ operation:
         amendment_context:
           description: Mostra la declaració presentada que corregiria una rectificació.
           name: Punt de partida d'una rectificació
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         calculate:
           description: Calcula una declaració a partir dels teus registres actuals.
           name: Calcular una declaració
@@ -11989,17 +11379,6 @@ operation:
         casilla_help:
           description: Explica una casella del formulari de la declaració.
           name: Explicar una casella
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         compare_taxation:
           description: Compara el resultat de la tributació conjunta i la individual.
           name: Comparar tributació conjunta i individual
@@ -12022,17 +11401,6 @@ operation:
         disagreements:
           description: Llista les discrepàncies d'una declaració i com es van resoldre.
           name: Discrepàncies
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         discard:
           description: Descarta una declaració en preparació i n'anota el motiu.
           name: Descartar una declaració
@@ -12084,45 +11452,12 @@ operation:
         filing_state:
           description: Mostra si una declaració està presentada i confirmada.
           name: Estat de presentació
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         form:
           description: Mostra el formulari d'una declaració amb els seus valors.
           name: Formulari de la declaració
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         history:
           description: Mostra en ordre el que ha passat amb una declaració.
           name: Historial d'una declaració en curs
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         list:
           description: Llista les declaracions que estàs preparant.
           name: Declaracions en curs
@@ -12179,17 +11514,6 @@ operation:
         revoke_disagreement:
           description: Desfà com vas resoldre una discrepància.
           name: Desfer la decisió sobre una discrepància
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         verify:
           description: Comprova una declaració calculada abans de presentar-la.
           name: Verificar una declaració
@@ -12266,15 +11590,6 @@ operation:
                   ``actor`` es registra tal com s''envia per a la sessió d''una persona.
                   La sessió d''una automatització es registra amb la seva pròpia etiqueta
                   de sessió, sigui quin sigui el contingut de la sol·licitud.'
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               RescateType:
                 summary: 'Com es rescata el capital d''un pla de pensions: de cop
                   (``TOTAL``) o en rescats parcials (``PARCIAL``), que comparteixen
@@ -12282,17 +11597,6 @@ operation:
         wizard_context:
           description: Mostra les preguntes guiades d'una declaració.
           name: Guia d'una declaració
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     operations:
       history:
         list:
@@ -12317,30 +11621,12 @@ operation:
               OperationTerminalCondition:
                 summary: Motiu pel qual una operació va arribar al seu cicle de vida
                   terminal conclòs.
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     overview:
       agenda:
         description: Mostra el que ve i quan.
         name: Agenda
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12352,15 +11638,6 @@ operation:
         name: Feina pendent
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12372,15 +11649,6 @@ operation:
         name: Calendari fiscal
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12392,15 +11660,6 @@ operation:
         name: Explicar una obligació
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12412,15 +11671,6 @@ operation:
         name: Avanç de les declaracions
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             PublicPeriod:
               summary: Any i codi sense ganxos de coerció de domini en un esquema
                 d'operació públic.
@@ -12429,15 +11679,6 @@ operation:
         name: Què preparar
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12449,15 +11690,6 @@ operation:
         name: Resum
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             OverviewReadKind:
               summary: Fulls de lectura instal·lats que comparteixen la mateixa costura
                 de captura autenticada.
@@ -12523,17 +11755,6 @@ operation:
         search:
           description: Cerca paraules o una cita a les fonts fiscals incloses.
           name: Cercar a la biblioteca de referència
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     user-profile:
       api-key:
         add:
@@ -12777,17 +11998,6 @@ operation:
         read:
           description: Mostra el que vas triar sobre la imputació de rendes d'un exercici.
           name: Opció d'imputació
-          request:
-            model:
-              OutputLanguage:
-                summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
-                  de sortida de la CLI i l''API.
-
-
-                  Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                  a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                  cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                  de manera que les comprovacions del carregador es mantinguin sincronitzades.'
         set:
           description: Tria o esborra l'opció d'imputació de rendes d'un exercici.
           name: Indicar l'opció d'imputació
@@ -12826,15 +12036,6 @@ operation:
         name: Registres del perfil
         request:
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             ProfileRecordGroupKind:
               summary: 'Quines files encapçalen els grups: el tipus de càrrega útil
                 que una superfície mostra sense bifurcar.'
@@ -12932,15 +12133,6 @@ operation:
                 amb la resposta que indica cadascuna. Llegeix les dades reals abans
                 de preguntar a l''usuari.'
           model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
             ProfileViewHouseholdDraft:
               summary: Les respostes d'una fila de la llar que l'operador ha escrit
                 i no ha guardat.
@@ -12954,31 +12146,9 @@ operation:
       generation:
         description: Reuneix les dades d'aquest perfil per a l'àrea de treball.
         name: Preparar l'àrea de treball
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
       home:
         description: Reuneix les dades d'aquest perfil per a Inici.
         name: Preparar Inici
-        request:
-          model:
-            OutputLanguage:
-              summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
-                sortida de la CLI i l''API.
-
-
-                Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos
-                a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
-                cal incorporar primer el catàleg i després ampliar aquesta enumeració,
-                de manera que les comprovacions del carregador es mantinguin sincronitzades.'
     workflow:
       resume:
         context:
@@ -13284,15 +12454,6 @@ operation:
       OperationSchemaIdentityV1:
         summary: Identitat pública estable d'un esquema JSON de Pydantic estricte
           exacte.
-      OutputLanguage:
-        summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de sortida
-          de la CLI i l''API.
-
-
-          Els quatre membres coincideixen amb els catàlegs d''idiomes inclosos a ``src/cadrumo/locales/``.
-          Per afegir un idioma nou de cara a l''operador cal incorporar primer el
-          catàleg i després ampliar aquesta enumeració, de manera que les comprovacions
-          del carregador es mantinguin sincronitzades.'
     summary: 'Codificació exacta i acotada de l''entrada humana per a les quatre famílies
       canòniques d''intenció.
 

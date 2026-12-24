@@ -241,10 +241,14 @@ def decimal_separator_proved_by(body: str) -> DecimalSeparatorValue | None:
     """Return which separator a printed amount's digits and marks prove decimal, if either.
 
     With both marks the later one is the decimal mark; a lone comma is one; a lone dot is one
-    unless the token reads equally as a Spanish thousands group, which proves nothing.
+    unless the token reads equally as a Spanish thousands group, which proves nothing. A mark
+    printed more than once with no other groups thousands, so it is not the decimal one, and
+    which mark is stays unsaid.
     """
     has_comma = "," in body
     has_dot = "." in body
+    if has_comma != has_dot and max(body.count(","), body.count(".")) > 1:
+        return None
     if has_comma and has_dot:
         return DecimalSeparator.COMMA if body.rfind(",") > body.rfind(".") else DecimalSeparator.PERIOD
     if has_comma:

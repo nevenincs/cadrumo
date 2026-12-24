@@ -212,6 +212,7 @@ def _definition(
     ports_factory: ActivityAssetOperationPortsFactory,
     sensitive_input: bool,
     mutation: bool,
+    public_error_detail: bool = False,
 ) -> OperationDefinition:
     effects = frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
     if mutation:
@@ -242,6 +243,7 @@ def _definition(
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         refusal_detail_codes=ACTIVITY_ASSET_REFUSAL_CODES,
+        public_error_detail=public_error_detail,
     )
 
 
@@ -748,6 +750,7 @@ def build_activity_asset_split_acquisition_definition(
         ports_factory=ports_factory,
         sensitive_input=True,
         mutation=True,
+        public_error_detail=True,
     )
 
 

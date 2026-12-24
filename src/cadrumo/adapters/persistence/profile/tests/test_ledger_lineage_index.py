@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from .....application.ledger import actions_manual
 from .....application.ledger.action_ports import LedgerActionPorts
-from .....application.ledger.id_resolution import resolve_lineage_transaction
+from .....application.ledger.id_resolution import resolve_lineage_transaction, resolve_stored_transaction_id
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -105,6 +105,28 @@ def test_a_superseded_id_resolves_to_the_row_that_replaced_it_without_reading_th
     assert set(opened.transactions) == {heir}
 
 
+def test_a_change_by_a_superseded_id_is_refused_naming_the_row_that_replaced_it_without_reading_the_ledger(
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    transactions, events = repositories(secure_objects)
+    seeded = _seed(transactions, operation=authority_operation)
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
+    ) as ports:
+        _refuse_whole_ledger_reads(transactions, monkeypatch)
+        heir = _edit_amount(ports, seeded[4], 4)
+
+        for handle in (seeded[4], seeded[4][:14]):
+            with pytest.raises(TransactionIdPrefixError) as replaced:
+                resolve_stored_transaction_id(handle, transactions, operation=authority_operation)
+            assert replaced.value.translated_message == "application.ledger.errors.transaction_id_superseded"
+            assert replaced.value.context is not None
+            assert replaced.value.context["transaction_id"] == heir
+        assert resolve_stored_transaction_id(heir, transactions, operation=authority_operation) == heir
+
+
 def test_a_superseded_id_of_a_removed_row_and_an_unknown_id_name_nothing(
     secure_objects: SecureObjectRepository,
     monkeypatch: pytest.MonkeyPatch,
@@ -123,6 +145,9 @@ def test_a_superseded_id_of_a_removed_row_and_an_unknown_id_name_nothing(
         for handle in (seeded[7], "0" * 64):
             with pytest.raises(TransactionIdPrefixError) as unknown:
                 resolve_lineage_transaction(handle, transactions, operation=authority_operation)
+            with pytest.raises(TransactionIdPrefixError) as unchangeable:
+                resolve_stored_transaction_id(handle, transactions, operation=authority_operation)
+            assert unchangeable.value.translated_message == unknown.value.translated_message
             assert unknown.value.translated_message == "application.ledger.errors.transaction_id_prefix_no_match"
 
 

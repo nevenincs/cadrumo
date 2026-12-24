@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Protocol, cast
 from uuid import UUID, uuid4
@@ -42,7 +42,7 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
-from cadrumo.core.models import OPERATION_FILLED_BY_SCHEMA_KEY
+from cadrumo.application.overview.read_request import OVERVIEW_READ_DEFINITION_IDS, OverviewReadKind
 from cadrumo.core.operations import OperationDurability, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -73,7 +73,8 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.operation_transport import operation_run
 
-from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view
+from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view, serves_brief, view_result_call
+from .described_request_schema import described_request_schema
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, names_vocabulary, payload_vocabulary
@@ -103,6 +104,10 @@ from .surfaces import McpSurface
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
 TIMEOUT = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
+
+
+#: The calendar read's field that asks for every profile on the machine.
+_OTHER_PROFILES_FIELD: Final = "all_profiles"
 
 
 class _AdmittedConnection(Protocol):
@@ -165,6 +170,7 @@ class AwaitedSettlement:
     until: float
     _binding: _Binding
     _deadline: float
+    _args: dict[str, Any]
 
     def observe(self, first: OperationObserved | None = None) -> bool:
         """Read the operation once and disclose a settled result; whether the answer is complete.
@@ -193,7 +199,7 @@ class AwaitedSettlement:
                 self.response["completion"] = _result(
                     self.client,
                     self._binding,
-                    {"result": {"operation_id": operation_id}},
+                    _completion_read(self._args, operation_id),
                     self._deadline,
                     observed=reply if isinstance(reply, OperationObserved) else None,
                 )
@@ -208,6 +214,10 @@ class AwaitedSettlement:
     def unresolved(self, error: Exception) -> None:
         """Answer the receipt with a completion that could not be read."""
         self.response["completion"] = {"outcome": "unresolved", "code": refusal_code(error)}
+
+    def answer(self) -> dict[str, Any]:
+        """Return the answer as the wait left it, naming the read of a result the wait did not reach."""
+        return _naming_view_result_call(self.response, self._args)
 
 
 type _ToolAnswer = dict[str, Any] | AwaitedSettlement | SubjectOrder
@@ -395,7 +405,7 @@ def described_reply(
     reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
     # The fingerprinted schema carries no prose; its words are served in the reader's language.
     reply["description"]["request_json_schema"] = worded_request_schema(
-        description.contract.definition_id, _caller_filled_schema(description.request_json_schema), language=language
+        description.contract.definition_id, described_request_schema(description.request_json_schema), language=language
     )
     contract, schema = description.contract, description.request_json_schema
     # A call that asks for a page of the vocabulary asks for the vocabulary.
@@ -418,17 +428,6 @@ def described_reply(
     if on_request := [name for name in held if held[name] and not asked[name]]:
         reply["on_request"] = on_request
     return reply
-
-
-def _caller_filled_schema(schema: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """Return the schema without the desktop host's field marks: over this protocol the caller states every field."""
-
-    def unmarked(value: JsonValue) -> JsonValue:
-        if isinstance(value, dict):
-            return {key: unmarked(member) for key, member in value.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
-        return [unmarked(member) for member in value] if isinstance(value, list) else value
-
-    return {key: unmarked(member) for key, member in schema.items() if key != OPERATION_FILLED_BY_SCHEMA_KEY}
 
 
 def _operator_input_json_schema() -> dict[str, object]:
@@ -466,6 +465,32 @@ def _person_act_refusal(contract: OperationPublicDefinitionContractV1, language:
     if contract.action_reference is not None:
         refused["recovery_action_id"] = contract.action_reference.action_id
     return refused
+
+
+def _asks_about_other_profiles(definition_id: str, payload: object) -> bool:
+    """Tell whether a calendar read asks for the profiles beside the session's own.
+
+    An agent works inside the profile its session was admitted for, and that
+    survey names every profile on the machine. A field left empty or false asks
+    for nothing more than the session's profile.
+    """
+    return (
+        definition_id == OVERVIEW_READ_DEFINITION_IDS[OverviewReadKind.CALENDAR]
+        and isinstance(payload, dict)
+        and payload.get(_OTHER_PROFILES_FIELD) not in (None, False)
+    )
+
+
+def _other_profiles_refusal(language: str) -> dict[str, Any]:
+    """Refuse the survey of other profiles, naming the field to leave out."""
+    remedy = notice(McpNotice.OWN_PROFILE_CALENDAR_REMEDY, language)
+    code = AccessDenialCode.PROFILE_MISMATCH.value
+    return {
+        "outcome": "refused",
+        "code": code,
+        "faults": [{"location": [_OTHER_PROFILES_FIELD], "type": code, "message": remedy}],
+        "remedy": remedy,
+    }
 
 
 def _run_of(
@@ -508,6 +533,8 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         # A credential or access act is the person's own; nothing is submitted.
         return _person_act_refusal(contract, binding.language)
+    if _asks_about_other_profiles(contract.definition_id, args["payload"]):
+        return _other_profiles_refusal(binding.language)
     args = _with_session_profile(binding, description, args)
     try:
         submission = _submission(client, contract, args, binding.language)
@@ -580,7 +607,7 @@ def _submitted_response(
             )
         if started[1].lifecycle is OperationLifecycle.TERMINAL:
             # A settled operation's outcome is known now: answer it, whatever the wait.
-            response["completion"] = _settled_completion(client, binding, started, deadline)
+            response["completion"] = _settled_completion(client, binding, started, args, deadline)
             return response
     elif "idempotency_key" in args and _held_from_an_earlier_run(client, response, deadline):
         response["start"] = {"outcome": "refused", "code": AccessDenialCode.OPERATION_UNAVAILABLE.value}
@@ -590,10 +617,23 @@ def _submitted_response(
         return response
     if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
         until = min(deadline, submitted_at + args["wait_seconds"])
-        awaited = AwaitedSettlement(client, response, until, binding, deadline)
+        awaited = AwaitedSettlement(client, response, until, binding, deadline, args)
         if observed is None or (time.monotonic() < until and not awaited.observe(observed)):
             return awaited
+    return _naming_view_result_call(response, args)
+
+
+def _naming_view_result_call(response: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    """Say how to read, in the view the call named, a result it did not wait to its end for."""
+    if VIEW_ARGUMENT in args and response.get("completion", {}).get("outcome") != "reply":
+        response |= view_result_call(response["receipt"]["operation_id"], ResultView(args[VIEW_ARGUMENT]))
     return response
+
+
+def _completion_read(args: dict[str, Any], operation_id: str) -> dict[str, Any]:
+    """Ask for a settled operation's result as the call that settles it asked: in the view it named, if any."""
+    view = {VIEW_ARGUMENT: args[VIEW_ARGUMENT]} if VIEW_ARGUMENT in args else {}
+    return {"result": {"operation_id": operation_id}, **view}
 
 
 def _invalid_payload_refusal(
@@ -851,6 +891,7 @@ def _settled_completion(
     client: FrontendClient,
     binding: _Binding,
     started: tuple[OperationObserved, OperationPublicProjectionV1],
+    args: dict[str, Any],
     deadline: float,
 ) -> dict[str, Any]:
     """Read a settled operation's result, its refusal's code and words included.
@@ -860,7 +901,7 @@ def _settled_completion(
     observed, projection = started
     operation_id = projection.operation_id
     try:
-        return _result(client, binding, {"result": {"operation_id": operation_id}}, deadline, observed=observed)
+        return _result(client, binding, _completion_read(args, operation_id), deadline, observed=observed)
     except Exception:
         # The observation already settled the outcome; only its document went unread.
         settled: dict[str, Any] = {"outcome": "reply"}
@@ -1030,14 +1071,19 @@ def _result(
             reply["recovery_operation_ids"] = list(operation_ids)
     elif actions := published_recovery_actions(document):
         reply["recovery_action_ids"] = list(dict.fromkeys(actions))
-    if args.get(VIEW_ARGUMENT) == ResultView.BRIEF and document.get("outcome") == "success":
-        reply |= brief_view(
-            None if projection is None else projection.definition_id,
+    definition_id = None if projection is None else projection.definition_id
+    view = args.get(VIEW_ARGUMENT)
+    if document.get("outcome") == "success" and serves_brief(view, definition_id, document):
+        members = brief_view(
+            definition_id,
             request.operation_id,
             document,
             binding.language,
+            asked=view is not None,
             admits=binding.surface.admits,
         )
+        # What the view leaves out is said before the rows it leaves it out of.
+        reply = {"outcome": reply["outcome"], VIEW_ARGUMENT: members[VIEW_ARGUMENT], **reply, **members}
     return reply
 
 
@@ -1135,7 +1181,7 @@ def _control(client: FrontendClient, binding: _Binding, args: dict[str, Any], de
             return {
                 "outcome": "reply",
                 "start": _start_of_started(started[1]),
-                "completion": _settled_completion(client, binding, started, deadline),
+                "completion": _settled_completion(client, binding, started, args, deadline),
             }
     else:
         reply = _control_cancel_or_detach(client, action, operation_id, args, deadline)

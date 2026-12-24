@@ -1083,6 +1083,9 @@
 "errors.refused.unsupported_currency": "The currency code provided is not supported.",
 "errors.request.decimal_comma": "This number has a decimal comma. Write it with a decimal point and no thousands separator, for example 1234.56.",
 "errors.request.decimal_text": "This is not a number this field takes. Write digits with an optional decimal point and no thousands separator, for example 1234.56.",
+"errors.request.decimal_thousands": "The point in this number could separate thousands, so it could be read two ways. Write an amount with one or two decimals after the point, for example 1234.5 or 1234.50, and thousands without a point, for example 1234.",
+"errors.request.decimal_thousands_or_three": "The point in this number could separate thousands, so it could be read two ways. Write one or two decimals after the point, for example 1234.5 or 1234.50, three decimals with a zero after them, for example 1.2340, and thousands without a point, for example 1234.",
+"errors.request.field_of_another_operation": "%{operation} does not take %{field}, which belongs to %{owners}. Leave %{field} out and send the request again.",
 "errors.snapshot.ambiguous_revision_selection": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "More than one registry revision matches modelo %{modelo_id}: %{candidate_ids}. Supply the filing period, or an as-of date, to select one of them.",
 "errors.snapshot.filing_year_projected": "Modelo %{modelo_id} has no %{filing_year} edition yet. Period %{period} is worked out with the rules of %{authored_filing_year}, which can be calculated and previewed but not checked for filing or exported as a file for AEAT.",
@@ -1132,5 +1135,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "e04d3718cedfadc893a71231fe01862eb784addb0ba49d5e946a61568014e3be"
+"source_sha256": "c71f5298a25bc7d900c93b2a5f7c63a6674d452b565b28b2953360d573730969"
 }

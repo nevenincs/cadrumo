@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from ...core.country_code import CountryCodeAlpha2
 from ...core.filing_year import FilingYear
@@ -24,7 +24,7 @@ from ...domain.modelos.m232_related_party import (
     Modelo232OperationKind,
     Modelo232TurnoverSource,
 )
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 
 __all__ = [
     "Modelo232NoneStateRequest",
@@ -86,6 +86,8 @@ class Modelo232OperationStateRequest(Modelo232RelatedPartyWriteRequest):
     parent_name: _Text | None = None
     expected_guard_revision_id: _Revision | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class Modelo232OperationWithdrawRequest(Modelo232RelatedPartyWriteRequest):
     """Withdraw one active operation, guarded by the revision its row was listed at."""
@@ -114,6 +116,8 @@ class Modelo232TurnoverStateRequest(Modelo232RelatedPartyWriteRequest):
     source: Modelo232TurnoverSource
     source_reference: _Note
     expected_guard_revision_id: _Revision | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class Modelo232TurnoverWithdrawRequest(Modelo232RelatedPartyWriteRequest):

@@ -8,7 +8,7 @@ from datetime import date
 from typing import Annotated, Final, Literal, Protocol, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
@@ -32,7 +32,7 @@ from ...domain.renta.actividad_asset.schedule import covered_until_after, last_d
 from ..ledger.action_ports import LedgerActionPorts
 from ..modelo.period_admission import ModeloPeriodAdmissionOutcome, admit_modelo_period
 from ..operations.models import CredentialFreeOperationRequest
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal, require_stated_decimals
 from ..operator_actions.projection import PreconditionVerdictSnapshot
 from ..user_profile.profile_read_ports import ProfilePathValuesReadPort
 from .activity_asset_read_models import ActivityAssetReasonFact, ServedWords
@@ -222,6 +222,8 @@ class ActivityAssetCreateRequest(BaseModel):
     revision: ActivityAssetRevisionSnapshot
     descriptor: ActivityAssetDescriptorFacts
 
+    _stated_decimals = field_validator("revision")(require_stated_decimals)
+
 
 class ActivityAssetDescribeRequest(BaseModel):
     """Append one element's descriptive facts, which change no calculation."""
@@ -242,6 +244,8 @@ class ActivityAssetDisposeRequest(BaseModel):
     asset_id: ActivityAssetId
     disposal: ActivityAssetDisposalSnapshot
 
+    _stated_decimals = field_validator("disposal")(require_stated_decimals)
+
 
 class ActivityAssetDisposalCalculateRequest(BaseModel):
     """Work out a baja's figures: the stated one as a preview, or else the recorded one."""
@@ -253,6 +257,8 @@ class ActivityAssetDisposalCalculateRequest(BaseModel):
     disposal: ActivityAssetDisposalSnapshot | None = None
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
     """The language the figures' findings are said in."""
+
+    _stated_decimals = field_validator("disposal")(require_stated_decimals)
 
 
 class ActivityAssetInspectRequest(BaseModel):
@@ -272,6 +278,8 @@ class ActivityAssetSupersedingClaim(BaseModel):
     supersedes_claim_id: Hex64Str
     requested_free_amount: PublicDecimal | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class ActivityAssetAcquisitionPart(BaseModel):
     """One element of a purchase: its share of the payment and its own taxable base and IVA."""
@@ -283,6 +291,8 @@ class ActivityAssetAcquisitionPart(BaseModel):
     iva_amount: PublicDecimal
     description: str = Field(min_length=1, max_length=1024)
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class ActivityAssetKeptPart(BaseModel):
     """The element that already names the purchase, the part it keeps, and its cost for that part."""
@@ -293,6 +303,8 @@ class ActivityAssetKeptPart(BaseModel):
     part_index: int = Field(ge=0)
     basis_amount: PublicDecimal
     non_deductible_iva: PublicDecimal
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 _SPLIT_PARTS_LOWER_LIMIT: Final = 2
@@ -332,6 +344,8 @@ class ActivityAssetCorrectRequest(BaseModel):
     revision: ActivityAssetCorrectionRevisionSnapshot
     superseding_claims: tuple[ActivityAssetSupersedingClaim, ...] = ()
 
+    _stated_decimals = field_validator("revision")(require_stated_decimals)
+
 
 class ActivityAssetForecastRequest(BaseModel):
     """Request a non-consuming charge forecast from pinned authority.
@@ -351,6 +365,8 @@ class ActivityAssetForecastRequest(BaseModel):
     covered_through: date | None = None
     requested_free_amount: PublicDecimal | None = None
     supersedes_claim_id: Hex64Str | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _state_both_ends_of_the_interval(self) -> Self:

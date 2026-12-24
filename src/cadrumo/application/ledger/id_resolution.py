@@ -43,9 +43,11 @@ from ...domain.transactions.errors import TransactionIdPrefixError
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .protocols import TransactionRowWriterProtocol
+from .validation_messages import ledger_refusal_sentence
 
 MINIMUM_DISPLAY_ID_WIDTH = 8
 _FULL_ID_LENGTH = 64
+_SUPERSEDED_LOCALE_KEY = "application.ledger.errors.transaction_id_superseded"
 
 
 def compute_display_id_width(transaction_ids: Iterable[str]) -> int:
@@ -97,18 +99,49 @@ def resolve_stored_transaction_id(
 ) -> str:
     """Resolve ``prefix`` to the one stored transaction id it names, as :func:`resolve_transaction_id` does.
 
-    The repository's id index answers it, reading no transaction.
+    The repository's id index answers it, reading no transaction. An id an edit
+    replaced is refused with the id the row now carries: a caller that changes a
+    row states the version it means, so a replaced one is never followed for it.
 
     Raises:
-        TransactionIdPrefixError: As :func:`resolve_transaction_id`.
+        TransactionIdPrefixError: As :func:`resolve_transaction_id`, or when
+            ``prefix`` names only an id that an edit replaced.
         InternalInvariantError: When the repository keeps no id index.
     """
     normalized = normalise_transaction_id_prefix(prefix)
     if not isinstance(repository, TransactionRowWriterProtocol):
         raise InternalInvariantError("resolving a transaction id needs the ledger's id index")
-    return _resolve_normalised_transaction_id(
-        prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
-    )
+    try:
+        return _resolve_normalised_transaction_id(
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
+        )
+    except TransactionIdPrefixError as live_error:
+        heir = _superseding_transaction_id(prefix, normalized, repository, live_error, operation=operation)
+        raise TransactionIdPrefixError(
+            translated_message=_SUPERSEDED_LOCALE_KEY,
+            context={"prefix": repr(prefix), "transaction_id": heir},
+        ) from live_error
+
+
+def names_replaced_transaction(error: Exception) -> bool:
+    """Whether ``error`` refuses an id an edit replaced, so it carries the id the movement has now."""
+    return isinstance(error, TransactionIdPrefixError) and error.translated_message == _SUPERSEDED_LOCALE_KEY
+
+
+def replaced_transaction_messages(
+    transaction_id: str, repository: TransactionCatalogueRepositoryProtocol, *, operation: PinnedAuthorityOperation
+) -> tuple[str, ...]:
+    """Say which id a movement no stored row answers to carries now, or nothing when no edit replaced it.
+
+    A batch answers each row on its own, so a row naming a replaced id says so in its
+    messages where a single change is refused with the same sentence.
+    """
+    try:
+        resolve_stored_transaction_id(transaction_id, repository, operation=operation)
+    except TransactionIdPrefixError as error:
+        if names_replaced_transaction(error):
+            return (ledger_refusal_sentence(error, fallback=type(error).__name__),)
+    return ()
 
 
 def open_stored_transaction(
@@ -215,25 +248,39 @@ def _resolve_stored_lineage_transaction_id(
             prefix, normalized, repository.transaction_ids_with_prefix(normalized, operation=operation)
         )
     except TransactionIdPrefixError as live_error:
-        if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
-            raise
-        heirs = repository.transaction_ids_superseding_prefix(normalized, operation=operation)
-        if not heirs:
-            raise
-        heir, *others = heirs
-        if others:
-            raise TransactionIdPrefixError(
-                translated_message="application.ledger.errors.transaction_id_prefix_ambiguous",
-                context={"prefix": repr(prefix), "count": len(heirs), "matches": ", ".join(heirs)},
-            ) from live_error
-        return heir
+        return _superseding_transaction_id(prefix, normalized, repository, live_error, operation=operation)
+
+
+def _superseding_transaction_id(
+    prefix: str,
+    normalized: str,
+    repository: TransactionRowWriterProtocol,
+    live_error: TransactionIdPrefixError,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> str:
+    """Return the one live id that replaced the id ``normalized`` names, or keep the live refusal when none did."""
+    if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
+        raise live_error
+    heirs = repository.transaction_ids_superseding_prefix(normalized, operation=operation)
+    if not heirs:
+        raise live_error
+    heir, *others = heirs
+    if others:
+        raise TransactionIdPrefixError(
+            translated_message="application.ledger.errors.transaction_id_prefix_ambiguous",
+            context={"prefix": repr(prefix), "count": len(heirs), "matches": ", ".join(heirs)},
+        ) from live_error
+    return heir
 
 
 __all__ = [
     "MINIMUM_DISPLAY_ID_WIDTH",
     "compute_display_id_width",
+    "names_replaced_transaction",
     "normalise_transaction_id_prefix",
     "open_stored_transaction",
+    "replaced_transaction_messages",
     "resolve_lineage_transaction",
     "resolve_stored_transaction_id",
     "resolve_transaction_id",

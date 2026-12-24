@@ -8,11 +8,16 @@ import pytest
 from pydantic import ValidationError
 
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ..batch_update_contracts import LedgerBatchUpdatePreviewRequest, LedgerBatchUpdateRow
+from ..classification_job_contracts import LedgerClassifyJobAcceptedProposal
 from ..classify_requests import LedgerClassifyM210Options, LedgerClassifyPatch, LedgerClassifyRequest
 from ..evidence_add_operation import LedgerEvidenceAddRequest, LedgerEvidenceAddStreamRequest
 from ..evidence_mutation_operation import LedgerEvidenceUpdatePatch
 from ..ledger_add_contracts import LedgerAddRequest
+from ..llm_review_contracts import LedgerLlmReviewRequest
+from ..llm_review_workflow import LlmReviewInvocationOrigin
 from ..split_operation import LedgerSplitChildRequest
+from ..update_contracts import LedgerUpdatePatch, LedgerUpdateRequest
 from .ledger_input_rule_support import PROFILE
 
 _HORIZON = filing_year_envelope().horizon
@@ -165,3 +170,100 @@ def test_split_child_amount_still_refuses_non_canonical_grammar() -> None:
     for bad in ("1e3", "1,5", "+5", "1.0e2"):
         with pytest.raises(ValidationError):
             LedgerSplitChildRequest(amount=bad, description="part")
+
+
+_UPDATE_AMOUNTS = (
+    "amount",
+    "taxable_base",
+    "iva_amount",
+    "taxable_base_eur",
+    "iva_amount_eur",
+    "recargo_amount_eur",
+)
+
+
+def _update(**values: str) -> LedgerUpdateRequest:
+    return LedgerUpdateRequest.model_validate(
+        {"profile_id": PROFILE, "transaction_id": "a" * 12, "patch": values, "patch_fields": tuple(values)}
+    )
+
+
+@pytest.mark.parametrize("field", _UPDATE_AMOUNTS)
+def test_an_update_written_with_two_decimals_is_the_same_request_as_one_written_without_the_zero(field: str) -> None:
+    padded, plain = _update(**{field: "84.50"}), _update(**{field: "84.5"})
+
+    assert getattr(padded.patch, field) == "84.5"
+    assert padded == plain
+    assert padded.model_dump_json() == plain.model_dump_json()
+
+
+def test_an_update_holds_a_rate_without_its_trailing_zeros() -> None:
+    assert _update(iva_rate="0.210").patch.iva_rate == "0.21"
+
+
+@pytest.mark.parametrize("text", ["84.500", "84.505", "84.5055", "1084.500", "84,50", "8e1"])
+@pytest.mark.parametrize("field", _UPDATE_AMOUNTS)
+def test_an_update_still_refuses_a_third_decimal_a_thousands_reading_and_other_grammar(field: str, text: str) -> None:
+    with pytest.raises(ValidationError):
+        LedgerUpdatePatch.model_validate({field: text})
+
+
+@pytest.mark.parametrize("field", ["amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"])
+def test_an_update_still_refuses_a_negative_magnitude_however_it_is_written(field: str) -> None:
+    with pytest.raises(ValidationError, match="non-negative magnitude"):
+        LedgerUpdatePatch.model_validate({field: "-84.50"})
+
+
+def _batch(**values: str) -> LedgerBatchUpdatePreviewRequest:
+    row = {
+        "transaction_id": "a" * 64,
+        "expected_modified_at": f"{_HORIZON}-04-15T10:00:00+00:00",
+        "properties": {"fields": tuple(values), **values},
+    }
+    return LedgerBatchUpdatePreviewRequest.model_validate({"profile_id": PROFILE, "rows": (row,)})
+
+
+def test_a_batch_edit_is_the_same_request_however_its_decimals_are_written() -> None:
+    padded = _batch(taxable_base="84.50", iva_amount="17.70", iva_rate="0.210", business_pct="0.50")
+
+    assert padded == _batch(taxable_base="84.5", iva_amount="17.7", iva_rate="0.21", business_pct="0.5")
+    properties = padded.rows[0].properties
+    assert (properties.taxable_base, properties.iva_amount, properties.iva_rate, properties.business_pct) == (
+        "84.5",
+        "17.7",
+        "0.21",
+        "0.5",
+    )
+
+
+@pytest.mark.parametrize("text", ["84.500", "84.505", "84,50"])
+def test_a_batch_edit_still_refuses_what_a_correction_refuses(text: str) -> None:
+    with pytest.raises(ValidationError):
+        _batch(taxable_base=text)
+
+
+def test_a_batch_row_whose_share_is_no_number_keeps_it_for_the_refusal_of_that_row() -> None:
+    row: LedgerBatchUpdateRow = _batch(business_pct="half").rows[0]
+
+    assert row.properties.business_pct == "half"
+
+
+@pytest.mark.parametrize(("typed", "held"), [("0.50", "0.5"), ("1.00", "1"), ("0.5", "0.5")])
+def test_a_reviewed_share_holds_its_canonical_form(typed: str, held: str) -> None:
+    accepted = LedgerClassifyJobAcceptedProposal(
+        movement_id="a" * 64, movement_revision_id="revision", business_pct=typed
+    )
+    review = LedgerLlmReviewRequest(
+        profile_id=PROFILE,
+        transaction_id="a" * 64,
+        mode="classification",
+        origin=LlmReviewInvocationOrigin.CLASSIFY_LLM_APPLY,
+        business_pct=typed,
+    )
+
+    assert (accepted.business_pct, review.business_pct) == (held, held)
+
+
+def test_a_reviewed_share_outside_the_unit_interval_is_still_refused() -> None:
+    with pytest.raises(ValidationError, match=r"within 0\.\.1"):
+        LedgerClassifyJobAcceptedProposal(movement_id="a" * 64, movement_revision_id="revision", business_pct="1.50")

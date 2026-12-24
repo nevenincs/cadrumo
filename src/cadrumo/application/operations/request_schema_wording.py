@@ -43,10 +43,10 @@ OPERATOR_INPUT_WORDING_PREFIX = "operation.operator_input"
 _ROOT_SUMMARY = "summary"
 
 #: Keywords whose values are data, never schemas: their members are not walked.
-_DATA_KEYWORDS = frozenset({"const", "default", "enum", "examples"})
+DATA_KEYWORDS = frozenset({"const", "default", "enum", "examples"})
 
 #: Keywords whose values map names to schemas; the names are not keywords.
-_NAMED_SCHEMA_KEYWORDS = frozenset({"$defs", "dependentSchemas", "patternProperties", "properties"})
+NAMED_SCHEMA_KEYWORDS = frozenset({"$defs", "dependentSchemas", "patternProperties", "properties"})
 
 
 def text_free_json_schema(schema: Mapping[str, object]) -> dict[str, object]:
@@ -122,9 +122,9 @@ def _text_free_node(node: Mapping[str, object], *, property_node: bool) -> dict[
     for key, value in node.items():
         if (key == "description" or (key == "title" and property_node)) and isinstance(value, str):
             continue
-        if key in _DATA_KEYWORDS:
+        if key in DATA_KEYWORDS:
             result[key] = deepcopy(value)
-        elif key in _NAMED_SCHEMA_KEYWORDS and is_str_keyed_dict(value):
+        elif key in NAMED_SCHEMA_KEYWORDS and is_str_keyed_dict(value):
             result[key] = {
                 name: _text_free_value(member, property_node=key == "properties") for name, member in value.items()
             }
@@ -162,9 +162,9 @@ def _description_count(node: object) -> int:
     for key, value in node.items():
         if key == "description" and isinstance(value, str):
             count += 1
-        elif key in _NAMED_SCHEMA_KEYWORDS and is_str_keyed_dict(value):
+        elif key in NAMED_SCHEMA_KEYWORDS and is_str_keyed_dict(value):
             count += sum(_description_count(member) for member in value.values())
-        elif key not in _DATA_KEYWORDS:
+        elif key not in DATA_KEYWORDS:
             count += _description_count(value)
     return count
 
@@ -187,6 +187,8 @@ def _word_model(
 
 
 __all__ = [
+    "DATA_KEYWORDS",
+    "NAMED_SCHEMA_KEYWORDS",
     "OPERATOR_INPUT_WORDING_PREFIX",
     "described_request_paths",
     "request_description_key",

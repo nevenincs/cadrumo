@@ -246,7 +246,7 @@ _TABLE = (
     # A sub-cent stated subtotal cannot equal a base rounded to the cent.
     _Case(
         "sub-cent-subtotal",
-        _lines(preview_line(subtotal="100.005")),
+        _lines(preview_line(subtotal="100.0050")),
         "would_refuse",
         FigureFindingCode.BASE_TOTAL_NOT_LINE_SUM,
     ),
@@ -1105,7 +1105,7 @@ def test_a_registry_failure_during_acceptance_inside_its_support_stays_a_failure
 
 
 def test_a_magnitude_beyond_decimal_arithmetic_is_a_typed_refusal(operation: PinnedAuthorityOperation) -> None:
-    answer = _preview(preview_draft(preview_line(quantity="1E+30")), operation=operation)
+    answer = _preview(preview_draft(preview_line(quantity="1" + "0" * 30)), operation=operation)
 
     assert answer.verdict == "would_refuse"
     assert answer.refusal_code is FigureFindingCode.FIGURE_OUT_OF_RANGE

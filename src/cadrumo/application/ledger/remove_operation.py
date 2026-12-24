@@ -169,6 +169,7 @@ def build_ledger_remove_definition(
         executor_type=LedgerRemoveExecutor,
         build=lambda: LedgerRemoveExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        public_error_detail=True,
     )
 
 
