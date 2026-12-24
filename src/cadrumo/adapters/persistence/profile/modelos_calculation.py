@@ -314,6 +314,15 @@ class _WrittenCatalogue:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class _ReadRow:
+    """The catalogue row as one read holds it: its stored revision, its decrypted bytes and their digest."""
+
+    revision_id: str
+    payload: bytes
+    payload_digest: str
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class _LoadedRow:
     """The catalogue row one repository last read, with the validation that vouches for its bytes.
 
@@ -323,6 +332,7 @@ class _LoadedRow:
 
     revision_id: str
     payload: bytes
+    payload_digest: str
     validated: _ValidatedCatalogue
 
 
@@ -1360,21 +1370,47 @@ class CalculationRevisionCatalogueRepository:
         _catalogue_phase("load_store_end")
         return record
 
+    def _row_last_read_if_still_stored(self) -> _ReadRow | None:
+        """Return the row this repository last read while the store still holds that very revision of it.
+
+        A row's revision id is derived from its payload and ciphertext hashes
+        and its predecessor, so an equal id names the bytes already read. The
+        store answers from the revision column alone.
+        """
+        loaded = self._loaded
+        if loaded is None:
+            return None
+        object_key = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key()
+        stored = self._objects.peek_many_revision_ids(
+            MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace, (object_key,)
+        )
+        if stored.get(object_key) != loaded.revision_id:
+            return None
+        return _ReadRow(revision_id=loaded.revision_id, payload=loaded.payload, payload_digest=loaded.payload_digest)
+
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
 
-        The row is always read and its authorities always captured afresh. Only
-        when every input of the validation is the one this repository last
-        validated -- the same row revision and bytes, the same pinned operation
-        and governed facts, the same day and equal parent authorities -- is that
-        result returned instead of decoding the same bytes again.
+        The row's stored revision is always asked for and its authorities are
+        always captured afresh. A row still at the revision this repository last
+        read holds the bytes it read then, so they are not fetched and decrypted
+        again; any other row is read whole. Only when every input of the
+        validation is the one this repository last validated -- the same row
+        revision and bytes, the same pinned operation and governed facts, the
+        same day and equal parent authorities -- is that result returned instead
+        of decoding the same bytes again.
         """
-        record = self._stored_record()
+        record = self._row_last_read_if_still_stored()
         if record is None:
-            self._loaded = None
-            return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+            stored = self._stored_record()
+            if stored is None:
+                self._loaded = None
+                return CalculationRevisionCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+            record = _ReadRow(
+                revision_id=stored.revision_id, payload=stored.payload, payload_digest=sha256_hex(stored.payload)
+            )
         _catalogue_phase("load_validation_begin")
-        payload_digest = sha256_hex(record.payload)
+        payload_digest = record.payload_digest
         engine = self._objects.engine
         held = self._held_validation(engine)
         written = _SESSION_VALIDATED_CATALOGUES.written(engine, payload_digest)
@@ -1407,7 +1443,12 @@ class CalculationRevisionCatalogueRepository:
                 aggregate_context=aggregate_context,
                 held=held,
             )
-        self._loaded = _LoadedRow(revision_id=record.revision_id, payload=record.payload, validated=validated)
+        self._loaded = _LoadedRow(
+            revision_id=record.revision_id,
+            payload=record.payload,
+            payload_digest=payload_digest,
+            validated=validated,
+        )
         _catalogue_phase("load_validation_end")
         return validated.catalogue, record.revision_id
 
