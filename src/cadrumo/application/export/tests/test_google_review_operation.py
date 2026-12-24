@@ -112,7 +112,9 @@ def test_review_names_the_managed_folder_it_publishes_into(
     authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
     payload = GoogleReviewRequest(
@@ -149,7 +151,9 @@ def test_exact_filing_selection_cannot_publish_unrelated_calculation_baseline(
     authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, loader_present: bool
 ) -> None:
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
     request = _request(
@@ -211,7 +215,9 @@ class _ReviewPublisher:
         assert authorization.root_folder_id == self.publication.root.artifact_id
         if failure == "revoked_handoff":
             self.monkeypatch.setattr(
-                capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=False)
+                capabilities,
+                "resolve_active_capability",
+                lambda _capability, *, operation: SimpleNamespace(enabled=False),
             )
         if failure != "retained":
             before_handoff("drive.files.create", writes=True)
@@ -239,7 +245,9 @@ class _ReviewPublisher:
             receipt = receipt.model_copy(update={"snapshot_digest": "0" * 64})
         if failure == "revoked_commit":
             self.monkeypatch.setattr(
-                capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=False)
+                capabilities,
+                "resolve_active_capability",
+                lambda _capability, *, operation: SimpleNamespace(enabled=False),
             )
         if failure == "retained":
             self.retained = receipt
@@ -356,7 +364,9 @@ def test_publication_requires_exact_review_and_preserves_effect_truth(
     authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, failure: str | None
 ) -> None:
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
     payload = GoogleReviewRequest(
@@ -424,7 +434,9 @@ def test_publication_logs_each_remote_boundary_without_content(
     failure: str | None,
 ) -> None:
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
     payload = GoogleReviewRequest(

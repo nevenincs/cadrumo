@@ -960,14 +960,10 @@ def refuse_unfiled_quarter_carry(
 
     ``snapshot`` is the :class:`RegistrySnapshot` it uses.
     """
-    error = unanswered_quarter_carry(snapshot, answered_binding_ids=answered_binding_ids, casilla_inputs=casilla_inputs)
-    missing = (
-        None
-        if error is None
-        else ModeloWorkMissingInputError.from_registry_error(
-            error, precondition_verdict=missing_input_listing_verdict(work_unit)
-        )
+    error = unanswered_quarter_carry(
+        work_unit, snapshot, answered_binding_ids=answered_binding_ids, casilla_inputs=casilla_inputs
     )
+    missing = None if error is None else ModeloWorkMissingInputError.from_registry_error(error)
     if missing is None:
         return
 

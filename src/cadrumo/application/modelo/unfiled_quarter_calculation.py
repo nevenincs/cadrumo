@@ -33,6 +33,7 @@ from ..calculations.binding_prefill import (
     unfiled_quarter_calculations,
 )
 from ..calculations.revision_carry_gate import revision_carry_outcome
+from .calculation_input_refusal_doors import missing_input_listing_verdict
 from .reconciliation_sources import unfiled_calculation
 
 if TYPE_CHECKING:
@@ -107,6 +108,7 @@ def periods_read_from_own_calculation(
 
 
 def unanswered_quarter_carry(
+    work_unit: WorkUnit,
     snapshot: RegistrySnapshot,
     *,
     answered_binding_ids: frozenset[BindingId],
@@ -118,7 +120,7 @@ def unanswered_quarter_carry(
     earlier quarters or the filer can fill it, so the refusal does not depend
     on any other source. Whether the earlier quarters answer it is the caller's
     question. ``snapshot`` is the :class:`RegistrySnapshot` of the declaration
-    being calculated.
+    being calculated; ``work_unit`` is its work, whose bindings the refusal lists.
     """
     carries = {
         binding_id
@@ -136,6 +138,7 @@ def unanswered_quarter_carry(
                 f"bound casilla {casilla.id!r} requires resolved value for one of {binding_ids!r}",
                 translated_message="errors.calc.bound_casilla_binding_value_missing",
                 context={"casilla_id": casilla.id, "binding_id": binding_ids[0]},
+                precondition_verdict=missing_input_listing_verdict(work_unit),
             )
     return None
 

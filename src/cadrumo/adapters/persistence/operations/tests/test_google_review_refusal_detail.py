@@ -49,7 +49,9 @@ def test_a_profile_without_google_keeps_the_served_sentence_and_sign_in_step(
 ) -> None:
     """The receipt names the registered code; the sentence and the sign-in step reach a frontend through the detail."""
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     fixture = acceptance_snapshot()
     selection = fixture.selection
     assert isinstance(selection, CalculationReviewSelection)

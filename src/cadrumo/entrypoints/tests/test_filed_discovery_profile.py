@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 import pytest
 
 from ...adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
@@ -17,14 +15,6 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.deadlines.errors import ProfileError
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
-
-
-class _Operation:
-    def profile_schema(self) -> object:
-        return object()
-
-
-_OPERATION = cast("PinnedAuthorityOperation", _Operation())
 
 
 class _Workflow:
@@ -44,24 +34,29 @@ class _Workflow:
 def test_an_unreadable_profile_state_propagates_instead_of_looking_like_no_profile(
     monkeypatch: pytest.MonkeyPatch,
     failure: CadrumoError,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     monkeypatch.setattr(workflow_persistence, "workflow_state_repository", lambda: _Workflow(failure))
 
     with pytest.raises(type(failure)):
-        resolve_discovery_profile(_OPERATION)
+        resolve_discovery_profile(operation)
 
 
-def test_no_active_profile_reduces_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_active_profile_reduces_discovery(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     monkeypatch.setattr(workflow_persistence, "workflow_state_repository", _Workflow)
 
-    assert resolve_discovery_profile(_OPERATION) is None
+    assert resolve_discovery_profile(operation) is None
 
 
-def test_a_profile_with_undeclared_facts_reduces_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_profile_with_undeclared_facts_reduces_discovery(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise ProfileError("iva.m303_regime_composition must be explicitly declared for Modelo IVA")
 
     monkeypatch.setattr(workflow_persistence, "workflow_state_repository", _Workflow)
     monkeypatch.setattr(wizard_status, "load_active_taxpayer_profile", refuse)
 
-    assert resolve_discovery_profile(_OPERATION) is None
+    assert resolve_discovery_profile(operation) is None

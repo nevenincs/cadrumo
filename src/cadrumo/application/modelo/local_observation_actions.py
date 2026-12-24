@@ -583,9 +583,10 @@ def _typed_casilla_value(
         return amount
     if casilla.id in text_family_casilla_ids((casilla,)):
         text = value if isinstance(value, str) else str(value) if isinstance(value, Decimal) else None
+        if text is None:
+            faults.add(CasillaRefusalReason.INVALID_TEXT, stated)
+            return None
         try:
-            if text is None:
-                raise RegistryValidationError(f"{data_type} value must be text")
             return validate_registry_text_scalar(data_type, text)
         except (RegistryValidationError, ValidationError, TypeError, ValueError):
             faults.add(CasillaRefusalReason.INVALID_TEXT, stated)

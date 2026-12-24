@@ -165,7 +165,8 @@ class _SyntheticReceiptParser:
     def __init__(self, receipt: Justificante) -> None:
         self._receipt = receipt
 
-    def parse_justificante(self, body: bytes) -> Justificante:
+    def parse_justificante(self, body: bytes, *, operation: PinnedAuthorityOperation) -> Justificante:
+        del operation
         assert body == _JUSTIFICANTE_BODY
         return self._receipt
 

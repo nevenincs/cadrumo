@@ -440,7 +440,7 @@ def test_an_ended_aeat_session_stops_the_history_walk_instead_of_recording_a_fai
         operator_scope_ports=cast(Any, None),
     )
 
-    with pytest.raises(LiveAeatSessionEndedError):
+    with bundled_indexed_authority().operation() as authority, pytest.raises(LiveAeatSessionEndedError):
         asyncio.run(
             port.capture_history(
                 cast(Any, object()),
@@ -449,7 +449,7 @@ def test_an_ended_aeat_session_stops_the_history_walk_instead_of_recording_a_fai
                 year_to=_YEAR,
                 output_root=Path("unused"),
                 progress_context=None,
-                authority_operation=cast(Any, object()),
+                authority_operation=authority,
             )
         )
     assert walked == [_YEAR]

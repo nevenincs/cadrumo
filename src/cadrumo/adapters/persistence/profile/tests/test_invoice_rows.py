@@ -84,11 +84,16 @@ def _store_as_one_document(profile: TestRuntimeProfile, catalogue: InvoiceCatalo
 
 @contextmanager
 def _statements(engine: Engine) -> Generator[list[str]]:
-    """Collect the SQL statements ``engine`` executes inside the block."""
+    """Collect the SQL statements ``engine`` executes inside the block.
+
+    A pragma is left out: the store checkpoints its log by size, not by statement.
+    """
     seen: list[str] = []
 
     def record(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
-        seen.append(statement.split(None, 1)[0].upper())
+        verb = statement.split(None, 1)[0].upper()
+        if verb != "PRAGMA":
+            seen.append(verb)
 
     event.listen(engine, "before_cursor_execute", record)
     try:

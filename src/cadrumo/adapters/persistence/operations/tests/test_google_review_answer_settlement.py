@@ -167,7 +167,9 @@ def _respond(
 def _answered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, apply: bool):
     """Submit a publication of the presented revision, answer its review and return its settlement."""
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(capabilities, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        capabilities, "resolve_active_capability", lambda _capability, *, operation: SimpleNamespace(enabled=True)
+    )
     snapshot = _presented_snapshot()
     selection = snapshot.selection
     assert isinstance(selection, CalculationReviewSelection)

@@ -316,6 +316,7 @@ _RUNTIME_CLASSIFICATION.update(
 _RUNTIME_CLASSIFICATION.update(
     dict.fromkeys(
         (
+            "host/earlier_boot_settlement.py::_settle",
             "host/frontend/tui/aeat_sync/runtime_handoff.py::_select_handoff_action",
             "host/frontend/tui/runtime_access_management.py::RuntimeAccessManagementScreen._retain_self_lock_after_human_refusal",
             "host/frontend/tui/runtime_account_session.py::read_runtime_account_session",

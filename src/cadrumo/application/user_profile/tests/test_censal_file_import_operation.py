@@ -96,7 +96,7 @@ def test_file_import_request_refuses_unmapped_misprovenanced_or_incomplete_facts
         CensalFileImportOperationRequest(profile_id=uuid4(), facts=fact_values)
 
 
-def test_file_import_definition_uses_secure_nonreplayable_input_and_commit_access() -> None:
+def test_file_import_definition_uses_secure_input_an_idempotent_submission_and_commit_access() -> None:
     definition = build_censal_file_import_operation_definition()
     registration = build_censal_file_import_operation_registration(definition)
     profile_id = uuid4()
@@ -118,7 +118,7 @@ def test_file_import_definition_uses_secure_nonreplayable_input_and_commit_acces
 
     assert definition.capabilities.request_storage is OperationRequestStoragePolicy.SECURE_REFERENCE
     assert definition.capabilities.sensitive_input is OperationSensitiveInputPolicy.SECURE_REFERENCE
-    assert definition.capabilities.replay is OperationReplayPolicy.NONE
+    assert definition.capabilities.replay is OperationReplayPolicy.IDEMPOTENT_SUBMIT
     assert resolved.request.profile_id == profile_id
     assert resolved.request.action is AccessAction.COMMIT
     assert AccessAction.COMMIT in resolved.policy.actions
