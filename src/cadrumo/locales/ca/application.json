@@ -976,8 +976,8 @@
 "application.modelo.calc_diagnostic.inferred_retencion_rate_unmatched.what_to_do": "Si la diferència va ser una comissió del banc o un descompte, corregeix el registre per no reclamar retenció.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what": "Cadrumo ha estimat una retenció de l'1 % o del 2 % a partir del que faltava en un cobrament, i podria ser una comissió o un descompte.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what_to_do": "Revisa la retenció amb la factura o el certificat del teu client als teus registres, corregeix el registre si és diferent i torna a calcular.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what": "Una compra d'assegurança compta entre les compres exemptes només per la seva prima, sense els impostos ni els recàrrecs del rebut.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "Comprova que la base imposable registrada en aquesta compra sigui només la prima. Si inclou l'impost sobre l'assegurança o els recàrrecs, registra el rebut com una factura amb aquests imports en una línia a part no subjecta a IVA, vincula-la al pagament i torna a calcular.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what": "Un pagament d'assegurança compta sencer entre les compres exemptes: la seva prima inclou els impostos i els recàrrecs que hi pugui haver, perquè no hi ha cap desglossament registrat.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "A la casella només hi va la prima. Si el rebut mostra l'impost sobre l'assegurança o els recàrrecs, divideix el pagament al Llibre en la prima i una part no subjecta a IVA, o registra el rebut com una factura amb aquests imports en una línia a part no subjecta a IVA i vincula-la al pagament. Després, torna a calcular. Si el rebut no els mostra, pots deixar-ho tal com està.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what": "Una compra d'existències es deixa fora de les teves despeses, perquè el teu inventari la declara com a compra d'existències.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what_to_do": "No has de fer res.",
 "application.modelo.calc_diagnostic.invoice_category_counterparty_mismatch.what": "El tractament d'IVA d'una factura no encaixa amb el país del client, així que s'ha deixat fora.",
@@ -1165,7 +1165,7 @@
 "application.modelo.calc_diagnostic_fact.household_rows_incomplete": "{group}: {stated} indicades, {recorded} registrades.",
 "application.modelo.calc_diagnostic_fact.income_family_rows_changed_since_entry": "Les files del llibre d'una família de renda han canviat després que n'introduïssis les xifres a mà; ara té {count} files aquest any, així que torna a introduir-ne les xifres.",
 "application.modelo.calc_diagnostic_fact.instalment_free_gap": "{element}: no hi ha dotació registrada de {start} a {end}. El seu mètode deixa l'import a la teva elecció, de manera que no suma res a la casella {box}.",
-"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "El pagament de l'assegurança del {row_date}, «{row_description}», {row_amount}, compta per la seva base imposable, que ha de ser només la prima.",
+"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "El pagament de l'assegurança del {row_date}, «{row_description}», {row_amount}, compta sencer: la prima inclou els recàrrecs, perquè el desglossament no consta al rebut.",
 "application.modelo.calc_diagnostic_fact.inventory_book_missing": "Falta el llibre d'existències de {year} de la teva activitat en estimació directa, així que no se'n coneixen les existències. A Llibre › Actius › Existències, afegeix el llibre d'existències de {year} i fixa'n el valor de tancament; si no vas tenir existències, afegeix-lo sense existències i fixa el tancament a zero.",
 "application.modelo.calc_diagnostic_fact.inventory_books_do_not_match_activities": "Llibres d'existències de {year}: {count}. No n'hi ha un per a cada activitat en estimació directa del teu perfil. Revisa les activitats al perfil i els llibres a Llibre › Actius › Existències.",
 "application.modelo.calc_diagnostic_fact.inventory_closing_unrecorded": "Un llibre d'existències de {year} no té fixat el valor de tancament. A Llibre › Actius › Existències, fixa el valor de tancament de {year} de cada llibre.",
@@ -2908,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "dfd14c33dbaacbdb910cae98a913df0e89690bcebeebbb4248072239dc650be4"
+"source_sha256": "6b09d01c827cc7f903bf85494044f78c424b7ffd7cc74239417ff3567d71557d"
 }

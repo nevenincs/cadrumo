@@ -976,8 +976,8 @@
 "application.modelo.calc_diagnostic.inferred_retencion_rate_unmatched.what_to_do": "Si la diferencia fue una comisión del banco o un descuento, corrige el registro para no reclamar retención.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what": "Cadrumo ha estimado una retención del 1 % o del 2 % a partir de lo que faltaba en un cobro, y podría ser una comisión o un descuento.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what_to_do": "Revisa la retención con la factura o el certificado de tu cliente en tus registros, corrige el registro si es distinta y vuelve a calcular.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what": "Una compra de seguro cuenta entre las compras exentas solo por su prima, sin los impuestos ni los recargos del recibo.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "Comprueba que la base imponible registrada en esa compra sea solo la prima. Si incluye el impuesto sobre el seguro o los recargos, registra el recibo como una factura con ellos en una línea aparte no sujeta a IVA, vincúlala al pago y vuelve a calcular.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what": "Un pago de seguro cuenta entero entre las compras exentas: su prima incluye los impuestos y los recargos que haya, porque no hay ningún desglose registrado.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "En la casilla solo va la prima. Si el recibo muestra el impuesto sobre el seguro o los recargos, divide el pago en el Libro en la prima y una parte no sujeta a IVA, o registra el recibo como una factura con ellos en una línea aparte no sujeta a IVA y vincúlala al pago. Después, vuelve a calcular. Si el recibo no los muestra, puedes dejarlo como está.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what": "Una compra de existencias se deja fuera de tus gastos, porque tu inventario la declara como compra de existencias.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what_to_do": "No tienes que hacer nada.",
 "application.modelo.calc_diagnostic.invoice_category_counterparty_mismatch.what": "El tratamiento de IVA de una factura no encaja con el país del cliente, así que se ha dejado fuera.",
@@ -1165,7 +1165,7 @@
 "application.modelo.calc_diagnostic_fact.household_rows_incomplete": "{group}: {stated} indicadas, {recorded} registradas.",
 "application.modelo.calc_diagnostic_fact.income_family_rows_changed_since_entry": "Las filas del libro de una familia de renta han cambiado después de que introdujeras sus cifras a mano; ahora tiene {count} filas este año, así que vuelve a introducir sus cifras.",
 "application.modelo.calc_diagnostic_fact.instalment_free_gap": "{element}: no hay dotación registrada de {start} a {end}. Su método deja el importe a tu elección, así que no suma nada a la casilla {box}.",
-"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "El pago del seguro del {row_date}, «{row_description}», {row_amount}, cuenta por su base imponible, que tiene que ser solo la prima.",
+"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "El pago del seguro del {row_date}, «{row_description}», {row_amount}, cuenta entero: la prima incluye los recargos, porque el desglose no figura en el recibo.",
 "application.modelo.calc_diagnostic_fact.inventory_book_missing": "Falta el libro de existencias de {year} de tu actividad en estimación directa, así que no se conocen sus existencias. En Libro › Activos › Existencias, añade el libro de existencias de {year} y fija su valor de cierre; si no tuviste existencias, añádelo sin existencias y fija el cierre a cero.",
 "application.modelo.calc_diagnostic_fact.inventory_books_do_not_match_activities": "Libros de existencias de {year}: {count}. No hay uno por cada actividad en estimación directa de tu perfil. Revisa tus actividades en el perfil y los libros en Libro › Activos › Existencias.",
 "application.modelo.calc_diagnostic_fact.inventory_closing_unrecorded": "Un libro de existencias de {year} no tiene fijado su valor de cierre. En Libro › Activos › Existencias, fija el valor de cierre de {year} de cada libro.",
@@ -2908,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "fe757bd271d3430f91b8a9cde05f7f9ba8167356f441322f4d0aec5dd892786c"
+"source_sha256": "9b5dfb77d087ee15268e90ff65727717c17eba8489193a2ae88f839bf9bc2e09"
 }

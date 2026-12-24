@@ -2217,12 +2217,15 @@ application:
         what_to_do: Revisa la retenció amb la factura o el certificat del teu client
           als teus registres, corregeix el registre si és diferent i torna a calcular.
       insurance_premium_declared:
-        what: Una compra d'assegurança compta entre les compres exemptes només per
-          la seva prima, sense els impostos ni els recàrrecs del rebut.
-        what_to_do: Comprova que la base imposable registrada en aquesta compra sigui
-          només la prima. Si inclou l'impost sobre l'assegurança o els recàrrecs,
-          registra el rebut com una factura amb aquests imports en una línia a part
-          no subjecta a IVA, vincula-la al pagament i torna a calcular.
+        what: 'Un pagament d''assegurança compta sencer entre les compres exemptes:
+          la seva prima inclou els impostos i els recàrrecs que hi pugui haver, perquè
+          no hi ha cap desglossament registrat.'
+        what_to_do: A la casella només hi va la prima. Si el rebut mostra l'impost
+          sobre l'assegurança o els recàrrecs, divideix el pagament al Llibre en la
+          prima i una part no subjecta a IVA, o registra el rebut com una factura
+          amb aquests imports en una línia a part no subjecta a IVA i vincula-la al
+          pagament. Després, torna a calcular. Si el rebut no els mostra, pots deixar-ho
+          tal com està.
       inventory_book_claimed_purchase:
         what: Una compra d'existències es deixa fora de les teves despeses, perquè
           el teu inventari la declara com a compra d'existències.
@@ -2713,8 +2716,9 @@ application:
       instalment_free_gap: '{element}: no hi ha dotació registrada de {start} a {end}.
         El seu mètode deixa l''import a la teva elecció, de manera que no suma res
         a la casella {box}.'
-      insurance_premium_declared: El pagament de l'assegurança del {row_date}, «{row_description}»,
-        {row_amount}, compta per la seva base imposable, que ha de ser només la prima.
+      insurance_premium_declared: 'El pagament de l''assegurança del {row_date}, «{row_description}»,
+        {row_amount}, compta sencer: la prima inclou els recàrrecs, perquè el desglossament
+        no consta al rebut.'
       inventory_book_missing: Falta el llibre d'existències de {year} de la teva activitat
         en estimació directa, així que no se'n coneixen les existències. A Llibre
         › Actius › Existències, afegeix el llibre d'existències de {year} i fixa'n

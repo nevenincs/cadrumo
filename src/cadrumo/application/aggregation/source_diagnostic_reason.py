@@ -93,7 +93,8 @@ CalculationSourceDiagnosticReason = Literal[
     "unrouted_declarable_quantity",
     # What the annual summary's box for exempt purchases leaves out or rests on:
     # a 0 % purchase in an edition whose instructions name exempt ones only, an
-    # insurance purchase counted by its premium alone, and a purchase its spending
+    # insurance purchase whose premium nothing separates from its surcharges, and a
+    # purchase its spending
     # category reads as exempt but its IVA category does not. Each states what the
     # filer may correct by hand; none withholds filing.
     "zero_rate_purchase_without_box",

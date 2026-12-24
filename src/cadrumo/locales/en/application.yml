@@ -2118,12 +2118,14 @@ application:
         what_to_do: Check the withholding against your client's invoice or certificate
           in your records, correct the record if it differs, and calculate again.
       insurance_premium_declared:
-        what: An insurance purchase counts among the exempt purchases by its premium
-          alone, without the taxes and surcharges on the receipt.
-        what_to_do: Check that the taxable base recorded for that purchase is the
-          premium alone. If it includes the insurance tax or the surcharges, record
-          the receipt as an invoice with them on a separate line not subject to IVA,
-          link it to the payment and calculate again.
+        what: 'An insurance payment counts in full among the exempt purchases: its
+          premium includes any taxes and surcharges, because no split is recorded.'
+        what_to_do: Only the premium belongs in the box. If the receipt shows the
+          insurance tax or the surcharges, split the payment in the ledger into the
+          premium and a part not subject to IVA, or record the receipt as an invoice
+          with them on a separate line not subject to IVA and link it to the payment.
+          Then calculate again. If the receipt does not show them, you can leave it
+          as it is.
       inventory_book_claimed_purchase:
         what: A purchase of stock is left out of your expenses, because your inventory
           declares it as a purchase of stock.
@@ -2592,8 +2594,9 @@ application:
         so enter its figures again.
       instalment_free_gap: '{element}: no depreciation charge is recorded from {start}
         to {end}. Its method leaves the amount to you, so it adds nothing to box {box}.'
-      insurance_premium_declared: The insurance payment of {row_date}, “{row_description}”,
-        {row_amount}, counts by its taxable base, which has to be the premium alone.
+      insurance_premium_declared: 'The insurance payment of {row_date}, “{row_description}”,
+        {row_amount}, counts in full: the premium includes the surcharges, because
+        the split is not on the receipt.'
       inventory_book_missing: Your activity in direct assessment has no {year} stock
         book, so its stock is unknown. In Ledger › Assets › Stock, add the {year}
         stock book and set its closing value; if you held no stock, add it with no

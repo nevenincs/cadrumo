@@ -2266,11 +2266,17 @@ required_text = ["modelo 390"]
 # (LIVA arts. 4 and 5), so the box draws the business share of each base; the
 # deducible bases of boxes [605] to [635] stay whole. No exemption-article axis is
 # declared: the instructions name the whole of art. 20.
+#
+# The amount asked for is that of the exempt acquisition. In an insurance receipt
+# that is the premium: Ley 13/1996 art. 12.Ocho.b) keeps out of it the surcharges
+# for the Consorcio de Compensación de Seguros and the taxes that fall on it, and
+# neither is an acquisition LIVA art. 20 exempts. A line or a part of a payment
+# recorded as not subject to IVA therefore stays out of the box.
 [[revisions."2022".bindings]]
 id = "modelo-390-especificas-adquisiciones-interiores-exentas-base"
 provider = { kind = "ledger_iva_aggregation", categories = ["domestic_exempt"], rate_kinds = ["zero", "exempt"], flow_direction = "soportado", fact = "business_share_base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"] }
 value = { data_type = "money", channel = "decimal" }
-legal_refs = ["ley-37-1992:art-20", "rd-1624-1992:art-71", "orden-eha-3111-2009:art-1"]
+legal_refs = ["ley-37-1992:art-20", "ley-13-1996:art-12", "rd-1624-1992:art-71", "orden-eha-3111-2009:art-1"]
 additional_source_refs = ["aeat-modelo-390-instructions-2023", "boe-modelo-390-2009-form"]
 
 [[revisions."2022".bindings.source_citations]]
