@@ -299,6 +299,25 @@ def test_an_invoice_judged_from_remembered_answers_is_judged_as_one_asked_about_
     assert len(stored) <= refused < len(records) - len(stored)
 
 
+def test_a_line_naming_a_rate_the_registry_does_not_declare_refuses_its_invoice_and_no_other(
+    operation: GovernedFactSource,
+) -> None:
+    records = _stored_records(_stored_json(_rich_payloads(), authority=operation))
+    broken, *others = records
+    lines = TypeAdapter(list[dict[str, object]]).validate_python(records[broken]["lines"])
+    records[broken]["lines"] = [{**lines[0], "iva_rate": "RATE_SINCE_WITHDRAWN"}, *lines[1:]]
+    catalogue = decode_authenticated_invoice_catalogue(records, authority=operation)
+
+    read = catalogue.values_or_refused(authority=operation)
+
+    assert read[broken] is None
+    assert others
+    assert all(read[invoice_id] is not None for invoice_id in others)
+    with pytest.raises(InvoiceValidationError) as refusal:
+        catalogue.require(broken, authority=operation)
+    assert refusal.value.context == {"invoice_id": broken, "field": "iva_rate"}
+
+
 @pytest.mark.parametrize("kind", [None, *InvoiceKind])
 def test_a_refused_record_is_answered_as_refused_and_another_kind_is_passed_over(
     kind: InvoiceKind | None, operation: GovernedFactSource

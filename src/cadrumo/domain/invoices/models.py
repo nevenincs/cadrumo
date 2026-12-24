@@ -471,13 +471,18 @@ class InvoiceLine(BaseModel):
         """Validate this line's IVA rate token and optional OSS rate kind against ``authority``."""
         selected = require_explicit_authority(authority, subject="InvoiceLine")
         effective = today_madrid()
-        answer_once(
-            resolve_iva_rate_token,
-            self.iva_rate.value,
-            effective,
-            authority=selected,
-            memo=memo,
-        )
+        try:
+            answer_once(
+                resolve_iva_rate_token,
+                self.iva_rate.value,
+                effective,
+                authority=selected,
+                memo=memo,
+            )
+        except RegistryValidationError as exc:
+            raise InvoiceValidationError(
+                "iva_rate must be declared by the facts registry", context={"field": "iva_rate"}
+            ) from exc
         if self.oss_rate_kind is not None:
             answer_once(
                 require_iva_rate_kind,
