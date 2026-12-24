@@ -132,6 +132,21 @@ def _processor_seconds(processes: list[psutil.Process]) -> float:
     return total
 
 
+def _switches(processes: list[psutil.Process]) -> int:
+    """Count the times the processes' threads were switched in.
+
+    Processor time is charged in whole clock ticks, so a read that costs less
+    than one tick can leave it unchanged. A second process waiting on its pipe
+    is switched in only when the worker sends it something, and every switch
+    is counted.
+    """
+    total = 0
+    for process in processes:
+        switches = process.num_ctx_switches()
+        total += int(switches.voluntary) + int(switches.involuntary)
+    return total
+
+
 def _statement(path: Path, *, rows: int = _ROWS, month: int = 3) -> None:
     lines = ["date,payee,reference,amount,currency,memo"]
     lines.extend(
@@ -181,29 +196,29 @@ def _signed_in(tmp_path: Path, name: str) -> Generator[tuple[FrontendClient, str
 
 
 def _quiet_second_processes() -> list[psutil.Process]:
-    """Wait until a second process has started and none is using the processor, and return them."""
+    """Wait until a second process has started and none is using the processor or switched in, and return them."""
     deadline = time.monotonic() + _BUDGET_SECONDS
     while True:
         assert time.monotonic() < deadline, "no second process became ready"
         second = _second_processes()
         if second:
-            settled = _processor_seconds(second)
+            settled = (_processor_seconds(second), _switches(second))
             time.sleep(0.5)
-            if _processor_seconds(second) == settled:
+            if (_processor_seconds(second), _switches(second)) == settled:
                 return second
         time.sleep(0.1)
 
 
 def _read_in_second_process(client: FrontendClient, definition_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Run one read and require that a second process, idle before it, spent processor time on it."""
+    """Run one read and require that a second process, idle before it, answered it."""
     deadline = time.monotonic() + _BUDGET_SECONDS
     while True:
         assert time.monotonic() < deadline, f"{definition_id} never ran in a second process"
         second = _quiet_second_processes()
-        settled = _processor_seconds(second)
+        settled = _switches(second)
         document = _run(client, definition_id, payload)
         assert document is not None
-        if _processor_seconds(second) > settled:
+        if _switches(second) > settled:
             return document
 
 
@@ -283,11 +298,11 @@ def test_reads_are_served_beside_a_running_write_and_writes_take_turns_in_arriva
         # Each read is answered while the first write still runs and the others wait their turn behind it.
         second = _quiet_second_processes()
         for read, unchanged in zip(reads, answered, strict=True):
-            settled = _processor_seconds(second)
+            settled = _switches(second)
             during = _run(client, *read)
             waiting = [_observe(client, operation_id).terminal_condition for operation_id in (first, refused, last)]
             assert waiting == [None, None, None], read[0]
-            assert _processor_seconds(second) > settled, read[0]
+            assert _switches(second) > settled, read[0]
             # The import adds another quarter's rows, so what these reads answer for the first quarter stands.
             assert during == unchanged, read[0]
 
