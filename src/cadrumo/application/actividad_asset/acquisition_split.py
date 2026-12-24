@@ -205,10 +205,17 @@ def kept_part_revision(
     )
 
 
+_CENT = Decimal("0.01")
 _PARTS_DO_NOT_ADD_UP_LOCALE_KEYS = {
     "taxable_base": "ledger.actividad_asset.errors.split_acquisition_bases_do_not_add_up",
     "iva_amount": "ledger.actividad_asset.errors.split_acquisition_iva_does_not_add_up",
 }
+
+
+def _with_cents(amount: Decimal) -> Decimal:
+    """Write an amount with its cents, which a stored figure may omit; a finer figure keeps its digits."""
+    in_cents = amount.quantize(_CENT)
+    return in_cents if in_cents == amount else amount
 
 
 def _require_parts_add_up(parent: Transaction, parts: Sequence[AcquisitionPart]) -> None:
@@ -219,5 +226,5 @@ def _require_parts_add_up(parent: Transaction, parts: Sequence[AcquisitionPart])
         if total != stated:
             raise ActividadAssetValidationError(
                 translated_message=_PARTS_DO_NOT_ADD_UP_LOCALE_KEYS[field],
-                context={"stated": stated, "parts": total},
+                context={"stated": _with_cents(stated), "parts": _with_cents(total)},
             )
