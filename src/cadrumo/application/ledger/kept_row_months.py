@@ -252,11 +252,7 @@ def period_kept_rows[RowT: KeptRow](
     if stamps is None:
         return None
     store = _ForgivingStore(reached)
-    months = {
-        month: stamp
-        for month, stamp in stamps.items()
-        if period.start_date <= month_span(month)[1] and month_span(month)[0] <= period.end_date
-    }
+    months = _months_of(period, stamps)
     derived: dict[str, tuple[RowT, ...]] = {}
 
     def derive_month(month: str) -> tuple[RowT, ...]:
@@ -301,6 +297,60 @@ def period_kept_rows[RowT: KeptRow](
     return PeriodKeptRows(rows=kept, window_ids=window_ids)
 
 
+def _months_of(period: Period, stamps: Mapping[str, MonthStamp]) -> dict[str, MonthStamp]:
+    """Return the stamped months any day of ``period`` falls in."""
+    return {
+        month: stamp
+        for month, stamp in stamps.items()
+        if period.start_date <= month_span(month)[1] and month_span(month)[0] <= period.end_date
+    }
+
+
+def prepare_period_kept_rows[RowT: KeptRow](
+    repository: TransactionCatalogueRepositoryProtocol,
+    period: Period,
+    *,
+    kind: str,
+    inputs: str,
+    derivation: str,
+    rows: TypeAdapter[tuple[RowT, ...]],
+    derive: Callable[[TransactionCatalogue], tuple[RowT, ...]],
+    operation: PinnedAuthorityOperation,
+    going_on: Callable[[], bool],
+) -> bool:
+    """Derive and keep, one month at a time, the months of ``period`` not current; whether none was left.
+
+    This is what a session does ahead of the reads, so that the first of them
+    after a start or a change of authority derives nothing inside its call.
+    ``going_on`` is asked before each month and ends the preparation when it
+    answers no. Nothing here is held while a read runs: a read finds the
+    months kept so far current and derives the others itself, as
+    :func:`period_kept_rows` does, and a month both derive is kept by
+    whichever comes first. The arguments are those of :func:`period_kept_rows`.
+    """
+    reached = month_results_of(repository)
+    if reached is None or not period.has_date_span():
+        return True
+    stamps = _month_stamps(reached, kind=kind)
+    if stamps is None:
+        return True
+    store = _ForgivingStore(reached)
+
+    def derive_payload(month: str) -> bytes:
+        start, end = month_span(month)
+        filed = repository.load_by_ids(store.transaction_ids_filed_in(start, end), operation=operation)
+        return zlib.compress(rows.dump_json(derive(filed)), 1)
+
+    months = _months_of(period, stamps)
+    for month in sorted(months):
+        if not going_on():
+            return False
+        current_month_results(
+            {month: months[month]}, kind=kind, inputs=inputs, store=store, derive=derive_payload, derivation=derivation
+        )
+    return True
+
+
 def _read_month[RowT](payload: bytes, *, rows: TypeAdapter[tuple[RowT, ...]]) -> tuple[RowT, ...] | None:
     """Return the rows ``payload`` holds, or ``None`` when this code cannot read them."""
     try:
@@ -309,4 +359,4 @@ def _read_month[RowT](payload: bytes, *, rows: TypeAdapter[tuple[RowT, ...]]) ->
         return None
 
 
-__all__ = ["KeptRow", "KeptRowFacts", "PeriodKeptRows", "period_kept_rows"]
+__all__ = ["KeptRow", "KeptRowFacts", "PeriodKeptRows", "period_kept_rows", "prepare_period_kept_rows"]

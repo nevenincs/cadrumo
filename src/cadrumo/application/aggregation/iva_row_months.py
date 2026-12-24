@@ -21,7 +21,7 @@ It works with :class:`Transaction`, :class:`TransactionCatalogue`, :class:`Invoi
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, TypeAdapter
@@ -33,7 +33,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from ...domain.transactions.models import Transaction, TransactionCatalogue
-from ..ledger.kept_row_months import KeptRowFacts, period_kept_rows
+from ..ledger.kept_row_months import KeptRowFacts, period_kept_rows, prepare_period_kept_rows
 from ..ledger.month_results import KeepsMonthResults
 from .exempt_category_purchase import ExemptCategoryPurchase, split_groups_with_an_amount_not_subject
 from .invoice_iva_source import period_invoice_iva_side
@@ -147,6 +147,41 @@ def iva_row_months_inputs(operation: PinnedAuthorityOperation) -> str:
     )
 
 
+def prepare_iva_row_months(
+    repository: TransactionCatalogueRepositoryProtocol,
+    period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
+    going_on: Callable[[], bool],
+) -> bool:
+    """Keep ahead of its aggregation the months of ``period`` not current, one at a time; whether none was left.
+
+    ``going_on`` is asked before each month. A bucket that keeps no month has nothing to prepare.
+    """
+    if not isinstance(repository, KeepsMonthResults):
+        return True
+    return prepare_period_kept_rows(
+        repository,
+        period,
+        kind=f"iva-rows-{period.code}",
+        inputs=iva_row_months_inputs(operation),
+        derivation=IVA_ROW_MONTHS_DERIVATION,
+        rows=_ROWS,
+        derive=_deriving(period, operation),
+        operation=operation,
+        going_on=going_on,
+    )
+
+
+def _deriving(
+    period: Period, operation: PinnedAuthorityOperation
+) -> Callable[[TransactionCatalogue], tuple[KeptIvaRow, ...]]:
+    def derive(rows: TransactionCatalogue) -> tuple[KeptIvaRow, ...]:
+        return tuple(kept_iva_row(transaction, period=period, operation=operation) for transaction in rows.values())
+
+    return derive
+
+
 def kept_iva_ledger_aggregation(
     *,
     bucket_id: str,
@@ -180,9 +215,6 @@ def kept_iva_ledger_aggregation(
     if not isinstance(repository, KeepsMonthResults):
         return None
 
-    def derive(rows: TransactionCatalogue) -> tuple[KeptIvaRow, ...]:
-        return tuple(kept_iva_row(transaction, period=period, operation=operation) for transaction in rows.values())
-
     kept = period_kept_rows(
         repository,
         period,
@@ -190,7 +222,7 @@ def kept_iva_ledger_aggregation(
         inputs=iva_row_months_inputs(operation),
         derivation=IVA_ROW_MONTHS_DERIVATION,
         rows=_ROWS,
-        derive=derive,
+        derive=_deriving(period, operation),
         operation=operation,
     )
     if kept is None:
@@ -308,4 +340,5 @@ __all__ = [
     "iva_row_months_inputs",
     "kept_iva_ledger_aggregation",
     "kept_iva_row",
+    "prepare_iva_row_months",
 ]

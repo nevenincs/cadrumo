@@ -34,6 +34,7 @@ from .....application.aggregation.iva_row_months import (
     KeptIvaRow,
     iva_row_months_inputs,
     kept_iva_row,
+    prepare_iva_row_months,
 )
 from .....core.config import override_settings
 from .....core.hashing import content_hash_hex
@@ -340,6 +341,45 @@ def test_a_ledger_whose_months_are_not_held_is_aggregated_from_every_row(world: 
     world.stop_holding_month_totals()
 
     world.assert_every_period_equal()
+    assert world.rows.store.derived == []
+
+
+def test_a_period_prepared_month_by_month_serves_a_read_at_any_point_and_leaves_it_nothing_to_derive(
+    world: _World,
+) -> None:
+    annual = world.period("0A")
+    expected = world.from_every_row(annual)
+    asked: list[int] = []
+
+    def for_two_months() -> bool:
+        asked.append(len(asked))
+        return len(asked) <= 2
+
+    stopped = prepare_iva_row_months(world.rows, annual, operation=world.operation, going_on=for_two_months)
+
+    assert not stopped
+    prepared = sorted(world.rows.store.derived)
+    assert prepared == [date(world.year, 1, 1), date(world.year, 2, 1)]
+    # A read issued while the preparation is under way: the two months it kept are served, the rest derived.
+    world.rows.store.derived.clear()
+    assert world.from_months(annual) == expected
+    assert world.rows.store.derived
+    assert not set(world.rows.store.derived).intersection(prepared)
+
+    for month in (1, 2, 3):
+        world.plant_rows("0A", month_of(world.year, month), b"kept before the authority changed", inputs="earlier")
+    world.rows.store.derived.clear()
+    assert prepare_iva_row_months(world.rows, annual, operation=world.operation, going_on=lambda: True)
+    assert sorted(world.rows.store.derived) == [date(world.year, month, 1) for month in (1, 2, 3)]
+    world.rows.store.derived.clear()
+    assert world.from_months(annual) == expected
+    assert world.rows.store.derived == []
+
+
+def test_a_ledger_whose_months_are_not_held_has_nothing_to_prepare(world: _World) -> None:
+    world.stop_holding_month_totals()
+
+    assert prepare_iva_row_months(world.rows, world.period("0A"), operation=world.operation, going_on=lambda: True)
     assert world.rows.store.derived == []
 
 

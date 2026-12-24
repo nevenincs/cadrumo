@@ -34,6 +34,7 @@ from .....application.ledger.preflight_row_months import (
     KeptPreflightRow,
     kept_preflight_row,
     preflight_row_months_inputs,
+    prepare_preflight_row_months,
 )
 from .....core.config import override_settings
 from .....core.hashing import content_hash_hex
@@ -172,6 +173,39 @@ def world(secure_objects: SecureObjectRepository, authority_operation: PinnedAut
 
 def _reasons(report: dict[str, Any]) -> set[str]:
     return {issue["reason"] for issue in report["issues"]}
+
+
+def test_a_period_prepared_month_by_month_serves_a_check_at_any_point_and_leaves_it_nothing_to_derive(
+    world: _World,
+) -> None:
+    annual = world.period("0A")
+    expected = world.from_every_row(annual)
+    screen = HomeOfficeRatioScreen(world.operation)
+    asked: list[int] = []
+
+    def for_two_months() -> bool:
+        asked.append(len(asked))
+        return len(asked) <= 2
+
+    stopped = prepare_preflight_row_months(
+        world.rows, annual, home_office=screen, operation=world.operation, going_on=for_two_months
+    )
+
+    assert not stopped
+    prepared = sorted(world.rows.store.derived)
+    assert prepared == [date(world.year, 1, 1), date(world.year, 2, 1)]
+    world.rows.store.derived.clear()
+    assert world.from_months(annual) == expected
+    assert world.rows.store.derived
+    assert not set(world.rows.store.derived).intersection(prepared)
+
+    world.rows.store.derived.clear()
+    assert prepare_preflight_row_months(
+        world.rows, annual, home_office=screen, operation=world.operation, going_on=lambda: True
+    )
+    assert world.rows.store.derived == []
+    assert world.from_months(annual) == expected
+    assert world.rows.store.derived == []
 
 
 def test_every_period_from_kept_months_is_the_period_from_every_row_and_derives_a_month_once(world: _World) -> None:

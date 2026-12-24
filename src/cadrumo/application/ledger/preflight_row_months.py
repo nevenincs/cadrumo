@@ -34,7 +34,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_one_stop_shop_gate import one_stop_shop_statement_decides
-from .kept_row_months import KeptRowFacts, PeriodKeptRows, period_kept_rows
+from .kept_row_months import KeptRowFacts, PeriodKeptRows, period_kept_rows, prepare_period_kept_rows
 from .month_results import KeepsMonthResults
 from .preflight import HomeOfficeRatioScreen, LedgerPreflightIssue, issues_for_transaction
 
@@ -145,6 +145,45 @@ class KeptPeriodPreflight:
         return len(checked), issues
 
 
+def _deriving(
+    period: Period, home_office: HomeOfficeRatioScreen, operation: PinnedAuthorityOperation
+) -> Callable[[TransactionCatalogue], tuple[KeptPreflightRow, ...]]:
+    def derive(rows: TransactionCatalogue) -> tuple[KeptPreflightRow, ...]:
+        return tuple(
+            kept_preflight_row(transaction, period=period, home_office=home_office, operation=operation)
+            for transaction in rows.values()
+        )
+
+    return derive
+
+
+def prepare_preflight_row_months(
+    repository: TransactionCatalogueRepositoryProtocol,
+    period: Period,
+    *,
+    home_office: HomeOfficeRatioScreen,
+    operation: PinnedAuthorityOperation,
+    going_on: Callable[[], bool],
+) -> bool:
+    """Keep ahead of its preflight the months of ``period`` not current, one at a time; whether none was left.
+
+    ``going_on`` is asked before each month. A bucket that keeps no month has nothing to prepare.
+    """
+    if not isinstance(repository, KeepsMonthResults):
+        return True
+    return prepare_period_kept_rows(
+        repository,
+        period,
+        kind=f"preflight-rows-{period.code}",
+        inputs=preflight_row_months_inputs(operation),
+        derivation=PREFLIGHT_ROW_MONTHS_DERIVATION,
+        rows=_ROWS,
+        derive=_deriving(period, home_office, operation),
+        operation=operation,
+        going_on=going_on,
+    )
+
+
 def kept_period_preflight(
     repository: TransactionCatalogueRepositoryProtocol,
     period: Period,
@@ -164,13 +203,6 @@ def kept_period_preflight(
     """
     if not isinstance(repository, KeepsMonthResults):
         return None
-
-    def derive(rows: TransactionCatalogue) -> tuple[KeptPreflightRow, ...]:
-        return tuple(
-            kept_preflight_row(transaction, period=period, home_office=home_office, operation=operation)
-            for transaction in rows.values()
-        )
-
     kept = period_kept_rows(
         repository,
         period,
@@ -178,7 +210,7 @@ def kept_period_preflight(
         inputs=preflight_row_months_inputs(operation),
         derivation=PREFLIGHT_ROW_MONTHS_DERIVATION,
         rows=_ROWS,
-        derive=derive,
+        derive=_deriving(period, home_office, operation),
         operation=operation,
     )
     if kept is None:
@@ -202,4 +234,5 @@ __all__ = [
     "kept_period_preflight",
     "kept_preflight_row",
     "preflight_row_months_inputs",
+    "prepare_preflight_row_months",
 ]

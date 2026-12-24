@@ -1095,7 +1095,69 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         stored = False
         if store is not None and ports is not None and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue):
             stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
-        return self._refresh_kept_readiness(memory) or stored
+        stored = self._refresh_kept_readiness(memory) or stored
+        # No read serves a row month by itself, so preparing them stores nothing a read is told of.
+        self._prepare_kept_row_months(memory)
+        return stored
+
+    def _prepare_kept_row_months(self, memory: WorkbenchCaptureMemory) -> None:
+        """Keep ahead of its calculation the row months each declaration's period reads, newest period first.
+
+        A calculation derives what a month's rows yield whenever the month is
+        not kept current, which is every month after a start under a new
+        authority. Preparing them here, a month at a time and only while no
+        request is being served, leaves the first calculation nothing to
+        derive. A calculation issued meanwhile is served as ever: it finds the
+        months kept so far and derives the rest itself.
+        """
+        from ..core.aggregation import BindingSourceKind
+        from ..core.period import Period, StandardPeriodCode
+        from .aggregation.iva_row_months import prepare_iva_row_months
+        from .ledger.preflight import HomeOfficeRatioScreen
+        from .ledger.preflight_row_months import prepare_preflight_row_months
+        from .modelo.calculate_input import revision_for_work_unit
+
+        ports = self.ledger_action_ports
+        if ports is None:
+            return
+
+        def going_on() -> bool:
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_STORED_ANSWERS_REFRESH_QUIET_SECONDS)
+
+        rows = ports.transaction_repository
+        try:
+            units = sorted(
+                (unit for unit in self.work_unit_repository.load().values() if unit.period.has_date_span()),
+                key=lambda unit: (unit.period.end_date, unit.period.start_date),
+                reverse=True,
+            )
+            prepared: set[tuple[str, Period]] = set()
+            for unit in units:
+                wanted = [("preflight", unit.period)]
+                bindings = revision_for_work_unit(unit, operation=self.operation).bindings
+                if any(binding.source is BindingSourceKind.LEDGER_IVA_AGGREGATION for binding in bindings):
+                    year = Period.from_year_and_code(unit.period.filing_year, StandardPeriodCode.ANNUAL.value)
+                    wanted += [("iva", unit.period), ("iva", year)]
+                for kind, period in wanted:
+                    if (kind, period) in prepared:
+                        continue
+                    prepared.add((kind, period))
+                    went_through = (
+                        prepare_iva_row_months(rows, period, operation=self.operation, going_on=going_on)
+                        if kind == "iva"
+                        else prepare_preflight_row_months(
+                            rows,
+                            period,
+                            home_office=HomeOfficeRatioScreen(self.operation),
+                            operation=self.operation,
+                            going_on=going_on,
+                        )
+                    )
+                    if not went_through:
+                        return
+        except Exception as error:
+            # The calculation that reads a month derives it itself and reports any failure there.
+            diagnostic_event(_LOGGER, "kept_row_months_preparation_failed", fields=diagnostic_error_fields(error))
 
     def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> bool:
         """Check the readiness periods a write reached or none kept yet, deferring to the requests being served.
