@@ -16,17 +16,11 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.live.filed_data import FiledDataListingRow
 from ....application.live.filed_held_state import FiledHeldState
-from ....application.live.filed_history_discovery import (
-    FiledHistoryDiscoveryPair,
-    FiledHistoryDiscoveryReport,
-    FiledHistoryRegisterFiling,
-    FiledHistoryUnansweredPair,
-)
 from ....application.live.filed_read_operation import (
     FILED_DISCOVER_DEFINITION_ID,
     FILED_LIST_DEFINITION_ID,
+    FiledDiscoverExpectedPublicV1,
     FiledDiscoverFilingPublicV1,
-    FiledDiscoverPairPublicV1,
     FiledDiscoverPublicResultV1,
     FiledDiscoverRequest,
     FiledDiscoverUnansweredPublicV1,
@@ -35,7 +29,6 @@ from ....application.live.filed_read_operation import (
     FiledListPublicResultV1,
     FiledListRequest,
 )
-from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....core.period import Period
@@ -90,17 +83,19 @@ def _list_projection() -> FiledListPublicResultV1:
 
 def _discover_projection() -> FiledDiscoverPublicResultV1:
     return FiledDiscoverPublicResultV1(
-        filed=(FiledDiscoverFilingPublicV1(modelo="303", ejercicio=_YEAR, declaration_count=4),),
+        filed=(
+            FiledDiscoverFilingPublicV1(
+                modelo="303", ejercicio=_YEAR, declaration_count=4, periods=("1T", "2T", "3T", "4T")
+            ),
+        ),
         searched_count=2,
         unanswered=(FiledDiscoverUnansweredPublicV1(modelo="100", ejercicio=_YEAR),),
         offered_modelos_not_read=("005",),
-        pairs=(
-            FiledDiscoverPairPublicV1(
-                modelo="303",
-                ejercicio=_YEAR,
-                signals=(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,),
-            ),
+        expected=(
+            FiledDiscoverExpectedPublicV1(modelo="303", ejercicio=_YEAR, filed=True),
+            FiledDiscoverExpectedPublicV1(modelo="100", ejercicio=_YEAR, filed=None),
         ),
+        offered_only_count=3,
         profile_year_span_determined=True,
         register_options_read=True,
         scoping_signal=RegisterScopingSignal.INCONCLUSIVE,
@@ -225,28 +220,14 @@ def test_list_scope_or_receipt_mismatch_refuses_correlated_operation(
     assert error.value.context["reason"] == RefusalCode.INVALID_FRAME.value
 
 
-def test_discover_submits_exact_profile_and_restores_report(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_discover_submits_exact_profile_and_returns_the_public_result(monkeypatch: pytest.MonkeyPatch) -> None:
     submitted, bound_profiles = _bind_discover(monkeypatch, _discover_projection())
 
     read = _discover_read()
 
-    expected_pair = FiledHistoryDiscoveryPair(
-        modelo="303",
-        ejercicio=_YEAR,
-        signals=(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY,),
-    )
     assert bound_profiles == [_PROFILE]
     assert read.completion.operation_id == _OPERATION_ID
-    assert read.report == FiledHistoryDiscoveryReport(
-        filed=(FiledHistoryRegisterFiling(modelo="303", ejercicio=_YEAR, declaration_count=4),),
-        searched_count=2,
-        unanswered=(FiledHistoryUnansweredPair(modelo="100", ejercicio=_YEAR),),
-        offered_modelos_not_read=("005",),
-        pairs=(expected_pair,),
-        profile_year_span_determined=True,
-        register_options_read=True,
-        scoping_signal=RegisterScopingSignal.INCONCLUSIVE,
-    )
+    assert read.projection == _discover_projection()
     assert len(submitted) == 1
     request, options = submitted[0]
     assert request == FiledDiscoverRequest(profile_id=_PROFILE)
@@ -328,7 +309,6 @@ def test_discover_command_preserves_result_lines_and_notices(monkeypatch: pytest
     read = bridge.FiledDiscoverRead(
         completion=completion,
         projection=projection,
-        report=bridge.discover_report(projection),
     )
     monkeypatch.setattr(bridge, "read_filed_discover_for_cli", lambda *_args, **_kwargs: read)
     envelopes: list[dict[str, object]] = []
@@ -340,15 +320,15 @@ def test_discover_command_preserves_result_lines_and_notices(monkeypatch: pytest
     envelope = envelopes[0]
     assert envelope["command"] == "app.live.filed.discover"
     result = cast(FiledDiscoverResult, envelope["result"])
-    assert result.pair_count == 1
-    assert result.profile_expected_count == 1
+    assert [(row.modelo, row.periods) for row in result.filed] == [("303", ["1T", "2T", "3T", "4T"])]
+    assert [(row.modelo, row.filed) for row in result.expected] == [("303", True), ("100", None)]
+    assert (result.profile_expected_count, result.offered_only_count) == (2, 3)
     assert result.carries_a_taxpayer_specific_denominator is True
     lines = cast(tuple[str, ...], envelope["lines"])
-    assert "pair_count=1" in lines
-    assert "filed=303\t2025\t4" in lines
+    assert "filed=303\t2025\t4\t1T,2T,3T,4T" in lines
     assert "unanswered=100\t2025" in lines
-    assert any(
-        line.startswith("pair=") and FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY.value in line for line in lines
-    )
+    assert "expected=303\t2025\tfiled=True" in lines
+    assert "expected=100\t2025\tfiled=unknown" in lines
+    assert "offered_only_count=3" in lines
     notices = cast(list[Notice], envelope["notices"])
     assert any(notice.severity is NoticeSeverity.INFO for notice in notices)

@@ -63,6 +63,7 @@ from ...domain.calculations.registry.prorrata_register_catalogue import (
     operator_stated_prior_definitiva_prorrata_provenance,
     prorrata_referenced_provenances,
 )
+from ...domain.calculations.registry.revision_selection_use import RevisionSelectionUse
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.iva.m303_settlement import m303_annual_settlement_order_key
@@ -149,6 +150,7 @@ class _PriorSettlementObservation:
     captured_at: datetime
     source_modelo: str
     source_casilla_id: CasillaId = PRORRATA_PORCENTAJE_CASILLA
+    stamped_for: RevisionSelectionUse = RevisionSelectionUse.OPERATION
 
     def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
         """Validate ``source_modelo`` against ``authority``."""
@@ -382,6 +384,7 @@ def _revision_divergence(
             revision_id=source.stamped_revision_id,
             modelo_year=source.source_filing_year,
             period=source.source_period,
+            selected_for=source.stamped_for,
         ),
         operation=operation,
     )
@@ -437,6 +440,7 @@ def _prior_annual_summary_definitiva(
                 stamped_revision_id=payload.stamped_revision_id,
                 captured_at=payload.captured_at,
                 source_modelo=annual_modelo,
+                stamped_for=payload.stamped_for,
             ),
             authority=operation,
         ),
@@ -479,6 +483,7 @@ def _definitiva_from_activity_rows(
             captured_at=payload.captured_at,
             source_modelo=annual_modelo,
             source_casilla_id=percentage_id,
+            stamped_for=payload.stamped_for,
         ),
         authority=operation,
     )
@@ -569,6 +574,7 @@ def _seed_from_source(
                 revision_id=source.stamped_revision_id,
                 modelo_year=source.source_filing_year,
                 period=source.source_period,
+                selected_for=source.stamped_for,
             ),
         ),
     )
@@ -598,6 +604,9 @@ def _seed_source(
             captured_at=datetime.min,
             source_modelo=seed.source_modelo,
             source_casilla_id=seed.source_casilla_id,
+            stamped_for=next(
+                (ref.selected_for for ref in seed.entry.source_registry_snapshot_refs), RevisionSelectionUse.OPERATION
+            ),
         ),
         authority=operation,
     )
@@ -777,6 +786,7 @@ def _prior_settlement_observations(
                 stamped_revision_id=payload.stamped_revision_id,
                 captured_at=payload.captured_at,
                 source_modelo=periodic_modelo,
+                stamped_for=payload.stamped_for,
             )
         )
     return tuple(

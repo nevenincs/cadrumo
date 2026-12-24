@@ -27,7 +27,6 @@ from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.bindings import (
     IvaCompensationAnnualPartitionRequirement,
-    RegistryModeloObservation,
     iva_compensation_annual_partition_requirement,
 )
 from ...domain.calculations.registry.casilla_membership import undeclared_casilla_ids
@@ -68,7 +67,7 @@ from ..modelo.printed_boxes import printed_boxes
 from ..persistence_errors import PersistenceDegradationError
 from .m303_carry_ingress import M303CarryIngressError, validate_normalized_m303_carry_observation_envelope
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 _log = get_logger(__name__)
 
@@ -84,15 +83,12 @@ def _observed_value(values: Mapping[CasillaId, Decimal], casilla_id: CasillaId) 
 
 
 def _validate_303_observation_casilla_ids(
-    observation: RegistryModeloObservation,
+    envelope: ObservationEnvelopePayload,
     *,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    revision = operation.revision_for_context(
-        observation.modelo,
-        filing_year=observation.filing_year,
-        period=observation.period,
-    )
+    observation = envelope.observation
+    revision = observed_edition(envelope.registry_snapshot_ref, operation=operation)
     invalid = undeclared_casilla_ids(revision, observation.casilla_values)
     if invalid:
         raise RegistryValidationError(
@@ -115,7 +111,7 @@ def period_state_from_303_envelope(
     """Build one FIFO state from a validated filed Modelo 303 envelope."""
     validated = validate_normalized_m303_carry_observation_envelope(envelope, operation=operation)
     observation = validated.observation
-    _validate_303_observation_casilla_ids(observation, operation=operation)
+    _validate_303_observation_casilla_ids(validated, operation=operation)
     values = observation.casilla_values
     generated = _observed_value(values, _303_GENERADA_ID)
     if generated is None:

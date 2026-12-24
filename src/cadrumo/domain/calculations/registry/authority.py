@@ -72,7 +72,7 @@ if TYPE_CHECKING:
     from .schema_catalogues import RegistryCatalogues
     from .schema_exports import ExportLayoutDefinition
     from .schema_form_layouts import FormLayoutDefinition
-    from .schema_references import LegalReference, SourceReference
+    from .schema_references import LegalReference, RegistrySnapshotRef, SourceReference
     from .snapshot_globals import SnapshotGlobalCatalogues, SupportedFilingYearsCatalogue
     from .snapshot_proof import SnapshotCrossCheckProof, SnapshotProofContract
     from .static_inspection import RegistryRevisionInspection
@@ -751,6 +751,39 @@ class PinnedAuthorityOperation:
         grade = reachable_authority_grade(revision.effective_authority_grade, resolution.projection_direction)
         return self.snapshot(modelo_id, filing_year=filing_year, period=period, on=on, grade=grade)
 
+    def filed_document_ref(
+        self,
+        modelo_id: str | Modelo,
+        *,
+        filing_year: int,
+        period: str,
+    ) -> RegistrySnapshotRef:
+        """Return the edition a filed document of this year and period is read and stamped with.
+
+        The one answer for the reader of a document, for the store that takes
+        its figures and for every later reader of them. It is marked as a filed
+        document's only where that document has a design of its own, authored
+        for its year and carrying a file layout; everywhere else it is the
+        edition an operation selects.
+        """
+        from .schema_references import RegistrySnapshotRef
+        from .temporal import select_revision_metadata
+
+        normalized = Modelo(modelo_id).value
+        own = select_revision_metadata(
+            self.modelo_directory(normalized),
+            filing_year=filing_year,
+            period=period,
+            use=RevisionSelectionUse.FILED_DOCUMENT,
+        )
+        selected = self.revision_for_context(normalized, filing_year=filing_year, period=period).id
+        use = RevisionSelectionUse.OPERATION
+        if own.id != selected and self.revision_with_export_layouts(normalized, own.id).export_layouts:
+            selected, use = own.id, RevisionSelectionUse.FILED_DOCUMENT
+        return RegistrySnapshotRef(
+            modelo=normalized, revision_id=selected, modelo_year=filing_year, period=period, selected_for=use
+        )
+
     def filed_document_snapshot(
         self,
         modelo_id: str | Modelo,
@@ -771,17 +804,9 @@ class PinnedAuthorityOperation:
         calculation, a verification or an export of that year resolves to as it
         was.
         """
-        from .temporal import select_revision_metadata
-
         normalized = Modelo(modelo_id).value
-        own = select_revision_metadata(
-            self.modelo_directory(normalized),
-            filing_year=filing_year,
-            period=period,
-            use=RevisionSelectionUse.FILED_DOCUMENT,
-        )
-        operated = self.revision_for_context(normalized, filing_year=filing_year, period=period)
-        if own.id == operated.id or not self.revision_with_export_layouts(normalized, own.id).export_layouts:
+        coordinate = self.filed_document_ref(normalized, filing_year=filing_year, period=period)
+        if coordinate.selected_for is RevisionSelectionUse.OPERATION:
             return self.reading_snapshot(normalized, filing_year=filing_year, period=period)
         return self._shared_snapshot(
             normalized,

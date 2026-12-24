@@ -51,7 +51,6 @@ from ...core.logging import get_logger
 from ...core.period import Period
 from ...core.sync_surface import SyncSurface
 from ...core.time.clock import now, today_madrid
-from ..calculations.observations_repository import ObservationSourceKind
 from ..storage.sync_runs.persist import record_sync_run
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -90,7 +89,13 @@ from .filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
-from .filed_held_state import FiledHeldState, filed_held_state
+from .filed_held_state import (
+    FiledHeldState,
+    filed_document_not_held_reason,
+    filed_document_read_with_its_design,
+    filed_figures_unread_reason,
+    filed_held_states,
+)
 from .filed_history_events import (
     FILED_HISTORY_DECLARATION_PROGRESS_UNIT,
     FILED_HISTORY_DECLARATION_REFUSAL_CODE,
@@ -107,7 +112,6 @@ from .filed_history_events import (
     emit_filed_history_progress,
     emit_filed_history_refusal,
 )
-from .filed_observation_persistence import is_active_filed_observation
 from .filed_observation_ports import FiledObservationPersistencePorts, FiledObservationProtocol
 from .filed_register_ledger import (
     FiledRegisterLedger,
@@ -469,22 +473,37 @@ class _HeldReturns:
     """What the profile holds of the returns one capture lists, each read from custody once."""
 
     ports: FiledObservationPersistencePorts
+    operation: PinnedAuthorityOperation
     _read: dict[tuple[str, int, Period, str], FiledObservationProtocol | None] = field(default_factory=dict)
 
     def observation(self, row: FiledRegisterDeclarationProtocol) -> FiledObservationProtocol | None:
         """Return the stored observation of a listed return, or ``None``."""
-        key = _declaration_key(row)
+        return self._observation(_declaration_key(row))
+
+    def _observation(self, key: tuple[str, int, Period, str]) -> FiledObservationProtocol | None:
         if key not in self._read:
             self._read[key] = self.ports.observation_persistence.held_observation(key)
         return self._read[key]
 
-    def state(self, row: FiledRegisterDeclarationProtocol) -> tuple[FiledHeldState, str | None]:
-        """Return what is held of a listed return, with the recorded reason when something is missing."""
-        return filed_held_state(self.observation(row))
+    def states(self, rows: Sequence[FiledRegisterDeclarationProtocol]) -> dict[str, tuple[FiledHeldState, str | None]]:
+        """Return, by expediente, what is held of the returns of one listing, with the reason for what is missing."""
+        return filed_held_states(
+            rows,
+            held_observation=self._observation,
+            stored_figures=self.ports.calculation_repository.load_observation,
+            operation=self.operation,
+        )
 
     def to_fetch(self, row: FiledRegisterDeclarationProtocol) -> bool:
         """Return whether a listed return's documents are still to be brought from the AEAT."""
-        return self.state(row)[0] is FiledHeldState.NOT_HELD
+        observation = self.observation(row)
+        return observation is None or filed_document_not_held_reason(observation) is not None
+
+    def to_store_again(self, observation: FiledObservationProtocol) -> bool:
+        """Return whether held figures were read from their document as it is read now, so only storing them is left."""
+        return filed_figures_unread_reason(observation) is None and filed_document_read_with_its_design(
+            observation, operation=self.operation
+        )
 
 
 def _held_unread_observations(
@@ -492,11 +511,12 @@ def _held_unread_observations(
     *,
     held: _HeldReturns,
 ) -> tuple[tuple[FiledObservationProtocol, str], ...]:
-    """Return, with its reason, each listed return whose document is held and whose figures were not read."""
+    """Return, with its reason, each listed return whose document is held and whose figures are not in use yet."""
     unread: list[tuple[FiledObservationProtocol, str]] = []
+    states = held.states(rows)
     for row in rows:
         observation = held.observation(row)
-        state, reason = held.state(row)
+        state, reason = states[row.expediente_id]
         if observation is not None and reason is not None and state is FiledHeldState.HELD_FIGURES_UNREAD:
             unread.append((observation, reason))
     return tuple(unread)
@@ -517,63 +537,32 @@ def _report_files_not_brought(
     asked = {_declaration_key(row) for row in asked_now}
     for row in wanted:
         observation = held.observation(row)
-        reason = held.state(row)[1]
+        reason = None if observation is None else filed_document_not_held_reason(observation)
         if observation is not None and reason is not None and _declaration_key(row) not in asked:
             failures.append(filed_document_not_held_failure(observation, reason=reason))
-
-
-def _held_returns_not_in_calculation_history(
-    rows: Sequence[FiledRegisterDeclarationProtocol],
-    *,
-    held: _HeldReturns,
-    ports: FiledObservationPersistencePorts,
-) -> tuple[_ImmediateFiledDeclarationCapture, ...]:
-    """Return the held, read returns of each period whose figures calculation history does not carry.
-
-    They are stored again from what is held, with no request to the AEAT, so a
-    return whose figures could not be taken into calculation history is tried
-    on every sync and reported by each one that fails. A period is left alone
-    when history carries one of its listed returns, when it carries figures
-    that did not come from the register, or when the register lists none of
-    its returns as standing.
-    """
-    by_period: dict[tuple[str, Period], list[FiledObservationProtocol]] = {}
-    for row in rows:
-        observation = held.observation(row)
-        if observation is not None and held.state(row)[0] is FiledHeldState.HELD_AND_READ:
-            by_period.setdefault((observation.modelo, observation.period), []).append(observation)
-    pending: list[_ImmediateFiledDeclarationCapture] = []
-    for (modelo, period), observations in by_period.items():
-        if not any(is_active_filed_observation(observation) for observation in observations):
-            continue
-        stored = ports.calculation_repository.load_observation(modelo, period)
-        if stored is not None and (
-            stored.source_kind is not ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
-            or stored.source_metadata.get("aeat_expediente_id")
-            in {observation.expediente_id for observation in observations}
-        ):
-            continue
-        log.info(
-            "filed declarations stored again for calculation history modelo=%s count=%d", modelo, len(observations)
-        )
-        pending.extend(_ImmediateFiledDeclarationCapture(observation) for observation in observations)
-    return tuple(pending)
 
 
 def _reread_held_unread(
     unread: Sequence[tuple[FiledObservationProtocol, str]],
     *,
+    held: _HeldReturns,
     ports: FiledObservationPersistencePorts,
     failures: list[FiledDataCaptureFailureRow],
     evidence_notices: list[Notice],
 ) -> tuple[_ImmediateFiledDeclarationCapture, ...]:
-    """Read held returns' figures again from the bytes in custody, with no request to the AEAT.
+    """Take held returns' figures from the bytes in custody again, with no request to the AEAT.
 
     A return read now is stored like one just fetched; one that still cannot
-    be read stays reported, with the reason it was kept with.
+    be read stays reported, with the reason it was kept with. One already read
+    whose figures calculation history did not take is stored again as it is,
+    so it is tried on every sync and reported by each one that fails.
     """
     read: list[_ImmediateFiledDeclarationCapture] = []
     for observation, reason in unread:
+        if held.to_store_again(observation):
+            log.info("filed declaration stored again for calculation history modelo=%s", observation.modelo)
+            read.append(_ImmediateFiledDeclarationCapture(observation))
+            continue
         try:
             again = ports.transformation.reread_held(
                 observation, load_artefact=ports.observation_persistence.load_artefact
@@ -647,23 +636,24 @@ async def _fetch_pair_declarations(
     for code, year, answer in listed:
         wanted = tuple(row for row in answer.rows if held is None or held.to_fetch(row))
         within_limit = _declarations_within_limit(wanted, limit=limit, reached_count=reached) or ()
-        # A return held without its figures is neither fetched again nor forgotten.
+        # A return held whose figures are not in use yet is neither fetched again nor forgotten.
         unread = () if held is None else _held_unread_observations(answer.rows, held=held)
-        # Nor is one whose figures calculation history does not carry yet.
-        untaken = () if held is None else _held_returns_not_in_calculation_history(answer.rows, held=held, ports=ports)
         pair_outcomes[code, year] = _pair_outcome(
             code,
             year,
             attempted=asked(code, year),
             completed=True,
             row_count=len(answer.rows),
-            held_count=len(answer.rows) - len(wanted) - len(unread) - len(untaken),
+            held_count=len(answer.rows) - len(wanted) - len(unread),
             limit_skipped_count=len(wanted) - len(within_limit),
         )
-        reread = [
-            *_reread_held_unread(unread, ports=ports, failures=failures, evidence_notices=evidence_notices),
-            *untaken,
-        ]
+        reread = (
+            ()
+            if held is None
+            else _reread_held_unread(
+                unread, held=held, ports=ports, failures=failures, evidence_notices=evidence_notices
+            )
+        )
         reads_nothing = not within_limit or session_ended or (cancelled is not None and cancelled())
         if held is not None:
             _report_files_not_brought(
@@ -802,7 +792,7 @@ async def _capture_filed_data_query_pairs(
     remembers = register_ledger is not None
     ledger = register_ledger.load() if register_ledger is not None else FiledRegisterLedger()
     moment, today = now(), today_madrid()
-    held = _HeldReturns(ports) if remembers and not (full or read_held) else None
+    held = _HeldReturns(ports, operation) if remembers and not (full or read_held) else None
     reading = FiledRegisterReading(ledger=ledger)
     sweep_needed = filed_register_sweep_needed(
         query_pairs, ledger, today=today, moment=moment, answered_since=answered_since, full=full

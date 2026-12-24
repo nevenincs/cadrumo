@@ -89,7 +89,7 @@ class _AvailabilityReport:
 
     items: tuple[_Availability, ...]
     discovered_at: datetime
-    answered_pairs: tuple[tuple[str, int, int | None], ...] = ()
+    answered_pairs: tuple[tuple[str, int, tuple[str, ...] | None], ...] = ()
 
     @property
     def offered_pairs(self) -> tuple[tuple[str, int], ...]:
@@ -582,8 +582,8 @@ def test_discovery_reports_what_the_register_holds_and_asks_only_what_can_be_rea
         ("303", this_year - 1),
         ("303", this_year),
     ]
-    assert [(filing.modelo, filing.ejercicio, filing.declaration_count) for filing in report.filed] == [
-        ("303", this_year - 1, 4)
+    assert [(filing.modelo, filing.ejercicio, filing.declaration_count, filing.periods) for filing in report.filed] == [
+        ("303", this_year - 1, 4, ("1T", "2T", "3T", "4T"))
     ]
     assert report.searched_count == 6
     assert {(pair.modelo, pair.ejercicio) for pair in report.unanswered} == {

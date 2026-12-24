@@ -63,6 +63,11 @@ def nothing_held(_observation_key: tuple[str, int, Period, str]) -> None:
     return
 
 
+def nothing_stored(_modelo: str, _period: Period) -> None:
+    """Read a calculation history that carries no figures."""
+    return
+
+
 @dataclass(frozen=True, slots=True)
 class _InMemoryObservationArtefact:
     """Persisted artefact view returned by the in-memory custody fake."""

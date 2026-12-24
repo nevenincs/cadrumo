@@ -18,6 +18,12 @@ This module is the single implementation of that gate: one law-determined
 re-confirmation, not three parallel copies that can drift across the carry
 sites that use it.
 
+A coordinate says what its edition was selected for. One marked as a filed
+document's is re-confirmed against the edition such a document is read with,
+which :meth:`~domain.calculations.registry.authority.PinnedAuthorityOperation.filed_document_ref`
+decides for the capture and the store as well; every other one against the
+edition an operation selects.
+
 See Also:
     :func:`~application.calculations.binding_prefill.resolve_bindings_from_local_store`
         Previous-filing binding reader that drops unreconfirmable carries.
@@ -33,6 +39,8 @@ from dataclasses import dataclass
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RevisionId
+from ...domain.calculations.registry.revision_selection_use import RevisionSelectionUse
+from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.calculations.registry.temporal import select_revision_metadata
 
@@ -44,6 +52,34 @@ class RevisionCarryOutcome:
     refused: bool
     selected_revision_id: RevisionId | None
     detail: str | None
+
+
+def _selected_revision_id(snapshot_ref: RegistrySnapshotRef, *, operation: PinnedAuthorityOperation) -> RevisionId:
+    if snapshot_ref.selected_for is RevisionSelectionUse.FILED_DOCUMENT:
+        return operation.filed_document_ref(
+            snapshot_ref.modelo, filing_year=snapshot_ref.modelo_year, period=snapshot_ref.period
+        ).revision_id
+    # The stamp is what the work unit holds, so the law revision is the one the
+    # same selection gives it, including the nearest authored edition for a year
+    # no edition authors.
+    return select_revision_metadata(
+        operation.modelo_directory(snapshot_ref.modelo),
+        filing_year=snapshot_ref.modelo_year,
+        period=snapshot_ref.period,
+    ).id
+
+
+def observed_edition(snapshot_ref: RegistrySnapshotRef, *, operation: PinnedAuthorityOperation) -> ModeloRevision:
+    """Return the edition whose declarations say what an observation at this coordinate states.
+
+    A figure is taken from a stored return through these declarations only, so
+    a box of one design is never read by its place in another.
+    """
+    if snapshot_ref.selected_for is RevisionSelectionUse.FILED_DOCUMENT:
+        return operation.revision(snapshot_ref.modelo, _selected_revision_id(snapshot_ref, operation=operation))
+    return operation.revision_for_context(
+        snapshot_ref.modelo, filing_year=snapshot_ref.modelo_year, period=snapshot_ref.period
+    )
 
 
 def revision_carry_outcome(
@@ -75,15 +111,7 @@ def revision_carry_outcome(
         plus the refusal reason when the stamp diverges or cannot be re-confirmed.
     """
     try:
-        directory = operation.modelo_directory(snapshot_ref.modelo)
-        # The stamp is what the work unit holds, so the law revision is the one the
-        # same selection gives it, including the nearest authored edition for a year
-        # no edition authors.
-        selected_revision_id = select_revision_metadata(
-            directory,
-            filing_year=snapshot_ref.modelo_year,
-            period=snapshot_ref.period,
-        ).id
+        selected_revision_id = _selected_revision_id(snapshot_ref, operation=operation)
     except Exception as exc:
         return RevisionCarryOutcome(
             refused=True,
@@ -103,4 +131,4 @@ def revision_carry_outcome(
     )
 
 
-__all__ = ["RevisionCarryOutcome", "revision_carry_outcome"]
+__all__ = ["RevisionCarryOutcome", "observed_edition", "revision_carry_outcome"]

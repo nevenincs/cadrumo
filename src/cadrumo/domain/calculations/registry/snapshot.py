@@ -458,6 +458,7 @@ def build_validated_snapshot(
         supported_filing_years=catalogues.supported_filing_years,
         revision_projection_direction=temporal_resolution.projection_direction,
         period=period,
+        selected_for=use,
         legal=_catalogue_slice(catalogues.legal, legal_ids),
         sources=_catalogue_slice(catalogues.sources, source_ids),
         extraction_profiles=records_by_id(revision.extraction_profiles),

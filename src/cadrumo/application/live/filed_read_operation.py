@@ -129,7 +129,8 @@ class FiledListingRowPublicV1(BaseModel):
     has_submitted_file: bool
     has_declaration_copy: bool
     has_justificante: bool
-    #: What the profile holds of the return: nothing, its documents without figures, or both.
+    #: What the profile holds of the return: nothing, its documents without figures, its figures
+    #: in use, or its figures while the period uses those of another return.
     held_state: FiledHeldState
     #: The recorded reason when the file is not held or the figures were not read.
     held_reason: str | None = None
@@ -166,22 +167,24 @@ class FiledListPublicResultV1(BaseModel):
         return self
 
 
-class FiledDiscoverPairPublicV1(BaseModel):
-    """One discovered filing pair and its canonical nomination signals."""
+class FiledDiscoverExpectedPublicV1(BaseModel):
+    """One modelo and year the profile's declared facts expect a declaration for."""
 
     model_config = _PUBLIC_CONFIG
     modelo: str
     ejercicio: FilingYear
-    signals: tuple[FiledHistoryDiscoverySignal, ...] = Field(min_length=1)
+    #: Whether the register lists one; ``None`` when it was not searched or gave no answer.
+    filed: bool | None
 
 
 class FiledDiscoverFilingPublicV1(BaseModel):
-    """One modelo and year the register lists declarations for."""
+    """One modelo and year the register lists declarations for, with their periods."""
 
     model_config = _PUBLIC_CONFIG
     modelo: str
     ejercicio: FilingYear
     declaration_count: PositiveInt
+    periods: tuple[str, ...] = Field(min_length=1)
 
 
 class FiledDiscoverUnansweredPublicV1(BaseModel):
@@ -193,10 +196,11 @@ class FiledDiscoverUnansweredPublicV1(BaseModel):
 
 
 class FiledDiscoverPublicResultV1(BaseModel):
-    """What the register holds for the profile, and the pairs a history pull would walk.
+    """Which returns the register holds for the profile, and which the profile expects.
 
-    ``filed`` is the register's own answer. ``pairs`` is only what was offered or
-    expected, and says nothing about whether a declaration exists.
+    ``filed`` is the register's own answer. The register offers most modelos and
+    years to everyone, so an offered pair is no sign of a return: those neither
+    filed nor expected are only counted, in ``offered_only_count``.
     """
 
     model_config = _PUBLIC_CONFIG
@@ -204,7 +208,8 @@ class FiledDiscoverPublicResultV1(BaseModel):
     searched_count: NonNegativeInt
     unanswered: tuple[FiledDiscoverUnansweredPublicV1, ...]
     offered_modelos_not_read: tuple[str, ...]
-    pairs: tuple[FiledDiscoverPairPublicV1, ...]
+    expected: tuple[FiledDiscoverExpectedPublicV1, ...]
+    offered_only_count: NonNegativeInt
     profile_year_span_determined: bool
     register_options_read: bool
     scoping_signal: RegisterScopingSignal
@@ -288,6 +293,7 @@ class FiledListExecutor:
                     operation=context.authority_operation,
                     register_ledger=composition.ports.register_ledger,
                     held_observation=composition.ports.observation_persistence.held_observation,
+                    stored_figures=composition.ports.calculation_repository.load_observation,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
@@ -301,6 +307,7 @@ class FiledListExecutor:
                     authority_operation=context.authority_operation,
                     register_ledger=composition.ports.register_ledger,
                     held_observation=composition.ports.observation_persistence.held_observation,
+                    stored_figures=composition.ports.calculation_repository.load_observation,
                     effect_guard=context.cancellation.irreversible_section,
                     on_session_write=session_receipt,
                 )
@@ -507,11 +514,31 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt) -> BaseM
 
 def _project_discover(result: BaseModel, receipt: OperationTerminalReceipt) -> BaseModel:
     del receipt
-    report = FiledHistoryDiscoveryReport.model_validate(result, strict=True)
+    return filed_discover_public_result(FiledHistoryDiscoveryReport.model_validate(result, strict=True))
+
+
+def filed_discover_public_result(report: FiledHistoryDiscoveryReport) -> FiledDiscoverPublicResultV1:
+    """Say which returns the register holds and which of the expected ones it does not list."""
+    filed = {(filing.modelo, filing.ejercicio) for filing in report.filed}
+    unanswered = {(pair.modelo, pair.ejercicio) for pair in report.unanswered}
+    offered = {
+        (pair.modelo, pair.ejercicio)
+        for pair in report.pairs
+        if FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS in pair.signals
+    }
+
+    def is_filed(pair: tuple[str, int]) -> bool | None:
+        if pair in filed:
+            return True
+        return False if pair in offered and pair not in unanswered else None
+
     return FiledDiscoverPublicResultV1(
         filed=tuple(
             FiledDiscoverFilingPublicV1(
-                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
+                modelo=filing.modelo,
+                ejercicio=filing.ejercicio,
+                declaration_count=filing.declaration_count,
+                periods=filing.periods,
             )
             for filing in report.filed
         ),
@@ -520,9 +547,14 @@ def _project_discover(result: BaseModel, receipt: OperationTerminalReceipt) -> B
             FiledDiscoverUnansweredPublicV1(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in report.unanswered
         ),
         offered_modelos_not_read=report.offered_modelos_not_read,
-        pairs=tuple(
-            FiledDiscoverPairPublicV1(modelo=pair.modelo, ejercicio=pair.ejercicio, signals=pair.signals)
-            for pair in report.pairs
+        expected=tuple(
+            FiledDiscoverExpectedPublicV1(
+                modelo=pair.modelo, ejercicio=pair.ejercicio, filed=is_filed((pair.modelo, pair.ejercicio))
+            )
+            for pair in report.profile_expected_pairs
+        ),
+        offered_only_count=sum(
+            (pair.modelo, pair.ejercicio) not in filed for pair in report.register_options_only_pairs
         ),
         profile_year_span_determined=report.profile_year_span_determined,
         register_options_read=report.register_options_read,

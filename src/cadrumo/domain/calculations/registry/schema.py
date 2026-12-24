@@ -79,6 +79,7 @@ from .schema_governance import (
 from .schema_live_verification import LiveCrossReferenceDecision
 from .schema_references import (
     RegistrySnapshotRef,
+    RevisionSelectionUseField,
     TemporalProjectionDirection,
     reachable_authority_grade,
 )
@@ -1065,6 +1066,7 @@ class RegistrySnapshot(RegistryModel):
     # Accepts normal period codes and declared event-period names; upstream
     # PeriodSelector + ModeloScheduleDefinition constrain the token set.
     period: RegistrySelectorPeriodCode
+    selected_for: RevisionSelectionUseField
     legal: Annotated[Mapping[LegalRefId, LegalReference], FROZEN_MAPPING]
     sources: Annotated[Mapping[SourceRefId, SourceReference], FROZEN_MAPPING]
     extraction_profiles: Annotated[Mapping[ExtractionProfileId, ExtractionProfileDefinition], FROZEN_MAPPING]
@@ -1093,6 +1095,7 @@ class RegistrySnapshot(RegistryModel):
             revision_id=self.revision.id,
             modelo_year=self.filing_year,
             period=self.period,
+            selected_for=self.selected_for,
         )
 
     @property

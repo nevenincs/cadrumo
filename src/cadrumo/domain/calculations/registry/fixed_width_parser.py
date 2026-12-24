@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from .errors import RegistryValidationError
 from .export_value_policy import (
+    ExportValuePolicy,
     ParsedExportPolicyValue,
     normalize_parsed_export_policy_value,
     policy_defines_absent_slot,
@@ -48,6 +49,8 @@ def parse_fixed_width_export_field(
         # canonical representation before attempting a numeric parse.
         # Required bindings intentionally remain subject to normal validation.
         return None
+    if _is_unstated_calendar_date(field, raw, kind):
+        return None
     if _is_policy_absent_slot(field, raw, kind):
         # The renderer writes an optional absent slot as its declared fill --
         # spaces for text, zeros for numbers, as AEAT's designs require --
@@ -68,6 +71,22 @@ def _require_raw_width(field: ExportField, raw: str, length: int) -> None:
 
 def _is_inactive_binding_slot(field: ExportField, raw: str, length: int, kind: str) -> bool:
     return kind == "binding" and not field.required and raw == " " * length
+
+
+def _is_unstated_calendar_date(field: ExportField, raw: str, kind: str) -> bool:
+    """Whether an optional calendar date slot was left empty with the zeros of a numeric field.
+
+    An official design types such a date as numeric and fills an empty numeric
+    field with zeros, while others leave it blank. No calendar has a day zero,
+    so the zeros state no date. A required date filled with them still refuses.
+    """
+    return (
+        kind not in {"filler", "literal"}
+        and not field.required
+        and field.value_policy in {ExportValuePolicy.YYYYMMDD, ExportValuePolicy.DDMMYYYY}
+        and bool(raw)
+        and not raw.strip("0")
+    )
 
 
 def _is_policy_absent_slot(field: ExportField, raw: str, kind: str) -> bool:

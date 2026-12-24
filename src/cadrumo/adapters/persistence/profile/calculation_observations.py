@@ -311,17 +311,18 @@ class CalculationObservationRepository:
         ``to_secure_object_write`` and the storage backend's batch boundary
         so the pair cannot half-persist.
         """
-        law_revision_id = validate_observation_casilla_ids(
+        resolved_source_kind = ObservationSourceKind(source_kind)
+        coordinate = validate_observation_casilla_ids(
             observation,
             operation=operation,
+            source_kind=resolved_source_kind,
             stamped_revision_id=stamped_revision_id,
         )
-        if stamped_revision_id != law_revision_id:
+        if stamped_revision_id != coordinate.revision_id:
             raise RegistrySnapshotError(
                 "observation stamp differs from the law-determined registry revision: "
-                f"stamped={stamped_revision_id!r}, selected={law_revision_id!r}"
+                f"stamped={stamped_revision_id!r}, selected={coordinate.revision_id!r}"
             )
-        resolved_source_kind = ObservationSourceKind(source_kind)
         when = captured_at if captured_at is not None else now()
         payload = ObservationEnvelopePayload.model_validate(
             {
@@ -330,6 +331,7 @@ class CalculationObservationRepository:
                 "source_kind": resolved_source_kind,
                 "member_nif": member_nif,
                 "stamped_revision_id": stamped_revision_id,
+                "stamped_for": coordinate.selected_for,
                 "authority_generation": operation.pin().logical_generation,
                 "source_metadata": dict(source_metadata or {}),
                 "source_headers": source_headers,

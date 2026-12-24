@@ -109,8 +109,8 @@ class FiledDeclarationAvailabilityReportProtocol(Protocol):
         ...
 
     @property
-    def answered_pairs(self) -> tuple[tuple[str, int, int | None], ...]:
-        """Return each searched pair with its declaration count, ``None`` when the search gave no answer."""
+    def answered_pairs(self) -> tuple[tuple[str, int, tuple[str, ...] | None], ...]:
+        """Return each searched pair with the period of every declaration, ``None`` when the search gave no answer."""
         ...
 
 

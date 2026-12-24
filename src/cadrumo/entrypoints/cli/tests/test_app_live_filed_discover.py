@@ -12,7 +12,7 @@ directly against this verb's schema.
 
 The behaviour cases cover what the verb tells the operator. The result payload
 and the notices are built by pure functions over a
-:class:`FiledHistoryDiscoveryReport`, so they are exercised without a live
+:class:`FiledDiscoverPublicResultV1`, so they are exercised without a live
 session -- which is the point of the design, not a shortcut around it.
 """
 
@@ -24,12 +24,11 @@ import pytest
 
 from ....application.live.filed_history_discovery import (
     ExpectedFiledDeclarationGrid,
-    FiledHistoryDiscoveryReport,
     RegisterReadingAvailability,
     filed_history_discovery_report,
 )
+from ....application.live.filed_read_operation import FiledDiscoverPublicResultV1, filed_discover_public_result
 from ....application.live.tests.walked_register_questions import listed_nothing_availability
-from ....core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from ....core.json_contract import NoticeSeverity, SchemaEnvelope
 from ..app_live_command_specs import LIVE_COMMAND_SPECS
 from ..app_live_commands import filed_discover_notices, filed_discover_result_and_lines
@@ -53,19 +52,22 @@ def _expects_303_2025() -> ExpectedFiledDeclarationGrid:
     )
 
 
-def _profile_report() -> FiledHistoryDiscoveryReport:
-    return filed_history_discovery_report(expected=_expects_303_2025(), availability=None)
+def _public(
+    expected: ExpectedFiledDeclarationGrid, availability: RegisterReadingAvailability | None
+) -> FiledDiscoverPublicResultV1:
+    return filed_discover_public_result(filed_history_discovery_report(expected=expected, availability=availability))
 
 
-def _both_signals_report() -> FiledHistoryDiscoveryReport:
-    return filed_history_discovery_report(expected=_expects_303_2025(), availability=_offered_100_2024())
+def _profile_report() -> FiledDiscoverPublicResultV1:
+    return _public(_expects_303_2025(), None)
 
 
-def _register_only_report() -> FiledHistoryDiscoveryReport:
-    return filed_history_discovery_report(
-        expected=ExpectedFiledDeclarationGrid(),
-        availability=_offered_100_2024(),
-    )
+def _both_signals_report() -> FiledDiscoverPublicResultV1:
+    return _public(_expects_303_2025(), _offered_100_2024())
+
+
+def _register_only_report() -> FiledDiscoverPublicResultV1:
+    return _public(ExpectedFiledDeclarationGrid(), _offered_100_2024())
 
 
 # --------------------------------------------------------------- conformance
@@ -109,34 +111,31 @@ def test_the_result_survives_a_strict_json_roundtrip() -> None:
 # ------------------------------------------------------------------ payload
 
 
-def test_the_payload_carries_each_pairs_signals_and_its_anomaly_flag() -> None:
-    result, _lines = filed_discover_result_and_lines(_both_signals_report())
-    by_modelo = {pair.modelo: pair for pair in result.pairs}
+def test_a_pair_the_register_only_offers_is_counted_and_not_listed() -> None:
+    result, lines = filed_discover_result_and_lines(_both_signals_report())
 
-    assert by_modelo["303"].signals == [FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY.value]
-    assert by_modelo["303"].zero_rows_is_an_anomaly is True
-    assert by_modelo["100"].signals == [FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS.value]
-    assert by_modelo["100"].zero_rows_is_an_anomaly is False
-
-
-def test_the_counts_separate_the_two_signals() -> None:
-    result, _lines = filed_discover_result_and_lines(_both_signals_report())
-    assert result.pair_count == 2
-    assert result.profile_expected_count == 1
-    assert result.register_options_only_count == 1
+    assert result.filed == []
+    assert [(pair.modelo, pair.ejercicio) for pair in result.expected] == [("303", 2025)]
+    assert (result.profile_expected_count, result.offered_only_count) == (1, 1)
     assert result.carries_a_taxpayer_specific_denominator is True
+    assert not any(line.startswith(("filed=", "expected=100")) for line in lines)
 
 
-def test_the_text_lines_and_the_payload_report_the_same_counts() -> None:
-    result, lines = filed_discover_result_and_lines(_profile_report())
-    joined = "\n".join(lines)
-    assert f"{result.pair_count}" in joined
-    assert "profile_expected_count" in joined
-    assert "register_options_only_count" in joined
-    # Every pair is rendered with its signal set, so the text surface cannot
-    # report a pair while hiding what nominated it.
-    assert joined.count("pair") >= len(result.pairs)
-    assert FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY.value in joined
+@pytest.mark.parametrize(
+    ("availability", "filed"),
+    [
+        pytest.param(None, None, id="register-not-read"),
+        pytest.param(listed_nothing_availability(("100", 2024)), None, id="not-searched"),
+        pytest.param(listed_nothing_availability(("303", 2025)), False, id="searched-and-not-listed"),
+    ],
+)
+def test_an_expected_return_is_absent_only_where_the_register_was_searched(
+    availability: RegisterReadingAvailability | None, filed: bool | None
+) -> None:
+    result, lines = filed_discover_result_and_lines(_public(_expects_303_2025(), availability))
+
+    assert [pair.filed for pair in result.expected] == [filed]
+    assert f"expected=303\t2025\tfiled={'unknown' if filed is None else filed}" in lines
 
 
 # ------------------------------------------------------------------ notices

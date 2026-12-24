@@ -840,6 +840,7 @@
 "application.live.expedientes.errors.snapshot_not_found": "No hay ninguna instantánea de expedientes que coincida con el identificador solicitado.",
 "application.live.expedientes.errors.snapshot_prefix_ambiguous": "El prefijo de la instantánea de expedientes coincide con varias instantáneas.",
 "application.live.filed_data.errors.sync_run_repository_required": "Guardar los datos presentados capturados requiere un almacén de ejecuciones de sincronización.",
+"application.live.filed_data.held_reasons.figures_not_in_history": "Las cifras de esta declaración aún no están entre las cifras presentadas que usa Cadrumo.",
 "application.live.filed_observations.errors.duplicate_casilla": "La presentación observada repite una misma casilla más de una vez. Cada casilla puede aparecer una sola vez en una observación registrada.",
 "application.live.filed_observations.errors.iva_history_promotion_failed": "La declaración presentada del Modelo 303 no pudo incorporarse al histórico de compensación de IVA.",
 "application.live.filed_observations.errors.iva_history_reload_missing": "El histórico seguro de compensación de IVA no se recargó tras guardar el periodo del Modelo 303.",
@@ -2898,5 +2899,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5f93a52329499990eaf98ff78f82023552545a369d50fcd064f9e46ecb8e12c1"
+"source_sha256": "7bd2ade9556f79eed2480d0c66cc6690a7bb741a47bc6dce207955b14c30c77c"
 }

@@ -30,12 +30,15 @@ from cadrumo.adapters.persistence.operations.durability_router import Durability
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.journal_advance_log import advance_log_path
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
+from cadrumo.adapters.persistence.operations.run_index import ActiveProfileRunIndexer, OperationRunIndexStore
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import (
     ProfileWorkerCustody,
     ProfileWorkerCustodySection,
 )
+from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.application.operation_history.list_operation import OperationHistoryResultV1, read_operation_history
 from cadrumo.application.operations.access_resolution import (
     LIFECYCLE_PERIOD_INDEPENDENT_REGISTERED_RESULT_PROFILE_VALUES_ACCESS,
     OperationAccessContext,
@@ -58,6 +61,7 @@ from cadrumo.application.operations.models import OperationId, OperationIdentity
 from cadrumo.application.operations.operation_definition import OperationDefinition, build_single_phase_definition
 from cadrumo.application.operations.owner import OperationExecutorContext
 from cadrumo.application.operations.persistence.events import OperationNoticeEvent
+from cadrumo.application.operations.persistence.idempotency import OperationIdempotencyClaim
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot, OperationSecureReferenceStore
 from cadrumo.application.operations.persistence.leases import (
     OperationLeaseDisposition,
@@ -79,15 +83,18 @@ from cadrumo.application.user_profile.access_contracts import (
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.operation_access_policy import operation_scope_refusal
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.logging import flush_logging
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.operations import (
     OperationEffect,
     OperationFrontendProjection,
     OperationLifecycle,
+    OperationTerminalCondition,
     profile_operation_subject,
 )
 from cadrumo.core.time.clock import now
+from cadrumo.entrypoints.operation_history_composition import compose_operation_history_ports
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
@@ -249,10 +256,20 @@ class _Host(ProfileWorkerOperationHost):
     def composed(self) -> OperationComposedServices:
         if self.services is None:
             registry = _registry()
+            bucket_id = str(self.custody.identity.binding.profile_id)
             journal = OperationJournalRepository(storage_root=self.custody.root)
             leases = OperationLeaseFilesystemRepository(storage_root=self.custody.root)
             persistence = DurabilityRoutedOperationPersistence(
-                journal=journal, event_stream=journal, reader=journal, leases=leases, operands=self._operands
+                journal=journal,
+                event_stream=journal,
+                reader=journal,
+                leases=leases,
+                operands=self._operands,
+                run_index=ActiveProfileRunIndexer(
+                    lambda: OperationRunIndexStore(
+                        objects=lambda: secure_object_repository_for_bucket(bucket_id), bucket_id=bucket_id
+                    )
+                ),
             )
             self.services = compose_operation_services(
                 registry=registry,
@@ -383,7 +400,11 @@ _DAMAGES: dict[str, Callable[[dict[str, object]], None]] = {"foreign": _foreign,
 
 
 def _exercise(
-    tmp_path: Path, damage: str, scenario: Callable[[_Host, AccessSession, UUID, Path], Awaitable[None]]
+    tmp_path: Path,
+    damage: str,
+    scenario: Callable[[_Host, AccessSession, UUID, Path], Awaitable[None]],
+    *,
+    claims_indexed: bool = False,
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         profile_id = UUID(profile.bucket_id)
@@ -408,6 +429,8 @@ def _exercise(
 
         async def body() -> None:
             record = await _leave_unsettled(profile.storage_root, profile_operation_subject(str(profile_id)))
+            if claims_indexed:
+                await _index_claims(profile.storage_root)
             document = json.loads(record.read_text(encoding="utf-8"))
             _DAMAGES[damage](document)
             record.write_text(json.dumps(document), encoding="utf-8")
@@ -419,14 +442,52 @@ def _exercise(
         asyncio.run(body())
 
 
-async def _submit(host: _Host, session: AccessSession, definition_id: str, profile_id: UUID) -> OperationId:
+async def _index_claims(root: Path) -> None:
+    """Look up a retry key no operation holds, as an earlier keyed request would have, so the claim index is built."""
+    unclaimed = OperationIdempotencyClaim(
+        operation_id="1" * 64,
+        definition_id=_READ,
+        subject_ref="subject:none",
+        key_digest="2" * 64,
+        request_reference="3" * 64,
+    )
+    assert await OperationJournalRepository(storage_root=root).resolve_idempotency(unclaimed) is None
+
+
+async def _submit(
+    host: _Host, session: AccessSession, definition_id: str, profile_id: UUID, *, idempotency_key: str | None = None
+) -> OperationId:
     request = OperationRequest[BaseModel](
         definition_id=definition_id,
         subject_ref=profile_operation_subject(str(profile_id)),
         payload=_Request(profile_id=profile_id),
+        idempotency_key=idempotency_key,
     )
     submitted = await host.submit(session_id=session.session_id, frontend=_CLI, request=request)
     return submitted.receipt.operation_id
+
+
+async def _run(
+    host: _Host, session: AccessSession, definition_id: str, profile_id: UUID, *, idempotency_key: str | None = None
+) -> OperationId:
+    """Submit through the production host and wait until the operation has settled as succeeded."""
+    operation_id = await _submit(host, session, definition_id, profile_id, idempotency_key=idempotency_key)
+    await host.start(operation_id, session.session_id)
+    async with asyncio.timeout(30):
+        settled = await host.composed().submission.supervisor.await_terminal(operation_id)
+    assert settled.terminal_condition is OperationTerminalCondition.SUCCEEDED
+    return operation_id
+
+
+async def _history(profile_id: UUID) -> OperationHistoryResultV1:
+    return await read_operation_history(
+        compose_operation_history_ports(str(profile_id)),
+        profile_id=profile_id,
+        language=OutputLanguage.EN,
+        limit=100,
+        after=None,
+        observed_at=now(),
+    )
 
 
 async def _refusal(attempt: Awaitable[object]) -> ProfileAccessRefusedError:
@@ -479,3 +540,53 @@ def test_an_operation_of_unknown_state_refuses_only_the_writes_that_could_confli
         assert flush_logging()
     named = [entry for entry in caplog.records if entry.getMessage().startswith(_UNKNOWN_STATE_LOG)]
     assert len(named) == 1, "named once per verification, not once per request"
+
+
+@pytest.mark.parametrize("damage", sorted(_DAMAGES))
+def test_a_read_and_a_write_run_to_success_beside_the_record_and_the_history_lists_only_them(
+    tmp_path: Path, damage: str
+) -> None:
+    async def scenario(host: _Host, person: AccessSession, profile_id: UUID, record: Path) -> None:
+        stored = record.read_bytes()
+        ran = {
+            await _run(host, person, _READ, profile_id),
+            await _run(host, person, _OTHER_WRITE, profile_id),
+        }
+
+        history = await _history(profile_id)
+
+        assert {row.operation_id for row in history.runs} == ran
+        assert (history.unreadable_records, history.unverifiable_records) == (1, 0)
+        assert record.read_bytes() == stored
+        assert not advance_log_path(record).exists()
+
+    _exercise(tmp_path, damage, scenario)
+
+
+@pytest.mark.parametrize("damage", sorted(_DAMAGES))
+def test_the_history_names_the_record_it_leaves_out(tmp_path: Path, damage: str) -> None:
+    async def scenario(host: _Host, person: AccessSession, profile_id: UUID, record: Path) -> None:
+        del host, person, record
+        assert (await _history(profile_id)).unreadable_operation_ids == (_UNKNOWN_ID,)
+
+    _exercise(tmp_path, damage, scenario)
+
+
+@pytest.mark.parametrize("claims_indexed", [True, False], ids=["claims_indexed", "claims_not_indexed"])
+@pytest.mark.parametrize("damage", sorted(_DAMAGES))
+def test_a_request_carrying_a_retry_key_runs_beside_the_record(
+    tmp_path: Path, damage: str, claims_indexed: bool
+) -> None:
+    """The key's first lookup reads the whole journal to build the claim index; the record does not refuse it."""
+
+    async def scenario(host: _Host, person: AccessSession, profile_id: UUID, record: Path) -> None:
+        stored = record.read_bytes()
+
+        for definition_id in (_READ, _OTHER_WRITE):
+            key = f"synthetic-key-{definition_id}"
+            ran = await _run(host, person, definition_id, profile_id, idempotency_key=key)
+            assert await _submit(host, person, definition_id, profile_id, idempotency_key=key) == ran
+
+        assert record.read_bytes() == stored
+
+    _exercise(tmp_path, damage, scenario, claims_indexed=claims_indexed)

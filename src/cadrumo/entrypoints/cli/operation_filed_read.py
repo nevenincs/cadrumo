@@ -14,12 +14,6 @@ from cadrumo_client.commands.registered_operation_deadlines import provider_logi
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
 
 from ...application.live.filed_data import FiledDataListingRow
-from ...application.live.filed_history_discovery import (
-    FiledHistoryDiscoveryPair,
-    FiledHistoryDiscoveryReport,
-    FiledHistoryRegisterFiling,
-    FiledHistoryUnansweredPair,
-)
 from ...application.live.filed_read_operation import (
     FILED_DISCOVER_DEFINITION_ID,
     FILED_LIST_DEFINITION_ID,
@@ -48,11 +42,10 @@ class FiledListRead:
 
 @dataclass(frozen=True, slots=True)
 class FiledDiscoverRead:
-    """Keep the discovery receipt with its reconstructed canonical report."""
+    """Keep the discovery receipt with its public result."""
 
     completion: RegisteredOperationCompletion[FiledDiscoverPublicResultV1]
     projection: FiledDiscoverPublicResultV1
-    report: FiledHistoryDiscoveryReport
 
 
 def _period(year: int, token: str | None) -> Period | None:
@@ -112,34 +105,6 @@ def _filed_listing_request_differs(projection: FiledListPublicResultV1, request:
         projection.modelo_filter != request.modelo
         or projection.year_from != request.year_from
         or projection.year_to != request.year_to
-    )
-
-
-def discover_report(projection: FiledDiscoverPublicResultV1) -> FiledHistoryDiscoveryReport:
-    """Convert a public discovery result into a filed history discovery report."""
-    return FiledHistoryDiscoveryReport(
-        pairs=tuple(
-            FiledHistoryDiscoveryPair(
-                modelo=pair.modelo,
-                ejercicio=pair.ejercicio,
-                signals=pair.signals,
-            )
-            for pair in projection.pairs
-        ),
-        profile_year_span_determined=projection.profile_year_span_determined,
-        register_options_read=projection.register_options_read,
-        scoping_signal=projection.scoping_signal,
-        filed=tuple(
-            FiledHistoryRegisterFiling(
-                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
-            )
-            for filing in projection.filed
-        ),
-        searched_count=projection.searched_count,
-        unanswered=tuple(
-            FiledHistoryUnansweredPair(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in projection.unanswered
-        ),
-        offered_modelos_not_read=projection.offered_modelos_not_read,
     )
 
 
@@ -223,11 +188,10 @@ def read_filed_discover_for_cli(ctx: typer.Context) -> FiledDiscoverRead:
         projection = completed.projection
         if not isinstance(projection, FiledDiscoverPublicResultV1):
             raise ValueError("filed-discover projection has an invalid type")
-        report = discover_report(projection)
         _require_settled_read(completed)
     except Exception:
         raise invalid_completion_error(completed) from None
-    return FiledDiscoverRead(completion=completed, projection=projection, report=report)
+    return FiledDiscoverRead(completion=completed, projection=projection)
 
 
 __all__ = [

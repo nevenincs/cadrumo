@@ -17,6 +17,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ....application.operation_history.run_index import (
+    UNREADABLE_OPERATION_IDS_MAX,
     OperationRunIndex,
     OperationRunIndexEntry,
     OperationRunIndexView,
@@ -113,6 +114,12 @@ class OperationRunIndexStore:
                     .group_by(_RUNS.c.standing)
                 )
             }
+            unreadable_ids = session.execute(
+                select(_RUNS.c.operation_id)
+                .where(mine, _RUNS.c.standing == OperationRunStanding.UNREADABLE.value)
+                .order_by(_RUNS.c.operation_id)
+                .limit(UNREADABLE_OPERATION_IDS_MAX)
+            ).scalars()
             definitions = session.execute(
                 select(_RUNS.c.definition_id).where(mine, _RUNS.c.standing == _OWN).distinct()
             ).scalars()
@@ -126,6 +133,7 @@ class OperationRunIndexStore:
                 journal_indexed=bool(indexed),
                 definition_ids=tuple(sorted(str(definition) for definition in definitions)),
                 unreadable=tallies.get(OperationRunStanding.UNREADABLE.value, 0),
+                unreadable_ids=tuple(str(operation_id) for operation_id in unreadable_ids),
                 unverifiable=tallies.get(OperationRunStanding.UNVERIFIABLE.value, 0),
                 unsettled=tuple(str(operation_id) for operation_id in unsettled),
             )

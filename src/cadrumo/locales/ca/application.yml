@@ -1876,6 +1876,9 @@ application:
       errors:
         sync_run_repository_required: Desar les dades presentades capturades requereix
           un magatzem d'execucions de sincronització.
+      held_reasons:
+        figures_not_in_history: Les xifres d'aquesta declaració encara no són entre
+          les xifres presentades que fa servir Cadrumo.
     filed_observations:
       errors:
         duplicate_casilla: La presentació observada repeteix una mateixa casella més

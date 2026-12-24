@@ -40,6 +40,7 @@ from cadrumo.application.operation_history.list_operation import (
     build_operation_history_list_registration,
     read_operation_history,
 )
+from cadrumo.application.operation_history.run_index import UNREADABLE_OPERATION_IDS_MAX
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.capabilities import OperationRequestStoragePolicy
 from cadrumo.application.operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
@@ -622,6 +623,7 @@ def test_an_indexed_run_whose_record_is_gone_is_passed_over_and_a_damaged_one_is
 
     assert _numbers(first) == [3, 1]
     assert first.unreadable_records == 1
+    assert first.unreadable_operation_ids == (journal.identity(2).operation_id,)
     assert first.next_cursor is None
 
 
@@ -762,6 +764,20 @@ def test_an_unreadable_record_is_counted_and_never_makes_the_history_look_empty(
     assert only_damage.unreadable_records == 1
     assert [row.operation_id[-1] for row in both.runs] == ["1"]
     assert both.unreadable_records == 1
+    assert only_damage.unreadable_operation_ids == both.unreadable_operation_ids == ("9" * 64,)
+
+
+def test_more_unreadable_records_than_the_bound_are_all_counted_and_the_first_named_in_order(tmp_path: Path) -> None:
+    damaged = [f"{number:064x}" for number in range(1, UNREADABLE_OPERATION_IDS_MAX + 3)]
+    with supervised_profile(tmp_path / "profile", _composed()) as profile:
+        journal = _journal(profile)
+        journal.directory.mkdir(parents=True, exist_ok=True)
+        for operation_id in damaged:
+            (journal.directory / f"{operation_id}.json").write_text("{damaged", encoding="utf-8")
+        listed = _read(profile)
+
+    assert listed.unreadable_records == len(damaged)
+    assert listed.unreadable_operation_ids == tuple(damaged[:UNREADABLE_OPERATION_IDS_MAX])
 
 
 def test_a_run_that_names_this_profile_without_proof_is_counted_as_unverifiable(tmp_path: Path) -> None:
@@ -916,6 +932,37 @@ def test_the_result_refuses_a_page_that_is_out_of_order_or_larger_than_the_profi
         OperationHistoryResultV1.model_validate({**fields, "runs": (row, older), "run_count": 1})
     with pytest.raises(ValidationError):
         OperationHistoryResultV1.model_validate({**fields, "runs": (row,), "run_count": 2, "next_cursor": older.cursor})
+
+
+@pytest.mark.parametrize(
+    ("count", "named", "admitted"),
+    (
+        (3, ("a" * 64, "b" * 64), True),
+        (1, ("a" * 64, "b" * 64), False),
+        (2, ("b" * 64, "a" * 64), False),
+        (2, ("a" * 64, "a" * 64), False),
+    ),
+    ids=("fewer_than_counted", "more_than_counted", "out_of_order", "repeated"),
+)
+def test_the_result_names_unreadable_records_once_in_order_and_never_more_than_it_counts(
+    count: int, named: tuple[str, ...], admitted: bool
+) -> None:
+    fields = {
+        "profile_id": uuid4(),
+        "output_language": OutputLanguage.ES,
+        "observed_at": _NOW,
+        "runs": (),
+        "run_count": 0,
+        "next_cursor": None,
+        "unreadable_records": count,
+        "unreadable_operation_ids": named,
+        "unverifiable_records": 0,
+    }
+    if admitted:
+        assert OperationHistoryResultV1.model_validate(fields).unreadable_operation_ids == named
+        return
+    with pytest.raises(ValidationError, match="unreadable records"):
+        OperationHistoryResultV1.model_validate(fields)
 
 
 def test_a_row_is_worded_by_both_its_name_and_its_description_or_by_neither() -> None:
