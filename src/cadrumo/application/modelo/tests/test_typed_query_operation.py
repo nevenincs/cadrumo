@@ -82,6 +82,10 @@ def test_typed_binding_value_preserves_accepted_exact_input_and_rejects_invalid_
                 binding, rejected, snapshot, operation=operation, effective_date=date(_YEAR, 3, 31)
             )
         assert rejected not in str(raised.value)
+        with pytest.raises(ModeloBindingValueInvalidError):
+            validate_typed_binding_value(
+                binding, "84.500", snapshot, operation=operation, effective_date=date(_YEAR, 3, 31)
+            )
 
 
 def test_missing_official_text_grammar_refuses_without_treating_arbitrary_text_as_typed() -> None:

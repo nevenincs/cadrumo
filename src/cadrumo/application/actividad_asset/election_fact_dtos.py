@@ -21,7 +21,7 @@ from ...domain.renta.actividad_asset.election import (
     SmallEnterpriseEvidence,
     UsedAssetOriginalPrice,
 )
-from ..operations.public_scalar import PublicDecimal, project_scalar
+from ..operations.public_scalar import PublicDecimal, stated_decimal
 
 
 class PlanAnnualAmountSnapshot(BaseModel):
@@ -35,7 +35,7 @@ class PlanAnnualAmountSnapshot(BaseModel):
     @classmethod
     def from_domain(cls, value: PlanAnnualAmount) -> Self:
         """Project the canonical fact to its wire form."""
-        return cls(tax_year=value.tax_year, amount=project_scalar(value.amount))
+        return cls(tax_year=value.tax_year, amount=stated_decimal(value.amount))
 
     def to_domain(self) -> PlanAnnualAmount:
         """Restore the canonical fact from the wire form."""
@@ -90,7 +90,7 @@ class SmallEnterpriseEvidenceSnapshot(BaseModel):
         return cls(
             evidence_reference=value.evidence_reference,
             made_available_on=value.made_available_on,
-            prior_period_net_turnover=project_scalar(value.prior_period_net_turnover),
+            prior_period_net_turnover=stated_decimal(value.prior_period_net_turnover),
         )
 
     def to_domain(self) -> SmallEnterpriseEvidence:
@@ -116,7 +116,7 @@ class UsedAssetOriginalPriceSnapshot(BaseModel):
         """Project the canonical fact to its wire form."""
         return cls(
             determination=value.determination,
-            original_price=project_scalar(value.original_price),
+            original_price=stated_decimal(value.original_price),
             evidence_reference=value.evidence_reference,
         )
 

@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, Final, Protocol, Self
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...core.config import Settings
 from ...core.external_constants import OutputLanguage
@@ -16,7 +16,7 @@ from ...core.unit_proportion import is_unit_proportion
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..filing.draft_review_ports import DraftReviewPorts
 from ..operations.models import CredentialFreeOperationRequest
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from .enums import ReviewState
 
 REVIEW_QUEUE_OPERATION_DEFINITION_ID = "app.review.queue"
@@ -67,6 +67,8 @@ class ReviewQueueReadRequest(CredentialFreeOperationRequest):
     modelo: str | None = None
     confidence_below: PublicDecimal | None = None
     output_language: OutputLanguage
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _confidence_threshold(self) -> Self:

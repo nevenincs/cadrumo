@@ -97,7 +97,10 @@ def _location(path: Sequence[object]) -> tuple[str | int, ...]:
 def _message(detail: ErrorDetails) -> str:
     """Return the validator's message, or the words for decimal text the request's grammar refused."""
     context = detail.get("ctx", {})
-    if isinstance(context.get("error"), ThousandsReadingError):
+    refusal = context.get("error")
+    if isinstance(refusal, ThousandsReadingError):
+        if refusal.takes_three_decimals:
+            return tr("errors.request.decimal_thousands_or_three")
         return tr("errors.request.decimal_thousands")
     if context.get("pattern") != DECIMAL_TEXT_PATTERN:
         return detail["msg"]
@@ -124,9 +127,10 @@ def _faults(detail: ErrorDetails) -> tuple[RequestFault, ...]:
             )
             for field, owners in refusal.owners.items()
         )
+    nested = refusal.path if isinstance(refusal, ThousandsReadingError) else ()
     return (
         RequestFault(
-            location=_location(detail["loc"]),
+            location=_location((*detail["loc"], *nested)),
             type=detail["type"][:_MAX_TYPE_CHARACTERS],
             message=_message(detail)[:_MAX_MESSAGE_CHARACTERS],
         ),

@@ -6,12 +6,13 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import ValidationError
+from pydantic import AfterValidator, TypeAdapter, ValidationError
 
 from ....application.actividad_asset.operation_dtos import ActivityAssetDisposalSnapshot
 from ....application.actividad_asset.request_restoration import restoring
-from ....application.operations.public_scalar import PublicDecimal
+from ....application.operations.public_scalar import PublicDecimal, require_stated_decimals
 from ....core.decimal.grammar import CENT_FRACTION_DIGITS, try_parse_canonical_decimal
 from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
@@ -19,6 +20,9 @@ from ....core.parsing.dates import require_iso8601_date
 from ....domain.renta.actividad_asset.disposal import ActivityAssetDisposalReason, PriorFreeDepreciationRegime
 from ....domain.renta.actividad_asset.election import ActivityAssetAmortizationElection, AmortizationMethod
 from ....domain.renta.actividad_asset.lifecycle import ActivityAssetBasis, ActivityAssetRevision
+
+_STATED_REVISION = TypeAdapter(Annotated[ActivityAssetRevision, AfterValidator(require_stated_decimals)])
+"""A revision as its JSON states it, each number judged before its text is read into a decimal."""
 
 
 class InputRefusedError(CadrumoError):
@@ -87,7 +91,7 @@ def _public_amount(text: str) -> PublicDecimal:
 def stated_revision(read_value: Callable[[str], str], revision_json: str) -> ActivityAssetRevision:
     """Read the revision, with each typed fact the operator stated in place of the one it carries."""
     try:
-        revision = ActivityAssetRevision.model_validate_json(revision_json)
+        revision = _STATED_REVISION.validate_json(revision_json)
     except ValidationError:
         raise InputRefusedError(
             tr("tui.ledger.activity_asset.errors.json_invalid", field=tr("tui.ledger.activity_asset.revision"))

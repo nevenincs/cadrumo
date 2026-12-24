@@ -295,3 +295,35 @@ def test_mapped_row_with_a_blank_memo_is_described_by_its_partner_and_says_so(tm
     assert unreferenced.raw.provenance.description_from_counterparty is True
     assert referenced.raw.description == "Invoice 1"
     assert referenced.raw.provenance.description_from_counterparty is False
+
+
+def _amounts_export(tmp_path: Path, *amounts: str) -> Path:
+    path = tmp_path / "movements.csv"
+    rows = [f"2026-04-{day:02d};Synthetic payee {day};{amount};EUR" for day, amount in enumerate(amounts, start=1)]
+    path.write_text("\n".join(["Quand;Qui;Combien;Devise", *rows]) + "\n", encoding="utf-8")
+    return path
+
+
+_AMOUNTS_ROLES = (FieldRole.INVOICE_DATE, FieldRole.COUNTERPARTY_NAME, FieldRole.GRAND_TOTAL, FieldRole.CURRENCY)
+
+
+@pytest.mark.parametrize("undecided", ["1.234", "84.500", "-1.234", "1.234.567"])
+def test_an_amount_that_reads_two_ways_is_refused_where_no_cell_decides(tmp_path: Path, undecided: str) -> None:
+    """A file with no decimal evidence keeps its whole amounts and imports none of the undecided ones."""
+    path = _amounts_export(tmp_path, "250", undecided)
+    provider = MappedTabularProvider(mapping_resolver=_resolver(_AMOUNTS_ROLES))
+
+    assert [row.raw.amount for row in provider.ingest(path)] == [Decimal("250")]
+    warnings = provider.validate_source(path).warnings
+    assert any("line 3 cannot be imported" in warning for warning in warnings)
+
+
+@pytest.mark.parametrize(("deciding", "read"), [("7,50", Decimal("1234")), ("7.50", Decimal("1.234"))])
+def test_another_cell_of_the_file_decides_how_the_same_amount_reads(
+    tmp_path: Path, deciding: str, read: Decimal
+) -> None:
+    provider = MappedTabularProvider(mapping_resolver=_resolver(_AMOUNTS_ROLES))
+
+    rows = list(provider.ingest(_amounts_export(tmp_path, deciding, "1.234")))
+
+    assert [row.raw.amount for row in rows] == [Decimal("7.50"), read]

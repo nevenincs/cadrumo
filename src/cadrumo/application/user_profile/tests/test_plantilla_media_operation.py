@@ -72,11 +72,11 @@ def test_calendar_year_never_claims_filing_period_authority(action: AccessAction
 
 
 def test_decimal_text_round_trip_preserves_precision_for_canonical_validation() -> None:
-    """Transport cannot round an invalid third decimal place into an admissible value."""
-    change = ProfilePlantillaMediaSet(average_workforce="12.500", state=PlantillaMediaState.COMMITTED)
+    """Transport cannot round an invalid third and fourth decimal place into an admissible value."""
+    change = ProfilePlantillaMediaSet(average_workforce="12.3750", state=PlantillaMediaState.COMMITTED)
     restored = ProfilePlantillaMediaSet.model_validate_json(change.model_dump_json())
-    assert restored.average_workforce == "12.500"
-    assert Decimal(restored.average_workforce).as_tuple().exponent == -3
+    assert restored.average_workforce == "12.3750"
+    assert Decimal(restored.average_workforce).as_tuple().exponent == -4
     assert restored.average_workforce not in repr(change)
 
 

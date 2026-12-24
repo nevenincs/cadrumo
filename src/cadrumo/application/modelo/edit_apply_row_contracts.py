@@ -6,9 +6,10 @@ import re
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ...core.country_code import CountryCodeAlpha2
+from ...core.decimal.request_text import DECIMAL_TEXT_PATTERN, require_request_decimal
 from ...domain.calculations.registry.form_codes import require_form_width_for
 from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
@@ -29,8 +30,12 @@ EDIT_WIRE_DECIMAL_PATTERN = re.compile(r"^-?\d+(\.\d+)?$")
 EDIT_WIRE_MODEL_CONFIG = ConfigDict(strict=True, frozen=True, extra="forbid", validate_default=True)
 
 
-type _WireAmount = Annotated[str, Field(min_length=1, max_length=64)]
-"""One decimal amount as the exact characters submitted.
+def _require_one_reading(value: str | None) -> str | None:
+    return None if value is None else require_request_decimal(value, field_name="amount")
+
+
+type _WireAmount = Annotated[str, Field(min_length=1, max_length=64, pattern=DECIMAL_TEXT_PATTERN)]
+"""One decimal amount as the exact characters submitted, under the grammar of request decimal text.
 
 ``Decimal`` validates from a number or a string but always serializes to a
 string, so a ``Decimal`` field fails the operations payload-graph gate's
@@ -89,6 +94,8 @@ class Modelo156MonthlyContributionWireV1(BaseModel):
     status: Literal["S", "N"] | None = None
     amount: _WireOptionalAmount = None
 
+    _stated_amounts = field_validator("amount")(_require_one_reading)
+
 
 class Modelo156AfiliadoRowWireV1(_WireDetailRowMirror):
     """Wire mirror of the member and its complete, explicitly addressed calendar."""
@@ -139,6 +146,15 @@ class Modelo184MemberRowWireV1(_WireDetailRowMirror):
     rendimiento_neto_previo_eo: _WireOptionalAmount = None
     rendimiento_neto_minorado_agricola_eo: _WireOptionalAmount = None
 
+    _stated_amounts = field_validator(
+        "porcentaje",
+        "importe",
+        "porcentaje_titularidad_inmueble",
+        "reduccion",
+        "rendimiento_neto_previo_eo",
+        "rendimiento_neto_minorado_agricola_eo",
+    )(_require_one_reading)
+
     def to_row(self) -> Modelo184MemberRow:
         """Translate back to the real, fully re-validated domain row."""
         return Modelo184MemberRow(
@@ -185,6 +201,8 @@ class Modelo232VinculadaRowWireV1(_WireDetailRowMirror):
     metodo: _WireCode = ""
     importe: _WireAmount
 
+    _stated_amounts = field_validator("importe")(_require_one_reading)
+
     def to_row(self) -> Modelo232VinculadaRow:
         """Translate back through the row type's own code hydration."""
         return Modelo232VinculadaRow(
@@ -209,6 +227,8 @@ class Modelo349OperadorRowWireV1(_WireDetailRowMirror):
     razon_social: Annotated[str, Field(min_length=1, max_length=256)]
     clave_operacion: Modelo349ClaveOperacionValue
     importe: _WireAmount
+
+    _stated_amounts = field_validator("importe")(_require_one_reading)
 
     def to_row(self) -> Modelo349OperadorRow:
         """Translate back to the real, fully re-validated domain row."""
@@ -235,6 +255,8 @@ class Modelo349RectificacionRowWireV1(_WireDetailRowMirror):
     periodo: Annotated[str, Field(min_length=1, max_length=16)]
     base_rectificada: _WireAmount
     base_anterior: _WireAmount
+
+    _stated_amounts = field_validator("base_rectificada", "base_anterior")(_require_one_reading)
 
     def to_row(self) -> Modelo349RectificacionRow:
         """Translate back through the row type's own periodo normalisation."""
@@ -264,6 +286,8 @@ class Modelo210AgrupacionRentaRowWireV1(_WireDetailRowMirror):
     pagador_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     deriva_de_bien_derecho: bool
     bien_derecho_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+
+    _stated_amounts = field_validator("importe", "tipo_gravamen")(_require_one_reading)
 
     def to_row(self) -> Modelo210AgrupacionRentaRow:
         """Translate back to the real, fully re-validated domain row."""

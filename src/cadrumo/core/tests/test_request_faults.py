@@ -8,7 +8,12 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from ..decimal.request_text import RequestDecimalText, canonical_request_decimal
+from ..decimal.request_text import (
+    RequestDecimalText,
+    ThousandsReadingError,
+    canonical_request_decimal,
+    require_request_decimal,
+)
 from ..errors.error_codes import build_error_envelope
 from ..i18n.render import tr
 from ..models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -254,3 +259,33 @@ def test_each_field_of_another_operation_is_a_fault_of_its_own_naming_the_operat
     assert first.type == second.type == FIELD_OF_ANOTHER_OPERATION
     assert all(word in first.message for word in ("first", "synthetic.list", "synthetic.one, synthetic.two"))
     assert "second" in second.message and "synthetic.one" not in second.message
+
+
+class _Rate(BaseModel):
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    rate: str
+
+    @field_validator("rate")
+    @classmethod
+    def _below_a_nested_value(cls, value: str) -> str:
+        try:
+            return require_request_decimal(value, field_name="rate")
+        except ThousandsReadingError as error:
+            raise ThousandsReadingError(
+                str(error), takes_three_decimals=error.takes_three_decimals, path=("parts", 1)
+            ) from error
+
+
+def test_a_field_that_reads_three_decimals_says_how_to_write_them_and_where_the_number_is() -> None:
+    with pytest.raises(ValidationError) as refused:
+        _Rate.model_validate({"rate": "7.891"})
+    (fault,) = request_faults(refused.value)
+
+    assert fault.location == ("rate", "parts", 1)
+    assert fault.message == tr("errors.request.decimal_thousands_or_three")
+    assert "7.891" not in fault.message
+    for language in ("en", "es", "ca", "hu"):
+        words = tr("errors.request.decimal_thousands_or_three", locale=language)
+        assert words != tr("errors.request.decimal_thousands", locale=language)
+        assert "1234.50" in words and "1.2340" in words

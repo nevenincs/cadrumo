@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 
 PRORRATA_LIST_OPERATION_DEFINITION_ID = "ledger.prorrata.list"
 PRORRATA_DECLARE_SECTOR_OPERATION_DEFINITION_ID = "ledger.prorrata.declare_sector"
@@ -64,6 +64,8 @@ class ProrrataElectionRequest(ProrrataProfileRequest):
     reference: str | None = None
     sector_id: str | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class ProrrataElectEspecialRequest(ProrrataElectionRequest):
     """Elect especial prorrata for one exercise."""
@@ -92,6 +94,8 @@ class ProrrataSeedRequest(ProrrataProfileRequest):
     ejercicio: int
     percentage: PublicDecimal | None = None
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class ProrrataSeedSectorRequest(ProrrataProfileRequest):
     """Carry one differentiated sector from its latest prior register definitive."""
@@ -108,6 +112,8 @@ class ProrrataSettleSectorRequest(ProrrataProfileRequest):
     con_derecho_volume: PublicDecimal
     sin_derecho_volume: PublicDecimal
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class ProrrataDeclareGrossRequest(ProrrataProfileRequest):
     """Declare one earlier liquidation period's gross deducible cuota before prorrata."""
@@ -118,6 +124,8 @@ class ProrrataDeclareGrossRequest(ProrrataProfileRequest):
     gross_cuota: PublicDecimal
     evidence_reference: str
     replace: bool = False
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class ProrrataRemoveGrossRequest(ProrrataProfileRequest):

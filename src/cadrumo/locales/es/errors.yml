@@ -2448,6 +2448,10 @@ errors:
       puede leerse de dos maneras. Escribe un importe con uno o dos decimales después
       del punto, por ejemplo 1234.5 o 1234.50, y los millares sin punto, por ejemplo
       1234.
+    decimal_thousands_or_three: El punto de este número podría separar los millares,
+      así que puede leerse de dos maneras. Escribe uno o dos decimales después del
+      punto, por ejemplo 1234.5 o 1234.50, tres decimales con un cero detrás, por
+      ejemplo 1.2340, y los millares sin punto, por ejemplo 1234.
     field_of_another_operation: '%{operation} no admite %{field}, que corresponde
       a %{owners}. Omite %{field} y vuelve a enviar la solicitud.'
   snapshot:

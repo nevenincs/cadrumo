@@ -5,8 +5,7 @@ spelling (``0.0``, ``2695.5``, ``2695.50``) and holds its canonical display form
 (``0``, ``2695.5``, ``2695.5``), so a client never has to learn which spelling a
 field wants. The grammar stays :func:`~.grammar.try_parse_canonical_decimal`'s:
 no thousands grouping, no comma, no exponent, no sign other than ``-``, and an
-ambiguous Spanish thousands reading such as ``1.000`` is refused when a fraction
-cap applies.
+ambiguous Spanish thousands reading such as ``1.000`` is refused.
 
 An operation request model may not carry a before-validator or a custom schema
 hook, so the field type states the shape (:data:`RequestDecimalText`, whose
@@ -36,6 +35,7 @@ RequestDecimalText = Annotated[
 """The type of a request field holding decimal text."""
 
 _FIELD_PLACEHOLDER: Final = "{field}"
+_THOUSANDS_GROUP_DIGITS: Final = 3
 
 
 class ThousandsReadingError(ValueError):
@@ -43,7 +43,19 @@ class ThousandsReadingError(ValueError):
 
     It carries the field's own wording like every other refusal here, and is a
     type of its own so a caller that speaks the request's language can say why.
+
+    Attributes:
+        takes_three_decimals: Whether the field reads three decimals written with
+            a zero after them, such as ``1.2340``; a euro-cent field does not.
+        path: Where the number is below the value that was validated, when one
+            check covered a whole nested value; empty otherwise.
     """
+
+    def __init__(self, wording: str, *, takes_three_decimals: bool = False, path: tuple[str | int, ...] = ()) -> None:
+        """Keep the field's wording, what else the field reads, and where the number is."""
+        super().__init__(wording)
+        self.takes_three_decimals = takes_three_decimals
+        self.path = path
 
 
 _DEFAULT_REFUSAL: Final = "{field} must use canonical decimal text"
@@ -74,7 +86,8 @@ def canonical_request_decimal(
             thousands group such as ``1.000``; ``{field}`` names the field.
 
     Returns:
-        The value in its canonical display form, with no trailing fraction zeros.
+        The value in its canonical display form, with no trailing fraction zeros but the one
+        that keeps three decimals from reading as thousands: ``1.2340`` stays ``1.2340``.
 
     Raises:
         ThousandsReadingError: With the field's own wording when the point may separate thousands.
@@ -91,9 +104,42 @@ def canonical_request_decimal(
             uncapped = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=None)
             if ambiguous or uncapped is not None:
                 refusal = fraction_refusal
-        error = ThousandsReadingError if ambiguous else ValueError
-        raise error(refusal.replace(_FIELD_PLACEHOLDER, field_name))
-    return format_decimal(parsed, normalize=True)
+        wording = refusal.replace(_FIELD_PLACEHOLDER, field_name)
+        if ambiguous:
+            raise ThousandsReadingError(
+                wording,
+                takes_three_decimals=max_fraction_digits is None or max_fraction_digits > _THOUSANDS_GROUP_DIGITS,
+            )
+        raise ValueError(wording)
+    return _settled(format_decimal(parsed, normalize=True))
+
+
+def require_request_decimal(value: str, *, field_name: str) -> str:
+    """Return conforming decimal text exactly as it was written, or refuse it.
+
+    For a field whose contract keeps the characters: the same grammar and the
+    same refusals as :func:`canonical_request_decimal`, without its rewriting.
+
+    Raises:
+        ThousandsReadingError: When the point may separate thousands.
+        ValueError: When the text does not conform otherwise.
+    """
+    canonical_request_decimal(value, field_name=field_name, signed=True)
+    return value
+
+
+def request_decimal_text(value: Decimal) -> str:
+    """Write a known number as request text that reads one way only.
+
+    The digits are kept, trailing zeros included. A number whose text could be a
+    thousands group, such as ``1.234``, takes one more zero.
+    """
+    return _settled(format_decimal(value))
+
+
+def _settled(text: str) -> str:
+    """Return the text of a known number, with one more zero when its point could separate thousands."""
+    return f"{text}0" if european_thousands_reading_is_ambiguous(text) else text
 
 
 def canonical_request_share(value: str, *, field_name: str, refusal: str) -> str:

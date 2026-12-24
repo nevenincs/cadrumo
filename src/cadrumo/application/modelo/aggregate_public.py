@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN, CountryCodeAlpha2
 from ...core.identity.transaction_ids import TransactionId
@@ -33,7 +33,7 @@ from ..operations.public_model_conversion import (
     public_value,
 )
 from ..operations.public_period import PublicPeriod
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from .invoice_withholding_capture_public import (
     PublicAnnualRecipientDetail,
     PublicModelo193PendingPayment,
@@ -58,6 +58,8 @@ class PublicCounterpartObservation(BaseModel):
     accrued_on: date
     groi_verified: bool = False
     nif_iva_verified: bool = False
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(cls, value: CounterpartObservation) -> Self:
@@ -101,6 +103,8 @@ class PublicForeignAssetObservation(BaseModel):
     valuation_event: str = Field(min_length=1, max_length=32)
     valuation_event_date: date | None = None
     acquisition_date: date
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(cls, value: ForeignAssetIngestObservation) -> Self:
@@ -159,6 +163,8 @@ class PublicLedgerPaymentEvidenceRequest(BaseModel):
     exigibility_event_id: str | None = Field(default=None, min_length=1, max_length=128)
     exigibility_occurred_on: date | None = None
     modelo_193_pending_payment: PublicModelo193PendingPayment | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(cls, value: LedgerPaymentWithholdingEvidenceRequest) -> Self:

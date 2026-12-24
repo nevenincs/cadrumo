@@ -1084,6 +1084,7 @@
 "errors.request.decimal_comma": "Aquest número porta coma decimal. Escriu-lo amb punt decimal i sense separador de milers, per exemple 1234.56.",
 "errors.request.decimal_text": "Això no és un número que admeti aquest camp. Escriu xifres amb un punt decimal opcional i sense separador de milers, per exemple 1234.56.",
 "errors.request.decimal_thousands": "El punt d'aquest número podria separar els milers, així que es pot llegir de dues maneres. Escriu un import amb un o dos decimals després del punt, per exemple 1234.5 o 1234.50, i els milers sense punt, per exemple 1234.",
+"errors.request.decimal_thousands_or_three": "El punt d'aquest número podria separar els milers, així que es pot llegir de dues maneres. Escriu un o dos decimals després del punt, per exemple 1234.5 o 1234.50, tres decimals amb un zero al darrere, per exemple 1.2340, i els milers sense punt, per exemple 1234.",
 "errors.request.field_of_another_operation": "%{operation} no admet %{field}, que correspon a %{owners}. Omet %{field} i torna a enviar la sol·licitud.",
 "errors.snapshot.ambiguous_revision_selection": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Més d'una revisió del registre coincideix amb el model %{modelo_id}: %{candidate_ids}. Indica el període de declaració, o una data de referència, per seleccionar-ne una.",
@@ -1134,5 +1135,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0943ad500eb3178a2edf2237caf7b5a22c5ec96e310e3d65c1bfc5bde549eb05"
+"source_sha256": "486f7c3b1fb3f5d7a79cb409251c050951fd05d8b3fca1f8e29f512e57d9f24e"
 }

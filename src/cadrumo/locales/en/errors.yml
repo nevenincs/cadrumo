@@ -2272,6 +2272,10 @@ errors:
     decimal_thousands: The point in this number could separate thousands, so it could
       be read two ways. Write an amount with one or two decimals after the point,
       for example 1234.5 or 1234.50, and thousands without a point, for example 1234.
+    decimal_thousands_or_three: The point in this number could separate thousands,
+      so it could be read two ways. Write one or two decimals after the point, for
+      example 1234.5 or 1234.50, three decimals with a zero after them, for example
+      1.2340, and thousands without a point, for example 1234.
     field_of_another_operation: '%{operation} does not take %{field}, which belongs
       to %{owners}. Leave %{field} out and send the request again.'
   snapshot:

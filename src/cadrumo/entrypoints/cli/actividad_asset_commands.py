@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from typing import Annotated
 
 import typer
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, Field, TypeAdapter, ValidationError, field_validator
 from pydantic_core import InitErrorDetails
 
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
@@ -18,7 +19,7 @@ from ...application.actividad_asset.activity_asset_contracts import (
 )
 from ...application.actividad_asset.activity_asset_read_models import ActivityAssetPlanRow
 from ...application.actividad_asset.operation_dtos import ActivityAssetDisposalSnapshot
-from ...application.operations.public_scalar import PublicDecimal
+from ...application.operations.public_scalar import PublicDecimal, require_stated_decimals
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.i18n.render import tr
 from ...domain.renta.actividad_asset.disposal import ActivityAssetDisposalReason, PriorFreeDepreciationRegime
@@ -54,6 +55,8 @@ from .operation_ledger_actividad_asset import (
     timeline_activity_asset,
 )
 
+_STATED_REVISION = TypeAdapter(Annotated[ActivityAssetRevision, AfterValidator(require_stated_decimals)])
+"""A revision as its JSON states it, each number judged before its text is read into a decimal."""
 _SUPERSEDING_CLAIMS = TypeAdapter(tuple[ActivityAssetSupersedingClaim, ...])
 _ACQUISITION_PARTS = TypeAdapter(tuple[ActivityAssetAcquisitionPart, ...])
 
@@ -69,7 +72,7 @@ class _ActivityAssetCreateInput(MachineSecretPayload):
     def _parse_revision(cls, value: object) -> ActivityAssetRevision:
         # The protected reader checks every object for duplicate keys before
         # these models apply their strict JSON rules for dates, enums and decimals.
-        return ActivityAssetRevision.model_validate_json(json.dumps(value))
+        return _STATED_REVISION.validate_json(json.dumps(value))
 
     @field_validator("descriptor", mode="before")
     @classmethod
@@ -135,7 +138,7 @@ def actividad_asset_inspect(ctx: typer.Context, asset_id: str) -> None:
 
 def correction_revision(revision_json: str) -> ActivityAssetRevision:
     """Parse a correction's revision, which states its baja or states null to remove it."""
-    revision = ActivityAssetRevision.model_validate_json(revision_json)
+    revision = _STATED_REVISION.validate_json(revision_json)
     if "disposal" not in revision.model_fields_set:
         missing = InitErrorDetails(type="missing", loc=("disposal",), input={})
         raise ValidationError.from_exception_data(ActivityAssetRevision.__name__, [missing])

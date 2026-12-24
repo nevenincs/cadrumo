@@ -1084,6 +1084,7 @@
 "errors.request.decimal_comma": "Ebben a számban tizedesvessző áll. Írd tizedesponttal, ezres elválasztó nélkül, például 1234.56.",
 "errors.request.decimal_text": "Ez a mező ezt nem fogadja el számként. Írj számjegyeket, szükség esetén tizedesponttal, ezres elválasztó nélkül, például 1234.56.",
 "errors.request.decimal_thousands": "A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen olvasható. Az összeget a pont után egy vagy két tizedesjeggyel írd, például 1234.5 vagy 1234.50, az ezreseket pedig pont nélkül, például 1234.",
+"errors.request.decimal_thousands_or_three": "A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen olvasható. A pont után írj egy vagy két tizedesjegyet, például 1234.5 vagy 1234.50, három tizedesjegyet egy utánuk írt nullával, például 1.2340, az ezreseket pedig pont nélkül írd, például 1234.",
 "errors.request.field_of_another_operation": "A(z) %{operation} művelet nem fogadja a(z) %{field} mezőt, amely ide tartozik: %{owners}. Hagyd ki a(z) %{field} mezőt, és küldd el újra a kérést.",
 "errors.snapshot.ambiguous_revision_selection": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}. Add meg a bevallási időszakot vagy egy vonatkozási dátumot az egyik kiválasztásához.",
@@ -1134,5 +1135,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7724615acf5eb218c33708544d33da30f378b063c5ca94da9dfbc6960e94773d"
+"source_sha256": "1bf2fa2c7532b7bb05edbe6910265d22497b4d28f8d012b23e76f9a10892a37e"
 }

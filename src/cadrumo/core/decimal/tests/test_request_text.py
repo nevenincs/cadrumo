@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
@@ -13,6 +14,8 @@ from ..request_text import (
     ThousandsReadingError,
     canonical_request_decimal,
     canonical_request_share,
+    request_decimal_text,
+    require_request_decimal,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -128,3 +131,42 @@ def test_a_share_is_held_in_its_canonical_form(typed: str, held: str) -> None:
 def test_what_is_no_share_of_one_is_refused(typed: str) -> None:
     with pytest.raises(ValueError, match="share is no share"):
         canonical_request_share(typed, field_name="share", refusal="{field} is no share")
+
+
+@pytest.mark.parametrize("typed", ["84.50", "84.5", "0", "-2.00", "1.2340", "0.333"])
+def test_kept_text_that_reads_one_way_comes_back_as_written(typed: str) -> None:
+    assert require_request_decimal(typed, field_name="amount") == typed
+
+
+@pytest.mark.parametrize("typed", ["84.500", "84.505", "-1.234"])
+def test_kept_text_with_a_possible_thousands_point_is_refused_and_says_three_decimals_are_read(typed: str) -> None:
+    with pytest.raises(ThousandsReadingError) as refused:
+        require_request_decimal(typed, field_name="amount")
+
+    assert refused.value.takes_three_decimals
+    with pytest.raises(ThousandsReadingError) as refused_in_cents:
+        canonical_request_decimal(typed, field_name="amount", signed=True, max_fraction_digits=2)
+    assert not refused_in_cents.value.takes_three_decimals
+
+
+@pytest.mark.parametrize("typed", ["84,50", "1E+3", "+1", "nan"])
+def test_kept_text_outside_the_grammar_is_refused(typed: str) -> None:
+    with pytest.raises(ValueError, match="amount must use canonical decimal text"):
+        require_request_decimal(typed, field_name="amount")
+
+
+@pytest.mark.parametrize(
+    ("value", "text"), [("1.234", "1.2340"), ("84.500", "84.5000"), ("84.50", "84.50"), ("0.125", "0.125")]
+)
+def test_a_known_number_is_written_as_text_a_request_reads_back(value: str, text: str) -> None:
+    written = request_decimal_text(Decimal(value))
+
+    assert written == text
+    assert Decimal(require_request_decimal(written, field_name="amount")) == Decimal(value)
+
+
+def test_the_canonical_form_of_three_decimals_is_taken_again() -> None:
+    held = canonical_request_decimal("1.23400", field_name="rate", signed=False)
+
+    assert held == "1.2340"
+    assert canonical_request_decimal(held, field_name="rate", signed=False) == held

@@ -46,7 +46,7 @@ import re
 from collections import Counter
 from datetime import date, datetime
 from itertools import islice
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, Field
 
@@ -131,6 +131,8 @@ TabularNoticeCode = Literal[
 ]
 """Closed set of structural observations normalization can report."""
 
+_DECIMAL_CONVENTION_DEFAULTED: Final = "decimal_convention_defaulted"
+
 
 class TabularNotice(BaseModel):
     """One structural observation made while normalizing a source.
@@ -212,6 +214,18 @@ class NormalizedTable(BaseModel):
     preamble: tuple[NormalizedRow, ...] = ()
     summary_rows: tuple[NormalizedRow, ...] = ()
     notices: tuple[TabularNotice, ...] = ()
+
+    @property
+    def proved_decimal_separator(self) -> DecimalSeparatorValue | None:
+        """The decimal separator the source's own cells prove, or ``None`` when none of them does.
+
+        The dialect names a separator either way. A reader of amounts needs to
+        know when that one is only a default, because an amount such as
+        ``1.234`` then reads two ways and nothing in the source decides.
+        """
+        if any(notice.code == _DECIMAL_CONVENTION_DEFAULTED for notice in self.notices):
+            return None
+        return self.dialect.decimal_separator
 
 
 def coerce_cell_text(
@@ -526,7 +540,7 @@ def _detect_decimal_separator(
                 votes[evidence] += 1
     if not votes:
         return DecimalSeparator.PERIOD, TabularNotice(
-            code="decimal_convention_defaulted",
+            code=_DECIMAL_CONVENTION_DEFAULTED,
             detail="no numeric cell carried separator evidence; reading amounts as dot-decimal",
         )
     ranked = votes.most_common()
