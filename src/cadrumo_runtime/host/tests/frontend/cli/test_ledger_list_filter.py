@@ -27,6 +27,7 @@ from cadrumo.application.user_profile import profile_summary
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
 from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.transactions.date_partition import LedgerDatePartition
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.tests.inventory import FIXTURES_DIR
@@ -341,7 +342,7 @@ def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
     authority_operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A listing its filter must decrypt for reads its period's rows once, and a keyed filter reads no window.
+    """A listing its filter must decrypt for reads its period's rows once, and a keyed filter reads no period at all.
 
     A text search reads the window of the period it names, opening the rows that may mention the text; a classification is
     found by its keyed rows. Neither walks the stored catalogue. The CLI worker
@@ -361,8 +362,10 @@ def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
     assert login.bucket_id == bucket_id
 
     walks: list[str] = []
+    partitions: list[str] = []
     windows: list[str] = []
     walk = TransactionCatalogueRepository.iter_filed_pages
+    partition = TransactionCatalogueRepository.partition_by_date_range
     window = TransactionCatalogueRepository.load_window_mentioning
 
     def counting_walk(
@@ -371,11 +374,16 @@ def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
         walks.append(self.bucket_id)
         return walk(self, *args, **kwargs)
 
+    def counting_partition(self: TransactionCatalogueRepository, *args: Any, **kwargs: Any) -> LedgerDatePartition:
+        partitions.append(self.bucket_id)
+        return partition(self, *args, **kwargs)
+
     def counting_window(self: TransactionCatalogueRepository, *args: Any, **kwargs: Any) -> TransactionCatalogue:
         windows.append(self.bucket_id)
         return window(self, *args, **kwargs)
 
     monkeypatch.setattr(TransactionCatalogueRepository, "iter_filed_pages", counting_walk)
+    monkeypatch.setattr(TransactionCatalogueRepository, "partition_by_date_range", counting_partition)
     monkeypatch.setattr(TransactionCatalogueRepository, "load_window_mentioning", counting_window)
     try:
         ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
@@ -386,7 +394,7 @@ def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
             operation=authority_operation,
         )
         assert keyed.results, "the corpus must reach the filter, or no read proves nothing"
-        assert (walks, windows) == ([], [])
+        assert (walks, partitions, windows) == ([], [], [])
         searched = query_ledger_transaction_list(
             LedgerTransactionListQuery(
                 spec=LedgerReviewFilterSpec.from_strings(("period=0A", f"year={year}", "text=Transferencia"))
@@ -396,7 +404,7 @@ def test_a_filtered_list_reads_its_period_once_and_never_walks_the_ledger(
             operation=authority_operation,
         )
         assert searched.results, "the corpus must reach the filter, or a single read proves nothing"
-        assert (walks, windows) == ([], [bucket_id])
+        assert (walks, partitions, windows) == ([], [], [bucket_id])
     finally:
         close_active_bucket_session()
 
