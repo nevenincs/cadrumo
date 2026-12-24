@@ -6,11 +6,11 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Never, cast
+from typing import Any, Never, cast, override
 
 import pytest
 
@@ -963,6 +963,61 @@ def test_a_return_calculation_history_refused_is_stored_again_from_what_is_held_
     assert (taken.failures, taken.calculation_observation_count) == ((), 1)
     after = _capture_one_pair(register, ports, ("100", closed), tmp_path)
     assert (after.failures, after.calculation_observation_count, after.captured_count) == ((), 0, 0)
+
+
+class _ReadWithAnotherDesign(_AccountingObservation):
+    """A return as an earlier build kept it: read, with the design of another year."""
+
+    @property
+    @override
+    def registry_snapshot_ref(self) -> RegistrySnapshotRef:
+        """Name an edition that is not the one the return's own year is written in."""
+        return super().registry_snapshot_ref.model_copy(update={"revision_id": "another-year"})
+
+
+def test_a_return_read_with_another_design_is_read_again_from_custody_and_both_pulls_agree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    closed = today_madrid().year - 3
+    row = _annual_declaration(closed, "1")
+    register = _AccountingRegister({("100", closed): (row,)})
+    ports = replace(in_memory_filed_observation_test_bundle().ports, register_ledger=_MemoryLedger())
+    _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    key = (row.modelo, row.ejercicio, row.period, row.expediente_id)
+    current = cast(_AccountingObservation, ports.observation_persistence.held_observation(key))
+    kept = _ReadWithAnotherDesign(**{item.name: getattr(current, item.name) for item in fields(current)})
+    with bundled_indexed_authority().operation() as operation:
+        ports.observation_persistence.persist_observation(kept, operation=operation)
+    read_again: list[object] = []
+
+    def rereads(observation: object) -> _AccountingObservation:
+        read_again.append(observation)
+        return current
+
+    cast(Any, ports.transformation).rereads = rereads
+    ordinary = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+    settled = _capture_one_pair(register, ports, ("100", closed), tmp_path)
+
+    # Nothing is asked of the AEAT for it, and once read it is not read a second time.
+    assert (register.captures, read_again) == ([row.expediente_id], [kept])
+    assert (ordinary.failures, ordinary.calculation_observation_count) == ((), 1)
+    assert (settled.failures, settled.captured_count) == ((), 0)
+    with bundled_indexed_authority().operation() as operation:
+        full = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=ports,
+                pairs=(("100", closed),),
+                output_root=tmp_path,
+                sync_run_repository=_AccountingRunRepository(),
+                full=True,
+                operation=operation,
+            )
+        )
+    assert (full.failures, full.calculation_observation_count) == (ordinary.failures, 1)
 
 
 def test_a_pair_the_sweep_was_stopped_before_is_reported_as_not_asked_never_as_empty(
