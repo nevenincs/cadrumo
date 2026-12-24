@@ -24,7 +24,7 @@ from ...domain.deadlines.models import TaxpayerProfile
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
-    RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
+    RECORDED_COOPERATIVE_WITHOUT_DEADLINE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     OperationOwnedResource,
 )
@@ -462,7 +462,7 @@ def build_filed_discover_definition(
         executor_type=FiledDiscoverExecutor,
         build=build,
         phase_codes=_DISCOVER_PHASES,
-        capabilities=RECORDED_COOPERATIVE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_COOPERATIVE_WITHOUT_DEADLINE_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES,
     )
 
 

@@ -20,7 +20,7 @@ from ..auth.protocols import BrowserSessionFactoryPort
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
-    RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
+    RECORDED_COOPERATIVE_WITHOUT_DEADLINE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
     RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
 )
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
@@ -357,7 +357,7 @@ def build_expedientes_bulk_capture_definition(
         executor_type=ExpedientesBulkCaptureExecutor,
         build=build,
         phase_codes=_PHASES,
-        capabilities=RECORDED_COOPERATIVE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_COOPERATIVE_WITHOUT_DEADLINE_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES,
     )
 
 

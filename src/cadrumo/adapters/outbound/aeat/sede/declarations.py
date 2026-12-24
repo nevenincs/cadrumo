@@ -133,9 +133,6 @@ _OPEN_EXCHANGE_START_MS: Final = 150
 _SELECT_EXCHANGE_START_MS: Final = 300
 # A search always posts, and giving one up costs a whole reload of the form.
 _SEARCH_EXCHANGE_START_MS: Final = 2000
-# Modelos in a row whose years cannot be read before the form itself is taken
-# to be undrivable.
-_UNREAD_MODELOS_LIMIT: Final = 3
 # Searches failed in a row before a sweep stops driving the form.
 _FAILED_SEARCHES_LIMIT: Final = 4
 _MODELO_MISSING_STAGE: Final = "modelo_option_missing"

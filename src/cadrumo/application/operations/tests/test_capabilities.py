@@ -124,7 +124,7 @@ def test_resumable_contained_operation_declares_exact_resources_and_policies() -
 
 _PROFILE_NAMES = tuple(name for name in capabilities_module.__all__ if name.endswith("_CAPABILITIES"))
 _PROFILE_NAME_GRAMMAR = re.compile(
-    r"RECORDED_(?P<cooperative>COOPERATIVE_)?(?P<replay>NON_IDEMPOTENT|IDEMPOTENT)_(?P<bound>REQUEST_BOUND_)?"
+    r"RECORDED_(?P<cooperative>COOPERATIVE_(?P<undated>WITHOUT_DEADLINE_)?)?(?P<replay>NON_IDEMPOTENT|IDEMPOTENT)_(?P<bound>REQUEST_BOUND_)?"
     r"(?P<custody>JOURNALED|SECURE_INPUT|SECURE_STORED)_(?P<process>PROCESS_)?(?P<row_guarded>ROW_GUARDED_)?"
     r"(?P<effects>READ|UPDATE|PARTIAL_UPDATE|REQUIRED_UPDATE)_CAPABILITIES"
 )
@@ -183,7 +183,7 @@ def _capabilities_named_by(profile_name: str) -> OperationCapabilities:
     return OperationCapabilities(
         durability=OperationDurability.RECORDED,
         cancellation=OperationCancellation.COOPERATIVE if cooperative else OperationCancellation.UNSUPPORTED,
-        deadline=OperationDeadline.COOPERATIVE if cooperative else OperationDeadline.ABSENT,
+        deadline=(OperationDeadline.COOPERATIVE if cooperative and not parsed["undated"] else OperationDeadline.ABSENT),
         replay=(
             OperationReplayPolicy.IDEMPOTENT_SUBMIT if parsed["replay"] == "IDEMPOTENT" else OperationReplayPolicy.NONE
         ),

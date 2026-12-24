@@ -36,7 +36,6 @@ from ..errors import (
     LiveIvaSurfaceTimeoutError,
 )
 from ..filed_bulk_capture_operation import bulk_capture_effect
-from ..filed_capture_accumulator import FiledCaptureAccumulator
 from ..filed_capture_queries import (
     await_filed_register_walk,
     filed_data_capture_failure_row,
@@ -44,14 +43,12 @@ from ..filed_capture_queries import (
 )
 from ..filed_data import BulkFiledDataListingReport
 from ..filed_data_capture import (
-    absorb_declarations,
     capture_filed_data,
     capture_filed_data_bulk,
     capture_source_filed_data,
 )
 from ..filed_data_ports import (
     FiledDataCapturePort,
-    FiledDataRegisterPort,
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
@@ -130,58 +127,6 @@ def _denied_guard(events: list[str]) -> type:
             return False
 
     return DeniedGuard
-
-
-def test_revoked_filed_capture_discards_staged_bytes_before_any_local_write(tmp_path: Path) -> None:
-    class Staged:
-        persisted = False
-
-        def persist_artefacts(self, sink):
-            del sink
-            self.persisted = True
-            raise AssertionError("revoked capture reached artefact persistence")
-
-    class Register:
-        def __init__(self, staged: Staged) -> None:
-            self.staged = staged
-
-        async def capture_observation_deferred(self, declaration):
-            del declaration
-            return self.staged
-
-    class DeniedGuard:
-        async def __aenter__(self) -> None:
-            raise ProfileAccessRefusedError(AccessDenialCode.GRANT_INACTIVE)
-
-        async def __aexit__(self, exc_type, exc, traceback) -> bool:
-            del exc_type, exc, traceback
-            return False
-
-    staged = Staged()
-    bundle = in_memory_filed_observation_test_bundle()
-    failures: list[FiledDataCaptureFailureRow] = []
-    with bundled_indexed_authority().operation() as operation:
-        accumulator = FiledCaptureAccumulator(operation=operation)
-        with pytest.raises(ProfileAccessRefusedError) as refusal:
-            asyncio.run(
-                absorb_declarations(
-                    (_declaration(),),
-                    opened_register=cast(FiledDataRegisterPort, Register(staged)),
-                    accumulator=accumulator,
-                    ports=bundle.ports,
-                    bucket_id="11111111-1111-4111-8111-111111111111",
-                    output_root=tmp_path,
-                    dry_run=False,
-                    modelo="303",
-                    year=2025,
-                    failures=failures,
-                    effect_guard=DeniedGuard,
-                )
-            )
-
-    assert refusal.value.reason is AccessDenialCode.GRANT_INACTIVE
-    assert not staged.persisted
-    assert failures == []
 
 
 def test_single_capture_revocation_after_remote_fetch_discards_bytes(
@@ -767,6 +712,46 @@ def test_bulk_pair_accounting_distinguishes_preview_rows_and_the_cap(
     assert [pair.walk_completed for pair in pairs] == [True, True]
     # The capped year was asked and the register listed nothing for it: that is a real answer.
     assert [(pair.modelo, pair.ejercicio) for pair in run.genuinely_empty_pairs] == [("100", 2024)]
+
+
+def test_a_bulk_capture_revoked_after_the_remote_read_discards_the_fetched_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    events: list[str] = []
+
+    class Staged:
+        def persist_artefacts(self, sink: object) -> None:
+            del sink
+            events.append("persist")
+
+    class Register(_AccountingRegister):
+        async def capture_observation_deferred(self, declaration: FiledRegisterDeclarationProtocol) -> Staged:
+            del declaration
+            events.append("remote")
+            return Staged()
+
+    repository = _AccountingRunRepository()
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ProfileAccessRefusedError) as refusal:
+        asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(
+                    FiledDataCapturePort, Register({("100", 2025): (_annual_declaration(2025, "1"),)})
+                ),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=(("100", 2025),),
+                output_root=tmp_path,
+                sync_run_repository=repository,
+                effect_guard=_denied_guard(events),
+                operation=operation,
+            )
+        )
+
+    assert refusal.value.reason is AccessDenialCode.GRANT_INACTIVE
+    assert events == ["remote", "guard"]
+    assert repository.records == []
 
 
 class _MemoryLedger:

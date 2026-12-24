@@ -300,8 +300,8 @@ def test_a_calculate_clock_at_work_unit_creation_persists_reloadable_catalogues(
         revision_id = _calculate_at(bucket, clock=_T0, operation=operation)
 
         reloaded = _reload(bucket, operation=operation)
+        revision = reloaded.revisions.get(revision_id)
 
-    revision = reloaded.revisions.get(revision_id)
     assert revision is not None
     assert revision.created_at == _T0
     work_unit = reloaded.work_units.get(bucket.work_unit.work_unit_id)
