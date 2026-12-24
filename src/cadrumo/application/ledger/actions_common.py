@@ -599,10 +599,8 @@ def command_idempotency_fields(command: ManualLedgerTransactionCommand) -> dict[
     ordered mapping makes a new model field omitted here a single greppable site, paired with
     :func:`transaction_idempotency_fields` key-for-key.
 
-    The mapping is the single source for both consumers:
-    :func:`_command_idempotency_projection` folds it to the positional tuple the
-    idempotency guard compares, and :func:`is_evidence_only_command` reads it by
-    name to isolate which fields a command would actually change.
+    :func:`_command_idempotency_projection` folds the mapping to the positional
+    tuple the idempotency guard compares.
 
     Four command fields are deliberately excluded, because none of them is content a
     retry could silently drop:

@@ -980,7 +980,8 @@ def refuse_unfiled_quarter_carry(
         )
     )
     if unfiled is not None:
-        raise unfiled from error
+        # The classified error offers the binding listing; chained, it would leave two doors and so none.
+        raise unfiled from None
 
 
 def _stated_figure_admitted(
