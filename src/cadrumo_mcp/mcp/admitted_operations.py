@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Protocol, cast
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
 
-from cadrumo.application.operations.form_field_annotation import OPERATION_FORM_FIELD_SCHEMA_KEY
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
@@ -42,7 +41,6 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
-from cadrumo.core.models import OPERATION_FILLED_BY_SCHEMA_KEY
 from cadrumo.core.operations import OperationDurability, OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -76,6 +74,7 @@ from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
 from .brief_rows import VIEW_ARGUMENT, ResultView, brief_view
+from .described_request_schema import described_request_schema
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, operation_signature, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, names_vocabulary, payload_vocabulary
@@ -102,9 +101,6 @@ from .runtime_admission import NO_SESSION, AdmissionDenial, McpAdmission, status
 from .served_words import McpNotice, notice
 from .service_build import service_build
 from .surfaces import McpSurface
-
-#: What a registered request schema tells the frontends that build a form from it: no caller of this protocol does.
-_FRONTEND_SCHEMA_KEYS: Final = frozenset({OPERATION_FILLED_BY_SCHEMA_KEY, OPERATION_FORM_FIELD_SCHEMA_KEY})
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
 TIMEOUT = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
@@ -313,7 +309,7 @@ def described_reply(
     reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
     # The fingerprinted schema carries no prose; its words are served in the reader's language.
     reply["description"]["request_json_schema"] = worded_request_schema(
-        description.contract.definition_id, _caller_filled_schema(description.request_json_schema), language=language
+        description.contract.definition_id, described_request_schema(description.request_json_schema), language=language
     )
     contract, schema = description.contract, description.request_json_schema
     # A call that asks for a page of the vocabulary asks for the vocabulary.
@@ -336,17 +332,6 @@ def described_reply(
     if on_request := [name for name in held if held[name] and not asked[name]]:
         reply["on_request"] = on_request
     return reply
-
-
-def _caller_filled_schema(schema: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """Return the schema without the marks a frontend's form reads: over this protocol the caller states every field."""
-
-    def unmarked(value: JsonValue) -> JsonValue:
-        if isinstance(value, dict):
-            return {key: unmarked(member) for key, member in value.items() if key not in _FRONTEND_SCHEMA_KEYS}
-        return [unmarked(member) for member in value] if isinstance(value, list) else value
-
-    return {key: unmarked(member) for key, member in schema.items() if key not in _FRONTEND_SCHEMA_KEYS}
 
 
 def _operator_input_json_schema() -> dict[str, object]:

@@ -1,7 +1,7 @@
 """A described request schema accepts and refuses exactly the payloads the registered one does.
 
-``describe`` serves a request schema without what only a frontend's form reads.
-Whatever is left out, an agent composes its payload from what it is shown, so
+``describe`` serves a request schema without what only a frontend's form reads
+and without what a payload never turns on. Whatever is left out, an agent composes its payload from what it is shown, so
 the served schema and the registered one are each held to the same table of
 payloads by a JSON Schema validator, never to one another's text. The
 contracts are the shipped ones.
@@ -17,6 +17,7 @@ from uuid import UUID
 
 import pytest
 from jsonschema import Draft202012Validator
+from pydantic import JsonValue
 
 from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
 from cadrumo.application.operations.form_field_annotation import OPERATION_FORM_FIELD_SCHEMA_KEY
@@ -25,6 +26,7 @@ from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.models import OPERATION_FILLED_BY_SCHEMA_KEY
 
 from ..admitted_operations import described_reply
+from ..described_request_schema import described_request_schema
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -193,6 +195,137 @@ def test_the_served_schema_takes_and_refuses_what_the_registered_one_does(defini
     for payload, accepted in _payloads(definition_id):
         assert registered.is_valid(payload) is accepted, payload
         assert served.is_valid(payload) is accepted, payload
+
+
+#: Values each field of each operation is tried with, beside the ones its own limits suggest.
+_PROBES: Final = (
+    None,
+    True,
+    0,
+    1,
+    -1,
+    1.5,
+    "",
+    " ",
+    "a",
+    "1",
+    "-1.5",
+    "a:b",
+    _DATE,
+    _PROFILE,
+    _DIGEST,
+    [],
+    [None],
+    [""],
+    ["a"],
+    [1],
+    {},
+    {"decimal": "1"},
+    {"decimal": ""},
+    {"decimal": None},
+    {"unknown_field": 1},
+)
+
+
+def _limits(schema: object) -> Iterator[object]:
+    """Yield the values at and just past every limit a schema states, and every member it enumerates."""
+    if isinstance(schema, list):
+        for member in schema:
+            yield from _limits(member)
+    if not isinstance(schema, dict):
+        return
+    for keyword, value in schema.items():
+        if keyword in {"minLength", "maxLength"}:
+            yield from ("1" * length for length in (value - 1, value, value + 1) if length >= 0)
+        elif keyword in {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}:
+            yield from (value - 1, value, value + 1)
+        elif keyword == "enum":
+            yield from value
+        else:
+            yield from _limits(value)
+
+
+def _fields(schema: Mapping[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    """Return every field of the request and of each model it names, with the definitions it may refer to."""
+    models = {"": schema, **schema.get("$defs", {})}
+    return {
+        (model, name): {**field, "$defs": schema.get("$defs", {})}
+        for model, declared in models.items()
+        for name, field in declared.get("properties", {}).items()
+    }
+
+
+def test_every_field_of_every_shipped_operation_takes_and_refuses_the_same_values() -> None:
+    verdicts = {True: 0, False: 0}
+    for definition_id in load_operation_contract_manifest().entries:
+        registered, served = _fields(_registered(definition_id)), _fields(_served(definition_id))
+        assert served.keys() == registered.keys(), definition_id
+        for place, field in registered.items():
+            before, after = Draft202012Validator(field), Draft202012Validator(served[place])
+            stated = {key: value for key, value in field.items() if key != "$defs"}
+            for value in (*_PROBES, *_limits(stated)):
+                accepted = before.is_valid(value)
+                verdicts[accepted] += 1
+                assert after.is_valid(value) is accepted, (definition_id, place, value)
+    assert min(verdicts.values()) > 1_000
+
+
+def test_a_schema_is_shown_without_what_no_payload_turns_on() -> None:
+    registered: dict[str, JsonValue] = {
+        "title": "Request",
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "minLength": 1, "pattern": r"\S"},
+            "note": {"anyOf": [{"type": "string", "maxLength": 9}, {"type": "null"}], "default": None},
+        },
+        "required": ["title"],
+        "$defs": {"Nested": {"title": "Nested", "type": "string"}},
+    }
+
+    assert described_request_schema(registered) == {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "pattern": r"\S"},
+            "note": {"type": ["string", "null"], "maxLength": 9},
+        },
+        "required": ["title"],
+        "$defs": {"Nested": {"type": "string"}},
+    }
+
+
+@pytest.mark.parametrize(
+    "stated",
+    [
+        # A null these would admit beside a type list is not among their values.
+        {"anyOf": [{"type": "string", "enum": ["a"]}, {"type": "null"}]},
+        {"anyOf": [{"type": "string", "const": "a"}, {"type": "null"}]},
+        {"anyOf": [{"$ref": "#/$defs/Nested"}, {"type": "null"}]},
+        {"anyOf": [{"type": "string"}, {"type": "integer"}, {"type": "null"}]},
+        # The outer limit binds both branches; the inner one binds its own.
+        {"anyOf": [{"type": "string", "maxLength": 9}, {"type": "null"}], "maxLength": 3},
+        # The pattern takes the empty text, which the minimum length refuses.
+        {"type": "string", "minLength": 1, "pattern": "^[0-9]*$"},
+        {"type": "string", "minLength": 2, "pattern": r"\S"},
+        # A default that is a value tells an agent what leaving the field out means.
+        {"type": "string", "default": "EUR"},
+        # A tag's value may be any word, a keyword's name among them.
+        {"discriminator": {"propertyName": "kind", "mapping": {"title": "#/$defs/Nested"}}, "oneOf": []},
+    ],
+)
+def test_what_bears_on_the_payload_is_shown_as_registered(stated: dict[str, JsonValue]) -> None:
+    registered: dict[str, JsonValue] = {"type": "object", "properties": {"field": stated}}
+
+    assert described_request_schema(registered) == registered
+
+
+def test_a_required_field_keeps_the_null_default_it_states() -> None:
+    registered: dict[str, JsonValue] = {
+        "type": "object",
+        "properties": {"field": {"default": None}},
+        "required": ["field"],
+    }
+
+    assert described_request_schema(registered) == registered
 
 
 def test_no_described_operation_serves_what_only_a_form_reads() -> None:
