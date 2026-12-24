@@ -48,7 +48,7 @@ from ...domain.iva_compensation.errors import (
 from .errors import IvaCompensationModeloError
 from .iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 
 def iva_compensation_period_key(period: Period) -> str:
@@ -251,11 +251,7 @@ def iva_compensation_state_from_observation_envelope(
     values = dict(observation.casilla_values)
     period = observation.filing_period or Period.from_year_and_code(observation.filing_year, observation.period)
     resultado_final_casilla = m303_resultado_final_casilla(
-        operation.revision_for_context(
-            Modelo("303").value,
-            filing_year=period.filing_year,
-            period=period.registry_token,
-        )
+        observed_edition(validated.registry_snapshot_ref, operation=operation)
     )
     return IvaCompensationPeriodState(
         taxpayer_nif=taxpayer_nif,

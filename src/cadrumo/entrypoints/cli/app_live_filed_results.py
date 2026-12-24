@@ -36,20 +36,12 @@ class FiledListingRowPayload(OutputSchema):
     held_reason: str | None = None
 
 
-class FiledHistoryDiscoveryPairPayload(OutputSchema):
-    """JSON projection of one :class:`FiledHistoryDiscoveryPair`.
-
-    ``signals`` is the load-bearing field and is deliberately NOT collapsed to a
-    boolean or dropped once the union is built: it is what tells a reader whether
-    an empty result for this pair means anything. ``zero_rows_is_an_anomaly``
-    carries the derived answer so a consumer of the JSON does not have to
-    reimplement the rule and possibly get it wrong.
-    """
+class FiledDiscoverExpectedPayload(OutputSchema):
+    """One modelo and year the profile expects, and whether the register lists a return for it."""
 
     modelo: str
     ejercicio: int
-    signals: list[str]
-    zero_rows_is_an_anomaly: bool
+    filed: bool | None
 
 
 class FiledCaptureFailurePayload(OutputSchema):
@@ -83,11 +75,12 @@ class FiledListResult(OutputSchema):
 
 
 class FiledDiscoverFilingPayload(OutputSchema):
-    """One modelo and year the register lists declarations for."""
+    """One modelo and year the register lists declarations for, with their periods."""
 
     modelo: str
     ejercicio: int
     declaration_count: int
+    periods: list[str]
 
 
 class FiledDiscoverUnansweredPayload(OutputSchema):
@@ -98,29 +91,22 @@ class FiledDiscoverUnansweredPayload(OutputSchema):
 
 
 class FiledDiscoverResult(OutputSchema):
-    """Discovery result: what the register holds, and which pairs a history pull would walk.
+    """Discovery result: which returns the register holds, and which the profile expects.
 
-    Mirrors :class:`FiledHistoryDiscoveryReport`. Read-only; nothing is captured
-    or persisted by the verb that emits this.
-
-    The two count fields are not decoration. ``profile_expected_count`` is the
-    only number in this payload that supports a completeness claim, because only
-    the profile signal is taxpayer-specific by construction;
-    ``register_options_only_count`` counts pairs offered by a list whose scoping
-    is unconfirmed, which widens the walk but proves nothing about this
-    taxpayer's history.
+    Mirrors :class:`FiledDiscoverPublicResultV1`. Read-only; no document is
+    captured by the verb that emits this.
 
     Attributes:
         filed: What the register holds for this taxpayer, from the searches made.
         searched_count: Pairs the register was searched for.
         unanswered: Searched pairs that gave no answer, which is not an empty one.
         offered_modelos_not_read: Offered modelos Cadrumo has no register read for.
-        pairs: Every pair a history pull would walk, each tagged with the
-            signal(s) that nominated it.
-        pair_count: Total pairs in the walk grid.
-        profile_expected_count: Pairs the taxpayer's own declared facts expected.
-        register_options_only_count: Pairs offered ONLY by the register's option
-            list. A zero-row outcome for one of these is a plain negative.
+        expected: Pairs the taxpayer's own declared facts expected, each with
+            whether the register lists a return for it.
+        profile_expected_count: How many pairs were expected, the only number
+            here that supports a completeness claim.
+        offered_only_count: Pairs the register offers that are neither filed nor
+            expected. The register offers them to everyone.
         profile_year_span_determined: Whether the profile declared the activity
             start date the year axis needs. ``False`` means the profile signal
             contributed nothing and this payload is NOT a coverage denominator.
@@ -133,10 +119,9 @@ class FiledDiscoverResult(OutputSchema):
     searched_count: int
     unanswered: list[FiledDiscoverUnansweredPayload]
     offered_modelos_not_read: list[str]
-    pairs: list[FiledHistoryDiscoveryPairPayload]
-    pair_count: int
+    expected: list[FiledDiscoverExpectedPayload]
     profile_expected_count: int
-    register_options_only_count: int
+    offered_only_count: int
     profile_year_span_determined: bool
     register_options_read: bool
     carries_a_taxpayer_specific_denominator: bool
@@ -317,10 +302,10 @@ __all__ = [
     "FiledCaptureFailurePayload",
     "FiledCaptureResult",
     "FiledCaptureSourcesResult",
+    "FiledDiscoverExpectedPayload",
     "FiledDiscoverFilingPayload",
     "FiledDiscoverResult",
     "FiledDiscoverUnansweredPayload",
-    "FiledHistoryDiscoveryPairPayload",
     "FiledHistoryOnboardingResult",
     "FiledHistoryPairOutcomePayload",
     "FiledListResult",

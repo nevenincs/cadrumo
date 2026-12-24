@@ -26,6 +26,7 @@ from ...domain.calculations.registry.ids import (
     RevisionId,
     SourceRefId,
 )
+from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from ...domain.modelos.calculation_revision_operator_layer import AttestedSource
 from ...domain.modelos.filing_kind_evidence import ObservedFilingKind
@@ -47,6 +48,11 @@ class ObservationPayload(Protocol):
     member_nif: str | None
     stamped_revision_id: RevisionId
     source_metadata: dict[str, str]
+
+    @property
+    def registry_snapshot_ref(self) -> RegistrySnapshotRef:
+        """Return the stamped edition with what it was selected for."""
+        ...
 
     @property
     def observed_filing_kind(self) -> ObservedFilingKind:

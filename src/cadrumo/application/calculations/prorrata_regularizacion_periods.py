@@ -60,7 +60,7 @@ from ..aggregation.modelo_bindings import aggregation_period_for_modelo
 from ..aggregation.source_mesh import CalculationSourceContext
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 #: The most one filed box can differ from its unrounded deduction: half a cent.
 _HALF_CENT = CENT / 2
@@ -561,12 +561,7 @@ class RegularisedPeriodLedger:
         base, and without one has no derivable gross base. A declaration for a
         period whose ledger does hold input must agree with the ledger.
         """
-        period_revision = self._operation.revision_for_context(
-            source_modelo,
-            filing_year=period.filing_year,
-            period=period.registry_token,
-            on=period.end_date,
-        )
+        period_revision = observed_edition(payload.registry_snapshot_ref, operation=self._operation)
         filed = payload.observation.casilla_values
         casilla_bindings = _deducible_casilla_bindings(period_revision)
         missing = _missing_cuotas_refusal(period, filed, casilla_bindings)

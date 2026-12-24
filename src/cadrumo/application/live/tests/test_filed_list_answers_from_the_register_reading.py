@@ -18,7 +18,9 @@ import pytest
 from ....core.period import Period
 from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ...calculations.observations_repository import ObservationEnvelopePayload, ObservationSourceKind
 from ..expedientes_ports import ExpedientesDeclaration
 from ..filed_capture_queries import list_filed_data, list_filed_data_bulk
 from ..filed_data_ports import FiledDataRegisterPort
@@ -26,7 +28,7 @@ from ..filed_held_state import FiledHeldState
 from ..filed_observation_ports import FiledObservationProtocol
 from ..filed_register_ledger import FiledRegisterLedger, read_filed_register
 from ..filed_register_sweep import FiledRegisterAnswerKind, FiledRegisterPairAnswer, filed_register_answer
-from .filed_observation_test_support import UnavailableFiledDataCapturePort, nothing_held
+from .filed_observation_test_support import UnavailableFiledDataCapturePort, nothing_held, nothing_stored
 from .walked_register_questions import TEST_SIGN_IN_METHOD
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -131,6 +133,7 @@ def test_a_listing_the_stored_reading_answers_asks_the_aeat_nothing() -> None:
                 authority_operation=operation,
                 register_ledger=stored,
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
             )
         )
         bulk = asyncio.run(
@@ -142,6 +145,7 @@ def test_a_listing_the_stored_reading_answers_asks_the_aeat_nothing() -> None:
                 operation=operation,
                 register_ledger=stored,
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
             )
         )
 
@@ -167,6 +171,7 @@ def test_a_listing_asks_only_the_pairs_the_stored_reading_lacks_through_the_ques
                 operation=operation,
                 register_ledger=_reading_of((known,)),
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
             )
         )
 
@@ -175,7 +180,14 @@ def test_a_listing_asks_only_the_pairs_the_stored_reading_lacks_through_the_ques
     assert sorted(row.year for row in report.rows) == [known, lacking]
 
 
-def _stored(row: ExpedientesDeclaration, *, figures: int, file_held: bool, **noted: str) -> FiledObservationProtocol:
+def _stored(
+    row: ExpedientesDeclaration,
+    *,
+    figures: int,
+    file_held: bool,
+    design: RegistrySnapshotRef | None = None,
+    **noted: str,
+) -> FiledObservationProtocol:
     """Return what the profile stores of ``row``: so many figures, its file or not, and what was noted beside it."""
     return cast(
         FiledObservationProtocol,
@@ -183,6 +195,11 @@ def _stored(row: ExpedientesDeclaration, *, figures: int, file_held: bool, **not
             casillas=(object(),) * figures,
             artefacts=(SimpleNamespace(kind="submitted_file"),) if file_held else (),
             metadata=noted,
+            modelo=row.modelo,
+            ejercicio=row.ejercicio,
+            period=row.period,
+            expediente_id=row.expediente_id,
+            registry_snapshot_ref=design,
         ),
     )
 
@@ -191,6 +208,7 @@ def test_each_listed_row_says_what_the_profile_holds_of_its_return() -> None:
     envelope = filing_year_envelope()
     years = tuple(range(envelope.floor - 3, envelope.floor + 1))
     never_fetched, file_not_given, figures_unread, read = (_row(year) for year in years)
+    in_history: dict[int, ObservationEnvelopePayload] = {}
     custody = {
         file_not_given.expediente_id: _stored(
             file_not_given, figures=1, file_held=False, submitted_file_capture_error="synthetic download failure"
@@ -198,10 +216,24 @@ def test_each_listed_row_says_what_the_profile_holds_of_its_return() -> None:
         figures_unread.expediente_id: _stored(
             figures_unread, figures=0, file_held=True, submitted_file_extraction_error="synthetic layout refusal"
         ),
-        read.expediente_id: _stored(read, figures=1, file_held=True),
     }
     port = _RegisterPort()
     with bundled_indexed_authority().operation() as operation:
+        design = operation.filed_document_ref(
+            read.modelo, filing_year=read.ejercicio, period=read.period.registry_token
+        )
+        custody[read.expediente_id] = _stored(read, figures=1, file_held=True, design=design)
+        in_history[read.ejercicio] = cast(
+            ObservationEnvelopePayload,
+            cast(
+                object,
+                SimpleNamespace(
+                    source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+                    source_metadata={"aeat_expediente_id": read.expediente_id},
+                    registry_snapshot_ref=design,
+                ),
+            ),
+        )
         report = asyncio.run(
             list_filed_data(
                 filed_data_port=port,
@@ -211,6 +243,7 @@ def test_each_listed_row_says_what_the_profile_holds_of_its_return() -> None:
                 authority_operation=operation,
                 register_ledger=_reading_of(years),
                 held_observation=lambda key: custody.get(key[3]),
+                stored_figures=lambda _modelo, period: in_history.get(period.filing_year),
             )
         )
 

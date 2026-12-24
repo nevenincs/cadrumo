@@ -75,6 +75,7 @@ def test_a_truncated_pair_is_reported_while_the_other_pair_still_yields_rows() -
             with bundled_indexed_authority().operation() as operation:
                 report = await list_filed_data_bulk(
                     held_observation=lambda _key: None,
+                    stored_figures=lambda _modelo, _period: None,
                     year_from=_YEAR_FROM,
                     year_to=_YEAR_TO,
                     modelos=(_MODELO,),

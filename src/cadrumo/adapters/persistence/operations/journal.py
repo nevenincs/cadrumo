@@ -48,6 +48,7 @@ from ....core.directory_scan import (
 )
 from ....core.errors.error_codes import RETIRED_ERROR_CODE_SUCCESSORS, current_error_code
 from ....core.hex import is_hex64
+from ....core.identity.digest import ContentDigest
 from ....core.locks import exclusive_file_lock
 from ....core.logging import get_logger
 from ....core.models import STRICT_FROZEN_CONFIG
@@ -232,6 +233,31 @@ class _RecordCoordinates(BaseModel):
     snapshot: _RecordSubjectSnapshot
 
 
+class _RecordClaim(BaseModel):
+    """The retry key a record was created carrying, and the operation it was bound to."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    operation_id: OperationId
+    key_digest: ContentDigest
+
+
+class _RecordClaimSnapshot(BaseModel):
+    """A record's claim, required so that only a record stating ``null`` reads as carrying none."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    idempotency_claim: _RecordClaim | None
+
+
+class _RecordClaimed(BaseModel):
+    """What an unreadable record still states of its retry claim, which no advance changes."""
+
+    model_config = _PARTIAL_RECORD_CONFIG
+
+    snapshot: _RecordClaimSnapshot
+
+
 _DEFINITION_ID: Final = TypeAdapter[OperationDefinitionId](OperationDefinitionId)
 
 
@@ -374,10 +400,17 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         # The log is read first: a record rewritten whole between the two reads
         # has absorbed every advance this read holds, and passes over them.
         log = self._read_appended(advance_log_path(self.path_for(operation_id)))
-        record = super()._read_payload(operation_id)
+        record = self._read_record_file(operation_id)
         try:
             return fold_advances(record, log)
         except ValueError as exc:
+            raise RepositoryError(f"invalid operation journal {operation_id}") from exc
+
+    def _read_record_file(self, operation_id: str) -> str:
+        """Read the record's own file, without the advances beside it, refusing one that is not text."""
+        try:
+            return super()._read_payload(operation_id)
+        except UnicodeDecodeError as exc:
             raise RepositoryError(f"invalid operation journal {operation_id}") from exc
 
     def _write_whole_unlocked(self, operation_id: str, payload: str) -> None:
@@ -413,7 +446,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             raise FinancialEditJournalPurgeRefusedError from None
 
     def resolve_idempotency(self, claim: OperationIdempotencyClaim) -> str | None:
-        """Resolve a durable retry key from a complete operation journal only."""
+        """Resolve a durable retry key, refusing one that a record this build cannot read may hold."""
         self._ensure_root()
         with exclusive_file_lock(self.lock_target):
             return self._resolve_idempotency_unlocked(claim)
@@ -579,7 +612,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
 
     def _read_definition(self, operation_id: OperationId) -> OperationDefinitionId:
         """Read what one record was opened for from its file alone: no advance beside it can change that."""
-        raw = super()._read_payload(operation_id)
+        raw = self._read_record_file(operation_id)
         try:
             identity = _RecordDefinition.model_validate_json(raw).snapshot.identity
         except ValidationError as exc:
@@ -852,15 +885,19 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         self, operation_id: OperationId, error: RepositoryError, coordinates: OperationUnreadCoordinates | None = None
     ) -> OperationRecoveryInventoryEntry:
         """Report one record that cannot be read, in the log and as its inventory entry."""
-        _log.warning(
-            "operation journal record unreadable operation=%s reason=%s", operation_id, _unreadable_reason(error)
-        )
+        self._log_unreadable(operation_id, error)
         return OperationRecoveryInventoryEntry(
             operation_id=operation_id,
             disposition=OperationRecoveryInventoryDisposition.REFUSED,
             definition_id=None,
             unread_coordinates=coordinates,
             last_written_at=self._last_written_at(operation_id),
+        )
+
+    @staticmethod
+    def _log_unreadable(operation_id: OperationId, error: RepositoryError) -> None:
+        _log.warning(
+            "operation journal record unreadable operation=%s reason=%s", operation_id, _unreadable_reason(error)
         )
 
     def _last_written_at(self, operation_id: OperationId) -> datetime | None:
@@ -886,10 +923,11 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         """Find one exact claim while the canonical journal lock is already held.
 
         Only the records the claim index names for this key digest are read.
-        Each is loaded and validated in full, so the outcome is the one a scan
-        of every record would reach: the index can only name extra records,
-        which validation discards, and never omits one (see
-        :meth:`_claim_index_candidates_unlocked`).
+        Each is loaded and validated in full: the index can name extra records,
+        which validation discards, and names every record known to carry the
+        key (see :meth:`_claim_index_candidates_unlocked`). A named record that
+        cannot be read refuses the lookup, so a retry never runs again while
+        such a record may hold its key; no other unreadable record does.
         """
         matched_operation_id: str | None = None
         for operation_id in self._claim_index_candidates_unlocked(claim.key_digest):
@@ -918,16 +956,18 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         return matched_operation_id
 
     def _claim_index_candidates_unlocked(self, key_digest: str) -> tuple[OperationId, ...]:
-        """Name every record that may carry ``key_digest``, a superset of those that do.
+        """Name every record known to carry ``key_digest``, and possibly some that no longer do.
 
         Completeness rests on two writers, both under the journal lock: the
         rebuild derives every entry from a full scan of the records and only
         then publishes the completeness witness, and :meth:`create` publishes a
         claim's entry before the record that carries it. A record's claim is
         never changed by a commit and only ever cleared by the legacy purge, so
-        an entry can go stale but no claim-bearing record can lack one. An
-        absent or unreadable witness, or a malformed entry, sends the lookup
-        back to the records through one rebuild.
+        an entry can go stale but no readable claim-bearing record can lack
+        one. An unreadable record lacks one only when neither its text nor an
+        entry from before the rebuild told its key. An absent or unreadable
+        witness, or a malformed entry, sends the lookup back to the records
+        through one rebuild.
         """
         if not self._claim_index.is_complete_unlocked():
             self._rebuild_claim_index_unlocked()
@@ -940,20 +980,44 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
     def _rebuild_claim_index_unlocked(self) -> None:
         """Derive every entry from a full scan of the records, then witness completeness.
 
-        The scan reads every record exactly as the unindexed lookup did, so a
-        record that cannot be read refuses the rebuild and the witness stays
-        unpublished: until every record is readable, each lookup repeats this
-        scan and refuses the same way.
+        A record that cannot be read never refuses the rebuild. It is logged
+        and indexed under the claim its text still names. When its text does
+        not tell, it stays under every key an existing entry names it for:
+        those entries were written before the record. With neither, it is
+        left out.
         """
         claimed: dict[str, set[OperationId]] = {}
+        untold: set[OperationId] = set()
         for path in scan_directory(self.root, pattern="*.json"):
             operation_id = path.stem
             if not is_hex64(operation_id):
                 continue
-            persisted_claim = self._load_unlocked(operation_id).snapshot.idempotency_claim
+            persisted_claim: OperationIdempotencyClaim | _RecordClaim | None
+            try:
+                persisted_claim = self._load_unlocked(operation_id).snapshot.idempotency_claim
+            except RepositoryError as error:
+                self._log_unreadable(operation_id, error)
+                try:
+                    persisted_claim = self._unread_claim_unlocked(operation_id)
+                except RepositoryError:
+                    untold.add(operation_id)
+                    continue
             if persisted_claim is not None:
-                claimed.setdefault(persisted_claim.key_digest, set()).add(persisted_claim.operation_id)
+                claimed.setdefault(persisted_claim.key_digest, set()).add(operation_id)
+        if untold:
+            for key_digest, operation_ids in self._claim_index.entries_naming_unlocked(untold).items():
+                claimed.setdefault(key_digest, set()).update(operation_ids)
         self._claim_index.publish_rebuild_unlocked(claimed)
+
+    def _unread_claim_unlocked(self, operation_id: OperationId) -> _RecordClaim | None:
+        """The claim an unreadable record still names, ``None`` when it states it has none; refused when untold."""
+        try:
+            claim = _RecordClaimed.model_validate_json(self._read_record_file(operation_id)).snapshot.idempotency_claim
+        except ValidationError as exc:
+            raise RepositoryError(f"invalid operation journal {operation_id}") from exc
+        if claim is not None and claim.operation_id != operation_id:
+            raise RepositoryError(f"operation journal filename identity does not match payload: {operation_id}")
+        return claim
 
     def create(self, snapshot: OperationPersistedSnapshot, *, lease: OperationOwnerLease) -> str:
         """Create the initial snapshot and its retry claim in one journal write."""

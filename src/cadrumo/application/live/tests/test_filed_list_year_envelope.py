@@ -29,6 +29,7 @@ from .filed_observation_test_support import (
     UnavailableFiledDataCapturePort,
     in_memory_filed_observation_test_bundle,
     nothing_held,
+    nothing_stored,
 )
 from .walked_register_questions import TEST_SIGN_IN_METHOD, WalkedRegisterQuestions, walked_question_forms
 
@@ -86,6 +87,7 @@ def test_a_range_reaching_below_the_floor_walks_the_register() -> None:
         single = asyncio.run(
             list_filed_data(
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
                 filed_data_port=single_port,
                 modelo="303",
                 year_from=envelope.floor - 1,
@@ -96,6 +98,7 @@ def test_a_range_reaching_below_the_floor_walks_the_register() -> None:
         asyncio.run(
             list_filed_data_bulk(
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
                 filed_data_port=bulk_port,
                 year_from=envelope.floor - 1,
                 year_to=envelope.floor,
@@ -116,6 +119,7 @@ def test_a_range_inside_the_envelope_opens_its_register_session() -> None:
         report = asyncio.run(
             list_filed_data(
                 held_observation=nothing_held,
+                stored_figures=nothing_stored,
                 filed_data_port=port,
                 modelo="303",
                 year_from=envelope.horizon,

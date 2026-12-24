@@ -69,7 +69,8 @@ export type OperationHistoryReceiptV1 = {
  *
  * `run_count` counts the runs the filter admits; `register_pages` names, in
  * order and once each, every page any of the profile's runs shows on, whatever
- * the filter.
+ * the filter. `unreadable_operation_ids` names, in order and once each, the
+ * records `unreadable_records` counts, up to a bound the count does not have.
  */
 export type OperationHistoryResultV1 = {
   result_version: 1;
@@ -80,6 +81,7 @@ export type OperationHistoryResultV1 = {
   run_count: number;
   next_cursor: OperationHistoryCursorV1 | null;
   unreadable_records: number;
+  unreadable_operation_ids: OperationId[];
   unverifiable_records: number;
   register_pages: OperationHistoryPage[];
 };

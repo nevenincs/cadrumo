@@ -22,6 +22,7 @@ from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.schema import (
     ModeloRevision,
 )
+from ..calculations.observations_repository import ObservationEnvelopePayload
 from .errors import (
     LiveAeatSessionEndedError,
     LiveApplicationInputError,
@@ -38,6 +39,7 @@ from .filed_data_ports import (
     FiledEffectGuard,
     FiledRegisterDeclarationProtocol,
 )
+from .filed_held_state import filed_held_states
 from .filed_observation_ports import FiledObservationProtocol
 from .filed_register_ledger import (
     FiledRegisterLedger,
@@ -247,6 +249,9 @@ async def await_filed_register_walk(
 HeldFiledObservationReader = Callable[[tuple[str, int, Period, str]], FiledObservationProtocol | None]
 """Read what the profile stores of the return of one modelo, year, period and expediente."""
 
+StoredFiguresReader = Callable[[str, Period], ObservationEnvelopePayload | None]
+"""Read the figures calculation history carries for one modelo and period."""
+
 
 def register_failure_row(answer: FiledRegisterPairAnswer) -> FiledDataCaptureFailureRow:
     """Report a pair the register gave no listing for as exactly that, never as nothing filed."""
@@ -262,6 +267,7 @@ async def _listed_by_the_register(
     filed_data_port: FiledDataCapturePort,
     register_ledger: FiledRegisterLedgerPort | None,
     held_observation: HeldFiledObservationReader,
+    stored_figures: StoredFiguresReader,
     authority_operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None,
     on_session_write: SessionWriteReporter | None,
@@ -294,13 +300,14 @@ async def _listed_by_the_register(
     for code, year in query_pairs:
         answer = reading.answer(code, year)
         if answer.kind in {FiledRegisterAnswerKind.ROWS, FiledRegisterAnswerKind.NOT_OFFERED}:
+            states = filed_held_states(
+                answer.rows,
+                held_observation=held_observation,
+                stored_figures=stored_figures,
+                operation=authority_operation,
+            )
             rows.extend(
-                filed_data_listing_row(
-                    declaration,
-                    held=held_observation(
-                        (declaration.modelo, declaration.ejercicio, declaration.period, declaration.expediente_id)
-                    ),
-                )
+                filed_data_listing_row(declaration, held=states[declaration.expediente_id])
                 for declaration in answer.rows
             )
         else:
@@ -318,6 +325,7 @@ async def list_filed_data(
     year_to: int,
     authority_operation: PinnedAuthorityOperation,
     held_observation: HeldFiledObservationReader,
+    stored_figures: StoredFiguresReader,
     register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
@@ -332,6 +340,7 @@ async def list_filed_data(
         filed_data_port=filed_data_port,
         register_ledger=register_ledger,
         held_observation=held_observation,
+        stored_figures=stored_figures,
         authority_operation=authority_operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
@@ -354,6 +363,7 @@ async def list_filed_data_bulk(
     modelos: tuple[str, ...] | None = None,
     operation: PinnedAuthorityOperation,
     held_observation: HeldFiledObservationReader,
+    stored_figures: StoredFiguresReader,
     register_ledger: FiledRegisterLedgerPort | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
@@ -369,6 +379,7 @@ async def list_filed_data_bulk(
             implementation owns session and browser lifecycles.
         register_ledger: The stored register reading; a pair it answers is not asked again.
         held_observation: Reads what the profile stores of one listed return.
+        stored_figures: Reads what calculation history carries for a modelo and period.
         effect_guard: Commit guard for encrypted session writes during authentication.
         on_session_write: Effect receipt callback for a published session write.
 
@@ -403,6 +414,7 @@ async def list_filed_data_bulk(
         filed_data_port=filed_data_port,
         register_ledger=register_ledger,
         held_observation=held_observation,
+        stored_figures=stored_figures,
         authority_operation=operation,
         effect_guard=effect_guard,
         on_session_write=on_session_write,

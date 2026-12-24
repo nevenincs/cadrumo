@@ -840,6 +840,7 @@
 "application.live.expedientes.errors.snapshot_not_found": "Nem található expedientes-pillanatkép a kért azonosítóhoz.",
 "application.live.expedientes.errors.snapshot_prefix_ambiguous": "Az expedientes pillanatkép előtag több pillanatképre illeszkedik.",
 "application.live.filed_data.errors.sync_run_repository_required": "A rögzített benyújtási adatok mentéséhez szinkronfuttatás-tároló szükséges.",
+"application.live.filed_data.held_reasons.figures_not_in_history": "A bevallás adatai még nincsenek a Cadrumo által használt benyújtott adatok között.",
 "application.live.filed_observations.errors.duplicate_casilla": "A megfigyelt benyújtás ugyanazt a rovatot többször is szerepelteti. Egy rögzített megfigyelésben minden rovat csak egyszer szerepelhet.",
 "application.live.filed_observations.errors.iva_history_promotion_failed": "A benyújtott Modelo 303 bevallás nem vehető fel az IVA-kompenzációs előzményekbe.",
 "application.live.filed_observations.errors.iva_history_reload_missing": "A biztonságos IVA-kompenzációs előzmény nem töltődött újra a Modelo 303 időszakának mentése után.",
@@ -2907,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ca211f42c53674a3cb75d995c09b46c3d299c6a06d2a17ab1e41e521975e5a0b"
+"source_sha256": "6c0b5a74032c0ab3a15d976d2e1aca4e74267d2dc737e0bdf7c6d85c4ffa0bef"
 }

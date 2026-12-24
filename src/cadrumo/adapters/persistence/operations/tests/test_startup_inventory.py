@@ -647,3 +647,21 @@ def test_a_record_whose_text_names_nothing_is_named_by_its_definition_index_alon
         assert entries[unindexed_id].unread_coordinates is None, "no index names it, so nothing of it is known"
 
     asyncio.run(exercise())
+
+
+def test_a_record_that_is_not_text_is_refused_alone_by_the_inventory(tmp_path: Path) -> None:
+    damaged_id, sound_id = "c" * 64, "d" * 64
+
+    async def exercise() -> None:
+        await _create(tmp_path, damaged_id)
+        await _create(tmp_path, sound_id)
+        _journal_path(tmp_path, damaged_id).write_bytes(b"\xff\xfe")
+
+        entries = await OperationJournalRepository(storage_root=tmp_path).unsettled_inventory()
+
+        assert {entry.operation_id: entry.disposition for entry in entries} == {
+            damaged_id: OperationRecoveryInventoryDisposition.REFUSED,
+            sound_id: OperationRecoveryInventoryDisposition.NONTERMINAL,
+        }
+
+    asyncio.run(exercise())

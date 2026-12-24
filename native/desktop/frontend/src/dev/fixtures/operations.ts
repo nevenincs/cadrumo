@@ -268,6 +268,9 @@ export function operationsFixture(
     run_count: all.length,
     next_cursor: later.length > limit && last ? cursorOf(last) : null,
     unreadable_records: options.damaged ? 2 : 0,
+    unreadable_operation_ids: options.damaged
+      ? ["e".repeat(64), "f".repeat(64)]
+      : [],
     unverifiable_records: options.damaged ? 1 : 0,
     register_pages: [
       ...new Set(

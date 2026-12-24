@@ -1883,6 +1883,9 @@ application:
       errors:
         sync_run_repository_required: Guardar los datos presentados capturados requiere
           un almacén de ejecuciones de sincronización.
+      held_reasons:
+        figures_not_in_history: Las cifras de esta declaración aún no están entre
+          las cifras presentadas que usa Cadrumo.
     filed_observations:
       errors:
         duplicate_casilla: La presentación observada repite una misma casilla más

@@ -76,7 +76,13 @@ from ..operations.provenance import OperationAdmissionProvenance
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .run_index import OperationRunIndex, OperationRunIndexEntry, OperationRunSelection, OperationRunStanding
+from .run_index import (
+    UNREADABLE_OPERATION_IDS_MAX,
+    OperationRunIndex,
+    OperationRunIndexEntry,
+    OperationRunSelection,
+    OperationRunStanding,
+)
 
 OPERATIONS_HISTORY_LIST_DEFINITION_ID: Final = "operations.history.list"
 
@@ -224,7 +230,9 @@ class OperationHistoryResultV1(BaseModel):
 
     ``run_count`` counts the runs the filter admits; ``register_pages`` names,
     in order and once each, every page any of the profile's runs shows on,
-    whatever the filter.
+    whatever the filter. ``unreadable_operation_ids`` names, in order and once
+    each, the records ``unreadable_records`` counts, up to a bound the count
+    does not have.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -237,6 +245,7 @@ class OperationHistoryResultV1(BaseModel):
     run_count: NonNegativeInt
     next_cursor: OperationHistoryCursorV1 | None
     unreadable_records: NonNegativeInt
+    unreadable_operation_ids: Annotated[tuple[OperationId, ...], Field(max_length=UNREADABLE_OPERATION_IDS_MAX)] = ()
     unverifiable_records: NonNegativeInt
     register_pages: tuple[OperationHistoryPage, ...] = ()
 
@@ -246,6 +255,10 @@ class OperationHistoryResultV1(BaseModel):
         validate_utc_aware(self.observed_at)
         if list(self.register_pages) != sorted(set(self.register_pages)):
             raise ValueError("the served pages are unique and in order")
+        if list(self.unreadable_operation_ids) != sorted(set(self.unreadable_operation_ids)):
+            raise ValueError("the unreadable records are named once each and in order")
+        if len(self.unreadable_operation_ids) > self.unreadable_records:
+            raise ValueError("a page cannot name more unreadable records than it counts")
         keys = [(row.started_at, row.operation_id) for row in self.runs]
         if keys != sorted(set(keys), reverse=True):
             raise ValueError("history rows are unique and listed newest first")
@@ -479,7 +492,8 @@ async def read_operation_history(
     Only the listed runs are read from the journal, so a page costs the same
     whatever the journal holds. A listed run whose record is gone is passed
     over; one whose record cannot be read, or that this custody no longer
-    proves, is counted with the records the index already holds as such.
+    proves, is counted with the records the index already holds as such, and
+    an unreadable one is named with them.
     Pages are not a snapshot of one instant, and the order never moves
     because it follows the immutable start time.
     """
@@ -493,6 +507,7 @@ async def read_operation_history(
         await _settle_indexed(ports, view.unsettled)
     selection = _selection(filter, view.definition_ids)
     unreadable = view.unreadable
+    unreadable_ids = set(view.unreadable_ids)
     unverifiable = view.unverifiable
     position = None if after is None else (after.started_at, after.operation_id)
     page: list[OperationHistoryRowV1] = []
@@ -509,6 +524,7 @@ async def read_operation_history(
                 continue
             if not isinstance(snapshot, OperationPersistedSnapshot):
                 unreadable += 1
+                unreadable_ids.add(entry.operation_id)
             elif standing is not OperationRunStanding.OWN or snapshot.started_at != entry.started_at:
                 unverifiable += 1
             else:
@@ -527,6 +543,7 @@ async def read_operation_history(
         run_count=max(await ports.index.count(selection), len(page)),
         next_cursor=page[-1].cursor if more and page else None,
         unreadable_records=unreadable,
+        unreadable_operation_ids=tuple(sorted(unreadable_ids)[:UNREADABLE_OPERATION_IDS_MAX]),
         unverifiable_records=unverifiable,
         register_pages=tuple(
             sorted(

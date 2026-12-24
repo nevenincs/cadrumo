@@ -35,7 +35,7 @@ from .declarations_support import DECLARATIONS_LISTING_URL
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
-_YEAR = filing_year_envelope().floor - 1
+YEAR = filing_year_envelope().floor - 1
 _ENVELOPE_PREFIX_LENGTH = 328
 _STORAGE_REF = "held:submitted-file"
 _M303_RECORDS = {"01000": 1464, "03000": 1079}
@@ -53,8 +53,16 @@ _M390_RECORDS = {
 
 # What the first page of every return states of the person and the period, at its official position.
 _IDENTITY = {
-    "303": {13: "I", 14: "12345678Z", 23: "PERSONA SINTETICA", 103: str(_YEAR), 107: "{period}"},
-    "390": {14: "12345678Z", 23: "PERSONA SINTETICA", 103: str(_YEAR)},
+    "303": {13: "C", 14: "12345678Z", 23: "PERSONA SINTETICA", 103: str(YEAR), 107: "{period}"},
+    # The dates of the powers of a legal person's representatives are numeric fields, empty as zeros.
+    "390": {
+        14: "12345678Z",
+        23: "PERSONA SINTETICA",
+        103: str(YEAR),
+        722: "00000000",
+        831: "00000000",
+        940: "00000000",
+    },
 }
 
 
@@ -69,7 +77,7 @@ class _Amount:
 
 
 @dataclass(frozen=True)
-class _Filed:
+class Filed:
     modelo: str
     period: str
     records: dict[str, int]
@@ -83,13 +91,14 @@ _QUARTER = (
     _Amount("03000", "110", 289, 60_000),
     _Amount("03000", "78", 306, 20_000),
     _Amount("03000", "87", 323, 40_000),
+    _Amount("03000", "69", 357, -4_250),
     _Amount("03000", "71", 391, -4_250),
 )
-_RETURNS = (
-    _Filed("303", "2T", _M303_RECORDS, _QUARTER),
-    _Filed("303", "3T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
-    _Filed("303", "4T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
-    _Filed(
+RETURNS = (
+    Filed("303", "2T", _M303_RECORDS, _QUARTER),
+    Filed("303", "3T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
+    Filed("303", "4T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
+    Filed(
         "390",
         "0A",
         _M390_RECORDS,
@@ -103,17 +112,17 @@ _RETURNS = (
         ),
     ),
 )
-_EACH_RETURN = pytest.mark.parametrize("filed", _RETURNS, ids=lambda item: f"{item.modelo}_{item.period}")
+EACH_RETURN = pytest.mark.parametrize("filed", RETURNS, ids=lambda item: f"{item.modelo}_{item.period}")
 
 
 def _wire(cents: int) -> str:
     return f"N{-cents:016d}" if cents < 0 else f"{cents:017d}"
 
 
-def _filed_file(filed: _Filed, operation: PinnedAuthorityOperation) -> bytes:
-    snapshot = operation.filed_document_snapshot(filed.modelo, filing_year=_YEAR, period=filed.period)
+def filed_file(filed: Filed, operation: PinnedAuthorityOperation) -> bytes:
+    snapshot = operation.filed_document_snapshot(filed.modelo, filing_year=YEAR, period=filed.period)
     (layout,) = snapshot.revision.export_layouts
-    tag = f"T{filed.modelo}0{_YEAR}{filed.period}0000>"
+    tag = f"T{filed.modelo}0{YEAR}{filed.period}0000>"
     pages: list[str] = []
     for page, length in filed.records.items():
         opening = f"<T{filed.modelo}{page}>"
@@ -142,14 +151,14 @@ def _filed_file(filed: _Filed, operation: PinnedAuthorityOperation) -> bytes:
     return (f"<{tag}".ljust(_ENVELOPE_PREFIX_LENGTH) + "".join(pages) + f"</{tag}").encode("iso-8859-1")
 
 
-def _held_unread(filed: _Filed, body: bytes, operation: PinnedAuthorityOperation) -> FiledDeclaracionObservation:
+def held_unread(filed: Filed, body: bytes, operation: PinnedAuthorityOperation) -> FiledDeclaracionObservation:
     """Return an observation as a sync kept it when it read the file with another year's design."""
-    presented = datetime(_YEAR + 1, 1, 20, 10, tzinfo=UTC)
+    presented = datetime(YEAR + 1, 1, 20, 10, tzinfo=UTC)
     return FiledDeclaracionObservation(
         modelo=filed.modelo,
-        ejercicio=_YEAR,
-        period=Period.from_year_and_code(_YEAR, filed.period),
-        expediente_id=f"{_YEAR}{filed.modelo}00000001A",
+        ejercicio=YEAR,
+        period=Period.from_year_and_code(YEAR, filed.period),
+        expediente_id=f"{YEAR}{filed.modelo}00000001A",
         status="ALTA",
         presented_at=presented,
         authenticated_identity="12345678Z",
@@ -166,17 +175,17 @@ def _held_unread(filed: _Filed, body: bytes, operation: PinnedAuthorityOperation
         ),
         metadata={"tipo_solicitud": "", "submitted_file_extraction_error": "read with another year's design"},
         registry_snapshot_ref=operation.reading_snapshot(
-            filed.modelo, filing_year=_YEAR, period=filed.period
+            filed.modelo, filing_year=YEAR, period=filed.period
         ).snapshot_ref,
     )
 
 
-@_EACH_RETURN
-def test_a_held_return_without_figures_is_read_from_its_kept_bytes(filed: _Filed) -> None:
+@EACH_RETURN
+def test_a_held_return_without_figures_is_read_from_its_kept_bytes(filed: Filed) -> None:
     loaded: list[str] = []
     with bundled_indexed_authority().operation() as operation:
-        body = _filed_file(filed, operation)
-        held = _held_unread(filed, body, operation)
+        body = filed_file(filed, operation)
+        held = held_unread(filed, body, operation)
 
         def load(storage_ref: str) -> bytes:
             loaded.append(storage_ref)
@@ -201,31 +210,31 @@ def test_a_held_return_without_figures_is_read_from_its_kept_bytes(filed: _Filed
     assert read.registry_snapshot_ref != held.registry_snapshot_ref
 
 
-@_EACH_RETURN
-def test_the_edition_that_reads_the_return_is_that_of_its_own_year(filed: _Filed) -> None:
+@EACH_RETURN
+def test_the_edition_that_reads_the_return_is_that_of_its_own_year(filed: Filed) -> None:
     with bundled_indexed_authority().operation() as operation:
-        read_with = operation.filed_document_snapshot(filed.modelo, filing_year=_YEAR, period=filed.period)
+        read_with = operation.filed_document_snapshot(filed.modelo, filing_year=YEAR, period=filed.period)
 
     assert read_with.revision_projection_direction is TemporalProjectionDirection.AUTHORED
-    assert (read_with.filing_year, read_with.authored_filing_year) == (_YEAR, _YEAR)
+    assert (read_with.filing_year, read_with.authored_filing_year) == (YEAR, YEAR)
     assert not read_with.revision.formulas
 
 
-@_EACH_RETURN
-def test_a_file_one_byte_short_is_still_refused(filed: _Filed) -> None:
+@EACH_RETURN
+def test_a_file_one_byte_short_is_still_refused(filed: Filed) -> None:
     with bundled_indexed_authority().operation() as operation:
-        body = _filed_file(filed, operation)
+        body = filed_file(filed, operation)
         cut = body[: _ENVELOPE_PREFIX_LENGTH + 200] + body[_ENVELOPE_PREFIX_LENGTH + 201 :]
         with pytest.raises(SedeParseError, match="still yields no figures"):
             reread_held_filed_declaration(
-                _held_unread(filed, cut, operation), load_artefact=lambda _ref: cut, operation=operation
+                held_unread(filed, cut, operation), load_artefact=lambda _ref: cut, operation=operation
             )
 
 
-@_EACH_RETURN
-def test_reading_the_return_opens_no_other_page_of_the_aeat(filed: _Filed) -> None:
+@EACH_RETURN
+def test_reading_the_return_opens_no_other_page_of_the_aeat(filed: Filed) -> None:
     """The pages a read may open are those of the edition the portal is described in."""
     with bundled_indexed_authority().operation() as operation:
-        held = _held_unread(filed, b"", operation)
+        held = held_unread(filed, b"", operation)
         policy = register_read_guard_policy(held, operation=operation)
         assert policy.allowed_hosts

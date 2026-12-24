@@ -68,7 +68,7 @@ from ...domain.calculations.registry.form_codes import holds_role_for
 from ...domain.calculations.registry.governed_fact_boundary import authority_from_context, require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import RevisionId
-from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
+from ...domain.calculations.registry.schema_references import RegistrySnapshotRef, RevisionSelectionUseField
 from ...domain.iva_compensation.filed_derivation import M303CompensationBasisValue
 from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from ...domain.modelos.filing_kind_evidence import ObservedFilingKind, filing_kind_or_unknown
@@ -77,7 +77,7 @@ from .errors import (
     ObservationCasillaReferenceError,
     ObservationKeyError,
 )
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 
 def require_decision_registry_coordinates_current(
@@ -120,6 +120,15 @@ class ObservationSourceKind(StrEnum):
             self.AEAT_SEDE_LIVE_CAPTURE,
             self.AEAT_CSV_REGISTER,
         )
+
+    @property
+    def is_filed_document(self) -> bool:
+        """Whether the figures were read from the document the AEAT holds.
+
+        Such a document speaks the design of its own year. The figures of a
+        register import are those of the local revision they were matched to.
+        """
+        return self in (self.AEAT_SEDE_JUSTIFICANTE, self.AEAT_SEDE_LIVE_CAPTURE)
 
 
 APP_FILING_SOURCE_KIND: Final[ObservationSourceKind] = ObservationSourceKind.APP_FILING
@@ -269,6 +278,7 @@ class ObservationEnvelopePayload(BaseModel):
             "registry revision."
         ),
     )
+    stamped_for: RevisionSelectionUseField
     authority_generation: Hex64Str | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -326,6 +336,7 @@ class ObservationEnvelopePayload(BaseModel):
             revision_id=self.stamped_revision_id,
             modelo_year=observation.filing_year,
             period=observation.period,
+            selected_for=self.stamped_for,
         )
 
     m303_compensation_basis: M303CompensationBasisValue | None = Field(
@@ -648,9 +659,14 @@ def validate_observation_casilla_ids(
     observation: RegistryModeloObservation,
     *,
     operation: PinnedAuthorityOperation,
+    source_kind: ObservationSourceKind,
     stamped_revision_id: str | None = None,
-) -> str:
-    """Validate all observed and operand casillas against the selected revision.
+) -> RegistrySnapshotRef:
+    """Validate all observed and operand casillas against the selected revision and return its coordinate.
+
+    Figures read from the AEAT's own document are checked against the edition
+    that document is read with; every other source against the edition an
+    operation of the same year and period selects.
 
     The revision is chosen by law from the observation's coordinates. Only when
     those coordinates alone are ambiguous -- a filing year split between editions
@@ -662,13 +678,19 @@ def validate_observation_casilla_ids(
         operand_ref for item in observation.observations for operand_ref in item.operand_casilla_refs
     )
     referenced_casilla_ids = observed_casilla_ids | operand_casilla_refs
+    coordinate = RegistrySnapshotRef(
+        modelo=observation.modelo,
+        revision_id=stamped_revision_id or "",
+        modelo_year=observation.filing_year,
+        period=observation.period,
+    )
     try:
         try:
-            revision = operation.revision_for_context(
-                observation.modelo,
-                filing_year=observation.filing_year,
-                period=observation.period,
-            )
+            if source_kind.is_filed_document:
+                coordinate = operation.filed_document_ref(
+                    observation.modelo, filing_year=observation.filing_year, period=observation.period
+                )
+            revision = observed_edition(coordinate, operation=operation)
         except AmbiguousRevisionSelectionError as ambiguity:
             if stamped_revision_id is None or stamped_revision_id not in ambiguity.candidate_ids:
                 raise
@@ -690,7 +712,7 @@ def validate_observation_casilla_ids(
 
     invalid = undeclared_casilla_ids(revision, referenced_casilla_ids) if referenced_casilla_ids else ()
     if not invalid:
-        return revision.id
+        return coordinate.model_copy(update={"revision_id": revision.id})
     raise ObservationCasillaReferenceError(
         translated_message="application.calculations.observations.errors.casilla_ids_noncanonical",
         context={

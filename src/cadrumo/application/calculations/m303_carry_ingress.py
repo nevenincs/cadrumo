@@ -22,7 +22,6 @@ from typing import TYPE_CHECKING
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.decimal.constants import ZERO
 from ...core.errors.hierarchy import CoreValidationError, TerminalPreconditionErrorMixin
-from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.result_disposition import ResultDisposition, result_disposition_is_refund
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -57,6 +56,7 @@ from .errors import (
     calculation_no_recovery_verdict,
 )
 from .observations_repository import ObservationEnvelopePayload, ObservationSourceKind, ResultDispositionProjection
+from .revision_carry_gate import observed_edition
 
 
 def _runtime_object(value: object) -> object:
@@ -323,7 +323,7 @@ def normalize_m303_carry_observation_envelope(
         disposition_projection.disposition,
         prior_basis=envelope.m303_compensation_basis,
         registry_mapping=registry_mapping,
-        operation=operation,
+        edition=observed_edition(envelope.registry_snapshot_ref, operation=operation),
     )
     return envelope.model_copy(
         update={
@@ -659,9 +659,14 @@ def _normalize_carry_observation(
     *,
     prior_basis: str | None,
     registry_mapping: Mapping[str, str],
-    operation: PinnedAuthorityOperation,
+    edition: ModeloRevision,
 ) -> tuple[RegistryModeloObservation, str]:
-    """Normalize the available/generated pair while preserving casilla-only storage."""
+    """Normalize the available/generated pair while preserving casilla-only storage.
+
+    The carry is read through the boxes ``edition``, the design the return was
+    written in, itself declares. One it does not declare leaves the carry
+    unresolved and is named.
+    """
     if not isinstance(observation, RegistryModeloObservation):
         raise M303CarryIngressError(
             translated_message=_translated_error("invalid_registry_observation"),
@@ -669,6 +674,13 @@ def _normalize_carry_observation(
         )
 
     casilla_ids = _selected_casilla_ids(registry_mapping)
+    casillas = casillas_by_id(edition)
+    undeclared = sorted(casilla_id for casilla_id in casilla_ids.values() if casilla_id not in casillas)
+    if undeclared:
+        raise M303CarryIngressError(
+            translated_message=_translated_error("casilla_id_invalid"),
+            context={"revision_id": edition.id, "casilla_ids": undeclared},
+        )
     values = dict(observation.casilla_values)
     values.setdefault(casilla_ids["posterior"], ZERO)
     # A resultado-basis normalization materializes the generated casilla so
@@ -707,14 +719,8 @@ def _normalize_carry_observation(
         registry_mapping=registry_mapping,
     )
 
-    revision = operation.revision_for_context(
-        Modelo("303").value,
-        filing_year=observation.filing_year,
-        period=observation.period,
-    )
-    casillas = casillas_by_id(revision)
     formula_id = resolve_available_compensation_formula_id(
-        revision,
+        edition,
         derivation,
         registry_mapping=registry_mapping,
     )

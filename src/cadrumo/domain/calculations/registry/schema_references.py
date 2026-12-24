@@ -26,6 +26,7 @@ from ....core.url_validation import ANY_HTTP_URL_ADAPTER
 from .errors import RegistryValidationError
 from .field_absence import later_absent_when_false
 from .ids import LegalRefId, ModeloId, RevisionId, SourceRefId
+from .revision_selection_use import RevisionSelectionUse
 from .schema_base import (
     CorpusTierField,
     DesignAuthority,
@@ -160,13 +161,32 @@ DictionaryCasillaIdGrammarField = Annotated[
 """Registry token hydrated into a DictionaryCasillaIdGrammar member."""
 
 
+def _selected_for_an_operation(value: object) -> bool:
+    return value is RevisionSelectionUse.OPERATION
+
+
+RevisionSelectionUseField = Annotated[
+    RevisionSelectionUse,
+    BeforeValidator(coerce_enum_member(RevisionSelectionUse)),
+    Field(default=RevisionSelectionUse.OPERATION, exclude_if=_selected_for_an_operation),
+]
+"""What a stored edition was selected for, left out of a dump while it is an operation."""
+
+
 class RegistrySnapshotRef(RegistryModel):
-    """Typed coordinates that identify a registry snapshot."""
+    """Typed coordinates that identify a registry snapshot.
+
+    ``selected_for`` names a filed document's own design where that is another
+    edition than the one an operation of the same year and period selects, so a
+    reader confirms ``revision_id`` against the selection that chose it. It
+    stays an operation everywhere the two agree.
+    """
 
     modelo: ModeloId
     revision_id: RevisionId
     modelo_year: FilingYear
     period: RegistryPeriodCode
+    selected_for: RevisionSelectionUseField
 
 
 def _validate_period_selector_year_choice(years: tuple[int, ...], year_from: int | None) -> None:

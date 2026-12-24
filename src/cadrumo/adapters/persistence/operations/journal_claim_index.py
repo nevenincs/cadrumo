@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Final, Literal
 
@@ -56,7 +56,7 @@ class _ClaimIndexEntry(BaseModel):
 
 
 class _ClaimIndexCompleteness(BaseModel):
-    """Witness that every claim-bearing record in the journal root has an entry."""
+    """Witness that every record in the journal root whose claim could be told has an entry."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -88,7 +88,7 @@ class OperationClaimIndex:
             raise RepositoryError("operation idempotency claim index cannot be a link")
         try:
             return path.read_text(encoding=UTF_8_ENCODING)
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             raise RepositoryError("cannot read operation idempotency claim index") from exc
 
     def is_complete_unlocked(self) -> bool:
@@ -117,6 +117,18 @@ class OperationClaimIndex:
         if entry.key_digest != key_digest:
             raise RepositoryError("operation idempotency claim index entry names another key")
         return entry.operation_ids
+
+    def entries_naming_unlocked(self, operation_ids: Collection[OperationId]) -> dict[str, set[OperationId]]:
+        """Return which of ``operation_ids`` each readable entry names, passing over a damaged entry file."""
+        naming: dict[str, set[OperationId]] = {}
+        for path in scan_directory(self.root, pattern="*.json"):
+            try:
+                named = set(self.read_entry_unlocked(path.stem)).intersection(operation_ids)
+            except RepositoryError:
+                continue
+            if named:
+                naming[path.stem] = named
+        return naming
 
     def _ensure_root_unlocked(self) -> None:
         index_root = self.root
@@ -148,7 +160,12 @@ class OperationClaimIndex:
         if rebuild_batch is None:
             self._write_payload(path, payload)
             return
-        if self._read_text_unlocked(path) == payload:
+        try:
+            unchanged = self._read_text_unlocked(path) == payload
+        except RepositoryError:
+            # The rebuild has already refused links; a damaged entry file is what it replaces.
+            unchanged = False
+        if unchanged:
             return
         # A rebuilt entry is re-derived from the records it names, so its
         # durability sync is batched (see DurableWriteBatch): a torn entry is

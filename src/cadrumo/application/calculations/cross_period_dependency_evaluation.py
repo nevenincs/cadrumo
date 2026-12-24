@@ -12,13 +12,10 @@ from typing import NamedTuple, cast
 from ...core.casilla_id import CasillaId
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.identity.tax_id import same_tax_identifier
-from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.relations import (
     source_presence_gaps,
 )
-from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.calculations.registry.unshown_casilla_derivation import settled_unshown_casilla
 from ...domain.justificante.protocols import JustificanteRepositoryProtocol
 from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
@@ -81,10 +78,7 @@ class _MemberHistory(NamedTuple):
 
 
 def _revision_carry_check(
-    stamped_revision_id: RevisionId,
-    source_modelo: str,
-    source_filing_year: int,
-    source_period: Period,
+    payload: ObservationPayload,
     *,
     operation: PinnedAuthorityOperation,
 ) -> list[CrossPeriodCleanStateBlocker]:
@@ -98,16 +92,7 @@ def _revision_carry_check(
     binding-prefill, and relation-prefill carry reads share one fail-closed
     law-determined re-confirmation.
     """
-    refused = revision_carry_outcome(
-        RegistrySnapshotRef(
-            modelo=source_modelo,
-            revision_id=stamped_revision_id,
-            modelo_year=source_filing_year,
-            period=source_period.registry_token,
-        ),
-        operation=operation,
-    ).refused
-    if refused:
+    if revision_carry_outcome(payload.registry_snapshot_ref, operation=operation).refused:
         return [CrossPeriodCleanStateBlocker.REGISTRY_REVISION_DIVERGENCE]
     return []
 
@@ -211,13 +196,7 @@ def _member_source_revision_blockers(
     for item in value_member_payloads:
         blockers.extend(_aeat_register_provenance_blockers(item, expected_tax_id=item.member_nif))
         blockers.extend(
-            _revision_carry_check(
-                item.stamped_revision_id,
-                requirement.source_modelo,
-                requirement.filing_year,
-                requirement.period,
-                operation=operation,
-            ),
+            _revision_carry_check(item, operation=operation),
         )
     return tuple(blockers)
 
@@ -248,13 +227,7 @@ def _single_source_revision_blockers(
         return ()
     blockers = _aeat_register_provenance_blockers(payload, expected_tax_id=taxpayer_tax_id)
     blockers.extend(
-        _revision_carry_check(
-            payload.stamped_revision_id,
-            requirement.source_modelo,
-            requirement.filing_year,
-            requirement.period,
-            operation=operation,
-        ),
+        _revision_carry_check(payload, operation=operation),
     )
     return tuple(blockers)
 
@@ -370,13 +343,7 @@ def _settled_by_design(
 ) -> set[CasillaId]:
     """The mandatory casillas the return leaves unshown and its own edition settles, as the carry reads them."""
     unshown = set(requirement.enforced_source_casilla_ids) - present
-    if not unshown or _revision_carry_check(
-        payload.stamped_revision_id,
-        requirement.source_modelo,
-        requirement.filing_year,
-        requirement.period,
-        operation=operation,
-    ):
+    if not unshown or _revision_carry_check(payload, operation=operation):
         return set()
     edition = operation.revision(requirement.source_modelo, payload.stamped_revision_id)
     return {

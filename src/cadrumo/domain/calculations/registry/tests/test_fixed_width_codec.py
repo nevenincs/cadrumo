@@ -608,6 +608,37 @@ def test_policy_wire_mutations_are_refused_before_generic_parsing(
         parse_fixed_width_export_field(_field(**overrides), raw)
 
 
+_CALENDAR_DATE_SLOTS = pytest.mark.parametrize(
+    ("policy", "date_format"),
+    ((ExportValuePolicy.YYYYMMDD, "aaaammdd"), (ExportValuePolicy.DDMMYYYY, "ddmmaaaa")),
+)
+
+
+def _calendar_date_field(policy: ExportValuePolicy, date_format: str, *, required: bool) -> ExportFieldDefinition:
+    return _field(
+        length=8,
+        data_type="date",
+        padding="none",
+        justification="none",
+        date_format=date_format,
+        value_policy=policy,
+        required=required,
+    )
+
+
+@_CALENDAR_DATE_SLOTS
+def test_an_optional_date_filled_with_zeros_states_no_date(policy: ExportValuePolicy, date_format: str) -> None:
+    optional = _calendar_date_field(policy, date_format, required=False)
+
+    assert parse_fixed_width_export_field(optional, "00000000") is None
+
+
+@_CALENDAR_DATE_SLOTS
+def test_a_required_date_filled_with_zeros_is_refused(policy: ExportValuePolicy, date_format: str) -> None:
+    with pytest.raises(RegistryValidationError):
+        parse_fixed_width_export_field(_calendar_date_field(policy, date_format, required=True), "00000000")
+
+
 @pytest.mark.parametrize(
     "overrides",
     (

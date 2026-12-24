@@ -840,6 +840,7 @@
 "application.live.expedientes.errors.snapshot_not_found": "No hi ha cap instantània d'expedients que coincideixi amb l'identificador sol·licitat.",
 "application.live.expedientes.errors.snapshot_prefix_ambiguous": "El prefix de la instantània d'expedients coincideix amb diverses instantànies.",
 "application.live.filed_data.errors.sync_run_repository_required": "Desar les dades presentades capturades requereix un magatzem d'execucions de sincronització.",
+"application.live.filed_data.held_reasons.figures_not_in_history": "Les xifres d'aquesta declaració encara no són entre les xifres presentades que fa servir Cadrumo.",
 "application.live.filed_observations.errors.duplicate_casilla": "La presentació observada repeteix una mateixa casella més d'una vegada. Cada casella pot aparèixer una sola vegada en una observació registrada.",
 "application.live.filed_observations.errors.iva_history_promotion_failed": "La declaració presentada del Model 303 no s'ha pogut incorporar a l'històric de compensació d'IVA.",
 "application.live.filed_observations.errors.iva_history_reload_missing": "L'històric segur de compensació d'IVA no s'ha recarregat després de desar el període del Model 303.",
@@ -2907,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "f4eb163e27c5b04604f72582f10df559fe69ae2b19121b5b5925a0239b730cc0"
+"source_sha256": "dfd14c33dbaacbdb910cae98a913df0e89690bcebeebbb4248072239dc650be4"
 }

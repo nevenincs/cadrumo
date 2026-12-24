@@ -1,16 +1,18 @@
-"""The keyed idempotency-claim lookup reaches exactly the outcome of a full journal scan.
+"""The keyed idempotency-claim lookup reaches the outcome of a full scan of a readable journal.
 
 Every case runs the real filesystem journal. The reference resolution below is
 the scan the journal used before claims were indexed: it reads every record
 through the public repository and applies the same exact-claim comparison. Each
 case compares the indexed lookup with it outcome for outcome, and counts the
-records the indexed lookup decoded.
+records the indexed lookup decoded. A record that cannot be read is where the
+two differ: it refuses the scan, and only the key it may hold in the index.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import shutil
 import threading
 from collections.abc import Callable
@@ -34,6 +36,7 @@ from .....application.operations.persistence.leases import (
 )
 from .....core.directory_scan import scan_directory
 from .....core.locks import exclusive_file_lock
+from .....core.logging import flush_logging
 from .....core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
 from ...storage.errors import RepositoryError
 from ..journal import OperationJournalRepository, SnapshotJournalRepository
@@ -471,19 +474,118 @@ def test_an_unindexed_journal_is_rebuilt_from_its_records_once(tmp_path: Path) -
     assert _index_entries(tmp_path) == _derived_entries(tmp_path)
 
 
-def test_an_unreadable_record_refuses_the_rebuild_exactly_as_the_scan_did(tmp_path: Path) -> None:
-    """Until every record reads, no completeness witness exists and every lookup refuses."""
-    _write_record(tmp_path, _created(1, subject="s", key="k", request="r"))
-    _write_record(tmp_path, _created(2, subject="t", key="k", request="r"))
-    (tmp_path / "operation-journals" / f"{_operation_id(2)}.json").write_text("{", encoding="utf-8")
-    claim = _claim(1, subject="s", key="k", request="r")
+def _record_path(storage_root: Path, index: int) -> Path:
+    return storage_root / "operation-journals" / f"{_operation_id(index)}.json"
+
+
+def _change_snapshot(storage_root: Path, index: int, change: Callable[[dict[str, object]], None]) -> None:
+    path = _record_path(storage_root, index)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    change(document["snapshot"])
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def _witnessed(storage_root: Path) -> bool:
+    return (_claim_index_path(storage_root) / "complete").exists()
+
+
+def _unreadable_notices(caplog: pytest.LogCaptureFixture, index: int) -> int:
+    named = f"operation journal record unreadable operation={_operation_id(index)}"
+    return sum(entry.getMessage().startswith(named) for entry in caplog.records)
+
+
+@pytest.mark.parametrize("illegible", (b"{", b"\xff\xfe"), ids=("truncated", "not_text"))
+def test_unrelated_keys_resolve_beside_an_illegible_record_logged_once(
+    tmp_path: Path, illegible: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The rebuild leaves the record out, names it once and witnesses completeness."""
+    held = _created(1, subject="s", key="k", request="r")
+    _write_record(tmp_path, held)
+    _write_record(tmp_path, _created(2, subject="t", key="lost", request="r"))
+    _record_path(tmp_path, 2).write_bytes(illegible)
+    claim = held.idempotency_claim
+    assert claim is not None
+
+    with caplog.at_level(logging.WARNING):
+        assert _indexed_outcome(tmp_path, claim)[0] == ("operation", held.operation_id)
+        assert _indexed_outcome(tmp_path, _claim(3, subject="u", key="fresh", request="r")) == (("none", None), [])
+        assert flush_logging()
+
+    assert _witnessed(tmp_path)
+    assert _unreadable_notices(caplog, 2) == 1
+    assert _record_path(tmp_path, 2).read_bytes() == illegible
+
+
+def test_the_key_an_unreadable_record_still_names_refuses_and_no_other_does(tmp_path: Path) -> None:
+    """A newer build's record tells its claim, so its retry never runs a second time."""
+    foreign = _created(1, subject="s", key="k", request="r")
+    _write_record(tmp_path, foreign)
+    _change_snapshot(tmp_path, 1, lambda snapshot: snapshot.update(acknowledged_by="later-build"))
+    claim = foreign.idempotency_claim
+    assert claim is not None
 
     for _ in range(2):
-        outcome, _decoded = _indexed_outcome(tmp_path, claim)
-        assert outcome == _full_scan_outcome(tmp_path, claim)
-        assert outcome[0] == "refused"
-    index_root = _claim_index_path(tmp_path)
-    assert not (index_root / "complete").exists()
+        assert _indexed_outcome(tmp_path, claim)[0][0] == "refused"
+    assert _witnessed(tmp_path)
+    assert _index_entries(tmp_path) == {claim.key_digest: (foreign.operation_id,)}
+    assert _indexed_outcome(tmp_path, _claim(2, subject="s", key="other", request="r")) == (("none", None), [])
+    retry = _created(3, subject="s", key="k", request="r")
+    retry_lease = _lease(3, subject="s")
+    _acquire(tmp_path, retry_lease)
+    with pytest.raises(RepositoryError):
+        asyncio.run(OperationJournalRepository(storage_root=tmp_path).create(retry, lease=retry_lease))
+    assert not _record_path(tmp_path, 3).exists()
+
+
+def _rename_claim(snapshot: dict[str, object]) -> None:
+    snapshot["retry_claim"] = snapshot.pop("idempotency_claim")
+
+
+def _bind_claim_elsewhere(snapshot: dict[str, object]) -> None:
+    claim = snapshot["idempotency_claim"]
+    assert isinstance(claim, dict)
+    claim["operation_id"] = _operation_id(9)
+
+
+@pytest.mark.parametrize("damage", ("truncated", "claim_member_absent", "claim_names_another_operation"))
+def test_a_key_only_the_existing_index_tells_still_refuses_after_a_rebuild(tmp_path: Path, damage: str) -> None:
+    """A record whose text does not tell its claim keeps its entry, a damaged neighbouring entry notwithstanding."""
+    created = _created(1, subject="s", key="k", request="r")
+    _create(tmp_path, created, _lease(1, subject="s"))
+    neighbour = _created(2, subject="t", key="n", request="r")
+    _create(tmp_path, neighbour, _lease(2, subject="t"))
+    claim, neighbour_claim = created.idempotency_claim, neighbour.idempotency_claim
+    assert claim is not None and neighbour_claim is not None
+    if damage == "truncated":
+        _record_path(tmp_path, 1).write_text("{", encoding="utf-8")
+    if damage == "claim_member_absent":
+        _change_snapshot(tmp_path, 1, _rename_claim)
+    if damage == "claim_names_another_operation":
+        _change_snapshot(tmp_path, 1, _bind_claim_elsewhere)
+    (_claim_index_path(tmp_path) / f"{neighbour_claim.key_digest}.json").write_bytes(b"\xff{")
+    (_claim_index_path(tmp_path) / "complete").unlink()
+
+    assert _indexed_outcome(tmp_path, claim)[0][0] == "refused"
+    assert _witnessed(tmp_path)
+    assert _index_entries(tmp_path) == {
+        claim.key_digest: (created.operation_id,),
+        neighbour_claim.key_digest: (neighbour.operation_id,),
+    }
+    assert _indexed_outcome(tmp_path, neighbour_claim)[0] == ("operation", neighbour.operation_id)
+
+
+def test_an_unreadable_record_that_states_it_has_no_claim_is_indexed_under_none(tmp_path: Path) -> None:
+    created = _created(1, subject="s", key="k", request="r")
+    _create(tmp_path, created, _lease(1, subject="s"))
+    claim = created.idempotency_claim
+    assert claim is not None
+    _change_snapshot(
+        tmp_path, 1, lambda snapshot: snapshot.update(idempotency_claim=None, acknowledged_by="later-build")
+    )
+    (_claim_index_path(tmp_path) / "complete").unlink()
+
+    assert _indexed_outcome(tmp_path, claim)[0] == ("none", None)
+    assert _index_entries(tmp_path) == {}
 
 
 def test_after_indexing_only_a_candidate_record_can_refuse_a_lookup(tmp_path: Path) -> None:

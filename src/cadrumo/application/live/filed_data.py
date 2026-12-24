@@ -25,8 +25,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from .errors import LiveApplicationInputError
 from .filed_data_ports import FiledRegisterDeclarationProtocol
-from .filed_held_state import FiledHeldState, filed_held_state
-from .filed_observation_ports import FiledObservationProtocol
+from .filed_held_state import FiledHeldState
 from .remote_state_models import FiledDataCaptureFailureRow
 from .remote_state_outcomes import bounded_context_text
 
@@ -45,7 +44,8 @@ class FiledDataListingRow(BaseModel):
     has_submitted_file: bool
     has_declaration_copy: bool
     has_justificante: bool
-    #: What the profile holds of this return: nothing, its documents without figures, or both.
+    #: What the profile holds of this return: nothing, its documents without figures, its figures
+    #: in use, or its figures while the period uses those of another return.
     held_state: FiledHeldState
     #: The recorded reason when the file is not held or the figures were not read.
     held_reason: str | None = None
@@ -108,20 +108,20 @@ def select_declarations_for_capture(
 
 
 def filed_data_listing_row(
-    declaration: FiledRegisterDeclarationProtocol, *, held: FiledObservationProtocol | None
+    declaration: FiledRegisterDeclarationProtocol, *, held: tuple[FiledHeldState, str | None]
 ) -> FiledDataListingRow:
     """Return link-availability metadata for one AEAT declaration register item.
 
     Args:
         declaration: The register row.
-        held: What the profile stores of that return, or ``None`` when it stores nothing.
+        held: What the profile holds of that return, with the reason when something is missing.
 
     Returns:
         A :class:`FiledDataListingRow` with archive, declaration-copy, and
         justificante link-availability flags for the declaration, and what
         the profile holds of it.
     """
-    held_state, held_reason = filed_held_state(held)
+    held_state, held_reason = held
     return FiledDataListingRow(
         modelo=declaration.modelo,
         year=declaration.ejercicio,

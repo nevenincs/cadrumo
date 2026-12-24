@@ -14,10 +14,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Final, Protocol
 
 from ...core.operations import OperationTerminalCondition
 from ..operations.models import OperationDefinitionId, OperationId
+
+UNREADABLE_OPERATION_IDS_MAX: Final = 100
+"""How many unreadable records a history read names; their count stays complete."""
 
 
 class OperationRunStanding(StrEnum):
@@ -55,12 +58,15 @@ class OperationRunIndexView:
 
     ``journal_indexed`` is false until the records that predate the index have
     been read into it once. ``unsettled`` names own runs the index has no
-    outcome for, newest first and bounded.
+    outcome for, newest first and bounded. ``unreadable`` counts every record
+    that could not be read; ``unreadable_ids`` names the first
+    :data:`UNREADABLE_OPERATION_IDS_MAX` of them in identifier order.
     """
 
     journal_indexed: bool
     definition_ids: tuple[OperationDefinitionId, ...]
     unreadable: int
+    unreadable_ids: tuple[OperationId, ...]
     unverifiable: int
     unsettled: tuple[OperationId, ...]
 
@@ -100,6 +106,7 @@ class OperationRunIndex(Protocol):
 
 
 __all__ = [
+    "UNREADABLE_OPERATION_IDS_MAX",
     "OperationRunIndex",
     "OperationRunIndexEntry",
     "OperationRunIndexView",

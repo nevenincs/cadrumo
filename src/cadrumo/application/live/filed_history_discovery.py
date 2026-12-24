@@ -95,13 +95,13 @@ class RegisterReadingAvailability:
     """What one register reading says is offered and held, in the shape the discovery report reads.
 
     A pair is offered unless the register said it is not or was never asked. A
-    pair with a listing is answered with its count; a pair that failed, was not
-    asked or is not readable with this sign-in is answered with no count, so it
+    pair with a listing is answered with the period of each return; a pair that failed, was not
+    asked or is not readable with this sign-in is answered with none, so it
     is reported as unanswered and never as nothing filed.
     """
 
     items: tuple[_ReadModeloAvailability, ...]
-    answered_pairs: tuple[tuple[str, int, int | None], ...]
+    answered_pairs: tuple[tuple[str, int, tuple[str, ...] | None], ...]
 
     @property
     def offered_pairs(self) -> tuple[tuple[str, int], ...]:
@@ -115,13 +115,13 @@ def register_reading_availability(
     """Project the pairs of ``grid`` out of one register reading."""
     unknown = {FiledRegisterAnswerKind.NOT_OFFERED, FiledRegisterAnswerKind.NOT_ASKED}
     offered: dict[str, list[int]] = {modelo: [] for modelo in reading.ledger.offered_modelos}
-    answered: list[tuple[str, int, int | None]] = []
+    answered: list[tuple[str, int, tuple[str, ...] | None]] = []
     for modelo, ejercicio in grid:
         answer = reading.answer(modelo, ejercicio)
         if answer.kind not in unknown:
             offered.setdefault(modelo, []).append(ejercicio)
         if answer.kind is FiledRegisterAnswerKind.ROWS:
-            answered.append((modelo, ejercicio, len(answer.rows)))
+            answered.append((modelo, ejercicio, tuple(row.period.registry_token for row in answer.rows)))
         elif answer.kind is not FiledRegisterAnswerKind.NOT_OFFERED:
             answered.append((modelo, ejercicio, None))
     return RegisterReadingAvailability(
@@ -378,6 +378,8 @@ class FiledHistoryRegisterFiling(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     ejercicio: FilingYear
     declaration_count: PositiveInt
+    #: The periods those declarations were filed for, each once.
+    periods: tuple[str, ...] = Field(min_length=1)
 
 
 class FiledHistoryUnansweredPair(BaseModel):
@@ -686,15 +688,20 @@ def filed_history_discovery_report(
     )
     return FiledHistoryDiscoveryReport(
         filed=tuple(
-            FiledHistoryRegisterFiling(modelo=modelo, ejercicio=ejercicio, declaration_count=count)
-            for modelo, ejercicio, count in answered
-            if count is not None and count > 0
+            FiledHistoryRegisterFiling(
+                modelo=modelo,
+                ejercicio=ejercicio,
+                declaration_count=len(periods),
+                periods=tuple(sorted(set(periods))),
+            )
+            for modelo, ejercicio, periods in answered
+            if periods is not None and len(periods) > 0
         ),
         searched_count=len(answered),
         unanswered=tuple(
             FiledHistoryUnansweredPair(modelo=modelo, ejercicio=ejercicio)
-            for modelo, ejercicio, count in answered
-            if count is None
+            for modelo, ejercicio, periods in answered
+            if periods is None
         ),
         pairs=tuple(
             FiledHistoryDiscoveryPair(modelo=modelo, ejercicio=ejercicio, signals=tuple(signals))
@@ -901,7 +908,12 @@ def recapture_divergence_notices(
     repository: _RecaptureObservationRepository,
     operation: PinnedAuthorityOperation,
 ) -> tuple[Notice, ...]:
-    """Warn for every re-captured filing whose casilla values changed.
+    """Warn for every return captured again whose casilla values changed since it was last read.
+
+    A return is compared with itself only: another return of the same period is
+    a later filing, whose figures are expected to differ. Figures read before
+    with another year's design are no earlier reading of the same boxes either.
+    A period whose stored figures are the taxpayer's own is still compared.
 
     A re-capture is an unconditional upsert, so without this a corrected filing
     silently overwrites the previously observed values and the operator never
@@ -915,6 +927,11 @@ def recapture_divergence_notices(
     for observation in captured:
         stored = repository.load_observation(observation.modelo, observation.period)
         if stored is None:
+            continue
+        stored_return = stored.source_metadata.get("aeat_expediente_id")
+        if stored_return is not None and stored_return != observation.expediente_id:
+            continue
+        if stored.stamped_revision_id != observation.registry_snapshot_ref.revision_id:
             continue
         require_observation_envelope_coordinates_current(stored, operation=operation)
         try:

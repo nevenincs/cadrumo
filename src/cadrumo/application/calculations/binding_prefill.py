@@ -94,7 +94,7 @@ from .iva_compensation_history_ports import IvaCompensationHistoryRepositoryProt
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
 from .per_grupo_member_keys import per_grupo_member_requirement_keys
 from .prior_filing_page_qualified_reads import page_qualified_prior_observation
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 _LOCAL_FILING_PROVENANCE: Final = "local_filing"
 _PRE_ACTIVITY_NO_PRIOR_OBLIGATION_SOURCE_KIND: Final = "pre_activity_no_prior_obligation"
@@ -545,12 +545,20 @@ def observation_from_iva_compensation_history(
     *,
     operation: PinnedAuthorityOperation,
 ) -> RegistryModeloObservation:
-    """Project secure IVA compensation history into the registry resolver contract."""
-    revision = operation.revision_for_context(
-        Modelo("303").value,
-        filing_year=state.filing_year,
-        period=state.period.registry_token,
-    )
+    """Project secure IVA compensation history into the registry resolver contract.
+
+    An edition authored only to read the returns filed under it computes
+    nothing, so a box of one is projected as the return states it, without the
+    operands of a formula it does not have.
+    """
+    if state.registry_snapshot_ref is not None:
+        revision = observed_edition(state.registry_snapshot_ref, operation=operation)
+    else:
+        revision = operation.revision_for_context(
+            Modelo("303").value,
+            filing_year=state.filing_year,
+            period=state.period.registry_token,
+        )
     casillas = {item.id: item for item in revision.casillas}
     formulas = {item.target_casilla_id: item for item in revision.formulas}
 
@@ -559,15 +567,21 @@ def observation_from_iva_compensation_history(
             return ()
         operand_refs: tuple[CasillaId, ...] = ()
         operand_values: tuple[Decimal, ...] = ()
-        if casilla_id == M303_COMPENSATION_POSTERIOR_CASILLA and (
-            state.prior_pending_amount is not None and state.applied_amount is not None
+        if (
+            formulas
+            and casilla_id == M303_COMPENSATION_POSTERIOR_CASILLA
+            and (state.prior_pending_amount is not None and state.applied_amount is not None)
         ):
             operand_refs = (M303_COMPENSATION_PENDING_PRIOR_CASILLA, M303_COMPENSATION_APLICADA_CASILLA)
             operand_values = (state.prior_pending_amount, state.applied_amount)
-        elif casilla_id == M303_COMPENSATION_GENERADA_CASILLA and state.period_result_amount is not None:
+        elif formulas and casilla_id == M303_COMPENSATION_GENERADA_CASILLA and state.period_result_amount is not None:
             operand_refs = (M303_COMPENSATION_RESULTADO_CASILLA,)
             operand_values = (state.period_result_amount,)
-        elif casilla_id == M303_COMPENSATION_AVAILABLE_CASILLA and state.pending_for_later_amount is not None:
+        elif (
+            formulas
+            and casilla_id == M303_COMPENSATION_AVAILABLE_CASILLA
+            and state.pending_for_later_amount is not None
+        ):
             operand_refs = (M303_COMPENSATION_POSTERIOR_CASILLA, M303_COMPENSATION_GENERADA_CASILLA)
             operand_values = (state.pending_for_later_amount, state.generated_amount)
         return iva_compensation_history_observation(

@@ -102,7 +102,7 @@ from .prorrata_regularizacion_periods import (
     format_period_list,
     partition_definitive_percentages,
 )
-from .revision_carry_gate import revision_carry_outcome
+from .revision_carry_gate import observed_edition, revision_carry_outcome
 
 # Registry-owned prorrata declarations are read from the selected Modelo 303/390
 # revision through the query boundary below. This module retains aggregation and
@@ -876,12 +876,7 @@ class ProrrataRegularizacionSourceResolver:
             )
         period = settlement.periods[0]
         source_modelo = _prorrata_source_modelo(revision)
-        settlement_revision = self._operation.revision_for_context(
-            source_modelo,
-            filing_year=context.filing_year,
-            period=period.registry_token,
-            on=period.end_date,
-        )
+        settlement_revision = observed_edition(settlement.payload.registry_snapshot_ref, operation=self._operation)
         target = _modelo_303_regularizacion_target(settlement_revision)
         value = None if target is None else settlement.payload.observation.casilla_values.get(target)
         if target is None or value is None:

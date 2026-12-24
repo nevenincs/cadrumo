@@ -54,7 +54,6 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
 from cadrumo.application.operations.registry import OperationRegistry
-from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 from cadrumo.core.operations import (
     OperationEffect,
     OperationEventKind,
@@ -270,9 +269,13 @@ class _RefusedSignInPort:
 def _ports_that_hold_nothing(ledger: object) -> FiledObservationPersistencePorts:
     """Return the stored register reading beside custody that stores no return."""
     custody = SimpleNamespace(held_observation=lambda _key: None)
+    history = SimpleNamespace(load_observation=lambda _modelo, _period: None)
     return cast(
         FiledObservationPersistencePorts,
-        cast(object, SimpleNamespace(register_ledger=ledger, observation_persistence=custody)),
+        cast(
+            object,
+            SimpleNamespace(register_ledger=ledger, observation_persistence=custody, calculation_repository=history),
+        ),
     )
 
 
@@ -384,7 +387,8 @@ def _assert_discovered_pairs(projected: object, grid: list[tuple[str, int]]) -> 
         "searched_count",
         "unanswered",
         "offered_modelos_not_read",
-        "pairs",
+        "expected",
+        "offered_only_count",
         "profile_year_span_determined",
         "register_options_read",
         "scoping_signal",
@@ -399,10 +403,9 @@ def _assert_discovered_pairs(projected: object, grid: list[tuple[str, int]]) -> 
     assert discovered.profile_year_span_determined is False
     assert discovered.register_options_read is True
     assert discovered.scoping_signal is RegisterScopingSignal.INCONCLUSIVE
-    assert [(pair.modelo, pair.ejercicio, pair.signals) for pair in discovered.pairs] == [
-        (modelo, year, (FiledHistoryDiscoverySignal.AEAT_REGISTER_OPTIONS,)) for modelo, year in grid
-    ]
-    assert all(FiledHistoryDiscoverySignal.PROFILE_APPLICABILITY not in pair.signals for pair in discovered.pairs)
+    # The profile declares nothing to expect, and what the register merely offers is only counted.
+    assert discovered.expected == ()
+    assert discovered.offered_only_count == len(grid) - len(discovered.filed)
 
 
 def test_supervisor_records_filed_list_and_discover_for_exact_external_client_profile(tmp_path: Path) -> None:

@@ -25,10 +25,10 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from ...application.live.capture_mode import LiveCaptureMode
 from ...application.live.filed_data import FiledDataListingRow
 from ...application.live.filed_history_discovery import (
-    FiledHistoryDiscoveryReport,
     FiledHistoryOnboardingRun,
     expected_but_not_found_notice,
 )
+from ...application.live.filed_read_operation import FiledDiscoverPublicResultV1
 from ...application.live.remote_state_models import (
     BulkFiledDataCaptureReport,
     FiledCaptureEvidenceTally,
@@ -184,26 +184,23 @@ def _filed_list_result_and_lines(
 
 
 def filed_discover_cmd(ctx: typer.Context) -> None:
-    """Report which declarations the AEAT register holds, and which pairs a history pull would walk.
+    """Report which returns the AEAT register holds, and which the profile expects.
 
     Searches the declaraciones register for every modelo and year it offers that
-    Cadrumo can read. Beside that answer it reports the register's option lists
-    unioned with the grid the active taxpayer's declared profile facts expect,
-    tagging every pair with the signal(s) that nominated it. Nothing is captured
-    and nothing is persisted, which is why the verb is ``discover`` rather than
-    ``pull``.
+    Cadrumo can read and names what it lists, with the periods. Beside it stand
+    the returns the active taxpayer's declared facts expect, each with whether
+    the register lists it. No document is captured, which is why the verb is
+    ``discover`` rather than ``pull``.
 
-    The two signals are reported separately on purpose. A pair the profile
-    expected is a real expectation; a pair only the register offered is not, and
-    the accompanying caveat notice says so rather than leaving the operator to
-    read one number as though both signals meant the same thing.
+    A modelo and year the register only offers is no sign of a return, so those
+    are counted and not listed.
     """
     from .operation_filed_read import read_filed_discover_for_cli
 
     read = read_filed_discover_for_cli(ctx)
     try:
-        result, lines = filed_discover_result_and_lines(read.report)
-        notices = filed_discover_notices(read.report)
+        result, lines = filed_discover_result_and_lines(read.projection)
+        notices = filed_discover_notices(read.projection)
         emit_envelope(
             ctx,
             command="app.live.filed.discover",
@@ -216,13 +213,13 @@ def filed_discover_cmd(ctx: typer.Context) -> None:
         raise invalid_completion_error(completed) from None
 
 
-def filed_discover_result_and_lines(report: FiledHistoryDiscoveryReport) -> tuple[Any, tuple[str, ...]]:
-    """Build the filed-history discovery result and its metric lines from the report."""
+def filed_discover_result_and_lines(report: FiledDiscoverPublicResultV1) -> tuple[Any, tuple[str, ...]]:
+    """Build the filed-history discovery result and its metric lines from the public result."""
     from .app_live_filed_results import (
+        FiledDiscoverExpectedPayload,
         FiledDiscoverFilingPayload,
         FiledDiscoverResult,
         FiledDiscoverUnansweredPayload,
-        FiledHistoryDiscoveryPairPayload,
     )
 
     lines = [
@@ -230,32 +227,29 @@ def filed_discover_result_and_lines(report: FiledHistoryDiscoveryReport) -> tupl
         metric_line("searched_count", report.searched_count),
         metric_line("unanswered_count", len(report.unanswered)),
         *(
-            metric_line("filed", f"{filing.modelo}\t{filing.ejercicio}\t{filing.declaration_count}")
+            metric_line(
+                "filed", f"{filing.modelo}\t{filing.ejercicio}\t{filing.declaration_count}\t{','.join(filing.periods)}"
+            )
             for filing in report.filed
         ),
         *(metric_line("unanswered", f"{pair.modelo}\t{pair.ejercicio}") for pair in report.unanswered),
-        metric_line("pair_count", len(report.pairs)),
-        metric_line("profile_expected_count", len(report.profile_expected_pairs)),
-        metric_line("register_options_only_count", len(report.register_options_only_pairs)),
+        metric_line("profile_expected_count", len(report.expected)),
+        *(
+            metric_line(
+                "expected",
+                f"{pair.modelo}\t{pair.ejercicio}\tfiled={'unknown' if pair.filed is None else pair.filed}",
+            )
+            for pair in report.expected
+        ),
+        metric_line("offered_only_count", report.offered_only_count),
     ]
-    lines.extend(
-        metric_line(
-            "pair",
-            "\t".join(
-                (
-                    pair.modelo,
-                    str(pair.ejercicio),
-                    ",".join(signal.value for signal in pair.signals),
-                    f"anomaly_if_empty={pair.zero_rows_is_an_anomaly}",
-                ),
-            ),
-        )
-        for pair in report.pairs
-    )
     result = FiledDiscoverResult(
         filed=[
             FiledDiscoverFilingPayload(
-                modelo=filing.modelo, ejercicio=filing.ejercicio, declaration_count=filing.declaration_count
+                modelo=filing.modelo,
+                ejercicio=filing.ejercicio,
+                declaration_count=filing.declaration_count,
+                periods=list(filing.periods),
             )
             for filing in report.filed
         ],
@@ -264,26 +258,20 @@ def filed_discover_result_and_lines(report: FiledHistoryDiscoveryReport) -> tupl
             FiledDiscoverUnansweredPayload(modelo=pair.modelo, ejercicio=pair.ejercicio) for pair in report.unanswered
         ],
         offered_modelos_not_read=list(report.offered_modelos_not_read),
-        pairs=[
-            FiledHistoryDiscoveryPairPayload(
-                modelo=pair.modelo,
-                ejercicio=pair.ejercicio,
-                signals=[signal.value for signal in pair.signals],
-                zero_rows_is_an_anomaly=pair.zero_rows_is_an_anomaly,
-            )
-            for pair in report.pairs
+        expected=[
+            FiledDiscoverExpectedPayload(modelo=pair.modelo, ejercicio=pair.ejercicio, filed=pair.filed)
+            for pair in report.expected
         ],
-        pair_count=len(report.pairs),
-        profile_expected_count=len(report.profile_expected_pairs),
-        register_options_only_count=len(report.register_options_only_pairs),
+        profile_expected_count=len(report.expected),
+        offered_only_count=report.offered_only_count,
         profile_year_span_determined=report.profile_year_span_determined,
         register_options_read=report.register_options_read,
-        carries_a_taxpayer_specific_denominator=report.carries_a_taxpayer_specific_denominator,
+        carries_a_taxpayer_specific_denominator=bool(report.expected),
     )
     return result, tuple(lines)
 
 
-def filed_discover_notices(report: FiledHistoryDiscoveryReport) -> list[Notice]:
+def filed_discover_notices(report: FiledDiscoverPublicResultV1) -> list[Notice]:
     """Say what each signal does and does not establish, before anything is walked.
 
     Two notices, because there are two different things an operator can get
@@ -298,12 +286,12 @@ def filed_discover_notices(report: FiledHistoryDiscoveryReport) -> list[Notice]:
             code="live.filed.discover.register_options_scope_unconfirmed",
             message=tr("cli.app.live.filed.discover_register_scope_caveat"),
             context={
-                "register_options_only_count": str(len(report.register_options_only_pairs)),
+                "offered_only_count": str(report.offered_only_count),
                 "register_options_read": str(report.register_options_read),
             },
         ),
     ]
-    if not report.carries_a_taxpayer_specific_denominator:
+    if not report.expected:
         notices.append(
             Notice(
                 severity=NoticeSeverity.WARNING,
@@ -311,7 +299,7 @@ def filed_discover_notices(report: FiledHistoryDiscoveryReport) -> list[Notice]:
                 message=tr("cli.app.live.filed.discover_no_profile_denominator"),
                 context={
                     "profile_year_span_determined": str(report.profile_year_span_determined),
-                    "pair_count": str(len(report.pairs)),
+                    "offered_only_count": str(report.offered_only_count),
                 },
             ),
         )

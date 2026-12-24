@@ -840,6 +840,7 @@
 "application.live.expedientes.errors.snapshot_not_found": "No expedientes snapshot matches the requested id.",
 "application.live.expedientes.errors.snapshot_prefix_ambiguous": "The expedientes snapshot prefix matches multiple snapshots.",
 "application.live.filed_data.errors.sync_run_repository_required": "Saving the captured submitted data requires a sync-run store.",
+"application.live.filed_data.held_reasons.figures_not_in_history": "The figures of this return are not among the filed figures Cadrumo uses yet.",
 "application.live.filed_observations.errors.duplicate_casilla": "The observed submission repeats the same box more than once. Each box may appear only once in a recorded observation.",
 "application.live.filed_observations.errors.iva_history_promotion_failed": "The submitted Modelo 303 declaration could not be added to the IVA compensation history.",
 "application.live.filed_observations.errors.iva_history_reload_missing": "The secure IVA compensation history did not reload after persisting the Modelo 303 period.",
@@ -2907,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "a61d4d10514070000e1329c4a4afc246a842816c6c24d5fcd3725fad500a23b4"
+"source_sha256": "6220c6ce0f67767d977ddfa33ae7a2e5e34564753752be53717baad8660ca510"
 }
