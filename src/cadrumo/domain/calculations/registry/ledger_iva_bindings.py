@@ -1076,6 +1076,19 @@ def unsupported_ledger_iva_observations(
     Returns:
         Tuple of :class:`IvaLedgerObservation` instances not matched by any binding.
     """
+    # The projection turns on the day and the invoice side alone, and a period's observations share few of either.
+    cuota_less: dict[tuple[date, InvoiceKind | None], frozenset[IvaCategory]] = {}
+
+    def bears_no_cuota(observation: IvaLedgerObservation) -> bool:
+        key = (observation.transaction_date, _settlement_invoice_side(observation, authority=authority))
+        categories = cuota_less.get(key)
+        if categories is None:
+            categories = registry_category_projection(
+                "cuota_less_m303", effective_date=key[0], kind=key[1], authority=authority
+            )
+            cuota_less[key] = categories
+        return observation.category in categories
+
     return unsupported_ledger_family_observations(
         revision,
         observations,
@@ -1083,15 +1096,7 @@ def unsupported_ledger_iva_observations(
         provider_model=LedgerIvaProvider,
         build_matcher=iva_build_matcher,
         is_declarable=lambda observation: True,
-        extra_exclusion=lambda observation: (
-            observation.category
-            in registry_category_projection(
-                "cuota_less_m303",
-                effective_date=observation.transaction_date,
-                kind=_settlement_invoice_side(observation, authority=authority),
-                authority=authority,
-            )
-        ),
+        extra_exclusion=bears_no_cuota,
     )
 
 
