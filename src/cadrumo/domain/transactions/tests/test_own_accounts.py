@@ -364,7 +364,7 @@ def test_a_fault_is_worded_in_the_language_it_is_asked_for() -> None:
     assert fault.message == tr("transactions.own_account.fault.label_required", locale="es")
 
 
-def test_accounts_sharing_a_label_are_named_apart_and_a_label_of_its_own_stays_as_written() -> None:
+def test_every_account_with_an_iban_is_named_by_its_label_and_masked_number() -> None:
     register = OwnAccountRegister()
     for details in (
         _details(_ES_IBAN, label="Cuenta corriente"),
@@ -376,11 +376,20 @@ def test_accounts_sharing_a_label_are_named_apart_and_a_label_of_its_own_stays_a
     names = register.distinct_names()
 
     assert names == {
-        "acc-01": f"Cuenta corriente ({register.account('acc-01').masked_iban})",
-        "acc-02": f"{register.account('acc-02').label} ({register.account('acc-02').masked_iban})",
-        "acc-03": "Ahorro",
+        account.own_account_id: f"{account.label} ({account.masked_iban})" for account in register.accounts
     }
-    assert _ES_IBAN not in "".join(names.values())
+    assert len(set(names.values())) == len(names)
+    assert not any(iban in name for iban in (_ES_IBAN, _DE_IBAN, _ES_IBAN_2) for name in names.values())
+
+
+def test_accounts_named_alike_down_to_their_masks_are_numbered_and_never_shown_by_identity() -> None:
+    register = _register(_ES_IBAN)
+    (account,) = register.accounts
+    twin = account.model_copy(update={"own_account_id": own_account_id_for(2)})
+    names = register.model_copy(update={"accounts": (account, twin)}).distinct_names()
+
+    assert names[twin.own_account_id] == f"{names[account.own_account_id]} 2"
+    assert not any(account_id in name for account_id in names for name in names.values())
 
 
 def test_an_account_named_like_another_accounts_mask_is_still_told_apart() -> None:
