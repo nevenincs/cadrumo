@@ -38,6 +38,7 @@ from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicability
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.deadlines.errors import DeadlineValidationError
 from ...domain.modelos.errors import ModeloError
 from ...domain.user_profile.errors import ProfileFactUnreadableError
 from ..user_profile.projections import projection_for_taxpayer
@@ -218,7 +219,8 @@ def modelo_work_create_applicability_refusal(
                 record, schema=operation.profile_schema(), period=period, today=today_madrid(), authority=operation
             )
         )
-    except (ProfileFactUnreadableError, ValidationError):
+    except (ProfileFactUnreadableError, ValidationError, DeadlineValidationError):
+        # Facts that do not project leave applicability unknown; the readiness gate names the missing ones.
         return None
     return taxpayer_work_create_applicability_refusal(modelo, period=period, taxpayer=profile, operation=operation)
 

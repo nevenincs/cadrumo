@@ -25,7 +25,7 @@ from ...domain.calculations.registry.schedules import (
     schedule_fields_decided_by_period_operations,
     unresolved_schedule_deciding_fields,
 )
-from ...domain.deadlines.errors import ProfileError
+from ...domain.deadlines.errors import DeadlineValidationError, ProfileError
 from ...domain.user_profile.errors import UserProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label
 from ...domain.user_profile.registry_contract import revision_reads_profile_path
@@ -598,7 +598,7 @@ class ProfilePreflightService:
         """
         try:
             taxpayer = projection_for_taxpayer(record, schema=self._schema, authority=authority)
-        except (ProfileError, ValidationError):
+        except (ProfileError, ValidationError, DeadlineValidationError):
             return []
         already_missing = {(item.section_key, item.field_key) for item in existing}
         deferred = frozenset[str]() if for_filing else schedule_fields_decided_by_period_operations(revision)

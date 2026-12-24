@@ -51,6 +51,7 @@ from ...domain.calculations.registry.schedules import (
 )
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.contribuyente.entity_type import entity_type_natural_person_token
+from ...domain.deadlines.errors import DeadlineValidationError
 from ...domain.modelos.work_unit import WorkUnit
 from ...domain.user_profile.errors import ProfileFactUnreadableError, ProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label_key
@@ -958,7 +959,7 @@ def _applicability_decided_against(
         refusal = modelo_applicability_refusal(
             record=record, bucket_id=bucket_id, modelo=modelo, period=period, operation=operation
         )
-    except (ProfileFactUnreadableError, ValidationError):
+    except (ProfileFactUnreadableError, ValidationError, DeadlineValidationError):
         return False
     return refusal is not None
 
