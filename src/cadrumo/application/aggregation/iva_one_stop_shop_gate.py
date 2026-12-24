@@ -59,6 +59,15 @@ def _nothing_stated(_on: date) -> bool:
     return False
 
 
+def one_stop_shop_statement_decides(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
+    """Whether ``transaction`` is an issued row whose box turns on the profile's one-stop-shop statement."""
+    if transaction.direction is not TransactionDirection.INCOMING or transaction.iva_category is None:
+        return False
+    return transaction.iva_category in registry_category_projection(
+        _PROJECTION, effective_date=transaction_operation_date(transaction), authority=operation
+    )
+
+
 def one_stop_shop_registration_issue(
     transaction: Transaction,
     *,
@@ -66,14 +75,9 @@ def one_stop_shop_registration_issue(
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregationIssue | None:
     """Return the finding that holds an issued ledger row whose box needs the unstated registration, or ``None``."""
-    if transaction.direction is not TransactionDirection.INCOMING or transaction.iva_category is None:
+    if not one_stop_shop_statement_decides(transaction, operation=operation):
         return None
-    on = transaction_operation_date(transaction)
-    if transaction.iva_category not in registry_category_projection(
-        _PROJECTION, effective_date=on, authority=operation
-    ):
-        return None
-    if unregistered_on(on):
+    if unregistered_on(transaction_operation_date(transaction)):
         return None
     return IvaLedgerAggregationIssue(
         transaction_id=transaction.transaction_id,

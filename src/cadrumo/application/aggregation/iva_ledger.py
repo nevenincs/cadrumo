@@ -109,12 +109,14 @@ from .exempt_category_purchase import (
 from .invoice_iva_source import (
     DoubleCountedMovement,
     InvoiceIvaFinding,
+    PeriodInvoiceIvaSide,
     period_invoice_iva_side,
 )
 from .invoice_kind import invoice_kind_for_direction
 from .named_movement import LedgerRowIssueFacts, NamedMovement
 
 if TYPE_CHECKING:
+    from ...domain.invoices.models import Invoice
     from .iva_one_stop_shop_gate import OneStopShopUnregisteredOn
     from .iva_transaction import IvaTransactionAdmissions
 
@@ -691,11 +693,68 @@ def aggregate_iva_ledger_observations_from_repositories(
         prorrata_register_repository=prorrata_register_repository,
         operation=operation,
     )
-    # Only the in-window subset is decrypted and classified. Out-of-window
-    # catalogue rows come from the plaintext date index and are reported
-    # uniformly as ``OUTSIDE_PERIOD`` because decrypted-field gates cannot run
-    # for those rows. A period with no calendar span is given the rows dated
-    # in its filing year, the only ones it can concern.
+    from .iva_one_stop_shop_gate import one_stop_shop_unregistered_on as profile_unregistered_on
+    from .iva_row_months import kept_iva_ledger_aggregation
+
+    invoices = tuple(invoice_reader.load(operation=operation).values())
+    if period.has_date_span():
+        # A bucket that keeps what its months' rows bear answers from them. The reading of every row
+        # is what that answer equals, and what answers for a bucket that keeps nothing.
+        kept = kept_iva_ledger_aggregation(
+            bucket_id=bucket_id,
+            period=period,
+            repository=repository,
+            invoices=invoices,
+            prorrata_apportionment=prorrata_apportionment,
+            investment_asset_register=investment_asset_register,
+            investment_asset_profile_id=investment_asset_profile_id,
+            one_stop_shop_unregistered_on=(
+                one_stop_shop_unregistered_on
+                if one_stop_shop_unregistered_on is not None
+                else profile_unregistered_on(None)
+            ),
+            operation=operation,
+        )
+        if kept is not None:
+            return kept
+    return iva_ledger_aggregation_from_every_row(
+        bucket_id=bucket_id,
+        period=period,
+        repository=repository,
+        invoices=invoices,
+        prorrata_apportionment=prorrata_apportionment,
+        investment_asset_register=investment_asset_register,
+        investment_asset_profile_id=investment_asset_profile_id,
+        one_stop_shop_unregistered_on=one_stop_shop_unregistered_on,
+        operation=operation,
+    )
+
+
+def iva_ledger_aggregation_from_every_row(
+    *,
+    bucket_id: str,
+    period: Period,
+    repository: TransactionCatalogueRepositoryProtocol,
+    invoices: Sequence[Invoice],
+    prorrata_apportionment: IvaLedgerProrrataApportionment | None,
+    investment_asset_register: BienesInversionIvaRegister | None,
+    investment_asset_profile_id: str | None,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None,
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerAggregation:
+    """Project the period's IVA observations by decoding and classifying every row of its window.
+
+    Only the in-window subset is decrypted and classified. Out-of-window
+    catalogue rows come from the plaintext date index and are reported
+    uniformly as ``OUTSIDE_PERIOD`` because decrypted-field gates cannot run
+    for those rows. A period with no calendar span is given the rows dated
+    in its filing year, the only ones it can concern.
+
+    This is what :func:`aggregate_iva_ledger_observations_from_repositories`
+    answers with for a bucket that keeps no month of row outcomes, and what
+    its answer from kept months equals. The arguments are that function's,
+    with the bucket's invoices and the year's active apportionment read.
+    """
     from .iva_transaction import iva_admissions_of
 
     if not period.has_date_span():
@@ -711,12 +770,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             or OutOfWindowTransactionSummary.from_index_entries(date_partition.out_of_window)
         )
     invoice_side = period_invoice_iva_side(
-        tuple(invoice_reader.load(operation=operation).values()),
-        bucket_id=bucket_id,
-        period=period,
-        window=window,
-        repository=repository,
-        operation=operation,
+        invoices, bucket_id=bucket_id, period=period, window=window, repository=repository, operation=operation
     )
     result = aggregate_iva_ledger_observations(
         invoice_side.unpaid_window,
@@ -740,6 +794,20 @@ def aggregate_iva_ledger_observations_from_repositories(
         admissions=iva_admissions_of(repository),
         operation=operation,
     )
+    return with_invoice_side(
+        result, invoice_side, period=period, out_of_window_summary=out_of_window_summary, operation=operation
+    )
+
+
+def with_invoice_side(
+    result: IvaLedgerAggregation,
+    invoice_side: PeriodInvoiceIvaSide,
+    *,
+    period: Period,
+    out_of_window_summary: OutOfWindowTransactionSummary | None,
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerAggregation:
+    """Join what the period's invoices declare to what its unpaid movements yielded."""
     result = result.model_copy(
         update={
             "observations": (*result.observations, *invoice_side.source.observations),
@@ -918,7 +986,7 @@ def _validate_rectifications_consumed_once(
         )
 
 
-def _is_included_transaction(transaction: Transaction) -> bool:
+def is_included_iva_transaction(transaction: Transaction) -> bool:
     """Include only active rows not deliberately excluded by review."""
     return (
         transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
@@ -927,7 +995,7 @@ def _is_included_transaction(transaction: Transaction) -> bool:
 
 
 @dataclass(slots=True)
-class _IvaLedgerCollection:
+class IvaLedgerCollection:
     """What the per-row pass accumulates before the aggregation is assembled."""
 
     observations: list[IvaLedgerObservation] = field(default_factory=list[IvaLedgerObservation])
@@ -964,9 +1032,9 @@ def _naming_the_movement(issue: IvaLedgerAggregationIssue, transaction: Transact
     return issue.model_copy(update={"movement": NamedMovement.of(transaction)})
 
 
-def _collect_iva_transaction(
+def collect_iva_transaction(
     transaction: Transaction,
-    collected: _IvaLedgerCollection,
+    collected: IvaLedgerCollection,
     *,
     resolved_period: Period,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
@@ -1068,22 +1136,52 @@ def aggregate_iva_ledger_observations(
     unregistered_on = (
         one_stop_shop_unregistered_on if one_stop_shop_unregistered_on is not None else profile_unregistered_on(None)
     )
-    resolved_period = period
-    collected = _IvaLedgerCollection()
-    included = tuple(transaction for transaction in transactions.values() if _is_included_transaction(transaction))
+    collected = IvaLedgerCollection()
+    included = tuple(transaction for transaction in transactions.values() if is_included_iva_transaction(transaction))
     surcharge_split_groups = split_groups_with_an_amount_not_subject(included, operation=operation)
     for transaction in included:
-        _collect_iva_transaction(
+        collect_iva_transaction(
             transaction,
             collected,
-            resolved_period=resolved_period,
+            resolved_period=period,
             one_stop_shop_unregistered_on=unregistered_on,
             surcharge_split_groups=surcharge_split_groups,
             operation=operation,
             admissions=admissions,
         )
+    return iva_aggregation_of_collected(
+        collected,
+        period=period,
+        ledger_profile_id=ledger_profile_id,
+        investment_asset_register=investment_asset_register,
+        investment_asset_profile_id=investment_asset_profile_id,
+        prorrata_apportionment=prorrata_apportionment,
+        acquisition_rows=(transactions,)
+        if investment_acquisition_rows is None
+        else (transactions, investment_acquisition_rows),
+        operation=operation,
+    )
+
+
+def iva_aggregation_of_collected(
+    collected: IvaLedgerCollection,
+    *,
+    period: Period,
+    ledger_profile_id: str,
+    investment_asset_register: BienesInversionIvaRegister | None,
+    investment_asset_profile_id: str | None,
+    prorrata_apportionment: IvaLedgerProrrataApportionment | None,
+    acquisition_rows: Sequence[TransactionCatalogue],
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerAggregation:
+    """Assemble what the period's rows yielded and run the checks that read the period as a whole.
+
+    ``acquisition_rows`` are the :class:`TransactionCatalogue` views holding the
+    rows the bienes de inversión register names, which prove against it an
+    acquisition the period did not observe.
+    """
     result = IvaLedgerAggregation(
-        period=resolved_period,
+        period=period,
         observations=tuple(collected.observations),
         prorrata_references=tuple(collected.prorrata_references),
         prorrata_apportionment=prorrata_apportionment,
@@ -1100,9 +1198,7 @@ def aggregate_iva_ledger_observations(
         ledger_profile_id=ledger_profile_id,
         investment_asset_register=investment_asset_register,
         investment_asset_profile_id=investment_asset_profile_id,
-        acquisition_rows=(transactions,)
-        if investment_acquisition_rows is None
-        else (transactions, investment_acquisition_rows),
+        acquisition_rows=acquisition_rows,
         operation=operation,
     )
     _validate_rectifications_consumed_once(result.observations, operation=operation)
@@ -1237,6 +1333,7 @@ __all__ = [
     "IvaLedgerAggregation",
     "IvaLedgerAggregationIssue",
     "IvaLedgerAggregationIssueReason",
+    "IvaLedgerCollection",
     "IvaLedgerProrrataApportionment",
     "IvaLedgerRowDateSource",
     "IvaLedgerSectorApportionment",
@@ -1245,5 +1342,10 @@ __all__ = [
     "ProrrataLedgerReference",
     "aggregate_iva_ledger_observations",
     "aggregate_iva_ledger_observations_from_repositories",
+    "collect_iva_transaction",
+    "is_included_iva_transaction",
+    "iva_aggregation_of_collected",
+    "iva_ledger_aggregation_from_every_row",
     "settled_sector_definitive_percentages",
+    "with_invoice_side",
 ]
