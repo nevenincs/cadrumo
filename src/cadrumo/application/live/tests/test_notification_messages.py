@@ -7,13 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..notification_messages_operation import NotificationPdfState, notification_messages
 from ..notification_ports import NotificationType, RemoteNotification
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _CERTIFICADO = "2699000000001"
-_ISSUED = date(2026, 4, 20)
+_ISSUED = date(filing_year_envelope().horizon, 4, 20)
 _DAYS = 10
 
 
@@ -41,7 +42,7 @@ def _only(row: RemoteNotification, *documents: SimpleNamespace, today: date = _I
 def test_a_waiting_message_states_the_first_day_it_can_count_as_notified(elapsed: int, left: int) -> None:
     message = _only(_row(), today=_ISSUED + timedelta(days=elapsed))
 
-    assert message.notified_not_before == date(2026, 4, 30)
+    assert message.notified_not_before == _ISSUED.replace(day=30)
     assert message.days_left_at_least == left
     assert message.pdf_state is NotificationPdfState.NOT_READ_AT_AEAT
 
@@ -49,8 +50,8 @@ def test_a_waiting_message_states_the_first_day_it_can_count_as_notified(elapsed
 @pytest.mark.parametrize(
     "changes",
     (
-        {"tipo": NotificationType.NOTIFICACION, "leida": True, "fecha_notificacion": date(2026, 4, 22)},
-        {"tipo": NotificationType.NOTIFICACION, "fecha_notificacion": date(2026, 4, 22)},
+        {"tipo": NotificationType.NOTIFICACION, "leida": True, "fecha_notificacion": _ISSUED.replace(day=22)},
+        {"tipo": NotificationType.NOTIFICACION, "fecha_notificacion": _ISSUED.replace(day=22)},
         {"tipo": NotificationType.COMUNICACION},
         {"tipo": NotificationType.UNKNOWN},
     ),
