@@ -617,6 +617,10 @@
 "desktop.aeat_sync.get_area": "Descargar {area}",
 "desktop.aeat_sync.get_from": "Descargar de la AEAT",
 "desktop.aeat_sync.loading": "Cargando…",
+"desktop.aeat_sync.messages.notice.acceptance": "Acepto ese efecto legal.",
+"desktop.aeat_sync.messages.notice.act": "Abrir este mensaje en la AEAT es el acto legal de acceder a él (comparecencia en sede electrónica, art. 43 de la Ley 39/2015).",
+"desktop.aeat_sync.messages.notice.effect": "Desde ese momento, el mensaje cuenta como notificado.",
+"desktop.aeat_sync.messages.notice.periods": "Los plazos para recurrir, pagar o responder empiezan ese día.",
 "desktop.aeat_sync.part.document": "Documento",
 "desktop.aeat_sync.part.history": "Historial",
 "desktop.aeat_sync.part.list": "Lista",
@@ -10965,5 +10969,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ff88bdabf75b30c4601a792283463d343b413579e9474a8da3e33ab71486d8eb"
+"source_sha256": "ab9b89a109da007f802297bed244bf7a918d7683252a694e7e155e672e489a58"
 }

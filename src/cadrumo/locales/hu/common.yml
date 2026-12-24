@@ -1274,6 +1274,15 @@ desktop:
     get_area: 'Letöltés: {area}'
     get_from: Letöltés az AEAT-ból
     loading: Betöltés…
+    messages:
+      notice:
+        acceptance: Elfogadom ezt a joghatást.
+        act: Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez
+          való hozzáférésnek számít (comparecencia en sede electrónica, a 39/2015.
+          törvény 43. cikke).
+        effect: Az üzenet ettől a pillanattól kézbesítettnek számít.
+        periods: A jogorvoslatra, a fizetésre és a válaszadásra nyitva álló határidők
+          aznap kezdődnek.
     part:
       document: Dokumentum
       history: Előzmények

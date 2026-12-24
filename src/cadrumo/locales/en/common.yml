@@ -1242,6 +1242,13 @@ desktop:
     get_area: Download {area}
     get_from: Download from AEAT
     loading: Loading…
+    messages:
+      notice:
+        acceptance: I accept that legal effect.
+        act: Opening this message at AEAT is the legal act of accessing it (comparecencia
+          en sede electrónica, art. 43 Ley 39/2015).
+        effect: From that moment, the message counts as notified.
+        periods: The periods to appeal, pay or answer start that day.
     part:
       document: Document
       history: History

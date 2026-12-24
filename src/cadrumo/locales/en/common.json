@@ -617,6 +617,10 @@
 "desktop.aeat_sync.get_area": "Download {area}",
 "desktop.aeat_sync.get_from": "Download from AEAT",
 "desktop.aeat_sync.loading": "Loading…",
+"desktop.aeat_sync.messages.notice.acceptance": "I accept that legal effect.",
+"desktop.aeat_sync.messages.notice.act": "Opening this message at AEAT is the legal act of accessing it (comparecencia en sede electrónica, art. 43 Ley 39/2015).",
+"desktop.aeat_sync.messages.notice.effect": "From that moment, the message counts as notified.",
+"desktop.aeat_sync.messages.notice.periods": "The periods to appeal, pay or answer start that day.",
 "desktop.aeat_sync.part.document": "Document",
 "desktop.aeat_sync.part.history": "History",
 "desktop.aeat_sync.part.list": "List",
@@ -10965,5 +10969,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "0151dfb908619893496542b7a82a2e0ff857870c716a16f5f47344cdb387f3eb"
+"source_sha256": "9fdd93f99e04c8d7b74af839c17d81196222f28f6585897c2debac62ab12f811"
 }

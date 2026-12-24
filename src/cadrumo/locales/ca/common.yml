@@ -1292,6 +1292,13 @@ desktop:
     get_area: Baixa {area}
     get_from: Baixa de l’AEAT
     loading: Carregant…
+    messages:
+      notice:
+        acceptance: Accepto aquest efecte legal.
+        act: Obrir aquest missatge a l'AEAT és l'acte legal d'accedir-hi (compareixença
+          a la seu electrònica, art. 43 de la Llei 39/2015).
+        effect: Des d'aquell moment, el missatge compta com a notificat.
+        periods: Els terminis per recórrer, pagar o respondre comencen aquell dia.
     part:
       document: Document
       history: Historial

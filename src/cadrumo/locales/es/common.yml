@@ -1297,6 +1297,13 @@ desktop:
     get_area: Descargar {area}
     get_from: Descargar de la AEAT
     loading: Cargando…
+    messages:
+      notice:
+        acceptance: Acepto ese efecto legal.
+        act: Abrir este mensaje en la AEAT es el acto legal de acceder a él (comparecencia
+          en sede electrónica, art. 43 de la Ley 39/2015).
+        effect: Desde ese momento, el mensaje cuenta como notificado.
+        periods: Los plazos para recurrir, pagar o responder empiezan ese día.
     part:
       document: Documento
       history: Historial

@@ -617,6 +617,10 @@
 "desktop.aeat_sync.get_area": "Letöltés: {area}",
 "desktop.aeat_sync.get_from": "Letöltés az AEAT-ból",
 "desktop.aeat_sync.loading": "Betöltés…",
+"desktop.aeat_sync.messages.notice.acceptance": "Elfogadom ezt a joghatást.",
+"desktop.aeat_sync.messages.notice.act": "Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez való hozzáférésnek számít (comparecencia en sede electrónica, a 39/2015. törvény 43. cikke).",
+"desktop.aeat_sync.messages.notice.effect": "Az üzenet ettől a pillanattól kézbesítettnek számít.",
+"desktop.aeat_sync.messages.notice.periods": "A jogorvoslatra, a fizetésre és a válaszadásra nyitva álló határidők aznap kezdődnek.",
 "desktop.aeat_sync.part.document": "Dokumentum",
 "desktop.aeat_sync.part.history": "Előzmények",
 "desktop.aeat_sync.part.list": "Lista",
@@ -10965,5 +10969,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d3c72c44aa8f7bc266e3e28f1ebae2f55c4096ce739a17659224e57362e11f1a"
+"source_sha256": "055a25c6af72fb3d28c08a46d13865aa32a87700cb16d2903f5e6437fb22d40f"
 }

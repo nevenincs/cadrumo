@@ -617,6 +617,10 @@
 "desktop.aeat_sync.get_area": "Baixa {area}",
 "desktop.aeat_sync.get_from": "Baixa de l’AEAT",
 "desktop.aeat_sync.loading": "Carregant…",
+"desktop.aeat_sync.messages.notice.acceptance": "Accepto aquest efecte legal.",
+"desktop.aeat_sync.messages.notice.act": "Obrir aquest missatge a l'AEAT és l'acte legal d'accedir-hi (compareixença a la seu electrònica, art. 43 de la Llei 39/2015).",
+"desktop.aeat_sync.messages.notice.effect": "Des d'aquell moment, el missatge compta com a notificat.",
+"desktop.aeat_sync.messages.notice.periods": "Els terminis per recórrer, pagar o respondre comencen aquell dia.",
 "desktop.aeat_sync.part.document": "Document",
 "desktop.aeat_sync.part.history": "Historial",
 "desktop.aeat_sync.part.list": "Llista",
@@ -10965,5 +10969,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "878056f3d7154ec9a8002beeb7b1cde018b63e1675b442c737059ddc00e8af2c"
+"source_sha256": "900a41706ec9976bcefed814abcb86c8254637716ef92a7f6a71d977730aa24d"
 }
