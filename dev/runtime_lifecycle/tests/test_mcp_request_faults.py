@@ -44,7 +44,8 @@ pytestmark = [
     pytest.mark.usefixtures("authority_operation"),
 ]
 
-_NON_CANONICAL = "1.50"
+_FINER_THAN_A_CENT = "1.5055"
+"""Decimal text the request schema's pattern takes, which only the model's own rule for an amount refuses."""
 _PRIVATE_NOTE = "synthetic-private-note-7f3a"
 _PRIVATE_ACCOUNT = "ES00SYNTHETICPRIVATEACCOUNT" + "9" * 48
 """Longer than an account number may be, so the model refuses the member that holds it."""
@@ -91,8 +92,12 @@ async def test_a_value_that_breaks_a_rule_is_answered_with_its_location_and_the_
                 runtime,
                 LEDGER_CLASSIFY_OPERATION_DEFINITION_ID,
                 transaction_id="synthetic-transaction",
-                patch={"business_classification": "BUSINESS", "taxable_base": _NON_CANONICAL, "notes": _PRIVATE_NOTE},
-                patch_fields=["taxable_base", "notes", "business_classification"],
+                patch={
+                    "business_classification": "BUSINESS",
+                    "taxable_base": _FINER_THAN_A_CENT,
+                    "notes": _PRIVATE_NOTE,
+                },
+                patch_fields=["business_classification", "notes", "notes", "taxable_base"],
             )
         finally:
             await adapter.close()
@@ -104,7 +109,7 @@ async def test_a_value_that_breaks_a_rule_is_answered_with_its_location_and_the_
             "value_error",
             "Value error, ledger classify taxable_base must use canonical decimal text",
         ),
-        ("patch_fields",): ("value_error", "Value error, ledger classify fields must use canonical sorted order"),
+        ("patch_fields",): ("value_error", "Value error, ledger classify fields must be unique supported fields"),
     }
     # The whole patch was refused input; no fault attaches it.
     assert _PRIVATE_NOTE not in json.dumps(refused)

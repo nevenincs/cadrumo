@@ -75,7 +75,7 @@ from cadrumo_client.transport.operation_changes import OperationChanges
 from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
-from .operation_discovery import KEY_PROFILE_FIELD, fills_key_profile, search_operations
+from .operation_discovery import SESSION_PROFILE_FIELD, fills_session_profile, search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, payload_vocabulary
 from .protocol_contract import (
     parse_model,
@@ -246,39 +246,39 @@ def _describe(client: FrontendClient, binding: _Binding, args: dict[str, Any], d
         vocabulary_limit=args.get("vocabulary_limit", 0),
         vocabulary_cursor=args.get("vocabulary_cursor", 0),
     )
-    if fills_key_profile(binding.admission, description):
-        reply["description"]["request_json_schema"] = _key_profile_schema(
+    if fills_session_profile(binding.admission, description):
+        reply["description"]["request_json_schema"] = _session_profile_schema(
             reply["description"]["request_json_schema"], binding.language
         )
     return reply
 
 
-def _with_key_profile(
+def _with_session_profile(
     binding: _Binding, description: OperationPublicDefinitionDescriptionV1, args: dict[str, Any]
 ) -> dict[str, Any]:
-    """Return the call with the key's profile in a payload that left ``profile_id`` out."""
+    """Return the call with the session's profile in a payload that left ``profile_id`` out."""
     payload = args.get("payload")
     if (
-        not fills_key_profile(binding.admission, description)
+        not fills_session_profile(binding.admission, description)
         or not isinstance(payload, dict)
-        or KEY_PROFILE_FIELD in payload
+        or SESSION_PROFILE_FIELD in payload
     ):
         return args
-    return {**args, "payload": {**payload, KEY_PROFILE_FIELD: str(binding.profile_id)}}
+    return {**args, "payload": {**payload, SESSION_PROFILE_FIELD: str(binding.profile_id)}}
 
 
-def _key_profile_schema(schema: dict[str, JsonValue], language: str) -> dict[str, JsonValue]:
-    """Show a key session the request schema it may call: ``profile_id`` optional, and said to be filled."""
+def _session_profile_schema(schema: dict[str, JsonValue], language: str) -> dict[str, JsonValue]:
+    """Show the session the request schema it may call: ``profile_id`` optional, and said to be filled."""
     properties = cast(dict[str, JsonValue], schema["properties"])
-    field = properties[KEY_PROFILE_FIELD]
+    field = properties[SESSION_PROFILE_FIELD]
     noted: dict[str, JsonValue] = dict(field) if isinstance(field, dict) else {}
     described = noted.get("description")
-    note = notice(McpNotice.KEY_PROFILE_NOTE, language)
+    note = notice(McpNotice.SESSION_PROFILE_NOTE, language)
     noted["description"] = f"{described} {note}" if isinstance(described, str) else note
-    shown = {**schema, "properties": {**properties, KEY_PROFILE_FIELD: noted}}
+    shown = {**schema, "properties": {**properties, SESSION_PROFILE_FIELD: noted}}
     required = schema.get("required")
     if isinstance(required, list):
-        kept: list[JsonValue] = [name for name in required if name != KEY_PROFILE_FIELD]
+        kept: list[JsonValue] = [name for name in required if name != SESSION_PROFILE_FIELD]
         if kept:
             shown["required"] = kept
         else:
@@ -412,7 +412,7 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         # A credential or access act is the person's own; nothing is submitted.
         return _person_act_refusal(contract, binding.language)
-    args = _with_key_profile(binding, description, args)
+    args = _with_session_profile(binding, description, args)
     try:
         submission = _submission(client, contract, args, binding.language)
     except _ContractRefusedError as refused:

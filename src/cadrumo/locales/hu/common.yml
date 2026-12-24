@@ -7642,8 +7642,6 @@ mcp:
       a Cadrumo egy korábbi verziója által rögzített műveletek sem. Most semmi sem
       futott le. Olvasd el a művelet által írt rekordokat, hogy lásd, mit végzett.
       Ha újra le akarod futtatni, küldj új idempotency_key-t.
-    key_profile_note: 'Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz
-      tartozik, amely ki van töltve.'
     keychain_remedy: Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben
       fut, ezért nem tudja használni a védett hitelesítőadat-tárat, és belőle nem
       követhető semmilyen bejelentkezés. Kérd meg a felhasználót, hogy jelentkezzen
@@ -7677,6 +7675,8 @@ mcp:
       olyan lekérdezés volt, amelynek eredményét csak rövid ideig őrizzük, miután
       rendeződött, és azóta elfelejtettük; futtasd újra a lekérdezést, hogy lásd az
       eredményét; ez semmit sem változtat'
+    session_profile_note: 'Hagyd el: ez a munkamenet egyetlen profilhoz tartozik,
+      amely ki van töltve.'
     settling: 'A művelet rendeződik, és a kimenete még nem ismert. Ne küldd be újra:
       figyeld meg újra az observe-val, amíg végállapotú nem lesz, majd olvasd a result-tal.'
     sign_in_remedy: Senki sem jelentkezett be a Cadrumóba ehhez a profilhoz, és a
@@ -7790,47 +7790,39 @@ mcp:
         a típusos operátori bemenetét payload-ként kapja, subject_ref-fel és idempotency_key
         nélkül. Az a payload, amelyet a művelet kérésmodellje elutasít, ``refused``
         választ kap ``invalid`` ``code``-dal, és a ``faults`` minden okot megnevez
-        hely, típus és üzenet szerint: hiányzó mező, olyan mező, amellyel a kérés
-        nem rendelkezik, vagy a szabály, amelyet egy érték megsértett. Az üzenet az
-        érvényesítő saját üzenete, ugyanaz a szöveg, amelyet a parancssor ugyanarra
-        az elutasításra megjelenít, az általa adott útmutatással, például az elfogadott
-        értékekkel; idézheti az elutasított értéket. Az üres hellyel és regisztrált
-        hibakóddal mint típussal rendelkező ``fault`` az egész kérést elutasítja,
-        azzal az üzenettel, amelyet a parancssor arra a hibára kiír. Egyetlen ``fault``
-        sem csatolja magát az elutasított bemenetet. A subject_busy ``code``-dal történő
-        elutasítás azt jelenti, hogy ennek a definíciónak egy korábbi, ugyanazon a
-        tárgyon végzett művelete még nem rendeződött, és a holder_operation_id megnevezi,
-        a holder_started_at és holder_releases_by értékkel, ha a runtime tudja, mikor
-        kezdődött, és mikor szabadítja fel legkésőbb a tárgyat; az újbóli bejelentkezés
-        nem változtat semmin. Várd meg, amíg az a művelet rendeződik, aztán olvasd
-        be újra a tárgyat, és küldd be a módosítást az aktuális állapotához képest;
-        ha a tárgy a holder_releases_by után is foglalt, jelezd a felhasználónak ezzel
-        az azonosítóval. A REFUSED_PROFILE_STALE_REVISION ``code``-dal elutasított
-        írás elvesztette a versenyt egy másik írással szemben: az error_detail kontextusa
-        megnevezi a current_revision-t, ezért olvasd be újra a profilt, és ismételd
-        meg a módosítást arra a revízióra. A beküldött vagy feloldatlan válasz ``page``-et
-        hordoz: azt a munkaterület-nézetet, amely a művelet rekordjait mutatja, ``url``-lel,
-        egy ``cadrumo://view`` hivatkozással, amelyet a felhasználó megnyithat; ez
-        navigáció, nem bizonyíték változásra. Minden hívás új műveletet küld be, ezért
-        két azonos hívás kétszer fut le. Rövid munkához használd a wait_seconds=2-t:
-        a runtime jelzéseire vár, és a rendeződéskor tartalmazza a ``completion``-t
-        (a jóváhagyott eredménycsomagot). Egyébként tartsd meg a nyugtát, és kövesd
-        a next_call-t; a függőben lévő emberi interakcióra soha nem válaszolnak automatikusan.
-        A várakozás a tétlen várakozást korlátozza, nem a folyamatban lévő runtime-cserét.
-        A start=false nem vár. Soha ne küldd be újra, hogy eredményt kapj. Az idempotency_key
-        opcionális, és megadása biztonságossá teszi az ismétlést: az azonos kulccsal,
-        művelettel és payload-dal történő ismétlés a már rögzített művelettel válaszol,
-        és nem küld be semmit. Az a válasz, amelynek kimenete nem tisztázott, nem
-        hiba: azt mondja, hogy a hatás nem ismert, és az unknown_outcome tagja megmondja,
-        hogyan olvasd ki a történteket. Ne ismételj meg egy ilyen választ adó hívást,
-        hacsak nem tartalmazott idempotency_key-t, és akkor is csak ugyanazzal a kulccsal
-        ismételd meg. Az az aeat_sign_in-t felsoroló szerződésű művelet a profil munkamenetével
-        olvassa az AEAT-ot: újrahasznál minden AEAT-munkamenetet, amelyet igazolni
-        tud, máskülönben a profilban beállított szolgáltatóval jelentkezik be, amely
-        a felsoroltak egyike. A clave_movil bejelentkezést a személynek a telefonján
-        kell jóváhagynia, ezért szólj neki, mielőtt elindítod; amíg a bejelentkezés
-        várakozik, a művelet phase_code értéke aeat.sign-in. Ha egy válaszban szerepel
-        a tell_person, azonnal mondd el a személynek, amit tartalmaz: a vetület outside_approval
+        hely, típus és üzenet szerint. Az üzenet az érvényesítő saját üzenete, ugyanaz
+        a szöveg, amelyet a parancssor ugyanarra az elutasításra megjelenít; idézheti
+        az elutasított értéket. Az üres helyű ``fault`` az egész kérést elutasítja.
+        Egyetlen ``fault`` sem csatolja magát az elutasított bemenetet. A subject_busy
+        ``code``-dal történő elutasítás azt jelenti, hogy ennek a definíciónak egy
+        korábbi, ugyanazon a tárgyon végzett művelete még nem rendeződött, és a holder_operation_id
+        megnevezi; az újbóli bejelentkezés nem változtat semmin. Várd meg, amíg rendeződik,
+        aztán olvasd be újra a tárgyat, és küldd be a módosítást az aktuális állapotához
+        képest; ha a holder_releases_by után is foglalt (ha a válasz megad ilyet),
+        jelezd a felhasználónak ezzel az azonosítóval. A REFUSED_PROFILE_STALE_REVISION
+        ``code``-dal elutasított írás elvesztette a versenyt egy másik írással szemben:
+        olvasd be újra a profilt, és ismételd meg a módosítást az error_detail által
+        megnevezett current_revision-re. A beküldött vagy feloldatlan válasz ``page``-et
+        hordoz, amelynek ``url``-je egy ``cadrumo://view`` hivatkozás, ezt a felhasználó
+        megnyithatja a művelet rekordjainak megtekintéséhez; ez navigáció, nem bizonyíték
+        változásra. Minden hívás új műveletet küld be, ezért két azonos hívás kétszer
+        fut le. Rövid munkához használd a wait_seconds=2-t: a válasz tartalmazza a
+        ``completion``-t (a jóváhagyott eredménycsomagot), ha a művelet időben rendeződik.
+        Egyébként tartsd meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi
+        interakcióra soha nem válaszolnak automatikusan. A start=false nem vár. Soha
+        ne küldd be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása
+        biztonságossá teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal
+        történő ismétlés a már rögzített művelettel válaszol, és nem küld be semmit.
+        Az a válasz, amelynek kimenete nem tisztázott, nem hiba: a hatás nem ismert,
+        és az unknown_outcome tagja megmondja, hogyan olvasd ki a történteket. Ne
+        ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott idempotency_key-t,
+        és akkor is csak ugyanazzal a kulccsal. Az az aeat_sign_in-t felsoroló szerződésű
+        művelet a profil munkamenetével olvassa az AEAT-ot: újrahasznál minden AEAT-munkamenetet,
+        amelyet igazolni tud, máskülönben a profilban beállított szolgáltatóval jelentkezik
+        be, amely a felsoroltak egyike. A clave_movil bejelentkezést a személynek
+        a telefonján kell jóváhagynia, ezért szólj neki, mielőtt elindítod; amíg várakozik,
+        a phase_code értéke aeat.sign-in. Ha egy válaszban szerepel a tell_person,
+        azonnal mondd el a személynek, amit tartalmaz: a vetület outside_approval
         mezőjében van az egyeztetendő kód és a határidő. Az aeat_sign_in nélküli művelet
         soha nem jelentkezik be az AEAT-ba'
       title: Művelet futtatása
@@ -7888,17 +7880,20 @@ mcp:
         sor összefoglaló: a művelet definition_id értéke, egysoros leírás, annak a
         tárgynak a fajtája, amelyen dolgozik, a lehetséges hatások, a kérhető interakciók,
         és hogy titkot igényel-e, ami a felhasználó saját cselekedetévé teszi, nem
-        olyanná, amit az ``execute`` beküld. A szerződés és a kérés sémája nincs benne
-        a sorban: adj meg kis ``limit``-et, majd a kiválasztott művelethez használd
-        a ``describe``-ot. Egy lap %{page_default} sort tartalmaz, ha a ``limit``
-        elmarad, és legfeljebb %{page_max}-ot: a következő laphoz add át a visszaadott
-        next_cursor értéket ``cursor``-ként, a ``family``-vel pedig egy definíciócsaládra
-        szűkíts. Ismert definition_id esetén közvetlenül a ``describe``-ot részesítsd
-        előnyben. A pontos azonosítós lekérdezések és a ``mode=names`` rangsorolják
-        az elfogadott neveket, és csak a lap szerződéseit kérik le; a ``mode=semantic``
-        (alapértelmezett) a séma szókincsében keres, és a kiválasztott család minden
-        szerződését beolvashatja. A sorok ennek a munkamenetnek a hatókörét fedik
-        le'
+        olyanná, amit az ``execute`` beküld. A ``signature`` a payload egy sorban:
+        minden mező és a típusa, ? az elhagyható mezők neve után, … ahol a sort levágták;
+        az üres ``signature`` üres payloadot fogad, a ``signature`` nélküli sor pedig
+        olyan típusos bemenetet, amelyet csak a ``describe`` mutat meg. A szerződés
+        és a kérés teljes sémája nincs benne a sorban: adj meg kis ``limit``-et, majd
+        a kiválasztott művelethez használd a ``describe``-ot. Egy lap %{page_default}
+        sort tartalmaz, ha a ``limit`` elmarad, és legfeljebb %{page_max}-ot: a következő
+        laphoz add át a visszaadott next_cursor értéket ``cursor``-ként, a ``family``-vel
+        pedig egy definíciócsaládra szűkíts. Ismert definition_id esetén közvetlenül
+        a ``describe``-ot részesítsd előnyben. A pontos azonosítós lekérdezések és
+        a ``mode=names`` rangsorolják az elfogadott neveket, és csak a lap szerződéseit
+        kérik le; a ``mode=semantic`` (alapértelmezett) a séma szókincsében keres,
+        és a kiválasztott család minden szerződését beolvashatja. A sorok ennek a
+        munkamenetnek a hatókörét fedik le'
       title: Műveletek keresése
     status:
       description: 'A pontos profil aktuális jogosultsága és elérhetősége. Csak abban

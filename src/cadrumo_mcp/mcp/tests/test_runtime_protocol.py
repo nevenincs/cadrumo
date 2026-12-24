@@ -82,7 +82,22 @@ async def test_fresh_adapter_orients_without_claiming_profile_access() -> None:
 
         invalid = await client.call_tool("control", {"action": "erase", "operation_id": "unsafe"})
         assert invalid.is_error is True
-        assert invalid.structured_content == {"outcome": "refused", "code": "invalid_request"}
+        control_schema = next(tool for tool in advertised_tools if tool.name == "control").input_schema
+        actions = control_schema["properties"]["action"]["enum"]
+        assert "erase" not in actions
+        # The refusal names the field and the choices the tool advertises, and repeats no value it was given.
+        assert invalid.structured_content == {
+            "outcome": "refused",
+            "code": "invalid_request",
+            "faults": [
+                {
+                    "location": ["action"],
+                    "type": "not_a_choice",
+                    "message": default_notice(McpNotice.FIELD_NOT_A_CHOICE, field="action", choices=", ".join(actions)),
+                    "choices": actions,
+                }
+            ],
+        }
     await adapter.close()
 
 

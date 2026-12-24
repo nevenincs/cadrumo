@@ -7667,8 +7667,6 @@ mcp:
       que registró una versión anterior de Cadrumo. Ahora no se ha ejecutado nada.
       Lee los registros que escribe esa operación para ver qué hizo. Para ejecutarla
       de nuevo, envía una idempotency_key nueva.
-    key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
-      que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin
       credenciales, así que no puede usar el almacén protegido de credenciales y no
       se puede seguir ningún inicio de sesión desde él. Pídele a la persona que inicie
@@ -7702,6 +7700,8 @@ mcp:
       era una lectura cuyo resultado se guarda solo un tiempo breve después de asentarse
       y ya se ha olvidado; vuelve a ejecutar la lectura para verlo, que no cambia
       nada'
+    session_profile_note: 'Omítelo: esta sesión pertenece a un solo perfil, que ya
+      está rellenado.'
     settling: 'La operación se está asentando y todavía no se conoce su resultado.
       No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego
       léela con ``result``.'
@@ -7812,47 +7812,40 @@ mcp:
         operador como payload, con subject_ref y sin idempotency_key. Un payload que
         el modelo de solicitud de la operación rechaza se responde ``refused`` con
         ``code`` ``invalid``, y ``faults`` nombra cada motivo por ubicación, tipo
-        y mensaje: un campo ausente, un campo que la solicitud no tiene, o la regla
-        que incumplió un valor. El mensaje es el propio del validador, el texto que
-        la línea de comandos muestra para el mismo rechazo, con la orientación que
-        dé, como los valores que se aceptan; puede citar el valor que rechazó. Un
-        ``fault`` con ubicación vacía y un código de error registrado como tipo rechaza
-        la solicitud completa, con el mensaje que la línea de comandos imprime para
-        ese error. Ningún ``fault`` adjunta la entrada rechazada en sí. Un rechazo
-        con ``code`` subject_busy significa que una operación anterior de esta definición
-        sobre el mismo sujeto no ha terminado de asentarse, y holder_operation_id
-        la nombra, con holder_started_at y holder_releases_by cuando el runtime sabe
-        cuándo empezó y el último instante en que libera el sujeto; iniciar sesión
-        de nuevo no cambia nada. Espera a que esa operación se asiente, luego lee
-        el sujeto de nuevo y envía el cambio sobre su estado actual; si el sujeto
-        sigue ocupado después de holder_releases_by, informa de ello a la persona
-        con ese id. Una escritura rechazada con ``code`` REFUSED_PROFILE_STALE_REVISION
-        perdió frente a otra escritura: el contexto de su error_detail nombra current_revision,
-        así que lee el perfil de nuevo y repite el cambio sobre esa revisión. Una
-        respuesta enviada o sin resolver lleva ``page``: la vista del espacio de trabajo
-        que muestra los registros de la operación, con ``url``, un enlace ``cadrumo://view``
-        para que la persona la abra; es navegación, no prueba de un cambio. Cada llamada
-        envía una operación nueva, así que dos llamadas idénticas se ejecutan dos
-        veces. Usa wait_seconds=2 para trabajos cortos: espera señales del runtime
-        e incluye ``completion`` (el sobre de resultado autorizado) cuando se asiente.
-        En otro caso conserva el recibo y sigue next_call; una interacción humana
-        pendiente nunca se responde automáticamente. La espera limita la espera ociosa,
-        no un intercambio del runtime en curso. start=false no espera. Nunca reenvíes
-        para obtener un resultado. idempotency_key es opcional, y darla hace segura
-        una repetición: una repetición con la misma clave, operación y payload responde
-        con la operación ya registrada y no envía nada. Una respuesta cuyo resultado
-        no está resuelto no es un error: dice que se desconoce el efecto, y su miembro
-        unknown_outcome indica cómo leer lo ocurrido. No repitas una llamada que respondió
-        así a menos que llevara una idempotency_key, y entonces repítela solo con
-        esa misma clave. Una operación cuyo contrato incluye aeat_sign_in lee la AEAT
-        con la sesión del perfil: reutiliza cualquier sesión de la AEAT que pueda
-        comprobar y, si no, inicia sesión con el proveedor configurado en el perfil,
-        uno de los indicados. Un inicio de sesión clave_movil pide a la persona que
-        lo apruebe en el teléfono, así que avísala antes de iniciarlo; mientras espera
-        el inicio de sesión, el phase_code de la operación es aeat.sign-in. Si una
-        respuesta trae tell_person, dile a la persona de inmediato lo que indica:
-        outside_approval, en su proyección, lleva el código que debe coincidir y el
-        plazo. Una operación sin aeat_sign_in nunca inicia sesión en la AEAT'
+        y mensaje. El mensaje es el propio del validador, el texto que la línea de
+        comandos muestra para el mismo rechazo; puede citar el valor que rechazó.
+        Un ``fault`` con ubicación vacía rechaza la solicitud completa. Ningún ``fault``
+        adjunta la entrada rechazada en sí. Un rechazo con ``code`` subject_busy significa
+        que una operación anterior de esta definición sobre el mismo sujeto no ha
+        terminado de asentarse, y holder_operation_id la nombra; iniciar sesión de
+        nuevo no cambia nada. Espera a que se asiente, luego lee el sujeto de nuevo
+        y envía el cambio sobre su estado actual; si sigue ocupado después de holder_releases_by,
+        cuando la respuesta lo dé, informa de ello a la persona con ese id. Una escritura
+        rechazada con ``code`` REFUSED_PROFILE_STALE_REVISION perdió frente a otra
+        escritura: lee el perfil de nuevo y repite el cambio sobre la current_revision
+        que nombra su error_detail. Una respuesta enviada o sin resolver lleva ``page``,
+        cuyo ``url`` es un enlace ``cadrumo://view`` que la persona puede abrir para
+        ver los registros de la operación; es navegación, no prueba de un cambio.
+        Cada llamada envía una operación nueva, así que dos llamadas idénticas se
+        ejecutan dos veces. Usa wait_seconds=2 para trabajos cortos: la respuesta
+        incluye ``completion`` (el sobre de resultado autorizado) cuando la operación
+        se asienta a tiempo. En otro caso conserva el recibo y sigue next_call; una
+        interacción humana pendiente nunca se responde automáticamente. start=false
+        no espera. Nunca reenvíes para obtener un resultado. idempotency_key es opcional,
+        y darla hace segura una repetición: una repetición con la misma clave, operación
+        y payload responde con la operación ya registrada y no envía nada. Una respuesta
+        cuyo resultado no está resuelto no es un error: se desconoce el efecto, y
+        su miembro unknown_outcome indica cómo leer lo ocurrido. No repitas una llamada
+        que respondió así a menos que llevara una idempotency_key, y entonces solo
+        con esa misma clave. Una operación cuyo contrato incluye aeat_sign_in lee
+        la AEAT con la sesión del perfil: reutiliza cualquier sesión de la AEAT que
+        pueda comprobar y, si no, inicia sesión con el proveedor configurado en el
+        perfil, uno de los indicados. Un inicio de sesión clave_movil pide a la persona
+        que lo apruebe en el teléfono, así que avísala antes de iniciarlo; mientras
+        espera, phase_code es aeat.sign-in. Si una respuesta trae tell_person, dile
+        a la persona de inmediato lo que indica: outside_approval, en su proyección,
+        lleva el código que debe coincidir y el plazo. Una operación sin aeat_sign_in
+        nunca inicia sesión en la AEAT'
       title: Ejecutar una operación
     observe:
       argument:
@@ -7908,16 +7901,20 @@ mcp:
         un resumen: el definition_id de la operación, una descripción de una línea,
         el tipo de sujeto sobre el que actúa, los efectos que puede tener, las interacciones
         que puede pedir y si requiere un secreto, lo que la convierte en un acto de
-        la persona y no en algo que ``execute`` envíe. El contrato y el esquema de
-        la solicitud no están en una fila: pasa un ``limit`` pequeño y luego usa ``describe``
-        con la operación que elijas. Una página contiene %{page_default} filas cuando
-        se omite ``limit`` y como máximo %{page_max}: pasa un next_cursor devuelto
-        como cursor para la página siguiente, y ``family`` para acotar a una familia
-        de definiciones. Prefiere ``describe`` directamente para un definition_id
-        conocido. Las consultas de id exacto y ``mode=names`` ordenan los nombres
-        admitidos y solo obtienen los contratos de la página; ``mode=semantic`` (por
-        defecto) busca en el vocabulario del esquema y puede leer todos los contratos
-        de la familia seleccionada. Las filas cubren el ámbito de esta sesión'
+        la persona y no en algo que ``execute`` envíe. ``signature`` es el payload
+        en una línea: cada campo y su tipo, ? tras un nombre que puedes omitir, …
+        donde se cortó la línea; una ``signature`` vacía admite un payload vacío,
+        y una fila sin ella admite una entrada tipada que solo ``describe`` muestra.
+        El contrato y el esquema completo de la solicitud no están en una fila: pasa
+        un ``limit`` pequeño y luego usa ``describe`` con la operación que elijas.
+        Una página contiene %{page_default} filas cuando se omite ``limit`` y como
+        máximo %{page_max}: pasa un next_cursor devuelto como cursor para la página
+        siguiente, y ``family`` para acotar a una familia de definiciones. Prefiere
+        ``describe`` directamente para un definition_id conocido. Las consultas de
+        id exacto y ``mode=names`` ordenan los nombres admitidos y solo obtienen los
+        contratos de la página; ``mode=semantic`` (por defecto) busca en el vocabulario
+        del esquema y puede leer todos los contratos de la familia seleccionada. Las
+        filas cubren el ámbito de esta sesión'
       title: Buscar operaciones
     status:
       description: 'Autorización y disponibilidad actuales del perfil exacto. Trabajas

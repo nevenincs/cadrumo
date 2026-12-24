@@ -23,6 +23,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -30,13 +31,14 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
 from cadrumo.application.operations.person_acts import declared_persons_acts
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID
+from cadrumo.application.user_profile.view_operation import PROFILE_VIEW_OPERATION_DEFINITION_ID
 from cadrumo.core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
-from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
+from cadrumo_client.contracts.access_refusals import AccessDenialCode, ProfileAccessStatus
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installed_client import open_installed_client
 from cadrumo_mcp.mcp.protocol_contract import sign_in_remedy_notice
@@ -203,6 +205,34 @@ async def test_an_approved_attended_connection_reads_the_profile_with_no_stored_
         # The authenticated read the attended session admits.
         assert private.is_error is False, private.structured_content
         assert private.structured_content["outcome"] == "found"
+
+
+@pytest.mark.anyio
+async def test_an_attended_request_takes_the_sessions_profile_and_the_runtime_refuses_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = uuid4()
+    with (
+        stored_sign_in_runtime(tmp_path, monkeypatch) as runtime,
+        override_settings(cadrumo_active_profile=str(runtime.profile_id)),
+    ):
+        person = holding_person(runtime)
+        adapter = _adapter()
+        try:
+            await attended_status(runtime, person, adapter)
+            read = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "facts"}}
+            own = await adapter.call("execute", read)
+            foreign = await adapter.call(
+                "execute", {**read, "payload": {"page_kind": "facts", "profile_id": str(other)}}
+            )
+        finally:
+            try:
+                await adapter.close()
+            finally:
+                person.close()
+
+    assert own["outcome"] == "submitted", own
+    assert (foreign["outcome"], foreign["code"]) == ("refused", AccessDenialCode.PROFILE_MISMATCH.value), foreign
 
 
 @pytest.mark.anyio

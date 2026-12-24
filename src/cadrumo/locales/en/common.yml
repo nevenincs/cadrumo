@@ -7487,8 +7487,6 @@ mcp:
       %{operation_id}, which can no longer be started or read here, as happens with
       one that an earlier version of Cadrumo recorded. Nothing ran now. Read the records
       that operation writes to see what it did. To run it again, send a new idempotency_key.
-    key_profile_note: 'Leave it out: this session''s key belongs to one profile, which
-      is filled in.'
     keychain_remedy: This server runs in a Windows logon without credentials, so it
       cannot use the protected credential store and no sign-in can be followed from
       it. Ask the person to sign in at the desktop and run Cadrumo and this agent
@@ -7517,6 +7515,8 @@ mcp:
     result_no_longer_held: 'This operation is not held: either it is unknown here,
       or it was a read whose result is kept only for a short while after it settles
       and has since been forgotten; run the read again to see it, which changes nothing'
+    session_profile_note: 'Leave it out: this session belongs to one profile, which
+      is filled in.'
     settling: 'The operation is settling and its outcome is not known yet. Do not
       submit it again: observe it again until it is terminal, then read it with result.'
     sign_in_remedy: Nobody is signed in to Cadrumo for this profile, and no key the
@@ -7620,44 +7620,37 @@ mcp:
         declares a transient_financial_operand takes its typed operator input as payload,
         with subject_ref and without idempotency_key. A payload the operation''s request
         model refuses is answered refused with code invalid, and faults names each
-        reason by location, type and message: a missing field, a field the request
-        does not have, or the rule a value broke. The message is the validator''s
-        own, the text the command line shows for the same refusal, with any guidance
-        it gives, such as the values that are accepted; it may quote the value it
-        refused. A fault with an empty location and a registered error code as its
-        type refuses the whole request, with the message the command line prints for
-        that error. No fault attaches the refused input itself. A refusal with code
-        subject_busy means an earlier operation of this definition on the same subject
-        has not settled, and holder_operation_id names it, with holder_started_at
-        and holder_releases_by when the runtime knows when it began and the latest
-        instant it frees the subject; signing in again changes nothing. Wait until
-        that operation settles, then read the subject again and submit the change
-        against its current state; if the subject is still busy after holder_releases_by,
-        report it to the person with that id. A write refused with code REFUSED_PROFILE_STALE_REVISION
-        lost to another write: its error_detail context names current_revision, so
-        read the profile again and repeat the change against that revision. A submitted
-        or unresolved reply carries page: the workspace view that shows the operation''s
-        records, with ``url``, a ``cadrumo://view`` link for the person to open it;
-        it is navigation, not evidence of a change. Every call submits a new operation,
-        so two identical calls run twice. Use wait_seconds=2 for short work: wait
-        on runtime cues and include completion (the authorized result envelope) when
-        settled. Otherwise retain the receipt and follow next_call; pending human
-        interaction is never answered automatically. The wait bounds idle waiting,
-        not an in-flight runtime exchange. start=false does not wait. Never resubmit
-        to obtain a result. idempotency_key is optional, and giving one makes a repeat
-        safe: a repeat with the same key, operation and payload answers with the operation
+        reason by location, type and message. The message is the validator''s own,
+        the text the command line shows for the same refusal; it may quote the value
+        it refused. A fault with an empty location refuses the whole request. No fault
+        attaches the refused input itself. A refusal with code subject_busy means
+        an earlier operation of this definition on the same subject has not settled,
+        and holder_operation_id names it; signing in again changes nothing. Wait until
+        it settles, then read the subject again and submit the change against its
+        current state; if it is still busy after holder_releases_by, when the reply
+        gives one, report it to the person with that id. A write refused with code
+        REFUSED_PROFILE_STALE_REVISION lost to another write: read the profile again
+        and repeat the change against the current_revision its error_detail names.
+        A submitted or unresolved reply carries page, whose ``url`` is a ``cadrumo://view``
+        link the person can open to see the operation''s records; it is navigation,
+        not evidence of a change. Every call submits a new operation, so two identical
+        calls run twice. Use wait_seconds=2 for short work: the reply includes completion
+        (the authorized result envelope) when the operation settles in time. Otherwise
+        retain the receipt and follow next_call; pending human interaction is never
+        answered automatically. start=false does not wait. Never resubmit to obtain
+        a result. idempotency_key is optional, and giving one makes a repeat safe:
+        a repeat with the same key, operation and payload answers with the operation
         already recorded and submits nothing. An answer whose outcome is unresolved
-        is not an error: it says the effect is not known, and its unknown_outcome
-        member says how to read what happened. Do not repeat a call that answered
-        so unless it carried an idempotency_key, and then repeat it only with that
-        same key. An operation whose contract lists aeat_sign_in reads AEAT through
-        the profile''s session: it reuses any AEAT session it can prove and otherwise
-        signs in with the profile''s configured provider, one of those listed. A clave_movil
-        sign-in asks the person to approve it on the phone, so tell them before you
-        start it; while the sign-in waits the operation''s phase_code is aeat.sign-in.
-        When a reply carries tell_person, tell them what it says at once: outside_approval
-        in its projection holds the code to match and the deadline. An operation without
-        aeat_sign_in never signs in to AEAT'
+        is not an error: the effect is not known, and its unknown_outcome member says
+        how to read what happened. Do not repeat a call that answered so unless it
+        carried an idempotency_key, and then only with that same key. An operation
+        whose contract lists aeat_sign_in reads AEAT through the profile''s session:
+        it reuses any AEAT session it can prove and otherwise signs in with the profile''s
+        configured provider, one of those listed. A clave_movil sign-in asks the person
+        to approve it on the phone, so tell them before you start it; while it waits,
+        phase_code is aeat.sign-in. When a reply carries tell_person, tell them what
+        it says at once: outside_approval in its projection holds the code to match
+        and the deadline. An operation without aeat_sign_in never signs in to AEAT'
       title: Run an operation
     observe:
       argument:
@@ -7708,12 +7701,15 @@ mcp:
         a query; without one, list them. Each row is a summary: the operation''s definition_id,
         a one-line description, the kind of subject it acts on, the effects it may
         have, the interactions it may ask for and whether it takes a secret, which
-        makes it the person''s act and not one execute submits. The contract and the
-        request schema are not in a row: pass a small limit, then describe the operation
-        you pick. A page holds %{page_default} rows when limit is omitted and at most
-        %{page_max}: pass a returned next_cursor as cursor for the next page, and
-        family to narrow to one definition family. Prefer describe directly for a
-        known definition_id. Exact-id queries and ``mode=names`` rank the admitted
+        makes it the person''s act and not one execute submits. signature is the payload
+        on one line: each field and its type, ? after a name you may leave out, …
+        where the line was cut; an empty signature takes an empty payload, and a row
+        without one takes a typed input only describe shows. The contract and the
+        whole request schema are not in a row: pass a small limit, then describe the
+        operation you pick. A page holds %{page_default} rows when limit is omitted
+        and at most %{page_max}: pass a returned next_cursor as cursor for the next
+        page, and family to narrow to one definition family. Prefer describe directly
+        for a known definition_id. Exact-id queries and ``mode=names`` rank the admitted
         names and fetch only the page''s contracts; ``mode=semantic`` (default) searches
         schema vocabulary and may read every contract in the selected family. The
         rows cover this session''s scope'

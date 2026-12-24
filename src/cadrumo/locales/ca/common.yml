@@ -7659,8 +7659,6 @@ mcp:
       que va registrar una versió anterior de Cadrumo. Ara no s'ha executat res. Llegeix
       els registres que escriu aquesta operació per veure què va fer. Per executar-la
       de nou, envia una idempotency_key nova.
-    key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
-      que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
       credencials, així que no pot usar el magatzem protegit de credencials i no es
       pot seguir cap inici de sessió des d'ell. Demana a la persona que iniciï la
@@ -7694,6 +7692,8 @@ mcp:
       o era una lectura el resultat de la qual es desa només un temps breu després
       d''assentar-se i ja s''ha oblidat; torna a executar la lectura per veure''l,
       que no canvia res'
+    session_profile_note: 'Omet-lo: aquesta sessió pertany a un sol perfil, que ja
+      està emplenat.'
     settling: 'L''operació s''està assentant i encara no se''n coneix el resultat.
       No l''enviïs de nou: torna a usar observe fins que sigui terminal i després
       llegeix-la amb result.'
@@ -7806,48 +7806,40 @@ mcp:
         la seva entrada tipada de l''operador com a payload, amb subject_ref i sense
         idempotency_key. Un payload que el model de sol·licitud de l''operació rebutja
         es respon ``refused`` amb ``code`` ``invalid``, i ``faults`` anomena cada
-        motiu per ubicació, tipus i missatge: un camp absent, un camp que la sol·licitud
-        no té, o la regla que ha incomplert un valor. El missatge és el propi del
-        validador, el text que la línia d''ordres mostra per al mateix rebuig, amb
-        l''orientació que doni, com els valors que s''accepten; pot citar el valor
-        que ha rebutjat. Un ``fault`` amb ubicació buida i un codi d''error registrat
-        com a tipus rebutja la sol·licitud sencera, amb el missatge que la línia d''ordres
-        imprimeix per a aquest error. Cap ``fault`` adjunta l''entrada rebutjada en
-        si. Un rebuig amb ``code`` subject_busy vol dir que una operació anterior
-        d''aquesta definició sobre el mateix subjecte no s''ha acabat d''assentar,
-        i holder_operation_id la nomena, amb holder_started_at i holder_releases_by
-        quan el runtime sap quan va començar i l''últim instant en què allibera el
-        subjecte; iniciar la sessió de nou no canvia res. Espera que aquesta operació
-        s''assenti, després llegeix el subjecte de nou i envia el canvi sobre el seu
-        estat actual; si el subjecte continua ocupat després de holder_releases_by,
-        informa''n la persona amb aquest id. Una escriptura rebutjada amb ``code``
-        REFUSED_PROFILE_STALE_REVISION ha perdut davant d''una altra escriptura: el
-        context del seu error_detail anomena current_revision, així que llegeix el
-        perfil de nou i repeteix el canvi sobre aquesta revisió. Una resposta enviada
-        o sense resoldre porta ``page``: la vista de l''espai de treball que mostra
-        els registres de l''operació, amb ``url``, un enllaç ``cadrumo://view`` perquè
-        la persona l''obri; és navegació, no prova d''un canvi. Cada crida envia una
-        operació nova, així que dues crides idèntiques s''executen dues vegades. Usa
-        wait_seconds=2 per a feines curtes: espera senyals del runtime i inclou ``completion``
-        (el sobre de resultat autoritzat) quan s''assenti. En un altre cas conserva
-        el rebut i segueix next_call; una interacció humana pendent mai es respon
-        automàticament. L''espera limita l''espera ociosa, no un intercanvi del runtime
-        en curs. start=false no espera. Mai tornis a enviar per obtenir un resultat.
-        idempotency_key és opcional, i donar-ne una fa segura una repetició: una repetició
-        amb la mateixa clau, operació i payload respon amb l''operació ja registrada
-        i no envia res. Una resposta el resultat de la qual no està resolt no és un
-        error: diu que es desconeix l''efecte, i el seu membre unknown_outcome indica
-        com llegir el que ha passat. No repeteixis una crida que ha respost així tret
-        que portés una idempotency_key, i llavors repeteix-la només amb aquesta mateixa
-        clau. Una operació el contracte de la qual inclou aeat_sign_in llegeix l''AEAT
-        amb la sessió del perfil: reutilitza qualsevol sessió de l''AEAT que pugui
-        comprovar i, si no, inicia sessió amb el proveïdor configurat al perfil, un
-        dels indicats. Un inici de sessió clave_movil demana a la persona que l''aprovi
-        al telèfon, així que avisa-la abans d''iniciar-lo; mentre l''inici de sessió
-        espera, el phase_code de l''operació és aeat.sign-in. Si una resposta porta
-        tell_person, digues a la persona de seguida el que indica: outside_approval,
-        a la seva projecció, porta el codi que ha de coincidir i el termini. Una operació
-        sense aeat_sign_in mai no inicia sessió a l''AEAT'
+        motiu per ubicació, tipus i missatge. El missatge és el propi del validador,
+        el text que la línia d''ordres mostra per al mateix rebuig; pot citar el valor
+        que ha rebutjat. Un ``fault`` amb ubicació buida rebutja la sol·licitud sencera.
+        Cap ``fault`` adjunta l''entrada rebutjada en si. Un rebuig amb ``code`` subject_busy
+        vol dir que una operació anterior d''aquesta definició sobre el mateix subjecte
+        no s''ha acabat d''assentar, i holder_operation_id la nomena; iniciar la sessió
+        de nou no canvia res. Espera que s''assenti, després llegeix el subjecte de
+        nou i envia el canvi sobre el seu estat actual; si continua ocupat després
+        de holder_releases_by, quan la resposta en doni un, informa''n la persona
+        amb aquest id. Una escriptura rebutjada amb ``code`` REFUSED_PROFILE_STALE_REVISION
+        ha perdut davant d''una altra escriptura: llegeix el perfil de nou i repeteix
+        el canvi sobre la current_revision que anomena el seu error_detail. Una resposta
+        enviada o sense resoldre porta ``page``, l''``url`` del qual és un enllaç
+        ``cadrumo://view`` que la persona pot obrir per veure els registres de l''operació;
+        és navegació, no prova d''un canvi. Cada crida envia una operació nova, així
+        que dues crides idèntiques s''executen dues vegades. Usa wait_seconds=2 per
+        a feines curtes: la resposta inclou ``completion`` (el sobre de resultat autoritzat)
+        quan l''operació s''assenta a temps. En un altre cas conserva el rebut i segueix
+        next_call; una interacció humana pendent mai es respon automàticament. start=false
+        no espera. Mai tornis a enviar per obtenir un resultat. idempotency_key és
+        opcional, i donar-ne una fa segura una repetició: una repetició amb la mateixa
+        clau, operació i payload respon amb l''operació ja registrada i no envia res.
+        Una resposta el resultat de la qual no està resolt no és un error: es desconeix
+        l''efecte, i el seu membre unknown_outcome indica com llegir el que ha passat.
+        No repeteixis una crida que ha respost així tret que portés una idempotency_key,
+        i llavors només amb aquesta mateixa clau. Una operació el contracte de la
+        qual inclou aeat_sign_in llegeix l''AEAT amb la sessió del perfil: reutilitza
+        qualsevol sessió de l''AEAT que pugui comprovar i, si no, inicia sessió amb
+        el proveïdor configurat al perfil, un dels indicats. Un inici de sessió clave_movil
+        demana a la persona que l''aprovi al telèfon, així que avisa-la abans d''iniciar-lo;
+        mentre espera, phase_code és aeat.sign-in. Si una resposta porta tell_person,
+        digues a la persona de seguida el que indica: outside_approval, a la seva
+        projecció, porta el codi que ha de coincidir i el termini. Una operació sense
+        aeat_sign_in mai no inicia sessió a l''AEAT'
       title: Executar una operació
     observe:
       argument:
@@ -7904,16 +7896,20 @@ mcp:
         un resum: el definition_id de l''operació, una descripció d''una línia, el
         tipus de subjecte sobre el qual actua, els efectes que pot tenir, les interaccions
         que pot demanar i si requereix un secret, cosa que la converteix en un acte
-        de la persona i no en alguna cosa que ``execute`` enviï. El contracte i l''esquema
-        de la sol·licitud no són en una fila: passa un ``limit`` petit i després usa
-        ``describe`` amb l''operació que triïs. Una pàgina conté %{page_default} files
-        quan s''omet ``limit`` i com a màxim %{page_max}: passa un next_cursor retornat
-        com a cursor per a la pàgina següent, i ``family`` per acotar a una família
-        de definicions. Prefereix ``describe`` directament per a un definition_id
-        conegut. Les consultes d''id exacte i ``mode=names`` ordenen els noms admesos
-        i només obtenen els contractes de la pàgina; ``mode=semantic`` (per defecte)
-        cerca al vocabulari de l''esquema i pot llegir tots els contractes de la família
-        seleccionada. Les files cobreixen l''àmbit d''aquesta sessió'
+        de la persona i no en alguna cosa que ``execute`` enviï. ``signature`` és
+        el payload en una línia: cada camp i el seu tipus, ? després d''un nom que
+        pots ometre, … on s''ha tallat la línia; una ``signature`` buida admet un
+        payload buit, i una fila sense ella admet una entrada tipada que només ``describe``
+        mostra. El contracte i l''esquema complet de la sol·licitud no són en una
+        fila: passa un ``limit`` petit i després usa ``describe`` amb l''operació
+        que triïs. Una pàgina conté %{page_default} files quan s''omet ``limit`` i
+        com a màxim %{page_max}: passa un next_cursor retornat com a cursor per a
+        la pàgina següent, i ``family`` per acotar a una família de definicions. Prefereix
+        ``describe`` directament per a un definition_id conegut. Les consultes d''id
+        exacte i ``mode=names`` ordenen els noms admesos i només obtenen els contractes
+        de la pàgina; ``mode=semantic`` (per defecte) cerca al vocabulari de l''esquema
+        i pot llegir tots els contractes de la família seleccionada. Les files cobreixen
+        l''àmbit d''aquesta sessió'
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes
