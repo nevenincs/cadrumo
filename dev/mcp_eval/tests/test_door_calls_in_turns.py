@@ -7,8 +7,9 @@ that exclude each other on their subject keep the order they were made in, so
 each settles with its own result instead of being refused as busy, and two
 calls under one idempotency key name one operation. A secret that does not
 match, presented beside a waiting call, is refused without costing that call
-its answer. A removed key is refused on every later request, and switching the
-door off under a waiting call releases the key's session for the next door.
+its answer or its running operation its authority. A removed key is refused on
+every later request, and switching the door off under a waiting call releases
+the key's session for the next door.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import secrets
+import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import timedelta
@@ -182,6 +184,35 @@ def test_calls_under_one_idempotency_key_name_one_operation(door: _Door, tmp_pat
     assert [_settled(answer)["imported"] for answer in answers] == [9, 9]
     # The file went in once: a later import of it finds every row already there.
     assert _settled(again)["imported"] == 0
+
+
+def test_wrong_secrets_beside_a_running_operation_never_cost_it_its_authority(door: _Door, tmp_path: Path) -> None:
+    key = door.key("turns-hammer")
+    slow = _statement(tmp_path / "martillo.csv", "martillo", _SLOW_ROWS)
+    call = _import(slow, idempotency_key="turns-hammer-0001")
+
+    async def scenario() -> dict[str, Any]:
+        async with door_session(door.url, key, LEGACY_ERA) as writer:
+            writing = await _submitted(writer, call)
+            presented = 0
+            until = time.monotonic() + _WAIT / 2
+            while time.monotonic() < until:
+                refused = await asyncio.gather(
+                    *(plain_post(door.url, headers=bearer(_wrong_secret(key))) for _ in range(4))
+                )
+                assert refused == [_REFUSED] * 4
+                presented += len(refused)
+            # Every one was presented while the call that started the operation was still being served.
+            assert not writing.done() and presented >= 8
+            answer = await writing
+            for _ in range(24):
+                if answer.get("completion", {}).get("outcome") == "reply":
+                    break
+                answer = (await writer.call("execute", call)).content
+            return answer
+
+    # The runtime rechecks a running operation's authority: one refused as key_inactive would not end in success.
+    assert _settled(asyncio.run(scenario()))["rows"] == _SLOW_ROWS
 
 
 def test_a_wrong_secret_beside_a_waiting_call_costs_that_call_nothing(door: _Door, tmp_path: Path) -> None:

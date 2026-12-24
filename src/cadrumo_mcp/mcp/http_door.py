@@ -54,6 +54,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import errno
+import hmac
 import io
 import ipaddress
 import math
@@ -538,7 +539,7 @@ class _KeyBinding:
             session_idle_timeout=KEY_IDLE_SECONDS,
         )
         self.in_flight = 0
-        # The keys of the requests being served, each wiped when its request ends.
+        # The keys of the requests being served, each matched by the runtime and wiped when its request ends.
         self.presented: list[bytearray] = []
         self.last_used = time.monotonic()
         self._stop = asyncio.Event()
@@ -652,23 +653,6 @@ class DoorKeys:
                 if binding.in_flight == 0 and binding.last_used <= deadline:
                     self._retire(binding)
 
-    def _present(self, binding: _KeyBinding, key: bytearray, standing: bytearray | None) -> None:
-        """Present ``key`` for one request; a refused one is followed by ``standing``, a served request's key.
-
-        The runtime judges every frame of the session by the secret last
-        presented for it, so a request whose secret does not match must not
-        leave the requests being served to be refused in its place.
-        """
-        try:
-            binding.client.present_door_key(binding.key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS)
-        except (RefusalError, FrontendRefusedError, OSError):
-            if standing is not None:
-                with contextlib.suppress(RefusalError, FrontendRefusedError, OSError):
-                    binding.client.present_door_key(
-                        binding.key_id, standing, deadline=time.monotonic() + _KEY_FRAME_SECONDS
-                    )
-            raise
-
     async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | DoorRefusal:
         """Return the key's binding with this request's key verified, or why it was refused."""
         async with self._admitting:
@@ -682,13 +666,20 @@ class DoorKeys:
                     return opened
                 self._bindings[key_id] = opened
                 return opened
-        standing = bytearray(binding.presented[-1]) if binding.presented else None
         try:
-            # One turn of the key's connection: no call's exchange falls between a refused secret and the standing one.
             async with binding.adapter.turn():
-                # A request that goes away is still answered by the runtime before its keys are wiped.
+                standing = binding.presented[-1] if binding.presented else None
+                if standing is not None and not hmac.compare_digest(standing, key):
+                    # A key has one secret, and the runtime matched the one a served request holds, so
+                    # this one cannot match. The runtime judges every frame of the session by the secret
+                    # last presented for it: presenting this one would have it refuse the served requests.
+                    return CREDENTIAL_REFUSAL
+                # A request that goes away is still answered by the runtime before its key is wiped.
                 await await_cancellation_complete(
-                    asyncio.to_thread(self._present, binding, key, standing), task_name="mcp-door-key-present"
+                    asyncio.to_thread(
+                        binding.client.present_door_key, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS
+                    ),
+                    task_name="mcp-door-key-present",
                 )
         except (RefusalError, FrontendRefusedError, OSError) as error:
             if not binding.live:
@@ -699,8 +690,6 @@ class DoorKeys:
             return door_refusal(error)
         finally:
             _wipe(key)
-            if standing is not None:
-                _wipe(standing)
         if not binding.live:
             self._retire(binding)
             return TRANSIENT_REFUSAL
