@@ -1116,15 +1116,6 @@ modelo:
           field:
             label: Model 303, exercici 2021, fins als períodes 06 i 2T
         '2022':
-          casilla:
-            '64':
-              label: Resultat. Suma de resultats
-            '66':
-              label: Resultat. Atribuïble a l'Administració de l'Estat
-            '71':
-              label: Resultat de la liquidació
-            x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació
           field:
             label: Model 303, exercici 2022
         '2023':

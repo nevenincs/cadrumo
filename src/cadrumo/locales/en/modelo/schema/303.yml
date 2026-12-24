@@ -1115,15 +1115,6 @@ modelo:
           field:
             label: Modelo 303, tax year 2021, up to periods 06 and Q2
         '2022':
-          casilla:
-            '64':
-              label: Result. Sum of results
-            '66':
-              label: Result. Attributable to the State Administration
-            '71':
-              label: Result of the settlement
-            x-d5r62bjiclpnar3kc5i6u:
-              label: Self-assessment result
           field:
             label: Modelo 303, tax year 2022
         '2023':

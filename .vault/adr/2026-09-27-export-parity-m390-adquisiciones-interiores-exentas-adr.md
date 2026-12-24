@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#export-parity'
 date: '2026-09-27'
-modified: '2026-11-04'
+modified: '2026-12-24'
 body_schema: 'body-v2'
-body_hash: 'sha256:b8fe2d9621d4d6c8cd45bb6c36bd2ccaf33c7f426c3bc3a5ada545e9024cc17e'
+body_hash: 'sha256:ea9a43fb9f835298607c90992fc6a4f86b55098598bcc9cd69d9476b147304a7'
 related:
   - "[[2026-09-27-export-parity-m390-adquisiciones-interiores-exentas-research]]"
   - "[[2026-06-19-silent-zero-base-aggregation-adr]]"
@@ -54,7 +54,7 @@ A decision is needed now. The export-parity lanes export Modelo 390 for every su
   - The unreduced base the observation already carries: rejected by the operator on 2026-09-27.
   - The business share of the base, from the ledger row's business percentage: kept (operator decision). No official text addresses the share for exempt acquisitions (research). It needs a business-share base quantity, because the 303 and 390 deducible bases must stay unreduced ("sin prorratear").
 - **Insurance premium tax and surcharges in the amount.**
-  - The premium alone, without the IPS and the Consorcio and CLEA surcharges, with a non-blocking advisory on every contributing insurance row until an AEAT or DGT text confirms it: kept (operator decision, 2026-09-27). The [230] instruction asks for the amount of the exempt acquisition itself; Ley 13/1996 art. 12.Ocho.b) defines the premium as the consideration for the insurance operation, excluding the surcharges and the taxes that fall on it; and art. 12.Diez makes the IPS a tax passed on like the IVA.
+  - The premium alone, without the IPS and the Consorcio and CLEA surcharges, with a non-blocking advisory only on a row whose receipt does not separate the premium from them (ruling of 2026-12-24, which replaces the advisory on every insurance row): kept (operator decision, 2026-09-27). The [230] instruction asks for the amount of the exempt acquisition itself; Ley 13/1996 art. 12.Ocho.b) defines the premium as the consideration for the insurance operation, excluding the surcharges and the taxes that fall on it; and art. 12.Diez makes the IPS a tax passed on like the IVA.
   - The full amount charged, taxes and surcharges included: rejected. LIVA art. 78.Dos.4º adds other taxes to an amount only for operaciones gravadas, and no text brings into an exempt acquisition a tax the IPS law keeps out of the premium.
 - **Classification of inputs.**
   - Operator declaration only, plus an advisory: rejected on its own. It leaves the misreading of a bare 0 rate in place.
@@ -72,7 +72,7 @@ A decision is needed now. The export-parity lanes export Modelo 390 for every su
   - The exempt half rests on LIVA art. 20, on the record designs' label in every supported year, on DGT V2503-16, and on AEAT's worked example.
   - The 0 % half is grounded from the first captured edition, once L1 captures the instruction PDFs of the editions it holds. Earlier editions carry the 0 % advisory instead of a value.
   - A DGT consulta enters the registry only through the source kind L1 adds, read from the DGT's own service. V0291-20 was read in a third-party copy and must be re-read before it is cited.
-  - The IPS rule rests on Ley 13/1996 art. 12.Ocho.b) and 12.Diez, LIVA art. 78.Dos.4º and the [230] instruction. No AEAT or DGT text applies it to [230] in so many words, so insurance rows keep a non-blocking advisory until one does.
+  - The IPS rule rests on Ley 13/1996 art. 12.Ocho.b) and 12.Diez, LIVA art. 78.Dos.4º and the [230] instruction. No AEAT or DGT text applies it to [230] in so many words; the ruling of 2026-12-24 takes the instruction ("el importe de las adquisiciones interiores [...] exentas [...] según lo dispuesto en el artículo 20") as settling it, because neither the tax nor the surcharges are acquisitions art. 20 exempts.
 - Missing, unclassified and zero stay distinct (`no-silent-under-declaration`, `aeat-registry-bindings`). The binding adds no zero coercion beyond the family's existing empty-match semantics, and no advisory changes a bound value.
 - Registry authority flow (`aeat-registry-authority-flow`):
   - Delta authoring only, against the storage baseline.
@@ -121,7 +121,7 @@ Proposed, and not to be executed before operator acceptance. It is layered, so t
 **L3, visibility.** Every issue here is a non-blocking source issue on the existing `CalculationSourceIssue` channel. It is stored on the calculation revision and shown in verify, the export handoff and the calculation report. None blocks filing-grade verification. Each names the modelo, revision, casilla 230, binding, ledger ids, category and reason.
 - Unclassified exempt-acquisition candidate: a received business row in an exempt-hinted expense category did not reach [230], because it settled under another category or was refused by a missing-fact gate.
 - 0 % purchase before the 0 % wording: a received `domestic_zero` row dated in an edition before the 0 % wording. It replaces the generic advisory for that row.
-- Insurance premium rule pending confirmation: a row in an insurance category, or declared under 16º, contributed its premium to [230], without the IPS and the Consorcio and CLEA surcharges. The advisory stays until an AEAT or DGT text confirms the rule; confirmation removes it without changing the value.
+- Insurance premium without a split: a row in an insurance category, or declared under 16º, counts in full because nothing separates its premium from the IPS and the surcharges. The advisory names the row and does not change the value. A receipt recorded as an invoice with a line not subject to IVA, or a payment split into a premium and a part not subject to IVA, is separated: it counts by its premium and raises no advisory.
 - Receipt components: an insurance row's taxable base is the premium. The IPS and the surcharges are recorded as separate typed amounts on the row, never folded into the base, so the receipt still reconciles with its bank movement and neither reaches a box.
 - The 390 `unrouted_declarable_quantity` advisory stops for exempt bases and keeps reporting not-subject bases. The 303 advisory is unchanged.
 
@@ -150,7 +150,7 @@ Proposed, and not to be executed before operator acceptance. It is layered, so t
 **Tests.** All run over the real compiled registry and resolver, with synthetic data only.
 - Hand arithmetic for the newest captured edition:
   - Inputs: a 480.00 civil-liability premium receipt (440.00 premium, 35.20 IPS, 4.80 surcharges; `domestic_exempt`, 16º, fully business); 120.00 of loan interest (`domestic_exempt`, 18º, fully business); a 300.00 vehicle premium at 50 % business use; twelve RETA quotas of 300.00 (`operacion_no_sujeta`); 250.00 of IBI (`domestic_not_subject`); a 200.00 + 42.00 taxable purchase (`domestic_general`); a 1,000.00 + 210.00 mixed-use dwelling let at 30 % business use (`domestic_general`); and a 1,000.00 exempt sale on the issued side.
-  - Result: [230] = 440.00 + 120.00 + 150.00 = 710.00. The 480.00 receipt contributes its 440.00 premium; its 35.20 IPS and 4.80 surcharges reach no box. The insurance-rule advisory names both insurance rows. The taxable purchase and the dwelling let reach the soportado route with unreduced bases, and the exempt sale reaches neither [230] nor any soportado box.
+  - Result: [230] = 440.00 + 120.00 + 150.00 = 710.00. The 480.00 receipt contributes its 440.00 premium; its 35.20 IPS and 4.80 surcharges reach no box. The unsplit-premium advisory names the vehicle premium alone, because the 480.00 receipt is separated. The taxable purchase and the dwelling let reach the soportado route with unreduced bases, and the exempt sale reaches neither [230] nor any soportado box.
 - A case in the first edition carrying the 0 % wording adds a 50.00 purchase at 0 %, dated in the first half of the year: [230] = 760.00. The same row in an edition before that wording stays out of [230] and raises the 0 % issue.
 - AEAT oracle: the worked example's exempt 500.00 insurance invoice yields [230] = 500.00, as AEAT's filled form prints. The existing manual oracle for that example gains the casilla.
 - Exclusion cases, each alone yielding [230] = 0.00 with provenance:
@@ -173,7 +173,7 @@ The binding reuses the one aggregation family and the observations the ledger al
 
 Option B, with the operator's first-captured-edition start, neither asserts unseen evidence nor drops 0 % purchases that have no other home. It keeps the unproven years advisory rather than guessed. Admitting both rate tiers follows an existing selector precedent and needs no ledger migration.
 
-The IPS rule follows the statutes. Ley 13/1996 art. 12.Ocho.b) defines the premium as the consideration for the insurance operation, excluding the surcharges and the taxes that fall on it; art. 12.Diez makes the IPS a tax passed on like the IVA; LIVA art. 78.Dos.4º adds other taxes to an amount only for operaciones gravadas; and the [230] instruction asks for the amount of the exempt acquisition itself. No AEAT or DGT text applies this to [230] in so many words, so the advisory keeps the point visible until one does. The dwelling rule follows AEAT's published guidance and DGT V0291-20, which leave no exempt amount to declare.
+The IPS rule follows the statutes. Ley 13/1996 art. 12.Ocho.b) defines the premium as the consideration for the insurance operation, excluding the surcharges and the taxes that fall on it; art. 12.Diez makes the IPS a tax passed on like the IVA; LIVA art. 78.Dos.4º adds other taxes to an amount only for operaciones gravadas; and the [230] instruction asks for the amount of the exempt acquisition itself. No AEAT or DGT text applies this to [230] in so many words, so the ruling of 2026-12-24 reads the instruction itself: the box asks for the exempt acquisition, and only the premium is one. The advisory remains for a receipt that does not separate them. The dwelling rule follows AEAT's published guidance and DGT V0291-20, which leave no exempt amount to declare.
 
 The classification layer is justified because the value is only as good as the category the operator records. Today a bare 0 rate becomes a taxable purchase, and the expense hint that could catch it merges exempt with not subject and marks a taxed let as exempt (research, "Cadrumo records an exempt purchase today" and "A dwelling let used partly as an office").
 
@@ -181,10 +181,10 @@ The classification layer is justified because the value is only as good as the c
 
 - The annual fichero declares the business share of exempt acquisitions for every supported year. The quarterly 303 keeps its accurate advisory.
 - Taxpayers with 0 % purchases in editions before the 0 % wording see an advisory instead of a value.
-- Every return with an insurance premium carries the insurance-rule advisory until an AEAT or DGT text confirms it; confirmation removes the advisory without changing [230].
+- A return carries the unsplit-premium advisory only for an insurance row recorded without a split; recording the split by hand removes it and lowers [230] to the premium.
 - A taxed bank service recorded without an explicit category is defaulted to exempt. The default's provenance shows it, and an explicit category corrects it.
 - The construct and edition edits collide with two concurrent 390 efforts, so the work waits for a single writer.
 - L4 changes operator-facing ledger behaviour: some previously accepted 0-rate rows are now refused, among them every 0-rate dwelling-let row. Rows already stored are surfaced by L3 rather than rewritten.
 - The DGT source kind extends the registry's legal-reference schema, the corpus catalogue and the catalogue validation.
 - The same mechanism opens [109], [113], [523] and [654] to [657], and the supply-side [105], as follow-ons. [231] and [232] need new ledger quantities first.
-- Settled by the operator on 2026-09-27: [230] takes the premium alone, without the IPS and the Consorcio and CLEA surcharges, with a non-blocking advisory until an AEAT or DGT text confirms it. No operator question remains.
+- Settled by the operator on 2026-09-27: [230] takes the premium alone, without the IPS and the Consorcio and CLEA surcharges. Settled on 2026-12-24: the advisory names only a row whose receipt does not separate them. No operator question remains.

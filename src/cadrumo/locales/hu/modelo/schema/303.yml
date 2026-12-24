@@ -1129,15 +1129,6 @@ modelo:
           field:
             label: 303-as modelo, 2021. adóév, a 06. és 2T időszakig
         '2022':
-          casilla:
-            '64':
-              label: Eredmény. Eredmények összege
-            '66':
-              label: Eredmény. Az állami adóhatóságnak tulajdonítható
-            '71':
-              label: Az elszámolás eredménye
-            x-d5r62bjiclpnar3kc5i6u:
-              label: Az önadózás eredménye
           field:
             label: 303-as modelo, 2022. adóév
         '2023':

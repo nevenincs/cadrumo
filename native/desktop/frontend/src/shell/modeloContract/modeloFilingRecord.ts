@@ -140,7 +140,7 @@ import type {
  * withholds checking, exporting and filing until the profile states the
  * period. `zero_rate_purchase_without_box` is a 0 % purchase in an edition
  * whose box names exempt purchases only, `insurance_premium_declared` an
- * insurance purchase counted by its premium alone, and
+ * insurance purchase whose premium nothing separates from its surcharges, and
  * `exempt_purchase_under_another_category` a usually exempt purchase recorded
  * under another IVA category; none withholds anything.
  * `income_family_not_computed` is an income family the taxpayer has, by

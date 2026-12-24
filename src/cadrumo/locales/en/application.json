@@ -976,8 +976,8 @@
 "application.modelo.calc_diagnostic.inferred_retencion_rate_unmatched.what_to_do": "If the difference was a bank fee or a discount, correct the record so no withholding is claimed.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what": "Cadrumo estimated a 1 % or 2 % withholding from a payment shortfall, and a bank fee or a discount could explain it.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what_to_do": "Check the withholding against your client's invoice or certificate in your records, correct the record if it differs, and calculate again.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what": "An insurance purchase counts among the exempt purchases by its premium alone, without the taxes and surcharges on the receipt.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "Check that the taxable base recorded for that purchase is the premium alone. If it includes the insurance tax or the surcharges, record the receipt as an invoice with them on a separate line not subject to IVA, link it to the payment and calculate again.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what": "An insurance payment counts in full among the exempt purchases: its premium includes any taxes and surcharges, because no split is recorded.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "Only the premium belongs in the box. If the receipt shows the insurance tax or the surcharges, split the payment in the ledger into the premium and a part not subject to IVA, or record the receipt as an invoice with them on a separate line not subject to IVA and link it to the payment. Then calculate again. If the receipt does not show them, you can leave it as it is.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what": "A purchase of stock is left out of your expenses, because your inventory declares it as a purchase of stock.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what_to_do": "No action is needed.",
 "application.modelo.calc_diagnostic.invoice_category_counterparty_mismatch.what": "The VAT treatment of an invoice does not fit its customer's country, so the invoice was left out.",
@@ -1165,7 +1165,7 @@
 "application.modelo.calc_diagnostic_fact.household_rows_incomplete": "{group}: {stated} stated, {recorded} recorded.",
 "application.modelo.calc_diagnostic_fact.income_family_rows_changed_since_entry": "An income family's ledger rows changed after you entered its figures by hand; it now has {count} rows this year, so enter its figures again.",
 "application.modelo.calc_diagnostic_fact.instalment_free_gap": "{element}: no depreciation charge is recorded from {start} to {end}. Its method leaves the amount to you, so it adds nothing to box {box}.",
-"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "The insurance payment of {row_date}, “{row_description}”, {row_amount}, counts by its taxable base, which has to be the premium alone.",
+"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "The insurance payment of {row_date}, “{row_description}”, {row_amount}, counts in full: the premium includes the surcharges, because the split is not on the receipt.",
 "application.modelo.calc_diagnostic_fact.inventory_book_missing": "Your activity in direct assessment has no {year} stock book, so its stock is unknown. In Ledger › Assets › Stock, add the {year} stock book and set its closing value; if you held no stock, add it with no stock and set the closing value to zero.",
 "application.modelo.calc_diagnostic_fact.inventory_books_do_not_match_activities": "Stock books for {year}: {count}. There is not one for each activity in direct assessment in your profile. Check your activities in the profile and the books in Ledger › Assets › Stock.",
 "application.modelo.calc_diagnostic_fact.inventory_closing_unrecorded": "A {year} stock book has no closing value set. In Ledger › Assets › Stock, set each book's {year} closing value.",
@@ -2908,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6220c6ce0f67767d977ddfa33ae7a2e5e34564753752be53717baad8660ca510"
+"source_sha256": "f835c56ef3a868cf4555451d2954d8e6761076e7afa43d1ba6d31fd6cd303597"
 }

@@ -279,6 +279,27 @@ required_text = [
     "quedará subordinada, en todo caso, a la subsistencia de las condiciones y requisitos",
 ]
 
+[legal."ley-13-1996:art-12"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "ley"
+corpus_ref = "corpus/normatives/html/ley-13-1996-art-12.html#a12"
+document_id = "BOE-A-1996-29117"
+article = "12"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-1996-29117#a12"
+published_at = 1996-12-31
+effective_from = 2021-01-01
+review_status = "agent_reviewed"
+reviewed_at = 2026-12-24
+reviewed_by = "agent-prepared-pending-operator"
+notes = "Ley 13/1996 art 12: Impuesto sobre las Primas de Seguros. Apartado Ocho.b) separa la prima, contraprestación de la operación de seguro, de los recargos en favor del Consorcio de Compensación de Seguros y de los demás tributos que recaen sobre ella; el apartado Diez hace repercutir el impuesto sobre quien contrata el seguro. Fija qué parte de un recibo de seguro es la adquisición exenta del art. 20.Uno.16.º de la LIVA. El apartado Ocho conserva su redacción original; la última modificación del artículo es la del tipo impositivo (Ley 11/2020)."
+required_text = [
+    "el importe total de las cantidades satisfechas como contraprestación por las operaciones sujetas a este impuesto",
+    "con excepción de los recargos establecidos en favor del Consorcio de Compensación de Seguros",
+    "y de los demás tributos que recaigan directamente sobre la prima",
+    "deberá ser repercutido íntegramente por las entidades aseguradoras sobre las personas que contraten los seguros objeto de gravamen",
+]
+
 [legal."ley-37-1992:art-20-uno-1"]
 evidence_tier = "legal_authority"
 authority = "boe"

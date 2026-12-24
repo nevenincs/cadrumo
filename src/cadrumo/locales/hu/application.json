@@ -976,8 +976,8 @@
 "application.modelo.calc_diagnostic.inferred_retencion_rate_unmatched.what_to_do": "Ha a különbség banki költség vagy engedmény volt, javítsd a tételt, hogy ne igényelj levonást.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what": "A Cadrumo egy befizetés hiányából 1 % vagy 2 % levonást becsült, amelyet banki költség vagy engedmény is magyarázhat.",
 "application.modelo.calc_diagnostic.inferred_retencion_sectoral_rate_unconfirmed.what_to_do": "Ellenőrizd a levonást az ügyfeled számlájával vagy igazolásával a nyilvántartásodban, javítsd a tételt, ha eltér, majd számolj újra.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what": "A biztosítás beszerzése az adómentes beszerzések között csak a biztosítási díjjal számít, a bizonylaton szereplő adók és pótdíjak nélkül.",
-"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "Ellenőrizd, hogy az adott beszerzésnél rögzített adóalap csak a biztosítási díj-e. Ha a biztosítási adót vagy a pótdíjakat is tartalmazza, rögzítsd a bizonylatot számlaként úgy, hogy ezek külön, IVA hatálya alá nem tartozó sorban szerepeljenek, kapcsold a fizetéshez, és számolj újra.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what": "A biztosítási fizetés teljes egészében beleszámít az adómentes beszerzések közé: a díj tartalmazza az esetleges adókat és pótdíjakat, mert nincs rögzített bontás.",
+"application.modelo.calc_diagnostic.insurance_premium_declared.what_to_do": "A rovatba csak a biztosítási díj tartozik. Ha a bizonylaton szerepel a biztosítási adó vagy a pótdíjak, a Naplóban oszd fel a fizetést a biztosítási díjra és egy IVA hatálya alá nem tartozó részre, vagy rögzítsd a bizonylatot számlaként úgy, hogy ezek külön, IVA hatálya alá nem tartozó sorban szerepeljenek, és kapcsold a fizetéshez. Ezután számolj újra. Ha a bizonylaton nem szerepelnek, hagyhatod úgy, ahogy van.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what": "Egy készletbeszerzés kimarad a költségeid közül, mert a készletnyilvántartásod készletbeszerzésként vallja be.",
 "application.modelo.calc_diagnostic.inventory_book_claimed_purchase.what_to_do": "Nincs teendőd.",
 "application.modelo.calc_diagnostic.invoice_category_counterparty_mismatch.what": "Egy számla áfa-kezelése nem illik az ügyfél országához, ezért a számla kimaradt.",
@@ -1165,7 +1165,7 @@
 "application.modelo.calc_diagnostic_fact.household_rows_incomplete": "{group}: {stated} megadva, {recorded} rögzítve.",
 "application.modelo.calc_diagnostic_fact.income_family_rows_changed_since_entry": "Egy jövedelemcsalád tételei megváltoztak, miután kézzel megadtad az összegeit; most {count} tétele van ebben az évben, ezért add meg újra az összegeit.",
 "application.modelo.calc_diagnostic_fact.instalment_free_gap": "{element}: {start} és {end} között nincs rögzített értékcsökkenési leírás. A módszere rád bízza az összeget, ezért semmit sem ad a(z) {box} mezőhöz.",
-"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "A(z) {row_date} napi biztosítási fizetés („{row_description}”, {row_amount}) az adóalapjával számít, amely csak a biztosítási díj lehet.",
+"application.modelo.calc_diagnostic_fact.insurance_premium_declared": "A(z) {row_date} napi biztosítási fizetés („{row_description}”, {row_amount}) teljes egészében beleszámít: a díj tartalmazza a pótdíjakat, mert a bontás nem szerepel a bizonylaton.",
 "application.modelo.calc_diagnostic_fact.inventory_book_missing": "A közvetlen becsléses tevékenységednek nincs {year}. évi készletnyilvántartása, így a készlete nem ismert. A Napló › Eszközök › Készlet részen vedd fel a {year}. évi készletnyilvántartást, és rögzítsd a záróértékét; ha nem volt készleted, vedd fel készlet nélkül, és rögzíts nulla záróértéket.",
 "application.modelo.calc_diagnostic_fact.inventory_books_do_not_match_activities": "Készletnyilvántartások ({year}): {count}. Nem jut egy-egy minden közvetlen becsléses tevékenységre a profilodban. Nézd át a tevékenységeidet a profilban és a nyilvántartásokat a Napló › Eszközök › Készlet részen.",
 "application.modelo.calc_diagnostic_fact.inventory_closing_unrecorded": "Egy {year}. évi készletnyilvántartásnak nincs rögzített záróértéke. A Napló › Eszközök › Készlet részen rögzítsd minden nyilvántartás {year}. évi záróértékét.",
@@ -2908,5 +2908,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "6c0b5a74032c0ab3a15d976d2e1aca4e74267d2dc737e0bdf7c6d85c4ffa0bef"
+"source_sha256": "8f81e021abe3ba0d0a0cdb9d233af9c47ebd9c04d30e971e9cd56bbe91e88110"
 }

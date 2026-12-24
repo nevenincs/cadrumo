@@ -30,7 +30,8 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind, IvaCategory
-from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.enums import BusinessClassification, SplitRole, TransactionDirection
+from ....domain.transactions.lineage_models import SplitLineage
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.tests.preflight_test_support import preflight_transaction
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
@@ -339,4 +340,57 @@ def test_a_receipt_counts_by_its_premium_once_its_surcharges_are_a_line_not_subj
         }
     )
 
-    assert _box(_resolve((payment,), year, operation, invoices=(receipt,))) == Decimal("440.00")
+    resolution = _resolve((payment,), year, operation, invoices=(receipt,))
+
+    assert _box(resolution) == Decimal("440.00")
+    assert _noted(resolution, _PREMIUM_NOTE) == set()
+
+
+def _parts_of_one_payment(*parts: Transaction) -> tuple[Transaction, ...]:
+    return tuple(
+        part.model_copy(
+            update={
+                "split_lineage": SplitLineage(
+                    split_group_id="a" * 64,
+                    role=SplitRole.CHILD,
+                    sibling_transaction_ids=tuple(
+                        other.transaction_id for other in parts if other.transaction_id != part.transaction_id
+                    ),
+                )
+            }
+        )
+        for part in parts
+    )
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_payment_split_by_hand_into_premium_and_surcharges_counts_by_its_premium_and_needs_no_note(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    """The 480.00 receipt again, as two parts of its payment: 440.00 of premium and 40.00 not subject to IVA."""
+    insurance = "seguros_responsabilidad_civil"
+    parts = _parts_of_one_payment(
+        _payment("premium", "440.00", year=year, spending=insurance),
+        _payment("surcharges", "40.00", year=year, spending=insurance, iva_category="domestic_not_subject"),
+    )
+
+    resolution = _resolve(parts, year, operation)
+
+    assert _box(resolution) == Decimal("440.00")
+    assert _noted(resolution, _PREMIUM_NOTE) == set()
+    assert _noted(resolution, _ANOTHER_CATEGORY_NOTE) == set()
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_payment_split_for_another_reason_still_says_its_surcharges_are_not_apart(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    parts = _parts_of_one_payment(
+        _payment("first", "240.00", year=year, spending="seguros_responsabilidad_civil"),
+        _payment("second", "240.00", year=year, spending="vehiculo_seguro"),
+    )
+
+    resolution = _resolve(parts, year, operation)
+
+    assert _box(resolution) == Decimal("480.00")
+    assert _noted(resolution, _PREMIUM_NOTE) == {f"transaction:{part.transaction_id}" for part in parts}

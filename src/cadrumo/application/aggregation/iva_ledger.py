@@ -101,7 +101,11 @@ from ..prorrata_register.service import require_prorrata_register_coordinates_cu
 from . import shared_issue_reasons
 from .contradicted_payments import ContradictedPayment
 from .errors import AggregationValidationError
-from .exempt_category_purchase import ExemptCategoryPurchase, exempt_category_purchase
+from .exempt_category_purchase import (
+    ExemptCategoryPurchase,
+    exempt_category_purchase,
+    split_groups_with_an_amount_not_subject,
+)
 from .invoice_iva_source import (
     DoubleCountedMovement,
     InvoiceIvaFinding,
@@ -962,6 +966,7 @@ def _collect_iva_transaction(
     *,
     resolved_period: Period,
     one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
+    surcharge_split_groups: frozenset[str],
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Classify one included ledger row and add what it yields to ``collected``."""
@@ -990,6 +995,9 @@ def _collect_iva_transaction(
     exempt_purchase = exempt_category_purchase(
         transaction,
         record_ref=f"transaction:{transaction.transaction_id}",
+        surcharges_apart=(
+            transaction.split_lineage is not None and transaction.split_lineage.split_group_id in surcharge_split_groups
+        ),
         year=resolved_period.filing_year,
         operation=operation,
     )
@@ -1051,14 +1059,15 @@ def aggregate_iva_ledger_observations(
     )
     resolved_period = period
     collected = _IvaLedgerCollection()
-    for transaction in transactions.values():
-        if not _is_included_transaction(transaction):
-            continue
+    included = tuple(transaction for transaction in transactions.values() if _is_included_transaction(transaction))
+    surcharge_split_groups = split_groups_with_an_amount_not_subject(included, operation=operation)
+    for transaction in included:
         _collect_iva_transaction(
             transaction,
             collected,
             resolved_period=resolved_period,
             one_stop_shop_unregistered_on=unregistered_on,
+            surcharge_split_groups=surcharge_split_groups,
             operation=operation,
         )
     result = IvaLedgerAggregation(

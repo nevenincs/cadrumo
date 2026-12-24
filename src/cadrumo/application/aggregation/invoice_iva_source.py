@@ -32,7 +32,7 @@ from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.iva_deduction_catalogue import is_iva_deduction_kind
-from ...domain.invoices.enums import RectificationFact
+from ...domain.invoices.enums import RectificationFact, iva_rate_kind
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.payment_matching import suggest_payments
 from ...domain.invoices.rectification import missing_rectification_facts
@@ -396,6 +396,11 @@ def issued_invoices_missing_source_document(
     return tuple(sorted(missing, key=lambda invoice: invoice.invoice_id))
 
 
+def _has_a_line_not_subject(invoice: Invoice, *, operation: PinnedAuthorityOperation) -> bool:
+    """Whether a line of ``invoice`` is outside IVA, as the taxes and surcharges of an insurance receipt are."""
+    return any(iva_rate_kind(line.iva_rate, invoice.issued_at, authority=operation) is None for line in invoice.lines)
+
+
 def _charges_output_cuota(invoice: Invoice) -> bool:
     """Whether ``invoice`` is an issued invoice whose lines charge a cuota."""
     return invoice.kind is InvoiceKind.ISSUED and any(line.iva_amount > 0 for line in invoice.lines)
@@ -432,6 +437,7 @@ class PeriodInvoiceIvaSide:
             exempt_category_purchase(
                 movement,
                 record_ref=f"invoice:{invoice.invoice_id}",
+                surcharges_apart=_has_a_line_not_subject(invoice, operation=operation),
                 year=period.filing_year,
                 operation=operation,
             )

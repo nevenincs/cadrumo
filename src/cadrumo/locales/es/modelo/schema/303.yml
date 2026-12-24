@@ -1138,15 +1138,6 @@ modelo:
           field:
             label: Modelo 303, ejercicio 2021, hasta períodos 06 y 2T
         '2022':
-          casilla:
-            '64':
-              label: Resultado. Suma de resultados
-            '66':
-              label: Resultado. Atribuible a la Administración del Estado
-            '71':
-              label: Resultado de la liquidación
-            x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación
           field:
             label: Modelo 303, ejercicio 2022
         '2023':

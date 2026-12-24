@@ -222,7 +222,7 @@ class CalculationNoteSentence(StrEnum):
     ZERO_RATE_PURCHASE_WITHOUT_BOX = "zero_rate_purchase_without_box"
     """A 0 % purchase whose edition's instructions name exempt purchases only, by its date and amount."""
     INSURANCE_PREMIUM_DECLARED = "insurance_premium_declared"
-    """An insurance purchase counted by its premium alone, by its date, description and amount."""
+    """An insurance purchase whose premium nothing separates from its surcharges, named the same way."""
     EXEMPT_PURCHASE_UNDER_ANOTHER_CATEGORY = "exempt_purchase_under_another_category"
     """A usually exempt purchase recorded under another IVA category, named the same way."""
     LEDGER_INVOICE_LEFT_OUT = "ledger_invoice_left_out"
@@ -682,7 +682,7 @@ class CalculationSourceIssue(BaseModel):
     exporting and filing until the profile states the period.
     ``zero_rate_purchase_without_box`` is a 0 % purchase in an edition whose
     box names exempt purchases only, ``insurance_premium_declared`` an insurance
-    purchase counted by its premium alone, and
+    purchase whose premium nothing separates from its surcharges, and
     ``exempt_purchase_under_another_category`` a usually exempt purchase recorded
     under another IVA category; none withholds anything.
     ``income_family_not_computed`` is an income family the taxpayer has, by
