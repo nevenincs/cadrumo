@@ -28,6 +28,8 @@ from cadrumo.application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
 )
 from cadrumo.application.operations.registry import OperationRegistry
+from cadrumo.core.errors.error_codes import get_registered_error_code_by_code
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.operations import OperationTerminalCondition
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
@@ -139,6 +141,11 @@ async def test_a_declared_refusal_is_observed_with_its_refusal_document_and_no_f
             "document": _REFUSAL_DOCUMENT,
             "operation_outcome": "refused",
             "refusal_code": LEDGER_ADD_VALIDATION_REFUSAL_CODE,
+            "refusal_words": tr(
+                get_registered_error_code_by_code(LEDGER_ADD_VALIDATION_REFUSAL_CODE).message_key,
+                locale=output_language(),
+            ),
+            "refusal_words_language": output_language(),
         }
     )
     assert "next_call" not in observed and UNKNOWN_OUTCOME_MEMBER not in observed

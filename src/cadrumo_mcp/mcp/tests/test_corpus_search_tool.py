@@ -26,6 +26,7 @@ from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGen
 from ..bounded_pages import REPLY_BYTES
 from ..server import build_server
 from .admitted_lease import admitted_adapter
+from .notices import integer_refusal
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -201,7 +202,8 @@ async def test_invalid_corpus_queries_refuse_with_typed_codes(args: dict[str, ob
         async with connected_server_and_client_session(build_server(adapter)) as client:
             refused = await client.call_tool("corpus_search", args)
         assert refused.is_error is True
-        assert refused.structured_content == {"outcome": "refused", "code": code}
+        limited = integer_refusal("corpus_search", "limit")
+        assert refused.structured_content == (limited if "limit" in args else {"outcome": "refused", "code": code})
     finally:
         await adapter.close()
 

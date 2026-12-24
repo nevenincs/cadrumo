@@ -5618,6 +5618,13 @@
 "mcp.notice.effect_unknown": "L'operació ha registrat que es desconeix l'abast del seu efecte, cosa que no és un error ni prova que no hagi canviat res. No l'enviïs de nou: llegeix els registres que escriu i digues a la persona que es desconeix el resultat.",
 "mcp.notice.expression_detail": "formula_expression_json és l'expressió com a text JSON, tallada en finestres: uneix les finestres en ordre i després analitza",
 "mcp.notice.faults_cover": "els camps propis del payload per nom, segons l'esquema de sol·licitud que retorna ``describe``; el model de sol·licitud pot rebutjar un payload per una regla sobre un valor, que aquesta llista no mostra",
+"mcp.notice.field_below_minimum": "%{field} ha de ser un nombre enter igual o superior a %{minimum}",
+"mcp.notice.field_not_a_choice": "%{field} ha de ser un d'aquests: %{choices}",
+"mcp.notice.field_not_boolean": "%{field} ha de ser cert o fals",
+"mcp.notice.field_not_object": "%{field} ha de ser un objecte amb els seus propis camps",
+"mcp.notice.field_not_text": "%{field} ha de ser un text",
+"mcp.notice.field_not_text_list": "%{field} ha de ser una llista de textos",
+"mcp.notice.field_out_of_range": "%{field} ha de ser un nombre enter entre %{minimum} i %{maximum}",
 "mcp.notice.field_required": "aquest camp és obligatori",
 "mcp.notice.field_unknown": "la sol·licitud no té aquest camp",
 "mcp.notice.formulas_detail": "Les files són resums sense l'expressió: llegeix-la amb ``query=casilla``, ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``",
@@ -10953,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "008dcf1349b4e4328f588d49d02d96246e9a4be1fe4c7878058f0c1ae96abe6d"
+"source_sha256": "d24c71ab5b7234f753247ef3f2bf9856426c277aea5b246230ba18647f785944"
 }

@@ -7638,6 +7638,13 @@ mcp:
     faults_cover: els camps propis del payload per nom, segons l'esquema de sol·licitud
       que retorna ``describe``; el model de sol·licitud pot rebutjar un payload per
       una regla sobre un valor, que aquesta llista no mostra
+    field_below_minimum: '%{field} ha de ser un nombre enter igual o superior a %{minimum}'
+    field_not_a_choice: '%{field} ha de ser un d''aquests: %{choices}'
+    field_not_boolean: '%{field} ha de ser cert o fals'
+    field_not_object: '%{field} ha de ser un objecte amb els seus propis camps'
+    field_not_text: '%{field} ha de ser un text'
+    field_not_text_list: '%{field} ha de ser una llista de textos'
+    field_out_of_range: '%{field} ha de ser un nombre enter entre %{minimum} i %{maximum}'
     field_required: aquest camp és obligatori
     field_unknown: la sol·licitud no té aquest camp
     formulas_detail: 'Les files són resums sense l''expressió: llegeix-la amb ``query=casilla``,

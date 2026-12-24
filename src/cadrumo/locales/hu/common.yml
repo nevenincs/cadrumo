@@ -1173,7 +1173,7 @@ desktop:
         name: Szja-tervezet (Borrador)
       census:
         about: Az AEAT-nál nyilvántartott adataid.
-        name: Cenzusadatok
+        name: Adózói nyilvántartási adatok
       expedientes:
         about: Minden nyilatkozat, amelyet az AEAT benyújtottként tart nyilván nálad,
           az ügyiratszámával.
@@ -1481,7 +1481,8 @@ desktop:
     start_unknown: Nem tudni, hogy elindult-e. Előbb nézd meg ezt az oldalt.
     state:
       capture_refused: A mentett Borrador nem használható. Importáld újra.
-      capture_unreadable: A mentett cenzusadatok nem olvashatók. Töltsd le őket újra.
+      capture_unreadable: A mentett adózói nyilvántartási adatok nem olvashatók. Töltsd
+        le őket újra.
       current: 'Letöltve: {date}'
       current_undated: Naprakész
       never_brought: Még nincs letöltve
@@ -4697,7 +4698,7 @@ desktop:
       tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
         (a spanyol társadalombiztosítási pénztár)
     ratios:
-      censo_mismatch: 'Visszatartva: az arányok nem egyeznek a cenzussal.'
+      censo_mismatch: 'Visszatartva: az arányok nem egyeznek az adózói nyilvántartással.'
       change: Módosítás
       column:
         category: Kategória
@@ -4750,7 +4751,7 @@ desktop:
     reason:
       anomaly_non_declarable_iva_category: IVA-kategória
       anomaly_non_declarable_recargo_equivalencia: Egyenértékűségi pótdíj
-      censo_ratio_mismatch: Cenzusarány
+      censo_ratio_mismatch: Adózói nyilvántartási arány
       domestic_identification_on_intra_community_transaction: Spanyol adószám
       eu_member_state_on_export_transaction: Exportállam
       inadmissible_deduction_classification: Levonás
@@ -4790,7 +4791,7 @@ desktop:
     reason_detail:
       anomaly_non_declarable_iva_category: Nem bevallható IVA-kategória
       anomaly_non_declarable_recargo_equivalencia: Nem bevallható recargo de equivalencia
-      censo_ratio_mismatch: Az arány eltér a cenzustól
+      censo_ratio_mismatch: Az arány eltér az adózói nyilvántartástól
       domestic_identification_on_intra_community_transaction: Spanyol adószám Közösségen
         belüli ügyleten
       eu_member_state_on_export_transaction: EU-tagállam exportügyleten
@@ -5641,7 +5642,7 @@ desktop:
       about: verzió build névjegy információ
       aeat_link: sede agencia tributaria hacienda aeat adóhivatal böngésző weboldal
         honlap
-      census_sync: censo aeat adónyilvántartás importálás letöltés szinkronizálás
+      census_sync: censo aeat adózói nyilvántartás importálás letöltés szinkronizálás
         adóhatóság
       copy_link: cadrumo hivatkozás cím megosztás url
       create_profile: regisztráció új fiók hozzáadás másik profil létrehozás
@@ -5893,7 +5894,7 @@ desktop:
       accept_all: Mindet elfogadom
       adopt: Mentéskor az AEAT értékének használata.
       apply: Ellenőrzött módosítások mentése
-      band: AEAT Censo
+      band: AEAT adózói nyilvántartás
       blocked: 'Letöltés előtt szükséges:'
       cancel: Letöltés leállítása
       checking: 'Ellenőrzés: mire van szüksége a letöltésnek…'
@@ -5906,9 +5907,9 @@ desktop:
         és próbáld újra.
       incoming: AEAT
       preserve: A mentett válasz megőrzése.
-      profile_mismatch: Ezek a Censo-adatok nem egyeznek a bejelentkezett profillal.
-        Frissítsd a profilodat.
-      reading: Censo-adatok lekérése…
+      profile_mismatch: Ezek az adózói nyilvántartási adatok nem egyeznek a bejelentkezett
+        profillal. Frissítsd a profilodat.
+      reading: Adózói nyilvántartási adatok lekérése…
       ready: Az AEAT-bejelentkezés be van állítva. Mentés előtt áttekintheted a lekért
         adatokat.
       refused: A letöltés nem indult el. Ellenőrizd a profilodat és az AEAT-hozzáférést,
@@ -5916,8 +5917,8 @@ desktop:
       reject: Módosítások elvetése
       review_count: 'Ellenőrzendő AEAT-értékek: {count}'
       review_current: A profilod
-      review_description: Amit az AEAT Censo nyilvántart rólad, a profilodban tárolt
-        adatok mellett. Semmit sem mentünk, amíg meg nem erősíted.
+      review_description: Amit az AEAT adózói nyilvántartása tartalmaz rólad, a profilodban
+        tárolt adatok mellett. Semmit sem mentünk, amíg meg nem erősíted.
       review_field: Adat
       review_hint: A változások lent, a helyükön látszanak. Semmi sem mentődik, amíg
         meg nem erősíted.
@@ -6495,15 +6496,16 @@ entries:
     label: Közvetlen banki terhelés beállítása befizetésekhez
     purpose: Közvetlen banki terhelés beállítása önértékelési bevallásokhoz és adóbefizetésekhez.
   portal_m036_censal:
-    label: Modelo 036 - Adóhatósági nyilvántartási bevallás
-    purpose: Bejegyzés, módosítás és törlés a vállalkozások és szakemberek nyilvántartásában.
+    label: Modelo 036 - Adózói nyilvántartási bejelentés
+    purpose: Bejegyzés, módosítás és törlés a vállalkozások és szakemberek adózói
+      nyilvántartásában.
   portal_m037_censal_simplificada:
-    label: Modelo 037 - Egyszerűsített nyilvántartási bevallás (megszűnt)
+    label: Modelo 037 - Egyszerűsített adózói nyilvántartási bejelentés (megszűnt)
     notes:
       '0': A HAC/1526/2024 rendelet hatályon kívül helyezte, 2025-02-03-tól érvényes.
-      '1': A Modelo 036-at kell használni minden további nyilvántartási eljáráshoz.
-    purpose: Egyszerűsített nyilvántartási bevallás önálló vállalkozók számára, 2025-ben
-      megszűnt.
+      '1': A Modelo 036-ot kell használni minden további adózói nyilvántartási eljáráshoz.
+    purpose: Egyszerűsített adózói nyilvántartási bejelentés önálló vállalkozók számára,
+      2025-ben megszűnt.
   portal_m100_renta:
     label: Modelo 100 - Személyi jövedelemadó bevallás
     purpose: Éves személyi jövedelemadó (IRPF) bevallás.
@@ -7617,6 +7619,15 @@ mcp:
     faults_cover: a payload saját mezőit név szerint, a ``describe`` által visszaadott
       kérésséma alapján; a kérésmodell elutasíthat egy payload-ot egy értékre vonatkozó
       szabály miatt, amelyet ez a lista nem mutat
+    field_below_minimum: '%{field} értéke csak %{minimum} vagy annál nagyobb egész
+      szám lehet'
+    field_not_a_choice: '%{field} értéke csak ezek egyike lehet: %{choices}'
+    field_not_boolean: '%{field} értéke csak igaz vagy hamis lehet'
+    field_not_object: '%{field} értéke csak saját mezőkkel rendelkező objektum lehet'
+    field_not_text: '%{field} értéke csak szöveg lehet'
+    field_not_text_list: '%{field} értéke csak szövegek listája lehet'
+    field_out_of_range: '%{field} értéke csak egész szám lehet %{minimum} és %{maximum}
+      között'
     field_required: ez a mező kötelező
     field_unknown: a kérésnek nincs ilyen mezője
     formulas_detail: 'A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``,
@@ -12534,11 +12545,11 @@ operation:
             ProfileBundleExportPurpose:
               summary: Az operátor szándéka egy hordozható csomag közzétételéhez.
       censo-certificate-import:
-        description: Beolvassa a cenzusi adataidat egy AEAT-igazolásfájlból.
-        name: Cenzusi igazolás importálása
+        description: Beolvassa az adózói nyilvántartási adataidat egy AEAT-igazolásfájlból.
+        name: Adózói nyilvántartási igazolás importálása
       censo-file-import:
-        description: Fájlból veszi fel a cenzusi adataidat.
-        name: Cenzusi adatok importálása fájlból
+        description: Fájlból veszi fel az adózói nyilvántartási adataidat.
+        name: Adózói nyilvántartási adatok importálása fájlból
         request:
           model:
             CensalFileImportFact:
@@ -12548,24 +12559,26 @@ operation:
               summary: Az egyetlen eredetszint, amelyet egy adózó által megadott fájl
                 igényelhet.
       censo-prepare:
-        description: Előkészíti a cenzusi adataid beolvasását az AEAT-tól.
-        name: Cenzusolvasás előkészítése
+        description: Előkészíti az adózói nyilvántartási adataid beolvasását az AEAT-tól.
+        name: Adózói nyilvántartás beolvasásának előkészítése
       censo-preview:
-        description: Beolvassa a cenzusi adataidat az AEAT-tól, és mentés előtt megmutatja.
-        name: Cenzusi adatok előnézete
+        description: Beolvassa az adózói nyilvántartási adataidat az AEAT-tól, és
+          mentés előtt megmutatja.
+        name: Adózói nyilvántartási adatok előnézete
         request:
           model:
             CensalProfileBaseline:
               summary: A profil pontos, megváltoztathatatlan revíziója, amely ellen
                 a javaslatot felülvizsgálták.
       censo-review:
-        description: Elfogadja vagy elveti az AEAT-tól beolvasott cenzusi adatokat.
-        name: Cenzusi adatok áttekintése
+        description: Elfogadja vagy elveti az AEAT-tól beolvasott adózói nyilvántartási
+          adatokat.
+        name: Adózói nyilvántartási adatok áttekintése
         request:
           model:
             CensalFieldIntent:
-              summary: Az operátor zárt szándéka egy felülvizsgált, a cenzusból származó
-                profilmezőre.
+              summary: Az operátor zárt szándéka egy felülvizsgált, az adózói nyilvántartásból
+                származó profilmezőre.
             CensalProfileBaseline:
               summary: A profil pontos, megváltoztathatatlan revíziója, amely ellen
                 a javaslatot felülvizsgálták.
@@ -12573,8 +12586,8 @@ operation:
               summary: Egy pontos mezőre vonatkozó döntés, a felülvizsgált megfigyeléssel
                 együtt megőrizve.
             CensalStoredObservationReference:
-              summary: 'Egy már tárolt censo-megfigyelést nevez meg a rögzítésének
-                időpontjával.
+              summary: 'Egy már tárolt adózói nyilvántartási megfigyelést nevez meg
+                a rögzítésének időpontjával.
 
 
                 A hivatkozás nem hordoz megfigyelési tartalmat: a végrehajtó maga
@@ -13673,7 +13686,7 @@ tui:
     action:
       pull_filed: Benyújtott bevallások lekérése
       pull_filed_all: Összes benyújtott bevallás lekérése
-      review_census: Törzsadatok áttekintése
+      review_census: Adózói nyilvántartás áttekintése
     address:
       declaration: Modelo %{modelo} · %{period} %{filing_year}
     aeat_observation_state:
@@ -13682,7 +13695,7 @@ tui:
       rejected: Elutasítva
       submitted: Benyújtás megfigyelve
     area:
-      census: Törzsadatok
+      census: Adózói nyilvántartás
       evidence_comparison: Összehasonlítás az AEAT-tal
       filed_declarations: Benyújtott bevallások
       notifications: Értesítések
@@ -13694,7 +13707,7 @@ tui:
       stale: Elavult
       unavailable: Nem érhető el
     census:
-      title: 'AEAT-szinkron: törzsadatok'
+      title: 'AEAT-szinkron: adózói nyilvántartás'
     census_category:
       activity: Tevékenység
       address: Cím
@@ -13803,7 +13816,7 @@ tui:
       detail: A kiválasztott terület részletei
     source:
       aeat:
-        census: AEAT-törzsadatok
+        census: AEAT adózói nyilvántartás
         filed_declarations: AEAT-benyújtott bevallások
         notifications: AEAT-értesítések
       local:
@@ -13828,7 +13841,7 @@ tui:
       none: '-'
       unobserved: Nem megfigyelt
     zone:
-      census: Törzsadatok
+      census: Adózói nyilvántartás
       evidence_comparison: Összehasonlítás az AEAT-tal
       filed_declarations: Benyújtott bevallások
       notifications: Értesítések
@@ -13945,7 +13958,7 @@ tui:
       note: Megjegyzés
     local_note: 'Az itteni bejelentés csak helyi nyilvántartás: ezen az eszközön tárolódik,
       és semmit sem küld el az adóhatóságnak.'
-    prompt: Az adónyilvántartási adataidat érintő változások bejelentései, amelyeket
+    prompt: Az adózói nyilvántartási adataidat érintő változások bejelentései, amelyeket
       ezen az alkalmazáson kívül nyújtottál be, és itt rögzítettél.
     records:
       title: Rögzített bejelentések
@@ -13959,7 +13972,7 @@ tui:
         semmi sem lett elküldve.'
       unconfirmed: Az az űrlap nem erősített meg eredményt. Az alábbi listát újraolvastuk,
         és a tárolt állapotot mutatja; ellenőrizd, mielőtt újra rögzítesz.
-    title: Adónyilvántartási változások
+    title: Adózói nyilvántartási változások
   declarations:
     list:
       new:
@@ -13968,7 +13981,7 @@ tui:
       start_hint: Új bevallás indításához nyomd meg a + billentyűt.
   destination:
     aeat_sync: AEAT-szinkron
-    censo: Adónyilvántartási változások
+    censo: Adózói nyilvántartási változások
     declarations: Bevallások
     home: Kezdőlap
     installation: Telepítés
@@ -14544,7 +14557,7 @@ tui:
         category: Kategória
         category_required: Előbb írj be vagy válassz egy kategóriát.
         censo_mismatch: A(z) %{year}. évi arányaid nem jelennek meg, mert nem egyeznek
-          a cenzusbeli bejegyzéseddel.
+          az adózói nyilvántartásbeli bejegyzéseddel.
         column:
           category: Kategória
           kind: Fajta
@@ -16514,7 +16527,7 @@ tui:
       validate_ledger: Nyilvántartás ellenőrzése
     destination:
       aeat_sync: AEAT-szinkron megnyitása
-      censo: Adónyilvántartási változások megnyitása
+      censo: Adózói nyilvántartási változások megnyitása
       declarations: Bevallások megnyitása
       home: Kezdőlap megnyitása
       installation: Telepítés megnyitása
@@ -16527,7 +16540,7 @@ tui:
       withholding: Levonások megnyitása
     destination_help:
       aeat_sync: Amit az AEAT-tól már beolvastunk, és amit legközelebb be lehet olvasni
-      censo: 'Adónyilvántartási változások: a nyilvántartott adóadataid itt rögzített
+      censo: 'Adózói nyilvántartási változások: a nyilvántartott adóadataid itt rögzített
         változásai'
       declarations: Bevallások, korábbi számítások, benyújtási előzmények és naptár
       home: Következő teendők, bevallások és határidők egy pillantással

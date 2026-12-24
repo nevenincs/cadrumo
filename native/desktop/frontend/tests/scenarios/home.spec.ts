@@ -48,11 +48,6 @@ test("Home is read when it is shown and draws what the product served", async ({
   await expect(zone(target, "declarations")).toContainText(
     "Synthetic: calculated, not checked",
   );
-  // Every filing date served is listed, with the list's own words.
-  await expect(zone(target, "agenda").locator("li")).toHaveCount(2);
-  await expect(zone(target, "agenda").locator("li").first()).toHaveText(
-    "Synthetic: due in 19 days · Synthetic modelo 000 · Synthetic period · Synthetic: calculated, not checked",
-  );
   await expect(zone(target, "ledger")).toContainText("40 entries");
   await expect(zone(target, "ledger")).toContainText("2 need fixing");
   await expect(zone(target, "messages")).toContainText(
@@ -82,13 +77,10 @@ test("a zone that does not show its data says so and is never drawn as empty or 
   await expect(zone(target, "ledger")).toContainText(
     label("desktop.home.availability_locked"),
   );
-  await expect(zone(target, "agenda")).toContainText(
-    label("desktop.home.availability_stale"),
-  );
   await expect(zone(target, "messages")).toContainText(
     label("desktop.home.availability_unavailable"),
   );
-  await expect(page.locator("[data-unavailable]")).toHaveCount(5);
+  await expect(page.locator("[data-unavailable]")).toHaveCount(4);
   // No zone claims there is nothing to show, and none shows a count.
   await expect(page.getByText(label("desktop.home.empty"))).toHaveCount(0);
   await expect(zone(target, "ledger")).not.toContainText("0");
@@ -103,7 +95,7 @@ test("a zone known to be empty says so, and its counts are zeros", async ({
   await open(target, "signed-in", "&home=empty");
   await homeButton(target).click();
   const empty = label("desktop.home.empty");
-  for (const name of ["actions", "declarations", "agenda"])
+  for (const name of ["actions", "declarations"])
     await expect(zone(target, name)).toContainText(empty);
   await expect(zone(target, "ledger")).toContainText("0 entries");
   await expect(zone(target, "messages")).toContainText(
@@ -112,7 +104,7 @@ test("a zone known to be empty says so, and its counts are zeros", async ({
   await expect(homePage(target).locator("[data-unavailable]")).toHaveCount(0);
 });
 
-test("Home as a whole unavailable says so with the product's code and draws no zone", async ({
+test("Home as a whole unavailable says so in words and draws no zone", async ({
   page: target,
 }) => {
   await seedLayout(target);
@@ -122,9 +114,8 @@ test("Home as a whole unavailable says so with the product's code and draws no z
   await expect(unavailable).toContainText(
     label("desktop.home.availability_unavailable"),
   );
-  await expect(unavailable.locator("code")).toHaveText(
-    "synthetic.home.unavailable",
-  );
+  // The source's own name for its refusal is for the log, never for a person.
+  await expect(unavailable).not.toContainText("synthetic.home.unavailable");
   await expect(homePage(target).locator("[data-zone]")).toHaveCount(0);
 });
 
@@ -163,16 +154,9 @@ test("a read that fails says so with its code, is not tried again by itself and 
   expect(await homeReads(target)()).toBe(2);
 });
 
-test("a row about a declaration opens it and a date with no local work the calendar", async ({
-  page: target,
-}) => {
+test("a row about a declaration opens it", async ({ page: target }) => {
   await seedLayout(target);
   await open(target, "signed-in");
-  await homeButton(target).click();
-  await zone(target, "agenda")
-    .getByRole("button", { name: /Synthetic: not started/ })
-    .click();
-  await expect(target.locator(".calendar-page")).toBeVisible();
   await homeButton(target).click();
   await zone(target, "declarations")
     .getByRole("button", { name: /Synthetic: calculated, not checked/ })
@@ -216,11 +200,6 @@ test("a figure being prepared says so, shows what is current, and Home is read a
     "Synthetic: the count to fix is being prepared",
   );
   await expect(zone(target, "ledger")).not.toContainText("need fixing");
-  // Without the product's sentence, the window's own words; no date is drawn.
-  await expect(zone(target, "agenda")).toContainText(
-    label("desktop.home.availability_being_prepared"),
-  );
-  await expect(zone(target, "agenda").locator("li")).toHaveCount(0);
   expect(await homeReads(target)()).toBe(1);
   // The answers are stored: the profile says its records changed.
   await target.evaluate(() => {
@@ -228,7 +207,6 @@ test("a figure being prepared says so, shows what is current, and Home is read a
     window.__scenarioProfile!.recordsChanged();
   });
   await expect(zone(target, "ledger")).toContainText("2 need fixing");
-  await expect(zone(target, "agenda").locator("li")).toHaveCount(2);
   await expect(page.locator("[data-unavailable]")).toHaveCount(0);
   expect(await homeReads(target)()).toBe(2);
 });

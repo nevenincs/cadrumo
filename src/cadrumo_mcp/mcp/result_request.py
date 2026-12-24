@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from pydantic import JsonValue, ValidationError
@@ -13,8 +13,12 @@ from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
     OperationResultProjectionRefusalCode,
+    OperationResultProjectionRefusalV1,
     OperationResultProjectionRequestV1,
 )
+from cadrumo.core.errors.error_codes import get_registered_error_code_by_code
+from cadrumo.core.errors.hierarchy import InternalInvariantError
+from cadrumo.core.i18n.render import UnmatchedPlaceholderError, tr
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved
 from cadrumo_client.contracts.projection_pages import ProjectionPage
@@ -130,6 +134,29 @@ def is_stale_revision_page(page: ProjectionPage) -> bool:
     except ValueError:
         return False
     return isinstance(document, dict) and is_stale_revision(document)
+
+
+def still_running_document() -> dict[str, JsonValue]:
+    """The refusal of a result read of an operation that has not settled, as the runtime itself words it."""
+    refusal = OperationResultProjectionRefusalV1(
+        code=OperationResultProjectionRefusalCode.OPERATION_NOT_TERMINAL, requested_version=1, diagnostic_ref=None
+    )
+    return cast(dict[str, JsonValue], refusal.model_dump(mode="json"))
+
+
+def released_refusal_words(refusal_code: str, language: str) -> str | None:
+    """Word a refusal whose result read released a document of its own, from the refusal's registered code.
+
+    That document holds only facts, such as the accounts an import can name,
+    and its read succeeds, so without the sentence the reply reads as a
+    result that found nothing. A code registered nowhere, or one whose
+    sentence names a value only the refusal's own record holds, words nothing.
+    """
+    try:
+        words = tr(get_registered_error_code_by_code(refusal_code).message_key, locale=language)
+    except (InternalInvariantError, UnmatchedPlaceholderError):
+        return None
+    return None if "{" in words else words
 
 
 def document_with_refusal_words(

@@ -34,6 +34,7 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRegister, OwnBankAccountDetails
 from ...invoices.catalogue_creation import build_catalogue_invoice
 from ...modelo.tests.m036_operation_support import PROFILE_ID as POLICY_PROFILE_ID
 from ...modelo.tests.m036_operation_support import policy_decision
@@ -61,7 +62,7 @@ from ..link_operation import (
 from ..manual_read import LedgerSelectionNeedsPeriodError
 from ..persistence_ports import LedgerPersistenceConflictError
 from .bulk_classify_operation_support import PROFILE_ID
-from .export_link_operation_support import Rates, Subject, own_accounts_without_any
+from .export_link_operation_support import OwnAccounts, Rates, Subject, own_accounts_without_any
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -123,6 +124,49 @@ def test_both_strict_public_contracts_compile_and_share_no_artifact_automation_p
     registry = OperationRegistry(definitions=definitions, public_registrations=registrations)
     assert registry.lookup_public_registration("ledger.export").contract.result_schema is not None
     assert all(row.capabilities.request_storage.value == "secure_reference" for row in definitions)
+
+
+def test_an_export_tells_accounts_sharing_a_label_apart_by_their_masked_numbers(
+    authority_operation: PinnedAuthorityOperation, tmp_path: Path
+) -> None:
+    register = OwnAccountRegister()
+    for iban in ("ES9121000418450200051332", "ES7921000813610123456789"):
+        register = register.with_new_account(
+            OwnBankAccountDetails.model_validate(
+                {"label": "Cuenta corriente", "holding": OwnAccountHolding.TITULAR, "iban": iban}
+            )
+        )
+    target = tmp_path / "ledger.csv"
+    with override_settings(cadrumo_active_profile=str(PROFILE_ID)):
+        subject = Subject(authority_operation, extra_rows=1)
+        rows = subject.repository.load(operation=authority_operation).transactions.values()
+        bound = tuple(
+            row.model_copy(update={"own_account_id": account.own_account_id})
+            for row, account in zip(rows, register.accounts, strict=True)
+        )
+        subject.repository._catalogue = TransactionCatalogue.from_transactions(bound, authority=authority_operation)
+
+        def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerActionPorts:
+            del bucket_id, operation
+            return subject.ports
+
+        def own_accounts(*, bucket_id: str) -> OwnAccounts:
+            del bucket_id
+            return OwnAccounts(register)
+
+        definition = build_ledger_export_definition(ports, own_accounts)
+        payload = LedgerExportRequest(profile_id=PROFILE_ID, output_path=str(target), every_period=True)
+        asyncio.run(
+            definition.executor_factory.create().execute(
+                _request(definition, payload), subject.context(definition.definition_id)
+            )
+        )
+
+    written = target.read_text(encoding="utf-8-sig")
+    for account in register.accounts:
+        assert f"Cuenta corriente ({account.masked_iban})" in written
+        assert account.iban is not None and account.iban not in written
+        assert account.own_account_id not in written
 
 
 @pytest.mark.parametrize("mode", ["normal", "conflict", "uncertain"])

@@ -71,6 +71,30 @@ class _FinishingClient(ObservedClient):
         return project_encoded_page(encode_projection_document(self._document(result)), page)
 
 
+class _NeverSettledClient(_FinishingClient):
+    """A runtime whose every observation still finds the operation finishing, at a revision its reads have passed."""
+
+    @override
+    def _settled(self) -> OperationObservationSuccessV1:
+        settled = ObservedClient._settled(self)
+        finishing = settled.projection.model_copy(
+            update={
+                "revision": len(self.observations),
+                "lifecycle": OperationLifecycle.SETTLING,
+                "terminal_condition": None,
+                "result_ref": None,
+            }
+        )
+        return OperationObservationSuccessV1(projection=finishing, event_page=settled.event_page)
+
+    @override
+    def _document(self, result: OperationResultProjectionRequestV1) -> dict[str, JsonValue]:
+        refusal = OperationResultProjectionRefusalV1(
+            code=OperationResultProjectionRefusalCode.STALE_OPERATION_REVISION, requested_version=1, diagnostic_ref=None
+        )
+        return cast(dict[str, JsonValue], refusal.model_dump(mode="json"))
+
+
 async def _call(client: _FinishingClient, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
     adapter = RuntimeMcpAdapter(profile_id=client.profile_id, client=cast(FrontendClient, client))
     try:
@@ -118,3 +142,31 @@ async def test_a_revision_the_caller_names_itself_is_never_replaced() -> None:
 
     assert reply["code"] == "stale_operation_revision"
     assert len(client.document_requests) == 1
+
+
+@pytest.mark.anyio
+async def test_a_result_of_an_operation_that_goes_on_finishing_says_it_is_settling_never_that_it_is_stale() -> None:
+    client = _NeverSettledClient(uuid4(), auth_registry())
+
+    reply = await _call(client, "result", {"result": {"operation_id": observed_operation_id()}})
+
+    assert (reply["code"], reply["lifecycle"]) == ("operation_not_terminal", "settling")
+    assert reply["document"]["code"] == "operation_not_terminal"
+    assert "operation_outcome" not in reply
+
+
+@pytest.mark.anyio
+async def test_a_result_page_of_an_operation_that_goes_on_finishing_is_never_refused_as_stale() -> None:
+    client = _NeverSettledClient(uuid4(), auth_registry())
+
+    reply = await _call(
+        client,
+        "result_page",
+        {
+            "result": {"operation_id": observed_operation_id()},
+            "page": ProjectionPageRequest().model_dump(mode="json"),
+        },
+    )
+
+    decoded = ProjectionPage.model_validate(reply["page"]).decode()
+    assert b"operation_not_terminal" in decoded and b"stale" not in decoded

@@ -68,6 +68,7 @@ from ...domain.calculations.registry.form_codes import holds_role_for
 from ...domain.calculations.registry.governed_fact_boundary import authority_from_context, require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import RevisionId
+from ...domain.calculations.registry.revision_selection_use import RevisionSelectionUse
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef, RevisionSelectionUseField
 from ...domain.iva_compensation.filed_derivation import M303CompensationBasisValue
 from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
@@ -278,7 +279,7 @@ class ObservationEnvelopePayload(BaseModel):
             "registry revision."
         ),
     )
-    stamped_for: RevisionSelectionUseField
+    stamped_for: RevisionSelectionUseField = RevisionSelectionUse.OPERATION
     authority_generation: Hex64Str | None = Field(
         default=None,
         exclude_if=lambda value: value is None,

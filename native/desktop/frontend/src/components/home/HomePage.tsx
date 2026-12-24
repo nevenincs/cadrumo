@@ -68,12 +68,6 @@ function Unavailable({ home, locale }: { home: HomeServed; locale: string }) {
     <Alert role="status" tone="warning" icon={<Icon name="alert" />}>
       <span data-home-unavailable={home.availability}>
         {t(standing[home.availability])}
-        {home.refusal ? (
-          <>
-            {" "}
-            <code>{home.refusal}</code>
-          </>
-        ) : null}
         {home.observed_at
           ? ` ${t("desktop.home.observed", { date: formatTime(locale, home.observed_at) })}`
           : null}

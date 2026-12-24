@@ -5618,6 +5618,13 @@
 "mcp.notice.effect_unknown": "The operation recorded that the extent of its effect is not known, which is not a failure and not proof that nothing changed. Do not submit it again: read the records it writes, and tell the person the outcome is not known.",
 "mcp.notice.expression_detail": "formula_expression_json is the expression as JSON text, cut in windows: join the windows in order, then parse",
 "mcp.notice.faults_cover": "the payload's own fields by name, against the request schema describe returns; the request model can refuse a payload for a rule about a value, which this list does not show",
+"mcp.notice.field_below_minimum": "%{field} must be a whole number, %{minimum} or more",
+"mcp.notice.field_not_a_choice": "%{field} must be one of these: %{choices}",
+"mcp.notice.field_not_boolean": "%{field} must be true or false",
+"mcp.notice.field_not_object": "%{field} must be an object with its own fields",
+"mcp.notice.field_not_text": "%{field} must be text",
+"mcp.notice.field_not_text_list": "%{field} must be a list of texts",
+"mcp.notice.field_out_of_range": "%{field} must be a whole number from %{minimum} to %{maximum}",
 "mcp.notice.field_required": "this field is required",
 "mcp.notice.field_unknown": "the request has no such field",
 "mcp.notice.formulas_detail": "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and the same modelo, filing_year and period",
@@ -10953,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "495b4ea9b4a32066cace4a3020a87f5212596ae4f85c1aa4dc5e32c99fe28eb7"
+"source_sha256": "53d88ebb987f353af5c01840c1f010455f92aea3374f348e36fa7c9938e48ebe"
 }

@@ -513,8 +513,8 @@
 "cli.app.live.expedientes.view_help": "Mostra un snapshot d'expedients",
 "cli.app.live.filed.casillas_not_enrolled.one": "{count} casella de les declaracions capturades conté un valor que no és un import, per la qual cosa no es va incorporar com a evidència de càlcul: {affected}. Tot el numèric d'aquestes declaracions es va incorporar amb normalitat.",
 "cli.app.live.filed.casillas_not_enrolled.other": "{count} caselles de les declaracions capturades contenen valors que no són imports, per la qual cosa no es van incorporar com a evidència de càlcul: {affected}. Tot el numèric d'aquestes declaracions es va incorporar amb normalitat.",
-"cli.app.live.filed.discover_help": "Mostrar quins parells de model i exercici recorreria una descàrrega de l'historial.",
-"cli.app.live.filed.discover_no_profile_denominator": "Aquest informe no conté cap denominador específic del contribuent: falta el perfil o la seva data d'inici d'activitat, per la qual cosa el nombre de parells no mesura la cobertura. Completa el perfil i torna a executar l'ordre abans d'interpretar aquest resultat com un historial complet.",
+"cli.app.live.filed.discover_help": "Mostra quines declaracions té l'AEAT, per model i període, i quines espera el teu perfil.",
+"cli.app.live.filed.discover_no_profile_denominator": "Aquest informe no anomena declaracions esperades: falta el perfil o la seva data d'inici d'activitat, de manera que no mostra si falta cap declaració. Completa el perfil i torna a executar-lo abans de llegir aquest resultat com un historial complet.",
 "cli.app.live.filed.discover_register_scope_caveat": "La llista d'opcions que ofereix l'AEAT no és un historial de presentacions confirmat per a aquest NIF. No està confirmat si aquesta llista es limita al NIF autenticat, per la qual cosa només amplia el recorregut: un parell absent no prova que no es presentés res.",
 "cli.app.live.filed.limit_reached_factual.one": "L'exploració s'ha aturat al --limit de {limit} després d'arribar a {reached} declaració; els parells posteriors no s'han recorregut. L'absència d'un parell no demostra que no s'hagi presentat res.",
 "cli.app.live.filed.limit_reached_factual.other": "L'exploració s'ha aturat al --limit de {limit} després d'arribar a {reached} declaracions; els parells posteriors no s'han recorregut. L'absència d'un parell no demostra que no s'hagi presentat res.",
@@ -2268,7 +2268,7 @@
 "cli.operator_surface.help.app.ledger_view": "Veure el detall d'un moviment.",
 "cli.operator_surface.help.app.live_filed_capture": "Descarregar declaracions presentades en viu des de l'AEAT.",
 "cli.operator_surface.help.app.live_filed_capture_sources": "Mostrar els orígens que pot llegir una descàrrega de declaracions presentades.",
-"cli.operator_surface.help.app.live_filed_discover": "Mostra quins parells model/exercici recorreria una baixada, sense baixar res.",
+"cli.operator_surface.help.app.live_filed_discover": "Mostra quines declaracions té l'AEAT i quines espera el teu perfil, sense descarregar-les.",
 "cli.operator_surface.help.app.live_filed_list": "Llistar les declaracions presentades llegides de l'AEAT i desades en local.",
 "cli.operator_surface.help.app.live_filed_pull_all": "Baixa l'historial complet de declaracions de l'AEAT en una sola passada.",
 "cli.operator_surface.help.app.overview_status": "Mostrar l'estat general de la declaració activa.",
@@ -2551,5 +2551,5 @@
 "cli.root.version_help": "Mostra el número de versió i surt."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "8cc9a7f4b6a4f7777fa62d81bbc4154798f6df3c8689d6b3f4f002571cdba838"
+"source_sha256": "70c1245e5a6d18b877f8654ef72a99250d6bdc1aac4bb9d77dd7e9aad825ce20"
 }

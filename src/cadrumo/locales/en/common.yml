@@ -7469,6 +7469,13 @@ mcp:
     faults_cover: the payload's own fields by name, against the request schema describe
       returns; the request model can refuse a payload for a rule about a value, which
       this list does not show
+    field_below_minimum: '%{field} must be a whole number, %{minimum} or more'
+    field_not_a_choice: '%{field} must be one of these: %{choices}'
+    field_not_boolean: '%{field} must be true or false'
+    field_not_object: '%{field} must be an object with its own fields'
+    field_not_text: '%{field} must be text'
+    field_not_text_list: '%{field} must be a list of texts'
+    field_out_of_range: '%{field} must be a whole number from %{minimum} to %{maximum}'
     field_required: this field is required
     field_unknown: the request has no such field
     formulas_detail: 'Rows are summaries without the expression: read it with query=casilla,

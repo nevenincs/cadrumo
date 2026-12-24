@@ -40,6 +40,7 @@ from .operation_contract_cache import OperationContractCache
 from .protocol_contract import (
     MCP_TOOL_NAMES,
     ToolArgumentsRefusedError,
+    ToolValuesRefusedError,
     has_refusal,
     public_value,
     refusal_code,
@@ -605,7 +606,7 @@ class RuntimeMcpAdapter:
                 error.error_count(),
                 faults,
             )
-        if isinstance(error, ToolArgumentsRefusedError):
+        if isinstance(error, (ToolArgumentsRefusedError, ToolValuesRefusedError)):
             reply |= error.refusal(await self._reply_language())
         if isinstance(error, FrontendRefusedError) and error.request_faults:
             # The runtime said why, in a registered error's code and message; every tool passes that on.

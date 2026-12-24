@@ -24,8 +24,9 @@ a guess, so an unworded value stays visible rather than blank. A value the
 movement does not state, such as a counterparty its invoice does not name
 either, is a blank cell, as every missing value is.
 
-A movement bound to an own account names it by the account's label, never by
-its identity; a movement bound to none has a blank account cell.
+A movement bound to an own account names it by the account's label and masked
+number, never by its whole number or its identity; a movement bound to none has
+a blank account cell.
 
 A text cell a spreadsheet program would read as a formula, because it starts
 with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return, is written with a

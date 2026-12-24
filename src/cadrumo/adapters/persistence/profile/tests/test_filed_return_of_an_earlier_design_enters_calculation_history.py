@@ -39,10 +39,13 @@ from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservat
 from cadrumo.domain.calculations.registry.errors import RegistrySnapshotError
 from cadrumo.domain.calculations.registry.revision_selection_use import RevisionSelectionUse
 
-from ......core.period import Period
-from ..declarations_observations import registry_observation_from_filed_declaration, reread_held_filed_declaration
-from ..schema import FiledDeclaracionObservation
-from .test_filed_return_is_read_with_the_design_of_its_year import (
+from .....core.period import Period
+from ....outbound.aeat.sede.declarations_observations import (
+    registry_observation_from_filed_declaration,
+    reread_held_filed_declaration,
+)
+from ....outbound.aeat.sede.schema import FiledDeclaracionObservation
+from ....outbound.aeat.sede.tests.test_filed_return_is_read_with_the_design_of_its_year import (
     EACH_RETURN,
     RETURNS,
     YEAR,
@@ -51,7 +54,7 @@ from .test_filed_return_is_read_with_the_design_of_its_year import (
     held_unread,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.hex_outbound_adapter]
+pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 _CARRY = pytest.mark.parametrize("filed", [item for item in RETURNS if item.modelo == "303"], ids=lambda f: f.period)
 

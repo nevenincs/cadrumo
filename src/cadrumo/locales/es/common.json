@@ -5618,6 +5618,13 @@
 "mcp.notice.effect_unknown": "La operación registró que se desconoce el alcance de su efecto, lo cual no es un fallo ni prueba de que no cambiara nada. No la envíes de nuevo: lee los registros que escribe y dile a la persona que se desconoce el resultado.",
 "mcp.notice.expression_detail": "formula_expression_json es la expresión como texto JSON, cortada en ventanas: une las ventanas en orden y luego analiza",
 "mcp.notice.faults_cover": "los campos propios del payload por nombre, según el esquema de solicitud que devuelve ``describe``; el modelo de solicitud puede rechazar un payload por una regla sobre un valor, que esta lista no muestra",
+"mcp.notice.field_below_minimum": "%{field} debe ser un número entero igual o superior a %{minimum}",
+"mcp.notice.field_not_a_choice": "%{field} debe ser uno de estos: %{choices}",
+"mcp.notice.field_not_boolean": "%{field} debe ser verdadero o falso",
+"mcp.notice.field_not_object": "%{field} debe ser un objeto con sus propios campos",
+"mcp.notice.field_not_text": "%{field} debe ser un texto",
+"mcp.notice.field_not_text_list": "%{field} debe ser una lista de textos",
+"mcp.notice.field_out_of_range": "%{field} debe ser un número entero entre %{minimum} y %{maximum}",
 "mcp.notice.field_required": "este campo es obligatorio",
 "mcp.notice.field_unknown": "la solicitud no tiene ese campo",
 "mcp.notice.formulas_detail": "Las filas son resúmenes sin la expresión: léela con ``query=casilla``, ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``",
@@ -10953,5 +10960,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2ddcb227a630993f0431c0c68b76b59951c5afbe00330e988753d0cb08ddae17"
+"source_sha256": "7e913f6b664075d1674c6ab8e341f6b941e7ff362ac41f0fb9a2d50b88a2bdfb"
 }

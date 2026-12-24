@@ -280,7 +280,9 @@ def test_settlement_quarter_without_filed_earlier_quarter_leaves_casilla_44_unre
         if issue.reason == "unresolved_binding" and issue.casilla_id == CASILLA_44
     )
     assert tuple(issue.message for issue in casilla_44_issues) == (
-        render_tr("application.calculations.prorrata_regularizacion.unresolved.source_periods_missing", periods="1T"),
+        render_tr(
+            "application.calculations.prorrata_regularizacion.unresolved.source_periods_missing", periods=f"1T {YEAR}"
+        ),
     )
 
     stored = (

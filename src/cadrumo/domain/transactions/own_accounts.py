@@ -27,7 +27,6 @@ See Also:
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -516,26 +515,24 @@ class OwnAccountRegister(BaseModel):
         raise OwnAccountRegisterValidationError(f"own account {own_account_id!r} is not registered")
 
     def distinct_names(self) -> dict[OwnAccountId, str]:
-        """Name each account so that no two accounts read alike, by account identity.
+        """Name each account for a reader outside the register, by account identity.
 
-        An account whose label no other account has is named by its label. Accounts
-        that share one are told apart by their masked numbers, and by their register
-        identity when even the masks agree.
+        A label is free text that several accounts may share, so an account with an
+        IBAN is named by its label and its masked number, which never shows the whole
+        number. Accounts still named alike are numbered in the order they were
+        registered; the register's own identity is never shown.
         """
-        labels = Counter(_label_key(account.label) for account in self.accounts)
-        masked = {
-            account.own_account_id: (
-                f"{account.label} ({account.masked_iban})"
-                if labels[_label_key(account.label)] > 1 and account.has_iban
-                else account.label
-            )
-            for account in self.accounts
-        }
-        names = Counter(_label_key(name) for name in masked.values())
-        return {
-            account_id: name if names[_label_key(name)] == 1 else f"{name} {account_id}"
-            for account_id, name in masked.items()
-        }
+        names: dict[OwnAccountId, str] = {}
+        taken: set[str] = set()
+        for account in self.accounts:
+            base = f"{account.label} ({account.masked_iban})" if account.has_iban else account.label
+            name, position = base, 1
+            while _label_key(name) in taken:
+                position += 1
+                name = f"{base} {position}"
+            taken.add(_label_key(name))
+            names[account.own_account_id] = name
+        return names
 
     def designated(self, role: OwnAccountRole, modelo: Modelo) -> OwnBankAccount | None:
         """Resolve ``role`` for ``modelo``: its scoped designation, else the ALL one, else ``None``."""
