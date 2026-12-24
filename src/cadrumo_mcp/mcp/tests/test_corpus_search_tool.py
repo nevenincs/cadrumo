@@ -187,24 +187,23 @@ async def test_reported_generation_is_the_pin_the_citation_lookup_used(monkeypat
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
-    ("args", "refusal"),
+    ("args", "code"),
     (
-        ({"query": "   "}, {"outcome": "refused", "code": "query_empty"}),
-        ({"query": "¿?"}, {"outcome": "refused", "code": "query_has_no_searchable_terms"}),
-        ({"query": "recargo", "limit": 0}, integer_refusal("corpus_search", "limit")),
-        ({"query": "recargo", "limit": 51}, integer_refusal("corpus_search", "limit")),
+        ({"query": "   "}, "query_empty"),
+        ({"query": "¿?"}, "query_has_no_searchable_terms"),
+        ({"query": "recargo", "limit": 0}, "invalid_request"),
+        ({"query": "recargo", "limit": 51}, "invalid_request"),
     ),
 )
 @pytest.mark.usefixtures("sample_corpus")
-async def test_invalid_corpus_queries_refuse_with_typed_codes(
-    args: dict[str, object], refusal: dict[str, object]
-) -> None:
+async def test_invalid_corpus_queries_refuse_with_typed_codes(args: dict[str, object], code: str) -> None:
     adapter = admitted_adapter()
     try:
         async with connected_server_and_client_session(build_server(adapter)) as client:
             refused = await client.call_tool("corpus_search", args)
         assert refused.is_error is True
-        assert refused.structured_content == refusal
+        limited = integer_refusal("corpus_search", "limit")
+        assert refused.structured_content == (limited if "limit" in args else {"outcome": "refused", "code": code})
     finally:
         await adapter.close()
 
