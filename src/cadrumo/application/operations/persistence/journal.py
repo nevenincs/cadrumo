@@ -394,6 +394,8 @@ class OperationRecoveryInventoryEntry(BaseModel):
     foreign: bool = False
     #: For a refused record, what it still names of itself, when anything.
     unread_coordinates: OperationUnreadCoordinates | None = None
+    #: For a refused record, when its file was last written: nothing it holds is newer. Absent when not known.
+    last_written_at: datetime | None = None
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -405,6 +407,10 @@ class OperationRecoveryInventoryEntry(BaseModel):
             raise ValueError("a refused operation inventory entry names no read subject and is not a foreign reading")
         if self.unread_coordinates is not None and not refused:
             raise ValueError("only a refused operation inventory entry carries what its unread record names")
+        if self.last_written_at is not None:
+            if not refused:
+                raise ValueError("only a refused operation inventory entry is dated by its file")
+            validate_utc_aware(self.last_written_at)
         return self
 
 

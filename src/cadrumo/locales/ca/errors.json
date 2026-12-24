@@ -66,6 +66,7 @@
 "errors.calc.previous_filing_casillas_unobserved": "La declaració del model {source_modelo} de {source_filing_year} ({source_period}) que tens desada no mostra les caselles {casilla_ids}, que aquest càlcul arrossega d'ella. Una casella que no mostra és desconeguda, no zero: captura o registra aquesta declaració amb aquestes caselles i torna a calcular.",
 "errors.calc.relation_value_missing": "La relació {relation_id} no té cap valor assignat.",
 "errors.calc.row_field_template_supplied_as_input": "Les caselles {casilla_ids} prenen un valor per cada fila de detall de {record_ids}, de manera que no es poden subministrar com un únic valor d'entrada. Indica-les com a files de detall.",
+"errors.calc.spending_category_unknown": "La categoria de despesa {category!r} no es reconeix. Fes servir l'identificador d'una categoria del teu catàleg de categories, com ara {example!r}.",
 "errors.calc.text_input_non_text_casillas": "Entrada de text subministrada per a caselles no textuals: %{casilla_ids}.",
 "errors.calc.unknown_input_casillas": "Identificadors de casella d'entrada desconeguts: {casilla_ids}.",
 "errors.calc.unknown_text_input_casillas": "Identificadors de casella d'entrada de text desconeguts: %{casilla_ids}.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveïdor de llibre {provider!r} desconegut. Proveïdors reconeguts: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9ceb1a84cb264bf83ebc846ddb0bcc368ffa7170209696d57c180dc683eb076e"
+"source_sha256": "87436e13640b940a2b15b028b17e7eb917de96b3445ca027b684b5c6ea32bcd3"
 }

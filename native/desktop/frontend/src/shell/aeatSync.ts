@@ -34,7 +34,8 @@ export type AeatSyncState =
   | "current"
   | "possibly_stale"
   | "unavailable"
-  | "capture_refused";
+  | "capture_refused"
+  | "capture_unreadable";
 
 /** A number the host serves beside an area. */
 export type AeatSyncCountKind =

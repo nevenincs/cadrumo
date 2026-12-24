@@ -772,6 +772,10 @@ OPERATOR_ACTION_CATALOGUE = build_action_catalogue(
             ),
         ),
         ActionCatalogueEntry(
+            action_id="operator.profile.censo.pull",
+            target_command_key="config.profile.censo.pull",
+        ),
+        ActionCatalogueEntry(
             action_id="operator.live.filed.pull_all",
             target_command_key="app.live.filed.pull_all",
         ),

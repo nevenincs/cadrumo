@@ -66,6 +66,7 @@
 "errors.calc.previous_filing_casillas_unobserved": "Your stored Modelo {source_modelo} return for {source_filing_year} ({source_period}) does not show boxes {casilla_ids}, which this calculation carries forward from it. A box it does not show is unknown, not zero: capture or record that return with those boxes, then calculate again.",
 "errors.calc.relation_value_missing": "Relation {relation_id} has no supplied value.",
 "errors.calc.row_field_template_supplied_as_input": "Casillas {casilla_ids} take one value per detail row of {record_ids}, so they cannot be supplied as a single input value. Supply them as detail rows instead.",
+"errors.calc.spending_category_unknown": "The spending category {category!r} is not recognised. Use the id of a category from your category catalogue, such as {example!r}.",
 "errors.calc.text_input_non_text_casillas": "Text input supplied for non-text fields: %{casilla_ids}.",
 "errors.calc.unknown_input_casillas": "Unknown registry input casilla ids: {casilla_ids}.",
 "errors.calc.unknown_text_input_casillas": "Unknown text-input field identifiers: %{casilla_ids}.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3cdc21192b2920608038796a9845bd08a883d0d2dd9129e9dfa4b1671a3481a9"
+"source_sha256": "e04d3718cedfadc893a71231fe01862eb784addb0ba49d5e946a61568014e3be"
 }

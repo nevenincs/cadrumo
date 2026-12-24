@@ -143,6 +143,9 @@ errors:
     row_field_template_supplied_as_input: Les caselles {casilla_ids} prenen un valor
       per cada fila de detall de {record_ids}, de manera que no es poden subministrar
       com un únic valor d'entrada. Indica-les com a files de detall.
+    spending_category_unknown: La categoria de despesa {category!r} no es reconeix.
+      Fes servir l'identificador d'una categoria del teu catàleg de categories, com
+      ara {example!r}.
     text_input_non_text_casillas: 'Entrada de text subministrada per a caselles no
       textuals: %{casilla_ids}.'
     unknown_input_casillas: 'Identificadors de casella d''entrada desconeguts: {casilla_ids}.'

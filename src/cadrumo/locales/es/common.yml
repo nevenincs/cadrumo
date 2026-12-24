@@ -1504,6 +1504,8 @@ desktop:
     start_unknown: No se sabe si se inició. Mira antes esta página.
     state:
       capture_refused: El Borrador guardado no se puede usar. Impórtalo de nuevo.
+      capture_unreadable: Los datos censales guardados no se pueden leer. Descárgalos
+        de nuevo.
       current: Descargado el {date}
       current_undated: Al día
       never_brought: Aún no descargado

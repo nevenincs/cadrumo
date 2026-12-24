@@ -150,6 +150,7 @@ def test_a_second_build_keeps_a_name_published_during_the_first(
 
 @pytest.mark.parametrize("damage", ("truncated", "no-identity", "another-identity"))
 def test_an_unreadable_record_refuses_and_leaves_no_witness_until_it_is_readable(tmp_path: Path, damage: str) -> None:
+    """What it was opened for cannot be told, so it is refused beside every record that can be read."""
     _add(tmp_path, "a" * 64)
     _add(tmp_path, "b" * 64, definition_id="test.operation")
     path = _journal_path(tmp_path, "b" * 64)
@@ -160,7 +161,7 @@ def test_an_unreadable_record_refuses_and_leaves_no_witness_until_it_is_readable
     )
 
     for _ in range(2):
-        assert _inventory(tmp_path) == [("b" * 64, _REFUSED)]
+        assert _inventory(tmp_path) == [("a" * 64, _TERMINAL), ("b" * 64, _REFUSED)]
         assert "complete" not in _names(tmp_path)
 
     path.write_text(whole, encoding="utf-8")

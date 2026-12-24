@@ -1480,6 +1480,7 @@
 "cli.config.profile.censo.pull_withheld_notice.one": "A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem írja ki őket.",
 "cli.config.profile.censo.pull_withheld_notice.other": "A(z) {count} mező értéke ki van takarva a kimenetben: {axes}. Hasonlítsd össze őket a népesség-nyilvántartó hatóság adataival; ez az eszköz nem írja ki őket.",
 "cli.config.profile.censo.show_help": "A teljes mentett nyilvántartási pillanatkép megjelenítése AEAT-kapcsolat nélkül.",
+"cli.config.profile.censo.show_unreadable_notice": "Az ebben a profilban mentett nyilvántartási adatok nem olvashatók, ezért nem jelennek meg. Olvasd be őket újra az AEAT-ból; az új példány lép a helyükre.",
 "cli.config.profile.complete_setup.already_complete": "A profil már készként volt nyilvántartva; semmi nem került mentésre.",
 "cli.config.profile.complete_setup.completed": "A profil készen áll a beadásra.",
 "cli.config.profile.complete_setup.help": "Nyilatkozat arról, hogy az aktív profil készen áll a beadásra.",
@@ -2550,5 +2551,5 @@
 "cli.root.version_help": "A verziószám megjelenítése és kilépés."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b873264877012bc1f1ec8d5a14de99d5a30af49fb01dbd92bed7c37a11492a48"
+"source_sha256": "8fbd89f75897e73c0fe889936c21ad1a37b463bb8dec7d667de7cecc4b9c2615"
 }

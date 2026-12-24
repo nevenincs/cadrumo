@@ -19,15 +19,18 @@ from cadrumo.application.user_profile.censal_prepare_operation import (
     CensalPrepareFieldProjection,
     CensalPrepareFieldState,
     CensalPrepareOperationProjection,
+    CensalStoredObservationState,
 )
 from cadrumo.application.user_profile.censo_sync import CENSAL_ADOPTABLE_PATHS
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.operations import (
     OperationEffect,
     OperationFrontendProjection,
     OperationTerminalCondition,
     profile_operation_subject,
 )
-from cadrumo.entrypoints.cli.config import operation_censal_prepare
+from cadrumo.entrypoints.cli.config import censo_commands, operation_censal_prepare
+from cadrumo.entrypoints.cli.config.censo_results import CensoStoredResult
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.contracts.contracts import RefusalCode
@@ -120,3 +123,24 @@ def test_prepare_refusal_retains_operation_identity_and_observed_effect(
         "effect": OperationEffect.NONE.value,
         "terminal_condition": OperationTerminalCondition.SUCCEEDED.value,
     }
+
+
+@pytest.mark.parametrize("state", [CensalStoredObservationState.NONE, CensalStoredObservationState.UNREADABLE])
+def test_show_tells_a_census_never_read_from_one_that_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch, state: CensalStoredObservationState
+) -> None:
+    """Only the unreadable one carries the notice that says how to replace it."""
+    _install_bridge(monkeypatch, _projection().model_copy(update={"observation_state": state}))
+    emitted: dict[str, Any] = {}
+    monkeypatch.setattr(censo_commands, "emit_envelope", lambda _ctx, **parts: emitted.update(parts))
+
+    censo_commands.censo_show(cast(typer.Context, object()))
+
+    unreadable = state is CensalStoredObservationState.UNREADABLE
+    assert emitted["result"] == CensoStoredResult(observation_state=state, observation=None)
+    notice = tr("cli.config.profile.censo.show_unreadable_notice")
+    assert [item.message for item in emitted["notices"]] == ([notice] if unreadable else [])
+    assert [item.action.action.action_id for item in emitted["notices"]] == (
+        ["operator.profile.censo.pull"] if unreadable else []
+    )
+    assert emitted["lines"] == (["captured\tunreadable", f"WARNING\t{notice}"] if unreadable else ["captured\tfalse"])

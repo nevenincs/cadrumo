@@ -1447,6 +1447,7 @@ desktop:
     start_unknown: Can't tell if it started. Check this page first.
     state:
       capture_refused: The saved Borrador can't be used. Import it again.
+      capture_unreadable: The saved census can't be read. Download it again.
       current: Downloaded {date}
       current_undated: Up to date
       never_brought: Not downloaded yet

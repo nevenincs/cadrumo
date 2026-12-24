@@ -786,6 +786,7 @@
 "desktop.aeat_sync.start_failed": "Nem sikerült elindítani. Próbáld újra.",
 "desktop.aeat_sync.start_unknown": "Nem tudni, hogy elindult-e. Előbb nézd meg ezt az oldalt.",
 "desktop.aeat_sync.state.capture_refused": "A mentett Borrador nem használható. Importáld újra.",
+"desktop.aeat_sync.state.capture_unreadable": "A mentett cenzusadatok nem olvashatók. Töltsd le őket újra.",
 "desktop.aeat_sync.state.current": "Letöltve: {date}",
 "desktop.aeat_sync.state.current_undated": "Naprakész",
 "desktop.aeat_sync.state.never_brought": "Még nincs letöltve",
@@ -10952,5 +10953,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4f55d8178da3f531d53aef1d3fc404634c69db1faea288615504ad59c0246979"
+"source_sha256": "eeebcc4cf0c0bbb621b4933dbd1e4d61896c32510d5aa45c2b5647749524de4c"
 }

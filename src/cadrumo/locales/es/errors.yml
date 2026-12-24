@@ -141,6 +141,8 @@ errors:
     row_field_template_supplied_as_input: Las casillas {casilla_ids} toman un valor
       por cada fila de detalle de {record_ids}, por lo que no pueden suministrarse
       como un único valor de entrada. Indíquelas como filas de detalle.
+    spending_category_unknown: La categoría de gasto {category!r} no se reconoce.
+      Usa el identificador de una categoría de tu catálogo de categorías, como {example!r}.
     text_input_non_text_casillas: 'Entrada de texto suministrada para casillas no
       textuales: %{casilla_ids}.'
     unknown_input_casillas: 'Identificadores de casilla de entrada desconocidos: {casilla_ids}.'

@@ -44,6 +44,8 @@ from ...overview.home import HomeAvailability, HomeZoneState
 from ...overview.tests.calendar_test_support import BUCKET_ID, modelo_record
 from ...persistence_errors import PersistenceDegradationError
 from ...user_profile.access_errors import ProfileAccessRefusedError
+from ...user_profile.censal_observation import CensalObservation
+from ...user_profile.censal_readback import CENSAL_CAPTURE_HISTORY
 from ...workbench_generation_calendar import unbound_calendar_aeat_evidence
 from ..status_operation import (
     LIVE_SYNC_STATUS_DEFINITION_ID,
@@ -189,13 +191,14 @@ def _ports(
     filed_register_pairs: Callable[[], frozenset[tuple[str, int]]] = frozenset,
     auth_provider: Callable[[], AuthProviderKind | None] = lambda: AuthProviderKind.CLAVE_MOVIL,
     taxpayer_profile: Callable[[date], TaxpayerProfile] | None = None,
+    latest_census: Callable[[], CensalObservation | None] = lambda: None,
 ) -> AeatSyncStatusPorts:
     """Real stored values behind each port; a store a scenario does not seed answers empty."""
     return AeatSyncStatusPorts(
         profile_tax_id=profile_tax_id,
         filings=filings,
         drafts=drafts,
-        census_observation=lambda: None,
+        census_observation=latest_census,
         calendar_aeat_reader=calendar_aeat_reader,
         filed_attempt=filed_attempt,
         latest_notifications=latest_notifications,
@@ -398,6 +401,23 @@ def test_a_persistence_degradation_from_one_store_makes_only_its_area_unavailabl
     )
     wallet = _area(result, AeatSyncStatusArea.IVA_WALLET)
     assert (wallet.state, wallet.last_brought_at) == (AeatSyncAreaState.CURRENT, brought_at)
+
+
+def test_a_census_history_that_cannot_be_read_is_named_apart_from_any_other_unreadable_store(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The person recovers this one by reading the census again, so its area says which refusal it is."""
+
+    def refused() -> CensalObservation | None:
+        raise PersistenceDegradationError(CENSAL_CAPTURE_HISTORY)
+
+    result = _load(_ports(operation=authority_operation, latest_census=refused), authority_operation)
+
+    census = _area(result, AeatSyncStatusArea.CENSUS)
+    assert (census.state, census.refusal) == (
+        AeatSyncAreaState.UNAVAILABLE,
+        "aeat_sync.status.census_history_unreadable",
+    )
 
 
 @pytest.mark.parametrize(

@@ -1480,6 +1480,7 @@
 "cli.config.profile.censo.pull_withheld_notice.one": "The value for {count} field is withheld from output: {axes}. Compare it yourself against the census authority; this tool will not print it.",
 "cli.config.profile.censo.pull_withheld_notice.other": "The values for {count} fields are withheld from output: {axes}. Compare them yourself against the census authority; this tool will not print them.",
 "cli.config.profile.censo.show_help": "Read the complete saved census snapshot without contacting AEAT.",
+"cli.config.profile.censo.show_unreadable_notice": "The census saved in this profile can't be read, so it isn't shown. Read it from the AEAT again; the new copy replaces it.",
 "cli.config.profile.complete_setup.already_complete": "The profile was already declared ready; nothing was written.",
 "cli.config.profile.complete_setup.completed": "Profile declared ready to file from.",
 "cli.config.profile.complete_setup.help": "Declare the active profile ready to file from.",
@@ -2550,5 +2551,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "fe71025fa09038419326f5f1b43264d736f5682af638299fc01d80a6d1e29928"
+"source_sha256": "e359db9cf1d27466d2cfd50a5d79b16f9cd3fed36ad6abd502f05cbd2d7fb515"
 }

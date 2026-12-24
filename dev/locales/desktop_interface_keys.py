@@ -612,6 +612,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.aeat_sync.start_failed",
         "desktop.aeat_sync.start_unknown",
         "desktop.aeat_sync.state.capture_refused",
+        "desktop.aeat_sync.state.capture_unreadable",
         "desktop.aeat_sync.state.current",
         "desktop.aeat_sync.state.current_undated",
         "desktop.aeat_sync.state.never_brought",

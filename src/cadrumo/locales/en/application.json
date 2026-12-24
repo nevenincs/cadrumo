@@ -2344,6 +2344,7 @@
 "application.operator_actions.served.action.profile_arrendamiento_remove": "Remove the lease",
 "application.operator_actions.served.action.profile_ascendiente": "Review your ascendientes",
 "application.operator_actions.served.action.profile_ascendiente_edit": "Complete your ascendiente's details",
+"application.operator_actions.served.action.profile_censo_pull": "Read your census from the AEAT",
 "application.operator_actions.served.action.profile_complete_setup": "Complete your profile setup",
 "application.operator_actions.served.action.profile_create": "Create a profile",
 "application.operator_actions.served.action.profile_descendiente": "Review your descendientes",
@@ -2897,5 +2898,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7fd0a92d96d951dfe8e60048f18a8b89331c5a4d9cdbf48fa0d33edfe82d3997"
+"source_sha256": "cb49ef7a6d6f6641ad999d9eba13205a56d92ec08bd5bc556edb237d2a13a37a"
 }

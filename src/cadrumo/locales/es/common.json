@@ -786,6 +786,7 @@
 "desktop.aeat_sync.start_failed": "No se pudo iniciar. Inténtalo de nuevo.",
 "desktop.aeat_sync.start_unknown": "No se sabe si se inició. Mira antes esta página.",
 "desktop.aeat_sync.state.capture_refused": "El Borrador guardado no se puede usar. Impórtalo de nuevo.",
+"desktop.aeat_sync.state.capture_unreadable": "Los datos censales guardados no se pueden leer. Descárgalos de nuevo.",
 "desktop.aeat_sync.state.current": "Descargado el {date}",
 "desktop.aeat_sync.state.current_undated": "Al día",
 "desktop.aeat_sync.state.never_brought": "Aún no descargado",
@@ -10952,5 +10953,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "67616a452d41c4dc01452111a92e33df44a4ce5010dec858071bc7d6b9ed416f"
+"source_sha256": "2ddcb227a630993f0431c0c68b76b59951c5afbe00330e988753d0cb08ddae17"
 }

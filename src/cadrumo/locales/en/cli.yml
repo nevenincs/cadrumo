@@ -2938,6 +2938,8 @@ cli:
             Compare them yourself against the census authority; this tool will not
             print them.'
         show_help: Read the complete saved census snapshot without contacting AEAT.
+        show_unreadable_notice: The census saved in this profile can't be read, so
+          it isn't shown. Read it from the AEAT again; the new copy replaces it.
       complete_setup:
         already_complete: The profile was already declared ready; nothing was written.
         completed: Profile declared ready to file from.

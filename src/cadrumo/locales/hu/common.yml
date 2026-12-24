@@ -1481,6 +1481,7 @@ desktop:
     start_unknown: Nem tudni, hogy elindult-e. Előbb nézd meg ezt az oldalt.
     state:
       capture_refused: A mentett Borrador nem használható. Importáld újra.
+      capture_unreadable: A mentett cenzusadatok nem olvashatók. Töltsd le őket újra.
       current: 'Letöltve: {date}'
       current_undated: Naprakész
       never_brought: Még nincs letöltve

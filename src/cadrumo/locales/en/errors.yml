@@ -135,6 +135,8 @@ errors:
     row_field_template_supplied_as_input: Casillas {casilla_ids} take one value per
       detail row of {record_ids}, so they cannot be supplied as a single input value.
       Supply them as detail rows instead.
+    spending_category_unknown: The spending category {category!r} is not recognised.
+      Use the id of a category from your category catalogue, such as {example!r}.
     text_input_non_text_casillas: 'Text input supplied for non-text fields: %{casilla_ids}.'
     unknown_input_casillas: 'Unknown registry input casilla ids: {casilla_ids}.'
     unknown_text_input_casillas: 'Unknown text-input field identifiers: %{casilla_ids}.'

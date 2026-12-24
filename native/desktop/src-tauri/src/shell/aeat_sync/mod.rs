@@ -745,6 +745,11 @@ fn status_reply(profile: &str, result: &Value) -> Result<Status> {
                 Some("unavailable") if entry["refusal"] == "aeat_sync.status.capture_refused" => {
                     "capture_refused"
                 }
+                Some("unavailable")
+                    if entry["refusal"] == "aeat_sync.status.census_history_unreadable" =>
+                {
+                    "capture_unreadable"
+                }
                 Some("unavailable") => "unavailable",
                 _ => return Err(protocol()),
             };

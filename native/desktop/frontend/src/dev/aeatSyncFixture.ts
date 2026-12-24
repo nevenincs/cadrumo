@@ -23,6 +23,8 @@ export type AeatSyncMode =
   | "past_horizon"
   /** The saved Borrador cannot be used, with the count the host serves. */
   | "capture_refused"
+  /** The saved census cannot be read. */
+  | "capture_unreadable"
   /** The status read fails. */
   | "unavailable";
 
@@ -44,6 +46,19 @@ function captureRefused(now: number): AeatSyncArea[] {
     update: "import",
   };
   return mixed(now).map((area) => (area.area === "borrador" ? refused : area));
+}
+
+function captureUnreadable(now: number): AeatSyncArea[] {
+  return mixed(now).map((area) =>
+    area.area === "census"
+      ? {
+          ...area,
+          state: "capture_unreadable",
+          captured_at: null,
+          last_attempt: null,
+        }
+      : area,
+  );
 }
 
 function mixed(now: number): AeatSyncArea[] {
@@ -239,7 +254,9 @@ export function aeatSyncFixture(
               ? horizon(Date.now(), mode === "past_horizon")
               : mode === "capture_refused"
                 ? captureRefused(Date.now())
-                : mixed(Date.now()),
+                : mode === "capture_unreadable"
+                  ? captureUnreadable(Date.now())
+                  : mixed(Date.now()),
       };
       return Promise.resolve(status);
     },

@@ -1685,6 +1685,16 @@ fn a_refused_borrador_capture_is_named_by_state_and_count_without_its_tokens() {
     leaks(&text);
 }
 
+#[test]
+fn a_census_whose_saved_captures_cannot_be_read_is_named_by_state() {
+    let mut census = status_area("census", "unavailable", None);
+    census["refusal"] = json!("aeat_sync.status.census_history_unreadable");
+    let served = status_reply("p", &json!({"status": {"areas": [census]}})).unwrap();
+    assert_eq!(served.areas[0].state, "capture_unreadable");
+    let text = serde_json::to_string(&served).unwrap();
+    assert!(!text.contains("census_history_unreadable"));
+}
+
 /// A snapshot summary as the import serves it, with its identity and source
 /// the window must never see.
 fn served_snapshot(state: &str, bindings: u64, printed: u64) -> Value {

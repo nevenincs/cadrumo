@@ -3129,6 +3129,9 @@ cli:
           other: 'Els valors de {count} camps s''oculten a la sortida: {axes}. Compara''ls
             tu mateix amb l''autoritat censal; aquesta eina no els mostrarà.'
         show_help: Llegeix totes les dades censals desades sense connectar amb l'AEAT.
+        show_unreadable_notice: Les dades censals desades en aquest perfil no es poden
+          llegir, així que no es mostren. Torna-les a llegir de l'AEAT; la còpia nova
+          les substitueix.
       complete_setup:
         already_complete: El perfil ja estava declarat a punt; no s'ha escrit res.
         completed: Perfil declarat a punt per presentar.

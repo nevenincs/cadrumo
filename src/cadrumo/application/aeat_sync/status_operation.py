@@ -69,6 +69,7 @@ from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from ..user_profile.censal_readback import CENSAL_CAPTURE_HISTORY
 from ..workbench_generation_calendar import project_calendar_aeat_filing_evidence
 from .workspace import (
     AeatSyncIdentityCheck,
@@ -108,6 +109,8 @@ LIVE_SYNC_STATUS_DEFINITION_ID: Final = "live.sync.status"
 _PHASES: Final = ("sync-status.read", "sync-status.result")
 
 _STORE_UNREADABLE: Final[NamespacedId] = "aeat_sync.status.store_unreadable"
+_CENSUS_HISTORY_UNREADABLE: Final[NamespacedId] = "aeat_sync.status.census_history_unreadable"
+"""A stored record that might hold the newest census cannot be read; reading the census again replaces it."""
 _TAX_ID_MISSING: Final[NamespacedId] = "aeat_sync.status.profile_tax_id_missing"
 """The profile declares no tax number, so evidence cannot be scoped to it."""
 
@@ -383,8 +386,11 @@ def _load_aeat_sync_status(
             return read()
         except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
             raise
-        except _STORE_READ_FAILURES:
-            unreadable.update(dict.fromkeys(areas, _STORE_UNREADABLE))
+        except _STORE_READ_FAILURES as error:
+            refusal = _STORE_UNREADABLE
+            if isinstance(error, PersistenceDegradationError) and error.operation == CENSAL_CAPTURE_HISTORY:
+                refusal = _CENSUS_HISTORY_UNREADABLE
+            unreadable.update(dict.fromkeys(areas, refusal))
             return fallback
 
     tax_areas = (AeatSyncStatusArea.FILED_DECLARATIONS, AeatSyncStatusArea.IDENTITY_CHECKS)

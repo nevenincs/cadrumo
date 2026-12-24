@@ -5431,6 +5431,7 @@ application:
         profile_arrendamiento_remove: Elimina l'arrendament
         profile_ascendiente: Revisa els teus ascendents
         profile_ascendiente_edit: Completa les dades del teu ascendent
+        profile_censo_pull: Llegeix les teves dades censals de l'AEAT
         profile_complete_setup: Completa la configuració del teu perfil
         profile_create: Crea un perfil
         profile_descendiente: Revisa els teus descendents

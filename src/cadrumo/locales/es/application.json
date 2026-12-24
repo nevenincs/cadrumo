@@ -2344,6 +2344,7 @@
 "application.operator_actions.served.action.profile_arrendamiento_remove": "Elimina el arrendamiento",
 "application.operator_actions.served.action.profile_ascendiente": "Revisa tus ascendientes",
 "application.operator_actions.served.action.profile_ascendiente_edit": "Completa los datos de tu ascendiente",
+"application.operator_actions.served.action.profile_censo_pull": "Lee tus datos censales de la AEAT",
 "application.operator_actions.served.action.profile_complete_setup": "Completa la configuración de tu perfil",
 "application.operator_actions.served.action.profile_create": "Crea un perfil",
 "application.operator_actions.served.action.profile_descendiente": "Revisa tus descendientes",
@@ -2897,5 +2898,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ee6eb70f3447cd4d8fddbee0c682a8e01c7b463e08aee6ddc29244b53738775b"
+"source_sha256": "5f93a52329499990eaf98ff78f82023552545a369d50fcd064f9e46ecb8e12c1"
 }

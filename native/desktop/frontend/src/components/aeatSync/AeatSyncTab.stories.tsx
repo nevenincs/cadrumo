@@ -263,6 +263,10 @@ export const NeverBrought: Story = { args: { status: "never" } };
 export const BorradorCaptureRefused: Story = {
   args: { status: "capture_refused" },
 };
+/** The saved census cannot be read: its standing asks to download it again. */
+export const CensusCaptureUnreadable: Story = {
+  args: { status: "capture_unreadable" },
+};
 /** The status cannot be read: the failure is in the notices pane and the
  * tab's content does not move. */
 export const Unavailable: Story = { args: { status: "unavailable" } };

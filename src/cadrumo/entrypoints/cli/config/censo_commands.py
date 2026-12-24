@@ -46,9 +46,10 @@ from typing import TYPE_CHECKING, Protocol
 
 import typer
 
+from ....application.operator_actions.models import ActionReference
 from ....core.i18n.render import tr
 from ....core.json_contract import Notice, NoticeSeverity
-from ..common import emit_envelope
+from ..common import emit_envelope, resolve_notice_action
 from .censo_results import (
     CensoFactPayload,
     CensoFileIngestResult,
@@ -209,12 +210,29 @@ def censo_pull(
 
 def censo_show(ctx: typer.Context) -> None:
     """Read the latest saved census through the existing exact-profile runtime door."""
+    from ....application.user_profile.censal_prepare_operation import CensalStoredObservationState
     from .operation_censal_prepare import prepare_censal_review
 
-    observation = prepare_censal_review(ctx).observation
-    result = CensoStoredResult(observation=observation)
-    lines = ["captured\tfalse"] if observation is None else [observation.model_dump_json(indent=2)]
-    emit_envelope(ctx, command="config.profile.censo.show", result=result, lines=lines)
+    prepared = prepare_censal_review(ctx)
+    observation, state = prepared.observation, prepared.observation_state
+    result = CensoStoredResult(observation_state=state, observation=observation)
+    notices: list[Notice] = []
+    if observation is not None:
+        lines = [observation.model_dump_json(indent=2)]
+    elif state is CensalStoredObservationState.UNREADABLE:
+        lines = ["captured\tunreadable"]
+        notices.append(
+            Notice(
+                severity=NoticeSeverity.WARNING,
+                code="config.profile.censo.show.unreadable",
+                message=tr("cli.config.profile.censo.show_unreadable_notice"),
+                action=resolve_notice_action(action=ActionReference(action_id="operator.profile.censo.pull")),
+            )
+        )
+    else:
+        lines = ["captured\tfalse"]
+    lines.extend(f"{notice.severity.value.upper()}\t{notice.message}" for notice in notices)
+    emit_envelope(ctx, command="config.profile.censo.show", result=result, lines=lines, notices=notices)
 
 
 def _reviewed_adopted_payloads(

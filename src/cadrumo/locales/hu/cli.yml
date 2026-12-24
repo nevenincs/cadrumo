@@ -3113,6 +3113,9 @@ cli:
             írja ki őket.'
         show_help: A teljes mentett nyilvántartási pillanatkép megjelenítése AEAT-kapcsolat
           nélkül.
+        show_unreadable_notice: Az ebben a profilban mentett nyilvántartási adatok
+          nem olvashatók, ezért nem jelennek meg. Olvasd be őket újra az AEAT-ból;
+          az új példány lép a helyükre.
       complete_setup:
         already_complete: A profil már készként volt nyilvántartva; semmi nem került
           mentésre.

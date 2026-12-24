@@ -18,6 +18,7 @@ from __future__ import annotations
 from pydantic import model_validator
 
 from ....application.user_profile.censal_observation import CensalObservation
+from ....application.user_profile.censal_prepare_operation import CensalStoredObservationState
 from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.json_contract import OutputSchema
 from ....domain.censo.certificado import CertificadoSituacionCensal
@@ -100,8 +101,9 @@ class CensoPullResult(OutputSchema):
 
 
 class CensoStoredResult(OutputSchema):
-    """The latest persisted census capture, read without contacting AEAT."""
+    """The latest persisted census capture, read without contacting AEAT, and whether one could be read."""
 
+    observation_state: CensalStoredObservationState
     observation: CensalObservation | None
 
 

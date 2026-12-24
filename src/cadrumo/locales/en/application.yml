@@ -5184,6 +5184,7 @@ application:
         profile_arrendamiento_remove: Remove the lease
         profile_ascendiente: Review your ascendientes
         profile_ascendiente_edit: Complete your ascendiente's details
+        profile_censo_pull: Read your census from the AEAT
         profile_complete_setup: Complete your profile setup
         profile_create: Create a profile
         profile_descendiente: Review your descendientes

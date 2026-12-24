@@ -79,6 +79,8 @@ class SpendingCategoryCatalogue:
         if token not in self.all_categories:
             raise RegistryValidationError(
                 f"spending category {str(token)!r} is not declared by fact {_FACT_ID!r}",
+                translated_message="errors.calc.spending_category_unknown",
+                context={"category": str(token), "example": str(self.categories[0])},
             )
         return token
 

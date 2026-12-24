@@ -27,6 +27,7 @@ from cadrumo.application.user_profile.censal_prepare_operation import (
     CENSAL_PREPARE_OPERATION_DEFINITION_ID,
     CensalPrepareOperationProjection,
     CensalPrepareOperationRequest,
+    CensalStoredObservationState,
     build_censal_prepare_operation_definition,
     build_censal_prepare_operation_registration,
 )
@@ -354,6 +355,7 @@ def test_a_censal_review_is_still_prepared_when_the_capture_history_cannot_be_re
     assert isinstance(prepared, CensalPrepareOperationProjection)
     assert prepared.profile_id == profile_id
     assert prepared.observation is None
+    assert prepared.observation_state is CensalStoredObservationState.UNREADABLE
     assert damaged.read_text(encoding="utf-8") == "{"
 
 

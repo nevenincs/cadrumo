@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, override
 
@@ -508,8 +509,8 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         Each definition has its own name index. The first read of a definition
         builds it from the records; from then on :meth:`create` keeps it, and
         a read loads only the records it names. A record whose definition
-        cannot be read may be one of them: it is returned refused, and no
-        index is witnessed until every record can be read.
+        cannot be read may be one of them: it is returned refused beside those
+        that can, and no index is witnessed until every record can be read.
 
         Building reads the records without the journal lock, which every
         submission waits on, and misses none. A record's definition never
@@ -537,7 +538,10 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         with exclusive_file_lock(self.lock_target):
             refused = self._settle_unread_definitions_unlocked(opened_for)
             if refused:
-                return refused
+                known = tuple(operation_id for operation_id, opened in opened_for.items() if opened in definitions)
+                return tuple(
+                    sorted((*refused, *self._recovery_inventory_entries(known)), key=lambda entry: entry.operation_id)
+                )
             for definition_id, index in incomplete.items():
                 index.complete_rebuild_unlocked(
                     tuple(operation_id for operation_id, opened in opened_for.items() if opened == definition_id)
@@ -596,6 +600,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             try:
                 opened_for[operation_id] = self._read_definition(operation_id)
             except RepositoryError as error:
+                del opened_for[operation_id]
                 refused.append(self._refused_entry(operation_id, error))
         return tuple(refused)
 
@@ -843,9 +848,8 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         except ValidationError:
             return None
 
-    @staticmethod
     def _refused_entry(
-        operation_id: OperationId, error: RepositoryError, coordinates: OperationUnreadCoordinates | None = None
+        self, operation_id: OperationId, error: RepositoryError, coordinates: OperationUnreadCoordinates | None = None
     ) -> OperationRecoveryInventoryEntry:
         """Report one record that cannot be read, in the log and as its inventory entry."""
         _log.warning(
@@ -856,7 +860,21 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
             disposition=OperationRecoveryInventoryDisposition.REFUSED,
             definition_id=None,
             unread_coordinates=coordinates,
+            last_written_at=self._last_written_at(operation_id),
         )
+
+    def _last_written_at(self, operation_id: OperationId) -> datetime | None:
+        """When the record or an advance beside it was last written, from the files alone; ``None`` when not told."""
+        path = self.path_for(operation_id)
+        written: list[float] = []
+        for part in (path, advance_log_path(path)):
+            try:
+                written.append(part.stat(follow_symlinks=False).st_mtime)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return None
+        return datetime.fromtimestamp(max(written), tz=UTC) if written else None
 
     @override
     def save(self, operation: OperationJournalRecord) -> None:

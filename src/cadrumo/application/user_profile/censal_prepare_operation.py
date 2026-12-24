@@ -93,6 +93,14 @@ class CensalPrepareFieldProjection(BaseModel):
         return self
 
 
+class CensalStoredObservationState(StrEnum):
+    """Whether the profile's stored census can be offered, telling none from one that cannot be read."""
+
+    NONE = "none"
+    STORED = "stored"
+    UNREADABLE = "unreadable"
+
+
 class CensalPrepareOperationProjection(BaseModel):
     """Bounded public preparation data for one exact profile revision."""
 
@@ -102,7 +110,14 @@ class CensalPrepareOperationProjection(BaseModel):
     profile_id: UUID
     operation_request: CensalOperationRequest
     effective_fields: tuple[CensalPrepareFieldProjection, ...]
+    observation_state: CensalStoredObservationState = CensalStoredObservationState.NONE
     observation: CensalObservation | None = None
+
+    @model_validator(mode="after")
+    def _validate_observation_state(self) -> Self:
+        if (self.observation_state is CensalStoredObservationState.STORED) != (self.observation is not None):
+            raise ValueError("the stored census state and its observation disagree")
+        return self
 
     @model_validator(mode="after")
     def _validate_exact_profile_and_order(self) -> Self:
@@ -186,8 +201,12 @@ class CensalPrepareOperationExecutor:
             except PersistenceDegradationError as error:
                 # The preparation then offers no stored read to adopt, and a fresh AEAT read stays open.
                 _LOGGER.warning("censal preparation without its stored observation: %s", error)
-                observation = None
-            projection = projection.model_copy(update={"observation": observation})
+                observation, state = None, CensalStoredObservationState.UNREADABLE
+            else:
+                state = (
+                    CensalStoredObservationState.NONE if observation is None else CensalStoredObservationState.STORED
+                )
+            projection = projection.model_copy(update={"observation": observation, "observation_state": state})
         if len(canonical_json_bytes(projection.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
@@ -255,6 +274,7 @@ __all__ = [
     "CensalPrepareOperationExecutor",
     "CensalPrepareOperationProjection",
     "CensalPrepareOperationRequest",
+    "CensalStoredObservationState",
     "build_censal_prepare_operation_definition",
     "build_censal_prepare_operation_registration",
     "resolve_censal_prepare_operation_access",

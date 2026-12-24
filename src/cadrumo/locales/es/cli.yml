@@ -3148,6 +3148,9 @@ cli:
             tú mismo con la autoridad censal; esta herramienta no los mostrará.'
         show_help: Lee los datos censales guardados completos sin conectar con la
           AEAT.
+        show_unreadable_notice: Los datos censales guardados en este perfil no se
+          pueden leer, así que no se muestran. Vuelve a leerlos de la AEAT; la nueva
+          copia los sustituye.
       complete_setup:
         already_complete: El perfil ya estaba declarado listo; no se ha escrito nada.
         completed: Perfil declarado listo para presentar.

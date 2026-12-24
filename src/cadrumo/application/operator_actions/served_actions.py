@@ -116,6 +116,7 @@ ACTION_WORDS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         ),
         "operator.profile.ascendiente": "application.operator_actions.served.action.profile_ascendiente",
         "operator.profile.ascendiente.edit": "application.operator_actions.served.action.profile_ascendiente_edit",
+        "operator.profile.censo.pull": "application.operator_actions.served.action.profile_censo_pull",
         "operator.profile.complete_setup": "application.operator_actions.served.action.profile_complete_setup",
         "operator.profile.create": "application.operator_actions.served.action.profile_create",
         "operator.profile.descendiente": "application.operator_actions.served.action.profile_descendiente",

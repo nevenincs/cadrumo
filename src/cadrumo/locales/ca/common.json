@@ -786,6 +786,7 @@
 "desktop.aeat_sync.start_failed": "No s'ha pogut iniciar. Torna-ho a provar.",
 "desktop.aeat_sync.start_unknown": "No se sap si s'ha iniciat. Mira abans aquesta pàgina.",
 "desktop.aeat_sync.state.capture_refused": "El Borrador desat no es pot usar. Torna a importar-lo.",
+"desktop.aeat_sync.state.capture_unreadable": "Les dades censals desades no es poden llegir. Torna-les a baixar.",
 "desktop.aeat_sync.state.current": "Baixat el {date}",
 "desktop.aeat_sync.state.current_undated": "Al dia",
 "desktop.aeat_sync.state.never_brought": "Encara no baixat",
@@ -10952,5 +10953,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "33c138005b6995db3877f1abbd4ab705a2fdd97c0a4432d0dba7e9e3f44e1909"
+"source_sha256": "008dcf1349b4e4328f588d49d02d96246e9a4be1fe4c7878058f0c1ae96abe6d"
 }

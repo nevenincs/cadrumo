@@ -2344,6 +2344,7 @@
 "application.operator_actions.served.action.profile_arrendamiento_remove": "Töröld a bérleti szerződést",
 "application.operator_actions.served.action.profile_ascendiente": "Nézd át a felmenőidet",
 "application.operator_actions.served.action.profile_ascendiente_edit": "Egészítsd ki a felmenőd adatait",
+"application.operator_actions.served.action.profile_censo_pull": "Olvasd be a nyilvántartási adataidat az AEAT-tól",
 "application.operator_actions.served.action.profile_complete_setup": "Fejezd be a profilod beállítását",
 "application.operator_actions.served.action.profile_create": "Hozz létre egy profilt",
 "application.operator_actions.served.action.profile_descendiente": "Nézd át a leszármazottaidat",
@@ -2897,5 +2898,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9b518208ae1c498de729241a7171221eaa5658136888cbb303c20498daac3ffb"
+"source_sha256": "2b659a0cad76220c1b495d41cc8a12650281f8024ebc472c58b809b5194ccfaa"
 }

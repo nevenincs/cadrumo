@@ -786,6 +786,7 @@
 "desktop.aeat_sync.start_failed": "Couldn't start. Try again.",
 "desktop.aeat_sync.start_unknown": "Can't tell if it started. Check this page first.",
 "desktop.aeat_sync.state.capture_refused": "The saved Borrador can't be used. Import it again.",
+"desktop.aeat_sync.state.capture_unreadable": "The saved census can't be read. Download it again.",
 "desktop.aeat_sync.state.current": "Downloaded {date}",
 "desktop.aeat_sync.state.current_undated": "Up to date",
 "desktop.aeat_sync.state.never_brought": "Not downloaded yet",
@@ -10952,5 +10953,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "91cc22a1d515e56a5b09941ceaeb5f3d1dbe34ded55b0c4344820cd158f8bf13"
+"source_sha256": "495b4ea9b4a32066cace4a3020a87f5212596ae4f85c1aa4dc5e32c99fe28eb7"
 }

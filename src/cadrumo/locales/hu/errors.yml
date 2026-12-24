@@ -143,6 +143,9 @@ errors:
     row_field_template_supplied_as_input: A(z) {casilla_ids} mezők a(z) {record_ids}
       minden részletsorában külön értéket kapnak, ezért nem adhatók meg egyetlen bemeneti
       értékként. Add meg őket részletsorokként.
+    spending_category_unknown: A(z) {category!r} kiadási kategória nem ismert. Add
+      meg a kategóriakatalógusodban szereplő egyik kategória azonosítóját, például
+      {example!r}.
     text_input_non_text_casillas: 'Szöveges bemenet érkezett nem szöveges mezőkhöz:
       %{casilla_ids}.'
     unknown_input_casillas: 'Ismeretlen nyilvántartási bemeneti mező-azonosítók: {casilla_ids}.'

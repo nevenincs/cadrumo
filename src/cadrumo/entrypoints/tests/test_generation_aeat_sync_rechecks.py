@@ -13,7 +13,7 @@ import json
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -272,6 +272,26 @@ def test_a_damaged_census_record_makes_an_indexed_read_unavailable(tmp_path: Pat
 
         with pytest.raises(PersistenceDegradationError, match="censal_capture_history"):
             census()
+
+
+@pytest.mark.parametrize("damaged", ["c", "a"], ids=["census-record", "record-of-another-operation"])
+def test_reading_the_census_again_replaces_a_record_that_cannot_be_read(tmp_path: Path, damaged: str) -> None:
+    """The new capture is later than anything the damaged record holds, so it answers and the record stays as it is."""
+    with _profile(tmp_path) as operands:
+        _other_operations("a", operands=operands)
+        _capture_census("c" * 64, operands, _observation(0))
+        path = OperationJournalRepository(storage_root=effective_storage_root())._repository.path_for(damaged * 64)
+        _truncate(path)
+        stored = path.read_bytes()
+        census = _CountedCensus()
+        with pytest.raises(PersistenceDegradationError, match="censal_capture_history"):
+            census()
+
+        read_again = _observation(0).model_copy(update={"captured_at": datetime.now(UTC) + timedelta(seconds=1)})
+        _capture_census("d" * 64, operands, read_again)
+
+        assert census() == read_again
+        assert path.read_bytes() == stored
 
 
 def _generation_door(

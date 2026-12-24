@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Final
 from uuid import UUID
 
 from ...core.errors.hierarchy import InternalInvariantError
@@ -17,6 +18,9 @@ from ..persistence_errors import PersistenceDegradationError
 from .censal_observation import CensalObservation
 from .censal_operation import CENSAL_OPERATION_DEFINITION_ID, CensalOperationResult, CensalReviewedOperand
 from .censal_preview_operation import CENSAL_PREVIEW_OPERATION_DEFINITION_ID, CensalPreviewOperationResult
+
+CENSAL_CAPTURE_HISTORY: Final = "censal_capture_history"
+"""The read that fails when an unreadable record might hold a newer census than every readable one."""
 
 type CensalObservationReader = Callable[[UUID], Awaitable[CensalObservation | None]]
 
@@ -43,13 +47,13 @@ async def read_latest_censal_observation(
     Only the journal records opened for a census definition are read; one that
     cannot be read, or whose definition cannot, might hold a newer capture, so
     the lookup says its history is unavailable instead of answering from the
-    others; each caller degrades that one read. Among captures of one instant
-    the first in identifier order answers.
+    others; each caller degrades that one read. A capture taken after the
+    unreadable record was last written is newer than anything that record
+    holds, so it answers: reading the census again is the way out. Among
+    captures of one instant the first in identifier order answers.
     """
     subjects = _census_subjects(profile_id)
     captures = await journal.definition_inventory(definition_ids=frozenset(subjects))
-    if any(entry.disposition is OperationRecoveryInventoryDisposition.REFUSED for entry in captures):
-        raise PersistenceDegradationError("censal_capture_history")
     latest: CensalObservation | None = None
     for entry in captures:
         if entry.disposition is not OperationRecoveryInventoryDisposition.TERMINAL:
@@ -58,6 +62,11 @@ async def read_latest_censal_observation(
         observation = await _snapshot_observation(snapshot, profile_id, subjects, operands)
         if observation is not None and (latest is None or observation.captured_at > latest.captured_at):
             latest = observation
+    for entry in captures:
+        if entry.disposition is OperationRecoveryInventoryDisposition.REFUSED and (
+            latest is None or entry.last_written_at is None or latest.captured_at <= entry.last_written_at
+        ):
+            raise PersistenceDegradationError(CENSAL_CAPTURE_HISTORY)
     return latest
 
 

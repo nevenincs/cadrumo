@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.categories.spending_category_catalogue import spending_category_tokens
@@ -24,6 +25,13 @@ def _category_tokens() -> tuple[SpendingCategory, ...]:
     """Project the canonical category vocabulary through one pinned authority."""
     with bundled_indexed_authority().operation() as operation:
         return spending_category_tokens(authority=operation)
+
+
+def _unknown_category_words(category: str) -> str:
+    """The refusal in English: the rejected value and one id the catalogue accepts."""
+    return tr(
+        "errors.calc.spending_category_unknown", locale="en", category=category, example=_category_tokens()[0].value
+    )
 
 
 def test_categories_command_lists_the_canonical_spending_taxonomy(
@@ -80,8 +88,7 @@ def test_classify_rejects_an_invented_category_id(tmp_path: Path) -> None:
     )
     assert result.exit_code != 0
     flat = " ".join(result.output.split())
-    assert "Unrecognised --category-id 'ventas_actividad'" in flat, result.output
-    assert any(category.value in flat for category in _category_tokens())
+    assert _unknown_category_words("ventas_actividad") in flat, result.output
 
 
 def test_classify_accepts_a_canonical_category_id(tmp_path: Path) -> None:
@@ -200,6 +207,4 @@ def test_invalid_category_error_shows_a_concrete_valid_example(
         ],
     )
     assert result.exit_code != 0
-    valid_ids = {category.value for category in _category_tokens()}
-    assert "Unrecognised --category-id 'office:material_oficina'" in result.output, result.output
-    assert any(category_id in result.output for category_id in valid_ids)
+    assert _unknown_category_words("office:material_oficina") in " ".join(result.output.split()), result.output

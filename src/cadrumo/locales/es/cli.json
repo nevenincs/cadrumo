@@ -1480,6 +1480,7 @@
 "cli.config.profile.censo.pull_withheld_notice.one": "El valor de {count} campo se oculta en la salida: {axes}. Compáralo tú mismo con la autoridad censal; esta herramienta no lo mostrará.",
 "cli.config.profile.censo.pull_withheld_notice.other": "Los valores de {count} campos se ocultan en la salida: {axes}. Compáralos tú mismo con la autoridad censal; esta herramienta no los mostrará.",
 "cli.config.profile.censo.show_help": "Lee los datos censales guardados completos sin conectar con la AEAT.",
+"cli.config.profile.censo.show_unreadable_notice": "Los datos censales guardados en este perfil no se pueden leer, así que no se muestran. Vuelve a leerlos de la AEAT; la nueva copia los sustituye.",
 "cli.config.profile.complete_setup.already_complete": "El perfil ya estaba declarado listo; no se ha escrito nada.",
 "cli.config.profile.complete_setup.completed": "Perfil declarado listo para presentar.",
 "cli.config.profile.complete_setup.help": "Declara que el perfil activo está listo para presentar.",
@@ -2550,5 +2551,5 @@
 "cli.root.version_help": "Mostrar el número de versión y salir."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "affd25671d9698d68e781f1f33143d78a9596f45ab22fef330549e161d8e34a9"
+"source_sha256": "1875e0b6a8087bb4f323d353559d11991469dacb16e1f0b6c7ade618cef9a75c"
 }

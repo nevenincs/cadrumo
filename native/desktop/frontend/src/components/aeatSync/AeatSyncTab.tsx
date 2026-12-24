@@ -88,8 +88,8 @@ function SyncBody({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The status pane's quiet word for an area, only where there is something
- * to do: its last download did not finish, or its saved Borrador has to be
- * imported again. */
+ * to do: its last download did not finish, or its saved copy has to be
+ * brought again. */
 function attention(
   t: Translate,
   locale: string,
@@ -98,6 +98,8 @@ function attention(
 ): string | null {
   if (area.state === "capture_refused")
     return t("desktop.aeat_sync.state.capture_refused");
+  if (area.state === "capture_unreadable")
+    return t("desktop.aeat_sync.state.capture_unreadable");
   const attempt = area.last_attempt;
   if (attempt?.outcome !== "failed" && attempt?.outcome !== "unknown")
     return null;

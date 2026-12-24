@@ -66,6 +66,7 @@
 "errors.calc.previous_filing_casillas_unobserved": "A tárolt Modelo {source_modelo} bevallásodban ({source_filing_year}, {source_period}) nem szerepelnek a(z) {casilla_ids} mezők, amelyeket ez a számítás belőle visz tovább. Egy mező, amely nem szerepel, ismeretlen, nem nulla: rögzítsd vagy vedd fel azt a bevallást ezekkel a mezőkkel, majd számolj újra.",
 "errors.calc.relation_value_missing": "A(z) {relation_id} relációnak nincs megadott értéke.",
 "errors.calc.row_field_template_supplied_as_input": "A(z) {casilla_ids} mezők a(z) {record_ids} minden részletsorában külön értéket kapnak, ezért nem adhatók meg egyetlen bemeneti értékként. Add meg őket részletsorokként.",
+"errors.calc.spending_category_unknown": "A(z) {category!r} kiadási kategória nem ismert. Add meg a kategóriakatalógusodban szereplő egyik kategória azonosítóját, például {example!r}.",
 "errors.calc.text_input_non_text_casillas": "Szöveges bemenet érkezett nem szöveges mezőkhöz: %{casilla_ids}.",
 "errors.calc.unknown_input_casillas": "Ismeretlen nyilvántartási bemeneti mező-azonosítók: {casilla_ids}.",
 "errors.calc.unknown_text_input_casillas": "Ismeretlen szövegbeviteli mezőazonosítók: %{casilla_ids}.",
@@ -1131,5 +1132,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5bb4cb5638d16e999fe8cb351a6e7c2127b46f6c1a7232c8139f7e5b20b6571a"
+"source_sha256": "9ca6ef9f43320fe351f3c07fc311832eab0972f5b8ff3d5bb06148bfd4741e20"
 }

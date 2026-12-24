@@ -1498,6 +1498,8 @@ desktop:
     start_unknown: No se sap si s'ha iniciat. Mira abans aquesta pàgina.
     state:
       capture_refused: El Borrador desat no es pot usar. Torna a importar-lo.
+      capture_unreadable: Les dades censals desades no es poden llegir. Torna-les
+        a baixar.
       current: Baixat el {date}
       current_undated: Al dia
       never_brought: Encara no baixat

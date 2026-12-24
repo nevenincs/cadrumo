@@ -5377,6 +5377,7 @@ application:
         profile_arrendamiento_remove: Töröld a bérleti szerződést
         profile_ascendiente: Nézd át a felmenőidet
         profile_ascendiente_edit: Egészítsd ki a felmenőd adatait
+        profile_censo_pull: Olvasd be a nyilvántartási adataidat az AEAT-tól
         profile_complete_setup: Fejezd be a profilod beállítását
         profile_create: Hozz létre egy profilt
         profile_descendiente: Nézd át a leszármazottaidat
