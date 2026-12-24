@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from pydantic import JsonValue, ValidationError
@@ -13,6 +13,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
     OperationResultProjectionRefusalCode,
+    OperationResultProjectionRefusalV1,
     OperationResultProjectionRequestV1,
 )
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -130,6 +131,14 @@ def is_stale_revision_page(page: ProjectionPage) -> bool:
     except ValueError:
         return False
     return isinstance(document, dict) and is_stale_revision(document)
+
+
+def still_running_document() -> dict[str, JsonValue]:
+    """The refusal of a result read of an operation that has not settled, as the runtime itself words it."""
+    refusal = OperationResultProjectionRefusalV1(
+        code=OperationResultProjectionRefusalCode.OPERATION_NOT_TERMINAL, requested_version=1, diagnostic_ref=None
+    )
+    return cast(dict[str, JsonValue], refusal.model_dump(mode="json"))
 
 
 def document_with_refusal_words(

@@ -20,6 +20,8 @@ from cadrumo.application.operations.frontend_requests import (
     OperationResponseApplyRequestV1,
     OperationResponseControlRequestV1,
     OperationResponseRejectRequestV1,
+    OperationResultProjectionRefusalCode,
+    OperationResultProjectionRequestV1,
     OperationReviewProjectionRequestV1,
 )
 from cadrumo.application.operations.operation_pages import operation_destination
@@ -62,7 +64,11 @@ from cadrumo_client.contracts.operation_access import (
     OperationSubmit,
     OperationSubmitted,
 )
-from cadrumo_client.contracts.projection_pages import ProjectionPageRequest
+from cadrumo_client.contracts.projection_pages import (
+    ProjectionPageRequest,
+    encode_projection_document,
+    project_encoded_page,
+)
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.operation_changes import OperationChanges
@@ -84,6 +90,7 @@ from .result_request import (
     is_stale_revision_page,
     published_recovery_actions,
     resolve_result_request,
+    still_running_document,
     stopped_operation_code,
     stopped_operation_detail,
     stopped_operation_recovery,
@@ -852,6 +859,46 @@ _REVISION_RETRIES: Final = 5
 """How many times a result read follows an operation whose revision moved while it was being read."""
 
 
+def _followed_read[ReadT](
+    client: FrontendClient,
+    binding: _Binding,
+    named: dict[str, Any],
+    deadline: float,
+    read: Callable[[OperationResultProjectionRequestV1], ReadT],
+    is_stale: Callable[[ReadT], bool],
+    *,
+    observed: OperationObserved | None = None,
+) -> tuple[OperationResultProjectionRequestV1, OperationPublicProjectionV1 | None, ReadT | None]:
+    """Read a result at the operation's own revision, following it while it settles.
+
+    The runtime refuses a read as stale only once the operation has settled
+    past the revision the read named, as one that is finishing does between
+    its observation and the read. Unless the caller named that revision
+    itself, the operation is observed again and read at the revision it has
+    now. The read is ``None`` when every observation still showed the
+    operation unsettled: that, not a revision the caller never named, is the
+    state to answer with.
+    """
+    request, projection = resolve_result_request(client, binding.contracts, named, deadline, observed=observed)
+    released = read(request)
+    if "terminal_revision" in named:
+        return request, projection, released
+    for _again in range(_REVISION_RETRIES):
+        if not is_stale(released):
+            return request, projection, released
+        refused = request
+        request, projection = resolve_result_request(client, binding.contracts, named, deadline)
+        if request == refused and _settled(projection):
+            # A settled operation never moves again, so another read would answer the same.
+            return request, projection, released
+        released = read(request)
+    return request, projection, released if _settled(projection) or not is_stale(released) else None
+
+
+def _settled(projection: OperationPublicProjectionV1 | None) -> bool:
+    return projection is not None and projection.lifecycle is OperationLifecycle.TERMINAL
+
+
 def _result(
     client: FrontendClient,
     binding: _Binding,
@@ -865,19 +912,19 @@ def _result(
     The document's own outcome says only that the read succeeded. How the
     operation ended is its observed terminal condition, lifted beside the
     document as ``operation_outcome`` with the refusal code of a refused one,
-    so a refused operation is never read as a success.
+    so a refused operation is never read as a success. An operation that has
+    not settled has its ``lifecycle`` there instead.
     """
-    request, projection = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
-    document = client.read_result_document(request, deadline=deadline)
-    for _again in range(_REVISION_RETRIES):
-        if "terminal_revision" in args["result"] or not is_stale_revision(document):
-            break
-        # The operation moved on between its observation and this read, as one that is finishing does.
-        refused = request
-        request, projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
-        if request == refused:
-            break
-        document = client.read_result_document(request, deadline=deadline)
+    request, projection, released = _followed_read(
+        client,
+        binding,
+        args["result"],
+        deadline,
+        lambda read: client.read_result_document(read, deadline=deadline),
+        is_stale_revision,
+        observed=observed,
+    )
+    document = still_running_document() if released is None else released
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
     if projection is None:
         projection = _concluded_projection(client, request.operation_id, deadline)
@@ -891,6 +938,8 @@ def _result(
         reply["record"] = record
     if (code := stopped_operation_code(document)) is not None:
         reply["code"] = code
+        if code == OperationResultProjectionRefusalCode.OPERATION_NOT_TERMINAL.value and projection is not None:
+            reply["lifecycle"] = projection.lifecycle.value
     detail = stopped_operation_detail(client, request, document, deadline)
     recovery: tuple[str, tuple[str, ...]] | None = None
     if detail is not None:
@@ -921,16 +970,16 @@ def _concluded_projection(
 
 def _result_page(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
     page = parse_model(ProjectionPageRequest, args["page"])
-    request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
-    released = client.read_result_page(request, page, deadline=deadline)
-    for _again in range(_REVISION_RETRIES):
-        if "terminal_revision" in args["result"] or not is_stale_revision_page(released):
-            break
-        refused = request
-        request, _projection = resolve_result_request(client, binding.contracts, args["result"], deadline)
-        if request == refused:
-            break
-        released = client.read_result_page(request, page, deadline=deadline)
+    _request, _projection, released = _followed_read(
+        client,
+        binding,
+        args["result"],
+        deadline,
+        lambda read: client.read_result_page(read, page, deadline=deadline),
+        is_stale_revision_page,
+    )
+    if released is None:
+        released = project_encoded_page(encode_projection_document(still_running_document()), page)
     return {"outcome": "reply", "page": public_value(released)}
 
 
