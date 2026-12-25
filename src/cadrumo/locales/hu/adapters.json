@@ -55,8 +55,6 @@
 "adapters.inbound.financial.providers.pdf_statement.errors.parse_failed": "Nem sikerült elemezni a PDF-kivonatot. A forrás elérési útja ki lett takarva a diagnosztikából.",
 "adapters.inbound.justificante.errors.parse_failed": "Nem sikerült elemezni az igazolás PDF-et. A forrás elérési útja ki lett takarva a diagnosztikából.",
 "adapters.inbound.pdf.errors.hash_failed": "Nem sikerült kiszámítani a PDF ellenőrzőösszegét.",
-"adapters.notificacion.errors.sancion_does_not_reconcile": "A szankciós dokumentumon nyomtatott összegek nem egyeznek, ezért a beolvasás elutasításra került. Ellenőrizd a dokumentumot kézzel.",
-"adapters.notificacion.errors.sancion_incomplete": "A szankciós dokumentumot nem sikerült teljesen beolvasni. Nyisd meg a székhelyen, és ellenőrizd kézzel.",
 "adapters.outbound.calculation_summary_pdf.errors.tag_plan_mismatch": "A számítási összesítő megrajzolt oldalai nem egyeznek a címkézési tervvel a(z) {page}. oldalon ({detail}); az összesítő elkészítése elutasítva a pontatlan címkézés helyett.",
 "adapters.outbound.storage._factory.errors.drive_root_missing": "Az aktív profilhoz még nem jött létre Google Drive-mappa. Futtasd először: `cadrumo-runtime config google login`.",
 "adapters.outbound.storage._factory.errors.google_auth_import_failed": "A google-auth függőség nem importálható; futtasd: `uv sync`, majd próbáld újra.",
@@ -137,5 +135,5 @@
 "adapters.sede.errors.submitted_file_layout_parse_failed": "A benyújtott fájlt nem sikerült beolvasni a nyomtatvány hivatalos rekordszerkezete szerint, így egyetlen rovatérték sem került ki belőle. A szerkezet és a benyújtott fájl nem ért egyet abban, hogy a fájl mely rekordokat tartalmazza."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "aacc3b7cd9915a87a16035d2949155368f357b2a958291233033274deee767e2"
+"source_sha256": "e398d229e785af19206bba6190b102f4af6801319e4368cce5eec976e4ab252e"
 }

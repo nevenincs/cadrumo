@@ -20,11 +20,9 @@ from ....application.live.notification_document_capture_operation import Notific
 from ....application.live.notification_document_read_operation import (
     NotificationDocumentHistoryEntryPublicV1,
     NotificationDocumentHistoryPublicResultV1,
-    NotificationDocumentSancionPublicV1,
     NotificationDocumentViewPublicResultV1,
 )
-from ....application.live.notification_ports import NotificationParseRefusal
-from ....core.json_contract import Notice, NoticeSeverity
+from ....core.json_contract import Notice
 from ....core.operations import OperationEffect, OperationTerminalCondition
 from ....tests.aeat_literal_fixtures import NOTIFICATION_DETALLE_SEDE_URL_FIXTURE
 from .. import app_live_notifications_commands as handler
@@ -85,38 +83,7 @@ _OPERATION_ID = "a" * 64
 _DETAIL_URL = f"{NOTIFICATION_DETALLE_SEDE_URL_FIXTURE}?ncc=2699101808461"
 
 
-class _NotificationDocumentShared(TypedDict):
-    """Common typed fields passed to notification document payload models."""
-
-    bucket_id: str
-    certificado_id: str
-    attachment_id: str
-    document_sha256: str
-    byte_size: int
-    source_url: str
-    fetched_at: datetime
-
-
-def _sancion(certificado_id: str) -> NotificationDocumentSancionPublicV1:
-    """Build a synthetic public projection with decimal scale preserved."""
-    return NotificationDocumentSancionPublicV1(
-        certificado_id=certificado_id,
-        clave_liquidacion="clv-001",
-        referencia="SANC-2025-001",
-        nif="12345678Z",
-        objeto_tributario="sancion",
-        base_sancion="1000.00",
-        porcentaje_minimo="50.00",
-        sancion_resultante="500.00",
-        reduccion_conformidad="50.00",
-        reduccion_pronto_pago=None,
-        diferencia="450.00",
-        importe_a_ingresar="450.00",
-        document_sha256="d" * 64,
-    )
-
-
-def _view_projection(*, parsed: bool = False) -> NotificationDocumentViewPublicResultV1:
+def _view_projection() -> NotificationDocumentViewPublicResultV1:
     return NotificationDocumentViewPublicResultV1(
         bucket_id=str(_PROFILE),
         certificado_id=_CERT,
@@ -125,9 +92,6 @@ def _view_projection(*, parsed: bool = False) -> NotificationDocumentViewPublicR
         byte_size=123,
         source_url=_DETAIL_URL,
         fetched_at=datetime(2025, 3, 6, 7, 8, tzinfo=UTC),
-        sancion_parsed=parsed,
-        sancion=_sancion(_CERT) if parsed else None,
-        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
     )
 
@@ -137,12 +101,14 @@ def _history_projection(*, count: int = 2) -> NotificationDocumentHistoryPublicR
         NotificationDocumentHistoryEntryPublicV1(
             certificado_id=_CERT,
             fetched_at=datetime(2025, 3, 6, 7, 8, tzinfo=UTC),
-            sancion=_sancion(_CERT),
+            byte_size=123,
+            document_sha256="d" * 64,
         ),
         NotificationDocumentHistoryEntryPublicV1(
             certificado_id=_CERT2,
             fetched_at=datetime(2025, 3, 5, 7, 8, tzinfo=UTC),
-            sancion=_sancion(_CERT2),
+            byte_size=123,
+            document_sha256="d" * 64,
         ),
     )
     return NotificationDocumentHistoryPublicResultV1(
@@ -226,8 +192,8 @@ def test_document_view_reads_registered_projection_without_aeat_preflight(monkey
     result = envelopes[0]["result"]
     assert isinstance(result, NotificationDocumentViewResult)
     assert result.certificado_id == _CERT
-    assert result.sancion_parsed is False
-    assert "sancion_parsed\tFalse" in envelopes[0]["lines"]
+    assert result.document_sha256 == result.attachment_id
+    assert envelopes[0]["notices"] == ()
     assert "auth_preflight" not in envelopes[0]["lines"]
 
 
@@ -253,33 +219,6 @@ def test_document_view_refuses_a_certificado_that_is_not_in_custody(monkeypatch:
     assert refused.value.context["reason"] == "notification_document_not_found"
 
 
-def test_document_view_reports_an_unparsed_document_identically_in_json_and_text(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The same unparsed notice value feeds the JSON envelope and text line."""
-    envelopes = _capture_envelope(monkeypatch)
-    monkeypatch.setattr(
-        handler, "read_notification_document_view_for_cli", lambda *_args, **_kwargs: _view_read(_view_projection())
-    )
-
-    handler.notifications_document_view(_context(), _CERT)
-
-    assert len(envelopes) == 1
-    emitted = envelopes[0]
-    result = emitted["result"]
-    assert isinstance(result, NotificationDocumentViewResult)
-    assert result.sancion is None
-    assert result.sancion_parsed is False
-    assert result.parse_refusal == NotificationParseRefusal.DOCUMENT_UNREADABLE
-    assert result.document_sha256 == result.attachment_id
-    notices = emitted["notices"]
-    unparsed = [notice for notice in notices if notice.code == "live.notifications.document.unparsed"]
-    assert len(unparsed) == 1
-    assert unparsed[0].severity is NoticeSeverity.INFO
-    assert unparsed[0].context == {"certificado_id": _CERT, "parse_refusal": "document_unreadable"}
-    assert f"notice\tlive.notifications.document.unparsed\t{unparsed[0].message}" in emitted["lines"]
-
-
 def test_document_pull_preserves_comparecencia_and_already_in_custody_notices(monkeypatch: pytest.MonkeyPatch) -> None:
     projection = NotificationDocumentCapturePublicResultV1(
         bucket_id=str(_PROFILE),
@@ -289,9 +228,6 @@ def test_document_pull_preserves_comparecencia_and_already_in_custody_notices(mo
         byte_size=123,
         source_url=_DETAIL_URL,
         fetched_at=datetime(2025, 3, 6, 7, 8, tzinfo=UTC),
-        sancion_parsed=False,
-        sancion=None,
-        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
         already_in_custody=True,
     )
@@ -319,7 +255,6 @@ def test_document_pull_preserves_comparecencia_and_already_in_custody_notices(mo
     assert set(by_code) == {
         "live.notifications.document.comparecencia_guarded",
         "live.notifications.document.already_in_custody",
-        "live.notifications.document.unparsed",
     }
     assert by_code["live.notifications.document.comparecencia_guarded"].context == {
         "certificado_id": _CERT,
@@ -333,46 +268,7 @@ def test_document_pull_preserves_comparecencia_and_already_in_custody_notices(mo
     assert any(line.startswith("notice\tlive.notifications.document.already_in_custody\t") for line in emitted["lines"])
 
 
-def test_a_document_payload_cannot_claim_a_reading_it_does_not_carry() -> None:
-    """The wire flag must agree with the reading it summarises, or the payload refuses.
-
-    ``sancion_parsed`` exists nowhere but on this schema, so this is the only
-    layer that can hold it to its definition, and a payload asserting a reading
-    it does not carry would send a JSON client after figures that are not
-    there.
-
-    That a document carries either a reading or the reason there is none is a
-    rule about the stored record, not about this projection, and it is enforced
-    on ``NotificationDocumentRecord`` rather than restated here.
-    """
-    from ..app_live_notifications_results import NotificationDocumentPullResult, NotificationDocumentViewResult
-
-    shared: _NotificationDocumentShared = {
-        "bucket_id": "00000000-0000-4000-8000-000000000000",
-        "certificado_id": _CERT,
-        "attachment_id": "a" * 64,
-        "document_sha256": "a" * 64,
-        "byte_size": 12,
-        "source_url": _DETAIL_URL,
-        "fetched_at": datetime(2026, 8, 1, tzinfo=UTC),
-    }
-    with pytest.raises(ValidationError):
-        NotificationDocumentViewResult(
-            **shared, sancion_parsed=True, sancion=None, parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE
-        )
-
-    refused = NotificationDocumentPullResult(
-        **shared,
-        sancion_parsed=False,
-        sancion=None,
-        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
-        already_in_custody=True,
-    )
-    assert refused.already_in_custody is True
-    assert refused.mode == "read"
-
-
-def test_document_history_lists_registered_parsed_documents_without_a_total(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_document_history_lists_the_stored_documents_without_a_total(monkeypatch: pytest.MonkeyPatch) -> None:
     envelopes = _capture_envelope(monkeypatch)
     monkeypatch.setattr(
         handler,
@@ -390,28 +286,11 @@ def test_document_history_lists_registered_parsed_documents_without_a_total(monk
     assert {row.certificado_id for row in result.documents} == {_CERT, _CERT2}
     dumped = result.model_dump(mode="json")
     assert not any("total" in key.casefold() or "balance" in key.casefold() for key in dumped)
-    notices = emitted["notices"]
-    history = [notice for notice in notices if notice.code == "live.notifications.document.history_not_balance"]
-    assert len(history) == 1
-    assert history[0].context == {"document_count": "2", "total_computed": "false"}
-    lines = emitted["lines"]
-    for field in (
-        "clave_liquidacion",
-        "referencia",
-        "objeto_tributario",
-        "base_sancion",
-        "porcentaje_minimo",
-        "sancion_resultante",
-        "reduccion_conformidad",
-        "reduccion_pronto_pago",
-        "diferencia",
-        "importe_a_ingresar",
-    ):
-        assert any(line.startswith(f"{field}\t") for line in lines)
-    assert "base_sancion\t1000.00" in lines
+    assert emitted["notices"] == ()
+    assert f"document_sha256\t{'d' * 64}" in emitted["lines"]
 
 
-def test_empty_document_history_still_carries_the_no_balance_notice(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_empty_document_history_lists_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     envelopes = _capture_envelope(monkeypatch)
     monkeypatch.setattr(
         handler,
@@ -426,5 +305,3 @@ def test_empty_document_history_still_carries_the_no_balance_notice(monkeypatch:
     result = emitted["result"]
     assert isinstance(result, NotificationDocumentHistoryResult)
     assert result.documents == []
-    notices = emitted["notices"]
-    assert any(notice.code == "live.notifications.document.history_not_balance" for notice in notices)

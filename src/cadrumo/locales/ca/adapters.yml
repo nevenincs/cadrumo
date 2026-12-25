@@ -134,12 +134,6 @@ adapters:
     pdf:
       errors:
         hash_failed: No s'ha pogut calcular l'empremta del PDF.
-  notificacion:
-    errors:
-      sancion_does_not_reconcile: Els imports impresos al document de sanció no quadren,
-        per la qual cosa s'ha rebutjat la lectura. Comprova el document a mà.
-      sancion_incomplete: El document de sanció no s'ha pogut llegir completament.
-        Obre'l a la seu i comprova'l a mà.
   outbound:
     calculation_summary_pdf:
       errors:

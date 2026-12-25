@@ -36,7 +36,6 @@ from ..notification_document_capture_operation import (
     build_notification_document_capture_registration,
 )
 from ..notification_documents import NotificationDocumentCustody, NotificationDocumentRecord
-from ..notification_ports import NotificationParseRefusal
 from ..notifications import NotificationsCaptureOutcome, PersistedNotificationsSnapshot
 from ..notifications_capture_operation import (
     NOTIFICATIONS_CAPTURE_DEFINITION_ID,
@@ -181,8 +180,6 @@ def test_notification_document_capture_releases_a_session_only_refresh(monkeypat
         byte_size=47,
         source_url=SEDE_EXAMPLE_URL_FIXTURE,
         fetched_at=_NOW,
-        sancion=None,
-        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
     async def pull(**kwargs: object) -> NotificationDocumentCustody:

@@ -1998,6 +1998,15 @@ application:
           documents desats. Indica l'identificador complet.
         document_row_mismatch: Aquest document pertany a una altra notificació i no
           s'ha desat.
+        message_document_altered: El document desat d'aquest missatge ja no coincideix
+          amb la seva empremta, així que no se'n mostra el text.
+        message_not_openable: 'Aquest missatge no es pot obrir aquí: ja no està pendent
+          d''obrir, o un intent anterior el va poder obrir. Actualitza la llista de
+          missatges per veure com està.'
+        message_page_missing: 'La pàgina {page} no existeix: el document en té {page_count}.'
+        notice_outdated: L'avís legal que vas acceptar ha canviat. Llegeix l'actual
+          i accepta'l de nou.
+        opening_not_found: No hi ha cap acceptació desada per a aquest missatge.
         snapshot_id_blank: L'identificador de la instantània de notificacions no pot
           estar buit.
         snapshot_not_found: Cap instantània de notificacions no coincideix amb l'identificador
@@ -5539,6 +5548,7 @@ application:
         live_justificante: Justificant del Model %{modelo}, %{period}, llegit a l'AEAT
         local_justificante: 'Model %{modelo}, %{period}: justificant llegit d''un
           PDF local'
+        message_subject_not_stated: Missatge de l'AEAT sense assumpte
         message_waiting: 'Pendent a l''AEAT, compta com a notificada el %{date} com
           a molt aviat: %{subject}'
       holiday_coverage:

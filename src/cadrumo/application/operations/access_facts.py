@@ -124,6 +124,7 @@ _LOCAL_READS: Final = (
     "live.notifications.document.view",
     "live.notifications.latest",
     "live.notifications.list",
+    "live.notifications.message.read",
     "live.notifications.messages",
     "live.notifications.show",
     "live.sync.status",
@@ -417,6 +418,7 @@ _NETWORK_WRITES: Final = (
     "live.justificante.capture",
     "live.notifications.capture",
     "live.notifications.document.capture",
+    "live.notifications.open-message",
     # The person browses the Sede and the view publishes the session it ends with.
     "live.sede.view",
     "live.verify.nif-iva",

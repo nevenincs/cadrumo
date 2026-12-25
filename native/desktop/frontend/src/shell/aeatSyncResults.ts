@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { AeatSyncAreaId } from "./aeatSync";
-import type { NotificationDocumentViewPublicResultV1 } from "./notificationDocumentContract";
+import type {
+  NotificationMessagePublicV1,
+  NotificationMessagesPublicResultV1,
+} from "./notificationDocumentContract";
 import type {
   AeatSyncOutcome,
   AeatSyncReason,
@@ -8,6 +11,7 @@ import type {
   FiledRowAction,
   FiledRowActionSettled,
   FiledRowActionView,
+  MessageOpened,
 } from "./aeatSyncContract";
 import type { BorradorGuidePort } from "./borradorGuideContract";
 
@@ -16,7 +20,7 @@ import type { BorradorGuidePort } from "./borradorGuideContract";
 // records, the notification list and the Borrador import. Everything here is
 // read from AEAT or from the profile; nothing is filed or sent. The host
 // serves closed states and counts, never an operation or record identifier,
-// except the AEAT reference a read notification's document is opened by.
+// except the AEAT reference a message is opened by.
 
 /** One part of a read that failed: the year of filed declarations, where
  * the part is one year. */
@@ -93,25 +97,57 @@ export type FiledRow = {
   actions: FiledRowActionView[];
 };
 
-export type NotificationRow = {
-  subject: string;
-  /** An ISO date the notification reached the person's mailbox at AEAT. */
-  received_on: string;
-  read: boolean;
-  /** An ISO date; null while unread. */
-  read_on: string | null;
-  /** The AEAT reference its document is opened by; null while unread, as
-   * opening the document could count as receiving the notification. */
-  document: string | null;
+/** One AEAT message as the application serves it, without who it is
+ * addressed to. Every text is the AEAT's own column, shown as it is. */
+export type AeatMessage = Omit<
+  NotificationMessagePublicV1,
+  "recipient_nif" | "recipient_name"
+>;
+
+/** The messages of the latest reading of AEAT's list, newest first.
+ * `captured_at` is null where the list was never read. */
+export type AeatMessages = Omit<
+  NotificationMessagesPublicResultV1,
+  "bucket_id" | "messages"
+> & { messages: readonly AeatMessage[] };
+
+/** Which notice a message is opened under. */
+export type MessageNotice = NonNullable<AeatMessage["open_notice"]>;
+
+/** The person's acceptance of the notice shown for one message. */
+export type AeatMessageAcceptance = {
+  message: string;
+  /** The notice the person was shown. */
+  notice: MessageNotice;
+  /** The version the list served with the notice, sent back unchanged. */
+  noticeVersion: string;
+  /** The language the notice was read in. */
+  language: string;
+  accepted: boolean;
 };
 
-/** Where one read notification's document stands: held, with the product's
- * projection of it, or not yet brought from AEAT. */
+/** Why an opening was refused before anything was sent to AEAT, from a
+ * rejection's `{ code }`. Any other rejection, and every code not known
+ * here, is `unknown`: the message may have been opened. */
+export type MessageOpenRefusal =
+  "busy" | "changed" | "no_access" | "unavailable" | "unknown";
+const NOT_SENT: Readonly<Record<string, MessageOpenRefusal>> = {
+  busy: "busy",
+  invalid: "changed",
+  not_signed_in: "no_access",
+  unavailable: "unavailable",
+};
+export function messageOpenRefusal(error: unknown): MessageOpenRefusal {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && Object.hasOwn(NOT_SENT, code)
+    ? NOT_SENT[code]!
+    : "unknown";
+}
 
 export type AeatSyncResults = {
   areas: AeatSyncResult[];
   filed: FiledRow[];
-  notifications: NotificationRow[];
+  messages: AeatMessages;
   /** The filing years a Borrador import offers, latest first, as the host
    * chose them. */
   borrador_years: number[];
@@ -145,20 +181,21 @@ export type AeatSyncResultsPort = {
     action: FiledRowAction,
     acknowledgedUnknown: boolean,
   ): Promise<FiledRowActionSettled>;
-  /** Opens the document of a read notification by the reference the list
-   * served; it reaches no network. A rejection is read by
-   * `rowActionFailure`. */
-  openDocument?(
+  /** Brings from AEAT the PDF of a message AEAT shows as read, which the
+   * profile does not hold yet. A rejection is read by `rowActionFailure`; an
+   * unknown outcome is settled by reading the list again, never by retrying
+   * blind. */
+  captureMessage(
     profile: string,
-    document: string,
-  ): Promise<NotificationDocumentViewPublicResultV1 | null>;
-  /** Brings from AEAT a read notification's document the profile does not
-   * hold yet. A rejection is read by `rowActionFailure`; an unknown outcome
-   * is settled by opening the document again, never by retrying blind. */
-  captureDocument?(
-    profile: string,
-    document: string,
+    message: string,
   ): Promise<FiledRowActionSettled>;
+  /** Opens one unread message at AEAT, which notifies the person: only on
+   * their own acceptance, once. A rejection is read by
+   * `messageOpenRefusal`; it is never retried by itself. */
+  openMessage(
+    profile: string,
+    acceptance: AeatMessageAcceptance,
+  ): Promise<MessageOpened>;
 } & BorradorGuidePort;
 
 type State = {

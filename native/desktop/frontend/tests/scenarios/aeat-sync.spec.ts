@@ -74,6 +74,10 @@ const done = (page: Locator) =>
   });
 const progress = (page: Locator) => page.locator(".aeat-sync-progress");
 const results = (page: Locator) => page.getByTestId("aeat-sync-results");
+// What asks something of the person is a notice in the status pane beside the
+// page, never a line inside it.
+const notices = (page: Locator) =>
+  page.page().locator("[data-side-pane-notices]");
 const button = (scope: Locator, key: string, values = {}) =>
   scope.getByRole("button", { name: label(key, values), exact: true });
 const calls = (target: Page, prefix: string) =>
@@ -94,7 +98,7 @@ test("progress observation can reconnect before another update is allowed", asyn
     .toBe(true);
   await target.evaluate(() => window.__scenarioAeatRun!.failObservations(true));
   const page = await reach(target);
-  const reload = button(page, "desktop.aeat_sync.progress.reload");
+  const reload = button(notices(page), "desktop.aeat_sync.progress.reload");
   await expect(reload).toBeVisible();
   await expect(update(page)).toBeDisabled();
   await expectNoCalls(target, "aeatSync.start");
@@ -120,15 +124,17 @@ test("an unread first progress snapshot retains recovery for an existing run", a
     window.__scenarioAeatRun!.failReads(true);
   });
   const page = await reach(target);
-  await expect(button(page, "desktop.aeat_sync.progress.reload")).toBeVisible();
+  await expect(
+    button(notices(page), "desktop.aeat_sync.progress.reload"),
+  ).toBeVisible();
   await expect(update(page)).toBeDisabled();
   await target.evaluate(() => window.__scenarioAeatRun!.failObservations(true));
-  await button(page, "desktop.aeat_sync.progress.reload").click();
+  await button(notices(page), "desktop.aeat_sync.progress.reload").click();
   await target.evaluate(() => {
     window.__scenarioAeatRun!.failReads(false);
     window.__scenarioAeatRun!.failObservations(false);
   });
-  await button(page, "desktop.aeat_sync.progress.reload").click();
+  await button(notices(page), "desktop.aeat_sync.progress.reload").click();
   await expect(page.locator("[data-run=running]")).toBeVisible();
   await target.evaluate(() => window.__scenarioAeatRun!.publish("stopped"));
   await expect(page.locator("[data-run=stopped]")).toBeVisible();
@@ -142,7 +148,9 @@ test("unread progress does not certify a cached completed run", async ({
   await bring(page);
   await expect(done(page)).toBeVisible();
   await target.evaluate(() => window.__scenarioAeatRun!.failReads(true));
-  await expect(button(page, "desktop.aeat_sync.progress.reload")).toBeVisible();
+  await expect(
+    button(notices(page), "desktop.aeat_sync.progress.reload"),
+  ).toBeVisible();
   await expect(page.locator("[data-run=unknown]")).toContainText(
     label("desktop.aeat_sync.progress.last_known"),
   );
@@ -164,7 +172,9 @@ test("an accepted update with unread progress keeps a recovery action", async ({
   await expect(update(page)).toBeEnabled();
   await target.evaluate(() => window.__scenarioAeatRun!.failAfterStart());
   await bring(page);
-  await expect(button(page, "desktop.aeat_sync.progress.reload")).toBeVisible();
+  await expect(
+    button(notices(page), "desktop.aeat_sync.progress.reload"),
+  ).toBeVisible();
   await expect(update(page)).toHaveCount(0);
   await expect(done(page)).toHaveCount(0);
   expect(await calls(target, "aeatSync.start")).toHaveLength(1);
@@ -219,7 +229,7 @@ test("the page names its seven areas and their states from what is served", asyn
   );
   await expect(
     area(page, "notifications").locator('li[data-read="false"]'),
-  ).toHaveCount(3);
+  ).toHaveCount(6);
   await expect(area(page, "filed")).toContainText(
     label("desktop.aeat_sync.count.filed_differing", { count: 1 }),
   );
@@ -350,12 +360,14 @@ test("a status that cannot be read says so and offers another try", async ({
   page: target,
 }) => {
   const page = await open(target, "aeat-sync-unavailable");
-  await expect(page.getByTestId("aeat-sync-error")).toContainText(
+  await expect(notices(page).getByTestId("aeat-sync-error")).toContainText(
     label("desktop.aeat_sync.unavailable"),
   );
   await expect(page.locator("[data-area]")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: label("desktop.aeat_sync.retry") }),
+    notices(page).getByRole("button", {
+      name: label("desktop.aeat_sync.retry"),
+    }),
   ).toBeVisible();
 });
 
@@ -612,19 +624,16 @@ test("a part whose outcome is unknown is read again only after the warning", asy
     { name },
   );
   await check.click();
-  await expect(progress(page)).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.progress.warn_unknown"),
   );
   await expectNoCalls(target, "aeatSyncRun.retry");
   // Cancelling the warning leaves it unread.
-  await button(
-    progress(page),
-    "desktop.aeat_sync.progress.warn_cancel",
-  ).click();
+  await button(notices(page), "desktop.aeat_sync.progress.warn_cancel").click();
   await expectNoCalls(target, "aeatSyncRun.retry");
   await check.click();
   await button(
-    progress(page),
+    notices(page),
     "desktop.aeat_sync.progress.warn_confirm",
   ).click();
   await expect
@@ -640,15 +649,18 @@ test("in the results, an area whose outcome is unknown is read again only after 
   const census = results(page).locator('[data-area="census"]');
   await expect(census).toHaveAttribute("data-outcome", "unknown");
   await button(census, "desktop.aeat_sync.results.retry").click();
-  await expect(census).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.progress.warn_unknown"),
   );
   await expectNoCalls(target, "aeatSyncResults.retry");
   // Cancelling the warning leaves it unread.
-  await button(census, "desktop.aeat_sync.progress.warn_cancel").click();
+  await button(notices(page), "desktop.aeat_sync.progress.warn_cancel").click();
   await expectNoCalls(target, "aeatSyncResults.retry");
   await button(census, "desktop.aeat_sync.results.retry").click();
-  await button(census, "desktop.aeat_sync.progress.warn_confirm").click();
+  await button(
+    notices(page),
+    "desktop.aeat_sync.progress.warn_confirm",
+  ).click();
   await expect
     .poll(() => calls(target, "aeatSyncResults.retry"))
     .toEqual(["aeatSyncResults.retry census all acknowledged=true"]);
@@ -718,7 +730,7 @@ test("filed declarations are grouped with their record, what AEAT showed and the
   await expect(results(page)).toBeVisible();
   const filed = results(page).locator('[data-area="filed"]');
   for (const [match, count] of [
-    ["aeat_only", 3],
+    ["aeat_only", 4],
     ["differing", 1],
     ["local_only", 1],
     ["matched", 2],
@@ -780,10 +792,13 @@ test("a filed row offers the reads the host served and settles each in place", a
   const receipt = differing.locator('[data-action="receipt"]');
   await expect(receipt).toHaveAttribute("data-state", "unknown");
   await action("receipt").click();
-  await expect(receipt).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.progress.warn_unknown"),
   );
-  await button(receipt, "desktop.aeat_sync.progress.warn_confirm").click();
+  await button(
+    notices(page),
+    "desktop.aeat_sync.progress.warn_confirm",
+  ).click();
   await expect(receipt).toHaveAttribute("data-state", "brought");
   await expect
     .poll(() => calls(target, "aeatSyncResults.rowAction"))
@@ -827,10 +842,12 @@ test("confirmed empty results retain their explicit empty messages", async ({
 }) => {
   const page = await open(target, "aeat-sync-empty");
   await bring(page);
-  for (const id of ["filed", "notifications"])
-    await expect(area(results(page), id)).toContainText(
-      label(`desktop.aeat_sync.results.${id}.empty`),
-    );
+  await expect(area(results(page), "filed")).toContainText(
+    label("desktop.aeat_sync.results.filed.empty"),
+  );
+  await expect(area(results(page), "notifications")).toContainText(
+    label("desktop.aeat_sync.messages.empty"),
+  );
 });
 
 for (const language of ["en", "es", "ca", "hu"])
@@ -867,9 +884,15 @@ for (const language of ["en", "es", "ca", "hu"])
         exact: true,
       })
       .click();
-    const warning = saved.getByRole("alert").filter({
-      hasText: label("desktop.aeat_sync.results.refresh_failed", {}, language),
-    });
+    const warning = notices(page)
+      .getByRole("alert")
+      .filter({
+        hasText: label(
+          "desktop.aeat_sync.results.refresh_failed",
+          {},
+          language,
+        ),
+      });
     await expect(warning).toBeVisible();
     await expect(rows).toHaveCount(2);
     const retried = await calls(target, "aeatSyncResults.retry");
@@ -898,22 +921,28 @@ for (const attempt of [
     const retry = () =>
       button(result, "desktop.aeat_sync.results.retry_named", { name });
     await retry().click();
-    await expect(results(page)).toContainText(
+    await expect(notices(page)).toContainText(
       label("desktop.aeat_sync.results.refresh_failed"),
     );
-    await expect(result).toContainText(
+    await expect(notices(page)).toContainText(
       label("desktop.aeat_sync.results.retry_unknown"),
     );
     await retry().click();
-    await expect(result).toContainText(
+    await expect(notices(page)).toContainText(
       label("desktop.aeat_sync.progress.warn_unknown"),
     );
     expect(await calls(target, "aeatSyncResults.retry")).toEqual([
       `aeatSyncResults.retry ${attempt.area} ${attempt.part} acknowledged=false`,
     ]);
-    await button(result, "desktop.aeat_sync.progress.warn_cancel").click();
+    await button(
+      notices(page),
+      "desktop.aeat_sync.progress.warn_cancel",
+    ).click();
     await retry().click();
-    await button(result, "desktop.aeat_sync.progress.warn_confirm").click();
+    await button(
+      notices(page),
+      "desktop.aeat_sync.progress.warn_confirm",
+    ).click();
     await expect
       .poll(() => calls(target, "aeatSyncResults.retry"))
       .toEqual([
@@ -934,18 +963,18 @@ test("retrying another year does not clear the original year's acknowledgement r
     });
   const [latest, earlier] = DEMO_FILED_YEARS;
   await year(latest!).click();
-  await expect(results(page)).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.results.refresh_failed"),
   );
   await year(earlier!).click();
   await expect
     .poll(() => calls(target, "aeatSyncResults.retry"))
     .toHaveLength(2);
-  await expect(results(page)).not.toContainText(
+  await expect(notices(page)).not.toContainText(
     label("desktop.aeat_sync.results.refresh_failed"),
   );
   await year(latest!).click();
-  await expect(filed).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.progress.warn_unknown"),
   );
   expect(await calls(target, "aeatSyncResults.retry")).toEqual([
@@ -963,7 +992,7 @@ test("acknowledging one year does not clear an uncertain whole-area retry", asyn
   await button(filed, "desktop.aeat_sync.results.retry_named", {
     name: label("desktop.aeat_sync.area.filed.name"),
   }).click();
-  await expect(results(page)).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.results.refresh_failed"),
   );
   await button(filed, "desktop.aeat_sync.results.retry_named", {
@@ -971,8 +1000,11 @@ test("acknowledging one year does not clear an uncertain whole-area retry", asyn
       year: DEMO_FILED_YEARS[0]!,
     }),
   }).click();
-  await button(filed, "desktop.aeat_sync.progress.warn_confirm").click();
-  await expect(results(page)).not.toContainText(
+  await button(
+    notices(page),
+    "desktop.aeat_sync.progress.warn_confirm",
+  ).click();
+  await expect(notices(page)).not.toContainText(
     label("desktop.aeat_sync.results.refresh_failed"),
   );
   await button(filed, "desktop.aeat_sync.results.retry_named", {
@@ -980,7 +1012,7 @@ test("acknowledging one year does not clear an uncertain whole-area retry", asyn
       year: DEMO_FILED_YEARS[1]!,
     }),
   }).click();
-  await expect(filed).toContainText(
+  await expect(notices(page)).toContainText(
     label("desktop.aeat_sync.progress.warn_unknown"),
   );
   expect(await calls(target, "aeatSyncResults.retry")).toEqual([
@@ -1055,9 +1087,13 @@ test("the guide opens the served Renta page in the person's browser and shows th
   await expect
     .poll(() => calls(target, "openExternal "))
     .toEqual([`openExternal ${SERVED_RENTA_PAGE}`]);
-  await expect(borrador.getByRole("status")).toHaveText(
-    label("desktop.aeat_sync.borrador_guide.open.opened"),
-  );
+  await expect(
+    notices(page)
+      .getByRole("status")
+      .filter({
+        hasText: label("desktop.aeat_sync.borrador_guide.open.opened"),
+      }),
+  ).toBeVisible();
   const [latest] = SERVED_BORRADOR_IMPORT_YEARS;
   await button(
     borrador,
@@ -1125,7 +1161,7 @@ test("a cancel of the wait for the phone that fails says why and keeps the wait"
     window.__scenarioAeatPhone!.failNextCancel("host_unavailable"),
   );
   await button(phone, "desktop.aeat_sync.before.cancel").click();
-  await expect(phone.getByRole("alert")).toHaveText(
+  await expect(notices(page).getByRole("alert")).toHaveText(
     label("desktop.aeat_sync.before.cancel_failed", {
       code: "host_unavailable",
     }),
@@ -1238,6 +1274,36 @@ test("an update with nothing chosen cannot start", async ({ page: target }) => {
   await expect(start).toBeDisabled();
   await target.keyboard.press("Escape");
   await expectNoCalls(target, "aeatSync.start");
+});
+
+test("a census its check refuses never hides why an update cannot start", async ({
+  page: target,
+}) => {
+  const page = await open(target, "aeat-sync-running");
+  await update(page).click();
+  const dialog = confirmation(page);
+  const start = dialog.getByRole("button", {
+    name: label("desktop.aeat_sync.get"),
+    exact: true,
+  });
+  await expect(dialog).toContainText(label("desktop.profile.censo.blocked"));
+  await expect(chip(dialog, areaName("census"))).toBeDisabled();
+  await expect(start).toBeEnabled();
+  for (const [choice, said, able] of [
+    ["clear", "desktop.aeat_sync.choose.none", false],
+    ["all", "desktop.profile.censo.blocked", true],
+  ] as const) {
+    await formsMenu(dialog).click();
+    await target
+      .getByRole("menuitem", {
+        name: label(`desktop.aeat_sync.choose.${choice}`),
+        exact: true,
+      })
+      .click();
+    await target.keyboard.press("Escape");
+    await expect(dialog).toContainText(label(said));
+    await expect(start).toBeEnabled({ enabled: able });
+  }
 });
 
 test("the whole history in one step says it cannot be stopped, runs without a stop and ends partly", async ({

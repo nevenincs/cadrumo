@@ -173,6 +173,10 @@
      select fits a four-digit year, the modelos button its longest words, and
      the modelos menu scrolls past this height. */
   --aeat-sync-panel-h: 28rem;
+  /* The panel that opens one AEAT message keeps one height from its notice to
+     the PDF, and a PDF in the list keeps this much of a page in view. */
+  --aeat-message-panel-h: 42rem;
+  --aeat-message-pdf-h: 32rem;
   --aeat-sync-areas-h: calc(3 * var(--spacing-control-xs) + 0.75rem);
   --aeat-sync-year-w: 6rem;
   --aeat-sync-forms-w: 10rem;

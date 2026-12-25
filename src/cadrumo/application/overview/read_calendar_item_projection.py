@@ -15,7 +15,6 @@ from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId, Snap
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.notificacion_estado_servicio import NotificacionEstadoServicio
 from ...core.period import Period
-from ...core.post_filing_event import PostFilingEventKind
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage, HolidayJurisdiction
 from ...domain.deadlines.models import ObligationStatus, RecargoBand, Recovery
@@ -292,7 +291,6 @@ class OverviewCalendarEventSnapshot(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     event_type: OverviewCalendarEventType
-    post_filing_kind: PostFilingEventKind | None
     notificacion_estado_servicio: NotificacionEstadoServicio | None
     notified_not_before: date | None
     event_date: date

@@ -1975,6 +1975,16 @@ application:
           illeszkedik. Add meg a teljes azonosítót.
         document_row_mismatch: Ez a dokumentum egy másik értesítéshez tartozik, ezért
           nem került tárolásra.
+        message_document_altered: Az üzenet tárolt dokumentuma már nem egyezik az
+          ujjlenyomatával, ezért a szövege nem jelenik meg.
+        message_not_openable: 'Ezt az üzenetet itt nem lehet megnyitni: már nem vár
+          megnyitásra, vagy egy korábbi kísérlet megnyithatta. Frissítsd az üzenetek
+          listáját, hogy lásd, hogyan áll.'
+        message_page_missing: 'A(z) {page}. oldal nem létezik: a dokumentum {page_count}
+          oldalas.'
+        notice_outdated: Az elfogadott jogi tájékoztató megváltozott. Olvasd el a
+          mostanit, és fogadd el újra.
+        opening_not_found: Ehhez az üzenethez nincs tárolt elfogadás.
         snapshot_id_blank: A notifications pillanatkép azonosítója nem lehet üres.
         snapshot_not_found: Nem található notifications pillanatkép a kért azonosítóhoz.
         snapshot_prefix_ambiguous: A notifications pillanatkép előtag több pillanatképre
@@ -5493,6 +5503,7 @@ application:
         live_justificante: 'Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás'
         local_justificante: '%{modelo} bevallás, %{period}: benyújtási igazolás helyi
           PDF-ből beolvasva'
+        message_subject_not_stated: AEAT-üzenet tárgy nélkül
         message_waiting: 'Az AEAT-nál vár, legkorábban ekkor számít kézbesítettnek:
           %{date}. Tárgy: %{subject}'
       holiday_coverage:

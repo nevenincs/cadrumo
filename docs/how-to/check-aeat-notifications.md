@@ -68,15 +68,15 @@ establish your deadline. See [AEAT's notification questions and answers](https:/
 
 Identify a document by the `certificado` number AEAT gives its notification.
 Pull one eligible document into encrypted local custody, view a stored document
-without contacting AEAT, or list the figures reported by each parsed document:
+without contacting AEAT, or list the documents you have stored:
 
 ```{cli-sequence} check-notifications-documents
 ```
 
-Treat history as a document record, not as a balance. It does not total the
-figures, state what is currently payable, or replace the collections register
-reported by AEAT's debts inquiry. A document alone does not establish
-whether its amount was paid, appealed, reduced, or superseded.
+History lists each stored document with its number, download date, size and
+digest. Cadrumo does not interpret the text of a document: it does not say what kind
+of act it is, what it asks for, or what is payable. Open the PDF and read it
+yourself.
 
 ---
 

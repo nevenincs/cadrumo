@@ -147,7 +147,16 @@ export function railItems({
             icon: "home",
             label: t("desktop.home.title"),
             pressed: homeVisible,
-            onClick: () => runAction("view.home"),
+            // Signed out, Home says so and offers the sign-in on the page, as
+            // the other pages of the profile do from this rail.
+            onClick: () => {
+              if (signedIn) {
+                runAction("view.home");
+                return;
+              }
+              setPage("home");
+              setLayout((current) => ({ ...current, maximized: null }));
+            },
           } satisfies RailItem,
         ]
       : []),

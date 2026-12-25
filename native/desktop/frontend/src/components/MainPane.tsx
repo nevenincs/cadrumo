@@ -401,6 +401,7 @@ export function MainPane({
                   language={locale}
                   shown={firstPaneShown && aeatSyncOn}
                   results={host.aeatSyncResults}
+                  ledger={host.ledger}
                   run={host.aeatSyncRun}
                   prepare={host.aeatSyncPrepare}
                   censo={host.censo}

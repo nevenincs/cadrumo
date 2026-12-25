@@ -31,14 +31,12 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path, PurePath
-from typing import TypedDict, Union, get_args, get_origin, override
+from typing import Union, get_args, get_origin, override
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
-from cadrumo.adapters.inbound.notificacion.document_reader import NotificationDocumentReader
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.crypto.encrypted_columns import encrypt_secure_object_payload
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -46,25 +44,18 @@ from cadrumo.application.live.errors import LiveApplicationInputError
 from cadrumo.application.live.notification_documents import (
     NotificationDocumentRecord,
 )
-from cadrumo.application.live.notification_ports import NotificationParseRefusal
-from cadrumo.core.hex import Hex64Str
 from cadrumo.core.i18n.render import tr
-from cadrumo.core.identity.aeat_certificado import AeatCertificadoId
-from cadrumo.core.identity.bucket import BucketId
-from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.domain.attachments.enums import AttachmentKind
 from cadrumo.domain.attachments.models import Attachment
-from cadrumo.domain.notifications.sancion import SancionLiquidacion
 from cadrumo.tests.aeat_literal_fixtures import NOTIFICATION_DETALLE_SEDE_URL_FIXTURE
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .notification_document_support import (
     BUCKET_ID,
     CERT_READ,
     DETAIL_URL,
     build_service,
+    notification_pdf_bytes,
     read_row,
-    sancion_pdf_bytes,
     served_document,
     stored_document_row,
 )
@@ -85,8 +76,6 @@ _DECLARED_FIELDS = frozenset(
         "byte_size",
         "source_url",
         "fetched_at",
-        "sancion",
-        "parse_refusal",
         "mode",
     },
 )
@@ -221,81 +210,6 @@ def test_the_path_detectors_catch_a_path_field_when_one_is_present() -> None:
     assert _path_typed_fields(_Probe) == ("document_path", "cached_at")
 
 
-class _RecordFields(TypedDict):
-    """The record's fields minus the two each caller supplies itself."""
-
-    certificado_id: AeatCertificadoId
-    bucket_id: BucketId
-    attachment_id: Hex64Str
-    document_sha256: ContentDigest
-    byte_size: int
-    source_url: str
-    fetched_at: datetime
-
-
-def _record_fields() -> _RecordFields:
-    """Return every field of a valid record except the two under test."""
-    return {
-        "certificado_id": CERT_READ,
-        "bucket_id": BUCKET_ID,
-        "attachment_id": "a" * 64,
-        "document_sha256": "a" * 64,
-        "byte_size": 12,
-        "source_url": DETAIL_URL,
-        "fetched_at": datetime(2026, 2, 13, tzinfo=UTC),
-    }
-
-
-def _a_real_reading() -> SancionLiquidacion:
-    """Parse a real sanción out of real bytes with the real reader.
-
-    The reading is genuine rather than hand-built so the both-populated case
-    below is refused for carrying a reading AND a refusal, never for carrying
-    something that was never a valid reading in the first place.
-    """
-    with bundled_indexed_authority().operation() as operation:
-        sancion, refusal = NotificationDocumentReader().read(
-            served_document(data=sancion_pdf_bytes()), operation=operation
-        )
-    assert refusal is None, refusal
-    assert sancion is not None
-    return sancion
-
-
-def test_a_record_carrying_both_a_reading_and_a_refusal_is_refused() -> None:
-    """A reading the reader simultaneously declined to vouch for is incoherent.
-
-    Whichever of the two a later consumer believed, the other says it is
-    wrong, and nothing in the record decides between them.
-    """
-    with pytest.raises(ValidationError, match="both a reading and a refusal"):
-        NotificationDocumentRecord(
-            **_record_fields(),
-            sancion=_a_real_reading(),
-            parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
-        )
-
-
-def test_a_record_carrying_neither_a_reading_nor_a_refusal_is_refused() -> None:
-    """The dangerous state: it reads as "no figures" when nobody looked.
-
-    An operator meeting a document with no reading and no stated reason has
-    nothing telling them to go read the served act themselves, and a sanción
-    they never read is one they never answer.
-    """
-    with pytest.raises(ValidationError, match="neither a reading nor a refusal"):
-        NotificationDocumentRecord(**_record_fields(), sancion=None, parse_refusal=None)
-
-
-def test_a_record_carrying_exactly_one_of_the_two_is_accepted() -> None:
-    """Anti-vacuity: the validator refuses the two states, not the field pair."""
-    reading = NotificationDocumentRecord(**_record_fields(), sancion=_a_real_reading())
-    refused = NotificationDocumentRecord(**_record_fields(), parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE)
-
-    assert reading.parse_refusal is None
-    assert refused.sancion is None
-
-
 # ── Delegation to the single-writer primitive ──────────────────────────────
 
 
@@ -305,10 +219,7 @@ def test_the_injected_custody_port_receives_the_served_bytes(tmp_path: Path) -> 
         store = _RecordingAttachmentStore()
         document = served_document()
 
-        with bundled_indexed_authority().operation() as operation:
-            build_service(attachment_store=store).persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=document, operation=operation
-            )
+        build_service(attachment_store=store).persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document)
 
         assert store.put_bytes_calls == [document.pdf_bytes]
 
@@ -325,12 +236,11 @@ def test_the_bytes_are_written_through_the_shared_ingestion_primitive(tmp_path: 
         store = _RecordingAttachmentStore()
         document = served_document()
 
-        with bundled_indexed_authority().operation() as operation:
-            record = (
-                build_service(attachment_store=store)
-                .persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document, operation=operation)
-                .record
-            )
+        record = (
+            build_service(attachment_store=store)
+            .persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document)
+            .record
+        )
 
         assert len(store.write_manifest_calls) == 1
         manifest = store.write_manifest_calls[0]
@@ -353,10 +263,8 @@ def test_a_custody_port_that_refuses_leaves_no_record_behind(tmp_path: Path) -> 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service(attachment_store=_RefusingAttachmentStore())
 
-        with pytest.raises(_ByteWriteRefusedError), bundled_indexed_authority().operation() as operation:
-            service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            )
+        with pytest.raises(_ByteWriteRefusedError):
+            service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
 
         assert build_service().list_documents(bucket_id=BUCKET_ID) == ()
 
@@ -370,14 +278,8 @@ def test_a_matching_re_store_returns_what_is_held_and_writes_nothing(tmp_path: P
         store = _RecordingAttachmentStore()
         service = build_service(attachment_store=store)
 
-        with bundled_indexed_authority().operation() as operation:
-            first = service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            )
-        with bundled_indexed_authority().operation() as operation:
-            second = service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            )
+        first = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
+        second = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
 
         assert first.already_in_custody is False
         assert second.already_in_custody is True
@@ -398,17 +300,11 @@ def test_a_matching_re_store_leaves_the_encrypted_row_byte_identical(tmp_path: P
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        with bundled_indexed_authority().operation() as operation:
-            service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            )
+        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
         with stored_document_row(profile) as row:
             before = bytes(row.payload)
 
-        with bundled_indexed_authority().operation() as operation:
-            service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            )
+        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
         with stored_document_row(profile) as row:
             after = bytes(row.payload)
 
@@ -435,14 +331,11 @@ def test_a_re_store_changing_a_caller_supplied_field_refuses_rather_than_droppin
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         store = _RecordingAttachmentStore()
         service = build_service(attachment_store=store)
-        with bundled_indexed_authority().operation() as operation:
-            first = service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            ).record
+        first = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document()).record
 
-        with pytest.raises(LiveApplicationInputError) as excinfo, bundled_indexed_authority().operation() as operation:
+        with pytest.raises(LiveApplicationInputError) as excinfo:
             service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(source_url=other_url), operation=operation
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(source_url=other_url)
             )
 
         context = excinfo.value.context
@@ -459,19 +352,14 @@ def test_a_re_store_of_a_different_document_refuses_and_overwrites_nothing(tmp_p
     Either the stored row or the incoming one is wrong about what AEAT served,
     and overwriting silently would destroy the evidence of which.
     """
-    other_bytes = sancion_pdf_bytes(("Clave de liquidacion: A2860024500099999", "Referencia: 2024/0009999"))
+    other_bytes = notification_pdf_bytes(("Clave de liquidacion: A2860024500099999", "Referencia: 2024/0009999"))
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         store = _RecordingAttachmentStore()
         service = build_service(attachment_store=store)
-        with bundled_indexed_authority().operation() as operation:
-            first = service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
-            ).record
+        first = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document()).record
 
-        with pytest.raises(LiveApplicationInputError) as excinfo, bundled_indexed_authority().operation() as operation:
-            service.persist_document(
-                bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=other_bytes), operation=operation
-            )
+        with pytest.raises(LiveApplicationInputError) as excinfo:
+            service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=other_bytes))
 
         context = excinfo.value.context
         assert context is not None

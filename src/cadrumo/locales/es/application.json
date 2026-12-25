@@ -897,6 +897,11 @@
 "application.live.notifications.errors.document_not_found": "Ningún documento guardado corresponde a esa notificación. Descárgalo primero.",
 "application.live.notifications.errors.document_prefix_ambiguous": "Ese prefijo de certificado corresponde a varios documentos guardados. Indica el identificador completo.",
 "application.live.notifications.errors.document_row_mismatch": "Ese documento pertenece a otra notificación y no se guardó.",
+"application.live.notifications.errors.message_document_altered": "El documento guardado de ese mensaje ya no coincide con su huella, así que no se muestra su texto.",
+"application.live.notifications.errors.message_not_openable": "Ese mensaje no se puede abrir aquí: ya no está pendiente de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes para ver cómo está.",
+"application.live.notifications.errors.message_page_missing": "La página {page} no existe: el documento tiene {page_count}.",
+"application.live.notifications.errors.notice_outdated": "El aviso legal que aceptaste ha cambiado. Lee el actual y acéptalo de nuevo.",
+"application.live.notifications.errors.opening_not_found": "No hay ninguna aceptación guardada para ese mensaje.",
 "application.live.notifications.errors.snapshot_id_blank": "El identificador de la instantánea de notificaciones no puede estar vacío.",
 "application.live.notifications.errors.snapshot_not_found": "No hay ninguna instantánea de notificaciones que coincida con el identificador solicitado.",
 "application.live.notifications.errors.snapshot_prefix_ambiguous": "El prefijo de instantánea de notificaciones coincide con varias instantáneas.",
@@ -2400,6 +2405,7 @@
 "application.overview.calendar.event.filing_record": "Registro de presentación del Modelo %{modelo}, %{period}",
 "application.overview.calendar.event.live_justificante": "Justificante del Modelo %{modelo}, %{period}, leído en la AEAT",
 "application.overview.calendar.event.local_justificante": "Modelo %{modelo}, %{period}: justificante leído de un PDF local",
+"application.overview.calendar.event.message_subject_not_stated": "Mensaje de la AEAT sin asunto",
 "application.overview.calendar.event.message_waiting": "Pendiente en la AEAT, cuenta como notificada el %{date} como muy pronto: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "calendario de festivos no disponible; el plazo original no se ha comprobado",
 "application.overview.calendar.holiday_coverage.national_only": "sábados, domingos y días inhábiles nacionales comprobados; los festivos autonómicos y locales no mueven el plazo de presentación",
@@ -2933,5 +2939,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "9a35263115e648984c37141315af8c3ad777376140a2beedf4b3c89375aaa120"
+"source_sha256": "17b2866d309b442ec8eec40557bf2f472e216010bcbbc9476e6131069a444eab"
 }

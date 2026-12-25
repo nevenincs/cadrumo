@@ -1902,6 +1902,15 @@ application:
           documents. Give the full id.
         document_row_mismatch: That document belongs to a different notification and
           was not stored.
+        message_document_altered: The stored document of that message no longer matches
+          its digest, so its text is not shown.
+        message_not_openable: 'That message cannot be opened here: it is no longer
+          waiting to be opened, or an earlier attempt may have opened it. Refresh
+          the message list to see where it stands.'
+        message_page_missing: 'Page {page} does not exist: the document has {page_count}.'
+        notice_outdated: The legal notice you accepted has changed. Read the current
+          one and accept it again.
+        opening_not_found: No acceptance is stored for that message.
         snapshot_id_blank: Notifications snapshot id must not be blank.
         snapshot_not_found: No notifications snapshot matches the requested id.
         snapshot_prefix_ambiguous: The notifications snapshot prefix matches multiple
@@ -5290,6 +5299,7 @@ application:
         live_justificante: 'Modelo %{modelo}, %{period}: justificante read at AEAT'
         local_justificante: 'Modelo %{modelo}, %{period}: filing receipt read from
           a held PDF'
+        message_subject_not_stated: AEAT message without a subject
         message_waiting: 'Waiting at AEAT, counts as notified on %{date} at the earliest:
           %{subject}'
       holiday_coverage:

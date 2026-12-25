@@ -13,8 +13,6 @@ This chunk covers 55 files, 3,252 manifest-counted lines, 133,407 bytes, and 30,
 
 ## Product capabilities
 
-The notifications domain defines a typed, read-only reading for AEAT sanction/liquidation documents. It preserves the document’s identifiers, printed amounts, optional reductions, digest, and the distinction between an absent reduction and a printed zero. It computes the sum of the reductions that were actually supplied notification reading (`src/cadrumo/domain/notifications/sancion.py`).
-
 The portals domain is a declarative catalogue, not a browser or filing client. It describes authentication gateways, tax procedures, borrador services, consultation pages, payments, and reference pages. Each entry binds a stable portal enum to a configured host, URL, category, accepted auth methods, URL-stability tier, translation keys, and active/retired lifecycle metadata. The catalogue includes the retired Modelo 037 entry pointing to Modelo 036 and separate entries for Renta Web, Pre303, filing forms, payments, notifications, and expediente/document consultation taxonomy (`src/cadrumo/domain/portals/categories.py`) retired Modelo 037 entry (`src/cadrumo/domain/portals/entries/portal_m037_censal_simplificada.py`) portal metadata (`src/cadrumo/domain/portals/metadata.py`).
 
 Entry construction resolves hosts and portal paths through centralized external constants and validates URLs as HTTPS. Individual metadata checks host equality, anonymous-auth exclusivity, filing/censo path shape, and retired/replacement consistency. Import-time registry assembly checks unique entries, complete enum coverage, key-to-entry identity, and valid `replaced_by` links. Lookups support one portal, category listings, and filing/borrador portals linked to a modelo through validated registry application links entry builder (`src/cadrumo/domain/portals/entries/common.py`) single-entry checks (`src/cadrumo/domain/portals/metadata.py`) registry assembly (`src/cadrumo/domain/portals/registry.py`) modelo portal lookup (`src/cadrumo/domain/portals/registry.py`).
@@ -45,8 +43,6 @@ Keep portal host/path constants and model-to-portal application links synchroniz
 
 ## Complete assigned-file coverage
 
-- notifications/__init__.py (`src/cadrumo/domain/notifications/__init__.py`)
-- notifications/sancion.py (`src/cadrumo/domain/notifications/sancion.py`)
 - portals/__init__.py (`src/cadrumo/domain/portals/__init__.py`)
 - portals/_entries/__init__.py (`src/cadrumo/domain/portals/entries/__init__.py`)
 - portals/_entries/common.py (`src/cadrumo/domain/portals/entries/common.py`)

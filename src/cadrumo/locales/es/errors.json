@@ -337,15 +337,12 @@
 "errors.fail.fail_modelo_filing_record_persistence": "No se pudo guardar o leer el catálogo de declaraciones registradas.",
 "errors.fail.fail_modelo_verification_report_persistence": "No se pudo guardar o leer el catálogo de informes de verificación.",
 "errors.fail.fail_modelo_work_unit_persistence": "No se pudo guardar o leer el catálogo de unidades de trabajo.",
-"errors.fail.fail_notificacion_parse": "No se pudo interpretar el documento de la notificación de la AEAT.",
 "errors.fail.fail_outbound_storage": "Se produjo un error en el proveedor de almacenamiento.",
 "errors.fail.fail_outbound_storage_network": "No se pudo contactar con el servicio de almacenamiento. Comprueba tu conexión a internet y vuelve a intentarlo.",
 "errors.fail.fail_outbound_storage_unavailable": "El servicio de almacenamiento está temporalmente no disponible. Espera unos minutos y vuelve a intentarlo.",
 "errors.fail.fail_pattern_search_unavailable": "La búsqueda de patrones no pudo iniciarse o entenderse, así que no se buscó nada.",
 "errors.fail.fail_profile_custody_publication_unconfirmed": "Tu perfil se ha guardado, pero el disco no ha confirmado que el guardado sea duradero. El perfil se conserva y, al abrirlo, se vuelve a confirmar el guardado.",
 "errors.fail.fail_review_source_load": "El archivo de origen existe pero no se pudo interpretar.",
-"errors.fail.fail_sancion_arithmetic": "Los importes impresos en el documento de sanción no cuadran entre sí.",
-"errors.fail.fail_sancion_parse": "El documento de sanción no se pudo leer por completo; no se devuelve ningún registro parcial.",
 "errors.fail.fail_secure_storage": "Se produjo un error en el almacenamiento seguro.",
 "errors.fail.fail_sede_justificante_fetch": "La descarga del justificante en PDF desde la Sede de la AEAT falló o el archivo no es válido.",
 "errors.fail.fail_sede_parse": "No se pudo interpretar la página capturada de la Sede de la AEAT.",
@@ -932,6 +929,7 @@
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No existe ningún snapshot de expedientes con el identificador indicado.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No existe ninguna captura de justificante",
 "errors.refused.refused_live_notification_document_not_found": "Ningún documento guardado corresponde a esa notificación.",
+"errors.refused.refused_live_notification_opening_not_found": "No hay ninguna aceptación guardada para ese mensaje.",
 "errors.refused.refused_live_notifications_snapshot_not_found": "No existe ningún snapshot de notificaciones con el identificador indicado.",
 "errors.refused.refused_live_verify_observation_not_found": "No existe ninguna observación de verificación con el identificador indicado.",
 "errors.refused.refused_llm_config": "La configuración del cliente de modelo de lenguaje no es válida o está incompleta.",
@@ -1135,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cd77c96f98f742439bda624cc1ccf5bc1b8de0d13508a0232ee35b1dedd7841d"
+"source_sha256": "fbc120d971782f6874469eb6a9ff342fa6aebc12803df163b027a6a0bf9b5bb3"
 }

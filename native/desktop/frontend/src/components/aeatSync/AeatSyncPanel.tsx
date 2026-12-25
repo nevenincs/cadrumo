@@ -357,9 +357,13 @@ export function AeatSyncPanel({
   const ids = useId();
 
   let message: FloaterMessage | null = null;
+  // Nothing chosen is why the download cannot start, so it is said first,
+  // unless what is left out is the census alone.
+  const unchosen =
+    nothing && scope !== null && (chosenAreas.size > 0 || !areas.has("census"));
   // A census its check refused says why, in the check's own words, in the
   // footer's reserved place.
-  if (!checking && !whole && censusHeld)
+  if (!checking && !whole && censusHeld && !unchosen)
     message = {
       tone: "warning",
       text: [

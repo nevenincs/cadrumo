@@ -4,6 +4,6 @@
 @step View one notification document already held in encrypted custody.
 @static aeat app live notifications document view <certificado-id>
 @blocked credential-store This local read requires an unlocked encrypted profile and a stored document.
-@step List the reported figures from stored notification documents.
+@step List the stored notification documents.
 @static aeat app live notifications document history
 @blocked credential-store This local read requires an unlocked encrypted profile with document custody.

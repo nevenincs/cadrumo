@@ -31,7 +31,7 @@ Notification service state is a pure projection from the delivery date, read fla
 
 Other declared vocabularies keep the distinctions needed by callers: Modelo syntax is only three ASCII digits and registry membership belongs elsewhere; Modelo 232 related-party codes preserve AEAT's fixed-width values and an explicit blank state; export artifacts distinguish presentable BOE/XML files from local CSV/PDF calculation reports; progress and action enums provide shared state names. Positive-result payment elections are distinct from refund elections, with current-account treatment explicitly described as refused until grounded. These definitions constrain interfaces but do not prove that every consumer enforces the corresponding policy. Modelo syntax boundary (`src/cadrumo/core/modelo.py`) Modelo 232 coded fields (`src/cadrumo/core/modelo_232_codigos.py`) Export artifact categories (`src/cadrumo/core/modelo_export_artefact.py`) Payment choice (`src/cadrumo/core/payment_election.py`)
 
-`post_filing_event.py` maps accent/case-folded AEAT subject text and a coarse row type into a procedural category, with specific enforcement terms taking priority over generic matches. A derived set marks requerimientos, checks, sanctions, debts, and enforcement events actionable. This is a read-only classification helper; substring matching may need new patterns as portal wording changes and does not verify an event's legal effect. `operations.py` declares lifecycle, terminal result, committed-effect, durability, cancellation, deadline, close-policy, event and interaction axes for supervised actions; it is a contract vocabulary rather than an executor. Post-filing classification (`src/cadrumo/core/post_filing_event.py`) Actionable categories and classifier (`src/cadrumo/core/post_filing_event.py`) Operation lifecycle and effect (`src/cadrumo/core/operations.py`)
+`operations.py` declares lifecycle, terminal result, committed-effect, durability, cancellation, deadline, close-policy, event and interaction axes for supervised actions; it is a contract vocabulary rather than an executor. Operation lifecycle and effect (`src/cadrumo/core/operations.py`)
 
 ## Filesystem, extras, and precondition safeguards
 
@@ -69,6 +69,5 @@ Strong local design choices include separate redaction paths for logs and CLI ou
 - percentage.py (`src/cadrumo/core/percentage.py`) — lines 1–36
 - period.py (`src/cadrumo/core/period.py`) — lines 1–581
 - pid_liveness.py (`src/cadrumo/core/pid_liveness.py`) — lines 1–103
-- post_filing_event.py (`src/cadrumo/core/post_filing_event.py`) — lines 1–183
 - precondition_action_invariants.py (`src/cadrumo/core/precondition_action_invariants.py`) — lines 1–222
 <!-- /preserved:article -->

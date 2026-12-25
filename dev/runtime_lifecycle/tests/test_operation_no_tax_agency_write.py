@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 import pytest
 
 from cadrumo.application.operations.access_facts import operation_access_facts
+from cadrumo.core.operator_progress import AEAT_SIGN_IN_PHASE_CODE
 from cadrumo.domain.calculations.registry.remote_state_guard import AEAT_WRITE_FORBIDDEN_VERB_TOKENS
 from cadrumo_mcp.mcp.protocol_contract import MCP_TOOL_CATALOGUE
 from dev.operation_contract_manifest.tests.test_operation_catalogue import (
@@ -131,7 +132,9 @@ def test_no_operation_that_reaches_the_network_is_named_for_a_tax_agency_write()
     """An operation that can contact a host never carries a submission verb in its id or phases."""
     collisions: dict[str, list[str]] = {}
     for definition in production_operation_registry().definitions:
-        verbs = _write_verbs((definition.definition_id, *definition.phase_codes))
+        # The shared phase in which any operation waits for the person's sign-in signs nothing.
+        phases = set(definition.phase_codes) - {AEAT_SIGN_IN_PHASE_CODE}
+        verbs = _write_verbs((definition.definition_id, *phases))
         if verbs and operation_access_facts(definition.definition_id).reaches_network:
             collisions[definition.definition_id] = sorted(verbs)
     undeclared = {key: verbs for key, verbs in collisions.items() if key not in _NETWORK_READS_NAMED_LIKE_A_WRITE}

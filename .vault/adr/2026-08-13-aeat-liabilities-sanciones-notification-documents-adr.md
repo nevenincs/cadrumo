@@ -5,7 +5,7 @@ tags:
 date: '2026-08-13'
 modified: '2026-12-24'
 body_schema: 'body-v1'
-body_hash: 'sha256:f9a3850ffc00efa1d24bb4aa374ad8ed0acfb5e8f2e27a728539c33962af4d37'
+body_hash: 'sha256:68dd179930f18bfabbc418c388b3401433843a92a0f2cae7be3cb11f70c3d1d6'
 related:
   - "[[2026-08-07-aeat-liabilities-sanciones-adr]]"
   - "[[2026-08-12-aeat-liabilities-sanciones-p05-p06-closeout-honesty-audit]]"
@@ -442,3 +442,47 @@ warning would have reached an agent instead of the taxpayer. Here the person
 reads the notice, accepts it and starts the act, and the agent paths still
 cannot represent it. Reading the person's mail remains their act; the desktop
 only carries it out.
+
+## Amendment (2026-12-24): the content of a message is stored and shown, not interpreted
+
+**Authority.** Ordered by the person on 2026-12-24, relayed by the coordinator
+as final: messages follow no pattern that can be guaranteed, so classifying
+their content is the wrong approach.
+
+This withdraws every part of this record that reads figures from a document:
+the deterministic parse, its field labels, the persisted reading and its
+refusal codes. It also withdraws any type, category or meaning taken from a
+message's subject.
+
+- A stored message is the AEAT's own fields as printed (number, kind, subject,
+  issue and notification dates, how notified, read state) and the PDF. A field
+  the AEAT leaves empty is shown as not stated.
+- The only dates Cadrumo adds are those the law fixes: the first day on which a
+  waiting notification can count as notified. That rule reads the AEAT's kind
+  column and no other text.
+- A reader, a person or an agent, gets the PDF's text page by page, unchanged,
+  with nothing concluded from it.
+- Records stored earlier with a reading still load; the reading is dropped.
+
+The custody, encryption, read-state guard and person-only opening decided above
+are unchanged.
+
+## Amendment (2026-12-25): every unread message can be opened, each under a notice that is true of it
+
+**Authority.** Ordered by the person, relayed by the coordinator of the AEAT
+sync work on 2026-12-25: all unread messages are to be opened, including those
+the AEAT already lists as notified and those of another kind.
+
+The opening path covers every listed message that is not read and whose PDF is
+not held. Which notice the person accepts depends on what the AEAT lists:
+
+- A message that waits for access keeps the notice decided above, which names
+  the legal effect of opening it.
+- Any other message gets a notice that repeats the AEAT's own kind, notification
+  date and read state, or says that the AEAT does not state them. It claims no
+  legal effect and says that Cadrumo cannot tell whether opening has one.
+
+The request names the notice that was shown. If the newest register reading now
+calls for the other one, nothing is opened. All other conditions decided above
+are unchanged: the person alone, in the desktop, one message for each
+acceptance, and nothing pressed on a page that is not the recorded one.

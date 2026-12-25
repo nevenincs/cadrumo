@@ -15,6 +15,7 @@ import {
   type AeatSyncRunMode,
 } from "@/dev/aeatSyncRunFixture";
 import { inHomeTab } from "@/dev/catalogue/HomeFrame";
+import { STORY_READER, useLedgerPort } from "@/dev/LedgerStage";
 import { ProvisioningStage } from "@/dev/ProvisioningStage";
 import type { SetupShape } from "@/dev/setupFixture";
 import type { AeatSyncPort } from "../../shell/aeatSync";
@@ -110,6 +111,7 @@ function Screen({
 }: Args & { language: string }) {
   const [asked, setAsked] = useState(askedFirst ?? null);
   const ready = useMemo(() => ({ current: false }), []);
+  const ledger = useLedgerPort("fixture", true, language);
   const ports = useMemo(() => {
     const running = aeatSyncRunFixture("idle", noop);
     const served = aeatSyncFixture(
@@ -140,7 +142,8 @@ function Screen({
         results={ports.results}
         run={ports.running}
         prepare={ports.prepare}
-        reader="synthetic"
+        ledger={ledger}
+        reader={STORY_READER}
         language={language}
         shown
         onOpenAccess={noop}
@@ -228,32 +231,154 @@ const wholeHistory: NonNullable<Story["play"]> = async (context) => {
  * notifications are listed first, unread above read, as the rail's Messages
  * button opens them. */
 export const Overview: Story = {};
-/** One read notification's stored document, opened in its row. */
+
+type Play = NonNullable<Story["play"]>;
+type PlayContext = Parameters<Play>[0];
+
+/** One message's row, by its subject. */
+const messageRow = async ({ canvasElement }: PlayContext, subject: string) => {
+  const found = await within(canvasElement).findByText(subject);
+  return within(found.closest<HTMLElement>("li.aeat-message")!);
+};
+const WAITING = "Requerimiento de información sobre el modelo 303";
+const UNEXPECTED_PAGE = "*Aviso de vencimiento de plazo";
+const LOST_ANSWER = "Propuesta de liquidación provisional del IRPF";
+
+/** Opens one message's own fields and PDF in the list. */
+const showing =
+  (subject: string, key: string): Play =>
+  async (context) => {
+    const words = translator(String(context.globals.locale ?? "en"));
+    const row = await messageRow(context, subject);
+    await userEvent.click(await row.findByRole("button", { name: words(key) }));
+  };
+
+/** The legal notice of one message that waits to be opened. */
+const notice =
+  (subject: string): Play =>
+  async (context) => {
+    const words = translator(String(context.globals.locale ?? "en"));
+    const row = await messageRow(context, subject);
+    const open = await row.findByRole("button", {
+      name: words("desktop.aeat_sync.messages.open.action"),
+    });
+    await waitFor(() => expect(open).toBeEnabled());
+    await userEvent.click(open);
+  };
+
+const ticked =
+  (subject: string): Play =>
+  async (context) => {
+    await notice(subject)(context);
+    const body = await panel(context.canvasElement);
+    await userEvent.click(await body.findByRole("checkbox"));
+  };
+
+/** The notice accepted and confirmed, up to the step it comes to. */
+const accept =
+  (subject: string, step: string): Play =>
+  async (context) => {
+    await ticked(subject)(context);
+    const words = translator(String(context.globals.locale ?? "en"));
+    const body = await panel(context.canvasElement);
+    await userEvent.click(
+      await body.findByRole("button", {
+        name: words("desktop.aeat_sync.messages.open.confirm"),
+      }),
+    );
+    const { ownerDocument } = context.canvasElement;
+    await waitFor(
+      () =>
+        expect(
+          ownerDocument.querySelector(
+            `.aeat-message-opening[data-step="${step}"]`,
+          ),
+        ).not.toBeNull(),
+      { timeout: 5000 },
+    );
+  };
+
+/** One message's stored PDF and AEAT's own fields, opened in its row. */
 export const MessageDocument: Story = {
-  play: async ({ canvasElement, globals }) => {
-    const words = translator(String(globals.locale ?? "en"));
-    const area = await waitFor(() => {
+  play: showing(
+    "Comunicación sobre el modelo 130",
+    "desktop.aeat_sync.results.notifications.document.open",
+  ),
+};
+/** A message AEAT shows as read whose PDF is still to be downloaded. */
+export const MessageNotDownloaded: Story = {
+  play: showing(
+    "Acuse de recibo de la declaración anual",
+    "desktop.aeat_sync.results.notifications.document.open",
+  ),
+};
+/** A message AEAT leaves almost every column of empty. */
+export const MessageNotStated: Story = {
+  play: async (context) => {
+    const { canvasElement } = context;
+    const row = await waitFor(() => {
       const found = canvasElement.querySelector<HTMLElement>(
-        '[data-area="notifications"]',
+        '[data-group="unstated"] li.aeat-message .aeat-message-view',
       );
       expect(found).not.toBeNull();
       return found!;
     });
-    const open = await within(area).findAllByRole("button", {
-      name: words("desktop.aeat_sync.results.notifications.document.open"),
-    });
-    await userEvent.click(open[0]!);
-    await within(area).findByText(
-      words("desktop.aeat_sync.results.notifications.document.kind_sancion"),
-    );
+    await userEvent.click(row);
   },
 };
-/** Notifications were captured and AEAT listed none. */
+/** The legal notice before anything is opened: the tick is empty. */
+export const MessageNotice: Story = { play: notice(WAITING) };
+/** The notice of a letter AEAT lists as already notified. */
+export const MessageListedNotice: Story = {
+  play: notice("Diligencia de embargo de devolución"),
+};
+/** The notice of a letter of another kind, with no notification date. */
+export const MessageListedNoticeUndated: Story = {
+  play: notice("Campaña informativa del cuarto trimestre"),
+};
+/** The notice accepted: only now can the message be opened. */
+export const MessageNoticeAccepted: Story = { play: ticked(WAITING) };
+/** The sign-in waits for approval on the phone before the message opens. */
+export const MessageSigningIn: Story = {
+  args: { before: "phone" },
+  play: accept(WAITING, "signing_in"),
+};
+/** The message is being opened at AEAT. */
+export const MessageOpeningRunning: Story = {
+  args: { results: "message_open_pending" },
+  play: accept(WAITING, "running"),
+};
+/** The message is open and its PDF is shown at once. */
+export const MessageOpened: Story = { play: accept(WAITING, "opened") };
+/** The AEAT page was not the expected one: nothing was pressed. */
+export const MessagePageNotRecognised: Story = {
+  play: accept(UNEXPECTED_PAGE, "page_not_recognised"),
+};
+/** Nobody saw what came of it: no second try, only a download to check. */
+export const MessageOutcomeUnknown: Story = {
+  play: accept(LOST_ANSWER, "unknown"),
+};
+/** What the person accepted for a message they opened, in its words. */
+export const MessageAcceptedNotice: Story = {
+  play: showing(
+    "Notificación de la resolución del recurso de reposición",
+    "desktop.aeat_sync.messages.accepted.show",
+  ),
+};
+/** AEAT lists more messages than could be read. */
+export const MessagesMissing: Story = {
+  args: { results: "messages_missing" },
+};
+/** The messages were never downloaded, though AEAT's list has a standing. */
+export const MessagesNeverRead: Story = {
+  args: { results: "messages_never_read" },
+};
+/** AEAT's list was read and holds no message. */
 export const MessagesEmpty: Story = {
   args: { status: "inside_horizon", results: "empty" },
 };
-/** The captured notifications cannot be read: the failure is in the notices
- * pane, the area keeps its standing. */
+/** The stored messages cannot be read: the failure is in the notices pane,
+ * the area keeps its standing. */
 export const MessagesUnreadable: Story = { args: { results: "unavailable" } };
 /** Nothing was ever brought, notifications included: no list, only the
  * standing. */

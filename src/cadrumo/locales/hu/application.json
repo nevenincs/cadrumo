@@ -897,6 +897,11 @@
 "application.live.notifications.errors.document_not_found": "Egyetlen tárolt dokumentum sem felel meg ennek az értesítésnek. Töltsd le előbb.",
 "application.live.notifications.errors.document_prefix_ambiguous": "Ez a tanúsítványelőtag több tárolt dokumentumra illeszkedik. Add meg a teljes azonosítót.",
 "application.live.notifications.errors.document_row_mismatch": "Ez a dokumentum egy másik értesítéshez tartozik, ezért nem került tárolásra.",
+"application.live.notifications.errors.message_document_altered": "Az üzenet tárolt dokumentuma már nem egyezik az ujjlenyomatával, ezért a szövege nem jelenik meg.",
+"application.live.notifications.errors.message_not_openable": "Ezt az üzenetet itt nem lehet megnyitni: már nem vár megnyitásra, vagy egy korábbi kísérlet megnyithatta. Frissítsd az üzenetek listáját, hogy lásd, hogyan áll.",
+"application.live.notifications.errors.message_page_missing": "A(z) {page}. oldal nem létezik: a dokumentum {page_count} oldalas.",
+"application.live.notifications.errors.notice_outdated": "Az elfogadott jogi tájékoztató megváltozott. Olvasd el a mostanit, és fogadd el újra.",
+"application.live.notifications.errors.opening_not_found": "Ehhez az üzenethez nincs tárolt elfogadás.",
 "application.live.notifications.errors.snapshot_id_blank": "A notifications pillanatkép azonosítója nem lehet üres.",
 "application.live.notifications.errors.snapshot_not_found": "Nem található notifications pillanatkép a kért azonosítóhoz.",
 "application.live.notifications.errors.snapshot_prefix_ambiguous": "A notifications pillanatkép előtag több pillanatképre illeszkedik.",
@@ -2400,6 +2405,7 @@
 "application.overview.calendar.event.filing_record": "Modelo %{modelo}, %{period}: benyújtási bejegyzés",
 "application.overview.calendar.event.live_justificante": "Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás",
 "application.overview.calendar.event.local_justificante": "%{modelo} bevallás, %{period}: benyújtási igazolás helyi PDF-ből beolvasva",
+"application.overview.calendar.event.message_subject_not_stated": "AEAT-üzenet tárgy nélkül",
 "application.overview.calendar.event.message_waiting": "Az AEAT-nál vár, legkorábban ekkor számít kézbesítettnek: %{date}. Tárgy: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "az ünnepnapi naptár nem érhető el; az eredeti határidő nincs ellenőrizve",
 "application.overview.calendar.holiday_coverage.national_only": "a hétvégék és az országos munkaszüneti napok ellenőrizve; a regionális és helyi ünnepnapok nem tolják el a benyújtási határidőt",
@@ -2933,5 +2939,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "92e33cc87f08cbaf92d91c4897ef5f67e03243a6f559273be9b0adba65de1cb2"
+"source_sha256": "0d86ab216cfc5860c46e81dcfb539eb63d71bc2dc82411d163d2508a6515e947"
 }

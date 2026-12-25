@@ -545,9 +545,14 @@ mod tests {
 
     #[test]
     fn a_table_that_could_admit_other_bytes_or_sources_is_refused() {
+        let table = committed_text(BROWSER_ARCHIVES);
+        let size = table
+            .lines()
+            .find(|line| line.starts_with("download_bytes = "))
+            .unwrap();
         let browser = [
             ("sha256 = \"", "sha256 = \"AB"),
-            ("download_bytes = 199750508", "download_bytes = 0"),
+            (size, "download_bytes = 0"),
             (
                 "\"https://cdn.playwright.dev/",
                 "\"http://cdn.playwright.dev/",

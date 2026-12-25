@@ -30,7 +30,6 @@ from ...adapters.persistence.profile.snapshots import SecureSnapshotRepository
 from ...adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...application.aeat_sync.workspace import AeatSyncWorkspaceAvailability, AeatSyncWorkspaceSource
 from ...application.live.notification_documents import NotificationDocumentRecord
-from ...application.live.notification_ports import NotificationParseRefusal
 from ...application.operations.models import OperationIdentity, OperationTerminalReceipt
 from ...application.operations.persistence.events import OperationTerminalEvent
 from ...application.operations.persistence.journal import (
@@ -412,7 +411,6 @@ def _notification_document(certificado_id: str) -> NotificationDocumentRecord:
         byte_size=12,
         source_url=NOTIFICATION_DETALLE_SEDE_URL_FIXTURE,
         fetched_at=STARTED,
-        parse_refusal=NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
 

@@ -1,8 +1,7 @@
 """Real-behavior tests for AEAT document-identifier aliases.
 
-Covers the AEAT-issued aliases :data:`~core.identity.aeat_expediente.AeatExpedienteId`,
-:data:`~core.identity.aeat_clave_liquidacion.AeatClaveLiquidacion`, and
-:data:`~core.identity.aeat_presentation.AeatPresentationId`.
+Covers the AEAT-issued aliases :data:`~core.identity.aeat_expediente.AeatExpedienteId`
+and :data:`~core.identity.aeat_presentation.AeatPresentationId`.
 
 Two things are worth stating about what this suite proves, because a reader
 could reasonably assume more.
@@ -26,8 +25,7 @@ published, deliberately wider than the captures on both sides. A refusal here
 is evidence about this app's contract, never about AEAT's grammar.
 
 See Also:
-    :mod:`~core.identity.aeat_expediente`, :mod:`~core.identity.aeat_clave_liquidacion`,
-    and :mod:`~core.identity.aeat_presentation`
+    :mod:`~core.identity.aeat_expediente` and :mod:`~core.identity.aeat_presentation`
         Alias definitions under test.
 """
 
@@ -37,14 +35,12 @@ import pytest
 from pydantic import ValidationError
 
 from ....tests.fixtures.identity_holder import single_field_holder
-from ..aeat_clave_liquidacion import AeatClaveLiquidacion
 from ..aeat_expediente import AeatExpedienteId
 from ..aeat_presentation import AeatPresentationId
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 _Expediente = single_field_holder("expediente_id", AeatExpedienteId)
-_Clave = single_field_holder("clave_liquidacion", AeatClaveLiquidacion)
 _Presentation = single_field_holder("presentation_id", AeatPresentationId)
 
 #: The expediente id the sede adapter records from the live capture.
@@ -87,35 +83,6 @@ def test_expediente_pattern_refuses_a_value_the_length_bound_alone_admitted() ->
         _Expediente.build("EXP000000000001")
 
 
-def test_clave_liquidacion_accepts_the_bound_the_debt_boundary_evidences() -> None:
-    assert _Clave.value_of(_Clave.build("A" * 64)) == "A" * 64
-
-
-@pytest.mark.parametrize(
-    "clave",
-    (
-        pytest.param("", id="empty"),
-        pytest.param("B" * 65, id="one-over-the-window"),
-    ),
-)
-def test_clave_liquidacion_refuses_values_outside_its_window(clave: str) -> None:
-    with pytest.raises(ValidationError):
-        _Clave.build(clave)
-
-
-def test_clave_liquidacion_admits_a_blank_so_its_boundary_guard_must_stay() -> None:
-    """A whitespace-only clave passes this alias, by design.
-
-    The alias constrains length only -- no clave de liquidación grammar has
-    been observed across enough captures to assert a pattern. ``Deuda`` keeps
-    a separate blank-rejecting validator for exactly this gap, and this test
-    exists so that removing that validator on the grounds the field is "now
-    typed" fails here rather than silently re-admitting the blank an empty
-    listing cell parses to.
-    """
-    assert _Clave.value_of(_Clave.build("   ")) == "   "
-
-
 def test_presentation_id_accepts_the_receipt_boundary_bound() -> None:
     assert _Presentation.value_of(_Presentation.build("C" * 64)) == "C" * 64
 
@@ -135,9 +102,5 @@ def test_presentation_id_admits_an_empty_value_so_its_absence_stays_modelled_as_
     seeing a parse artefact and owns its own guard.
 
     Asserted rather than left implicit so this gap reads as measured, not
-    overlooked -- it is the same gap
-    :func:`test_clave_liquidacion_admits_a_blank_so_its_boundary_guard_must_stay`
-    records for the clave, and the two aliases are now documented to the same
-    standard.
     """
     assert _Presentation.value_of(_Presentation.build("")) == ""

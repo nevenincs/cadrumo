@@ -21,19 +21,15 @@ from ....application.live.notification_document_read_operation import (
     NotificationDocumentHistoryEntryPublicV1,
     NotificationDocumentHistoryPublicResultV1,
     NotificationDocumentHistoryRequest,
-    NotificationDocumentSancionPublicV1,
     NotificationDocumentViewPublicResultV1,
     NotificationDocumentViewRequest,
 )
-from ....application.live.notification_ports import NotificationParseRefusal
-from ....core.json_contract import Notice
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .. import app_live_notifications_commands as handler
 from .. import operation_notification_document_read as bridge
 from ..app_live_notifications_results import (
     NotificationDocumentHistoryResult,
     NotificationDocumentViewResult,
-    SancionReadingPayload,
 )
 from .operation_bridge_support import bind_profile_submission
 
@@ -48,26 +44,7 @@ _DETAIL_URL = f"https://sede.example/notification?ncc={_CERT}"
 _DIGEST = "d" * 64
 
 
-def _sancion(certificado_id: str) -> NotificationDocumentSancionPublicV1:
-    return NotificationDocumentSancionPublicV1(
-        certificado_id=certificado_id,
-        clave_liquidacion="clv-001",
-        referencia="SANC-2025-001",
-        nif="12345678Z",
-        objeto_tributario="sancion",
-        base_sancion="1000.00",
-        porcentaje_minimo="50.00",
-        sancion_resultante="500.00",
-        reduccion_conformidad="50.00",
-        reduccion_pronto_pago=None,
-        diferencia="450.00",
-        importe_a_ingresar="450.00",
-        document_sha256=_DIGEST,
-    )
-
-
-def _view_projection(*, parsed: bool = True) -> NotificationDocumentViewPublicResultV1:
-    sancion = _sancion(_CERT) if parsed else None
+def _view_projection() -> NotificationDocumentViewPublicResultV1:
     return NotificationDocumentViewPublicResultV1(
         bucket_id=str(_PROFILE),
         certificado_id=_CERT,
@@ -76,9 +53,6 @@ def _view_projection(*, parsed: bool = True) -> NotificationDocumentViewPublicRe
         byte_size=123,
         source_url=_DETAIL_URL,
         fetched_at=_FETCHED_AT,
-        sancion_parsed=parsed,
-        sancion=sancion,
-        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
         mode="read",
     )
 
@@ -91,12 +65,14 @@ def _history_projection() -> NotificationDocumentHistoryPublicResultV1:
             NotificationDocumentHistoryEntryPublicV1(
                 certificado_id=_CERT,
                 fetched_at=_FETCHED_AT,
-                sancion=_sancion(_CERT),
+                byte_size=123,
+                document_sha256=_DIGEST,
             ),
             NotificationDocumentHistoryEntryPublicV1(
                 certificado_id=_CERT2,
                 fetched_at=_FETCHED_AT,
-                sancion=_sancion(_CERT2),
+                byte_size=123,
+                document_sha256=_DIGEST,
             ),
         ),
     )
@@ -201,8 +177,8 @@ def test_scope_or_receipt_mismatch_refuses_with_correlated_operation(
     assert error.value.context["reason"] == RefusalCode.INVALID_FRAME.value
 
 
-def test_document_view_preserves_unparsed_payload_notice_and_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    projection = _view_projection(parsed=False)
+def test_document_view_states_the_stored_record_and_nothing_read_from_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    projection = _view_projection()
     completion = RegisteredOperationCompletion(
         operation_id=_OPERATION_ID,
         projection=projection,
@@ -223,18 +199,13 @@ def test_document_view_preserves_unparsed_payload_notice_and_text(monkeypatch: p
     assert result.bucket_id == str(_PROFILE)
     assert result.certificado_id == _CERT
     assert result.attachment_id == result.document_sha256 == _DIGEST
-    assert result.sancion is None
-    assert result.sancion_parsed is False
-    assert result.parse_refusal == NotificationParseRefusal.DOCUMENT_UNREADABLE
-    notices = cast(list[Notice], envelope["notices"])
-    assert len(notices) == 1
-    assert notices[0].code == "live.notifications.document.unparsed"
     lines = cast(list[str], envelope["lines"])
-    assert "sancion_parsed\tFalse" in lines
-    assert any(line.startswith("notice\tlive.notifications.document.unparsed\t") for line in lines)
+    assert f"document_sha256\t{_DIGEST}" in lines
+    assert "byte_size\t123" in lines
+    assert not envelope.get("notices")
 
 
-def test_document_history_preserves_parsed_rows_without_an_aggregate(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_document_history_lists_the_stored_documents_and_computes_no_total(monkeypatch: pytest.MonkeyPatch) -> None:
     projection = _history_projection()
     completion = RegisteredOperationCompletion(
         operation_id=_OPERATION_ID,
@@ -256,27 +227,8 @@ def test_document_history_preserves_parsed_rows_without_an_aggregate(monkeypatch
     assert result.bucket_id == str(_PROFILE)
     assert result.count == 2
     assert [row.certificado_id for row in result.documents] == [_CERT, _CERT2]
-    assert result.documents[0].sancion == SancionReadingPayload(
-        certificado_id=_CERT,
-        clave_liquidacion="clv-001",
-        referencia="SANC-2025-001",
-        nif="12345678Z",
-        objeto_tributario="sancion",
-        base_sancion="1000.00",
-        porcentaje_minimo="50.00",
-        sancion_resultante="500.00",
-        reduccion_conformidad="50.00",
-        reduccion_pronto_pago=None,
-        diferencia="450.00",
-        importe_a_ingresar="450.00",
-        document_sha256=_DIGEST,
-    )
-    notices = cast(list[Notice], envelope["notices"])
-    assert len(notices) == 1
-    assert notices[0].code == "live.notifications.document.history_not_balance"
-    assert notices[0].context == {"document_count": "2", "total_computed": "false"}
     lines = cast(list[str], envelope["lines"])
     assert "count\t2" in lines
-    assert "base_sancion\t1000.00" in lines
-    assert "reduccion_conformidad\t50.00" in lines
+    assert [(row.byte_size, row.document_sha256) for row in result.documents] == [(123, _DIGEST)] * 2
+    assert not envelope.get("notices")
     assert all("total" not in field.casefold() and "balance" not in field.casefold() for field in result.model_dump())

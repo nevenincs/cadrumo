@@ -596,8 +596,6 @@ errors:
       de informes de verificación.
     fail_modelo_work_unit_persistence: No se pudo guardar o leer el catálogo de unidades
       de trabajo.
-    fail_notificacion_parse: No se pudo interpretar el documento de la notificación
-      de la AEAT.
     fail_outbound_storage: Se produjo un error en el proveedor de almacenamiento.
     fail_outbound_storage_network: No se pudo contactar con el servicio de almacenamiento.
       Comprueba tu conexión a internet y vuelve a intentarlo.
@@ -609,10 +607,6 @@ errors:
       disco no ha confirmado que el guardado sea duradero. El perfil se conserva y,
       al abrirlo, se vuelve a confirmar el guardado.
     fail_review_source_load: El archivo de origen existe pero no se pudo interpretar.
-    fail_sancion_arithmetic: Los importes impresos en el documento de sanción no cuadran
-      entre sí.
-    fail_sancion_parse: El documento de sanción no se pudo leer por completo; no se
-      devuelve ningún registro parcial.
     fail_secure_storage: Se produjo un error en el almacenamiento seguro.
     fail_sede_justificante_fetch: La descarga del justificante en PDF desde la Sede
       de la AEAT falló o el archivo no es válido.
@@ -2053,6 +2047,8 @@ errors:
       de justificante
     refused_live_notification_document_not_found: Ningún documento guardado corresponde
       a esa notificación.
+    refused_live_notification_opening_not_found: No hay ninguna aceptación guardada
+      para ese mensaje.
     refused_live_notifications_snapshot_not_found: No existe ningún snapshot de notificaciones
       con el identificador indicado.
     refused_live_verify_observation_not_found: No existe ninguna observación de verificación

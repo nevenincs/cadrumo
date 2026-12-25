@@ -14,6 +14,7 @@ from ..page_text_extraction import (
     extract_pages_text_concatenated,
     extract_pages_text_from_bytes,
     extract_pages_text_from_path,
+    page_texts_from_bytes,
     pdf_has_text_layer,
 )
 
@@ -233,3 +234,15 @@ class TestPdfplumberPathErrorHygiene:
         message = _error_message(exc_info)
         _assert_sensitive_path_not_exposed(message, invalid_pdf)
         assert message.startswith("pdfplumber failed to open <input-pdf>: ")
+
+
+def test_pages_without_a_text_layer_are_counted_and_not_refused() -> None:
+    blank = BytesIO()
+    with pikepdf.new() as pdf:
+        pdf.add_blank_page()
+        pdf.add_blank_page()
+        pdf.save(blank)
+
+    assert page_texts_from_bytes(blank.getvalue(), error_class=PdfModeloImportError) == ("", "")
+    with pytest.raises(PdfModeloImportError):
+        page_texts_from_bytes(b"not a pdf", error_class=PdfModeloImportError)

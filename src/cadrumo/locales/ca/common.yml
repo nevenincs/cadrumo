@@ -1292,6 +1292,79 @@ desktop:
     get_area: Baixa {area}
     get_from: Baixa de l’AEAT
     loading: Carregant…
+    messages:
+      accepted:
+        hide: Amaga l'avís que vas acceptar
+        show: Mostra l'avís que vas acceptar
+        version: Versió {version} de l'avís, acceptada el {when}.
+      details:
+        hide: Amaga els detalls
+        show: Detalls
+      empty: L'AEAT no té cap missatge per a tu.
+      field:
+        delivery: Com es va notificar
+        issued: Emès
+        kind: Tipus
+        notified: Notificat
+        number: Número del missatge a l'AEAT
+        read: Llegit a l'AEAT
+        subject: Assumpte
+      group_unstated: 'Llegit o no: no ho indica l''AEAT ({count})'
+      line: '{label}: {value}'
+      missing:
+        one: L'AEAT té {listed} missatges. {count} no s'ha pogut llegir i no surt
+          aquí.
+        other: L'AEAT té {listed} missatges. {count} no s'han pogut llegir i no surten
+          aquí.
+      never_read: Els teus missatges de l'AEAT no s'han baixat mai.
+      'no': 'No'
+      not_stated: no ho indica l'AEAT
+      notice:
+        acceptance: Accepto aquest efecte legal.
+        act: Obrir aquest missatge a l'AEAT és l'acte legal d'accedir-hi (compareixença
+          a la seu electrònica, art. 43 de la Llei 39/2015).
+        effect: Des d'aquell moment, el missatge compta com a notificat.
+        listed:
+          acceptance: Vull obrir aquest missatge a l'AEAT.
+          effect: Cadrumo no pot saber si obrir aquest missatge té algun efecte legal.
+          kind: 'Tipus a la llista de l''AEAT: {kind}.'
+          notified: 'Data de notificació a la llista de l''AEAT: {date}.'
+        periods: Els terminis per recórrer, pagar o respondre comencen aquell dia.
+      open:
+        action: Obre a l'AEAT
+        busy: Hi ha una baixada de l'AEAT en curs. Podràs obrir el missatge quan acabi.
+        cancel: Cancel·la
+        changed: Ja no es pot obrir des d'aquí. La llista s'ha tornat a llegir.
+        close: Tanca
+        confirm: Obre el missatge
+        not_opened: El missatge no s'ha obert.
+        opened: El missatge està obert i el seu PDF està desat a Cadrumo.
+        page_not_recognised: La pàgina de l'AEAT no era l'esperada, així que Cadrumo
+          no ha premut res. El missatge continua sense obrir.
+        running: S'està obrint el missatge a l'AEAT. Això no es pot aturar.
+        show_page: Mostra la pàgina de l'AEAT al teu navegador
+        sync: Baixa de l'AEAT
+        tick_first: Marca la casella per continuar.
+        title: Obre aquest missatge a l'AEAT
+        unknown: La petició s'ha enviat i no ha arribat cap PDF. Pot ser que el missatge
+          ja compti com a notificat.
+        unknown_check: Baixa els teus missatges de l'AEAT per veure com està.
+      opening:
+        opened: El vas obrir des de Cadrumo el {when}.
+        page_not_recognised: Vas intentar obrir-lo des de Cadrumo el {when}. No es
+          va obrir res.
+        unknown: Vas intentar obrir-lo des de Cadrumo el {when}. No se sap si es va
+          obrir.
+      state:
+        maybe_opened: Pot ser que ja compti com a notificat. Baixa de l'AEAT per comprovar-ho.
+        not_read: Sense llegir a l'AEAT.
+        notified: Notificat el {date} sense haver-se llegit.
+        opened: Obert a l'AEAT.
+        read: Llegit a l'AEAT.
+        unstated: L'AEAT no indica si s'ha llegit.
+        waiting: Pendent d'obrir. Compta com a notificat el {date} com a molt aviat.
+        waiting_undated: Pendent d'obrir.
+      'yes': Sí
     part:
       document: Document
       history: Historial
@@ -1425,46 +1498,20 @@ desktop:
       nothing_new: Res de nou.
       notifications:
         document:
-          base_sancion: Base de la sanció
           busy: Hi ha una baixada de l’AEAT en curs. Espera que acabi.
           capture: Baixa el document
           capture_failed: El document no s’ha baixat.
           capture_unknown: No se sap si el document ha arribat. A sota es mostra el
             que Cadrumo té ara.
           capturing: S'està portant el document…
-          clave_liquidacion: Clau de liquidació
           close: Amagar el document
-          diferencia: Diferència
-          fetched_on: Baixat el {date}
-          importe_a_ingresar: Import a ingressar
-          kind: Tipus
-          kind_liquidacion: Liquidació
-          kind_sancion: Sanció
-          loading: S'està llegint el document desat…
           not_captured: Cadrumo encara no té el document d'aquesta notificació.
           open: Veure el document
-          porcentaje_minimo: Percentatge mínim
-          reduccion_conformidad: Reducció per conformitat
-          reduccion_pronto_pago: Reducció per pagament immediat
-          referencia: Referència
-          refusal:
-            document_unreadable: El PDF no es pot obrir o no conté text per llegir.
-            figures_ambiguous: Una mateixa etiqueta apareix amb xifres diferents.
-            figures_inconsistent: Les xifres impreses no quadren entre elles.
-            figures_malformed: Una xifra impresa no té forma d'import ni de percentatge.
-            figures_missing: Al document hi falta una de les xifres necessàries.
-            not_recorded: El motiu no es va desar en baixar el document.
-            reduction_rules_unavailable: No s'han pogut consultar les reduccions de
-              la sanció per a aquesta data.
-          sancion_resultante: Sanció resultant
           title: Document de la notificació
           unavailable: No s'ha pogut llegir el document desat. Torna-ho a provar.
-          unparsed: Cadrumo desa el document, però no n'ha pogut llegir les xifres.
-        empty: Sense notificacions.
         group:
           read: Llegides ({count})
           unread: Sense llegir ({count})
-        read_on: Llegida el {date}
       part:
         year: Declaracions de {year}
       partly: Algunes parts no s’han baixat.
@@ -10550,7 +10597,7 @@ operation:
             description: Llegeix el document d'una notificació que ja has obert.
             name: Llegir el document d'una notificació
           history:
-            description: Llista els documents de notificacions llegits fins ara.
+            description: Llista els documents de notificacions desats.
             name: Documents de notificacions
           view:
             description: Mostra un document de notificació desat.
@@ -10570,10 +10617,23 @@ operation:
               PageLimit:
                 summary: Quants snapshots de notificacions retornar com a màxim, d'1
                   a 500. Si no ho indiques, es retornen 50.
+        message:
+          read:
+            description: 'Llegeix un missatge desat de l''AEAT: les dates, el text
+              del PDF i el que es va acceptar per obrir-lo.'
+            name: Llegir un missatge de l'AEAT
         messages:
           description: Mostra els teus missatges de l'AEAT amb les seves dates i si
             el PDF de cadascun està desat aquí.
           name: Missatges de l'AEAT
+        open-message:
+          description: Obre un missatge sense llegir de l'AEAT després d'acceptar-ne
+            l'avís i desa'n el PDF.
+          name: Obrir un missatge de l'AEAT
+          request:
+            model:
+              NotificationNotice:
+                summary: Quin avís accepta la persona abans d'obrir un missatge.
         show:
           description: Mostra una lectura desada de les teves notificacions.
           name: Veure notificacions desades
