@@ -1,4 +1,11 @@
-import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +23,7 @@ import {
   type AeatSyncPort,
 } from "../../shell/aeatSync";
 import type { AeatSyncPreparePort } from "../../shell/aeatSyncPrepare";
+import type { LedgerPort } from "../../shell/ledger";
 import type { CensoPort } from "../../shell/profileCenso";
 import {
   useAeatSyncResults,
@@ -30,7 +38,8 @@ import { formatInstantDay } from "../../shared/dateFormats";
 import { useStrings, type Translate } from "../../shell/strings";
 import { AeatSyncRunView } from "./AeatSyncProgress";
 import { BorradorGuide } from "./BorradorGuide";
-import { NotificationResults } from "./NotificationResults";
+import { MessageResults } from "./MessageResults";
+import type { MessageDoors } from "./messageDoors";
 import { Results } from "./Results";
 import { AeatSyncButton } from "./AeatSyncButton";
 import { AeatSyncPanel, type AeatSyncChoice } from "./AeatSyncPanel";
@@ -110,24 +119,19 @@ function attention(
 }
 
 /**
- * The notifications the profile holds from its last capture, listed in their
- * area so the Messages button reaches them. It reads only what is stored;
- * a read notification's document opens here, and only an explicit choice in
- * it brings anything from AEAT.
+ * The messages the profile holds from its last capture, listed in their area
+ * so the Messages button reaches them. It reads only what is stored; a stored
+ * PDF opens here, and only the person's own choice asks anything of AEAT.
  */
-function CapturedNotifications({
-  port,
-  profile,
+function CapturedMessages({
+  doors,
   language,
-  blocked,
 }: {
-  port: AeatSyncResultsPort;
-  profile: string;
+  doors: MessageDoors;
   language: string;
-  blocked: boolean;
 }) {
   const t = useStrings();
-  const results = useAeatSyncResults(port, profile, language);
+  const results = useAeatSyncResults(doors.port, doors.profile, language);
   if (results.failed && !results.data)
     return (
       <SidePaneNotices>
@@ -157,10 +161,11 @@ function CapturedNotifications({
       </p>
     );
   return (
-    <NotificationResults
-      rows={results.data.notifications}
+    <MessageResults
+      served={results.data.messages}
       language={language}
-      documents={{ port, profile, blocked }}
+      doors={doors}
+      onChanged={results.refresh}
     />
   );
 }
@@ -196,6 +201,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   language,
   shown,
   results,
+  ledger,
   run: runPort,
   prepare,
   censo,
@@ -210,6 +216,8 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   language: string;
   shown: boolean;
   results?: AeatSyncResultsPort;
+  /** The profile's ledger port, which reads the pages of a stored PDF. */
+  ledger?: LedgerPort;
   run?: AeatSyncRunPort;
   prepare?: AeatSyncPreparePort;
   /** The census's readiness check, which the panel asks before the census
@@ -301,6 +309,40 @@ export const AeatSyncTab = memo(function AeatSyncTab({
   const { resume } = run;
   const signedBackIn = useCallback(() => void resume(), [resume]);
 
+  // Reading the messages again, asked from one of them.
+  const downloadMessages = useCallback(() => {
+    finish();
+    setPanel({ preselect: { areas: ["notifications"] } });
+  }, [finish]);
+  const blocked = going || runUncertain;
+  const doors = useMemo<MessageDoors | null>(
+    () =>
+      results && profile !== undefined
+        ? {
+            port: results,
+            profile,
+            reader,
+            ledger,
+            prepare,
+            blocked,
+            onOpenAccess,
+            onOpenExternal,
+            onDownload: downloadMessages,
+          }
+        : null,
+    [
+      results,
+      profile,
+      reader,
+      ledger,
+      prepare,
+      blocked,
+      onOpenAccess,
+      onOpenExternal,
+      downloadMessages,
+    ],
+  );
+
   const served = new Map(status.data?.areas.map((a) => [a.area, a]));
   const rows = OVERVIEW_ORDER.map((id) => ({ id, area: served.get(id) }));
   const bringable = (status.data?.areas ?? [])
@@ -360,7 +402,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
           (snapshot !== null && aeatSyncRunProblems(snapshot) > 0)) && (
           <AeatSyncRunView run={run} onSignIn={() => setSigningIn(true)} />
         )}
-        {hasResults && results && profile !== undefined && (
+        {hasResults && results && profile !== undefined && doors && (
           <Results
             port={results}
             retryBlocked={runUncertain || run.busy}
@@ -368,6 +410,7 @@ export const AeatSyncTab = memo(function AeatSyncTab({
             language={language}
             onOpenExternal={onOpenExternal}
             onReviewCensus={onReviewCensus}
+            messages={doors}
           />
         )}
       </>
@@ -423,12 +466,11 @@ export const AeatSyncTab = memo(function AeatSyncTab({
               const name = t(`desktop.aeat_sync.area.${id}.name`);
               const notice = area ? attention(t, language, area, name) : null;
               const importing = area?.update === "import";
-              // The notifications listed once captured; their groups carry
+              // The messages listed once captured; their groups carry
               // the unread count, so the badge is not said twice.
               const listed =
                 id === "notifications" &&
-                results !== undefined &&
-                profile !== undefined &&
+                doors !== null &&
                 area !== undefined &&
                 area.captured_at !== null &&
                 area.state !== "never_brought";
@@ -491,13 +533,8 @@ export const AeatSyncTab = memo(function AeatSyncTab({
                       ))}
                     </ul>
                   )}
-                  {listed && results && profile !== undefined && (
-                    <CapturedNotifications
-                      port={results}
-                      profile={profile}
-                      language={language}
-                      blocked={going || runUncertain}
-                    />
+                  {listed && doors && (
+                    <CapturedMessages doors={doors} language={language} />
                   )}
                   {importing &&
                     (results && profile !== undefined ? (

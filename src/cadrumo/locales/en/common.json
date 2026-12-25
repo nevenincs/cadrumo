@@ -627,6 +627,7 @@
 "desktop.aeat_sync.messages.field.issued": "Issued",
 "desktop.aeat_sync.messages.field.kind": "Type",
 "desktop.aeat_sync.messages.field.notified": "Notified",
+"desktop.aeat_sync.messages.field.number": "AEAT message number",
 "desktop.aeat_sync.messages.field.read": "Read at AEAT",
 "desktop.aeat_sync.messages.field.subject": "Subject",
 "desktop.aeat_sync.messages.group_unstated": "Read or not: not stated by AEAT ({count})",
@@ -639,6 +640,10 @@
 "desktop.aeat_sync.messages.notice.acceptance": "I accept that legal effect.",
 "desktop.aeat_sync.messages.notice.act": "Opening this message at AEAT is the legal act of accessing it (comparecencia en sede electrónica, art. 43 Ley 39/2015).",
 "desktop.aeat_sync.messages.notice.effect": "From that moment, the message counts as notified.",
+"desktop.aeat_sync.messages.notice.listed.acceptance": "I want to open this message at AEAT.",
+"desktop.aeat_sync.messages.notice.listed.effect": "Cadrumo cannot tell whether opening this message has any legal effect.",
+"desktop.aeat_sync.messages.notice.listed.kind": "Kind in AEAT's list: {kind}.",
+"desktop.aeat_sync.messages.notice.listed.notified": "Notification date in AEAT's list: {date}.",
 "desktop.aeat_sync.messages.notice.periods": "The periods to appeal, pay or answer start that day.",
 "desktop.aeat_sync.messages.open.action": "Open at AEAT",
 "desktop.aeat_sync.messages.open.busy": "A download from AEAT is in progress. You can open the message when it finishes.",
@@ -10997,5 +11002,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5cd92ef78212319db3d757c1b17a6fe155d7904bc5d027d2ce8695e71ea4d09c"
+"source_sha256": "33cced5ab2dd2e247327c4333a75c8e457e214248ec5c400d675f67a21600857"
 }

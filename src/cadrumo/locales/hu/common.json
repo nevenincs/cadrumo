@@ -627,6 +627,7 @@
 "desktop.aeat_sync.messages.field.issued": "Kiállítva",
 "desktop.aeat_sync.messages.field.kind": "Típus",
 "desktop.aeat_sync.messages.field.notified": "Kézbesítve",
+"desktop.aeat_sync.messages.field.number": "Az üzenet száma az AEAT-nél",
 "desktop.aeat_sync.messages.field.read": "Elolvasva az AEAT-nél",
 "desktop.aeat_sync.messages.field.subject": "Tárgy",
 "desktop.aeat_sync.messages.group_unstated": "Olvasott vagy sem: az AEAT nem közli ({count})",
@@ -639,6 +640,10 @@
 "desktop.aeat_sync.messages.notice.acceptance": "Elfogadom ezt a joghatást.",
 "desktop.aeat_sync.messages.notice.act": "Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez való hozzáférésnek számít (comparecencia en sede electrónica, a 39/2015. törvény 43. cikke).",
 "desktop.aeat_sync.messages.notice.effect": "Az üzenet ettől a pillanattól kézbesítettnek számít.",
+"desktop.aeat_sync.messages.notice.listed.acceptance": "Meg akarom nyitni ezt az üzenetet az AEAT-nél.",
+"desktop.aeat_sync.messages.notice.listed.effect": "A Cadrumo nem tudja megállapítani, hogy az üzenet megnyitásának van-e joghatása.",
+"desktop.aeat_sync.messages.notice.listed.kind": "Típus az AEAT listájában: {kind}.",
+"desktop.aeat_sync.messages.notice.listed.notified": "A kézbesítés dátuma az AEAT listájában: {date}.",
 "desktop.aeat_sync.messages.notice.periods": "A jogorvoslatra, a fizetésre és a válaszadásra nyitva álló határidők aznap kezdődnek.",
 "desktop.aeat_sync.messages.open.action": "Megnyitás az AEAT-nél",
 "desktop.aeat_sync.messages.open.busy": "Letöltés van folyamatban az AEAT-től. Az üzenetet a befejezése után nyithatod meg.",
@@ -10997,5 +11002,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "23730f23f197fabb41627cccc3968ba0fd9ec65c8e9a38a804bfa5002f44ef18"
+"source_sha256": "599e0b4e1b3368b5594ff9f486c5b49661bebc4c5657e8bc99013c7749d5be70"
 }

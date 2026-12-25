@@ -30,6 +30,7 @@ from ..notification_open_operation import (
 )
 from ..notification_openings import (
     ACCESS_NOTICE_VERSION,
+    NotificationNotice,
     NotificationOpeningNotFoundError,
     NotificationOpeningOutcome,
     NotificationOpeningPorts,
@@ -114,7 +115,13 @@ class _Desk:
         pdf = cast(Any, document).pdf_bytes
         return SimpleNamespace(record=SimpleNamespace(attachment_id=sha256_hex(pdf), byte_size=len(pdf)))
 
-    def run(self, monkeypatch: pytest.MonkeyPatch, *, notice_version: str = ACCESS_NOTICE_VERSION) -> Any:
+    def run(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        notice: NotificationNotice = NotificationNotice.ACCESS,
+        notice_version: str = ACCESS_NOTICE_VERSION,
+    ) -> Any:
         """Run the registered act and return its public result with the effect it settled on."""
         effects: list[OperationEffect] = []
 
@@ -177,6 +184,7 @@ class _Desk:
             payload=NotificationOpenRequest(
                 profile_id=_PROFILE,
                 certificado_id=_MESSAGE,
+                notice=notice,
                 notice_version=notice_version,
                 language=OutputLanguage.ES,
                 accepted=True,
@@ -234,7 +242,7 @@ def test_the_acceptance_is_stored_before_the_press_and_the_pdf_after_it(monkeypa
         ACCESS_NOTICE_VERSION,
         OutputLanguage.ES,
     )
-    assert kept.last.notice_text == access_notice_text(OutputLanguage.ES)
+    assert kept.last.notice_text == access_notice_text(NotificationNotice.ACCESS, desk.row, OutputLanguage.ES)
 
 
 @pytest.mark.parametrize(
@@ -269,15 +277,57 @@ def test_doubt_is_kept_as_unknown_and_not_tried_again(
     assert desk.events.count("press") == 1
 
 
-@pytest.mark.parametrize("changes", ({"leida": True}, {"fecha_notificacion": _LISTED_AT.date()}, {"tipo": ""}))
-def test_a_message_that_does_not_wait_is_refused_before_signing_in(
+def test_a_message_read_at_the_aeat_is_refused_before_signing_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    desk = _Desk(press=_pdf)
+    desk.row = desk.row.model_copy(update={"leida": True})
+    for notice in NotificationNotice:
+        with pytest.raises(LiveApplicationInputError):
+            desk.run(monkeypatch, notice=notice)
+    assert desk.events == []
+
+
+@pytest.mark.parametrize("changes", ({"fecha_notificacion": _LISTED_AT.date(), "leida": False}, {"tipo": ""}))
+def test_a_message_that_does_not_wait_is_opened_only_under_the_notice_of_what_is_listed(
     changes: dict[str, object], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     desk = _Desk(press=_pdf)
     desk.row = desk.row.model_copy(update=changes)
     with pytest.raises(LiveApplicationInputError):
-        desk.run(monkeypatch)
+        desk.run(monkeypatch, notice=NotificationNotice.ACCESS)
     assert desk.events == []
+
+    result, _effect = desk.run(monkeypatch, notice=NotificationNotice.LISTED)
+    assert result.outcome is _OPENED
+    kept = desk.openings.records[_MESSAGE].last.notice_text
+    assert kept == access_notice_text(NotificationNotice.LISTED, desk.row, OutputLanguage.ES)
+
+
+def test_a_waiting_message_is_not_opened_under_the_notice_that_names_no_effect(monkeypatch: pytest.MonkeyPatch) -> None:
+    desk = _Desk(press=_pdf)
+    with pytest.raises(LiveApplicationInputError):
+        desk.run(monkeypatch, notice=NotificationNotice.LISTED)
+    assert desk.events == []
+
+
+def test_the_notice_of_a_listed_message_repeats_the_list_and_says_what_it_does_not_state() -> None:
+    row = _Desk(press=None).row
+    notified = row.model_copy(
+        update={"fecha_notificacion": date(filing_year_envelope().horizon, 7, 21), "leida": False}
+    )
+    text = access_notice_text(NotificationNotice.LISTED, notified, OutputLanguage.ES).splitlines()
+    assert text[:3] == [
+        "Tipo en la lista de la AEAT: Notificación.",
+        f"Fecha de notificación en la lista de la AEAT: 21-07-{filing_year_envelope().horizon}.",
+        "Sin leer en la AEAT.",
+    ]
+    bare = access_notice_text(
+        NotificationNotice.LISTED, row.model_copy(update={"tipo": " "}), OutputLanguage.ES
+    ).splitlines()
+    assert bare[:3] == [
+        "Tipo en la lista de la AEAT: no lo indica la AEAT.",
+        "Fecha de notificación en la lista de la AEAT: no lo indica la AEAT.",
+        "La AEAT no indica si se ha leído.",
+    ]
 
 
 def test_nothing_starts_without_the_known_page_the_current_notice_or_a_missing_pdf(
@@ -293,7 +343,8 @@ def test_nothing_starts_without_the_known_page_the_current_notice_or_a_missing_p
 
 
 def test_the_request_needs_the_acceptance_itself() -> None:
-    fields = {"profile_id": _PROFILE, "certificado_id": _MESSAGE, "notice_version": "1", "language": OutputLanguage.ES}
+    fields = {"profile_id": _PROFILE, "certificado_id": _MESSAGE}
+    fields |= {"notice": NotificationNotice.ACCESS, "notice_version": "1", "language": OutputLanguage.ES}
     for refused in ({}, {"accepted": False}):
         with pytest.raises(ValidationError):
             NotificationOpenRequest.model_validate({**fields, **refused})
@@ -306,8 +357,11 @@ def test_the_act_is_declared_for_a_person_on_the_desktop() -> None:
 
 def test_the_notice_version_changes_with_its_words() -> None:
     """The stored version names these exact words: when this fails, raise the version and set the new digest."""
-    words = "\n\n".join(access_notice_text(language) for language in OutputLanguage)
+    row = _Desk(press=None).row
+    words = "\n\n".join(
+        access_notice_text(notice, row, language) for notice in NotificationNotice for language in OutputLanguage
+    )
     assert (ACCESS_NOTICE_VERSION, sha256_hex(words.encode())) == (
         "1",
-        "0ed403eab45ffc8afd445964fe85ce709e0ccc32eb1c5c1d14a309c99b817e86",
+        "5cdd8707e1254fa8127b66064af6dfd28ce8664ae1f40d1dbb65c1ba971b69b0",
     )

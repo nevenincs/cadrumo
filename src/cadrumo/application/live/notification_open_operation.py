@@ -55,13 +55,14 @@ from .notification_documents import NotificationDocumentRecord
 from .notification_openings import (
     ACCESS_NOTICE_VERSION,
     NotificationAccessPage,
+    NotificationNotice,
     NotificationOpening,
     NotificationOpeningOutcome,
     NotificationOpeningPorts,
     NotificationOpeningPortsFactory,
     NotificationOpeningRecord,
     access_notice_text,
-    may_be_opened,
+    opening_notice,
     stored_opening,
 )
 from .notification_ports import NotificationDocumentProtocol, NotificationsPorts, RemoteNotification
@@ -87,6 +88,8 @@ class NotificationOpenRequest(CredentialFreeOperationRequest):
     model_config = _PUBLIC_CONFIG
     profile_id: UUID
     certificado_id: AeatCertificadoId
+    #: The notice the person was shown; another one now standing for the message refuses the act.
+    notice: NotificationNotice
     notice_version: str = Field(min_length=1, max_length=16)
     language: OutputLanguage
     accepted: Literal[True]
@@ -166,9 +169,8 @@ def _openable_row(
         for document in ports.documents.list_documents(bucket_id=bucket_id)
     )
     record = stored_opening(opening_ports.repository_factory(bucket_id), row.certificado_id)
-    if not opening_ports.pages.available or not may_be_opened(
-        row, listed_at=newest[0][1].captured_at, held=held, record=record
-    ):
+    notice = opening_notice(row, listed_at=newest[0][1].captured_at, held=held, record=record)
+    if not opening_ports.pages.available or notice is not payload.notice:
         raise LiveApplicationInputError(
             translated_message="application.live.notifications.errors.message_not_openable",
             context={"certificado_id": payload.certificado_id},
@@ -243,7 +245,7 @@ class NotificationOpenExecutor:
                 accepted_at=accepted_at,
                 notice_version=payload.notice_version,
                 language=payload.language,
-                notice_text=access_notice_text(payload.language),
+                notice_text=access_notice_text(payload.notice, row, payload.language),
                 outcome=NotificationOpeningOutcome.UNKNOWN,
             ),
             bucket_id=bucket_id,

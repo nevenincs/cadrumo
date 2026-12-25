@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { inHomeTab } from "@/dev/catalogue/HomeFrame";
+import { STORY_READER, useLedgerPort } from "@/dev/LedgerStage";
 import { useRef } from "react";
 import { userEvent } from "storybook/test";
 import {
@@ -33,6 +34,7 @@ function Page({
   language,
 }: Args & { language: string }) {
   const port = useRef<AeatSyncResultsPort | null>(null);
+  const ledger = useLedgerPort();
   port.current ??=
     mode === "loading"
       ? {
@@ -48,6 +50,16 @@ function Page({
         language={language}
         onOpenExternal={noop}
         onReviewCensus={noop}
+        messages={{
+          port: port.current,
+          profile: "synthetic",
+          reader: STORY_READER,
+          ledger,
+          blocked: false,
+          onOpenAccess: noop,
+          onOpenExternal: noop,
+          onDownload: noop,
+        }}
       />
     </div>
   );

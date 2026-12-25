@@ -1,8 +1,10 @@
 """What the person accepted before Cadrumo opened one unread AEAT message, and what came of it.
 
-Opening an unread message at the AEAT is the act that notifies the taxpayer.
+Opening a message that waits at the AEAT is the act that notifies the taxpayer.
 Only the person may decide it, for one message, after accepting a notice that
-names that effect. The acceptance is written before the message is opened and
+names that effect. A message the AEAT lists as already notified, or as another
+kind, has a notice of its own, which repeats what the AEAT lists and claims no
+effect. The acceptance is written before the message is opened and
 is kept with the message, so what was accepted, when and in which words can be
 shown later.
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Final, Protocol
 
@@ -33,7 +35,18 @@ from .snapshot_base import SnapshotNotFoundError, SnapshotRepository
 ACCESS_NOTICE_VERSION: Final = "1"
 """The version of the legal notice's text. Any change to the words of any language raises it."""
 
-_NOTICE_KEYS: Final = (
+
+class NotificationNotice(StrEnum):
+    """Which notice the person accepts before one message is opened."""
+
+    #: The message waits to be opened, and opening it notifies the person.
+    ACCESS = "access"
+    #: The AEAT lists the message as notified already or as another kind. The
+    #: notice repeats what is listed and claims no effect of its own.
+    LISTED = "listed"
+
+
+_ACCESS_NOTICE_KEYS: Final = (
     "desktop.aeat_sync.messages.notice.act",
     "desktop.aeat_sync.messages.notice.effect",
     "desktop.aeat_sync.messages.notice.periods",
@@ -41,9 +54,30 @@ _NOTICE_KEYS: Final = (
 )
 
 
-def access_notice_text(language: OutputLanguage) -> str:
-    """Return the notice in ``language`` in the words the desktop shows, one paragraph per line."""
-    return "\n".join(tr(key, locale=language.value) for key in _NOTICE_KEYS)
+def _listed_day(day: date) -> str:
+    """Write ``day`` as the AEAT's own list does, in every language."""
+    return f"{day:%d-%m-%Y}"
+
+
+def access_notice_text(notice: NotificationNotice, row: RemoteNotification, language: OutputLanguage) -> str:
+    """Return the notice for ``row`` in ``language`` in the words the desktop shows, one paragraph per line."""
+
+    def say(key: str, **values: str) -> str:
+        return tr(f"desktop.aeat_sync.messages.{key}", locale=language.value, **values)
+
+    if notice is NotificationNotice.ACCESS:
+        return "\n".join(tr(key, locale=language.value) for key in _ACCESS_NOTICE_KEYS)
+    not_stated = say("not_stated")
+    day = row.fecha_notificacion
+    return "\n".join(
+        (
+            say("notice.listed.kind", kind=row.tipo.strip() or not_stated),
+            say("notice.listed.notified", date=not_stated if day is None else _listed_day(day)),
+            say("state.unstated" if row.leida is None else "state.not_read"),
+            say("notice.listed.effect"),
+            say("notice.listed.acceptance"),
+        )
+    )
 
 
 class NotificationOpeningOutcome(StrEnum):
@@ -124,27 +158,26 @@ def stored_opening(
         return None
 
 
-def may_be_opened(
+def opening_notice(
     row: RemoteNotification, *, listed_at: datetime, held: bool, record: NotificationOpeningRecord | None
-) -> bool:
-    """Tell whether the person may open ``row`` from Cadrumo, as the newest register reading shows it.
+) -> NotificationNotice | None:
+    """Return the notice under which the person may open ``row`` from Cadrumo, or ``None`` when they may not.
 
-    It must still wait to be opened: the notice says that opening it notifies
-    the person, which is not true of one the AEAT already counts as notified.
-    An attempt whose outcome is unknown closes the message until a newer
-    reading shows it still waiting, because it may have been opened.
+    The newest register reading decides it. A message that is held or read has
+    nothing left to open. Only one that waits for access gets the notice that
+    opening it notifies the person; that is not true of any other. An attempt
+    whose outcome is unknown closes the message until a newer reading shows it
+    still unread, because it may have been opened.
     """
-    if held or row.leida is True or row.fecha_notificacion is not None or not notified_by_access(row.tipo):
-        return False
-    if record is None:
-        return True
-    match record.last.outcome:
-        case NotificationOpeningOutcome.OPENED:
-            return False
-        case NotificationOpeningOutcome.UNKNOWN:
-            return listed_at > record.last.accepted_at
-        case NotificationOpeningOutcome.PAGE_NOT_RECOGNISED:
-            return True
+    if held or row.leida is True:
+        return None
+    if record is not None and (
+        record.last.outcome is NotificationOpeningOutcome.OPENED
+        or (record.last.outcome is NotificationOpeningOutcome.UNKNOWN and listed_at <= record.last.accepted_at)
+    ):
+        return None
+    waits = row.fecha_notificacion is None and notified_by_access(row.tipo)
+    return NotificationNotice.ACCESS if waits else NotificationNotice.LISTED
 
 
 class NotificationAccessPage(Protocol):
@@ -195,6 +228,7 @@ __all__ = [
     "ACCESS_NOTICE_VERSION",
     "NotificationAccessPage",
     "NotificationAccessPages",
+    "NotificationNotice",
     "NotificationOpening",
     "NotificationOpeningNotFoundError",
     "NotificationOpeningOutcome",
@@ -203,7 +237,7 @@ __all__ = [
     "NotificationOpeningRecord",
     "NotificationOpeningRepositoryFactory",
     "access_notice_text",
-    "may_be_opened",
     "notification_opening_object_key",
+    "opening_notice",
     "stored_opening",
 ]

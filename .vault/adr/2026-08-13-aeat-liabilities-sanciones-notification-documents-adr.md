@@ -466,3 +466,23 @@ message's subject.
 
 The custody, encryption, read-state guard and person-only opening decided above
 are unchanged.
+
+## Amendment (2026-12-25): every unread message can be opened, each under a notice that is true of it
+
+**Authority.** Ordered by the person, relayed by the coordinator of the AEAT
+sync work on 2026-12-25: all unread messages are to be opened, including those
+the AEAT already lists as notified and those of another kind.
+
+The opening path covers every listed message that is not read and whose PDF is
+not held. Which notice the person accepts depends on what the AEAT lists:
+
+- A message that waits for access keeps the notice decided above, which names
+  the legal effect of opening it.
+- Any other message gets a notice that repeats the AEAT's own kind, notification
+  date and read state, or says that the AEAT does not state them. It claims no
+  legal effect and says that Cadrumo cannot tell whether opening has one.
+
+The request names the notice that was shown. If the newest register reading now
+calls for the other one, nothing is opened. All other conditions decided above
+are unchanged: the person alone, in the desktop, one message for each
+acceptance, and nothing pressed on a page that is not the recorded one.

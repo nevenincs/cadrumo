@@ -7,7 +7,7 @@ from decimal import Decimal
 from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ...adapters.persistence.profile.verify_observations import VerifyObservationRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-from ...application.live.notification_openings import ACCESS_NOTICE_VERSION
+from ...application.live.notification_openings import ACCESS_NOTICE_VERSION, NotificationNotice
 from ...application.live.verify import VerifyService, VerifySurface
 from ...core.external_constants import OutputLanguage
 from ...core.identity_check_verdict import IdentityCheckVerdict
@@ -173,6 +173,7 @@ def _live_notifications_open_message(ctx: PayloadContext) -> PayloadResult:
         {
             "profile_id": ctx.profile_id,
             "certificado_id": row.certificado_id,
+            "notice": NotificationNotice.ACCESS,
             "notice_version": ACCESS_NOTICE_VERSION,
             "language": OutputLanguage.ES,
             "accepted": True,

@@ -1306,6 +1306,7 @@ desktop:
         issued: Emès
         kind: Tipus
         notified: Notificat
+        number: Número del missatge a l'AEAT
         read: Llegit a l'AEAT
         subject: Assumpte
       group_unstated: 'Llegit o no: no ho indica l''AEAT ({count})'
@@ -1323,6 +1324,11 @@ desktop:
         act: Obrir aquest missatge a l'AEAT és l'acte legal d'accedir-hi (compareixença
           a la seu electrònica, art. 43 de la Llei 39/2015).
         effect: Des d'aquell moment, el missatge compta com a notificat.
+        listed:
+          acceptance: Vull obrir aquest missatge a l'AEAT.
+          effect: Cadrumo no pot saber si obrir aquest missatge té algun efecte legal.
+          kind: 'Tipus a la llista de l''AEAT: {kind}.'
+          notified: 'Data de notificació a la llista de l''AEAT: {date}.'
         periods: Els terminis per recórrer, pagar o respondre comencen aquell dia.
       open:
         action: Obre a l'AEAT

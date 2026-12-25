@@ -627,6 +627,7 @@
 "desktop.aeat_sync.messages.field.issued": "Emès",
 "desktop.aeat_sync.messages.field.kind": "Tipus",
 "desktop.aeat_sync.messages.field.notified": "Notificat",
+"desktop.aeat_sync.messages.field.number": "Número del missatge a l'AEAT",
 "desktop.aeat_sync.messages.field.read": "Llegit a l'AEAT",
 "desktop.aeat_sync.messages.field.subject": "Assumpte",
 "desktop.aeat_sync.messages.group_unstated": "Llegit o no: no ho indica l'AEAT ({count})",
@@ -639,6 +640,10 @@
 "desktop.aeat_sync.messages.notice.acceptance": "Accepto aquest efecte legal.",
 "desktop.aeat_sync.messages.notice.act": "Obrir aquest missatge a l'AEAT és l'acte legal d'accedir-hi (compareixença a la seu electrònica, art. 43 de la Llei 39/2015).",
 "desktop.aeat_sync.messages.notice.effect": "Des d'aquell moment, el missatge compta com a notificat.",
+"desktop.aeat_sync.messages.notice.listed.acceptance": "Vull obrir aquest missatge a l'AEAT.",
+"desktop.aeat_sync.messages.notice.listed.effect": "Cadrumo no pot saber si obrir aquest missatge té algun efecte legal.",
+"desktop.aeat_sync.messages.notice.listed.kind": "Tipus a la llista de l'AEAT: {kind}.",
+"desktop.aeat_sync.messages.notice.listed.notified": "Data de notificació a la llista de l'AEAT: {date}.",
 "desktop.aeat_sync.messages.notice.periods": "Els terminis per recórrer, pagar o respondre comencen aquell dia.",
 "desktop.aeat_sync.messages.open.action": "Obre a l'AEAT",
 "desktop.aeat_sync.messages.open.busy": "Hi ha una baixada de l'AEAT en curs. Podràs obrir el missatge quan acabi.",
@@ -10997,5 +11002,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d9f93e12f81aea7dca58dd62754db242d27ff04b7869af6415fe83a05424f9e7"
+"source_sha256": "573399c9efedd96c4ba489257a4ab6e412af6b658385fbff9d714b7fb0998a1e"
 }

@@ -107,3 +107,24 @@ export type FiledRowActionView = {
   state: FiledRowActionState;
   reason: AeatSyncReason | null;
 };
+
+/**
+ * How opening one message settled, as the window words it.
+ */
+export type MessageOpened = {
+  outcome: MessageOpenedOutcome;
+  /**
+   * Why nothing was opened, where the attempt ended before pressing.
+   */
+  reason: AeatSyncReason | null;
+  /**
+   * The stored PDF, once opened.
+   */
+  document: string | null;
+};
+
+/**
+ * What opening one message at AEAT came to.
+ */
+export type MessageOpenedOutcome =
+  "opened" | "page_not_recognised" | "not_opened" | "unknown";

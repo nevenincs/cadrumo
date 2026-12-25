@@ -627,6 +627,7 @@
 "desktop.aeat_sync.messages.field.issued": "Emitido",
 "desktop.aeat_sync.messages.field.kind": "Tipo",
 "desktop.aeat_sync.messages.field.notified": "Notificado",
+"desktop.aeat_sync.messages.field.number": "Número del mensaje en la AEAT",
 "desktop.aeat_sync.messages.field.read": "Leído en la AEAT",
 "desktop.aeat_sync.messages.field.subject": "Asunto",
 "desktop.aeat_sync.messages.group_unstated": "Leído o no: no lo indica la AEAT ({count})",
@@ -639,6 +640,10 @@
 "desktop.aeat_sync.messages.notice.acceptance": "Acepto ese efecto legal.",
 "desktop.aeat_sync.messages.notice.act": "Abrir este mensaje en la AEAT es el acto legal de acceder a él (comparecencia en sede electrónica, art. 43 de la Ley 39/2015).",
 "desktop.aeat_sync.messages.notice.effect": "Desde ese momento, el mensaje cuenta como notificado.",
+"desktop.aeat_sync.messages.notice.listed.acceptance": "Quiero abrir este mensaje en la AEAT.",
+"desktop.aeat_sync.messages.notice.listed.effect": "Cadrumo no puede saber si abrir este mensaje tiene algún efecto legal.",
+"desktop.aeat_sync.messages.notice.listed.kind": "Tipo en la lista de la AEAT: {kind}.",
+"desktop.aeat_sync.messages.notice.listed.notified": "Fecha de notificación en la lista de la AEAT: {date}.",
 "desktop.aeat_sync.messages.notice.periods": "Los plazos para recurrir, pagar o responder empiezan ese día.",
 "desktop.aeat_sync.messages.open.action": "Abrir en la AEAT",
 "desktop.aeat_sync.messages.open.busy": "Hay una descarga de la AEAT en curso. Podrás abrir el mensaje cuando termine.",
@@ -10997,5 +11002,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "cf6142181282b622b6edaa0cae24ff6ff8cef30299e280ec9e67371a584c2e88"
+"source_sha256": "c305ab4fd5b11e8e93a66d546248c9e166c30403d2bbaa512fd7c0520f886e4f"
 }

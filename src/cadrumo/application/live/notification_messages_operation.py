@@ -41,11 +41,12 @@ from .live_operation_execution import (
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
 from .notification_openings import (
     ACCESS_NOTICE_VERSION,
+    NotificationNotice,
     NotificationOpeningOutcome,
     NotificationOpeningPorts,
     NotificationOpeningPortsFactory,
     NotificationOpeningRecord,
-    may_be_opened,
+    opening_notice,
 )
 from .notification_ports import (
     NotificationHeldDocumentProtocol,
@@ -119,8 +120,8 @@ class NotificationMessagePublicV1(BaseModel):
     document_byte_size: PositiveInt | None
     #: The message's own page at the AEAT.
     source_url: str
-    #: Whether the person may open the message from the desktop, which notifies them.
-    can_open_here: bool
+    #: The notice under which the person may open the message from the desktop; ``None`` when they may not.
+    open_notice: NotificationNotice | None
     #: ``None`` when the person never accepted opening it from Cadrumo.
     opening: NotificationMessageOpeningPublicV1 | None
 
@@ -227,8 +228,9 @@ def _message(
         document_attachment_id=None if document is None else document.attachment_id,
         document_byte_size=None if document is None else document.byte_size,
         source_url=row.source_url,
-        can_open_here=opening_available
-        and may_be_opened(row, listed_at=listed_at, held=document is not None, record=record),
+        open_notice=opening_notice(row, listed_at=listed_at, held=document is not None, record=record)
+        if opening_available
+        else None,
         opening=None
         if record is None
         else NotificationMessageOpeningPublicV1.model_validate(record.last.model_dump(mode="python"), strict=True),

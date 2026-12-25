@@ -1288,6 +1288,7 @@ desktop:
         issued: Kiállítva
         kind: Típus
         notified: Kézbesítve
+        number: Az üzenet száma az AEAT-nél
         read: Elolvasva az AEAT-nél
         subject: Tárgy
       group_unstated: 'Olvasott vagy sem: az AEAT nem közli ({count})'
@@ -1306,6 +1307,12 @@ desktop:
           való hozzáférésnek számít (comparecencia en sede electrónica, a 39/2015.
           törvény 43. cikke).
         effect: Az üzenet ettől a pillanattól kézbesítettnek számít.
+        listed:
+          acceptance: Meg akarom nyitni ezt az üzenetet az AEAT-nél.
+          effect: A Cadrumo nem tudja megállapítani, hogy az üzenet megnyitásának
+            van-e joghatása.
+          kind: 'Típus az AEAT listájában: {kind}.'
+          notified: 'A kézbesítés dátuma az AEAT listájában: {date}.'
         periods: A jogorvoslatra, a fizetésre és a válaszadásra nyitva álló határidők
           aznap kezdődnek.
       open:

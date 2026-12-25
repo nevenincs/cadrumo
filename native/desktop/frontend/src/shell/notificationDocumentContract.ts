@@ -5,61 +5,102 @@
 export type ContentDigest = string;
 
 /**
- * Wire-safe reading that preserves each amount's printed decimal scale.
+ * What the person last accepted for one message, in the words they were shown,
+ * and what came of it.
  */
-export type NotificationDocumentSancionPublicV1 = {
-  certificado_id: string;
-  clave_liquidacion: string;
-  referencia: string;
-  nif: string;
-  objeto_tributario: "sancion" | "liquidacion";
-  base_sancion: string;
-  porcentaje_minimo: string;
-  sancion_resultante: string;
-  reduccion_conformidad: string | null;
-  reduccion_pronto_pago: string | null;
-  diferencia: string | null;
-  importe_a_ingresar: string;
-  document_sha256: ContentDigest;
+export type NotificationMessageOpeningPublicV1 = {
+  accepted_at: string;
+  notice_version: string;
+  language: OutputLanguage;
+  notice_text: string;
+  outcome: NotificationOpeningOutcome;
 };
 
 /**
- * Closed projection of the selected record, without PDF bytes.
+ * One AEAT message as the register last listed it, with what is held of it.
+ *
+ * `notified_not_before` is stated only for a notification still waiting to be
+ * opened: the first day on which it can count as notified without having been
+ * opened. The register gives the issue date and not the day the message was
+ * made available, which starts that term, so the real day may be later and is
+ * never earlier. `days_left_at_least` counts from the day of the read to that
+ * day and is zero once it has come.
  */
-export type NotificationDocumentViewPublicResultV1 = {
+export type NotificationMessagePublicV1 = {
+  certificado_id: string;
+  tipo: string;
+  subject: string;
+  recipient_nif: string;
+  recipient_name: string;
+  issued_on: string;
+  notified_on: string | null;
+  delivery: string | null;
+  read_at_aeat: boolean | null;
+  notified_not_before: string | null;
+  days_left_at_least: number | null;
+  pdf_state: NotificationPdfState;
+  document_attachment_id: ContentDigest | null;
+  document_byte_size: number | null;
+  source_url: string;
+  open_notice: NotificationNotice | null;
+  opening: NotificationMessageOpeningPublicV1 | null;
+};
+
+/**
+ * Every message of the newest register reading, newest first.
+ *
+ * `captured_at` is `None` when the register was never read, which is different
+ * from a register that lists no message.
+ */
+export type NotificationMessagesPublicResultV1 = {
+  bucket_id: string;
+  captured_at: string | null;
+  listed_at_aeat: number | null;
+  messages: NotificationMessagePublicV1[];
+  access_notice_version: string;
+};
+
+/**
+ * Which notice the person accepts before one message is opened.
+ */
+export type NotificationNotice = "access" | "listed";
+
+/**
+ * What came of the act, and the stored PDF when the message was opened.
+ */
+export type NotificationOpenPublicResultV1 = {
   bucket_id: string;
   certificado_id: string;
-  attachment_id: ContentDigest;
-  document_sha256: ContentDigest;
-  byte_size: number;
-  source_url: string;
-  fetched_at: string;
-  sancion_parsed: boolean;
-  sancion: NotificationDocumentSancionPublicV1 | null;
-  parse_refusal: NotificationParseRefusal | null;
-  mode: "read";
+  outcome: NotificationOpeningOutcome;
+  accepted_at: string;
+  document_attachment_id: ContentDigest | null;
+  document_byte_size: number | null;
 };
 
 /**
- * Why a fetched notification document yielded no reading, as a closed code.
- *
- * The code names the failing step and never the document's own text, so a
- * record, a result or a log line that carries it repeats nothing the document
- * printed. Words for a person are served per code by the surface.
+ * What came of opening one message after the person accepted the notice.
  */
-export type NotificationParseRefusal =
-  | "document_unreadable"
-  | "figures_missing"
-  | "figures_malformed"
-  | "figures_ambiguous"
-  | "figures_inconsistent"
-  | "reduction_rules_unavailable"
-  | "not_recorded";
+export type NotificationOpeningOutcome =
+  "opened" | "page_not_recognised" | "unknown";
 
-/** Each notification document definition's registered result, as the runtime's contract
- * names it; the host passes it on unchanged. */
-export type NotificationDocumentContracts = {
-  "live.notifications.document.view": {
-    result: NotificationDocumentViewPublicResultV1;
-  };
+/**
+ * Whether the PDF of a message can be opened here, and if not, why.
+ */
+export type NotificationPdfState =
+  "held" | "not_downloaded" | "not_read_at_aeat";
+
+/**
+ * Closed enumeration of CLI / API output language BCP-47 tags.
+ *
+ * The four members match the locale catalogues committed under
+ * `src/cadrumo/locales/`. Adding a new operator-facing language requires
+ * landing the catalogue first and then extending this enum so the loader-side
+ * gates remain in sync.
+ */
+export type OutputLanguage = "es" | "en" | "ca" | "hu";
+
+/** Each message definition's registered result, as the runtime's contract names it. */
+export type NotificationMessageContracts = {
+  "live.notifications.messages": { result: NotificationMessagesPublicResultV1 };
+  "live.notifications.open-message": { result: NotificationOpenPublicResultV1 };
 };

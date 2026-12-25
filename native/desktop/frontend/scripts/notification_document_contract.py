@@ -1,12 +1,12 @@
-"""Produce the desktop's notification document wire types from the JSON schema of the registered Python models.
+"""Produce the desktop's AEAT message wire types from the JSON schema of the registered Python models.
 
-``src/shell/notificationDocumentContract.ts`` holds the public result of the stored notification
-document read the window opens from "Datos de la AEAT", as the production operation registry binds
-its public schema, written with ``dev.fixture_projections.typescript_wire_types``: field names,
+``src/shell/notificationDocumentContract.ts`` holds the public results of the stored message list
+and of the opening of one unread message, which the window shows in "Datos de la AEAT", as the
+production operation registry binds their public schemas, written with ``dev.fixture_projections.typescript_wire_types``: field names,
 nullity and closed vocabularies as the application serialises them. A field is always present
-unless the model leaves it out while absent or empty. The desktop host builds the request from the
-reference the window names and passes the settled result on unchanged, so only the result is
-written.
+unless the model leaves it out while absent or empty. The desktop host builds each request, so only
+the results are written: it leaves the addressees out of the list, and words how an opening settled
+in a type of its own.
 
 ``scripts/notification-document-contract.mjs`` drives this module and formats what it writes; run
 that, not this. This module writes one JSON object to standard output: the repository's TypeScript
@@ -39,8 +39,8 @@ _HEADER = """\
 // `node scripts/notification-document-contract.mjs`; `--check` fails when it is stale.
 """
 
-#: The notification document definitions whose result the window reads, by definition id.
-DOCUMENT_DEFINITIONS: tuple[str, ...] = ("live.notifications.document.view",)
+#: The message definitions whose result the window reads, by definition id.
+DOCUMENT_DEFINITIONS: tuple[str, ...] = ("live.notifications.messages", "live.notifications.open-message")
 
 
 def _results() -> list[tuple[str, type[BaseModel]]]:
@@ -56,7 +56,7 @@ def _results() -> list[tuple[str, type[BaseModel]]]:
 
 
 def render() -> str:
-    """The generated notification document contract module, before the frontend's formatter writes it."""
+    """The generated message contract module, before the frontend's formatter writes it."""
     results = _results()
     models = [(model, "serialization") for _, model in results]
     _, schema = models_json_schema(cast(Any, list(dict.fromkeys(models))), ref_template="#/$defs/{model}")
@@ -70,9 +70,8 @@ def render() -> str:
     names = sorted((name for name in reached if not writer.inlined(name)), key=ts_name)
     blocks = [writer.definition(name) for name in names]
     blocks.append(
-        "/** Each notification document definition's registered result, as the runtime's contract\n"
-        " * names it; the host passes it on unchanged. */\n"
-        "export type NotificationDocumentContracts = {\n"
+        "/** Each message definition's registered result, as the runtime's contract names it. */\n"
+        "export type NotificationMessageContracts = {\n"
         + "\n".join(
             f"  {literal(definition_id)}: {{ result: {ts_name(model.__name__)} }};"
             for definition_id, model in sorted(results)

@@ -112,5 +112,8 @@ export const STRUCTURED_WITHOUT_LINES = {
 };
 
 /** The attachment reference a structured sample is stored under. */
+/** The stored PDF of a made-up AEAT message, as the ledger holds it. */
+export const AEAT_MESSAGE_PDF = hex64("aeat-message:pdf");
+
 export const structuredSampleId = (name: string) =>
   hex64(`structured-sample:${name}`);

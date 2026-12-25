@@ -219,7 +219,7 @@ test("the page names its seven areas and their states from what is served", asyn
   );
   await expect(
     area(page, "notifications").locator('li[data-read="false"]'),
-  ).toHaveCount(3);
+  ).toHaveCount(6);
   await expect(area(page, "filed")).toContainText(
     label("desktop.aeat_sync.count.filed_differing", { count: 1 }),
   );
@@ -827,10 +827,12 @@ test("confirmed empty results retain their explicit empty messages", async ({
 }) => {
   const page = await open(target, "aeat-sync-empty");
   await bring(page);
-  for (const id of ["filed", "notifications"])
-    await expect(area(results(page), id)).toContainText(
-      label(`desktop.aeat_sync.results.${id}.empty`),
-    );
+  await expect(area(results(page), "filed")).toContainText(
+    label("desktop.aeat_sync.results.filed.empty"),
+  );
+  await expect(area(results(page), "notifications")).toContainText(
+    label("desktop.aeat_sync.messages.empty"),
+  );
 });
 
 for (const language of ["en", "es", "ca", "hu"])

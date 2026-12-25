@@ -11,7 +11,12 @@ import pytest
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..notification_messages_operation import NotificationPdfState, notification_messages
-from ..notification_openings import NotificationOpening, NotificationOpeningOutcome, NotificationOpeningRecord
+from ..notification_openings import (
+    NotificationNotice,
+    NotificationOpening,
+    NotificationOpeningOutcome,
+    NotificationOpeningRecord,
+)
 from ..notification_ports import RemoteNotification
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -129,23 +134,25 @@ def test_messages_are_listed_once_newest_first() -> None:
 
 
 def test_a_waiting_message_can_be_opened_here_once_its_page_is_known() -> None:
-    assert _only(_row()).can_open_here
-    assert not _only(_row(), opening_available=False).can_open_here
+    assert _only(_row()).open_notice is NotificationNotice.ACCESS
+    assert _only(_row(), opening_available=False).open_notice is None
+    assert _only(_row(changes={"leida": True})).open_notice is None
 
 
 @pytest.mark.parametrize(
     "changes",
     (
-        {"leida": True},
-        # Already notified without having been opened: the notice would not be true of it.
-        {"fecha_notificacion": _ISSUED},
+        # Already notified without having been opened: the notice of access would not be true of it.
+        {"fecha_notificacion": _ISSUED, "leida": False},
         {"tipo": "Comunicación"},
         {"tipo": ""},
         {"tipo": "", "concepto": "*** Pendiente de notificar ***"},
     ),
 )
-def test_a_message_that_does_not_wait_cannot_be_opened_here(changes: dict[str, object]) -> None:
-    assert not _only(_row(changes=changes)).can_open_here
+def test_an_unread_message_that_does_not_wait_opens_under_the_notice_of_what_is_listed(
+    changes: dict[str, object],
+) -> None:
+    assert _only(_row(changes=changes)).open_notice is NotificationNotice.LISTED
 
 
 @pytest.mark.parametrize(
@@ -163,7 +170,7 @@ def test_an_attempt_that_may_have_opened_the_message_closes_it_until_a_newer_lis
     at = _LISTED_AT + timedelta(minutes=1 if accepted_after_listing else -1)
     message = _only(_row(), record=_accepted(outcome, at=at))
 
-    assert message.can_open_here is openable
+    assert (message.open_notice is not None) is openable
     assert message.opening is not None
     assert (message.opening.accepted_at, message.opening.notice_text, message.opening.outcome) == (at, "Aviso", outcome)
     # Once opened it no longer waits, whatever the older listing says.

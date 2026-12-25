@@ -1311,6 +1311,7 @@ desktop:
         issued: Emitido
         kind: Tipo
         notified: Notificado
+        number: Número del mensaje en la AEAT
         read: Leído en la AEAT
         subject: Asunto
       group_unstated: 'Leído o no: no lo indica la AEAT ({count})'
@@ -1328,6 +1329,12 @@ desktop:
         act: Abrir este mensaje en la AEAT es el acto legal de acceder a él (comparecencia
           en sede electrónica, art. 43 de la Ley 39/2015).
         effect: Desde ese momento, el mensaje cuenta como notificado.
+        listed:
+          acceptance: Quiero abrir este mensaje en la AEAT.
+          effect: Cadrumo no puede saber si abrir este mensaje tiene algún efecto
+            legal.
+          kind: 'Tipo en la lista de la AEAT: {kind}.'
+          notified: 'Fecha de notificación en la lista de la AEAT: {date}.'
         periods: Los plazos para recurrir, pagar o responder empiezan ese día.
       open:
         action: Abrir en la AEAT

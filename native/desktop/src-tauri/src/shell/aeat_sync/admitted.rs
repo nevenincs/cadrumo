@@ -1,6 +1,7 @@
 //! The registered operations the AEAT sync commands may submit: closed and
 //! owned by the host. Every one reads AEAT or the local profile, or compares
-//! what the profile holds; none submits a return. A definition outside this list is refused before it reaches the
+//! what the profile holds, but one: opening an unread message, which the
+//! person starts and accepts. None submits a return. A definition outside this list is refused before it reaches the
 //! relay, and adding one is a decision of its own.
 //!
 //! The tests pin the list to the shipped operation contract manifest.
@@ -13,6 +14,9 @@ pub(super) enum Kind {
     /// Reads AEAT and stores what it read in the profile: an outcome that was
     /// not observed is unknown.
     Capture,
+    /// The person's own act: opens at AEAT the one unread message they accepted
+    /// the notice for, and stores it. No run, area or retry submits it.
+    PersonAct,
     /// Establishes the AEAT session the captures read through.
     Session,
     /// Reads the profile's local AEAT access readiness; reaches no network.
@@ -139,8 +143,9 @@ pub(super) const ADMITTED: &[(&str, Kind)] = &[
     ("live.notifications.capture", Kind::Capture),
     ("live.notifications.document.capture", Kind::Capture),
     ("live.notifications.document.history", Kind::Read),
-    ("live.notifications.document.view", Kind::Read),
     ("live.notifications.latest", Kind::Read),
+    ("live.notifications.messages", Kind::Read),
+    ("live.notifications.open-message", Kind::PersonAct),
     ("live.notifications.show", Kind::Read),
     ("live.sync.status", Kind::Read),
     ("live.verify.nif-iva", Kind::Capture),

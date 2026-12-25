@@ -1256,6 +1256,7 @@ desktop:
         issued: Issued
         kind: Type
         notified: Notified
+        number: AEAT message number
         read: Read at AEAT
         subject: Subject
       group_unstated: 'Read or not: not stated by AEAT ({count})'
@@ -1273,6 +1274,11 @@ desktop:
         act: Opening this message at AEAT is the legal act of accessing it (comparecencia
           en sede electrónica, art. 43 Ley 39/2015).
         effect: From that moment, the message counts as notified.
+        listed:
+          acceptance: I want to open this message at AEAT.
+          effect: Cadrumo cannot tell whether opening this message has any legal effect.
+          kind: 'Kind in AEAT''s list: {kind}.'
+          notified: 'Notification date in AEAT''s list: {date}.'
         periods: The periods to appeal, pay or answer start that day.
       open:
         action: Open at AEAT
