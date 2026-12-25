@@ -10690,11 +10690,13 @@ operation:
             is stored here.
           name: AEAT messages
         open-message:
-          description: Open one waiting AEAT message after accepting its legal notice,
-            and store its PDF.
+          description: Open one unread AEAT message after accepting its notice, and
+            store its PDF.
           name: Open an AEAT message
           request:
             model:
+              NotificationNotice:
+                summary: Which notice the person accepts before one message is opened.
               OutputLanguage:
                 summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
 

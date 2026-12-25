@@ -11112,11 +11112,13 @@ operation:
             de cada uno está guardado aquí.
           name: Mensajes de la AEAT
         open-message:
-          description: Abre un mensaje pendiente de la AEAT después de aceptar su
-            aviso legal y guarda su PDF.
+          description: Abre un mensaje sin leer de la AEAT después de aceptar su aviso
+            y guarda su PDF.
           name: Abrir un mensaje de la AEAT
           request:
             model:
+              NotificationNotice:
+                summary: Qué aviso acepta la persona antes de abrir un mensaje.
               OutputLanguage:
                 summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
                   salida de la CLI y la API.

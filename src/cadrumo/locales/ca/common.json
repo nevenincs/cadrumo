@@ -6597,8 +6597,9 @@
 "operation.definition.live.notifications.message.read.name": "Llegir un missatge de l'AEAT",
 "operation.definition.live.notifications.messages.description": "Mostra els teus missatges de l'AEAT amb les seves dates i si el PDF de cadascun està desat aquí.",
 "operation.definition.live.notifications.messages.name": "Missatges de l'AEAT",
-"operation.definition.live.notifications.open-message.description": "Obre un missatge pendent de l'AEAT després d'acceptar-ne l'avís legal i desa'n el PDF.",
+"operation.definition.live.notifications.open-message.description": "Obre un missatge sense llegir de l'AEAT després d'acceptar-ne l'avís i desa'n el PDF.",
 "operation.definition.live.notifications.open-message.name": "Obrir un missatge de l'AEAT",
+"operation.definition.live.notifications.open-message.request.model.NotificationNotice.summary": "Quin avís accepta la persona abans d'obrir un missatge.",
 "operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.live.notifications.show.description": "Mostra una lectura desada de les teves notificacions.",
 "operation.definition.live.notifications.show.name": "Veure notificacions desades",
@@ -11002,5 +11003,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "573399c9efedd96c4ba489257a4ab6e412af6b658385fbff9d714b7fb0998a1e"
+"source_sha256": "7ace7fc34b91c6368f0fdf4b2798ee4442145ff540d7c8d4f9cfaad446242d29"
 }

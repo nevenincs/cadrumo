@@ -6597,8 +6597,9 @@
 "operation.definition.live.notifications.message.read.name": "AEAT-üzenet olvasása",
 "operation.definition.live.notifications.messages.description": "Felsorolja az AEAT-üzeneteidet a dátumaikkal, és hogy az egyes PDF-ek itt tárolva vannak-e.",
 "operation.definition.live.notifications.messages.name": "AEAT-üzenetek",
-"operation.definition.live.notifications.open-message.description": "Megnyit egy várakozó AEAT-üzenetet a jogi tájékoztató elfogadása után, és tárolja a PDF-jét.",
+"operation.definition.live.notifications.open-message.description": "Megnyit egy olvasatlan AEAT-üzenetet a tájékoztatója elfogadása után, és tárolja a PDF-jét.",
 "operation.definition.live.notifications.open-message.name": "AEAT-üzenet megnyitása",
+"operation.definition.live.notifications.open-message.request.model.NotificationNotice.summary": "Az a tájékoztató, amelyet a felhasználó egy üzenet megnyitása előtt elfogad.",
 "operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.live.notifications.show.description": "Megmutatja az értesítéseid egy tárolt beolvasását.",
 "operation.definition.live.notifications.show.name": "Tárolt értesítések megtekintése",
@@ -11002,5 +11003,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "599e0b4e1b3368b5594ff9f486c5b49661bebc4c5657e8bc99013c7749d5be70"
+"source_sha256": "fbd45927f5810e8d628b1d00e026cbd477a6d706c7e872768ece4461ebb91ece"
 }

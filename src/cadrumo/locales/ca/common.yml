@@ -11046,11 +11046,13 @@ operation:
             el PDF de cadascun està desat aquí.
           name: Missatges de l'AEAT
         open-message:
-          description: Obre un missatge pendent de l'AEAT després d'acceptar-ne l'avís
-            legal i desa'n el PDF.
+          description: Obre un missatge sense llegir de l'AEAT després d'acceptar-ne
+            l'avís i desa'n el PDF.
           name: Obrir un missatge de l'AEAT
           request:
             model:
+              NotificationNotice:
+                summary: Quin avís accepta la persona abans d'obrir un missatge.
               OutputLanguage:
                 summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
                   de sortida de la CLI i l''API.
