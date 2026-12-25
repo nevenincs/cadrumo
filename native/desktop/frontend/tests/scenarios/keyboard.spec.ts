@@ -324,7 +324,7 @@ test("in settings taller than the window, the keyboard is never on something out
   await expect(settings).toHaveCount(0);
 });
 
-test("F6 reaches the calendar where the documentation would be", async ({
+test("F6 reaches Home where the documentation would be, and Tab its calendar", async ({
   page: target,
 }) => {
   await seedLayout(target);
@@ -344,12 +344,15 @@ test("F6 reaches the calendar where the documentation would be", async ({
   const scroller = page.locator(".calendar-scroll");
   const scrolled = () => scroller.evaluate((element) => element.scrollTop);
   await expect(page.locator(".calendar-months")).toBeVisible();
-  for (let step = 0; step < 30; step++) {
-    if (await scroller.evaluate((node) => node === document.activeElement))
-      break;
-    await target.keyboard.press("Tab");
-  }
-  await expect(scroller).toBeFocused();
+  const tabToScroller = async () => {
+    for (let step = 0; step < 30; step++) {
+      if (await scroller.evaluate((node) => node === document.activeElement))
+        break;
+      await target.keyboard.press("Tab");
+    }
+    await expect(scroller).toBeFocused();
+  };
+  await tabToScroller();
   const opened = await scrolled();
   expect(opened).toBeGreaterThan(0);
   await target.keyboard.press("PageDown");
@@ -368,8 +371,15 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await expect(
     target.locator('[data-terminal="console"] textarea'),
   ).toBeFocused();
+  // Back to the page the calendar is a tab of, as F6 reaches every page.
   await target.keyboard.press("Shift+F6");
-  await expect(scroller).toBeFocused();
+  await expect(
+    target.getByRole("region", {
+      name: label("desktop.home.title"),
+      exact: true,
+    }),
+  ).toBeFocused();
+  await tabToScroller();
   // Inside the page the keyboard reaches its controls in order: the choice
   // of face, which is one stop, then the two arrows that step the filing
   // year (one stop each, the way back to the rolling view appearing only
@@ -393,18 +403,8 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await expect(
     page.getByRole("button", { name: label("desktop.calendar.refresh") }),
   ).toBeFocused();
-  // The profile notice sits between the refresh and the obligations: its
-  // details toggle, then the way to the profile.
-  const details = page.getByRole("button", {
-    name: label("desktop.profile.notice.show_details"),
-  });
-  const profile = page.getByRole("link", {
-    name: label("desktop.profile.notice.open_profile"),
-  });
-  await target.keyboard.press("Tab");
-  await expect(details).toBeFocused();
-  await target.keyboard.press("Tab");
-  await expect(profile).toBeFocused();
+  // What the calendar says of itself is in Home's status pane, so nothing
+  // stands between the refresh and the obligations.
   // Each obligation is one stop among the months, however many weeks it
   // crosses: the fixture's nine, and no more.
   await expect(page.locator(".calendar-bar:not([tabindex='-1'])")).toHaveCount(
@@ -418,7 +418,7 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await expect(first).toHaveAttribute("aria-pressed", "true");
   // The arrow keys move the choice of face, and the list comes with what
   // was chosen among the months marked in it.
-  for (let back = 0; back < 7; back++) await target.keyboard.press("Shift+Tab");
+  for (let back = 0; back < 5; back++) await target.keyboard.press("Shift+Tab");
   await target.keyboard.press("ArrowRight");
   await expect(
     page.getByRole("radio", { name: label("desktop.calendar.view_list") }),

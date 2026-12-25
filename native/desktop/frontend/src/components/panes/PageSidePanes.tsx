@@ -5,14 +5,13 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ResizablePane } from "@/components/ui/resizable-pane";
+import { useScrolls } from "@/components/ui/useScrolls";
 import {
   usePanePreference,
   type PanePreferenceControl,
@@ -46,6 +45,10 @@ type OpenPane = {
   spec: SidePaneSpec;
   control: PanePreferenceControl;
   open: boolean;
+  /** Drawn in place of the content, which has no room beside it. */
+  covers: boolean;
+  /** Shows or hides the pane, as the person asked. */
+  setOpen: (open: boolean) => void;
   id: string;
 };
 
@@ -54,7 +57,7 @@ export type PageSidePanes = {
   end: OpenPane | null;
   /** The least width in rem the page's content keeps between the panes. */
   contentLeast: number;
-  body: RefObject<HTMLDivElement | null>;
+  body: (element: HTMLDivElement | null) => void;
   rem: number;
   /** How many notices the page holds, shown or not. */
   notices: number;
@@ -68,7 +71,16 @@ function usePane(
   spec: SidePaneSpec | null,
   room: number | null,
   rem: number,
+  /** The width in rem the page needs to draw this pane beside the rest; a
+   * narrower page draws it in place of the content, and only once the person
+   * asks for it there. Null where the pane always gives way instead. */
+  beside: number | null = null,
 ): OpenPane | null {
+  const narrow = beside !== null && room !== null && room < beside * rem;
+  // Asked for while the page is narrow. A page with room forgets it, so a
+  // pane shown there never takes the content's place as the page narrows.
+  const [asked, setAsked] = useState(false);
+  if (asked && !narrow) setAsked(false);
   const control = usePanePreference(spec?.preference ?? "");
   const id = useId();
   if (!spec) return null;
@@ -76,15 +88,28 @@ function usePane(
     typeof spec.opens === "boolean"
       ? spec.opens
       : room === null || room >= spec.opens * rem;
-  const open = (control.preference.open ?? opens) && spec.offered !== false;
-  return { spec, control, open, id };
+  const offered = spec.offered !== false;
+  const covers = narrow && asked && offered;
+  return {
+    spec,
+    control,
+    open: narrow ? covers : (control.preference.open ?? opens) && offered,
+    covers,
+    setOpen: (open) => {
+      setAsked(narrow && open);
+      control.setOpen(open);
+    },
+    id,
+  };
 }
 
 /**
  * The panes beside a page's content, kept per page in the viewer's
  * preferences: a start pane for finding one's way (sections, filters), an
  * end pane for everything the page has to say about its state, so nothing
- * that comes or goes is drawn over the content or moves it. The page draws
+ * that comes or goes is drawn over the content or moves it. A page too
+ * narrow for the end pane beside its content draws the pane in the content's
+ * place while the person asks for it, and never by itself. The page draws
  * `SidePaneToggles` where its header puts controls and `PageSidePaneFrame`
  * around its content. A spec that is null leaves that side without a pane.
  */
@@ -97,24 +122,31 @@ export function usePageSidePanes({
   end: SidePaneSpec | null;
   contentLeast: number;
 }): PageSidePanes {
-  const body = useRef<HTMLDivElement>(null);
+  // The element is state: a page that first loads, or is withheld, draws its
+  // frame later, and its width is measured from then on.
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [room, setRoom] = useState<number | null>(null);
   const [notices, setNotices] = useState(0);
   useLayoutEffect(() => {
-    const element = body.current;
-    if (!element) return;
-    const measure = () => setRoom(element.clientWidth);
+    if (!body) return;
+    const measure = () => setRoom(body.clientWidth);
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(body);
     measure();
     return () => observer.disconnect();
-  }, []);
+  }, [body]);
   const rem = remPx();
+  const first = usePane(start, room, rem);
   return {
-    start: usePane(start, room, rem),
-    end: usePane(end, room, rem),
+    start: first,
+    end: usePane(
+      end,
+      room,
+      rem,
+      contentLeast + (end?.min ?? 0) + (first?.open ? first.spec.min : 0),
+    ),
     contentLeast,
-    body,
+    body: setBody,
     rem,
     notices,
     setNotices,
@@ -156,7 +188,7 @@ export function SidePaneToggles({
           disabled={start.spec.offered === false}
           aria-controls={start.open ? start.id : undefined}
           data-pane-toggle="side"
-          onClick={() => start.control.setOpen(!start.open)}
+          onClick={() => start.setOpen(!start.open)}
         >
           <Icon name="panelLeft" />
         </IconButton>
@@ -171,7 +203,7 @@ export function SidePaneToggles({
           aria-controls={end.open ? end.id : undefined}
           data-pane-toggle="details"
           className="relative"
-          onClick={() => end.control.setOpen(!end.open)}
+          onClick={() => end.setOpen(!end.open)}
         >
           <Icon name="panelRight" />
           {calling && (
@@ -187,10 +219,39 @@ export function SidePaneToggles({
   );
 }
 
+/** The end pane over the whole width of a page too narrow to draw it beside
+ * the content. */
+function CoveringPane({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const scrolls = useScrolls(element);
+  return (
+    <aside
+      ref={setElement}
+      id={id}
+      aria-label={label}
+      // A pane that scrolls is a Tab stop, as it is beside the content.
+      tabIndex={scrolls ? 0 : undefined}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-chrome outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      {children}
+    </aside>
+  );
+}
+
 /**
  * A page's content between its panes. Each shown pane is drawn at the size
  * the person set, within its bounds, and leaves the content its least
- * width; the end pane draws the page's notices above `end`.
+ * width; the end pane draws the page's notices above `end`. Where the end
+ * pane covers them, the content and the start pane stay mounted, out of
+ * sight, and come back as they were.
  */
 export function PageSidePaneFrame({
   panes,
@@ -222,6 +283,7 @@ export function PageSidePaneFrame({
   const total = own + Object.values(scoped).reduce((a, b) => a + b, 0);
   useEffect(() => setNotices(total), [total, setNotices]);
   const place = panes.end?.open ? noticePlace : null;
+  const covered = panes.end?.covers ?? false;
   const leastOf = (pane: OpenPane | null) => (pane?.open ? pane.spec.min : 0);
   const pane = (side: OpenPane, edge: "start" | "end", content: ReactNode) => (
     <ResizablePane
@@ -239,30 +301,38 @@ export function PageSidePaneFrame({
         (leastOf(edge === "start" ? panes.end : panes.start) + contentLeast) *
         rem
       }
+      boxClassName={covered ? "hidden" : undefined}
       className="overflow-y-auto bg-chrome"
     >
       {content}
     </ResizablePane>
   );
+  const said = (
+    <>
+      <div
+        ref={setNoticePlace}
+        data-side-pane-notices=""
+        className="flex flex-col gap-2 p-3 empty:hidden"
+      />
+      {end}
+    </>
+  );
   return (
     <SidePaneNoticesProvider place={place} onCount={setOwn}>
       <NoticeScopeContext.Provider value={{ place, setScope }}>
         <div ref={panes.body} className="flex min-h-0 flex-1">
+          {/* The start pane measures the row it stands in, so it is hidden by
+              itself and not inside a box without a size of its own. */}
           {panes.start?.open && pane(panes.start, "start", start)}
-          {children}
+          <div className={covered ? "hidden" : "contents"}>{children}</div>
           {panes.end?.open &&
-            pane(
-              panes.end,
-              "end",
-              <>
-                <div
-                  ref={setNoticePlace}
-                  data-side-pane-notices=""
-                  className="flex flex-col gap-2 p-3 empty:hidden"
-                />
-                {end}
-              </>,
-            )}
+            (covered ? (
+              <CoveringPane id={panes.end.id} label={panes.end.spec.label}>
+                {said}
+              </CoveringPane>
+            ) : (
+              pane(panes.end, "end", said)
+            ))}
         </div>
       </NoticeScopeContext.Provider>
     </SidePaneNoticesProvider>

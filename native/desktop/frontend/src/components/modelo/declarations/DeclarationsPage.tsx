@@ -535,8 +535,7 @@ export function DeclarationsPage({
     } else if (action === "aeat") setAeatRow(row);
     else if (action === "help") {
       setHelp(row);
-      if (panes.end && !panes.end.open)
-        panes.end.control.setOpen(!panes.end.open);
+      if (panes.end && !panes.end.open) panes.end.setOpen(!panes.end.open);
     } else if (action === "start")
       setCreating({
         modelo: row.modelo,

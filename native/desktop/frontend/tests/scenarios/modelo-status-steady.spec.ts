@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openDeclaration, openFormNotes } from "../support/scenarioModelo";
 import { stage, TYPED_06 } from "../support/scenarioModeloWrites";
 import { label } from "../support/strings";
@@ -87,16 +87,25 @@ const region = (target: Page) =>
       height: Math.round(height),
     };
   });
-/** The status pane's notices, with the pane shown: in a narrow window it
- * starts hidden. */
-async function statusPane(target: Page) {
-  const toggle = workspace(target)
+const statusToggle = (target: Page) =>
+  workspace(target)
     .getByRole("group", { name: label("desktop.modelo.panes.page") })
     .locator('[data-pane-toggle="details"]');
-  if ((await toggle.getAttribute("aria-pressed")) !== "true")
-    await toggle.click();
+/** Reads the status pane's notices. A window too narrow for the pane beside
+ * the form starts with it hidden: there it is asked for, read in the form's
+ * place and put away again. */
+async function readStatus(
+  target: Page,
+  read: (notices: Locator) => Promise<void>,
+) {
+  const toggle = statusToggle(target);
+  const beside = (await toggle.getAttribute("aria-pressed")) === "true";
+  if (!beside) await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  return workspace(target).locator("[data-side-pane-notices]");
+  await read(workspace(target).locator("[data-side-pane-notices]"));
+  if (beside) return;
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
 }
 const recalculate = (target: Page) =>
   workspace(target)
@@ -133,7 +142,6 @@ for (const size of [
     await openDeclaration(target, "130", { shape: "edit" });
     await expect(boxes(target)).toBeVisible();
     await expect(recalculate(target)).toBeVisible();
-    const status = await statusPane(target);
     const steady = await region(target);
     // In the default arrangement the boxes run to the window's bottom.
     expect(
@@ -148,12 +156,18 @@ for (const size of [
     await unmoved("while the calculation runs");
     // Refused: the served words are said in the status place.
     await release(target);
-    await expect(status).toContainText(REFUSED);
+    await expect(recalculate(target)).toBeEnabled();
     await unmoved("with the refusal said");
+    await readStatus(target, (notices) =>
+      expect(notices).toContainText(REFUSED),
+    );
+    await unmoved("with the refusal read");
     // A write whose outcome is unknown holds the form and says so.
     await run(target, "fail");
     await release(target);
-    await expect(status.locator(".modelo-write-hold")).toHaveCount(1);
+    await readStatus(target, (notices) =>
+      expect(notices.locator(".modelo-write-hold")).toHaveCount(1),
+    );
     await unmoved("with the write's outcome unknown");
   });
 }
