@@ -7493,6 +7493,8 @@
 "transactions.import.message_082074": "Transacción duplicada ya presente en el libro mayor.",
 "transactions.import.message_185962": "El archivo de origen no contiene transacciones válidas.",
 "transactions.import.message_829073": "Posible hueco en el historial: más de 35 días entre transacciones.",
+"transactions.import.mixed_number_format.comma": "Algunos importes de este extracto usan coma decimal y otros, punto decimal. Todos se leyeron como si usaran coma decimal. Comprueba los importes con tu extracto.",
+"transactions.import.mixed_number_format.point": "Algunos importes de este extracto usan coma decimal y otros, punto decimal. Todos se leyeron como si usaran punto decimal. Comprueba los importes con tu extracto.",
 "transactions.import.paged_refusal_remedy": "No importado: un PDF no se puede corregir. Importa ese periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos a mano.",
 "transactions.import.rate_finding.no_published_rate": "Filas en {currency} sin valor en euros: {count}. El Banco Central Europeo no publicó ningún tipo de cambio para sus fechas. Entran en el libro en {currency} y ninguna declaración las cuenta hasta que indiques su valor en euros.",
 "transactions.import.rate_finding.provider_unreachable": "Filas en {currency} sin valor en euros en esta vista previa: {count}. No se han podido leer los tipos de cambio del Banco Central Europeo. Para importarlas hacen falta esos tipos, así que comprueba tu conexión e inténtalo de nuevo.",
@@ -10909,5 +10911,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "384607ba78d06ee8612e0f47a7e43b3adb6f23f08005aedb7e54432b3ae9f193"
+"source_sha256": "137416e6af264bbb92bc9a1b5a7c0e22e029cf6936e408b372aa389be19268c7"
 }

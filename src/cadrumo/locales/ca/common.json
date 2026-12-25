@@ -7493,6 +7493,8 @@
 "transactions.import.message_082074": "Transacció duplicada ja present al llibre major.",
 "transactions.import.message_185962": "L'arxiu d'origen no conté transaccions vàlides.",
 "transactions.import.message_829073": "Possible buit: més de 35 dies entre transaccions.",
+"transactions.import.mixed_number_format.comma": "Alguns imports d'aquest extracte fan servir coma decimal i d'altres, punt decimal. Tots s'han llegit com si fessin servir coma decimal. Comprova els imports amb el teu extracte.",
+"transactions.import.mixed_number_format.point": "Alguns imports d'aquest extracte fan servir coma decimal i d'altres, punt decimal. Tots s'han llegit com si fessin servir punt decimal. Comprova els imports amb el teu extracte.",
 "transactions.import.paged_refusal_remedy": "No importat: un PDF no es pot corregir. Importa aquest període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests moviments a mà.",
 "transactions.import.rate_finding.no_published_rate": "Files en {currency} sense valor en euros: {count}. El Banc Central Europeu no va publicar cap tipus de canvi per a les seves dates. Entren al llibre en {currency} i cap declaració no les compta fins que n'indiquis el valor en euros.",
 "transactions.import.rate_finding.provider_unreachable": "Files en {currency} sense valor en euros en aquesta vista prèvia: {count}. No s'han pogut llegir els tipus de canvi del Banc Central Europeu. Per importar-les calen aquests tipus, així que comprova la teva connexió i torna-ho a provar.",
@@ -10909,5 +10911,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "4dc9c43b24b75fef5a85ee74f5f986cb546b688c5b83f8ae48ea5769191a69cb"
+"source_sha256": "198919e070cc312f33802040f04f5fc496dfda879521dec4e54311b2b836233e"
 }

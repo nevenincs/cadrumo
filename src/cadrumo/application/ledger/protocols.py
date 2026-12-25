@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from ...core.decimal.grammar import DecimalSeparatorValue
 from ...core.secure_object_write import SecureObjectWrite
 from ...domain.buckets.event import BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
@@ -125,6 +126,10 @@ class FinancialProviderProtocol(Protocol):
 
     def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
         """The rows the last completed ingest read but did not yield because they move no money."""
+        ...
+
+    def mixed_decimal_separator(self) -> DecimalSeparatorValue | None:
+        """The separator the last ingest read every amount with, only when the source prints both."""
         ...
 
     def statement_account(self, path: Path, *, source_sha256: str) -> str | None:

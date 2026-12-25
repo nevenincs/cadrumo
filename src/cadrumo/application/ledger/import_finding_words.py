@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
+from ...core.decimal.grammar import DecimalSeparator, DecimalSeparatorValue
 from ...core.i18n.render import tr
 from .import_ports import (
     TABLE_STATEMENT_PROBLEMS,
@@ -74,10 +75,13 @@ def refusal_finding_words(
     statement_problems: Sequence[LedgerImportStatementProblem],
     *,
     counted_invalid_rows: int,
+    mixed_decimal_separator: DecimalSeparatorValue | None = None,
     locale: str | None = None,
 ) -> tuple[str, ...]:
-    """Every statement problem, every named row, then how many more invalid rows the refusal counts."""
+    """Every statement problem, a mix of number formats, every named row, then how many more are invalid."""
     words = [statement_problem_words(problem, locale=locale) for problem in statement_problems]
+    if mixed_decimal_separator is not None:
+        words.append(mixed_number_format_words(mixed_decimal_separator, locale=locale))
     words.extend(row_finding_words(finding, locale=locale) for finding in findings)
     more = counted_invalid_rows - invalid_row_count(tuple(findings))
     if more > 0:
@@ -132,6 +136,17 @@ def rows_without_rate_words(
     )
 
 
+_MIXED_NUMBER_FORMAT_KEYS: dict[DecimalSeparatorValue, str] = {
+    DecimalSeparator.COMMA: "transactions.import.mixed_number_format.comma",
+    DecimalSeparator.PERIOD: "transactions.import.mixed_number_format.point",
+}
+
+
+def mixed_number_format_words(separator: DecimalSeparatorValue, *, locale: str | None = None) -> str:
+    """Say that a statement writes its amounts in both number formats, and the one they were read in."""
+    return _tr(_MIXED_NUMBER_FORMAT_KEYS[separator], locale)
+
+
 def _row_location_words(finding: LedgerImportRowFinding, *, locale: str | None) -> str:
     if finding.page is None:
         return _tr("transactions.import.row_location.row", locale, row=finding.row)
@@ -145,6 +160,7 @@ def _tr(key: str, locale: str | None, **context: object) -> str:
 
 
 __all__ = [
+    "mixed_number_format_words",
     "paged_refusal",
     "paged_refusal_remedy",
     "refusal_finding_words",

@@ -21,8 +21,11 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 
+from ....core.config import override_settings
+from ....core.decimal.grammar import DecimalSeparator
 from ....core.errors.severity import BaseSeverity
-from ....core.i18n.render import tr
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import lookup_translation, tr
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -244,7 +247,10 @@ def test_over_budget_file_is_refused_before_persist_and_later_small_file_fits(
         return SimpleNamespace(
             command=command,
             source=SimpleNamespace(
-                statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(counts[name], "a" * 64)
+                statement_account=None,
+                mixed_decimal_separator=None,
+                set_aside_rows=(),
+                parsed_rows=_parsed_rows(counts[name], "a" * 64),
             ),
         )
 
@@ -304,7 +310,12 @@ def test_a_file_at_the_row_bound_imports_and_one_row_more_is_refused_with_the_bo
         del ports, own_accounts, operation
         return SimpleNamespace(
             command=command,
-            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(rows, "a" * 64)),
+            source=SimpleNamespace(
+                statement_account=None,
+                mixed_decimal_separator=None,
+                set_aside_rows=(),
+                parsed_rows=_parsed_rows(rows, "a" * 64),
+            ),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -357,7 +368,10 @@ def test_a_file_whose_parsed_bytes_differ_from_the_preview_digest_is_refused_bef
         return SimpleNamespace(
             command=command,
             source=SimpleNamespace(
-                statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(2, digests[command.path.name])
+                statement_account=None,
+                mixed_decimal_separator=None,
+                set_aside_rows=(),
+                parsed_rows=_parsed_rows(2, digests[command.path.name]),
             ),
         )
 
@@ -437,7 +451,12 @@ def test_each_source_is_staged_under_the_session_label_for_automation_and_the_pr
         actors.append(command.actor)
         return SimpleNamespace(
             command=command,
-            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(1, "a" * 64)),
+            source=SimpleNamespace(
+                statement_account=None,
+                mixed_decimal_separator=None,
+                set_aside_rows=(),
+                parsed_rows=_parsed_rows(1, "a" * 64),
+            ),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -492,7 +511,12 @@ def _imported_once(operation: PinnedAuthorityOperation, monkeypatch: pytest.Monk
         del ports, own_accounts, operation
         return SimpleNamespace(
             command=command,
-            source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=_parsed_rows(rows, "a" * 64)),
+            source=SimpleNamespace(
+                statement_account=None,
+                mixed_decimal_separator=None,
+                set_aside_rows=(),
+                parsed_rows=_parsed_rows(rows, "a" * 64),
+            ),
         )
 
     def persist(staged, *, transaction_repository, bucket_event_repository, currency_normalizer, operation):
@@ -814,7 +838,11 @@ _ZERO_AMOUNT_ROW = LedgerImportRowFinding(
 
 
 def _read_statement(
-    *, parsed: int, set_aside: tuple[LedgerImportRowFinding, ...], stored: int = 0
+    *,
+    parsed: int,
+    set_aside: tuple[LedgerImportRowFinding, ...],
+    stored: int = 0,
+    mixed: DecimalSeparator | None = None,
 ) -> tuple[Callable[..., SimpleNamespace], Callable[..., LedgerSourceImportResult]]:
     """A ``prepare`` and a ``persist`` for one statement of ``parsed`` movements, ``stored`` of them held already."""
 
@@ -823,7 +851,10 @@ def _read_statement(
         return SimpleNamespace(
             command=command,
             source=SimpleNamespace(
-                statement_account=None, set_aside_rows=set_aside, parsed_rows=_parsed_rows(parsed, "a" * 64)
+                statement_account=None,
+                mixed_decimal_separator=mixed,
+                set_aside_rows=set_aside,
+                parsed_rows=_parsed_rows(parsed, "a" * 64),
             ),
         )
 
@@ -909,7 +940,10 @@ def test_an_import_naming_no_own_account_for_unlinked_rows_is_refused_listing_ev
             own_account_id=None, raw=SimpleNamespace(provenance=SimpleNamespace(source_sha256="a" * 64))
         )
         return SimpleNamespace(
-            command=command, source=SimpleNamespace(statement_account=None, set_aside_rows=(), parsed_rows=(unlinked,))
+            command=command,
+            source=SimpleNamespace(
+                statement_account=None, mixed_decimal_separator=None, set_aside_rows=(), parsed_rows=(unlinked,)
+            ),
         )
 
     outcome, stored, events = _refused_import(
@@ -951,3 +985,74 @@ def test_a_statement_whose_reader_needs_a_model_states_its_setup_and_the_csv_alt
     assert refusal.reader_setup is ModelRunRefusalCode.SERVICE_UNAVAILABLE
     assert refusal.reader_setup_words is not None
     assert refusal.reader_setup_words.strip()
+
+
+def _succeeded_receipt(effect: OperationEffect) -> OperationTerminalReceipt:
+    return OperationTerminalReceipt(
+        identity=OperationIdentity(
+            operation_id="a" * 64,
+            definition_id=LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+            subject_ref=profile_operation_subject(str(_PROFILE)),
+        ),
+        revision=1,
+        condition=OperationTerminalCondition.SUCCEEDED,
+        effect=effect,
+        settled_at=datetime(_HORIZON, 11, 8, 12, 0, tzinfo=UTC),
+        result_ref="d" * 64,
+    )
+
+
+@pytest.mark.parametrize("language", [language.value for language in OutputLanguage])
+@pytest.mark.parametrize(
+    ("separator", "key"),
+    [
+        (DecimalSeparator.COMMA, "transactions.import.mixed_number_format.comma"),
+        (DecimalSeparator.PERIOD, "transactions.import.mixed_number_format.point"),
+    ],
+)
+def test_a_preview_names_a_file_in_both_number_formats_and_the_one_it_was_read_in(
+    monkeypatch: pytest.MonkeyPatch,
+    operation: PinnedAuthorityOperation,
+    language: str,
+    separator: DecimalSeparator,
+    key: str,
+) -> None:
+    prepare, persist = _read_statement(parsed=2, set_aside=(), stored=2, mixed=separator)
+
+    with override_settings(cadrumo_output_language=language):
+        _, stored, _ = _refused_import(operation, monkeypatch, prepare=prepare, persist=persist, dry_run=True)
+
+    projected = project_ledger_import_result(stored[0], _succeeded_receipt(OperationEffect.NONE))
+    (named,) = projected.mixed_number_formats
+    assert (named.file_index, named.file_name, named.decimal_separator) == (0, "statement.csv", separator)
+    assert named.words == lookup_translation(key, locale=language)
+
+
+def test_a_file_in_one_number_format_is_not_named(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    prepare, persist = _read_statement(parsed=2, set_aside=(), stored=2)
+
+    _, stored, _ = _refused_import(operation, monkeypatch, prepare=prepare, persist=persist, dry_run=True)
+
+    projected = project_ledger_import_result(stored[0], _succeeded_receipt(OperationEffect.NONE))
+    assert projected.mixed_number_formats == ()
+
+
+def test_a_file_refused_for_the_amounts_of_the_other_format_says_so_before_its_rows(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
+    unread = LedgerImportRowFinding(row=4, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.UNREADABLE)
+
+    def prepare(command, *, ports, own_accounts, operation):
+        del command, ports, own_accounts, operation
+        raise LedgerImportInvalidRowsError(
+            "refused", findings=(unread,), valid_row_count=2, mixed_decimal_separator=DecimalSeparator.COMMA
+        )
+
+    _, stored, _ = _refused_import(operation, monkeypatch, prepare=prepare, dry_run=True)
+
+    (refusal,) = stored[0].refused_files
+    assert refusal.mixed_decimal_separator is DecimalSeparator.COMMA
+    assert len(refusal.finding_words) == 2
+    assert refusal.finding_words[0] == tr("transactions.import.mixed_number_format.comma")

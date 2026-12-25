@@ -435,6 +435,14 @@ export function ImportBankPreview({
                   {diagnosticText(t, diagnostic.message)}
                 </span>
               ))}
+              {result.mixed_number_formats.map((mixed) => (
+                <span
+                  key={mixed.file_index}
+                  className="text-sm text-muted-foreground"
+                >
+                  {mixed.words}
+                </span>
+              ))}
               {!reading.has(preview.file.token) &&
                 result.preview_files.map((file) => (
                   <PreviewRows

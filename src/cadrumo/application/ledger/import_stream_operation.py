@@ -28,6 +28,7 @@ from .import_operation import (
     LedgerImportExecutionResult,
     LedgerImportExecutor,
     LedgerImportFileRefusal,
+    LedgerImportMixedNumberFormat,
     LedgerImportOperationPortsFactory,
     LedgerImportStreamRequest,
 )
@@ -49,6 +50,8 @@ class LedgerImportStreamProjection(BaseModel):
     rows_without_rate_count: NonNegativeInt = 0
     rows_without_rate_words: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_RATE_WORDS)
     """What leaves those rows without a euro value: one sentence per currency and cause, with its row count."""
+    mixed_number_format: LedgerImportMixedNumberFormat | None = None
+    """Only when the statement writes its amounts in both number formats: the one they were read in."""
     refusal: LedgerImportFileRefusal | None = None
 
     @property
@@ -80,6 +83,7 @@ def project_ledger_import_stream_result(
         source_sha256=file.source_sha256 if file is not None else None,
         rows_without_rate_count=len(counts.rows_without_rate) if counts is not None else 0,
         rows_without_rate_words=result.rows_without_rate_words,
+        mixed_number_format=file.mixed_number_format if file is not None else None,
         refusal=result.refused_files[0] if result.refused_files else None,
     )
     if terminal_receipt.effect is not projection.settled_effect:

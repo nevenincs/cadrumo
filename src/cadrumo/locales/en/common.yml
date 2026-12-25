@@ -12492,6 +12492,13 @@ transactions:
     message_082074: Duplicate transaction already in ledger.
     message_185962: The source file contains no valid transactions.
     message_829073: 'Potential gap: more than 35 days between transactions.'
+    mixed_number_format:
+      comma: Some amounts in this statement use a decimal comma and others a decimal
+        point. They were all read as using a decimal comma. Check the amounts against
+        your statement.
+      point: Some amounts in this statement use a decimal comma and others a decimal
+        point. They were all read as using a decimal point. Check the amounts against
+        your statement.
     paged_refusal_remedy: 'Not imported: a PDF cannot be corrected. Import that period
       from the CSV, Excel or OFX file your bank exports, or add those movements by
       hand.'

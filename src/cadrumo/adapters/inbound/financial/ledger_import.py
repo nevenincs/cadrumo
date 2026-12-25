@@ -21,6 +21,7 @@ from ....application.ledger.import_ports import (
     TransactionCatalogueLocationProtocol,
 )
 from ....application.ledger.protocols import FinancialProviderProtocol
+from ....core.decimal.grammar import DecimalSeparatorValue
 from ....core.errors.error_codes import resolve_error_message
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.errors import TransactionValidationError
@@ -66,6 +67,11 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
     def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
         """Return the rows the last ingest set aside because they move no money."""
         return self._provider.set_aside_rows()
+
+    @override
+    def mixed_decimal_separator(self) -> DecimalSeparatorValue | None:
+        """Return the separator the last ingest chose for a table that prints both."""
+        return self._provider.mixed_decimal_separator()
 
     @override
     def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> LedgerProviderValidation:

@@ -74,7 +74,11 @@ def _outcome(result: LedgerImportResultProjection, files: tuple[Path, ...]) -> L
         imported=result.imported,
         skipped=result.skipped,
         likely_duplicates=result.likely_duplicates,
-        diagnostics=(*(tr(item.message) for item in result.diagnostics), *result.rows_without_rate_words),
+        diagnostics=(
+            *(tr(item.message) for item in result.diagnostics),
+            *result.rows_without_rate_words,
+            *(f"{item.file_name}: {item.words}" for item in result.mixed_number_formats),
+        ),
         refused_files=tuple(_refused_file(item) for item in result.refused_files),
         sources=tuple(
             LedgerImportSourceBindingV1(path=files[item.file_index], sha256=item.sha256)

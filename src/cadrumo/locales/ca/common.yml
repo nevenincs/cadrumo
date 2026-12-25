@@ -12880,6 +12880,13 @@ transactions:
     message_082074: Transacció duplicada ja present al llibre major.
     message_185962: L'arxiu d'origen no conté transaccions vàlides.
     message_829073: 'Possible buit: més de 35 dies entre transaccions.'
+    mixed_number_format:
+      comma: Alguns imports d'aquest extracte fan servir coma decimal i d'altres,
+        punt decimal. Tots s'han llegit com si fessin servir coma decimal. Comprova
+        els imports amb el teu extracte.
+      point: Alguns imports d'aquest extracte fan servir coma decimal i d'altres,
+        punt decimal. Tots s'han llegit com si fessin servir punt decimal. Comprova
+        els imports amb el teu extracte.
     paged_refusal_remedy: 'No importat: un PDF no es pot corregir. Importa aquest
       període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
       moviments a mà.'
