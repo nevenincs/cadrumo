@@ -5,8 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated, Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ...core.decimal.request_text import require_request_decimal
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.modelos.calculation_revision_amendment import M303RectificativaMotive
 from ...domain.modelos.filing_record import FilingDeclarationKind
@@ -40,6 +41,11 @@ class ModeloWorkAmendOverride(BaseModel):
 
     casilla_id: Annotated[str, Field(min_length=1, max_length=64)]
     value: Annotated[str, Field(pattern=r"^-?\d{1,15}(?:\.\d{1,6})?$")]
+
+    @field_validator("value")
+    @classmethod
+    def _one_reading(cls, value: str) -> str:
+        return require_request_decimal(value, field_name="value")
 
     def as_decimal(self) -> Decimal:
         """Return the exact value this override carries."""

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
+from ...core.decimal.request_text import require_request_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -166,14 +166,8 @@ class ProfilePlantillaMediaSet(BaseModel):
     @field_validator("average_workforce")
     @classmethod
     @pydantic_validation_boundary
-    def _require_finite_decimal(cls, value: str) -> str:
-        try:
-            amount = Decimal(value)
-        except InvalidOperation as error:
-            raise ValueError("average workforce must be decimal text") from error
-        if not amount.is_finite():
-            raise ValueError("average workforce must be finite")
-        return value
+    def _require_decimal_text(cls, value: str) -> str:
+        return require_request_decimal(value, field_name="average workforce")
 
 
 class ProfilePlantillaMediaRemove(BaseModel):

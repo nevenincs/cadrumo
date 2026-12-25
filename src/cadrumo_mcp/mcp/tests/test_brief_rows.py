@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any, cast, override
 from uuid import uuid4
@@ -16,19 +17,23 @@ from cadrumo.application.operations.contract_manifest import (
     OperationContractManifestEntryV1,
     load_operation_contract_manifest,
 )
-from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
+from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1, OperationSubmissionReceiptV1
 from cadrumo.application.operations.registry_schema_validation import strict_model_json_schema
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.hashing import sha256_hex
+from cadrumo.core.operations import OperationLifecycle
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from cadrumo_client.contracts.operation_access import OperationObserve, OperationRan, OperationRun
+from cadrumo_client.contracts.projection_pages import ProjectionPage
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..brief_rows import BRIEF_ROWS, EFFECT_FIELDS, brief_operations, brief_view
+from ..brief_rows import AUTOMATIC_BRIEF_ROWS, BRIEF_ROWS, EFFECT_FIELDS, brief_operations, brief_view
 from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..served_words import McpNotice, notice
 from ..server import build_server
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 from .test_result_page_tool import ObservedClient, auth_registry, observed_operation_id
 
@@ -76,13 +81,13 @@ def _entries() -> Mapping[str, OperationContractManifestEntryV1]:
     return load_operation_contract_manifest().entries
 
 
-def _document(*items: dict[str, JsonValue]) -> dict[str, JsonValue]:
+def _document(*items: dict[str, JsonValue], next_cursor: str | None = "after") -> dict[str, JsonValue]:
     return {
         "outcome": "success",
         "definition_contract_digest": "0" * 64,
         "result_projection_version": 1,
         "result_schema": {"schema_id": "x"},
-        "projection": {"profile_id": "p", "items": list(items), "next_cursor": "after"},
+        "projection": {"profile_id": "p", "items": list(items), "next_cursor": next_cursor},
     }
 
 
@@ -184,10 +189,12 @@ async def test_a_brief_invoice_page_keeps_the_declared_fields_and_says_how_to_re
     assert (view["name"], view["rows_summable"]) == ("brief", False)
     assert view["one_row"] == {"definition_id": "ledger.invoice.view", "field": "invoice_id"}
     assert view["note"] == f"{notice(McpNotice.BRIEF_VIEW, 'en')} {notice(McpNotice.BRIEF_VIEW_INVOICES, 'en')}"
+    # The surface admits the registered invoice total, so the agent is sent there instead of adding rows.
+    assert view["totals_from"] == "ledger.invoice.totals"
     # The call it names reads the same result whole.
     assert view["full_rows"]["tool"] == "result"
-    assert view["full_rows"]["arguments"] == {"result": {"operation_id": observed_operation_id()}}
-    assert (await _read("ledger.invoice.list", whole))["document"] == whole
+    assert view["full_rows"]["arguments"] == {"result": {"operation_id": observed_operation_id()}, "view": "full"}
+    assert (await _read("ledger.invoice.list", whole, view="full"))["document"] == whole
 
 
 @pytest.mark.anyio
@@ -239,13 +246,16 @@ async def test_a_brief_movement_page_cuts_a_long_description_and_marks_the_row()
 
 
 @pytest.mark.parametrize("definition_id", sorted(BRIEF_ROWS))
-def test_the_totals_operation_is_named_only_where_it_is_registered_and_admitted(definition_id: str) -> None:
+def test_the_totals_operation_is_registered_and_named_only_where_it_is_admitted(definition_id: str) -> None:
     named = BRIEF_ROWS[definition_id].totals_operation
 
-    open_surface = brief_view(definition_id, "f" * 64, _document(), "en", admits=lambda _operation: True)["view"]
-    closed = brief_view(definition_id, "f" * 64, _document(), "en", admits=lambda _operation: False)["view"]
+    open_surface = brief_view(definition_id, "f" * 64, _document(), "en", asked=True, admits=lambda _operation: True)[
+        "view"
+    ]
+    closed = brief_view(definition_id, "f" * 64, _document(), "en", asked=True, admits=lambda _operation: False)["view"]
 
-    assert open_surface.get("totals_from") == (named if named in _entries() else None)
+    assert named in _entries()
+    assert open_surface["totals_from"] == named
     assert "totals_from" not in closed and closed["rows_summable"] is False
 
 
@@ -271,11 +281,219 @@ async def test_another_view_and_a_view_of_a_page_are_refused() -> None:
     assert paged["outcome"] == "refused" and paged["faults"][0]["type"] == "extra_forbidden"
 
 
+def _page(definition_id: str, rows: int, *, next_cursor: str | None = "after") -> dict[str, JsonValue]:
+    correction: dict[str, JsonValue] = {
+        **_INVOICE,
+        "invoice_class": "RECTIFICATIVA",
+        "rectification_method": "diferencia",
+        "rectification_direction": "minoracion",
+        "base_total_eur": None,
+    }
+    row = correction if definition_id == "ledger.invoice.list" else _movement_row()
+    return _document(*[row] * rows, next_cursor=next_cursor)
+
+
+def test_a_page_is_served_whole_up_to_twenty_five_rows() -> None:
+    assert AUTOMATIC_BRIEF_ROWS == 25
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("definition_id", sorted(BRIEF_ROWS))
+async def test_a_page_of_no_more_rows_than_the_limit_is_served_whole_and_unmarked(definition_id: str) -> None:
+    page = _page(definition_id, AUTOMATIC_BRIEF_ROWS)
+
+    read = await _read(definition_id, page)
+    waited = await _execute(_WaitedClient(definition_id, page))
+
+    assert read["document"] == page and "view" not in read
+    assert waited["completion"]["document"]["projection"] == page["projection"]
+    assert "view" not in waited["completion"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("definition_id", sorted(BRIEF_ROWS))
+@pytest.mark.parametrize(
+    ("next_cursor", "follows"),
+    [("after", McpNotice.BRIEF_VIEW_MORE_PAGES), (None, McpNotice.BRIEF_VIEW_LAST_PAGE)],
+)
+async def test_a_longer_page_is_served_in_brief_and_says_so_before_anything_else(
+    definition_id: str, next_cursor: str | None, follows: McpNotice
+) -> None:
+    rows = AUTOMATIC_BRIEF_ROWS + 1
+    page = _page(definition_id, rows, next_cursor=next_cursor)
+
+    read = await _read(definition_id, page)
+    waited = (await _execute(_WaitedClient(definition_id, page)))["completion"]
+    asked = await _read(definition_id, page, view="brief")
+
+    assert (waited["document"], waited["view"]) == (read["document"], read["view"])
+    assert list(read)[:2] == ["outcome", "view"]
+    switched = notice(McpNotice.BRIEF_VIEW_AUTOMATIC, "en", rows=rows, limit=AUTOMATIC_BRIEF_ROWS)
+    assert str(rows) in switched and str(AUTOMATIC_BRIEF_ROWS) in switched and "view=full" in switched
+    # Beside that sentence it is the very view a call can ask for: no sum, the effect, the null and the totals.
+    assert read["view"] == {**asked["view"], "note": f"{switched} {notice(follows, 'en')} {asked['view']['note']}"}
+    assert read["document"] == asked["document"]
+    assert read["view"]["rows_summable"] is False
+    assert read["document"]["projection"]["next_cursor"] == next_cursor
+    if definition_id == "ledger.invoice.list":
+        first = read["document"]["projection"]["items"][0]
+        assert first["effect"] == "reduces" and first["base_total_eur"] is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("definition_id", sorted(BRIEF_ROWS))
+async def test_a_call_that_names_the_full_view_gets_every_row_whole(definition_id: str) -> None:
+    page = _page(definition_id, AUTOMATIC_BRIEF_ROWS + 1)
+    brief = await _read(definition_id, page)
+
+    named = brief["view"]["full_rows"]["arguments"]
+    read = await _read(definition_id, page, view=named["view"])
+    waited = await _execute(_WaitedClient(definition_id, page), view="full")
+
+    assert read["document"] == page and "view" not in read
+    assert waited["completion"]["document"]["projection"] == page["projection"]
+    assert "view" not in waited["completion"]
+
+
+@pytest.mark.anyio
+async def test_the_detail_of_a_reply_does_not_choose_the_view_of_its_rows() -> None:
+    page = _page("ledger.list", AUTOMATIC_BRIEF_ROWS + 1)
+
+    reply = await _execute(_WaitedClient("ledger.list", page), detail="full")
+    whole = await _execute(_WaitedClient("ledger.list", page), detail="full", view="full")
+
+    assert reply["completion"]["view"]["name"] == "brief"
+    assert whole["completion"]["document"] == page
+
+
+@pytest.mark.anyio
+async def test_a_result_page_reads_the_whole_document_of_a_long_list() -> None:
+    page = _page("ledger.list", AUTOMATIC_BRIEF_ROWS + 1)
+
+    reply = await _read("ledger.list", page, tool="result_page", page={})
+
+    assert reply["outcome"] == "reply" and "view" not in reply
+    released = json.loads(ProjectionPage.model_validate(reply["page"]).decode())
+    assert released["projection"] == page["projection"]
+
+
+class _WaitedClient(_ListClient):
+    """A lease that runs a list read and observes it settled, or still running."""
+
+    def __init__(
+        self, definition_id: str, document: dict[str, JsonValue], *, settles: bool = True, result_is_lost: bool = False
+    ) -> None:
+        super().__init__(definition_id, document)
+        self.settles = settles
+        self.result_is_lost = result_is_lost
+
+    @override
+    def operation(self, request: Any, *, deadline: float) -> Any:
+        if isinstance(request, OperationObserve):
+            return super().operation(request, deadline=deadline)
+        assert isinstance(request, OperationRun), request
+        return OperationRan(
+            request_id=request.request_id,
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            receipt=OperationSubmissionReceiptV1(operation_id=observed_operation_id(), secret_requirement=None),
+            started=True,
+            observation=self._settled(),
+        )
+
+    @override
+    def read_result_document(self, result: Any, *, deadline: float) -> Any:
+        if self.result_is_lost:
+            raise ConnectionResetError
+        return super().read_result_document(result, deadline=deadline)
+
+    @override
+    def _settled(self) -> OperationObservationSuccessV1:
+        observed = super()._settled()
+        if self.settles:
+            return observed
+        running = {"lifecycle": OperationLifecycle.RUNNING, "terminal_condition": None, "result_ref": None}
+        return observed.model_copy(update={"projection": observed.projection.model_copy(update=running)})
+
+    @override
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> Any:
+        return profile_view_storing_no_language(page_kinds)
+
+
+async def _execute(client: _WaitedClient, **arguments: object) -> dict[str, Any]:
+    definition_id = client.entry.contract.definition_id
+    call = {"definition_id": definition_id, "payload": {"profile_id": str(client.profile_id)}, "wait_seconds": 1}
+    adapter = RuntimeMcpAdapter(profile_id=client.profile_id, client=cast(FrontendClient, client))
+    try:
+        async with connected_server_and_client_session(build_server(adapter)) as sdk:
+            called = await sdk.call_tool("execute", call | arguments)
+    finally:
+        await adapter.close()
+    assert called.structured_content is not None
+    assert called.structured_content["outcome"] == "submitted", called.structured_content
+    return called.structured_content
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("definition_id", "row"), [("ledger.invoice.list", _INVOICE), ("ledger.list", _movement_row(description="ñ" * 81))]
+)
+async def test_a_waited_execute_serves_its_completion_in_the_view_a_result_read_serves(
+    definition_id: str, row: dict[str, JsonValue]
+) -> None:
+    page = _document(row)
+
+    waited = (await _execute(_WaitedClient(definition_id, page), view="brief"))["completion"]
+    read = await _read(definition_id, page, view="brief")
+
+    assert (waited["document"], waited["view"]) == (read["document"], read["view"])
+    whole = await _execute(_WaitedClient(definition_id, page))
+    assert whole["completion"]["document"]["projection"] == page["projection"]
+    assert "view" not in whole and "view" not in whole["completion"]
+
+
+@pytest.mark.anyio
+async def test_a_waited_execute_with_no_brief_view_is_served_whole_and_says_so() -> None:
+    document: dict[str, JsonValue] = {"outcome": "success", "projection": {"kind": "status"}}
+
+    reply = await _execute(_WaitedClient("ledger.status", document), view="brief")
+
+    assert reply["completion"]["document"] == document
+    assert reply["completion"]["view"]["name"] == "full"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("lease", "arguments"),
+    [
+        pytest.param({"settles": False}, {}, id="still-running"),
+        pytest.param({"settles": False}, {"wait_seconds": 0}, id="no-wait"),
+        pytest.param({"result_is_lost": True}, {}, id="lost-read"),
+    ],
+)
+@pytest.mark.parametrize("view", ["brief", "full"])
+async def test_an_execute_that_served_no_result_names_the_read_that_serves_it_in_the_view_it_asked_for(
+    lease: dict[str, bool], arguments: dict[str, object], view: str
+) -> None:
+    page = _document(_movement_row())
+
+    reply = await _execute(_WaitedClient("ledger.list", page, **lease), view=view, **arguments)
+
+    assert reply.get("completion", {}).get("outcome") != "reply"
+    named = reply["view"]["result_call"]
+    assert named["tool"] == "result"
+    assert named["arguments"] == {"result": {"operation_id": observed_operation_id()}, "view": view}
+    assert ("view" in await _read("ledger.list", page, view=named["arguments"]["view"])) is (view == "brief")
+    assert "view" not in await _execute(_WaitedClient("ledger.list", page, **lease), **arguments)
+
+
 @pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
 def test_the_result_tool_names_the_operations_with_a_brief_view_and_no_unregistered_one(language: str) -> None:
     described = next(words for name, words, _schema in mcp_tool_catalogue(language) if name == "result")
 
     assert "view=brief" in described and brief_operations() in described
+    assert "view=full" in described and str(AUTOMATIC_BRIEF_ROWS) in described
+    assert "view=brief" in next(words for name, words, _schema in mcp_tool_catalogue(language) if name == "execute")
     assert [name for name in BRIEF_ROWS if name not in _entries()] == []
     unregistered = {brief.totals_operation for brief in BRIEF_ROWS.values()} - set(_entries())
     assert not [name for name in unregistered if name in described]

@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -32,7 +32,7 @@ from ..operations.operation_definition import OperationDefinition, build_single_
 from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -84,6 +84,8 @@ class InvoiceUpdateValues(BaseModel):
     iva_rate: PublicDecimal | None = None
     iva_amount: PublicDecimal | None = None
     total: PublicDecimal | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 #: The correction fields that cross the wire as explicit decimals.

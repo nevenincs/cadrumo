@@ -642,6 +642,11 @@ cli:
         stream_source_sha256: A munkafüzet SHA-256 értéke {sha256}
         stream_source_sha256_help: A munkafüzet bájtjainak az előnézetben megjelenő
           SHA-256 értéke.
+        totals_from_help: Az első kiállítási dátum, ezt a napot is beleértve (YYYY-MM-DD).
+        totals_help: Add össze a két dátum között kiállított, egy adott fajtájú számlákat.
+          Ez egyetlen modelo számadata sem.
+        totals_invalid: Az első kiállítási dátum nem lehet későbbi, mint az utolsó.
+        totals_to_help: Az utolsó kiállítási dátum, ezt a napot is beleértve (YYYY-MM-DD).
         update_figures_stdin_conflict: A --figures-stdin kapcsoló vagy a számadatok
           kapcsolói használhatók. Javításonként egy forrást válasszon.
         update_figures_stdin_help: A javítás számainak beolvasása decimális karakterláncként
@@ -4057,6 +4062,10 @@ cli:
       help: Csatolmányok leválasztása egy tranzakcióról a nyilvántartásban, a bájtjaik
         törlése nélkül.
       id_help: A tranzakció azonosítója (vagy egyértelmű előtagja).
+    duplicate_help: Megválaszolja, mely tárolt tételeket ismételheti meg egy még el
+      nem mentett tétel, és nem ír semmit.
+    duplicate_invalid: A tételhez könyvelési dátum, előjel nélküli összeg és irány
+      kell, mindegyik a várt alakban.
     entry_options_help: Megmutatja, milyen értékeket kínál a könyvelési beviteli űrlap.
     errors:
       business_pct_out_of_range: A(z) %{value} (= %{percent}) üzleti használati arány

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Annotated, Self
 from uuid import UUID
 
@@ -16,6 +16,7 @@ from ...core.aggregation import IntracomOperationType
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.confirmation_gate import FindingResolutionAction
 from ...core.country_code import CountryCodeAlpha2
+from ...core.decimal.request_text import require_request_decimal
 from ...core.hex import Hex16Str, Hex64Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
@@ -169,12 +170,9 @@ class LedgerEvidenceConfirmExecutionResult(BaseModel):
 def _decimal(value: str | None) -> Decimal | None:
     if value is None:
         return None
-    try:
-        parsed = Decimal(value)
-    except InvalidOperation:
-        raise ValueError("invalid decimal confirmation field") from None
-    if not parsed.is_finite() or str(parsed) != value:
-        raise ValueError("confirmation decimal must be finite and canonical")
+    parsed = Decimal(require_request_decimal(value, field_name="confirmation decimal"))
+    if str(parsed) != value:
+        raise ValueError("confirmation decimal must be canonical")
     return parsed
 
 

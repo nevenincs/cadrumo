@@ -10,7 +10,7 @@ from datetime import date
 from typing import Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.aggregation import IntracomOperationType
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -21,7 +21,7 @@ from ...domain.invoices.figures import (
 )
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.schema import InvoiceKind
-from ..operations.public_scalar import PublicDecimal, PublicNamedScalar
+from ..operations.public_scalar import PublicDecimal, PublicNamedScalar, require_stated_decimal
 from .catalogue_add_contracts import LINE_IVA_RATE_DESCRIPTION, DeclaredFxRate
 
 INVOICE_FIGURES_PREVIEW_OPERATION_DEFINITION_ID: Final = "ledger.invoice.preview"
@@ -63,6 +63,8 @@ class InvoiceFiguresPreviewLine(BaseModel):
     iva_amount: PublicDecimal | None = None
     spending_category_id: str | None = Field(default=None, max_length=128)
     oss_rate_kind: str | None = Field(default=None, max_length=128)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
 
 class InvoiceFiguresPreviewLease(BaseModel):
@@ -152,6 +154,8 @@ class InvoiceFiguresPreviewRequest(BaseModel):
     notes: str = ""
     business_premises_lease: InvoiceFiguresPreviewLease | None = None
     stored: InvoiceFiguresPreviewStored | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _line_input_shape(self) -> InvoiceFiguresPreviewRequest:

@@ -105,7 +105,10 @@ const grammar = (refusal: GrammarRefusal): Problem => ({
   kind: "grammar",
   refusal,
 });
-const decimal = (value: string): PublicDecimal => ({ decimal: value });
+/** A number someone settled, on the wire as the backend reads it one way. */
+const decimal = (value: string): PublicDecimal => ({
+  decimal: heldDecimal(value),
+});
 const blankOr = (value: string) => (value === "" ? null : value);
 
 /** The Modelo 349 operation key a draft's text names, null where it names

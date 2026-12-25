@@ -247,6 +247,15 @@ class _BulkRowOutcome(NamedTuple):
     failure: BulkClassifyFailure | None
 
 
+_NAMES_NO_STORED_ROW: Final = frozenset(
+    {
+        "application.ledger.errors.transaction_id_prefix_no_match",
+        "application.ledger.errors.transaction_id_superseded",
+    }
+)
+"""The refusals of a handle that is no stored row's own id."""
+
+
 def _apply_one_bulk_classify_row(
     *,
     working: TransactionCatalogue,
@@ -271,7 +280,7 @@ def _apply_one_bulk_classify_row(
     try:
         if isinstance(stored_id, str):
             resolved_transaction_id = stored_id
-        elif stored_id.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
+        elif stored_id.translated_message not in _NAMES_NO_STORED_ROW:
             # A handle that names several stored rows stays ambiguous however few the batch has read.
             raise stored_id
         else:

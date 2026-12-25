@@ -7,7 +7,10 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ..aggregation.iva_transaction import IvaTransactionAdmissions
+from ..ledger.kept_row_months import KeptRowSubjects
+from ..ledger.month_results import KeepsMonthResults, MonthResultStore, month_results_of
 
 if TYPE_CHECKING:
     from ...core.period import Period
@@ -35,12 +38,14 @@ class MemoizedTransactionCatalogueRepository:
         "_partition_catalogues",
         "_repository",
         "iva_admissions",
+        "row_subjects",
     )
 
     def __init__(self, repository: TransactionCatalogueRepositoryProtocol) -> None:
         """Wrap the repository and start with every catalogue view uncached."""
         self._repository = repository
         self.iva_admissions = IvaTransactionAdmissions()
+        self.row_subjects = KeptRowSubjects()
         self._date_range_catalogues: dict[tuple[date, date], TransactionCatalogue] = {}
         self._id_catalogues: dict[tuple[str, ...], TransactionCatalogue] = {}
         self._partition_catalogues: dict[tuple[date, date], LedgerDatePartition] = {}
@@ -82,6 +87,7 @@ class MemoizedTransactionCatalogueRepository:
         self._dated_ids.clear()
         self._invoice_sides.clear()
         self.iva_admissions.forget()
+        self.row_subjects.forget()
 
     @property
     def bucket_id(self) -> str:
@@ -238,6 +244,22 @@ class MemoizedTransactionCatalogueRepository:
             descending=descending,
             fully_validated=fully_validated,
             operation=operation,
+        )
+
+    def kept_month_results(self) -> MonthResultStore | None:
+        """Return the wrapped repository's kept month results, when it reaches any."""
+        return month_results_of(self._repository)
+
+    def out_of_window_summary(
+        self, start: date, end: date, *, operation: PinnedAuthorityOperation
+    ) -> OutOfWindowTransactionSummary | None:
+        """Return what the window's partition says of the rows outside it, from the plain index where it can."""
+        repository = self._repository
+        if isinstance(repository, KeepsMonthResults):
+            return repository.out_of_window_summary(start, end, operation=operation)
+        partition = self.partition_by_date_range(start, end, operation=operation)
+        return partition.out_of_window_summary or OutOfWindowTransactionSummary.from_index_entries(
+            partition.out_of_window
         )
 
     def save(self, catalogue: TransactionCatalogue, *, operation: PinnedAuthorityOperation) -> None:

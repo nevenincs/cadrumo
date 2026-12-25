@@ -67,6 +67,7 @@ from .operations.owner import OperationExecutorContext
 from .operations.person_act_declaration import OperationPersonAct
 from .operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from .operations.registry import OperationPublicDefinitionRegistrationV1
+from .operations.second_process_read import reads_in_serving_process
 from .operations.subject_reference import OperationSubjectReferenceV1
 from .user_profile.access_errors import ProfileAccessRefusedError
 
@@ -253,6 +254,8 @@ class WorkflowProgressResetExecutor:
         return await await_cancellation_complete(commit(), task_name="workflow-progress-reset-publication")
 
 
+# The browser it starts is contained by the process that supervises the operation.
+@reads_in_serving_process
 class ConnectivityProbeExecutor:
     """Run the connectivity probe the command line runs, through the composed browser port."""
 

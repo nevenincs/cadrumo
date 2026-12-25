@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -65,3 +66,11 @@ def test_an_ambiguous_or_scientific_amount_is_refused_on_every_field(field: str,
 @pytest.mark.parametrize("field", (*_REVISION_FIELDS, *_DISPOSAL_FIELDS))
 def test_a_canonical_amount_is_read_alike_on_every_field(field: str) -> None:
     assert _read_amount(field, "1500.00") == Decimal("1500.00")
+
+
+def test_an_ambiguous_amount_inside_the_revision_text_is_refused_too() -> None:
+    written = json.loads(activity_asset_revision("tui-revision-text").model_dump_json())
+    written["basis"]["basis_amount"] = "1.234"
+
+    with pytest.raises(InputRefusedError):
+        stated_revision(lambda _input_id: "", json.dumps(written))

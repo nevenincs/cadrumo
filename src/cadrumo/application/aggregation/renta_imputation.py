@@ -46,7 +46,7 @@ from ...domain.transactions.loaded_catalogue import catalogue_from_loaded_transa
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.user_profile.values import UserProfileFact, UserProfileRecord
 from ..modelo.printed_boxes import first_printed_box_from
-from ..user_profile.profile_read_recorder import profile_facts_at
+from ..user_profile.profile_read_recorder import note_profile_path_read, profile_facts_at
 from .named_movement import NamedMovement
 from .renta_income_evidence import settlement_comparison
 from .source_mesh import DIAGNOSTIC_MESSAGE_MAX_LENGTH, CalculationSourceDiagnostic, CalculationSourceProvenance
@@ -205,14 +205,14 @@ def revision_reads_imputation_criterion(revision: ModeloRevision) -> bool:
     return any(binding.source in IMPUTATION_CRITERION_SOURCES for binding in revision.bindings)
 
 
-def _dated_values(facts: Iterable[UserProfileFact], path: str, year: int) -> set[object]:
-    """Return the values of ``path`` in force during ``year``; an undated fact states no year."""
+def _dated_values(facts: Iterable[UserProfileFact], year: int) -> frozenset[object]:
+    """Return the values the facts of one path state in force during ``year``; an undated fact states no year."""
     first, last = date(year, 1, 1), date(year, 12, 31)
-    return {
+    return frozenset(
         fact.value
-        for fact in profile_facts_at(facts, path)
+        for fact in facts
         if fact.valid_from is not None and fact.valid_from <= last and (fact.valid_to is None or fact.valid_to >= first)
-    }
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,10 +238,36 @@ class ImputationCriteria:
 
     facts: tuple[UserProfileFact, ...] = ()
     filings: ImputationFilingHistory = field(default_factory=lambda: ImputationFilingHistory())
+    # Every row of a ledger asks its year's criterion, so the facts at a path and the values a year
+    # states there are found once and held; each ask still notes the path it read.
+    _at_path: dict[str, tuple[UserProfileFact, ...]] = field(
+        default_factory=dict[str, tuple[UserProfileFact, ...]], init=False, repr=False, compare=False
+    )
+    _in_year: dict[tuple[str, int], frozenset[object]] = field(
+        default_factory=dict[tuple[str, int], frozenset[object]], init=False, repr=False, compare=False
+    )
+
+    def _facts_at(self, path: str) -> tuple[UserProfileFact, ...]:
+        """Return the facts at ``path``, noting the read as a walk of the record does."""
+        held = self._at_path.get(path)
+        if held is None:
+            held = self._at_path[path] = profile_facts_at(self.facts, path)
+        else:
+            note_profile_path_read(path)
+        return held
+
+    def _dated(self, path: str, year: int) -> frozenset[object]:
+        """Return the values of ``path`` in force during ``year``, noting the read."""
+        held = self._in_year.get((path, year))
+        if held is None:
+            held = self._in_year[(path, year)] = _dated_values(self._facts_at(path), year)
+        else:
+            note_profile_path_read(path)
+        return held
 
     def declared(self, year: int) -> ActivityImputationCriterion | None:
         """Return the single criterion stated for ``year``, or ``None`` when absent or contradictory."""
-        values = _dated_values(self.facts, _CRITERION_PATH, year)
+        values = self._dated(_CRITERION_PATH, year)
         if len(values) != 1:
             return None
         return ActivityImputationCriterion(str(next(iter(values))))
@@ -256,7 +282,7 @@ class ImputationCriteria:
         """
         starts = {
             started
-            for fact in profile_facts_at(self.facts, _ACTIVITY_START_PATH)
+            for fact in self._facts_at(_ACTIVITY_START_PATH)
             if (fact.valid_from is None or fact.valid_from <= as_of)
             and (fact.valid_to is None or fact.valid_to >= as_of)
             and (started := parse_iso8601_date(str(fact.value))) is not None
@@ -270,16 +296,13 @@ class ImputationCriteria:
         year stated two ways, for a cash election recorded without its ejercicio, nor for one
         a filed return states as cash or an earlier cash election still binds (RIRPF art. 7.2.1).
         """
-        stated = {str(value) for value in _dated_values(self.facts, _CRITERION_PATH, year)}
+        stated = {str(value) for value in self._dated(_CRITERION_PATH, year)}
         if len(stated) > 1:
             return f"the profile states {' and '.join(sorted(stated))} for {year}"
         if stated:
             return None
         cash = ActivityImputationCriterion.COBROS_Y_PAGOS
-        if any(
-            fact.valid_from is None and str(fact.value) == cash.value
-            for fact in profile_facts_at(self.facts, _CRITERION_PATH)
-        ):
+        if any(fact.valid_from is None and str(fact.value) == cash.value for fact in self._facts_at(_CRITERION_PATH)):
             return f"the profile states {cash.value} without the ejercicio it is for, and none for {year}"
         if self.filings.stated.get(year) is cash:
             return f"the filed return of {year} states {cash.value} but the profile records no election for it"
@@ -306,13 +329,13 @@ class ImputationCriteria:
 
     def _regime_declared(self, year: int) -> bool:
         """Whether a regime is stated for ``year``; setup writes the regime in force undated, which answers it."""
-        dated = _dated_values(self.facts, _ESTIMATION_REGIME_PATH, year)
+        dated = self._dated(_ESTIMATION_REGIME_PATH, year)
         if dated:
             return len(dated) == 1
-        return any(fact.valid_from is None for fact in profile_facts_at(self.facts, _ESTIMATION_REGIME_PATH))
+        return any(fact.valid_from is None for fact in self._facts_at(_ESTIMATION_REGIME_PATH))
 
     def _commercial_accounting(self, year: int) -> bool | None:
-        values = _dated_values(self.facts, _COMMERCIAL_ACCOUNTING_PATH, year)
+        values = self._dated(_COMMERCIAL_ACCOUNTING_PATH, year)
         only = next(iter(values)) if len(values) == 1 else None
         return only if isinstance(only, bool) else None
 

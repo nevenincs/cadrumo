@@ -19,24 +19,33 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
-from ....core.external_constants import OutputLanguage
+from ....core.errors.hierarchy import CadrumoError
+from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
+from ....core.i18n.render import lookup_translation
 from ....core.operations import OperationFrontendProjection, profile_operation_subject
 from ....core.retencion_soportada import RetencionSoportadaCantidad, RetencionSoportadaClase
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bienes_inversion_catalogue import resolve_bienes_inversion_catalogue
+from ....domain.calculations.registry.capital_mobiliario_facts import require_concepto_capital_mobiliario
 from ....domain.calculations.registry.gasto_capital_inmobiliario import resolve_gasto_capital_inmobiliario_catalogue
 from ....domain.calculations.registry.governed_fact_boundary import validate_governed_model
 from ....domain.calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 from ....domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ....domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
+from ....domain.calculations.registry.prorrata_exclusions import (
+    require_art104_tres_exclusion,
+    resolve_art104_tres_exclusion_catalogue,
+)
 from ....domain.calculations.registry.prorrata_register_catalogue import (
     prorrata_sector_letters,
     resolve_prorrata_register_catalogue,
 )
+from ....domain.calculations.registry.prorrata_vocabulary import require_input_classification
 from ....domain.categories.spending_category import SpendingCategory, SpendingCategoryFamily
 from ....domain.categories.spending_category_catalogue import resolve_spending_category_catalogue
 from ....domain.invoices.business_premises import SituacionInmueble
 from ....domain.iva.establishment import StatedCountryCodeStatus, stated_country_code_status
+from ....domain.iva.vehicle_use import IvaVehicleUse, require_iva_vehicle_use
 from ....domain.renta.errors import RentaValidationError
 from ....domain.renta.retencion_soportada import (
     RetencionSoportadaOrigen,
@@ -74,6 +83,7 @@ from ..entry_options_operation import (
     build_ledger_entry_options_registration,
     ledger_entry_options,
 )
+from ..ledger_add_contracts import LedgerAddRequest
 from ..manual_update import command_from_patch
 from ..models import ManualLedgerTransactionPatch
 from .transaction_row_support import outgoing_manual_row
@@ -121,6 +131,10 @@ def test_every_family_is_served_once(served: dict[str, tuple[tuple[str, str | No
         "import_extension",
         "export_format",
         "gasto_capital_inmobiliario",
+        "iva_vehicle_use",
+        "concepto_capital_mobiliario",
+        "art_104_tres_exclusion",
+        "input_classification",
         "rental_lease",
         "rental_property",
         "withholding_certificate_figure",
@@ -140,6 +154,57 @@ def test_iva_categories_are_the_registry_catalogue_in_its_order(
     assert {"domestic_general", "intra_community_supply", "unknown"} <= set(_values(served, "iva_category"))
     for token in _values(served, "iva_category"):
         assert str(catalogue.require(token)) == token
+
+
+#: The declared-use fields of an entry whose family bears the field's own name, and the check an entry puts each to.
+_DECLARED_USES: tuple[tuple[str, Callable[[object, PinnedAuthorityOperation], object]], ...] = (
+    ("iva_vehicle_use", lambda value, _operation: require_iva_vehicle_use(value)),
+    (
+        "concepto_capital_mobiliario",
+        lambda value, operation: require_concepto_capital_mobiliario(
+            value, effective_date=_ON_DATE, authority=operation
+        ),
+    ),
+    (
+        "art_104_tres_exclusion",
+        lambda value, operation: require_art104_tres_exclusion(value, effective_date=_ON_DATE, authority=operation),
+    ),
+    (
+        "input_classification",
+        lambda value, operation: require_input_classification(value, effective_date=_ON_DATE, authority=operation),
+    ),
+)
+
+
+@pytest.mark.parametrize(("family", "require"), _DECLARED_USES, ids=[family for family, _ in _DECLARED_USES])
+def test_each_declared_use_is_accepted_by_the_entry_field_of_its_name_and_worded_in_every_language(
+    family: str,
+    require: Callable[[object, PinnedAuthorityOperation], object],
+    served: dict[str, tuple[tuple[str, str | None], ...]],
+    operation: PinnedAuthorityOperation,
+) -> None:
+    options = served[family]
+
+    assert options and family in LedgerAddRequest.model_fields
+    for value, label_key in options:
+        assert str(require(value, operation)) == value
+        assert label_key is not None
+        for language in SUPPORTED_OUTPUT_LANGUAGES:
+            words = lookup_translation(label_key, locale=language)
+            assert words is not None and words.strip() and value not in words
+    with pytest.raises(CadrumoError):
+        require("not_a_declared_use", operation)
+
+
+def test_the_declared_uses_are_every_one_a_person_may_state(
+    served: dict[str, tuple[tuple[str, str | None], ...]], operation: PinnedAuthorityOperation
+) -> None:
+    exclusions = resolve_art104_tres_exclusion_catalogue(effective_date=_ON_DATE, authority=operation)
+
+    assert _values(served, "iva_vehicle_use") == [use.value for use in IvaVehicleUse]
+    assert set(_values(served, "art_104_tres_exclusion")) == {str(token) for token in exclusions.operator_declared}
+    # What the registry derives from the ledger is not a choice: stated on an entry, it stops the IVA calculation.
+    assert not set(_values(served, "art_104_tres_exclusion")) & {str(token) for token in exclusions.auto_derived}
 
 
 def test_irpf_categories_are_the_taxonomy_ids(

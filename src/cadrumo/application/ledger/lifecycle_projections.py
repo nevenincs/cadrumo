@@ -40,6 +40,7 @@ from .lifecycle_contracts import (
 from .manual_read import ledger_transaction_result_payload
 from .models import LedgerTransactionResultPayload, ManualLedgerTransactionResult
 from .transaction_projection import LedgerTransactionProjection
+from .validation_messages import ledger_refusal_messages
 
 
 def _reversal_operations(
@@ -111,11 +112,14 @@ def lifecycle_validation_result(
     )
 
 
-def _bounded_validation_message(error: Exception) -> str:
-    raw_message = str(error).strip()
-    return raw_message[:LEDGER_LIFECYCLE_MAX_VALIDATION_MESSAGE_LENGTH] or (
-        "ledger lifecycle values did not satisfy canonical validation"
+def _bounded_validation_message(error: Exception, language: OutputLanguage) -> str:
+    (message,) = ledger_refusal_messages(
+        error,
+        limit=1,
+        fallback="ledger lifecycle values did not satisfy canonical validation",
+        locale=language.value,
     )
+    return message[:LEDGER_LIFECYCLE_MAX_VALIDATION_MESSAGE_LENGTH]
 
 
 def _transaction_recovery_facts(context: dict[str, object] | None) -> tuple[tuple[str, ...], int]:
@@ -132,9 +136,10 @@ def project_lifecycle_validation_from_error(
     error: Exception,
     *,
     transaction_id: str | None,
+    language: OutputLanguage,
 ) -> LedgerLifecycleValidationProjection:
-    """Keep bounded validation text and allowlisted recovery facts from the error."""
-    message = _bounded_validation_message(error)
+    """Keep the refusal's sentence in ``language`` and allowlisted recovery facts from the error."""
+    message = _bounded_validation_message(error, language)
     context = error.context if isinstance(error, CadrumoError) else None
     transaction_ids, omitted_count = _transaction_recovery_facts(context)
     return LedgerLifecycleValidationProjection(

@@ -53,7 +53,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from functools import cache, partial
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, override
 
 from ...core.casilla_id import CasillaId
 from ...core.irnr import M210GrossIncomeSourceMode
@@ -794,16 +794,54 @@ def _reject_clears_of_source_fed_casillas(
         )
 
 
+@dataclass(frozen=True, eq=False, slots=True)
+class _RenderedSnapshotKey:
+    """The calculation snapshot a form-joined rendering snapshot is shared for, compared by identity.
+
+    The calculation reads its snapshot from the pinned operation's shared
+    projections, so one object stands for one coordinate of the generation.
+    The key holds that object, so its identity cannot be reused while shared.
+    """
+
+    snapshot: RegistrySnapshot
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _RenderedSnapshotKey) and other.snapshot is self.snapshot
+
+    @override
+    def __hash__(self) -> int:
+        return id(self.snapshot)
+
+
+def _rendered_registry_snapshot(snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation) -> RegistrySnapshot:
+    """Return ``snapshot`` with the separately published form joined, built once per generation and snapshot.
+
+    A fresh copy on every calculation would also defeat the digest memo kept for
+    each snapshot object, so every calculation would serialise and hash the
+    whole registry snapshot again.
+    """
+    from ...domain.calculations.registry.schema import RegistrySnapshot
+
+    def build() -> RegistrySnapshot:
+        layout = operation.snapshot_form_layout(snapshot)
+        if layout is None:
+            return snapshot
+        return snapshot.model_copy(
+            update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
+        )
+
+    return operation.retained_projection(_RenderedSnapshotKey(snapshot), kind=RegistrySnapshot, build=build)
+
+
 def _capture_calculation_rendering(
     snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation
 ) -> CalculationRenderingSnapshot:
     """Join the separately published form under the actual calculation's leased pin."""
-    layout = operation.snapshot_form_layout(snapshot)
-    if layout is not None:
-        snapshot = snapshot.model_copy(
-            update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
-        )
-    return CalculationRenderingSnapshot.capture(snapshot, authority_generation=operation.pin().logical_generation)
+    return CalculationRenderingSnapshot.capture(
+        _rendered_registry_snapshot(snapshot, operation=operation),
+        authority_generation=operation.pin().logical_generation,
+    )
 
 
 def _calculate_prepared_registry_snapshot(

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gc
 import threading
+import time
 import weakref
 from collections.abc import Generator
 from datetime import timedelta
@@ -25,6 +26,8 @@ from ..operation_host import ProfileWorkerOperationHost
 from ..warm_heap import WarmHeapFreeze
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
+
+_DELIVERED = "0" * 64
 
 
 @pytest.fixture(autouse=True)
@@ -58,6 +61,13 @@ class _ComposingHost(ProfileWorkerOperationHost):
 
 
 class _Services:
+    """Stand in for the composed services; it is its own submission and supervisor for the in-flight count."""
+
+    def __init__(self) -> None:
+        self.submission = self
+        self.supervisor = self
+        self.in_flight = 0
+
     async def drain(self, _timeout: timedelta) -> OperationDrainResult:
         return OperationDrainResult(unresolved=(), recovery_required=())
 
@@ -65,6 +75,15 @@ class _Services:
         return None
 
     def adopt_profile_store(self) -> None:
+        return None
+
+    def in_flight_operation_count(self) -> int:
+        return self.in_flight
+
+    def forget_delivered_snapshot(self, _operation_id: object) -> None:
+        return None
+
+    def discard_review_actor(self, _operation_id: object) -> None:
         return None
 
 
@@ -82,6 +101,18 @@ def _collector_traverses(target: object) -> bool:
     objects another thread frees lower it at any moment; membership is exact.
     """
     return any(candidate is target for candidate in gc.get_objects())
+
+
+def _grown_until_a_full_pass_is_long() -> list[object]:
+    """Keep adding live objects until one full pass of the collector over them is unmistakably long."""
+    grown: list[object] = []
+    for _ in range(12):
+        grown.extend({"a": [index], "b": (index, [index])} for index in range(400_000))
+        started = time.perf_counter()
+        gc.collect()
+        if time.perf_counter() - started >= 0.2:
+            return grown
+    raise AssertionError("no full pass over the grown heap was long")
 
 
 def test_a_freeze_collects_first_and_a_release_returns_every_object() -> None:
@@ -205,3 +236,68 @@ def test_a_public_freeze_after_a_session_froze_the_heap_does_nothing() -> None:
     assert _collector_traverses(later)
     warm_heap.release()
     assert gc.get_freeze_count() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_heap_grown_after_the_freeze_is_frozen_again_once_a_result_is_delivered_and_nothing_runs() -> None:
+    warm_heap = WarmHeapFreeze()
+    host = _ComposingHost(warm_heap)
+    host.unblock.set()
+    host.start_composition_ahead()
+    ahead = host._composition_ahead
+    assert ahead is not None
+    await ahead
+    services = cast(_Services, host.services)
+    grown = _grown_until_a_full_pass_is_long()
+    kept = grown[0]
+    assert _collector_traverses(kept)
+
+    services.in_flight = 1
+    host.release_delivered_result(_DELIVERED)
+    assert _collector_traverses(kept)
+
+    services.in_flight = 0
+    cycle = _Node()
+    garbage = weakref.ref(cycle)
+    del cycle
+    host.release_delivered_result(_DELIVERED)
+    assert not _collector_traverses(kept)
+    assert garbage() is None
+
+    later: list[object] = []
+    gc.collect()
+    host.release_delivered_result(_DELIVERED)
+    assert _collector_traverses(later)
+
+    del grown, kept
+    await host.close()
+    assert not warm_heap.frozen and gc.get_freeze_count() == 0
+
+
+def test_a_short_full_pass_and_a_heap_never_frozen_freeze_nothing_more() -> None:
+    warm_heap = WarmHeapFreeze()
+    warm_heap.freeze_grown()
+    assert gc.get_freeze_count() == 0
+
+    warm_heap.freeze(warm_heap.epoch)
+    later: list[object] = []
+    gc.collect()
+    warm_heap.freeze_grown()
+    assert _collector_traverses(later)
+    warm_heap.release()
+    assert gc.get_freeze_count() == 0
+
+
+def test_a_long_full_pass_seen_before_a_release_freezes_nothing_after_it() -> None:
+    warm_heap = WarmHeapFreeze()
+    warm_heap.freeze(warm_heap.epoch)
+    grown = _grown_until_a_full_pass_is_long()
+    warm_heap.release()
+    warm_heap.freeze_grown()
+    assert gc.get_freeze_count() == 0
+    warm_heap.freeze(warm_heap.epoch)
+    later: list[object] = []
+    warm_heap.freeze_grown()
+    assert _collector_traverses(later)
+    del grown
+    warm_heap.release()

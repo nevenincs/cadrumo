@@ -18,7 +18,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...transactions.models import Transaction
 from ..enums import PaymentStatus
-from ..linked_payment import linked_payment, payment_groups, shared_payment_parts
+from ..linked_payment import LinkedMovements, linked_payment, payment_groups, shared_payment_parts
 from ..models import Invoice
 from .payment_matching_support import build_invoice, build_movement
 
@@ -194,3 +194,26 @@ def test_a_payment_of_one_invoice_has_no_parts() -> None:
         )
         == ()
     )
+
+
+def test_movements_read_through_their_index_pay_each_invoice_as_the_plain_mapping_does() -> None:
+    """One link held only by the movements: 400.00 and 205.00 name the first invoice, 363.00 the second."""
+    older = _issued("SYN-21", "500.00", issued=f"{_HORIZON}-09-01")
+    newer = _issued("SYN-22", "300.00")
+    later_part = _in("segundo-pago", "205.00", invoice_id=older.invoice_id)
+    first_part = _in("primer-pago", "400.00", invoice_id=older.invoice_id)
+    other = _in("pago-otra", "363.00", invoice_id=newer.invoice_id)
+    held = _by_id(later_part, other, first_part)
+    indexed = LinkedMovements(held)
+    sharing = {older.invoice_id: older, newer.invoice_id: newer}
+
+    assert indexed.naming(older.invoice_id) == (later_part.transaction_id, first_part.transaction_id)
+    assert indexed.naming("unnamed") == ()
+    assert list(indexed) == list(held)
+    for invoice in (older, newer):
+        assert linked_payment(invoice, indexed, authority=_pinned(), sharing=sharing) == linked_payment(
+            invoice, held, authority=_pinned(), sharing=sharing
+        )
+    found = linked_payment(older, indexed, authority=_pinned(), sharing=sharing)
+    assert (found.coverage, str(found.covered)) == ("whole", "605.00")
+    assert payment_groups((newer, older), indexed) == payment_groups((newer, older), held)

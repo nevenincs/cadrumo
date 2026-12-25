@@ -26,6 +26,8 @@ from cadrumo.application.auth.read_operation import build_auth_read_definition, 
 from cadrumo.application.operations.frontend_requests import OperationSubmissionReceiptV1
 from cadrumo.application.operations.models import new_operation_id
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
+from cadrumo.application.overview.read_operation import build_overview_read_definition, build_overview_read_registration
+from cadrumo.application.overview.read_request import OVERVIEW_READ_DEFINITION_IDS, OverviewReadKind
 from cadrumo.application.user_profile.operations import (
     USER_PROFILE_OPERATION_DEFINITIONS,
     build_user_profile_operation_registrations,
@@ -54,6 +56,7 @@ from ..operation_discovery import operation_summary
 from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..runtime_admission import McpAdmission
+from ..served_words import McpNotice, notice
 from ..server import build_server
 from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
@@ -75,10 +78,12 @@ class _DecodingLease:
 
     def __init__(self, profile_id: UUID, *, refusal: str = AutomationCustodyCode.INVALID.value) -> None:
         auth = build_auth_read_definition(_unused_ports)
+        calendar = build_overview_read_definition(OverviewReadKind.CALENDAR, _unused_ports)
         self.registry = OperationRegistry(
-            definitions=(auth, *USER_PROFILE_OPERATION_DEFINITIONS),
+            definitions=(auth, calendar, *USER_PROFILE_OPERATION_DEFINITIONS),
             public_registrations=(
                 build_auth_read_registration(auth),
+                build_overview_read_registration(calendar),
                 *build_user_profile_operation_registrations(USER_PROFILE_OPERATION_DEFINITIONS),
             ),
         )
@@ -208,6 +213,42 @@ async def test_another_refusal_of_the_runtime_is_not_explained_as_a_fault_of_the
     is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
 
     assert (is_error, refused) == (True, {"outcome": "refused", "code": "operation_denied"})
+
+
+def _calendar(lease: _DecodingLease, **changed: object) -> dict[str, Any]:
+    window = {"from_date": "0001-01-01", "to_date": "0001-03-31"}
+    return {"profile_id": str(lease.profile_id), "kind": "calendar", "output_language": "en", **window, **changed}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("asked", [True, "true", 1])
+async def test_a_calendar_of_every_profile_is_refused_before_anything_is_submitted(asked: object) -> None:
+    lease = _DecodingLease(uuid4())
+    definition_id = OVERVIEW_READ_DEFINITION_IDS[OverviewReadKind.CALENDAR]
+
+    is_error, refused = await _execute(lease, definition_id, _calendar(lease, all_profiles=asked))
+
+    remedy = notice(McpNotice.OWN_PROFILE_CALENDAR_REMEDY, "en")
+    assert is_error is True and lease.accepted == []
+    assert refused == {
+        "outcome": "refused",
+        "code": "profile_mismatch",
+        "faults": [{"location": ["all_profiles"], "type": "profile_mismatch", "message": remedy}],
+        "remedy": remedy,
+    }
+    assert "all_profiles" in remedy
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("unasked", [{}, {"all_profiles": None}, {"all_profiles": False}])
+async def test_the_calendar_of_the_sessions_own_profile_is_submitted(unasked: dict[str, object]) -> None:
+    lease = _DecodingLease(uuid4())
+    definition_id = OVERVIEW_READ_DEFINITION_IDS[OverviewReadKind.CALENDAR]
+
+    is_error, submitted = await _execute(lease, definition_id, _calendar(lease, **unasked))
+
+    assert is_error is False and submitted["outcome"] == "submitted"
+    assert [request.definition_id for request in lease.accepted] == [definition_id]
 
 
 class _BoundedFaults(_DecodingLease):

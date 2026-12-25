@@ -132,7 +132,10 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
     from ..adapters.persistence.profile.own_accounts import OwnAccountRepository
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-    from ..adapters.persistence.storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
+    from ..adapters.persistence.storage.secure_object_namespaces import (
+        LEDGER_READINESS_REPORT_NAMESPACE,
+        OPERATION_SECURE_REFERENCE_NAMESPACE,
+    )
     from ..application.modelo.calculation_actions import calculation_reconciliation_source_needs
     from ..application.modelo.export_ports import M303ArrivalPorts
     from ..application.modelo.iva_wallet_hold import iva_wallet_calculation_refusal
@@ -145,8 +148,10 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
     from .ledger_action_composition import ledger_readiness_store
 
     objects = secure_object_repository_for_bucket(bucket_id)
-    # Every operation, this read included, keeps its request and result there; no form input is.
-    unread = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
+    # Every operation, this read included, keeps its request and result in the first; no form input
+    # is. The second holds only what reads keep of their own derivations, each derived from objects
+    # of other namespaces and served only while the state it names stands.
+    unread = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace, LEDGER_READINESS_REPORT_NAMESPACE.namespace})
     calculation_binding = bind_calculation_revision_persistence_from_profile(
         bucket_id=bucket_id,
         objects=objects,
@@ -412,6 +417,8 @@ class OperationCompositionInputs:
     #: The capture memory list-shaped reads share for the session's profile; ``None`` shares none.
     #: Its owner closes it when a session ends, which only a composition that hears of that may promise.
     capture_memory: WorkbenchCaptureMemoryOwner | None = None
+    #: A host's own keeper of refused Apply prerequisites; ``None`` keeps them in this composition.
+    edit_prerequisite_store: ModeloEditRefusalProjectionStore | None = None
 
     @cached_property
     def resolved_settings(self) -> Settings:
@@ -446,7 +453,7 @@ class OperationCompositionInputs:
         """
         from ..application.modelo.edit_refusal_projection import ModeloEditRefusalProjectionStore
 
-        return ModeloEditRefusalProjectionStore()
+        return self.edit_prerequisite_store or ModeloEditRefusalProjectionStore()
 
     @cached_property
     def own_accounts(self) -> OwnAccountRepositoryFactory:

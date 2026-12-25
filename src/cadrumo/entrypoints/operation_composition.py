@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from ..application.modelo.calculation_action_ports import CalculationActionPortsFactory
     from ..application.modelo.dependency_read_ports import DependencyReadPortsFactory
     from ..application.modelo.edit_receipt_ports import ModeloEditReceiptRepositoryFactory
+    from ..application.modelo.edit_refusal_projection import ModeloEditRefusalProjectionStore
     from ..application.modelo.export_ports import ModeloExportPortsFactory
     from ..application.modelo.filing_action_ports import FilingActionPortsFactory
     from ..application.modelo.history_ports import ModeloHistoryPortsFactory
@@ -147,6 +148,7 @@ from .operation_composition_ledger import (
     compose_ledger_classification_job_run_operation,
     compose_ledger_classify_operation,
     compose_ledger_counterparty_operation,
+    compose_ledger_duplicate_operation,
     compose_ledger_entry_options_operation,
     compose_ledger_evidence_add_operation,
     compose_ledger_evidence_followup_registration,
@@ -163,6 +165,7 @@ from .operation_composition_ledger import (
     compose_ledger_invoice_evidence_confirm_operation,
     compose_ledger_invoice_evidence_extract_operation,
     compose_ledger_invoice_match_operation,
+    compose_ledger_invoice_totals_operation,
     compose_ledger_known_values_operation,
     compose_ledger_lifecycle_mutation_operation,
     compose_ledger_link_operation,
@@ -308,6 +311,7 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.invoices.catalogue_intake_operation": compose_invoices_catalogue_intake_operation,
     "application.invoices.catalogue_read_operation": compose_invoices_catalogue_read_operation,
     "application.invoices.duplicate_check_operation": compose_ledger_invoice_duplicate_operation,
+    "application.invoices.totals_operation": compose_ledger_invoice_totals_operation,
     "application.invoices.payment_match_operation": compose_ledger_invoice_match_operation,
     "application.invoices.catalogue_remove_operation": compose_invoices_catalogue_remove_operation,
     "application.invoices.catalogue_update_operation": compose_invoices_catalogue_update_operation,
@@ -327,6 +331,7 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.ledger.classification_job_run": compose_ledger_classification_job_run_operation,
     "application.ledger.classify_operation": compose_ledger_classify_operation,
     "application.ledger.counterparty_operation": compose_ledger_counterparty_operation,
+    "application.ledger.duplicate_check_operation": compose_ledger_duplicate_operation,
     "application.ledger.entry_options_operation": compose_ledger_entry_options_operation,
     "application.ledger.split_check_operation": compose_ledger_split_check_operation,
     "application.ledger.staged_check_operation": compose_ledger_staged_check_operation,
@@ -707,6 +712,7 @@ def compose_operation_dependencies(
     door_switch_store: DoorSwitchStoreFactory | None = None,
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None = None,
     capture_memory: WorkbenchCaptureMemoryOwner | None = None,
+    edit_prerequisite_store: ModeloEditRefusalProjectionStore | None = None,
     fixed_clock_instant: datetime | None = None,
     second_process_reads: SecondProcessReads | None = None,
 ) -> OperationComposedServices:
@@ -727,7 +733,9 @@ def compose_operation_dependencies(
     is refused. ``capture_memory`` is the owner of what
     this graph's reads keep for one session, for a host that reads through it
     as well; without one the graph owns a fresh owner. Either way the services
-    close it whenever a session ends. ``fixed_clock_instant`` is the test-host
+    close it whenever a session ends. ``edit_prerequisite_store`` replaces the
+    graph's own memory of refused Apply prerequisites, for a process that
+    serves no Apply and so must not answer for one. ``fixed_clock_instant`` is the test-host
     fixed clock a profile worker admitted: the supervisor runs each operation's
     application work at that instant, and the journal then keeps wall time,
     because a frozen journal stamp would precede the wall stamps around it.
@@ -787,6 +795,7 @@ def compose_operation_dependencies(
         secret_reply_opener=secret_reply_opener,
         door_switch_store=door_switch_store,
         capture_memory=capture_memory,
+        edit_prerequisite_store=edit_prerequisite_store,
     )
     resolved_settings = inputs.resolved_settings
     storage_root = effective_storage_root(settings=resolved_settings)

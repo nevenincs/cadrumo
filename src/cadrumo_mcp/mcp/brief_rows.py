@@ -3,8 +3,9 @@
 An agent looking for a record reads a page of rows and needs few of their
 fields, and it reads the page again on each later request of its conversation.
 This is an MCP presentation of a document the runtime has already released: the
-registered result, its schema and its pages stay whole, and the call without a
-view serves them.
+registered result, its schema and its pages stay whole. A call without a view
+gets a short page whole and a long one in brief, and is told so first; a call
+that names a view gets that one.
 
 Amounts are kept as they are stored, without a sign, so the rows of one page
 never add up to anything. The view says so in a member of its own, and marks
@@ -29,13 +30,18 @@ from .reply_detail import DOCUMENT_ENVELOPE
 from .served_words import McpNotice, notice
 
 VIEW_ARGUMENT: Final = "view"
-"""The argument by which a result read names the view it is served, and the reply member that describes it."""
+"""The argument by which a call names the view its result is served in, and the reply member that describes it."""
 
 
 class ResultView(StrEnum):
-    """What a result read can ask for beside the whole document it serves by default."""
+    """What a result can be asked for in; without one, the length of its page decides."""
 
     BRIEF = "brief"
+    FULL = "full"
+
+
+AUTOMATIC_BRIEF_ROWS: Final = 25
+"""The most rows a page holds and is still served whole to a call that names no view."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,24 +114,33 @@ def brief_operations() -> str:
     return ", ".join(sorted(BRIEF_ROWS))
 
 
+def serves_brief(view: str | None, definition_id: str | None, document: Mapping[str, Any]) -> bool:
+    """Whether a released document is served in brief: as the call asked, or for the length of its page."""
+    if view is not None:
+        return view == ResultView.BRIEF
+    return definition_id in BRIEF_ROWS and len(document["projection"]["items"]) > AUTOMATIC_BRIEF_ROWS
+
+
 def brief_view(
     definition_id: str | None,
     operation_id: str,
     document: Mapping[str, Any],
     language: str,
     *,
+    asked: bool,
     admits: Callable[[str], bool],
 ) -> dict[str, Any]:
     """Return the members that serve a released document in brief, or that say why it is served whole.
 
-    ``admits`` tells whether the connection's surface keeps an operation, so
+    ``asked`` is whether the call named the view; a view served without being
+    asked for says so before anything else. ``admits`` tells whether the connection's surface keeps an operation, so
     that none it refuses is named. The document no longer has the shape of its
     registered schema, so the members naming that schema are left out.
     """
     brief = None if definition_id is None else BRIEF_ROWS.get(definition_id)
     if brief is None:
         note = notice(McpNotice.BRIEF_VIEW_NOT_OFFERED, language, operations=brief_operations())
-        return {VIEW_ARGUMENT: {"name": "full", "note": note}}
+        return {VIEW_ARGUMENT: {"name": ResultView.FULL.value, "note": note}}
     projection = document["projection"]
     rows = [_brief_row(row, brief) for row in projection["items"]]
     if brief.corrects:
@@ -133,17 +148,38 @@ def brief_view(
     note = notice(McpNotice.BRIEF_VIEW, language)
     if brief.corrects:
         note = f"{note} {notice(McpNotice.BRIEF_VIEW_INVOICES, language)}"
+    if not asked:
+        note = f"{_automatic_note(projection, language)} {note}"
     view: dict[str, Any] = {
         "name": ResultView.BRIEF.value,
         "rows_summable": False,
-        "full_rows": {"tool": "result", "arguments": {"result": {"operation_id": operation_id}}},
+        "full_rows": _result_call(operation_id, ResultView.FULL),
         "one_row": {"definition_id": brief.row_operation, "field": brief.row_field},
         "note": note,
     }
     if brief.totals_operation in _registered_operations() and admits(brief.totals_operation):
         view["totals_from"] = brief.totals_operation
     kept = {name: item for name, item in document.items() if name not in DOCUMENT_ENVELOPE}
-    return {"document": {**kept, "projection": {**projection, "items": rows}}, VIEW_ARGUMENT: view}
+    return {VIEW_ARGUMENT: view, "document": {**kept, "projection": {**projection, "items": rows}}}
+
+
+def view_result_call(operation_id: str, view: ResultView) -> dict[str, Any]:
+    """Return the member that says how to read, in the view a call named, a result that call could not wait for."""
+    return {VIEW_ARGUMENT: {"name": view.value, "result_call": _result_call(operation_id, view)}}
+
+
+def _result_call(operation_id: str, view: ResultView) -> dict[str, Any]:
+    return {"tool": "result", "arguments": {"result": {"operation_id": operation_id}, VIEW_ARGUMENT: view.value}}
+
+
+def _automatic_note(projection: Mapping[str, Any], language: str) -> str:
+    """Say that the page is brief for its length alone, how many rows it holds and whether another may follow."""
+    switched = notice(
+        McpNotice.BRIEF_VIEW_AUTOMATIC, language, rows=len(projection["items"]), limit=AUTOMATIC_BRIEF_ROWS
+    )
+    more = projection["next_cursor"] is not None
+    follows = notice(McpNotice.BRIEF_VIEW_MORE_PAGES if more else McpNotice.BRIEF_VIEW_LAST_PAGE, language)
+    return f"{switched} {follows}"
 
 
 @cache

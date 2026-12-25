@@ -13,7 +13,12 @@ none of it is wording anyone chose.
 
 Request decimal text is the one shape said in words of its own: the model's
 report for it quotes a regular expression, which tells a person nothing about
-the decimal comma they typed.
+the decimal comma they typed, and a point that may separate thousands is
+refused with the forms that read one way only.
+
+A field that only another operation takes is refused by a rule over the whole
+model, so the model reports one error for all of them. It becomes one fault per
+field, each naming the field and the operations it belongs to.
 
 A registered error that refuses a request, or stops a read, without a model
 report is one fault of the same shape: its code and the message the command
@@ -23,12 +28,13 @@ line prints for it.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from itertools import islice
 from typing import TYPE_CHECKING, Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
-from .decimal.request_text import DECIMAL_TEXT_PATTERN
+from .decimal.request_text import DECIMAL_TEXT_PATTERN, ThousandsReadingError
 from .errors.error_codes import get_registered_error_code, resolve_error_message
 from .errors.hierarchy import CadrumoError
 from .i18n.render import tr
@@ -48,7 +54,24 @@ _MAX_TYPE_CHARACTERS: Final = 128
 _DECIMAL_COMMA: Final = re.compile(r"\s*[+-]?(\d+|\d{1,3}(\.\d{3})+),\d+\s*")
 """A number whose fraction follows a comma, with or without points between its thousands."""
 
+FIELD_OF_ANOTHER_OPERATION: Final = "field_of_another_operation"
+"""The kind of the fault that names a field another operation takes and the refused one does not."""
+
 type _LocationItem = Annotated[str, StringConstraints(max_length=_MAX_LOCATION_ITEM_CHARACTERS)] | int
+
+
+class FieldsOfAnotherOperationError(ValueError):
+    """A request states fields that its model shares with other operations and its own operation does not take.
+
+    ``owners`` maps each such field to the ids of the operations that take it.
+    """
+
+    def __init__(self, operation: str, owners: Mapping[str, Sequence[str]]) -> None:
+        """Keep the refused operation's id and the operations each field belongs to."""
+        self.operation = operation
+        self.owners = {field: tuple(ids) for field, ids in owners.items()}
+        named = "; ".join(f"{field} belongs to {', '.join(ids)}" for field, ids in self.owners.items())
+        super().__init__(f"{operation} does not take {', '.join(self.owners)}: {named}")
 
 
 class RequestFault(BaseModel):
@@ -73,12 +96,45 @@ def _location(path: Sequence[object]) -> tuple[str | int, ...]:
 
 def _message(detail: ErrorDetails) -> str:
     """Return the validator's message, or the words for decimal text the request's grammar refused."""
-    if detail.get("ctx", {}).get("pattern") != DECIMAL_TEXT_PATTERN:
+    context = detail.get("ctx", {})
+    refusal = context.get("error")
+    if isinstance(refusal, ThousandsReadingError):
+        if refusal.takes_three_decimals:
+            return tr("errors.request.decimal_thousands_or_three")
+        return tr("errors.request.decimal_thousands")
+    if context.get("pattern") != DECIMAL_TEXT_PATTERN:
         return detail["msg"]
     text = detail["input"]
     if isinstance(text, str) and _DECIMAL_COMMA.fullmatch(text):
         return tr("errors.request.decimal_comma")
     return tr("errors.request.decimal_text")
+
+
+def _faults(detail: ErrorDetails) -> tuple[RequestFault, ...]:
+    """Return the faults of one reported error: one, or one per field that belongs to another operation."""
+    refusal = detail.get("ctx", {}).get("error")
+    if isinstance(refusal, FieldsOfAnotherOperationError):
+        return tuple(
+            RequestFault(
+                location=_location((*detail["loc"], field)),
+                type=FIELD_OF_ANOTHER_OPERATION,
+                message=tr(
+                    "errors.request.field_of_another_operation",
+                    field=field,
+                    operation=refusal.operation,
+                    owners=", ".join(owners),
+                )[:_MAX_MESSAGE_CHARACTERS],
+            )
+            for field, owners in refusal.owners.items()
+        )
+    nested = refusal.path if isinstance(refusal, ThousandsReadingError) else ()
+    return (
+        RequestFault(
+            location=_location((*detail["loc"], *nested)),
+            type=detail["type"][:_MAX_TYPE_CHARACTERS],
+            message=_message(detail)[:_MAX_MESSAGE_CHARACTERS],
+        ),
+    )
 
 
 def request_faults(error: ValidationError) -> tuple[RequestFault, ...]:
@@ -88,14 +144,8 @@ def request_faults(error: ValidationError) -> tuple[RequestFault, ...]:
     documentation link; the input is looked at only to tell a decimal comma
     from other text that is not a number.
     """
-    return tuple(
-        RequestFault(
-            location=_location(detail["loc"]),
-            type=detail["type"][:_MAX_TYPE_CHARACTERS],
-            message=_message(detail)[:_MAX_MESSAGE_CHARACTERS],
-        )
-        for detail in error.errors(include_url=False)[:MAX_REQUEST_FAULTS]
-    )
+    reported = (fault for detail in error.errors(include_url=False) for fault in _faults(detail))
+    return tuple(islice(reported, MAX_REQUEST_FAULTS))
 
 
 def registered_error_fault(error: CadrumoError) -> RequestFault:
@@ -127,7 +177,9 @@ def request_faults_text(faults: Sequence[RequestFault]) -> str:
 
 
 __all__ = [
+    "FIELD_OF_ANOTHER_OPERATION",
     "MAX_REQUEST_FAULTS",
+    "FieldsOfAnotherOperationError",
     "RequestFault",
     "registered_error_fault",
     "request_fault_line",

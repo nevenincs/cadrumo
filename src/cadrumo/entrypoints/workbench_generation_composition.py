@@ -160,6 +160,7 @@ def _secure_read_door(
     from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
     from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
     from ..adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
+    from ..adapters.persistence.storage.diagnostic_failures import store_closed_to_process
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..application.modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
     from ..application.user_profile.profile_record_repository import ProfileRecordRepository
@@ -227,6 +228,7 @@ def _secure_read_door(
             modelo_projection_reader=modelo_workspace_projection_reader(operation),
             calendar_aeat_reader=calendar_aeat_reader,
             payer_fact_answers=PayerFactAnswerRepository(objects, profile_id),
+            store_closed=store_closed_to_process,
             capture_memory=capture_memory,
         )
 

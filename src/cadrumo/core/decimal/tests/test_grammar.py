@@ -14,7 +14,12 @@ from decimal import Decimal, InvalidOperation
 
 import pytest
 
-from ..grammar import european_thousands_reading_is_ambiguous, try_parse_canonical_decimal
+from ..grammar import (
+    DecimalSeparator,
+    decimal_separator_proved_by,
+    european_thousands_reading_is_ambiguous,
+    try_parse_canonical_decimal,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -177,3 +182,24 @@ def test_a_token_carrying_its_own_evidence_is_not_ambiguous(token: str, why: str
     would trade one wrong answer for another.
     """
     assert european_thousands_reading_is_ambiguous(token) is False, why
+
+
+@pytest.mark.parametrize(
+    ("printed", "proved"),
+    [
+        ("1.234,56", DecimalSeparator.COMMA),
+        ("1,234.56", DecimalSeparator.PERIOD),
+        ("1.234.567,8", DecimalSeparator.COMMA),
+        ("12,5", DecimalSeparator.COMMA),
+        ("12.5", DecimalSeparator.PERIOD),
+        ("1.234", None),
+        # A mark printed twice groups thousands, so it is not evidence that the same mark is the decimal one.
+        ("1.234.567", None),
+        ("1,234,567", None),
+        ("1234", None),
+    ],
+)
+def test_a_printed_amount_proves_a_decimal_mark_only_where_it_reads_one_way(
+    printed: str, proved: DecimalSeparator | None
+) -> None:
+    assert decimal_separator_proved_by(printed) == proved

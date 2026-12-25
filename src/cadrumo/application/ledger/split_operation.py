@@ -22,7 +22,7 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import BusinessClassification, SplitRole
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ...domain.transactions.models import Transaction
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -244,8 +244,9 @@ class LedgerSplitExecutor:
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     projection = await asyncio.to_thread(split)
-                except LedgerWriteRefusedBeforeWriteError:
-                    # The repository refused a row before storing any byte of the one co-commit.
+                except (LedgerWriteRefusedBeforeWriteError, TransactionIdPrefixError):
+                    # The id names no movement to change, or the repository refused a row
+                    # before storing any byte of the one co-commit.
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 await context.events.effect(OperationEffect.UPDATED)

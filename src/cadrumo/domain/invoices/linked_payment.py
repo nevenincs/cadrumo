@@ -31,10 +31,10 @@ no EUR value has nothing to add across currencies and is named uncounted.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, override
 
 from ...core.external_constants import DEFAULT_CURRENCY
 from ..transactions.enums import TransactionLifecycleState
@@ -92,12 +92,54 @@ class LinkedPayment:
     shared_with: tuple[str, ...] = ()
 
 
-def _linked_ids(invoice: Invoice, transactions: Mapping[str, Transaction]) -> list[str]:
+class LinkedMovements(Mapping[str, Transaction]):
+    """Movements by id, with the ids of those naming each invoice read in one pass.
+
+    A reader judging many invoices against one set of movements wraps it once,
+    so finding the movements that name an invoice does not walk every movement
+    again for each invoice. Iteration keeps the order of the wrapped mapping.
+    """
+
+    __slots__ = ("_naming", "_rows")
+
+    def __init__(self, rows: Mapping[str, Transaction]) -> None:
+        """Index ``rows`` by the invoice each names, in their own order."""
+        self._rows = rows
+        naming: dict[str, list[str]] = {}
+        for transaction_id, transaction in rows.items():
+            if transaction.invoice_id is not None:
+                naming.setdefault(transaction.invoice_id, []).append(transaction_id)
+        self._naming = {invoice_id: tuple(ids) for invoice_id, ids in naming.items()}
+
+    @override
+    def __getitem__(self, transaction_id: str) -> Transaction:
+        """Return the movement with this id."""
+        return self._rows[transaction_id]
+
+    @override
+    def __iter__(self) -> Iterator[str]:
+        """Iterate the movement ids in the wrapped mapping's order."""
+        return iter(self._rows)
+
+    @override
+    def __len__(self) -> int:
+        """Return how many movements are held."""
+        return len(self._rows)
+
+    def naming(self, invoice_id: str) -> tuple[str, ...]:
+        """Return the ids of the movements whose own ``invoice_id`` is ``invoice_id``, in order."""
+        return self._naming.get(invoice_id, ())
+
+
+def _indexed(transactions: Mapping[str, Transaction]) -> LinkedMovements:
+    return transactions if isinstance(transactions, LinkedMovements) else LinkedMovements(transactions)
+
+
+def _linked_ids(invoice: Invoice, transactions: LinkedMovements) -> list[str]:
     """Return the ids linked to ``invoice`` by either record: its own list, then the movements naming it."""
     linked = dict.fromkeys(invoice.linked_transaction_ids)
-    for transaction_id, transaction in transactions.items():
-        if transaction.invoice_id == invoice.invoice_id:
-            linked.setdefault(transaction_id)
+    for transaction_id in transactions.naming(invoice.invoice_id):
+        linked.setdefault(transaction_id)
     return list(linked)
 
 
@@ -141,7 +183,7 @@ class _Group:
     counted: dict[str, Transaction]
 
 
-def _payment_group(invoice: Invoice, transactions: Mapping[str, Transaction], sharing: Mapping[str, Invoice]) -> _Group:
+def _payment_group(invoice: Invoice, transactions: LinkedMovements, sharing: Mapping[str, Invoice]) -> _Group:
     """Follow links from ``invoice`` through its movements to every invoice ``sharing`` holds that cites one."""
     # ``invoice`` is seen from the start, so ``sharing`` is scanned as it stands rather than copied per invoice.
     candidates = sharing
@@ -247,8 +289,10 @@ def linked_payment(
     read, so a link only one side records still counts. ``sharing`` holds the
     other invoices that may cite the same movements, and ``transactions`` their
     movements too, so a payment shared among invoices is shared out rather than
-    counted whole against each.
+    counted whole against each. Wrapping ``transactions`` in
+    :class:`LinkedMovements` once lets many invoices be read against it.
     """
+    transactions = _indexed(transactions)
     linked = _linked_ids(invoice, transactions)
     found = sorted(
         (transactions[transaction_id] for transaction_id in linked if transaction_id in transactions),
@@ -319,6 +363,7 @@ def payment_groups(
     of them that ``transactions`` holds, oldest first; an invoice with no linked
     movement found is a group of its own with none.
     """
+    transactions = _indexed(transactions)
     by_id = {invoice.invoice_id: invoice for invoice in invoices}
     owner: dict[str, str] = {}
     parent = {invoice_id: invoice_id for invoice_id in by_id}
@@ -431,7 +476,7 @@ def shared_payment_parts(
     for members, movements in payment_groups(invoices, transactions):
         if len(members) == 1:
             continue
-        rows = {movement.transaction_id: movement for movement in movements}
+        rows = LinkedMovements({movement.transaction_id: movement for movement in movements})
         sharing = {each.invoice_id: each for each in members}
         read: set[str] = set()
         for invoice in members:
@@ -446,6 +491,7 @@ def shared_payment_parts(
 
 __all__ = [
     "LinkedMovement",
+    "LinkedMovements",
     "LinkedPayment",
     "PaymentCoverage",
     "PaymentPart",

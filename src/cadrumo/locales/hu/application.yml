@@ -1231,6 +1231,23 @@ application:
         diferencia: A számla csak a helyesbítés összegét tünteti fel
         sustitucion: A számla a helyesbítés utáni teljes összegeket és a helyesbítés
           összegét is feltünteti
+    totals:
+      accrual_note: 'Az itt talált számlák közül ennyinél az adófizetési kötelezettség
+        a kért dátumokon kívül keletkezik: {count}. Azok a számlák, amelyeknél az
+        adófizetési kötelezettség ezeken a dátumokon belül keletkezik, de a dátumokon
+        kívül állították ki őket, nincsenek benne, és ez az összesítés nem tudja beszámítani
+        őket.'
+      basis_note: Ez a számlákat a kiállítási dátumuk szerint adja össze, akár ki
+        vannak fizetve, akár nem, és nem von le forrásadót. Ez nem a Modelo 303 és
+        nem is bármely más modelo számadata.
+      left_out:
+        nothing: Egyetlen számla sem maradt ki az összesítésből.
+        rectifying: 'Kimaradt helyesbítő számlák, mert az általuk okozott változást
+          nem lehetett kiszámítani: {count}.'
+        unconverted: 'Kimaradt, mert más pénznemben van, és nincs hozzá tárolt árfolyam:
+          {count}.'
+        unreadable: 'Kimaradt, mert a tárolt számlát nem lehetett beolvasni, vagy
+          nem felel meg a számlaellenőrzéseknek: {count}.'
     wizard:
       errors:
         build_failed: 'a számlavarázsló elutasította: %{detail}'
@@ -1498,6 +1515,15 @@ application:
         nélkül, ezért nem lett IRPF-levonásként beolvasva. Add meg a levonást, ha
         az.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Az ÁFA alkalmazási területén kívüli állandó
+          telephelyről végzett ügylet
+        non_habitual_real_estate_or_financial: A szokásos tevékenységhez nem tartozó
+          ingatlan- vagy pénzügyi ügylet
+      concepto_capital_mobiliario:
+        dividendos: Osztalék
+        gasto_administracion_deposito: Kezelési és letéti költségek
+        intereses: Kamat
       deduction_fact_kind:
         domestic_current: Belföldi beszerzés, forgóeszköz
         domestic_investment: Belföldi beszerzés, beruházási tárgyi eszköz
@@ -1520,6 +1546,21 @@ application:
         servicios_terceros: Harmadik fél által nyújtott szolgáltatások
         suministros: Szolgáltatások és közművek
         tributos: Adók, pótlékok és illetékek
+      input_classification:
+        common: Levonásra jogosító és nem jogosító ügyletekhez egyaránt használt
+        exclusively_deductible: Kizárólag levonásra jogosító ügyletekhez használt
+        exclusively_non_deductible: Kizárólag levonásra nem jogosító ügyletekhez használt
+      iva_vehicle_use:
+        commercial_agent_travel: Kereskedelmi képviselők vagy ügynökök szakmai utazásai
+        manufacturer_testing_or_promotion: A gyártók tesztjei, próbái, bemutatói vagy
+          értékesítésösztönzése
+        mixed_vehicle_goods_transport: Áruszállításra használt vegyes használatú jármű
+        outside_presumed_classes: Olyan járműfajta, amelyre az 50 százalékos vélelem
+          nem vonatkozik, például teherautó
+        paid_driver_or_pilot_training: Járművezetők vagy pilóták díjazás ellenében
+          végzett oktatása
+        paid_passenger_transport: Díjazás ellenében végzett személyszállítás
+        surveillance: Őrzési és felügyeleti szolgáltatások
       m210_income_concept:
         canones: Jogdíj
         dividend: Osztalék
@@ -1575,6 +1616,9 @@ application:
         hexadecimális karaktereket tartalmaz
       transaction_id_prefix_too_long: a(z) %{prefix} tranzakcióazonosító-előtag hosszabb
         mint %{max_length} karakter
+      transaction_id_superseded: a(z) %{prefix} tranzakcióazonosítót a tranzakció
+        szerkesztésekor új váltotta fel; a tranzakció azonosítója most %{transaction_id},
+        ezt használd
       transaction_not_found: 'tranzakció nem található: %{transaction_id}'
     evidence:
       errors:

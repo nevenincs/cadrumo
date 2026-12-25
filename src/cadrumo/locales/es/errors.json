@@ -1081,6 +1081,9 @@
 "errors.refused.unsupported_currency": "El código de moneda indicado no es compatible.",
 "errors.request.decimal_comma": "Este número lleva coma decimal. Escríbelo con punto decimal y sin separador de miles, por ejemplo 1234.56.",
 "errors.request.decimal_text": "Esto no es un número que admita este campo. Escribe cifras con un punto decimal opcional y sin separador de miles, por ejemplo 1234.56.",
+"errors.request.decimal_thousands": "El punto de este número podría separar los millares, así que puede leerse de dos maneras. Escribe un importe con uno o dos decimales después del punto, por ejemplo 1234.5 o 1234.50, y los millares sin punto, por ejemplo 1234.",
+"errors.request.decimal_thousands_or_three": "El punto de este número podría separar los millares, así que puede leerse de dos maneras. Escribe uno o dos decimales después del punto, por ejemplo 1234.5 o 1234.50, tres decimales con un cero detrás, por ejemplo 1.2340, y los millares sin punto, por ejemplo 1234.",
+"errors.request.field_of_another_operation": "%{operation} no admite %{field}, que corresponde a %{owners}. Omite %{field} y vuelve a enviar la solicitud.",
 "errors.snapshot.ambiguous_revision_selection": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Más de una revisión del registro coincide con el modelo %{modelo_id}: %{candidate_ids}. Indica el periodo de declaración, o una fecha de referencia, para seleccionar una de ellas.",
 "errors.snapshot.filing_year_projected": "El modelo %{modelo_id} aún no tiene edición de %{filing_year}. El periodo %{period} se calcula con las reglas de %{authored_filing_year}, que sirven para calcular y ver el modelo, pero no para comprobarlo para su presentación ni exportarlo como fichero para la AEAT.",
@@ -1130,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Proveedor de libro {provider!r} desconocido. Proveedores reconocidos: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7413f3c0f2f01e2d7366f874de6ac9214b8beb399736e53b90cb08359655bd6d"
+"source_sha256": "fbc120d971782f6874469eb6a9ff342fa6aebc12803df163b027a6a0bf9b5bb3"
 }

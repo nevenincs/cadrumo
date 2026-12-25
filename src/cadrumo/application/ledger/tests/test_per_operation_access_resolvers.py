@@ -55,6 +55,7 @@ from ...invoices.payment_match_operation import (
     LedgerInvoiceMatchRequest,
     resolve_ledger_invoice_match_access,
 )
+from ...invoices.totals_operation import LedgerInvoiceTotalsRequest, resolve_ledger_invoice_totals_access
 from ...modelo.invoice_withholding_capture_contracts import ModeloInvoiceWithholdingCaptureRequest
 from ...modelo.invoice_withholding_capture_operation import (
     resolve_modelo_invoice_withholding_capture_access,
@@ -127,6 +128,7 @@ from ..classify_operation import (
     resolve_ledger_classify_access,
 )
 from ..classify_requests import LedgerClassifyRequest
+from ..duplicate_check_operation import LedgerDuplicateRequest, resolve_ledger_duplicate_access
 from ..entry_options_operation import (
     LedgerEntryOptionsRequest,
     resolve_ledger_entry_options_access,
@@ -294,6 +296,16 @@ _RESOLVERS = [
     ),
     pytest.param(
         resolve_invoice_update_access, "ledger.invoice.update", InvoiceUpdateRequest, True, id="ledger.invoice.update"
+    ),
+    pytest.param(
+        resolve_ledger_duplicate_access, "ledger.duplicate", LedgerDuplicateRequest, False, id="ledger.duplicate"
+    ),
+    pytest.param(
+        resolve_ledger_invoice_totals_access,
+        "ledger.invoice.totals",
+        LedgerInvoiceTotalsRequest,
+        False,
+        id="ledger.invoice.totals",
     ),
     pytest.param(
         resolve_ledger_invoice_duplicate_access,

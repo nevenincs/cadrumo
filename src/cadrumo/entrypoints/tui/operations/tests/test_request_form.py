@@ -394,3 +394,13 @@ def test_ambiguous_or_malformed_decimal_text_is_refused_not_guessed() -> None:
         document, problems = request_document(fields, _retencion_texts(retencion=text))
         assert problems == {"retencion": RequestFieldProblem.NUMBER}, text
         assert "retencion" not in document
+
+
+def test_three_decimals_typed_with_a_comma_reach_the_request_as_text_that_reads_one_way() -> None:
+    from .....application.retencion_soportada_certificado.requests import RetencionSoportadaRecordRequest
+
+    document, problems = request_document(_retencion_fields(), _retencion_texts(retencion="1,234"))
+
+    assert problems == {}
+    assert document["retencion"] == {"decimal": "1.2340"}
+    assert validate_request(RetencionSoportadaRecordRequest, document).field_errors == {}

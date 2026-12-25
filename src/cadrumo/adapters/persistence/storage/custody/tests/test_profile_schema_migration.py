@@ -35,6 +35,7 @@ from cadrumo.application.user_profile.profile_schema_migration import (
     migrate_profile_record_on_open,
 )
 from cadrumo.application.user_profile.projections import projection_for_taxpayer
+from cadrumo.core.reading_process import ReadingProcessMigrationRefusedError
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_location
 from cadrumo.domain.buckets.event import BucketEventType
@@ -266,6 +267,23 @@ def test_a_stored_legacy_record_is_never_read_as_the_current_schema(
         ProfileRecordStore(session=session, root=root).load()
 
     assert refusal.value.stored_version == version
+
+
+def test_a_process_that_only_reads_the_profile_refuses_to_migrate_a_legacy_record(
+    legacy_capsule: tuple[ProfileRecordSession, UserProfileRecord, Path, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, stored, root, version = legacy_capsule
+
+    with monkeypatch.context() as reading:
+        reading.setattr("cadrumo.core.reading_process._Declaration.reading", True)
+        with pytest.raises(ReadingProcessMigrationRefusedError):
+            ProfileRecordRepository(session=session, root=root).load(PROFILE_ID)
+
+    # Nothing was rewritten: the stored record is still the legacy one, and the serving process migrates it.
+    with pytest.raises(ProfileRecordMigrationRequiredError, match=f"schema {version}"):
+        ProfileRecordStore(session=session, root=root).load()
+    migrated = ProfileRecordRepository(session=session, root=root).load(PROFILE_ID)
+    assert migrated.record_revision == stored.record_revision + 1
 
 
 def test_opening_a_legacy_record_keeps_true_drops_false_payer_facts_and_leaves_the_rest(

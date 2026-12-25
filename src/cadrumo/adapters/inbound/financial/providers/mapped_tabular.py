@@ -53,8 +53,8 @@ from .base import (
     ProviderValidation,
     build_raw_transaction,
     default_currency,
-    parse_amount_value,
     parse_date_value,
+    parse_statement_amount,
     row_description,
     synthesize_transaction_id,
 )
@@ -325,7 +325,8 @@ class MappedTabularProvider(FinancialProvider):
 
         Interpretation happens here and nowhere earlier: the projection copied
         the printed forms verbatim, and the *detected* dialect decides how the
-        amount reads.
+        amount reads. Where no cell of the table proves a decimal mark, an
+        amount that reads two ways is refused.
         """
         raw_date = _first_value(row, STATEMENT_DATE_ROLES)
         raw_amount = _first_value(row, STATEMENT_AMOUNT_ROLES)
@@ -337,7 +338,7 @@ class MappedTabularProvider(FinancialProvider):
         description = row_description(row.value_for(FieldRole.NOTES), counterparty)
         return _MappedRowFields(
             booked_date=parse_date_value(raw_date, day_first=True, label="date"),
-            amount=parse_amount_value(raw_amount, decimal_separator=table.dialect.decimal_separator),
+            amount=parse_statement_amount(raw_amount, decimal_separator=table.proved_decimal_separator),
             currency=self._row_currency(row),
             description=description.text,
             counterparty=counterparty,

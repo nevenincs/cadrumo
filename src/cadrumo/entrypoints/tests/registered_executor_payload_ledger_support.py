@@ -66,6 +66,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.attachments.enums import AttachmentKind, AttachmentSource
 from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.categories.spending_category_catalogue import spending_category_tokens
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import IvaRate, PaymentStatus
@@ -673,6 +674,31 @@ def _ledger_invoice_match(ctx: PayloadContext) -> PayloadResult:
     )
 
 
+def _ledger_duplicate(ctx: PayloadContext) -> PayloadResult:
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "booked_date": date(filing_year_envelope().horizon, 1, 2),
+            "amount": "1.23",
+            "direction": "OUTGOING",
+        },
+    )
+
+
+def _ledger_invoice_totals(ctx: PayloadContext) -> PayloadResult:
+    year = filing_year_envelope().horizon
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "kind": InvoiceKind.ISSUED,
+            "issued_from": date(year, 1, 1),
+            "issued_to": date(year, 3, 31),
+        },
+    )
+
+
 def _ledger_invoice_duplicate(ctx: PayloadContext) -> PayloadResult:
     return ctx.request(
         ctx.profile_subject,
@@ -999,6 +1025,8 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.track": _ledger_track,
     "ledger.entry-options": _ledger_entry_options,
     "ledger.rule.trial": _ledger_rule_trial,
+    "ledger.duplicate": _ledger_duplicate,
+    "ledger.invoice.totals": _ledger_invoice_totals,
     "ledger.invoice.duplicate": _ledger_invoice_duplicate,
     "ledger.invoice.match": _ledger_invoice_match,
     "ledger.split.check": _ledger_split_check,

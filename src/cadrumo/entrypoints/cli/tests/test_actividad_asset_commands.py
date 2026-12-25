@@ -218,6 +218,16 @@ def test_a_correction_json_that_leaves_the_baja_out_is_refused_while_null_remove
         correction_revision(json.dumps(stated))
 
 
+def test_a_correction_json_with_an_amount_that_reads_two_ways_is_refused() -> None:
+    stated = json.loads(_revision().model_dump_json())
+    stated["basis"]["basis_amount"] = "7.891"
+    with pytest.raises(ValidationError, match="decimal must use canonical decimal text"):
+        correction_revision(json.dumps(stated))
+
+    stated["basis"]["basis_amount"] = "7.8910"
+    assert correction_revision(json.dumps(stated)).basis.basis_amount == Decimal("7.891")
+
+
 def test_activity_asset_claim_payload_includes_the_canonical_derived_claim_identity() -> None:
     """A machine receipt must retain the ID needed for correction/replay tracing."""
     revision = _revision()

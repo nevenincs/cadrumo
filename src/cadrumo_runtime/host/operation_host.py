@@ -21,7 +21,7 @@ from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import date, datetime, timedelta
 from importlib import import_module
-from threading import Event, RLock
+from threading import Event, Lock, RLock
 from time import monotonic
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -127,6 +127,8 @@ _log = get_logger(__name__)
 _PRIVATE_RESULT_RELEASE_ACTIONS = frozenset({AccessAction.RESULT, AccessAction.REVIEW})
 _HELD_INVOCATIONS = 64
 """Operations whose invocation is held at once; a release of any other reads its record again."""
+# How often a warm-up held back by a person's acts looks again whether they have fallen quiet.
+_WARM_UP_POLL_SECONDS = 0.1
 
 
 # What the first composition imports: its own entry points, the persistence and
@@ -259,6 +261,9 @@ class ProfileWorkerOperationHost:
         self._imports_lock = RLock()
         # Set once a person is admitted: from then on the person's reads, not idle imports, hold the interpreter.
         self._person_admitted = Event()
+        # Held by the warm-up while it runs; a closing host waits for its step to end and wakes its wait.
+        self._warming = Lock()
+        self._closing = Event()
         # The composition a person's admission starts ahead of their first act.
         self._composition_ahead: asyncio.Task[None] | None = None
         self._profile_store_adoption: asyncio.Task[None] | None = None
@@ -353,7 +358,7 @@ class ProfileWorkerOperationHost:
                 workbench_home_reader=self._workbench_home,
                 profile_rotation_finalizer=self._finalize_password_rotation,
                 modelo_profile_resolver=self._modelo_profile,
-                execution_caller_reader=self._execution_caller,
+                execution_caller_reader=self.execution_caller,
                 sede_view_stream_opener=None if self._view_streams is None else self._open_sede_view,
                 profile_data_key_lender=self._lend_profile_data_key,
                 secret_reply_opener=self._open_secret_reply,
@@ -372,33 +377,46 @@ class ProfileWorkerOperationHost:
         it off the first operation. A composition that starts meanwhile waits
         for these imports instead of racing them; a sign-in does not.
 
-        Each registered operation's modules follow, so a person's first read
-        does not import its operation family: that took seconds of the first
-        read after sign-in. The entrypoint composition modules come last: an
-        operation imports those from inside its functions, and the calendar's
-        first read paid for the browser adapters one of them loads. These stop
-        as soon as a person is admitted; any module not yet loaded is then
-        imported by the act that uses it. A worker still idle after them loads
-        the public registry facts a first calendar reads, then freezes the
-        public heap so the admission's freeze does not walk it again.
+        The models the first reads build follow, with the modules that define
+        them, then each registered operation's modules, so a person's first
+        read does not import its operation family: that took seconds of the
+        first read after sign-in. The entrypoint composition modules come last:
+        an operation imports those from inside its functions, and the
+        calendar's first read paid for the browser adapters one of them loads.
+        A worker still idle after them loads the public registry facts a first
+        calendar reads, then freezes the public heap so the admission's freeze
+        does not walk it again.
+
+        A person admitted before the modules and models are done would
+        otherwise pay each one left inside the first act that needs it. From
+        the admission on, the rest goes on one step at a time, and only once
+        the store adoption every act waits for is done and the worker's
+        requests and operations have been quiet a moment, so it never takes the
+        interpreter from an act. The registry facts are then left to the
+        calendar that reads them: deriving them is one long step that a read
+        arriving meanwhile would wait behind.
         """
+        with self._warming:
+            self._warm_imports()
+
+    def _warm_imports(self) -> None:
+        # A worker already composed or admitted before its warm-up began has its first acts under way: it warms nothing.
+        if not self._idle():
+            return
         with self._imports_lock:
-            if self.closed or self.services is not None:
+            if self.closed:
                 return
-            with startup_phase(_log, "worker_operation_imports"):
-                for module in _COMPOSITION_MODULES:
-                    import_module(module)
+            # A composition that already ran imported these itself.
+            if self.services is None:
+                with startup_phase(_log, "worker_operation_imports"):
+                    for module in _COMPOSITION_MODULES:
+                        import_module(module)
+        # The first reads' models come before the rest of the families, as they import only what those reads use.
+        if self._may_warm():
+            self._prepare_first_read_models()
         with startup_phase(_log, "worker_operation_family_imports"):
-            for module in OPERATION_FAMILY_MODULES:
-                if not self._idle():
-                    return
-                try:
-                    import_module(module)
-                except Exception as error:
-                    _family_import_failed(error)
-                    return
-            for module in ENTRYPOINT_COMPOSITION_MODULES:
-                if not self._idle():
+            for module in (*OPERATION_FAMILY_MODULES, *ENTRYPOINT_COMPOSITION_MODULES):
+                if not self._may_warm():
                     return
                 try:
                     import_module(module)
@@ -407,8 +425,6 @@ class ProfileWorkerOperationHost:
                     return
         if self._idle():
             self._prepare_public_calendar_facts()
-        if self._idle():
-            self._prepare_first_read_models()
         if self._idle() and self._warm_heap is not None:
             with startup_phase(_log, "worker_public_heap_freeze"):
                 self._warm_heap.freeze_public()
@@ -433,8 +449,9 @@ class ProfileWorkerOperationHost:
 
         with startup_phase(_log, "worker_first_read_models"):
             try:
-                prepare_first_read_models()
-                build_deferred_models(imported_models(_RUNTIME_FIRST_READ_MODELS))
+                prepare_first_read_models(self._may_warm)
+                if self._may_warm():
+                    build_deferred_models(imported_models(_RUNTIME_FIRST_READ_MODELS))
             except Exception as error:
                 # A model left deferred is built by the read that first needs it, as it always was.
                 diagnostic_event(_log, "worker_first_read_models_failed", fields=diagnostic_error_fields(error))
@@ -442,6 +459,27 @@ class ProfileWorkerOperationHost:
     def _idle(self) -> bool:
         """Whether no person has been admitted or has acted since this worker started."""
         return not (self.closed or self.services is not None or self._person_admitted.is_set())
+
+    def _may_warm(self) -> bool:
+        """Wait while a person's acts hold the interpreter; answer whether the warm-up may take its next step.
+
+        Before any admission it goes straight on. After one, it waits for the
+        store adoption every act waits for and for the requests and operations
+        to fall quiet; it stops once the host closes.
+        """
+        while not self.closed:
+            if self._idle():
+                return True
+            adoption = self._profile_store_adoption
+            if adoption is not None and adoption.done() and not background_deferred():
+                return True
+            if self._closing.wait(_WARM_UP_POLL_SECONDS):
+                break
+        return False
+
+    def _await_warming(self) -> None:
+        with self._warming:
+            return
 
     def start_composition_ahead(self) -> None:
         """Compose the operation registry off the loop, once, as soon as a person is admitted.
@@ -470,6 +508,9 @@ class ProfileWorkerOperationHost:
         # The person's key is held from the admission on, which is all the upgrade needs.
         if services is not None and not self.closed:
             await self._adopt_profile_store(services)
+            if self._second_process is not None:
+                # Started only now: its registry must pin the generation this worker composed over.
+                self._second_process.prepare()
 
     def _compose_ahead(self, freeze_epoch: int | None) -> None:
         """Compose for the person, then freeze the warm heap unless a session ended since ``freeze_epoch``."""
@@ -597,7 +638,7 @@ class ProfileWorkerOperationHost:
         with startup_phase(_log, "worker_operation_prepare"):
             self.composed()
 
-    def _execution_caller(self, identity: OperationIdentity) -> OperationExecutionCaller:
+    def execution_caller(self, identity: OperationIdentity) -> OperationExecutionCaller:
         """Answer from this worker's own admission binding, never from caller-supplied facts."""
         if self.execution is None or self.closed:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
@@ -820,6 +861,9 @@ class ProfileWorkerOperationHost:
             # A result is read only from a terminal settlement, which has no review left to answer; the
             # bearer reserved at submission is dead weight unless an operation ended without being reviewed.
             services.discard_review_actor(operation_id)
+        # The person has their answer: with nothing else running, what the heap gained is kept out of later passes.
+        if self._warm_heap is not None and self.in_flight_operation_count() == 0:
+            self._warm_heap.freeze_grown()
 
     def forget_settled_ephemeral(self) -> None:
         """Forget pending private projections: the worker outlives its last session, its reads do not."""
@@ -1363,6 +1407,7 @@ class ProfileWorkerOperationHost:
         if self._drain_result is not None:
             return self._drain_result
         self.closed = True
+        self._closing.set()
         self._invocations.clear()
         if self._second_process is not None:
             await await_cancellation_complete(
@@ -1375,6 +1420,8 @@ class ProfileWorkerOperationHost:
         )
         # The composition reads through the lifetime lease, so it ends before that lease can close.
         await self._join_composition_ahead()
+        # So does a warm-up step under way; it takes no further step once the host is closed.
+        await await_cancellation_complete(asyncio.to_thread(self._await_warming), task_name="profile-warm-up-join")
         if self._warm_heap is not None:
             self._warm_heap.release()
         result = (

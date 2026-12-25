@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from enum import StrEnum
-from typing import Self
+from types import MappingProxyType
+from typing import Final, Self
 from uuid import UUID
 
 from pydantic import model_validator
 
 from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
+from ...core.request_faults import FieldsOfAnotherOperationError
 from ...domain.modelos.codes import ModeloCodeText
 from ..operations.models import CredentialFreeOperationRequest
 from ..operations.public_period import PublicPeriod
@@ -56,19 +59,31 @@ class OverviewReadRequest(CredentialFreeOperationRequest):
         return self
 
 
+_QUERY_FIELDS: Final[Mapping[OverviewReadKind, frozenset[str]]] = MappingProxyType(
+    {
+        OverviewReadKind.STATUS: frozenset({"period", "verbose"}),
+        OverviewReadKind.CALENDAR: frozenset({"from_date", "to_date", "show_suppressed", "all_profiles"}),
+        OverviewReadKind.AGENDA: frozenset({"as_of", "horizon_days"}),
+        OverviewReadKind.BACKLOG: frozenset({"from_date", "to_date"}),
+        OverviewReadKind.EXPLAIN: frozenset({"modelo", "year"}),
+        OverviewReadKind.PREPARE: frozenset({"modelo", "period"}),
+    }
+)
+"""The query fields each read takes, beside :data:`_COMMON_FIELDS`."""
+
+_COMMON_FIELDS: Final = frozenset({"profile_id", "kind", "output_language"})
+"""The fields every read takes."""
+
+
 def _reject_irrelevant_query_fields(request: OverviewReadRequest) -> None:
-    common = {"profile_id", "kind", "output_language"}
-    allowed = {
-        OverviewReadKind.STATUS: {"period", "verbose"},
-        OverviewReadKind.CALENDAR: {"from_date", "to_date", "show_suppressed", "all_profiles"},
-        OverviewReadKind.AGENDA: {"as_of", "horizon_days"},
-        OverviewReadKind.BACKLOG: {"from_date", "to_date"},
-        OverviewReadKind.EXPLAIN: {"modelo", "year"},
-        OverviewReadKind.PREPARE: {"modelo", "period"},
-    }[request.kind]
-    irrelevant = type(request).model_fields.keys() - common - allowed
-    if any(getattr(request, field) is not None for field in irrelevant):
-        raise ValueError("overview query contains fields from another command")
+    taken = _COMMON_FIELDS | _QUERY_FIELDS[request.kind]
+    irrelevant = {
+        field: tuple(OVERVIEW_READ_DEFINITION_IDS[kind] for kind, fields in _QUERY_FIELDS.items() if field in fields)
+        for field in type(request).model_fields
+        if field not in taken and getattr(request, field) is not None
+    }
+    if irrelevant:
+        raise FieldsOfAnotherOperationError(OVERVIEW_READ_DEFINITION_IDS[request.kind], irrelevant)
 
 
 def _validate_query_date_window(request: OverviewReadRequest) -> None:

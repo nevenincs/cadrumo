@@ -28,7 +28,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.filing.schema import ModeloDraft, ModeloValidationFinding
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import PaymentStatus
-from ...domain.invoices.linked_payment import linked_payment, supported_payment_status
+from ...domain.invoices.linked_payment import LinkedMovements, linked_payment, supported_payment_status
 from ...domain.invoices.models import Invoice
 from ...domain.submission.models import ModeloDraftStatus
 from ...domain.transactions.enums import BusinessClassification, is_classified
@@ -315,8 +315,9 @@ def _payment_statuses(
         pool.update(read_movements_linked_to(repository, others, operation=operation).transactions)
     except (CadrumoError, ValidationError, OSError, ValueError) as exc:
         raise _transactions_load_failure(exc) from exc
+    movements = LinkedMovements(pool)
     for invoice in unsettled:
-        found = linked_payment(invoice, pool, authority=operation, sharing=sharing)
+        found = linked_payment(invoice, movements, authority=operation, sharing=sharing)
         statuses[invoice.invoice_id] = supported_payment_status(invoice, found, authority=operation)
     return statuses
 

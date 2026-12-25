@@ -1246,6 +1246,21 @@ application:
         diferencia: La factura indica solo el importe de la rectificación
         sustitucion: La factura indica las cifras completas ya rectificadas y también
           el importe de la rectificación
+    totals:
+      accrual_note: 'Facturas encontradas aquí que se devengan fuera de las fechas
+        que pediste: {count}. Las facturas que se devengan dentro de esas fechas pero
+        se emitieron fuera de ellas no están incluidas, y este total no puede contarlas.'
+      basis_note: Esto suma las facturas por su fecha de emisión, estén pagadas o
+        no, y no resta ninguna retención. No es la cifra del Modelo 303 ni de ningún
+        otro modelo.
+      left_out:
+        nothing: No se dejó ninguna factura fuera del total.
+        rectifying: 'Facturas rectificativas que se dejan fuera porque no se pudo
+          calcular el cambio que producen: {count}.'
+        unconverted: 'Se dejan fuera porque están en otra moneda y no tienen un tipo
+          de cambio guardado: {count}.'
+        unreadable: 'Se dejan fuera porque no se pudo leer la factura guardada o no
+          supera las comprobaciones de factura: {count}.'
     wizard:
       errors:
         build_failed: 'el asistente de facturas rechazó: %{detail}'
@@ -1515,6 +1530,15 @@ application:
         impuesto, así que no se leyó como retención de IRPF. Indica la retención si
         lo es.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Operación desde un establecimiento permanente
+          situado fuera del territorio de aplicación del IVA
+        non_habitual_real_estate_or_financial: Operación inmobiliaria o financiera
+          que no forma parte de la actividad habitual
+      concepto_capital_mobiliario:
+        dividendos: Dividendos
+        gasto_administracion_deposito: Gastos de administración y depósito
+        intereses: Intereses
       deduction_fact_kind:
         domestic_current: Operaciones interiores corrientes
         domestic_investment: Operaciones interiores con bienes de inversión
@@ -1537,6 +1561,23 @@ application:
         servicios_terceros: Servicios prestados por terceros
         suministros: Servicios y suministros
         tributos: Tributos, recargos y tasas
+      input_classification:
+        common: Utilizada en operaciones con y sin derecho a deducción
+        exclusively_deductible: Utilizada solo en operaciones con derecho a deducción
+        exclusively_non_deductible: Utilizada solo en operaciones sin derecho a deducción
+      iva_vehicle_use:
+        commercial_agent_travel: Desplazamientos profesionales de los representantes
+          o agentes comerciales
+        manufacturer_testing_or_promotion: Pruebas, ensayos, demostraciones o promoción
+          de ventas de los fabricantes
+        mixed_vehicle_goods_transport: Vehículo mixto utilizado en el transporte de
+          mercancías
+        outside_presumed_classes: Vehículo de una clase que la presunción del 50 por
+          100 no abarca, como un camión
+        paid_driver_or_pilot_training: Enseñanza de conductores o pilotos mediante
+          contraprestación
+        paid_passenger_transport: Transporte de viajeros mediante contraprestación
+        surveillance: Servicios de vigilancia
       m210_income_concept:
         canones: Cánones
         dividend: Dividendos
@@ -1593,6 +1634,8 @@ application:
         caracteres no hexadecimales
       transaction_id_prefix_too_long: el prefijo de id de transacción %{prefix} tiene
         más de %{max_length} caracteres
+      transaction_id_superseded: el id de transacción %{prefix} se sustituyó al editar
+        la transacción; su id es ahora %{transaction_id}, usa ese
       transaction_not_found: 'transacción no encontrada: %{transaction_id}'
     evidence:
       errors:

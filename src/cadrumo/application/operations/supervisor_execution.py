@@ -65,6 +65,7 @@ from .settlement_snapshot import settlement_log_level
 from .supervisor_host import SupervisorHost
 from .supervisor_refusal import validated_refusal_receipt
 from .typed_financial_operand_context import BoundTypedFinancialOperandAccess
+from .write_turn import write_turn_scope
 
 _log = get_logger(__name__)
 
@@ -300,17 +301,27 @@ class SupervisorExecutionMixin(SupervisorHost):
                 self._execute_and_settle(
                     operation_id=operation_id,
                     context=context,
-                    executor=invoke_authorized(
-                        self._execution_authority,
-                        identity=running.identity,
-                        request=request,
-                        action=AccessAction.START,
-                        executor=lambda: run_with_model_runs(
-                            operation_model_run_port(self._execution_authority, running.identity),
-                            fixed_clock_application_work(
-                                self._fixed_clock_instant,
-                                execute_read(
-                                    self._second_process_reads, definition, executor, request, executor_context
+                    # The turn is taken before authority is checked, so the check is as fresh
+                    # for a write that queued as for one that ran at once.
+                    executor=self._write_turns.run(
+                        write_turn_scope(definition),
+                        invoke_authorized(
+                            self._execution_authority,
+                            identity=running.identity,
+                            request=request,
+                            action=AccessAction.START,
+                            executor=lambda: run_with_model_runs(
+                                operation_model_run_port(self._execution_authority, running.identity),
+                                fixed_clock_application_work(
+                                    self._fixed_clock_instant,
+                                    execute_read(
+                                        self._second_process_reads,
+                                        definition,
+                                        executor,
+                                        request,
+                                        executor_context,
+                                        beside_writes=self._write_turns.writing(),
+                                    ),
                                 ),
                             ),
                         ),

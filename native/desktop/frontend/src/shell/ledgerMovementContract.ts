@@ -90,7 +90,15 @@ export type LedgerAddOperationResult = {
  */
 export type LedgerAddRequest = {
   profile_id: string;
+  /**
+   * The day the movement was booked, as YYYY-MM-DD, the form of every date
+   * here.
+   */
   booked_date: string;
+  /**
+   * The size of the movement, never negative: direction says which way the
+   * money went. Every amount here takes at most two decimals.
+   */
   amount: string;
   direction: "INCOMING" | "OUTGOING" | "INTERNAL_TRANSFER";
   description: string;
@@ -101,11 +109,19 @@ export type LedgerAddRequest = {
   counterparty?: string | null;
   business_classification?:
     "BUSINESS" | "PERSONAL" | "MIXED" | "NOT_YET_PROCESSED";
+  /**
+   * The share used for the activity, as a fraction from 0 to 1, for example
+   * 0.5 for half.
+   */
   business_pct?: string | null;
   /**
-   * Spending category. An outgoing payment settled net of an IRPF withholding
-   * is accepted only under a net-paid category paired with its irpf_category,
-   * as the IRPF ledger category taxonomy declares.
+   * Spending category, one of the `spending_category` values `ledger.entry-
+   * options` lists; irpf_category and deduction_fact_kind take the values it
+   * lists under their own names. The figures of an outgoing payment settled
+   * net of an IRPF withholding agree only under a net-paid category_id paired
+   * with its irpf_category; otherwise the movement is recorded, but every
+   * declaration leaves it out. The `categories` query of the `authority` tool
+   * lists the pairs.
    */
   category_id?: string | null;
   taxable_base?: string | null;
@@ -121,6 +137,10 @@ export type LedgerAddRequest = {
   iva_category?: string | null;
   deduction_fact_kind?: string | null;
   investment_asset_id?: string | null;
+  /**
+   * What the movement's vehicle is used for, one of the `iva_vehicle_use`
+   * values `ledger.entry-options` lists.
+   */
   iva_vehicle_use?: string | null;
   regularized_year?: string | null;
   counterparty_country?: string | null;
@@ -129,17 +149,29 @@ export type LedgerAddRequest = {
   inmueble_ref?: string | null;
   gasto_capital_inmobiliario?: string | null;
   posicion_ref?: string | null;
+  /**
+   * What the movement is within its savings position, one of the
+   * `concepto_capital_mobiliario` values `ledger.entry-options` lists; it
+   * needs posicion_ref.
+   */
   concepto_capital_mobiliario?: string | null;
   recargo_amount?: string | null;
   /**
-   * IRPF withholding category, which accepts cash below the declared base and
-   * IVA. On an outgoing payment it must pair with a net-paid category_id, as
-   * the IRPF ledger category taxonomy declares.
+   * IRPF withholding category, which explains an amount below the sum of the
+   * declared base, IVA and recargo.
    */
   irpf_category?: string | null;
   usage_ratio_id?: string | null;
   prorrata_reference?: string | null;
+  /**
+   * Why the operation stays out of the prorrata percentage, one of the
+   * `art_104_tres_exclusion` values `ledger.entry-options` lists.
+   */
   art_104_tres_exclusion?: string | null;
+  /**
+   * How the purchase is used under prorrata especial, one of the
+   * `input_classification` values `ledger.entry-options` lists.
+   */
   input_classification?: string | null;
   prorrata_sector?: string | null;
   purchase_invoice_evidence_id?: string | null;

@@ -234,7 +234,7 @@ class _LedgerLifecycleExecutor:
             refused = lifecycle_validation_result(
                 payload.profile_id,
                 self._operation_id,
-                project_lifecycle_validation_from_error(error, transaction_id=None),
+                project_lifecycle_validation_from_error(error, transaction_id=None, language=payload.output_language),
             )
             return await _publish_refusal(context, refused)
 
@@ -268,7 +268,9 @@ class _LedgerLifecycleExecutor:
                     if tracked.write_started.is_set() and not isinstance(error, LedgerWriteRefusedBeforeWriteError):
                         raise
                     await context.events.effect(OperationEffect.NONE)
-                    return project_lifecycle_validation_from_error(error, transaction_id=prepared.transaction_id)
+                    return project_lifecycle_validation_from_error(
+                        error, transaction_id=prepared.transaction_id, language=payload.output_language
+                    )
                 await context.events.effect(
                     OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE,
                 )

@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ...core.filing_year import FourDigitYear
 from ...core.hex import Hex64Str
@@ -33,7 +33,7 @@ from ..aggregation.withholding_recognition import (
 )
 from ..operations.public_model_conversion import domain_value, public_value
 from ..operations.public_period import PublicPeriod
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from .calculate_input_validation import ModeloCalculateDetailRowsError
 from .calculation_input_refusal_doors import calculate_detail_rows_verdict
 
@@ -142,6 +142,8 @@ class PublicAnnualRecipientDetail(BaseModel):
     clave_mercado: str | None = None
     numero_orden: int | None = Field(default=None, ge=1, le=1 << 30)
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
     @classmethod
     def from_domain(cls, value: BaseModel) -> Self:
         """Project every canonical annual-recipient field into the public graph."""
@@ -189,6 +191,8 @@ class PublicModelo180Property(BaseModel):
     withholding_percentage: PublicDecimal
     representative_nif: str | None = Field(default=None, min_length=1, max_length=16)
 
+    _stated_decimals = field_validator("*")(require_stated_decimal)
+
 
 class PublicModelo193PendingPayment(BaseModel):
     """Complete pending-payment evidence with typed actual-recipient detail."""
@@ -235,6 +239,8 @@ class PublicInvoiceWithholdingEvidence(BaseModel):
     modelo_180_property: PublicModelo180Property | None = None
     modelo_190_detail: PublicAnnualRecipientDetail | None = None
     modelo_193_pending_payment: PublicModelo193PendingPayment | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @classmethod
     def from_domain(cls, value: InvoiceWithholdingEvidenceRequest) -> Self:

@@ -1240,6 +1240,21 @@ application:
         diferencia: La factura indica només l'import de la rectificació
         sustitucion: La factura indica les xifres completes ja rectificades i també
           l'import de la rectificació
+    totals:
+      accrual_note: 'Factures trobades aquí que es meriten fora de les dates que has
+        demanat: {count}. Les factures que es meriten dins d''aquestes dates però
+        es van emetre fora no hi són incloses, i aquest total no les pot comptar.'
+      basis_note: Això suma les factures per la seva data d'emissió, estiguin pagades
+        o no, i no resta cap retenció. No és la xifra del Modelo 303 ni de cap altre
+        modelo.
+      left_out:
+        nothing: No s'ha deixat cap factura fora del total.
+        rectifying: 'Factures rectificatives que es deixen fora perquè no s''ha pogut
+          calcular el canvi que produeixen: {count}.'
+        unconverted: 'Es deixen fora perquè són en una altra moneda i no tenen cap
+          tipus de canvi desat: {count}.'
+        unreadable: 'Es deixen fora perquè no s''ha pogut llegir la factura desada
+          o no supera les comprovacions de factura: {count}.'
     wizard:
       errors:
         build_failed: 'l''assistent de factures ha rebutjat: %{detail}'
@@ -1508,6 +1523,15 @@ application:
       withheld_unnamed_tax: El document indica {amount} retinguts sense anomenar l'impost,
         així que no es va llegir com a retenció d'IRPF. Indica la retenció si ho és.
     entry_options:
+      art_104_tres_exclusion:
+        foreign_permanent_establishment: Operació des d'un establiment permanent situat
+          fora del territori d'aplicació de l'IVA
+        non_habitual_real_estate_or_financial: Operació immobiliària o financera que
+          no forma part de l'activitat habitual
+      concepto_capital_mobiliario:
+        dividendos: Dividends
+        gasto_administracion_deposito: Despeses d'administració i dipòsit
+        intereses: Interessos
       deduction_fact_kind:
         domestic_current: Operacions interiors corrents
         domestic_investment: Operacions interiors amb béns d'inversió
@@ -1530,6 +1554,21 @@ application:
         servicios_terceros: Serveis prestats per tercers
         suministros: Serveis i subministraments
         tributos: Tributs, recàrrecs i taxes
+      input_classification:
+        common: Utilitzada en operacions amb i sense dret a deducció
+        exclusively_deductible: Utilitzada només en operacions amb dret a deducció
+        exclusively_non_deductible: Utilitzada només en operacions sense dret a deducció
+      iva_vehicle_use:
+        commercial_agent_travel: Desplaçaments professionals dels representants o
+          agents comercials
+        manufacturer_testing_or_promotion: Proves, assajos, demostracions o promoció
+          de vendes dels fabricants
+        mixed_vehicle_goods_transport: Vehicle mixt utilitzat en el transport de mercaderies
+        outside_presumed_classes: Vehicle d'una classe que la presumpció del 50 per
+          100 no abasta, com ara un camió
+        paid_driver_or_pilot_training: Ensenyament de conductors o pilots amb contraprestació
+        paid_passenger_transport: Transport de viatgers amb contraprestació
+        surveillance: Serveis de vigilància
       m210_income_concept:
         canones: Cànons
         dividend: Dividends
@@ -1586,6 +1625,8 @@ application:
         caràcters no hexadecimals
       transaction_id_prefix_too_long: el prefix d'id de transacció %{prefix} té més
         de %{max_length} caràcters
+      transaction_id_superseded: l'id de transacció %{prefix} es va substituir en
+        editar la transacció; ara el seu id és %{transaction_id}, fes servir aquest
       transaction_not_found: 'transacció no trobada: %{transaction_id}'
     evidence:
       errors:

@@ -1081,6 +1081,9 @@
 "errors.refused.unsupported_currency": "A megadott devizakód nem támogatott.",
 "errors.request.decimal_comma": "Ebben a számban tizedesvessző áll. Írd tizedesponttal, ezres elválasztó nélkül, például 1234.56.",
 "errors.request.decimal_text": "Ez a mező ezt nem fogadja el számként. Írj számjegyeket, szükség esetén tizedesponttal, ezres elválasztó nélkül, például 1234.56.",
+"errors.request.decimal_thousands": "A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen olvasható. Az összeget a pont után egy vagy két tizedesjeggyel írd, például 1234.5 vagy 1234.50, az ezreseket pedig pont nélkül, például 1234.",
+"errors.request.decimal_thousands_or_three": "A számban lévő pont ezres elválasztó is lehet, ezért kétféleképpen olvasható. A pont után írj egy vagy két tizedesjegyet, például 1234.5 vagy 1234.50, három tizedesjegyet egy utánuk írt nullával, például 1.2340, az ezreseket pedig pont nélkül írd, például 1234.",
+"errors.request.field_of_another_operation": "A(z) %{operation} művelet nem fogadja a(z) %{field} mezőt, amely ide tartozik: %{owners}. Hagyd ki a(z) %{field} mezőt, és küldd el újra a kérést.",
 "errors.snapshot.ambiguous_revision_selection": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}.",
 "errors.snapshot.ambiguous_revision_selection_year_only": "Egynél több nyilvántartási revízió illeszkedik a Modelo %{modelo_id} bevalláshoz: %{candidate_ids}. Add meg a bevallási időszakot vagy egy vonatkozási dátumot az egyik kiválasztásához.",
 "errors.snapshot.filing_year_projected": "A Modelo %{modelo_id} bevallásnak még nincs %{filing_year}. évi kiadása. A(z) %{period} időszakot a(z) %{authored_filing_year}. évi szabályokkal számoljuk, amelyekkel kiszámolható és megtekinthető, de benyújtásra nem ellenőrizhető, és nem exportálható az AEAT-nak szánt fájlként.",
@@ -1130,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Ismeretlen főkönyv-szolgáltató: {provider!r}. Elismert szolgáltatók: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "42eb15f4feee76062229b1ad7fe63a96e92e9e3ce236e68560b3cee948cb42bf"
+"source_sha256": "43a27f35462b110dc88b4dae7ff43f50752146034c017a9e4978fcc7f5ee82cb"
 }

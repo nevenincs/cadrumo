@@ -13,7 +13,7 @@ from typing import Final, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from ...application.operations.public_scalar import PublicDecimal, project_scalar
+from ...application.operations.public_scalar import PublicDecimal, project_scalar, stated_decimal
 from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import OutputLanguage
@@ -150,10 +150,10 @@ class ActivityAssetAmortizationElectionSnapshot(BaseModel):
             method=value.method,
             authority_class_key=value.authority_class_key,
             linear_coefficient=(
-                project_scalar(value.linear_coefficient) if value.linear_coefficient is not None else None
+                stated_decimal(value.linear_coefficient) if value.linear_coefficient is not None else None
             ),
             shift_hours_per_day=(
-                project_scalar(value.shift_hours_per_day) if value.shift_hours_per_day is not None else None
+                stated_decimal(value.shift_hours_per_day) if value.shift_hours_per_day is not None else None
             ),
             sum_of_digits_period_years=value.sum_of_digits_period_years,
             digit_order=value.digit_order,
@@ -230,9 +230,9 @@ class ActivityAssetDisposalSnapshot(BaseModel):
         return cls(
             disposal_date=value.disposal_date,
             reason=value.reason,
-            proceeds=project_scalar(value.proceeds),
-            transmission_costs=project_scalar(value.transmission_costs),
-            market_value=None if value.market_value is None else project_scalar(value.market_value),
+            proceeds=stated_decimal(value.proceeds),
+            transmission_costs=stated_decimal(value.transmission_costs),
+            market_value=None if value.market_value is None else stated_decimal(value.market_value),
             prior_free_depreciation_regime=value.prior_free_depreciation_regime,
             later_affectation_on=value.later_affectation_on,
         )
@@ -315,7 +315,7 @@ class _ActivityAssetRevisionFields(BaseModel):
                 declared_activity=value.declared_activity,
                 asset_kind=value.asset_kind,
                 basis=ActivityAssetBasisSnapshot.from_domain(value.basis),
-                residual_value=project_scalar(value.residual_value),
+                residual_value=stated_decimal(value.residual_value),
                 in_service_date=value.in_service_date,
                 out_of_service_date=value.out_of_service_date,
                 disposal=None if value.disposal is None else ActivityAssetDisposalSnapshot.from_domain(value.disposal),

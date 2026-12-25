@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Event, Timer
+from threading import Event
 from typing import cast
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -67,15 +66,12 @@ class _Login:
 class _Worker:
     """Stand in for the worker's replies, recording each step and the fences around it."""
 
-    def __init__(self, profiles: RuntimeProfileConnections, profile_id: UUID) -> None:
-        self.profiles = profiles
-        self.profile_id = profile_id
+    def __init__(self) -> None:
         self.steps: list[str] = []
         self.held = False
         self.secret_required = False
         self.refuse_start = False
         self.refuse_observe = False
-        self.settle_after: float | None = None
         self.lifecycle = OperationLifecycle.TERMINAL
 
     @contextmanager
@@ -123,11 +119,6 @@ class _Worker:
             self.steps.append("start")
             if self.refuse_start:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            if self.settle_after is not None:
-                settled = (_OPERATION,)
-                Timer(
-                    self.settle_after, self.profiles._operations_advanced, (self.profile_id, settled, False, settled)
-                ).start()
             guards["release_guard"].enter_context(self.fence())
             return OperationAcknowledged.model_construct(operation_id=_OPERATION), _expires()
         assert isinstance(request, OperationObserve)
@@ -145,9 +136,7 @@ class _Worker:
         return OperationObserved.model_construct(observation=snapshot), _expires()
 
 
-def _run_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, settle_wait_ms: int = 0, **worker_state: object
-) -> tuple[_Worker, OperationRan, float]:
+def _run_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **worker_state: object) -> tuple[_Worker, OperationRan]:
     profiles = RuntimeProfileConnections(
         storage_root=tmp_path,
         storage_identity="a" * 64,
@@ -169,7 +158,7 @@ def _run_once(
         peer_class=PeerClass.DESKTOP_APPLICATION,
     )
     profiles._connections[context.connection_id] = connection
-    worker = _Worker(profiles, profile_id)
+    worker = _Worker()
     for name, value in worker_state.items():
         setattr(worker, name, value)
     monkeypatch.setattr(profile_connection_operation_run, "prepare_operation_projection", worker.prepare)
@@ -183,9 +172,7 @@ def _run_once(
         definition_id="ledger.add",
         subject_ref=f"profile:{profile_id}",
         payload_json="{}",
-        settle_wait_ms=settle_wait_ms,
     )
-    began = time.monotonic()
     with ExitStack() as guard:
         ran, expires_at = profiles._operation_run_reply(
             connection,
@@ -200,26 +187,22 @@ def _run_once(
     assert not worker.held
     assert ran.request_id == run.request_id
     assert ran.receipt.operation_id == _OPERATION
-    return worker, ran, time.monotonic() - began
+    return worker, ran
 
 
-def test_a_run_starts_and_observes_once_its_settlement_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    worker, ran, elapsed = _run_once(tmp_path, monkeypatch, settle_wait_ms=10_000, settle_after=0.05)
+def test_a_run_starts_its_operation_and_observes_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    worker, ran = _run_once(tmp_path, monkeypatch)
     assert ran.started
     assert ran.start_refusal is None
     assert isinstance(ran.observation, OperationObservationSuccessV1)
     assert ran.observation.projection.lifecycle is OperationLifecycle.TERMINAL
-    # The report ended the wait long before its bound.
-    assert elapsed < 5
     assert worker.steps == ["submit", "authorize:submission-release:True", "start", "observe"]
 
 
 def test_a_run_whose_operation_needs_a_secret_answers_its_receipt_unstarted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    worker, ran, _elapsed = _run_once(tmp_path, monkeypatch, secret_required=True)
+    worker, ran = _run_once(tmp_path, monkeypatch, secret_required=True)
     assert not ran.started
     assert ran.start_refusal is None
     assert ran.observation is None
@@ -229,7 +212,7 @@ def test_a_run_whose_operation_needs_a_secret_answers_its_receipt_unstarted(
 def test_a_refused_start_keeps_the_receipt_and_names_the_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    worker, ran, _elapsed = _run_once(tmp_path, monkeypatch, refuse_start=True)
+    worker, ran = _run_once(tmp_path, monkeypatch, refuse_start=True)
     assert not ran.started
     assert ran.start_refusal is AccessDenialCode.OPERATION_DENIED
     assert ran.observation is None
@@ -245,7 +228,7 @@ def test_a_refused_start_keeps_the_receipt_and_names_the_refusal(
 def test_a_withheld_observation_leaves_a_started_run_without_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    worker, ran, _elapsed = _run_once(tmp_path, monkeypatch, refuse_observe=True)
+    worker, ran = _run_once(tmp_path, monkeypatch, refuse_observe=True)
     assert ran.started
     assert ran.observation is None
     assert worker.steps == [
@@ -258,7 +241,7 @@ def test_a_withheld_observation_leaves_a_started_run_without_one(
 
 
 def test_a_run_still_running_is_observed_running_and_watched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    worker, ran, _elapsed = _run_once(tmp_path, monkeypatch, lifecycle=OperationLifecycle.RUNNING)
+    worker, ran = _run_once(tmp_path, monkeypatch, lifecycle=OperationLifecycle.RUNNING)
     assert ran.started
     assert isinstance(ran.observation, OperationObservationSuccessV1)
     assert ran.observation.projection.lifecycle is OperationLifecycle.RUNNING

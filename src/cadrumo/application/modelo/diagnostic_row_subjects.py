@@ -1,11 +1,12 @@
 """Name the ledger row or invoice a per-row calculation diagnostic is about.
 
 A resolver that raises one diagnostic per row knows the row only by its id,
-which never names a row to a person. The calculation reads each named row
-once, here, and states it by what a person recognises: an invoice by its
-number, a movement by its date and amount. A frontend can then show several
-diagnostics that say the same about different rows as one advisory listing
-those rows.
+which never names a row to a person. The calculation names each row once,
+here, by what a person recognises: an invoice by its number, a movement by
+its date and amount. A movement a kept month already told the calculation of
+is named from that month, and only the others are read. A frontend can then
+show several diagnostics that say the same about different rows as one
+advisory listing those rows.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..aggregation.source_mesh import CalculationSourceDiagnostic, CalculationSourceRow
+from ..ledger.kept_row_months import row_subjects_of
 
 if TYPE_CHECKING:
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -55,12 +57,21 @@ def with_row_subjects(
         return diagnostics
     rows: dict[str, CalculationSourceRow] = {}
     if transaction_ids:
-        for transaction_id, transaction in transactions.load_by_ids(
-            transaction_ids, operation=operation
-        ).transactions.items():
-            rows[f"t:{transaction_id}"] = CalculationSourceRow.movement(
-                transaction.raw.booked_date, transaction.raw.amount
-            )
+        kept = row_subjects_of(transactions)
+        unread: set[str] = set()
+        for transaction_id in transaction_ids:
+            subject = None if kept is None else kept.of(transaction_id)
+            if subject is None:
+                unread.add(transaction_id)
+            else:
+                rows[f"t:{transaction_id}"] = CalculationSourceRow.movement(*subject)
+        if unread:
+            for transaction_id, transaction in transactions.load_by_ids(
+                unread, operation=operation
+            ).transactions.items():
+                rows[f"t:{transaction_id}"] = CalculationSourceRow.movement(
+                    transaction.raw.booked_date, transaction.raw.amount
+                )
     if invoice_ids:
         catalogue = invoices.load(operation=operation)
         for invoice_id in invoice_ids:

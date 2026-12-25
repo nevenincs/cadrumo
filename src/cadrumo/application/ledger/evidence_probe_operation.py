@@ -35,6 +35,7 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
+from ..operations.second_process_read import reads_in_serving_process
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .evidence import admit_evidence_file, readable_evidence_file_shape
@@ -96,6 +97,8 @@ class LedgerEvidenceProbeExecutionResult(BaseModel):
         return self
 
 
+# It opens a file the caller names, which is resolved where the request was admitted.
+@reads_in_serving_process
 class LedgerEvidenceProbeExecutor:
     """Admit and probe one local file in the exact active profile, storing nothing."""
 

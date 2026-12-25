@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.filing_year import FilingYear
 from ...core.hex import Hex64Str
@@ -13,7 +13,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.retencion_soportada import RetencionSoportadaClase
 from ...domain.renta.retencion_soportada import RetencionSoportadaOrigen
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 
 type _Revision = Annotated[str, Field(min_length=1, max_length=128)]
 type _Path = Annotated[str, Field(min_length=1, max_length=4_096)]
@@ -67,6 +67,8 @@ class RetencionSoportadaRecordRequest(RetencionSoportadaProfileRequest):
     source_path: _Path | None = None
     source_directory: _Path | None = None
     expected_revision_id: _Revision | None = None
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _file_is_resolved_against_a_directory(self) -> RetencionSoportadaRecordRequest:

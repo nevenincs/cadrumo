@@ -61,7 +61,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import build_manual_ledger_result, resolve_invoice_repository
 from .export_link_operation_ports import resolve_export_link_access
-from .id_resolution import resolve_stored_transaction_id
+from .id_resolution import names_replaced_transaction, resolve_stored_transaction_id
 from .invoice_unlink import (
     InvoiceUnlinkCause,
     InvoiceUnlinkNextStep,
@@ -227,8 +227,10 @@ class LedgerUnlinkExecutor:
                 resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository, operation=operation
             )
             invoice_id = await asyncio.to_thread(_resolved_invoice_id, payload.invoice_id, ports, bucket_id)
-        except (TransactionIdPrefixError, TransactionNotFoundError, InvoiceLookupRefusedError):
+        except (TransactionIdPrefixError, TransactionNotFoundError, InvoiceLookupRefusedError) as error:
             await context.events.effect(OperationEffect.NONE)
+            if names_replaced_transaction(error):
+                raise
             return await _publish_refusal(
                 context, payload, InvoiceUnlinkRefusedError(InvoiceUnlinkCause.LINK_NOT_FOUND)
             )
@@ -412,6 +414,7 @@ def build_ledger_unlink_definition(
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         refusal_detail_codes=frozenset({LEDGER_UNLINK_REFUSAL_CODE}),
+        public_error_detail=True,
     )
 
 

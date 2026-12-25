@@ -121,3 +121,14 @@ def test_a_description_no_key_can_name_is_refused() -> None:
     schema = {"type": "object", "properties": {"x": {"anyOf": [{"type": "string", "description": "Unkeyable."}]}}}
     with pytest.raises(ValueError, match="no catalogue key names"):
         described_request_paths(schema)
+
+
+def test_no_operation_words_the_language_list_for_a_caller() -> None:
+    """How a language is added is a developer's note; the tags are served without it."""
+    served = 0
+    for entry in load_operation_contract_manifest().operations:
+        definitions = entry.request_json_schema.get("$defs", {})
+        assert isinstance(definitions, dict)
+        served += OutputLanguage.__name__ in definitions
+        assert not [path for path in entry.request_described_paths if OutputLanguage.__name__ in path]
+    assert served

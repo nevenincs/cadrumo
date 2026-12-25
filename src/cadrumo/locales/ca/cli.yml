@@ -650,6 +650,11 @@ cli:
         stream_preview_rows: Files del llibre previsualitzades {count}
         stream_source_sha256: SHA-256 del llibre {sha256}
         stream_source_sha256_help: SHA-256 dels bytes del llibre que indica la previsualització.
+        totals_from_help: Primera data d'emissió, inclosa (YYYY-MM-DD).
+        totals_help: Suma les factures d'un tipus emeses entre dues dates. No és la
+          xifra de cap modelo.
+        totals_invalid: La primera data d'emissió no pot ser posterior a l'última.
+        totals_to_help: Última data d'emissió, inclosa (YYYY-MM-DD).
         update_figures_stdin_conflict: Fes servir --figures-stdin o les opcions de
           xifres. Tria una sola font per correcció.
         update_figures_stdin_help: Llegeix les xifres de la correcció com a cadenes
@@ -4087,6 +4092,10 @@ cli:
       help: Separa adjunts d'un moviment dels teus registres sense esborrar-ne els
         bytes.
       id_help: Id del moviment (o un prefix inequívoc).
+    duplicate_help: Respon quins moviments desats pot estar repetint un moviment que
+      encara no has desat, sense escriure res.
+    duplicate_invalid: El moviment necessita una data comptable, un import sense signe
+      i un sentit, cadascun amb la forma esperada.
     entry_options_help: Mostra els valors que ofereix un formulari d'entrada del llibre.
     errors:
       business_pct_out_of_range: La proporció d'ús professional %{value} (= %{percent})

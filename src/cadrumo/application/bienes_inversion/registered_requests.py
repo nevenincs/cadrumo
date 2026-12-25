@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ...core.filing_year import FourDigitYear
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 
 
 class BienesInversionProfileRequest(BaseModel):
@@ -37,3 +37,5 @@ class BienesInversionDeclareRequest(BienesInversionProfileRequest):
     prorrata_sector_id: str | None = Field(default=None, min_length=1, max_length=64)
     disposal_year: FourDigitYear | None = None
     disposal_regime: str | None = Field(default=None, min_length=1)
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)

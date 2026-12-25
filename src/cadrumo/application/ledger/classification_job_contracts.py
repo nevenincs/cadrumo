@@ -21,14 +21,13 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime
-from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core.decimal.grammar import try_parse_canonical_decimal
+from ...core.decimal.request_text import RequestDecimalText, canonical_request_share
 from ...core.hashing import sha256_hex
 from ...core.hex import Hex64Str
 from ...core.identity.transaction_ids import TransactionId
@@ -94,6 +93,7 @@ LEDGER_CLASSIFY_JOB_PAGE_MAX: Final = 50
 """The most jobs one list read returns, newest first."""
 
 _Token = Annotated[str, Field(min_length=1, max_length=256)]
+_SHARE_REFUSAL: Final = "business percentage must use canonical decimal text within 0..1"
 _DecimalText = Annotated[str, Field(min_length=1, max_length=64)]
 
 
@@ -199,15 +199,13 @@ class LedgerClassifyJobAcceptedProposal(BaseModel):
 
     movement_id: TransactionId
     movement_revision_id: _Token
-    business_pct: _DecimalText | None = None
+    business_pct: RequestDecimalText | None = None
 
     @field_validator("business_pct")
     @classmethod
     def _canonical_share(cls, value: str | None) -> str | None:
         if value is not None:
-            parsed = try_parse_canonical_decimal(value, signed=False)
-            if parsed is None or display_decimal(parsed) != value or not Decimal("0") <= parsed <= Decimal("1"):
-                raise ValueError("business percentage must use canonical decimal text within 0..1")
+            return canonical_request_share(value, field_name="business_pct", refusal=_SHARE_REFUSAL)
         return value
 
 

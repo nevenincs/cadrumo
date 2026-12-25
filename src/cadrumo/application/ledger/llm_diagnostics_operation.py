@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Literal, Protocol, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability, DisclosureCategory
@@ -35,7 +35,7 @@ from ..operations.profile_guard import (
     require_access_request_profile_payload,
     require_profile_operation_identity,
 )
-from ..operations.public_scalar import PublicDecimal
+from ..operations.public_scalar import PublicDecimal, require_stated_decimal
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -71,6 +71,8 @@ class LedgerLlmDiagnosticsRequest(BaseModel):
     low_confidence_threshold: PublicDecimal = Field(
         default_factory=lambda: PublicDecimal(decimal=str(DEFAULT_LOW_CONFIDENCE_THRESHOLD))
     )
+
+    _stated_decimals = field_validator("*")(require_stated_decimal)
 
     @model_validator(mode="after")
     def _unit_threshold(self) -> Self:

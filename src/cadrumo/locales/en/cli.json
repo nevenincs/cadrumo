@@ -304,6 +304,10 @@
 "cli.app.ledger.invoice.stream_preview_rows": "Workbook rows previewed {count}",
 "cli.app.ledger.invoice.stream_source_sha256": "Workbook SHA-256 {sha256}",
 "cli.app.ledger.invoice.stream_source_sha256_help": "SHA-256 of the workbook bytes as reported by the preview.",
+"cli.app.ledger.invoice.totals_from_help": "First issue date, included (YYYY-MM-DD).",
+"cli.app.ledger.invoice.totals_help": "Add up the invoices of one kind issued between two dates. It is not the figure of any modelo.",
+"cli.app.ledger.invoice.totals_invalid": "The first issue date must not be later than the last one.",
+"cli.app.ledger.invoice.totals_to_help": "Last issue date, included (YYYY-MM-DD).",
 "cli.app.ledger.invoice.update_figures_stdin_conflict": "Use --figures-stdin or the figure options, one source per correction.",
 "cli.app.ledger.invoice.update_figures_stdin_help": "Read correction figures as decimal strings in one JSON object from redirected standard input.",
 "cli.app.ledger.invoice.update_figures_stdin_refused": "Provide one UTF-8 JSON object of up to 8,192 bytes on redirected standard input. Include at least one decimal string under taxable_base, iva_rate, iva_amount, total, retention_rate, retention_amount, or fx_rate.",
@@ -1993,6 +1997,8 @@
 "cli.ledger.detach.attachment_help": "Id of the attachment to detach; repeatable.",
 "cli.ledger.detach.help": "Detach attachments from a transaction in your records without deleting their bytes.",
 "cli.ledger.detach.id_help": "Transaction id (or an unambiguous prefix).",
+"cli.ledger.duplicate_help": "Answer which stored movements a movement you have not saved yet may repeat, without writing anything.",
+"cli.ledger.duplicate_invalid": "The movement needs a booking date, an amount without a sign and a direction, each in the expected shape.",
 "cli.ledger.entry_options_help": "Show the values a ledger entry form offers.",
 "cli.ledger.errors.business_pct_out_of_range": "Business-use share %{value} (= %{percent}) is out of range. Enter a share between 0 and 1, e.g. 0.5 for 50 percent.",
 "cli.ledger.errors.command_input_invalid": "Refused. The transaction is invalid: {details}",
@@ -2547,5 +2553,5 @@
 "cli.root.version_help": "Show the version number and exit."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "758fea63e8f645341782068420f24c4400d199ed81f912110851661f7b253fe4"
+"source_sha256": "d3aff6cc330fd63dfadfc2680e9a20b0ac96c2cc71e055041644949ab2c9375f"
 }

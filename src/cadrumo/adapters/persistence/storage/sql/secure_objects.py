@@ -178,6 +178,22 @@ class SecureObjectRepository(SecureObjectWriteOperations):
             mutation_writer=mutation_writer,
         )
 
+    def for_derived_content(self) -> SecureObjectRepository:
+        """Return this repository's twin whose commits no writer admits, for content derived from the records.
+
+        A writer admits the commits that may change a profile's records. What
+        a read keeps of its own derivations changes none, so it is written
+        beside the admission rather than through it.
+        """
+        if self._mutation_writer is None:
+            return self
+        return SecureObjectRepository(
+            engine=self._engine,
+            namespace_registry=self._namespace_registry,
+            active_session_bucket_id=self._active_session_bucket_id,
+            require_secure_active_session=self._require_secure_active_session,
+        )
+
     @staticmethod
     def object_key_digest(object_key: str | bytes) -> bytes:
         """Derive the stored lookup digest for one natural object key."""
