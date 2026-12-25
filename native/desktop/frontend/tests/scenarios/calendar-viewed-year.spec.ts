@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { openCalendar } from "../support/scenarioRail";
+import { homeNotices, openCalendar } from "../support/scenarioRail";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
 import { fixtureDay, fixtureYear } from "../../src/dev/fixtureDates";
 
@@ -98,11 +98,13 @@ test("a year that cannot be read leaves the rows and the year as they were", asy
     .getByRole("button", { name: label("desktop.calendar.year_previous") })
     .click();
   await expect.poll(calendarReads(target)).toBe(2);
-  await expect(
-    page.locator(".calendar-controls").getByRole("status"),
-  ).toContainText(label("desktop.calendar.year_failed"));
+  const failure = homeNotices(target)
+    .getByRole("status")
+    .filter({ hasText: label("desktop.calendar.year_failed") });
+  await expect(failure).toBeVisible();
   // Neither drawn as an empty calendar nor as a failed page.
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(homeNotices(target).getByRole("alert")).toHaveCount(0);
   expect(await rows.count()).toBe(before);
   await expect(
     page.getByRole("button", { name: label("desktop.calendar.year_current") }),
@@ -118,9 +120,7 @@ test("a year that cannot be read leaves the rows and the year as they were", asy
   await expect(
     page.getByRole("group", { name: label("desktop.calendar.year") }),
   ).toContainText(String(fixtureYear - 1));
-  await expect(
-    page.locator(".calendar-controls").getByRole("status"),
-  ).toHaveCount(0);
+  await expect(failure).toHaveCount(0);
 });
 
 test("the year can be changed from the keyboard", async ({ page: target }) => {

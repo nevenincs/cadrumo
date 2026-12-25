@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { seedLayout } from "../support/layout";
 import { label } from "../support/strings";
 import { startFromDocs, open } from "../support/scenarioShell";
-import { openCalendar } from "../support/scenarioRail";
+import { homeNotices, openCalendar } from "../support/scenarioRail";
 import { calendarReads, FIXTURE_DAY } from "../support/scenarioCalendar";
 import { fixtureYear } from "../../src/dev/fixtureDates";
 import {
@@ -47,7 +47,8 @@ test("a supported read draws the calendar with no note", async ({
   const page = await shown(target, "support_supported");
   await expect(page.locator(".calendar-months")).toBeVisible();
   expect(await rows(page).count()).toBeGreaterThan(0);
-  await expect(page.locator("[data-calendar-support]")).toHaveCount(0);
+  await expect(homeNotices(target)).toHaveCount(1);
+  await expect(target.locator("[data-calendar-support]")).toHaveCount(0);
   await expect(page.getByText(label("desktop.calendar.empty"))).toHaveCount(0);
 });
 
@@ -57,8 +58,10 @@ test("a read that carries no support is drawn as supported", async ({
   const page = await shown(target, null);
   await expect(page.locator(".calendar-months")).toBeVisible();
   expect(await rows(page).count()).toBeGreaterThan(0);
-  await expect(page.locator("[data-calendar-support]")).toHaveCount(0);
+  await expect(homeNotices(target)).toHaveCount(1);
+  await expect(target.locator("[data-calendar-support]")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(homeNotices(target).getByRole("alert")).toHaveCount(0);
   await expect(step(page, "previous")).toBeEnabled();
   await expect(step(page, "next")).toBeEnabled();
 });
@@ -69,9 +72,9 @@ test("a projected read keeps its rows and says they are projected", async ({
   const page = await shown(target, "support_projected");
   await expect(page.locator(".calendar-months")).toBeVisible();
   expect(await rows(page).count()).toBeGreaterThan(0);
-  await expect(page.locator('[data-calendar-support="projected"]')).toHaveText(
-    words.projectedNote(),
-  );
+  await expect(
+    homeNotices(target).locator('[data-calendar-support="projected"]'),
+  ).toHaveText(words.projectedNote());
   await expect(page.getByText(label("desktop.calendar.empty"))).toHaveCount(0);
 });
 

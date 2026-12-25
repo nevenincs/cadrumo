@@ -41,9 +41,11 @@ export const openCalendar = (target: Page, locale = "en") =>
 
 /** What Home has to say about its state: the notices of the tab shown, in the
  * status pane beside it. */
-export const homeNotices = (target: Page) =>
+export const homeNotices = (target: Page, locale = "en") =>
   target
-    .getByRole("complementary", { name: label("desktop.home.panes.status") })
+    .getByRole("complementary", {
+      name: label("desktop.home.panes.status", {}, locale),
+    })
     .locator("[data-side-pane-notices]");
 
 export const messagesButton = (target: Page) =>
