@@ -18,8 +18,9 @@ from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
-    AgentRunPhase,
-    AgentRunReport,
+    HeldWork,
+    HeldWorkPhase,
+    HeldWorkReport,
     ProfileStatus,
     SessionRequest,
 )
@@ -56,10 +57,21 @@ def _pass(profiles: RuntimeProfileConnections) -> None:
     profiles.poll()
 
 
-def _run(connection: VerifiedConnection, profile_id: UUID, session_id: UUID, phase: AgentRunPhase) -> object:
+def _report(
+    connection: VerifiedConnection,
+    profile_id: UUID,
+    session_id: UUID,
+    phase: HeldWorkPhase,
+    work: HeldWork = HeldWork.AGENT_RUN,
+) -> object:
     return connection.session(
-        AgentRunReport(
-            request_id=uuid4(), profile_id=profile_id, session_id=session_id, run_id="synthetic-run", phase=phase
+        HeldWorkReport(
+            request_id=uuid4(),
+            profile_id=profile_id,
+            session_id=session_id,
+            work=work,
+            work_id="synthetic-work",
+            phase=phase,
         ),
         deadline=time.monotonic() + HANG_GUARD_SECONDS,
     )
@@ -82,19 +94,20 @@ def _hold_as_desktop(profiles: RuntimeProfileConnections, session_id: UUID) -> N
     connection.__dict__["peer_class"] = PeerClass.DESKTOP_APPLICATION
 
 
-def test_only_the_proven_application_reports_a_run_and_its_report_is_no_persons_activity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("work", HeldWork)
+def test_only_the_proven_application_reports_held_work_and_its_report_is_no_persons_activity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, work: HeldWork
 ) -> None:
     with stored_sign_in_runtime(tmp_path, monkeypatch) as runtime:
         connection, session_id = _signed_in(runtime)
         runtime.clock.ahead += _idle() / 2
         before = runtime.lease(session_id).expires_at
-        refused = _run(connection, runtime.profile_id, session_id, AgentRunPhase.STARTED)
+        refused = _report(connection, runtime.profile_id, session_id, HeldWorkPhase.STARTED, work)
         assert isinstance(refused, AccessRefusal) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
         assert runtime.lease(session_id).expires_at == before
 
         _hold_as_desktop(runtime.profiles, session_id)
-        started = _run(connection, runtime.profile_id, session_id, AgentRunPhase.STARTED)
+        started = _report(connection, runtime.profile_id, session_id, HeldWorkPhase.STARTED, work)
         assert isinstance(started, ProfileStatus) and started.status.denial is None
         renewed = runtime.lease(session_id).expires_at
         assert renewed > before
@@ -103,7 +116,7 @@ def test_only_the_proven_application_reports_a_run_and_its_report_is_no_persons_
         [held] = [item for item in runtime.profiles._connections.values() if item.session_id == session_id]
         assert held.attended_session_id is None
         # Another session's name on this connection is refused.
-        stranger = _run(connection, runtime.profile_id, uuid4(), AgentRunPhase.RUNNING)
+        stranger = _report(connection, runtime.profile_id, uuid4(), HeldWorkPhase.RUNNING, work)
         assert isinstance(stranger, AccessRefusal) and stranger.code is AccessDenialCode.CONNECTION_MISMATCH
 
 
@@ -181,10 +194,13 @@ def test_the_attended_service_hears_the_signal_and_its_withdrawal(tmp_path: Path
         service.subscribe_sign_out(signals.put)
         service.subscribe_changes(woken.set)
 
-        # A service can never hold the person's sign-in with a run report of its own.
+        # A service can never hold the person's sign-in with a report of its own.
         assert service.lease is not None
-        refused = _run(service.connection, runtime.profile_id, service.lease.session_id, AgentRunPhase.STARTED)
-        assert isinstance(refused, AccessRefusal) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
+        for work in HeldWork:
+            refused = _report(
+                service.connection, runtime.profile_id, service.lease.session_id, HeldWorkPhase.STARTED, work
+            )
+            assert isinstance(refused, AccessRefusal) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
 
         clock.ahead += _idle() - timedelta(seconds=SIGN_OUT_LEAD_SECONDS / 2)
         _pass(runtime.profiles)

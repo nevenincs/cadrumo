@@ -5,7 +5,7 @@ tags:
 date: '2026-12-25'
 modified: '2026-12-25'
 body_schema: 'body-v2'
-body_hash: 'sha256:74bd5f94d16ba86965c366a2ffdb932c79c1804d6d378114fb7a904737aa3ed3'
+body_hash: 'sha256:f6d9f2be1465566ba98e225a704e0ea19f49697bad3b95b18a5c49f39b0f5fd7'
 related:
   - "[[2026-10-10-mcp-parity-shared-sign-in-door-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
@@ -46,14 +46,15 @@ A person who asks the assistant for a long piece of work and waits for it is sig
 5. A report is not the person's activity. Polling, service calls and agent calls extend nothing.
 6. When the run ends, the person has one whole idle period, counted from the later of their own last activity and the run's end.
 7. Signing out, switching profile, losing the runtime and every other end of a session stop the run as before.
-8. The person is warned before any sign-out by a limit, 120 seconds ahead, with the time left from the runtime's own deadline. The warning is a dialog, never a banner in a page.
-9. The agent is told at the same moment, by a pushed event on the service's admitted connection: which limit, the UTC deadline, the seconds left, and an identifier a later withdrawal names. It carries no secret and no profile data. If the agent does nothing, the cut happens as today.
+8. A sign-in at an AI provider that the person started in the signed-in application holds their sign-in in the same way, while the agent service serves the attempt as live. The person finishes it in their browser, where none of their input is seen, and an attempt may last as long as the idle limit. Conditions 2, 4, 5, 6 and 7 apply to it. Condition 3 does not: such an attempt always waits for the person, and the service ends it at its own limit. This condition was added by the coordinating session after the operator's ruling, which spoke of agent work only.
+9. The person is warned before any sign-out by a limit, 120 seconds ahead, with the time left from the runtime's own deadline. The warning is a dialog, never a banner in a page.
+10. The agent is told at the same moment, by a pushed event on the service's admitted connection: which limit, the UTC deadline, the seconds left, and an identifier a later withdrawal names. It carries no secret and no profile data. If the agent does nothing, the cut happens as today.
 
 On acceptance this reverses the sentence "An answer that takes longer than the idle window after your last message is still cut" in `2026-10-10-mcp-parity-shared-sign-in-door-adr`, and amends the Lifetime section of `2026-10-04-application-sign-in-adr`, whose list of what extends the idle deadline names only the person's activity. The rest of both records stands, including that a real input may extend a sign-in past the absolute limit (amendment of 2026-10-15) and that observation extends nothing (amendment of 2026-10-16).
 
 ## Implementation
 
-We will keep a set of held runs beside each human session in the runtime's session authority, separate from person activity. The desktop reports a run it has just sent as started, then running, waiting or ended as the agent's event stream and run status say. Each running report moves the idle deadline one idle period ahead, clipped to the absolute limit, so a hold lapses by itself when reports stop.
+We will keep a set of held work, each a run or a provider sign-in, beside each human session in the runtime's session authority, separate from person activity. The desktop reports a run it has just sent as started, then running, waiting or ended as the agent's event stream and run status say. It reports a provider sign-in from the attempt snapshots it already relays to the window. Each running report moves the idle deadline one idle period ahead, clipped to the absolute limit, so a hold lapses by itself when reports stop.
 
 The runtime announces a sign-out when the earliest limit is 120 seconds away and withdraws the announcement when the deadline moves. Where the configured idle limit is under four minutes, the lead is half of it. The window reads the announcement in the sign-in status it already re-reads on a cue. The agent service passes it to the agent's own gateway.
 
@@ -68,4 +69,5 @@ The chosen option is the only one that keeps the person's work without letting s
 - A run that waits for a permission is still cut once the idle period passes, after the warning.
 - A run started before the desktop was restarted is not followed again, and holds nothing.
 - The agent must answer the announcement to end its turn in order. Until it does, a cut at the absolute limit stays abrupt.
+- A person who starts a provider sign-in and leaves stays signed in for that attempt and one idle period after it.
 - Reconsider if a run can be started without the person, or if the agent's report of waiting proves unreliable.

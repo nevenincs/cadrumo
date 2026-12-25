@@ -365,6 +365,21 @@ pub async fn provider_sign_out(
     logged(state.inner(), "provider_sign_out", result)
 }
 
+/// The attempt as the service serves it now. While it lives it holds the
+/// person's own sign-in, which their browser gives no sign of using.
+fn snapshot(
+    state: &State<'_, Arc<AgentHost>>,
+    served: Outcome,
+    provider: Option<&str>,
+    attempt: Option<&str>,
+) -> Result<SignInSnapshot, CommandFailure> {
+    let snapshot = wire::sign_in_snapshot(served, provider, attempt)?;
+    state
+        .inner()
+        .note_provider_sign_in(&snapshot.attempt_id, snapshot.live());
+    Ok(snapshot)
+}
+
 #[tauri::command]
 pub async fn provider_sign_in_start(
     state: State<'_, Arc<AgentHost>>,
@@ -385,7 +400,12 @@ async fn sign_in_start(
     let method = wire::SignInMethod::parse(method).ok_or_else(invalid)?;
     request["action"] = json!("connect");
     request["method"] = json!(method);
-    wire::sign_in_snapshot(execute(state, request, None).await?, Some(provider), None)
+    snapshot(
+        state,
+        execute(state, request, None).await?,
+        Some(provider),
+        None,
+    )
 }
 
 #[tauri::command]
@@ -414,7 +434,12 @@ async fn attempt_request(
         return Err(invalid().into());
     }
     let request = json!({"action":action,"attempt_id":attempt_id});
-    wire::sign_in_snapshot(execute(state, request, None).await?, None, Some(attempt_id))
+    snapshot(
+        state,
+        execute(state, request, None).await?,
+        None,
+        Some(attempt_id),
+    )
 }
 
 fn code_submission(attempt_id: &str, bytes: &[u8]) -> Result<Value, CommandFailure> {
@@ -450,7 +475,8 @@ async fn submit_code(
     };
     let document = code_submission(attempt_id, bytes)?;
     let secret = Zeroizing::new(bytes.clone());
-    wire::sign_in_snapshot(
+    snapshot(
+        state,
         execute(state, document, Some(secret)).await?,
         None,
         Some(attempt_id),

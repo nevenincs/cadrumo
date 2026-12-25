@@ -479,13 +479,17 @@ fn valid_user_code(text: &str) -> bool {
 }
 
 impl SignInSnapshot {
+    /// Whether the attempt has not ended.
+    pub fn live(&self) -> bool {
+        !matches!(
+            self.event,
+            SignInEvent::Succeeded | SignInEvent::Cancelled | SignInEvent::Failed
+        )
+    }
+
     fn checked(self) -> Result<Self, ApplicationError> {
         let browser_event = self.event == SignInEvent::BrowserAction;
         let url_event = browser_event || self.event == SignInEvent::AuthorizationCodeRequired;
-        let terminal_event = matches!(
-            self.event,
-            SignInEvent::Succeeded | SignInEvent::Cancelled | SignInEvent::Failed
-        );
         let valid = is_attempt_id(&self.attempt_id)
             && is_provider_id(&self.provider)
             && ((self.reason.is_none()
@@ -503,7 +507,7 @@ impl SignInSnapshot {
                 .user_code
                 .as_ref()
                 .is_none_or(|code| browser_event && valid_user_code(code)))
-            && (!terminal_event
+            && (self.live()
                 || self.url.is_none()
                     && self.user_code.is_none()
                     && self.remaining_seconds.is_none());

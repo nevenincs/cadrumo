@@ -162,30 +162,39 @@ class SessionRequest(BaseModel):
     target_session_id: UUID | None = None
 
 
-class AgentRunPhase(StrEnum):
-    """What an agent run the person started is doing now, as its own event stream says."""
+class HeldWork(StrEnum):
+    """What the person can start in the signed-in application that holds their sign-in until it ends."""
+
+    AGENT_RUN = "agent_run"
+    PROVIDER_SIGN_IN = "provider_sign_in"
+    """A sign-in at an AI provider, which the person finishes in their browser, outside the application."""
+
+
+class HeldWorkPhase(StrEnum):
+    """What the work the person started is doing now, as its own owner says."""
 
     STARTED = "started"
     RUNNING = "running"
     WAITING = "waiting"
-    """It waits for the person: a permission or any other pending interaction."""
+    """An agent run waits for the person: a permission or any other pending interaction."""
     ENDED = "ended"
 
 
-class AgentRunReport(BaseModel):
-    """Report one agent run the person started, under the person's own session.
+class HeldWorkReport(BaseModel):
+    """Report work the person started, under the person's own session.
 
-    It is a record of its own because it is not the person's activity: a run
+    It is a record of its own because it is not the person's activity: work
     under way holds the sign-in, within its absolute limit, and attends nothing.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    action: Literal["agent_run_report"] = "agent_run_report"
+    action: Literal["held_work_report"] = "held_work_report"
     request_id: UUID
     profile_id: UUID
     session_id: UUID
-    run_id: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$")
-    phase: AgentRunPhase
+    work: HeldWork
+    work_id: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$")
+    phase: HeldWorkPhase
 
 
 class ProfileDisclosurePageRequest(BaseModel):
@@ -218,7 +227,7 @@ class Request(
             | ProfileListingRequest
             | SessionRequest
             | ProfileDisclosurePageRequest
-            | AgentRunReport
+            | HeldWorkReport
             | AttendanceAsk
             | AttendanceDecide
             | OperationRequest

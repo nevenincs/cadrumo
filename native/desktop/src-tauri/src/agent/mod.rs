@@ -16,6 +16,7 @@ mod movement;
 pub(crate) mod person;
 #[cfg(windows)]
 mod provider_login;
+mod provider_sign_in_hold;
 mod records;
 pub(crate) mod recovery;
 mod run_hold;
@@ -121,6 +122,8 @@ pub struct AgentHost {
     login_watch: std::sync::Mutex<Option<provider_login::Watch>>,
     supervisor: Supervisor,
     session: Session,
+    /// The provider sign-in the person's sign-in is held for.
+    provider_sign_in: std::sync::Mutex<provider_sign_in_hold::Attempt>,
     diagnostics: Arc<Diagnostics>,
     sign_in: Arc<SignIn>,
     drops: dropping::Drops,
@@ -208,6 +211,7 @@ impl AgentHost {
             #[cfg(windows)]
             login_watch: std::sync::Mutex::new(None),
             session: Session::default(),
+            provider_sign_in: Default::default(),
             diagnostics,
             sign_in: held,
             drops: dropping::Drops::default(),
@@ -333,13 +337,36 @@ impl AgentHost {
                     person
                         .lock()
                         .unwrap_or_else(|e| e.into_inner())
-                        .exchange(serde_json::json!({
-                            "action": "agent_run", "run_id": run_id, "phase": phase.name(),
-                        }))
+                        .exchange(run_hold::report("agent_run", &run_id, phase))
                         .is_ok()
                 })
             }),
         );
+    }
+
+    /// Reports a provider sign-in, as the service just served it, to the
+    /// person's own session: they finish it in their browser, where nothing
+    /// they do is seen, so the idle limit would end it under them. The caller
+    /// never waits for the report, and nothing depends on it.
+    pub(crate) fn note_provider_sign_in(self: &Arc<Self>, attempt: &str, live: bool) {
+        let host = self.clone();
+        let attempt = attempt.to_owned();
+        tauri::async_runtime::spawn_blocking(move || {
+            // One report at a time; a read that finds one under way adds none.
+            let mut held = match host.provider_sign_in.try_lock() {
+                Ok(held) => held,
+                Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) if live => return,
+                Err(std::sync::TryLockError::WouldBlock) => host
+                    .provider_sign_in
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            };
+            held.note(&attempt, live, std::time::Instant::now(), |phase| {
+                host.person_request(run_hold::report("provider_sign_in", &attempt, phase))
+                    .is_ok()
+            });
+        });
     }
 
     /// The person's own session, held for the profile signed in now. Deciding

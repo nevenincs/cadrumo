@@ -7,7 +7,7 @@
 //! so a hold lapses by itself. The runtime decides what a report is worth.
 
 use super::{gateway::Client, sse, supervisor::protocol::Gateway};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     io::Read,
     thread,
@@ -15,12 +15,12 @@ use std::{
 };
 
 /// How often a run under way is read and reported: well inside any idle limit.
-const READ_EVERY: Duration = Duration::from_secs(30);
+pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// How often a broken stream is reopened before the run is left unreported.
 const RECONNECTS: usize = 3;
 const RECONNECT_AFTER: Duration = Duration::from_millis(500);
 
-/// What the runtime is told of one run.
+/// What the runtime is told of one run, or of other work the person started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Started,
@@ -49,6 +49,11 @@ impl Phase {
             _ => Self::Waiting,
         }
     }
+}
+
+/// The request that tells the person's session what one piece of work does.
+pub fn report(work: &str, id: &str, phase: Phase) -> Value {
+    json!({"action": "held_work", "work": work, "work_id": id, "phase": phase.name()})
 }
 
 /// Reports one phase; false when there is no session left to report to.
@@ -146,7 +151,6 @@ fn follow_stream(client: &Client, run: &str, report: &mut Report) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn unread() -> Option<Value> {
         unreachable!("this event reads no status")

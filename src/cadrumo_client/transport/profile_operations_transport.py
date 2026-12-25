@@ -23,7 +23,7 @@ from ..contracts.contracts import RefusalCode, RefusalError
 from ..contracts.operation_access import OperationAcknowledged, OperationSecret, OperationSecretInput
 from ..contracts.profile_access import (
     AccessRefusal,
-    AgentRunReport,
+    HeldWorkReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileStatus,
@@ -39,7 +39,7 @@ class ProfileOperationsTransport(ProfileServiceTransport):
     """Exchange profile-scoped operations on one verified connection."""
 
     def session(
-        self, request: SessionRequest | AgentRunReport, *, deadline: float
+        self, request: SessionRequest | HeldWorkReport, *, deadline: float
     ) -> ProfileStatus | SessionsLocked | HumanSignedOut | AccessRefusal:
         """Use one current connection's lease; copied IDs confer no authority."""
         with self._exchange(deadline=deadline):

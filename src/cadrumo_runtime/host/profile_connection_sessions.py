@@ -41,7 +41,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.deadline_budget import TimeoutDeadline
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
-    AgentRunReport,
+    HeldWorkReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileLogin,
@@ -417,10 +417,10 @@ class ProfileConnectionSessionMixin:
                     connection.attended_session_id = request.session_id
             return self._status(connection, host, request.request_id, request.session_id)
 
-    def _agent_run(
-        self: RuntimeProfileConnections, context: ConnectionContext, request: AgentRunReport
+    def _report_held_work(
+        self: RuntimeProfileConnections, context: ConnectionContext, request: HeldWorkReport
     ) -> ProfileStatus | AccessDenied:
-        """Hold the person's sign-in for a run they started in the signed-in application.
+        """Hold the person's sign-in for work they started in the signed-in application.
 
         Only the connection the runtime proved to be that application's may say
         so: a service, an agent or a frontend that names itself never can.
@@ -437,10 +437,11 @@ class ProfileConnectionSessionMixin:
         with host.guard:
             if not self._admitting():
                 raise RefusalError(RefusalCode.DRAINING)
-            held = host.authority.note_agent_run(
+            held = host.authority.note_held_work(
                 connection_id=context.connection_id,
                 session_id=request.session_id,
-                run_id=request.run_id,
+                work=request.work,
+                work_id=request.work_id,
                 phase=request.phase,
                 idle_window=timedelta(minutes=load_settings().cadrumo_bucket_default_idle_lock_minutes),
             )
@@ -679,7 +680,7 @@ class ProfileConnectionSessionMixin:
         | ProfileLoginStatusQuery
         | ProfileLogin
         | ProfileDisclosurePageRequest
-        | AgentRunReport
+        | HeldWorkReport
         | SessionRequest,
     ) -> (
         AttendancePending
@@ -706,8 +707,8 @@ class ProfileConnectionSessionMixin:
                 self._sign_in_changed()
         elif isinstance(request, ProfileDisclosurePageRequest):
             result = self._disclosure_page(context, request)
-        elif isinstance(request, AgentRunReport):
-            result = self._agent_run(context, request)
+        elif isinstance(request, HeldWorkReport):
+            result = self._report_held_work(context, request)
         else:
             result = self._session(context, request)
         return result
@@ -720,7 +721,7 @@ class ProfileConnectionSessionMixin:
         if not self._admitting():
             raise RefusalError(RefusalCode.DRAINING)
         if (
-            isinstance(request, AgentRunReport)
+            isinstance(request, HeldWorkReport)
             or (isinstance(request, SessionRequest) and request.action == "session_activity")
         ) and self._nonhuman_peer(context, channel):
             raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
@@ -733,7 +734,7 @@ class ProfileConnectionSessionMixin:
         | ProfileLoginStatusQuery
         | SessionRequest
         | ProfileDisclosurePageRequest
-        | AgentRunReport
+        | HeldWorkReport
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest

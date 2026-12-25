@@ -33,6 +33,7 @@ from cadrumo.core.logging import get_logger
 from cadrumo.core.time.utc import UtcInstant
 from cadrumo_client.contracts.access_refusals import AccessDecision, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
+from cadrumo_client.contracts.profile_access import HeldWork
 from cadrumo_client.contracts.session_policy import (
     evaluate_session_authority,
     session_refusal,
@@ -148,8 +149,8 @@ class SessionAuthorityCore:
         self._sign_out_lead = sign_out_lead
         # Each person's lease: how long its sign-in may last at most, and whether that is what ends it now.
         self._human_limits: dict[UUID, HumanLimit] = {}
-        # The open runs the person started, by the lease that reported them.
-        self._agent_runs: dict[UUID, set[str]] = {}
+        # The open work the person started, by the lease that reported it.
+        self._held_work: dict[UUID, set[tuple[HeldWork, str]]] = {}
         self.sign_out_signal: SignOutSignal | None = None
         """The announced sign-out not yet withdrawn; read without a guard, it is a notice and never authority."""
         self.expired_by: SignOutReason | None = None
@@ -408,7 +409,7 @@ class SessionAuthorityCore:
             self._human_limits.pop(lease.session_id, None) for lease in published if lease.kind is SessionKind.HUMAN
         ]
         for lease in published:
-            self._agent_runs.pop(lease.session_id, None)
+            self._held_work.pop(lease.session_id, None)
         if not limits or self._human_roots():
             return
         # The session's end answers an announced sign-out; there is nothing left to withdraw.

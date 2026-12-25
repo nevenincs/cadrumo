@@ -251,7 +251,7 @@ impl NativeSession {
             }
             "attendance_decision" => &["attendance_id", "approve"],
             "language_set" => &["language"],
-            "agent_run" => &["run_id", "phase"],
+            "held_work" => &["work", "work_id", "phase"],
             "observe_events"
             | "status"
             | "activity"
@@ -289,7 +289,7 @@ impl NativeSession {
             }
             "status" => self.status(&request_id),
             "activity" => self.activity(&request_id),
-            "agent_run" => self.agent_run(&request_id, request),
+            "held_work" => self.held_work(&request_id, request),
             "service_admission" => self.service_admission(&request_id, request),
             "service_admission_begin" => {
                 let asked = self.request("service_admission", &request_id, json!({
@@ -355,13 +355,15 @@ impl NativeSession {
         self.denied(request_id, &denied)
     }
 
-    /// Reports what a reply the person started is doing. The runtime holds the
+    /// Reports what work the person started is doing. The runtime holds the
     /// sign-in by it or not; a refusal of the report alone ends no session.
-    fn agent_run(&mut self, request_id: &str, request: &Value) -> Value {
+    fn held_work(&mut self, request_id: &str, request: &Value) -> Value {
         let asked = self.request(
-            "agent_run_report",
+            "held_work_report",
             request_id,
-            json!({"run_id": request["run_id"], "phase": request["phase"]}),
+            json!({
+                "work": request["work"], "work_id": request["work_id"], "phase": request["phase"],
+            }),
         );
         let denied = match self.ask(&asked, EXCHANGE) {
             Ok(reply) if self.own_status(&reply) => match denial(&reply) {
@@ -1121,21 +1123,29 @@ mod tests {
     }
 
     #[test]
-    fn a_replys_report_names_its_run_and_a_refusal_of_it_keeps_the_session() {
+    fn a_held_work_report_names_its_work_and_a_refusal_of_it_keeps_the_session() {
         let runtime = Runtime::answering([
             status(SESSION, Value::Null),
             Answer::Denied("person_act_required"),
             Answer::Denied("session_expired"),
         ]);
         let mut held = person(&runtime);
-        let report = json!({"action": "agent_run", "run_id": "run-1", "phase": "started"});
+        let report = crate::agent::run_hold::report(
+            "provider_sign_in",
+            "attempt-1",
+            crate::agent::run_hold::Phase::Started,
+        );
         held.exchange(report.clone()).unwrap();
         let asked = runtime.asked();
         let asked = &asked[0];
-        assert_eq!(asked["action"], "agent_run_report");
+        assert_eq!(asked["action"], "held_work_report");
         assert_eq!(
-            (&asked["run_id"], &asked["phase"]),
-            (&json!("run-1"), &json!("started"))
+            (&asked["work"], &asked["work_id"], &asked["phase"]),
+            (
+                &json!("provider_sign_in"),
+                &json!("attempt-1"),
+                &json!("started")
+            )
         );
         assert_eq!(
             (&asked["profile_id"], &asked["session_id"]),

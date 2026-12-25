@@ -57,7 +57,7 @@ from cadrumo_client.contracts.operation_access import (
 )
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
-    AgentRunReport,
+    HeldWorkReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileLogin,
@@ -113,7 +113,7 @@ type _ProfileConnectionRequest = (
     | ProfileListingRequest
     | SessionRequest
     | ProfileDisclosurePageRequest
-    | AgentRunReport
+    | HeldWorkReport
     | AttendanceAsk
     | AttendanceDecide
     | OperationRequest
@@ -381,7 +381,7 @@ class RuntimeConnectionHandling:
             | ProfileLoginStatusQuery
             | SessionRequest
             | ProfileDisclosurePageRequest
-            | AgentRunReport
+            | HeldWorkReport
             | SignInStatusRequest
             | ActiveProfileRequest
             | LoginTargetRequest
