@@ -61,11 +61,27 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   await expect(page.locator(".calendar-months")).toHaveCount(0);
   const rows = page.locator(".calendar-list li[data-entry]");
   // The obligations, by month, each with the product's own reading. A
-  // month in which something was only observed has its heading too.
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+  // month in which something was only observed has its heading too, and the
+  // current month has one on each side of today.
+  const month = new Intl.DateTimeFormat("en", {
+    month: "long",
+    year: "numeric",
+  });
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+    [
+      [fixtureYear, 9],
+      [fixtureYear + 1, 1],
+      [fixtureYear + 1, 5],
+      [fixtureYear, 9],
+      [fixtureYear, 8],
+      [fixtureYear, 6],
+    ].map(([year, at]) => month.format(new Date(year!, at!, 1))),
+  );
   await expect(rows).toHaveCount(9);
   await expect(rows.filter({ hasText: `${fixtureYear}-3T` })).toHaveCount(4);
-  const late = rows.filter({ hasText: `${fixtureYear}-2T` }).first();
+  const late = page.locator(
+    `.calendar-list li[data-entry="130:${fixtureYear}-2T"]`,
+  );
   await expect(late.locator("[data-slot=badge]")).toHaveText(
     FIXTURE_CALENDAR.entries.find(
       (entry) => entry.modelo === "130" && entry.period === `${fixtureYear}-2T`,
@@ -105,9 +121,10 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
     ),
   );
   await expect(late.locator("time [aria-hidden=true]")).toHaveCount(2);
-  // Where the past ends is marked once, in the language's word for today,
-  // between the last obligation behind and the first one ahead.
-  const mark = page.getByRole("separator");
+  // Where the calendar stands is marked once, in the language's word for
+  // today: what is ahead follows it, and what is behind comes after, under a
+  // line of its own.
+  const mark = page.locator(".calendar-today");
   await expect(mark).toHaveCount(1);
   await expect(mark).toHaveAccessibleName(
     new RegExp(`^${said.format(0, "day")} · `, "i"),
@@ -115,19 +132,23 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   expect(
     await page.evaluate((element) => {
       const order = [
-        ...element.querySelectorAll(".calendar-today, li[data-entry]"),
+        ...element.querySelectorAll(
+          ".calendar-today, .calendar-past, li[data-entry]",
+        ),
       ];
       const at = order.findIndex((node) =>
-        node.classList.contains("calendar-today"),
+        node.classList.contains("calendar-past"),
       );
       const dates = (nodes: Element[]) =>
         nodes.map((node) => node.querySelector("time")?.dateTime ?? "");
       return {
-        behind: dates(order.slice(0, at)),
-        ahead: dates(order.slice(at + 1)),
+        marked: order[0]?.classList.contains("calendar-today"),
+        ahead: dates(order.slice(1, at)),
+        behind: dates(order.slice(at + 1)),
       };
     }),
   ).toEqual({
+    marked: true,
     behind: [fixtureDay(7, 20), fixtureDay(7, 20)],
     ahead: [
       fixtureDay(10, 20),
@@ -142,22 +163,28 @@ test("the filing calendar is a page of the first pane, read when it is shown", a
   // The list opens on that mark, not on the oldest thing in the range.
   await expect(mark).toBeInViewport();
   // What was observed stands in its month, apart from what is due: two
-  // filings and a message, each with its day and the product's sentence.
+  // filings and a message, the latest first, each with its day and the
+  // product's sentence.
   const observed = page.getByRole("list", {
     name: label("desktop.calendar.observed"),
   });
   await expect(observed).toHaveCount(3);
   await expect(observed.locator("li")).toHaveText([
     new RegExp(
-      `^Jul 17 · ${label("desktop.calendar.event.filing")} · Modelo 303 ${fixtureYear}-2T filed$`,
+      `^Oct 2 · ${label("desktop.calendar.event.filing")} · Modelo 111 ${fixtureYear}-3T filed$`,
     ),
     new RegExp(`^Sep 3 · ${label("desktop.calendar.event.message")} · `),
     new RegExp(
-      `^Oct 2 · ${label("desktop.calendar.event.filing")} · Modelo 111 ${fixtureYear}-3T filed$`,
+      `^Jul 17 · ${label("desktop.calendar.event.filing")} · Modelo 303 ${fixtureYear}-2T filed$`,
     ),
   ]);
-  // What could not be determined is said, not left out.
-  await expect(page).toContainText("347");
+  // What could not be determined is said, not left out: in Home's status
+  // pane, whose control is marked while a narrow page keeps it hidden.
+  const status = target.locator('.home-page [data-pane-toggle="details"]');
+  await expect(status).toHaveAttribute("aria-pressed", "false");
+  await expect(status.locator("[data-attention]")).toBeVisible();
+  await status.click();
+  await expect(homeNotices(target)).toContainText("347");
   await expect.poll(calendarReads(target)).toBe(1);
   // A whole year is asked for, in whole months.
   const asked = await target.evaluate(() =>
@@ -253,7 +280,7 @@ test("a calendar left on screen past midnight is read again for the new day", as
   await page
     .getByRole("radio", { name: label("desktop.calendar.view_list") })
     .click();
-  const mark = page.getByRole("separator");
+  const mark = page.locator(".calendar-today");
   const said = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   await expect(mark).toHaveAccessibleName(
     new RegExp(`^${said.format(0, "day")} · `, "i"),
