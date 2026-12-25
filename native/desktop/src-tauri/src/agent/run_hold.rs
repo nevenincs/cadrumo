@@ -62,12 +62,16 @@ pub type Report = Box<dyn FnMut(Phase) -> bool + Send>;
 /// When the run's status is due to be read, by what its stream has shown.
 struct Follower {
     read_at: Instant,
+    /// The run asked the person something and no status has said since that it
+    /// runs.
+    asked: bool,
 }
 
 impl Follower {
     fn new(now: Instant) -> Self {
         Self {
             read_at: now + READ_EVERY,
+            asked: false,
         }
     }
 
@@ -75,25 +79,34 @@ impl Follower {
     /// run's status; a status that cannot be read reports nothing.
     fn event(
         &mut self,
-        kind: &str,
+        event: &sse::Event,
         now: Instant,
         read: impl FnOnce() -> Option<Value>,
     ) -> Option<Phase> {
-        match kind {
-            "thread_terminal" => Some(Phase::Ended),
-            // The answer has no event of its own, so the next status read
-            // says when the run goes on.
+        match event.event.as_str() {
+            "thread_terminal" => return Some(Phase::Ended),
             "permission_request" | "clarification_pending" => {
+                self.asked = true;
                 self.read_at = now + READ_EVERY;
-                Some(Phase::Waiting)
+                return Some(Phase::Waiting);
             }
-            _ if now < self.read_at => None,
-            _ => {
-                self.read_at = now + READ_EVERY;
-                read().map(|status| Phase::of(&status))
-            }
+            // The person's answer reached the run: its status, read now, says
+            // whether it goes on or still waits for another answer.
+            "agent_status" if self.asked && works(event) => {}
+            _ if now < self.read_at => return None,
+            _ => {}
         }
+        self.read_at = now + READ_EVERY;
+        let phase = Phase::of(&read()?);
+        self.asked &= phase != Phase::Running;
+        Some(phase)
     }
+}
+
+/// Whether an `agent_status` event says the agent is at work.
+fn works(event: &sse::Event) -> bool {
+    serde_json::from_str::<Value>(&event.data)
+        .is_ok_and(|frame| frame.get("state").and_then(Value::as_str) == Some("working"))
 }
 
 /// Follows a run the person just started until it ends, its stream is lost or
@@ -129,7 +142,7 @@ fn follow_stream(client: &Client, run: &str, report: &mut Report) {
             for event in events {
                 attempts = 0;
                 let read = || client.run_status(run).ok();
-                let phase = follower.event(&event.event, Instant::now(), read);
+                let phase = follower.event(&event, Instant::now(), read);
                 cursor = event.id.or(cursor);
                 if let Some(phase) = phase
                     && (!report(phase) || phase == Phase::Ended)
@@ -156,11 +169,36 @@ mod tests {
         unreachable!("this event reads no status")
     }
 
+    /// One event of the stream, as the gateway writes it and the host reads it.
+    fn event(kind: &str, fields: Value) -> sse::Event {
+        let mut frame = json!({"api_version": "v1", "type": kind, "event_type": kind});
+        for (key, value) in fields.as_object().unwrap() {
+            frame[key] = value.clone();
+        }
+        let mut events = sse::Decoder::default()
+            .feed(format!("event: {kind}\ndata: {frame}\n\n").as_bytes())
+            .unwrap();
+        assert_eq!(events.len(), 1);
+        events.remove(0)
+    }
+
+    fn seen(kind: &str) -> sse::Event {
+        event(kind, json!({}))
+    }
+
+    fn agent_status(state: &str) -> sse::Event {
+        event("agent_status", json!({"state": state}))
+    }
+
+    fn status(name: &str) -> Option<Value> {
+        Some(json!({ "status": name }))
+    }
+
     #[test]
     fn a_run_is_reported_under_way_only_on_a_status_that_says_so() {
         let start = Instant::now();
         let mut follower = Follower::new(start);
-        assert_eq!(follower.event("message_chunk", start, unread), None);
+        assert_eq!(follower.event(&seen("message_chunk"), start, unread), None);
         let mut now = start;
         for (status, expected) in [
             (Some(json!({"status": "running"})), Some(Phase::Running)),
@@ -180,9 +218,9 @@ mod tests {
             (None, None),
         ] {
             now += READ_EVERY;
-            assert_eq!(follower.event("heartbeat", now, || status), expected);
+            assert_eq!(follower.event(&seen("heartbeat"), now, || status), expected);
             // Reads are spaced: the next event asks for none.
-            assert_eq!(follower.event("heartbeat", now, unread), None);
+            assert_eq!(follower.event(&seen("heartbeat"), now, unread), None);
         }
     }
 
@@ -192,10 +230,13 @@ mod tests {
         let mut follower = Follower::new(start);
         for asks in ["permission_request", "clarification_pending"] {
             let due = start + READ_EVERY;
-            assert_eq!(follower.event(asks, due, unread), Some(Phase::Waiting));
-            assert_eq!(follower.event("heartbeat", due, unread), None);
             assert_eq!(
-                follower.event("heartbeat", due + READ_EVERY, || Some(
+                follower.event(&seen(asks), due, unread),
+                Some(Phase::Waiting)
+            );
+            assert_eq!(follower.event(&seen("heartbeat"), due, unread), None);
+            assert_eq!(
+                follower.event(&seen("heartbeat"), due + READ_EVERY, || Some(
                     json!({"status": "running"})
                 )),
                 Some(Phase::Running)
@@ -204,10 +245,60 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_that_reaches_the_run_is_read_at_once() {
+        let start = Instant::now();
+        for asks in ["permission_request", "clarification_pending"] {
+            let mut follower = Follower::new(start);
+            // Nothing was asked, so the agent's own state calls for no read.
+            assert_eq!(
+                follower.event(&agent_status("working"), start, unread),
+                None
+            );
+            assert_eq!(
+                follower.event(&seen(asks), start, unread),
+                Some(Phase::Waiting)
+            );
+            assert_eq!(
+                follower.event(&agent_status("input_required"), start, unread),
+                None
+            );
+            // One answer of two: the run still waits for the other.
+            assert_eq!(
+                follower.event(&agent_status("working"), start, || status("input_required")),
+                Some(Phase::Waiting)
+            );
+            assert_eq!(
+                follower.event(&agent_status("working"), start, || status("running")),
+                Some(Phase::Running)
+            );
+            // It runs again: reads are spaced as before.
+            assert_eq!(
+                follower.event(&agent_status("working"), start, unread),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn an_answer_whose_status_cannot_be_read_is_read_again_at_the_next_sign_of_work() {
+        let start = Instant::now();
+        let mut follower = Follower::new(start);
+        follower.event(&seen("permission_request"), start, unread);
+        assert_eq!(
+            follower.event(&agent_status("working"), start, || None),
+            None
+        );
+        assert_eq!(
+            follower.event(&agent_status("working"), start, || status("running")),
+            Some(Phase::Running)
+        );
+    }
+
+    #[test]
     fn a_settled_run_is_reported_as_ended_at_once() {
         let start = Instant::now();
         assert_eq!(
-            Follower::new(start).event("thread_terminal", start, unread),
+            Follower::new(start).event(&seen("thread_terminal"), start, unread),
             Some(Phase::Ended)
         );
     }
