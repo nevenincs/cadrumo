@@ -34,13 +34,18 @@ def operation_family_name(family: str) -> str:
     return tr(f"operation.family.{family}")
 
 
+def served_operation_name(definition_id: str, *, language: str) -> str | None:
+    """Return the operation's action name in ``language``, or ``None`` when no catalogue words it."""
+    return lookup_translation(f"operation.definition.{definition_id}.name", locale=language)
+
+
 def served_operation_words(definition_id: str, *, language: OutputLanguage) -> tuple[str, str] | None:
     """Return the operation's name and description in ``language``, or ``None`` when either is unworded.
 
     A served read names a run of an operation that may no longer be registered;
     such a run has no words, and a frontend says so rather than show its identity.
     """
-    name = lookup_translation(f"operation.definition.{definition_id}.name", locale=language.value)
+    name = served_operation_name(definition_id, language=language.value)
     description = lookup_translation(f"operation.definition.{definition_id}.description", locale=language.value)
     return None if name is None or description is None else (name, description)
 
@@ -50,5 +55,6 @@ __all__ = [
     "operation_family",
     "operation_family_name",
     "operation_name",
+    "served_operation_name",
     "served_operation_words",
 ]

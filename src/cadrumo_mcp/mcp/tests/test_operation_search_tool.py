@@ -24,6 +24,9 @@ from cadrumo.application.ledger.attachment_mutation_operation import (
 )
 from cadrumo.application.operations.person_acts import declared_persons_acts
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
+from cadrumo.core.config import override_settings
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -513,7 +516,7 @@ async def test_search_rows_carry_what_selects_an_operation_without_the_request_s
         await adapter.close()
     operations = cast("list[dict[str, object]]", result["operations"])
     assert len(operations) == len(_PERMITTED_IDS)
-    summary = {"definition_id", "description", "subject_kind", "permitted_effects", "interaction_kinds"}
+    summary = {"definition_id", "name", "description", "subject_kind", "permitted_effects", "interaction_kinds"}
     for row in operations:
         # A row is a summary and nothing else: the contract and the request schema are left to describe.
         assert set(row) == summary | {"ephemeral_secret_required", "required", "signature"}
@@ -547,6 +550,41 @@ def test_a_search_row_names_the_fields_the_session_must_give(admission: McpAdmis
         "transaction_id: str, purchase_invoice_evidence_id?: str, attachment_ids?: [str], actor?: str, "
         "output_language?: 'es'|'en'|'ca'|'hu'"
     )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("language", [language.value for language in OutputLanguage])
+async def test_search_and_describe_serve_the_operations_name_in_the_sessions_language(language: str) -> None:
+    profile_id = uuid4()
+    client = AdmittedClient(profile_id, operation_search_tool_registry())
+    adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
+    # The profile stores no language here, so the settings default words the session.
+    with override_settings(cadrumo_output_language=language):
+        try:
+            async with connected_server_and_client_session(build_server(adapter)) as sdk:
+                found = (await sdk.call_tool("search", {})).structured_content
+                described = {
+                    definition_id: (
+                        await sdk.call_tool("describe", {"definition_id": definition_id})
+                    ).structured_content
+                    for definition_id in _PERMITTED_IDS
+                }
+        finally:
+            await adapter.close()
+
+    authored = {
+        definition_id: lookup_translation(f"operation.definition.{definition_id}.name", locale=language)
+        for definition_id in _PERMITTED_IDS
+    }
+    assert None not in authored.values()
+    assert found is not None
+    rows = cast("list[dict[str, object]]", found["operations"])
+    assert {row["definition_id"]: row["name"] for row in rows} == authored
+    assert {key: (reply or {})["name"] for key, reply in described.items()} == authored
+    # The name is wording beside the registered contract, which stays as registered.
+    for definition_id, reply in described.items():
+        registered = client.registry.lookup_public_contract(definition_id).definition_contract_digest
+        assert reply is not None and reply["description"]["contract"]["definition_contract_digest"] == registered
 
 
 class _WideScopeClient(AdmittedClient):

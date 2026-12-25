@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any, Final
 from uuid import UUID
 
+from cadrumo.application.operations.definition_wording import served_operation_name
 from cadrumo.application.operations.person_acts import operation_is_persons_act
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
 from cadrumo.application.operations.request_schema_wording import request_description_key
@@ -292,7 +293,8 @@ def operation_summary(
 ) -> dict[str, Any]:
     """Summarize one operation as a search row: what it is, and the facts that tell it from its neighbours.
 
-    A row is small so that a page of them is cheap to read. The members that
+    A row is small so that a page of them is cheap to read. ``name`` is what a
+    person reads for the operation, in ``language``. The members that
     carry a contract's own value keep the contract's name for it. ``required``
     names the payload's own fields a call must give, as ``describe`` shows the
     request schema to this session, and ``signature`` writes the whole payload
@@ -302,6 +304,9 @@ def operation_summary(
     """
     contract = description.contract
     row: dict[str, Any] = {"definition_id": contract.definition_id}
+    name = served_operation_name(contract.definition_id, language=language)
+    if name is not None:
+        row["name"] = name
     purpose = _first_paragraph(
         lookup_translation(request_description_key(contract.definition_id, "summary"), locale=language)
     )
