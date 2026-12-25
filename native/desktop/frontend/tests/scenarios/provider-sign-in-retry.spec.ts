@@ -652,12 +652,18 @@ test.describe("a start refused while the agent is stopped for a terminal sign-in
     const dialog = await startSignIn(target, shape);
     const progress = dialog.locator('[data-slot="sign-in-agent-stopping"]');
     await expect(progress).toBeVisible();
+    // One jump of the clock and the one start the window then makes by itself.
+    const retriedAfter = async (jump: string) => {
+      const before = starts(await signInCalls(target));
+      await target.clock.fastForward(jump);
+      await expect
+        .poll(async () => starts(await signInCalls(target)))
+        .toBeGreaterThan(before);
+    };
     // A stop that outlasts a minute on a loaded machine is still waited for.
-    for (let elapsed = 0; elapsed < 75_000; elapsed += 2_500)
-      await target.clock.runFor(2_500);
+    await retriedAfter("01:15");
     await expect(progress).toBeVisible();
-    for (let elapsed = 75_000; elapsed < 315_000; elapsed += 2_500)
-      await target.clock.runFor(2_500);
+    await retriedAfter("04:00");
     const alert = dialog.locator('p[role="alert"]').first();
     await expect(alert).toContainText(
       label("desktop.providers.sign_in_agent_still_running", {
@@ -673,9 +679,8 @@ test.describe("a start refused while the agent is stopped for a terminal sign-in
       }),
     ).toBeVisible();
     const given = starts(await signInCalls(target));
-    expect(given).toBeGreaterThan(1);
     // Retries stop at the bound: nothing more is started without the person.
-    await target.clock.runFor(15_000);
+    await target.clock.fastForward("00:15");
     expect(starts(await signInCalls(target))).toBe(given);
   });
 });
