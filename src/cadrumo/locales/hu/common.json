@@ -638,7 +638,7 @@
 "desktop.aeat_sync.messages.no": "Nem",
 "desktop.aeat_sync.messages.not_stated": "az AEAT nem közli",
 "desktop.aeat_sync.messages.notice.acceptance": "Elfogadom ezt a joghatást.",
-"desktop.aeat_sync.messages.notice.act": "Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez való hozzáférésnek számít (comparecencia en sede electrónica, a 39/2015. törvény 43. cikke).",
+"desktop.aeat_sync.messages.notice.act": "Ha megnyitod ezt az üzenetet az AEAT oldalán, az jogilag az üzenethez való hozzáférésnek számít (megjelenés az elektronikus irodában, a 39/2015. törvény 43. cikke).",
 "desktop.aeat_sync.messages.notice.effect": "Az üzenet ettől a pillanattól kézbesítettnek számít.",
 "desktop.aeat_sync.messages.notice.listed.acceptance": "Meg akarom nyitni ezt az üzenetet az AEAT-nél.",
 "desktop.aeat_sync.messages.notice.listed.effect": "A Cadrumo nem tudja megállapítani, hogy az üzenet megnyitásának van-e joghatása.",
@@ -10955,5 +10955,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "47c77f5b0250889a730e61d9bf6cf854320ccfba250a0dfb095abf5635c65bf3"
+"source_sha256": "2ad80b0d5b25c6f6d1adf1a5dc957360682e371dcef890aaea268d7e44433950"
 }

@@ -32,7 +32,7 @@ from .errors import LiveApplicationInputError
 from .notification_ports import NotificationDocumentProtocol, RemoteNotification, notified_by_access
 from .snapshot_base import SnapshotNotFoundError, SnapshotRepository
 
-ACCESS_NOTICE_VERSION: Final = "1"
+ACCESS_NOTICE_VERSION: Final = "2"
 """The version of the legal notice's text. Any change to the words of any language raises it."""
 
 
