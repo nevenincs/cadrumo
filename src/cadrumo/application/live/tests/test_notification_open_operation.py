@@ -344,7 +344,11 @@ def test_nothing_starts_without_the_known_page_the_current_notice_or_a_missing_p
 
 def test_the_request_needs_the_acceptance_itself() -> None:
     fields = {"profile_id": _PROFILE, "certificado_id": _MESSAGE}
-    fields |= {"notice": NotificationNotice.ACCESS, "notice_version": "1", "language": OutputLanguage.ES}
+    fields |= {
+        "notice": NotificationNotice.ACCESS,
+        "notice_version": ACCESS_NOTICE_VERSION,
+        "language": OutputLanguage.ES,
+    }
     for refused in ({}, {"accepted": False}):
         with pytest.raises(ValidationError):
             NotificationOpenRequest.model_validate({**fields, **refused})
@@ -362,6 +366,6 @@ def test_the_notice_version_changes_with_its_words() -> None:
         access_notice_text(notice, row, language) for notice in NotificationNotice for language in OutputLanguage
     )
     assert (ACCESS_NOTICE_VERSION, sha256_hex(words.encode())) == (
-        "1",
-        "5cdd8707e1254fa8127b66064af6dfd28ce8664ae1f40d1dbb65c1ba971b69b0",
+        "2",
+        "b83e788fb2585c5ec6d36a95fb6902756a9fb00647e69a68e7ad58b3f7229c39",
     )
