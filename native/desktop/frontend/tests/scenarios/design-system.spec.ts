@@ -1,5 +1,6 @@
 import { label as chromeLabel } from "../support/strings";
 import { openPanelTab } from "../support/panel";
+import { openCalendar } from "../support/scenarioRail";
 import { expect, test } from "@playwright/test";
 
 test("dialog limits respond to the shared overlay gutter", async ({ page }) => {
@@ -35,7 +36,12 @@ test("log column widths follow their shared token", async ({ page }) => {
 
 test("calendar month packing follows the shared minimum", async ({ page }) => {
   await page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
-  await page.keyboard.press("Control+Shift+D");
+  await openCalendar(page);
+  // Maximized, the months have room for more than one beside the list.
+  await page
+    .locator('[data-dock-header="docs"]')
+    .getByRole("button", { name: chromeLabel("desktop.dock.expand") })
+    .click();
   const months = page.locator(".calendar-months");
   await expect(months).toBeVisible();
   const tracks = () =>
@@ -57,7 +63,7 @@ test("calendar labels and windows share the canonical pill surface", async ({
   await page.goto(
     "/scenarios.html?scenario=signed-in&calendar=busy&latency=0&bar=off",
   );
-  await page.keyboard.press("Control+Shift+D");
+  await openCalendar(page);
   const label = page
     .locator('[data-slot="badge"][data-variant="neutral"]')
     .first();
