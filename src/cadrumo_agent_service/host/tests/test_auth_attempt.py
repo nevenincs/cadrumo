@@ -52,6 +52,7 @@ def test_revoked_attempt_closes_without_creating_a_process_or_profile(tmp_path: 
 def _exchange_attempt(valid: Event) -> AuthAttempt:
     attempt = AuthAttempt.__new__(AuthAttempt)
     attempt.id = str(uuid4())
+    attempt.log_ref = "00000000-0000-4000-8000-000000000002"
     attempt._lane = "example_cli"
     attempt._protocol = AuthProtocol("example")
     attempt._valid = valid.is_set
@@ -60,7 +61,7 @@ def _exchange_attempt(valid: Event) -> AuthAttempt:
     attempt._withdrawn = False
     attempt._progress = SignInProgress()
     attempt._observed = time.monotonic()
-    attempt._deadline = time.monotonic() + 305
+    attempt._sign_in_ends = time.monotonic() + auth_attempt_module.SIGN_IN_SECONDS
     attempt._snapshot = snapshot(attempt.id, attempt._lane, "starting")
     return attempt
 
@@ -161,7 +162,7 @@ def test_code_submission_refuses_revoked_cancelled_or_out_of_state(state: str) -
     elif state == "cancelled":
         attempt.cancel()
     elif state == "timeout":
-        attempt._deadline = time.monotonic() - 1
+        attempt._sign_in_ends = time.monotonic() - 1
     elif state == "disconnected":
         attempt._observed = time.monotonic() - 16
     else:
@@ -308,12 +309,38 @@ def test_a_helper_failure_keeps_the_helper_cause_through_the_exchange() -> None:
     assert attempt._exchange(stream, queue) == ("failed", "provider_error", "cli_reported_error")
 
 
-def test_an_exchange_past_its_deadline_is_a_timed_out_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_exchange_past_its_limit_is_a_timed_out_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     valid = Event()
     valid.set()
     attempt = _exchange_attempt(valid)
-    monkeypatch.setattr(auth_attempt_module, "EXCHANGE_SECONDS", -1)
+    monkeypatch.setattr(auth_attempt_module, "SIGN_IN_SECONDS", -60)
     assert attempt._exchange(io.BytesIO(), Queue()) == ("failed", "timeout", "timed_out")
+
+
+def test_a_person_has_fifteen_minutes_to_sign_in() -> None:
+    assert auth_attempt_module.SIGN_IN_SECONDS == 15 * 60
+
+
+def test_a_live_attempt_serves_the_time_left_and_an_ended_one_serves_none() -> None:
+    valid = Event()
+    valid.set()
+    attempt = _exchange_attempt(valid)
+
+    # Before the helper starts the person has the whole limit, however long the preparation takes.
+    attempt._sign_in_ends = None
+    assert attempt.observe()["remaining_seconds"] == auth_attempt_module.SIGN_IN_SECONDS
+
+    attempt._sign_in_ends = time.monotonic() + 60
+    left = attempt.observe()["remaining_seconds"]
+    assert isinstance(left, int)
+    assert 0 < left <= 60
+
+    # The helper is given a moment past the limit to report its own timeout: nothing is left by then.
+    attempt._sign_in_ends = time.monotonic() - 2
+    assert attempt.observe()["remaining_seconds"] == 0
+
+    attempt._snapshot = attempt._served(("failed", "timeout", "timed_out"))
+    assert "remaining_seconds" not in attempt.observe()
 
 
 def test_a_failed_preparation_is_an_agent_stop_failure(tmp_path: Path) -> None:

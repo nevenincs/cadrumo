@@ -385,6 +385,10 @@ pub struct SignInSnapshot {
     pub url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_code: Option<String>,
+    /// The whole seconds the person still has to finish signing in, on an
+    /// attempt that has not ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining_seconds: Option<u32>,
 }
 
 /// A provider's identifier: a lower-case token the product's command line
@@ -499,7 +503,10 @@ impl SignInSnapshot {
                 .user_code
                 .as_ref()
                 .is_none_or(|code| browser_event && valid_user_code(code)))
-            && (!terminal_event || self.url.is_none() && self.user_code.is_none());
+            && (!terminal_event
+                || self.url.is_none()
+                    && self.user_code.is_none()
+                    && self.remaining_seconds.is_none());
         if valid { Ok(self) } else { Err(protocol()) }
     }
 }
@@ -1158,7 +1165,8 @@ mod tests {
             "provider":"codex_cli",
             "event":"browser_action",
             "url":"https://auth.openai.com/oauth/authorize?state=opaque",
-            "user_code":"A1-B2"
+            "user_code":"A1-B2",
+            "remaining_seconds":899
         });
         let parsed = sign_in_snapshot(
             success(active.clone()),
@@ -1170,6 +1178,7 @@ mod tests {
         assert_eq!(sent["event"], "browser_action");
         assert_eq!(sent["url"], active["url"]);
         assert_eq!(sent["user_code"], "A1-B2");
+        assert_eq!(sent["remaining_seconds"], 899);
 
         let mut code_required = active.clone();
         code_required["event"] = json!("authorization_code_required");
@@ -1227,6 +1236,8 @@ mod tests {
             json!({"attempt_id":"123e4567-e89b-42d3-a456-426614174000","provider":"codex_cli","event":"browser_action","url":"https://auth.openai.com/?%63ode=secret"}),
             json!({"attempt_id":"123e4567-e89b-42d3-a456-426614174000","provider":"codex_cli","event":"browser_action","url":"https://auth.openai.com/","user_code":"bad code"}),
             json!({"attempt_id":"123e4567-e89b-42d3-a456-426614174000","provider":"codex_cli","event":"browser_action","url":"https://auth.openai.com/","unexpected":"not forwarded"}),
+            json!({"attempt_id":"123e4567-e89b-42d3-a456-426614174000","provider":"codex_cli","event":"started","remaining_seconds":-1}),
+            json!({"attempt_id":"123e4567-e89b-42d3-a456-426614174000","provider":"codex_cli","event":"failed","reason":"timeout","remaining_seconds":0}),
         ] {
             assert_eq!(
                 sign_in_failure(sign_in_snapshot(success(invalid.clone()), None, None))["code"],

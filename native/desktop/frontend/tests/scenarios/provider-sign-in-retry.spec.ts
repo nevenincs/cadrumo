@@ -413,98 +413,89 @@ for (const shape of SHAPES) {
       await expect(alert).not.toHaveAttribute("data-log-ref", /.*/);
     });
 
-    test("the window's own timeout says the last cause and log reference it was told, and none it was not", async ({
+    test("the time left is the service's, and only the service ends the attempt, which then says to start again", async ({
       page: target,
     }) => {
       await target.clock.install();
       await prepare(target, shape);
       const dialog = await startSignIn(target, shape);
       const dead = await observedAttempt(target);
+      const left = dialog.locator('[data-slot="sign-in-time-left"]');
+      const serve = (seconds: number) =>
+        target.evaluate(
+          (remaining) =>
+            window.__scenarioProviderSignIn!.noteCurrentAttempt({
+              remaining_seconds: remaining,
+            }),
+          seconds,
+        );
+      await serve(725);
+      await target.clock.runFor(1_500);
+      await expect(left).toHaveText(
+        label("desktop.providers.sign_in_time_left", { time: "12:05" }),
+      );
+      const place = await left.boundingBox();
+      // The window's clock ends nothing: the attempt lives as long as the
+      // service serves it.
+      await target.clock.fastForward("30:00");
+      await serve(9);
+      await target.clock.runFor(1_500);
+      await expect(left).toHaveText(
+        label("desktop.providers.sign_in_time_left", { time: "0:09" }),
+      );
+      expect(await left.boundingBox()).toEqual(place);
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+
       await target.evaluate(
         (logRef) =>
-          window.__scenarioProviderSignIn!.noteCurrentAttempt({
-            cause: "login_not_completed",
+          window.__scenarioProviderSignIn!.failCurrentAttempt({
+            reason: "timeout",
+            cause: "timed_out",
             next_step: "retry",
             log_ref: logRef,
           }),
         LOG_REF,
       );
-      // The next status read carries the note.
-      const reads = async () =>
+      await target.clock.runFor(1_500);
+      const alert = dialog.locator('p[role="alert"]').first();
+      await expect(alert).toHaveText(
+        label("desktop.providers.sign_in_timeout"),
+      );
+      await expect(alert).toHaveAttribute("data-reason", "timeout");
+      await expect(alert).toHaveAttribute("data-cause", "timed_out");
+      await expectLogRef(dialog);
+      await expect(left).toHaveCount(0);
+      await expect(
+        dialog.getByRole("button", {
+          name: label("desktop.providers.sign_in_retry"),
+        }),
+      ).toBeEnabled();
+      // The service had already ended it: the window has nothing to cancel.
+      expect(
         (await signInCalls(target)).filter(
-          (call) => call.op === "status" && call.attempt_id === dead,
-        ).length;
-      const before = await reads();
-      await target.clock.runFor(2_500);
-      await expect.poll(reads).toBeGreaterThan(before);
-      await target.clock.fastForward("05:10");
-      const alert = dialog.locator('p[role="alert"]').first();
-      await expect(alert).toContainText(
-        label("desktop.providers.sign_in_timeout"),
-      );
-      await expect(alert).toHaveAttribute("data-reason", "timeout");
-      await expect(alert).toHaveAttribute("data-cause", "login_not_completed");
-      await expect(alert).toHaveAttribute("data-next-step", "retry");
-      await expect(alert).toHaveAttribute("data-log-ref", LOG_REF);
-      await expect(dialog).toContainText(
-        label("desktop.providers.sign_in_cause.login_not_completed"),
-      );
-      await expect(dialog).toContainText(
-        label("desktop.providers.next_step.retry"),
-      );
-      await expectLogRef(dialog);
+          (call) => call.op === "cancel" && call.attempt_id === dead,
+        ),
+      ).toHaveLength(0);
     });
 
-    test("a timeout shows what the cancel it sends is answered with, and invents nothing when nothing is said", async ({
+    test("status reads that time out are a lost contact, not the end of the person's time", async ({
       page: target,
     }) => {
       await target.clock.install();
       await prepare(target, shape);
       const dialog = await startSignIn(target, shape);
       await observedAttempt(target);
-      await target.evaluate(
-        (logRef) =>
-          window.__scenarioProviderSignIn!.answerNextCancelWith({
-            cause: "cleanup_unconfirmed",
-            next_step: "close_other_sign_in",
-            log_ref: logRef,
-          }),
-        LOG_REF,
+      await target.evaluate(() =>
+        window.__scenarioProviderSignIn!.failNextStatus("timeout", {}, 1_000),
       );
-      await target.clock.fastForward("05:10");
       const alert = dialog.locator('p[role="alert"]').first();
-      await expect(alert).toContainText(
-        label("desktop.providers.sign_in_timeout"),
-      );
-      await expect(alert).toHaveAttribute("data-cause", "cleanup_unconfirmed");
-      await expect(alert).toHaveAttribute("data-log-ref", LOG_REF);
-      await expect(dialog).toContainText(
-        label("desktop.providers.sign_in_cause.cleanup_unconfirmed"),
-      );
-      await expectLogRef(dialog);
-    });
-
-    test("a timeout of an attempt about which nothing was said states no cause", async ({
-      page: target,
-    }) => {
-      await target.clock.install();
-      await prepare(target, shape);
-      const dialog = await startSignIn(target, shape);
-      await observedAttempt(target);
-      await target.clock.fastForward("05:10");
-      const alert = dialog.locator('p[role="alert"]').first();
-      await expect(alert).toContainText(
-        label("desktop.providers.sign_in_timeout"),
-      );
-      await expect(alert).toHaveAttribute("data-reason", "timeout");
-      await expect(alert).not.toHaveAttribute("data-cause", /.*/);
-      await expect(alert).not.toHaveAttribute("data-log-ref", /.*/);
-      await expect(dialog.locator('[data-slot="sign-in-log-ref"]')).toHaveCount(
-        0,
-      );
-      await expect(dialog.locator('[data-slot="sign-in-advice"]')).toHaveCount(
-        0,
-      );
+      await expect
+        .poll(async () => {
+          await target.clock.runFor(1_000);
+          return alert.count();
+        })
+        .toBe(1);
+      await expect(alert).toHaveAttribute("data-reason", "host_disconnected");
     });
 
     test("a refused code says why, and Retry starts afresh without asking about the abandoned attempt", async ({

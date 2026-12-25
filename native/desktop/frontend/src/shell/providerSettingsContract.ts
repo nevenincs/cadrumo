@@ -192,4 +192,6 @@ export type ProviderSignInSnapshot = {
   url?: string | null;
   /** Device-flow code; shown only while this attempt is active. */
   user_code?: string | null;
+  /** The whole seconds the person still has to finish signing in; present only while the attempt is active. */
+  remaining_seconds?: number | null;
 };

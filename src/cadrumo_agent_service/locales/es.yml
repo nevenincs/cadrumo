@@ -714,7 +714,10 @@ desktop:
     sign_in_starting: Iniciando sesión…
     sign_in_success: Has iniciado sesión en {provider}.
     sign_in_success_title: 'Inicio de sesión completado: {provider}'
-    sign_in_timeout: El inicio de sesión tardó demasiado y se canceló.
+    sign_in_time_left: 'Tiempo restante para iniciar sesión: {time}'
+    sign_in_timeout: 'Se acabó el tiempo para iniciar sesión, así que el inicio de
+      sesión se canceló. Cualquier página del proveedor que siga abierta en tu navegador
+      ya no funciona: vuelve a empezar aquí.'
     sign_in_title: Iniciar sesión con {provider}
     sign_in_unavailable: Aún no puedes iniciar sesión en {provider} desde Cadrumo.
     sign_in_unsupported_browser: El inicio de sesión de {provider} en el navegador

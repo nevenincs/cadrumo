@@ -159,6 +159,8 @@ export type ProviderSignInFixtureDetail = {
   status_cause?: string;
   /** The diagnostic id the host wrote the failure under in its log. */
   log_ref?: string;
+  /** The seconds the service says a live attempt still has. */
+  remaining_seconds?: number;
 };
 
 /** What a refused call carries beside its code, as a host sends it on the
@@ -266,8 +268,6 @@ export type ProviderSignInFixtureControls = {
   /** The current attempt, still active, is reported with `detail` beside its
    * event from the next status read on, as a host may while it works. */
   noteCurrentAttempt: (detail: ProviderSignInFixtureDetail) => void;
-  /** The next cancel is answered with `detail` beside its still-active event. */
-  answerNextCancelWith: (detail: ProviderSignInFixtureDetail) => void;
 };
 
 // React StrictMode may evaluate the scenario host factory twice in dev mode.
@@ -306,7 +306,6 @@ let completeDeferredOpenExternal: ((fail: boolean) => void) | null = null;
 let fixtureAttemptNumber = 0;
 let fixtureAttempt: ProviderSignInSnapshot | null = null;
 let fixtureCancelRequestedFor: string | null = null;
-let fixtureCancelDetail: ProviderSignInFixtureDetail | null = null;
 let rejectNextSettingsRead: ProviderSignInFixtureRefusal | null = null;
 let rejectNextSave: {
   code: string;
@@ -415,7 +414,6 @@ export function providerSettingsFixture({
   fixtureAttemptNumber = 0;
   fixtureAttempt = null;
   fixtureCancelRequestedFor = null;
-  fixtureCancelDetail = null;
   rejectNextSettingsRead = null;
   rejectNextSave = null;
   rejectNextSignOut = null;
@@ -455,17 +453,12 @@ export function providerSettingsFixture({
   };
 
   const AUTH_URL = "https://provider.example/sign-in";
-  const cancelReply = (target: ProviderSignInSnapshot) => {
-    const detail = fixtureCancelDetail ?? {};
-    fixtureCancelDetail = null;
-    return {
-      attempt_id: target.attempt_id,
-      provider: target.provider,
-      event: "browser_action" as const,
-      // What a host sends beside the event; the window checks it.
-      ...(detail as Partial<ProviderSignInSnapshot>),
-    };
-  };
+  const cancelReply = (target: ProviderSignInSnapshot) => ({
+    attempt_id: target.attempt_id,
+    provider: target.provider,
+    event: "browser_action" as const,
+    remaining_seconds: target.remaining_seconds,
+  });
   const signInControls: ProviderSignInFixtureControls = {
     rejectNextSave(code, detail = {}) {
       rejectNextSave = { code, detail };
@@ -605,9 +598,6 @@ export function providerSettingsFixture({
         ...(detail as Partial<ProviderSignInSnapshot>),
       };
     },
-    answerNextCancelWith(detail) {
-      fixtureCancelDetail = detail;
-    },
   };
   const makeAttempt = async (
     provider: string,
@@ -661,6 +651,8 @@ export function providerSettingsFixture({
           ...(method !== "device"
             ? { url: AUTH_URL }
             : { user_code: "EXAMPLE-1234" }),
+          // A made-up time left; the service's own limit is the service's.
+          remaining_seconds: 754,
         };
     fixtureCancelRequestedFor = null;
     return fixtureAttempt;
@@ -742,6 +734,7 @@ export function providerSettingsFixture({
         attempt_id: attemptId,
         provider: fixtureAttempt.provider,
         event: "started",
+        remaining_seconds: fixtureAttempt.remaining_seconds,
       };
       return fixtureAttempt;
     },

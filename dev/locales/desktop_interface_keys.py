@@ -1361,6 +1361,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.providers.sign_in_retry_refresh_failed",
         "desktop.providers.sign_in_starting",
         "desktop.providers.sign_in_success_title",
+        "desktop.providers.sign_in_time_left",
         "desktop.providers.sign_in_timeout",
         "desktop.providers.sign_in_title",
         "desktop.providers.sign_in_unavailable",

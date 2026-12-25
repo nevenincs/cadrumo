@@ -679,7 +679,9 @@ desktop:
     sign_in_starting: Starting sign-in…
     sign_in_success: Signed in to {provider}.
     sign_in_success_title: 'Sign-in complete: {provider}'
-    sign_in_timeout: Sign-in took too long and was cancelled.
+    sign_in_time_left: 'Time left to sign in: {time}'
+    sign_in_timeout: 'The time to sign in ran out, so the sign-in was cancelled. Any
+      provider page still open in your browser no longer works: start again here.'
     sign_in_title: Sign in to {provider}
     sign_in_unavailable: Signing in to {provider} from Cadrumo isn't available yet.
     sign_in_unsupported_browser: Browser sign-in with {provider} couldn't continue

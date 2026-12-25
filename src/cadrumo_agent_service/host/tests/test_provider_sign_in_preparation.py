@@ -29,7 +29,7 @@ from ...providers.application.contracts import (
 from ...providers.application.tests.synthetic_catalog import synthetic_catalog
 from ...providers.domain.record import LocalEngine
 from ...service import AgentService
-from ..auth_attempt import AuthAttempt
+from ..auth_attempt import SIGN_IN_SECONDS, AuthAttempt
 from ..launch_environment import EXTERNAL_BIN_DIRECTORIES_VARIABLE, HOSTED_ROOT_VARIABLE
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -340,7 +340,7 @@ def test_connect_asks_for_causes_confirms_status_and_forgets_reads_at_both_ends(
     )
     service._login_status = _CountingProbe(context=lambda: None)
     service.admin("connect", provider="example_cli", expected_revision="0" * 64, method="browser")
-    assert captured["arguments"][-3:] == ("--timeout", "300", "--causes")
+    assert captured["arguments"][-3:] == ("--timeout", str(SIGN_IN_SECONDS), "--causes")
     assert _CountingProbe.forgotten == 1
     captured["settled"]()
     assert _CountingProbe.forgotten == 2
