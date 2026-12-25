@@ -4568,6 +4568,70 @@
         }
       }
     },
+    "/v1/conversations/{conversation_id}/prepare": {
+      "post": {
+        "summary": "Conversation Prepare Endpoint",
+        "description": "Prepare an opened conversation so that its first message is answered sooner.\n\n``conversation_id`` is the id its first run will bear, or for a reopened\nconversation the id it has. The answer comes at once and the work goes on\nbehind it: the tool servers are listed, the conversation's worker is\nstarted and, on a lane that can, the provider's session is opened. No model\nis asked anything, and no run, history entry or stored row is made. The\nnext run start is the same with or without this, and only sooner with it.\n\nAsking again says how far it has come. Another agent in the request\nreplaces what was prepared. One conversation nobody has written in is kept\nprepared at a time: preparing another ends it, unless files are attached to\nit or its first run is being started. It is ended by itself when no message\ncomes (``CADRUMO_AGENT_CONVERSATION_PREPARED_TIMEOUT_SECONDS``).\n\nOnly a workspace or a mode a run start would refuse is refused here.\nAnything else is ``not_prepared`` with a reason code, and is not an error\nto show to the person.",
+        "operationId": "conversation_prepare_endpoint_v1_conversations__conversation_id__prepare_post",
+        "security": [
+          {
+            "GatewayServiceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPreparationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPreparationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway service token."
+          },
+          "503": {
+            "description": "Gateway service token is not configured."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/skills": {
       "get": {
         "summary": "Skill List Endpoint",
@@ -4804,6 +4868,52 @@
             }
           }
         }
+      }
+    },
+    "/v1/host/sign-out-signal": {
+      "post": {
+        "summary": "Sign Out Signal Endpoint",
+        "description": "Take the host's word that the person is about to be signed out, or is not.\n\nOnly the host may say so, on its own token. The answer is given at once: the\nturns it concerns are held and stopped by their workers, and the host signs\nthe person out at the deadline whatever becomes of them. A signal repeated,\nlate, or withdrawing one never heard changes nothing.",
+        "operationId": "sign_out_signal_endpoint_v1_host_sign_out_signal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignOutSignalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or invalid gateway service token."
+          },
+          "503": {
+            "description": "Gateway service token is not configured."
+          },
+          "403": {
+            "description": "The host's own token is not presented"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "GatewayServiceToken": []
+          }
+        ]
       }
     },
     "/health": {
@@ -6207,6 +6317,81 @@
         ],
         "title": "ConversationLaneUnreadableRefusalDetail",
         "description": "Why a continuing run was refused because its lane could not be read.\n\nThe run being continued holds a record of the provider and transport it\nran on, and the record cannot be read. The conversation's lane is then not\nknown, so no lane is chosen for it and none is allowed to change. Nothing\nwas started. A run stored before lanes were recorded holds no record and is\nnot refused."
+      },
+      "ConversationPreparationRequest": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentSpec",
+            "description": "The agent as the run start would name it, workspace included."
+          },
+          "continues_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continues Run Id",
+            "description": "For a reopened conversation, the settled run its next run will continue. Left out for a conversation that has no run yet."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent"
+        ],
+        "title": "ConversationPreparationRequest",
+        "description": "Say which agent an opened conversation's next message would be sent to."
+      },
+      "ConversationPreparationResponse": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version",
+            "default": "v1"
+          },
+          "conversation_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$",
+            "title": "Conversation Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PreparationStatus",
+            "description": "preparing while it runs; ready once the next message would find it; not_prepared when it was not done, which costs the next message nothing but the time it would have saved."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why it was not prepared, as a code for a log and not for the person, who has asked for nothing yet; or in_use when a run of the conversation already has its worker."
+          },
+          "session_open": {
+            "type": "boolean",
+            "title": "Session Open",
+            "description": "Whether the provider's session is open. A lane that opens it with the first message is ready without one.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "status"
+        ],
+        "title": "ConversationPreparationResponse",
+        "description": "How far the conversation's early start has come."
       },
       "ConversationTitleRefusalDetail": {
         "properties": {
@@ -8331,6 +8516,14 @@
         ],
         "title": "PlatformUrls",
         "description": "A provider's public pages and endpoints.\n\nAttributes:\n    docs_url: The vendor documentation the lanes were configured from.\n    models_url: The vendor's model-list endpoint, where one is published.\n    status: Where the vendor publishes its service status."
+      },
+      "PreparationStatus": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "ready",
+          "not_prepared"
+        ]
       },
       "ProgramStart": {
         "properties": {
@@ -10888,11 +11081,12 @@
           "running",
           "recovery_required",
           "completed",
+          "paused",
           "failed",
           "cancelled"
         ],
         "title": "SemanticPhase",
-        "description": "What a run is product-visibly doing, in terms that name no graph node.\n\nThe one vocabulary for a run's semantic position, served on run-status as\n``semantic_phase``, on the run-start acknowledgement as ``semantic_status``,\nand stamped onto progress frames. A run that has not dispatched is\n``STARTING``; one that is executing is ``RUNNING``. The terminal members\ncollapse the lifecycle pairs a product reader cannot act on separately: an\narchived run reads ``COMPLETED`` and a cancelling one reads ``CANCELLED``,\nbecause the distinction is a lifecycle fact and this vocabulary is a\nproduct one.\n\n``RECOVERY_REQUIRED`` is the only member that is not a position: it says the\nrun cannot advance until it is repaired, which is what a reader needs before\nany phase detail matters."
+        "description": "What a run is product-visibly doing, in terms that name no graph node.\n\nThe one vocabulary for a run's semantic position, served on run-status as\n``semantic_phase``, on the run-start acknowledgement as ``semantic_status``,\nand stamped onto progress frames. A run that has not dispatched is\n``STARTING``; one that is executing is ``RUNNING``. The terminal members\ncollapse the lifecycle pairs a product reader cannot act on separately: an\narchived run reads ``COMPLETED`` and a cancelling one reads ``CANCELLED``,\nbecause the distinction is a lifecycle fact and this vocabulary is a\nproduct one. ``PAUSED`` is a run that ended early because the person's\nsign-in to the host was about to end; a new message continues it.\n\n``RECOVERY_REQUIRED`` is the only member that is not a position: it says the\nrun cannot advance until it is repaired, which is what a reader needs before\nany phase detail matters."
       },
       "ServiceStateResponse": {
         "properties": {
@@ -11199,6 +11393,51 @@
         ],
         "title": "SharedAttachmentReference",
         "description": "One file of the run's conversation a message shares, by name."
+      },
+      "SignOutKind": {
+        "type": "string",
+        "enum": [
+          "approaching",
+          "withdrawn"
+        ],
+        "title": "SignOutKind",
+        "description": "What one signal of the host says about a sign-out."
+      },
+      "SignOutSignalRequest": {
+        "properties": {
+          "signal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Signal Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SignOutKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/_SignOutReason"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deadline"
+          },
+          "seconds_left": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seconds Left"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal_id",
+          "kind",
+          "reason",
+          "deadline",
+          "seconds_left"
+        ],
+        "title": "SignOutSignalRequest",
+        "description": "One signal: a sign-out approaches, or the one announced is withdrawn.\n\nA withdrawal repeats the announcement's id, reason and deadline."
       },
       "SkillDetailRecord": {
         "properties": {
@@ -12134,6 +12373,7 @@
           "cancelling",
           "cancelled",
           "completed",
+          "paused",
           "failed",
           "archived",
           "repair_needed",
@@ -12545,6 +12785,15 @@
         ],
         "title": "WorkerLifecycleState",
         "description": "The gateway-owned worker's rung on the cold-to-execution ladder.\n\n``cold`` is the pre-demand resting state: no worker exists yet and one is\nstartable on first execution demand. It is informational, never degradation.\n``starting`` is the single-flight startup window, ``ready`` is an up and\nreachable worker, and ``unavailable`` is a worker that started but is down or\nrestarting after demand."
+      },
+      "_SignOutReason": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "absolute_limit"
+        ],
+        "title": "_SignOutReason",
+        "description": "Why the host is about to sign the person out."
       }
     },
     "securitySchemes": {

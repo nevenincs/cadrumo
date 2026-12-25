@@ -45,7 +45,7 @@ impl Phase {
     fn of(status: &Value) -> Self {
         match status.get("status").and_then(Value::as_str) {
             Some("running") => Self::Running,
-            Some("completed" | "failed" | "cancelled" | "archived") => Self::Ended,
+            Some("completed" | "failed" | "cancelled" | "paused" | "archived") => Self::Ended,
             _ => Self::Waiting,
         }
     }
@@ -214,6 +214,7 @@ mod tests {
             (Some(json!({"status": "unheard_of"})), Some(Phase::Waiting)),
             (Some(json!({})), Some(Phase::Waiting)),
             (Some(json!({"status": "failed"})), Some(Phase::Ended)),
+            (Some(json!({"status": "paused"})), Some(Phase::Ended)),
             // A status that cannot be read says nothing.
             (None, None),
         ] {

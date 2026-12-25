@@ -841,6 +841,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.agent.reply_deleting",
         "desktop.agent.reply_failed",
         "desktop.agent.reply_in_progress",
+        "desktop.agent.reply_paused",
         "desktop.agent.reply_queued",
         "desktop.agent.reply_reconciling",
         "desktop.agent.reply_repair_needed",

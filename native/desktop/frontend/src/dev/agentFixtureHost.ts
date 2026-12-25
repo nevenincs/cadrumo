@@ -85,6 +85,8 @@ import {
   LINK_REPLIES,
   LINK_TO,
   MODEL_DOES_NOT_FIT,
+  PAUSED_BY_SIGN_OUT,
+  PAUSED_WORDS,
   PROVIDER_CREDENTIAL_MISSING,
   RICH,
   RICH_REPLY,
@@ -491,6 +493,15 @@ export function fixtureAgent({
       schedule(held, [started(held), () => settle(held.run.id, "failed", why)]);
       return;
     }
+    if (PAUSED_BY_SIGN_OUT.test(text)) {
+      // The sign-in is ending: the agent keeps what it wrote and stops.
+      schedule(held, [
+        started(held),
+        ...write(held, PAUSED_WORDS),
+        () => settle(held.run.id, "paused"),
+      ]);
+      return;
+    }
     if (asks === "questions") {
       const request_id = id("q");
       schedule(held, [
@@ -691,7 +702,7 @@ export function fixtureAgent({
    * its final status, and the stream says so. */
   const settle = (
     replyId: string,
-    end: "completed" | "failed" | "cancelled",
+    end: "completed" | "failed" | "cancelled" | "paused",
     why: {
       provider_condition?: NonNullable<FixtureRun["provider_condition"]>;
       failure_reason?: string;

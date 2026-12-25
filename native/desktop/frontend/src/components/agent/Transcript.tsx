@@ -285,6 +285,11 @@ const AgentTurn = memo(function AgentTurn({
             {t("desktop.agent.stopped")}
           </p>
         )}
+        {state === "paused" && (
+          <p className="text-sm text-muted-foreground">
+            {t("desktop.agent.reply_paused")}
+          </p>
+        )}
         {state === "failed" && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md bg-accent px-3 py-2">
             <p className="flex min-w-0 flex-1 basis-40 items-start gap-2 text-sm text-foreground wrap-anywhere">

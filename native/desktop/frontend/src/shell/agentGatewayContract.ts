@@ -294,6 +294,7 @@ export type ThreadStatus =
   | "cancelling"
   | "cancelled"
   | "completed"
+  | "paused"
   | "failed"
   | "archived"
   | "repair_needed"

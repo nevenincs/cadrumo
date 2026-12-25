@@ -338,12 +338,14 @@ export type AgentStreamEvent =
    * its own successful answer, or when the run settles with it pending. */
   | { type: "resolved"; reply_id: string; request_id: string }
   /** The agent's `thread_terminal` frame: the run's final status, and for a
-   * failed run its provider condition and reason. It is not sent between a
+   * failed run its provider condition and reason. A run is `paused` when the
+   * agent ended it because the person's sign-in was ending: what it wrote is
+   * kept, and the next message continues it. The frame is not sent between a
    * turn and a message queued behind it. */
   | {
       type: "settled";
       reply_id: string;
-      status: "completed" | "failed" | "cancelled";
+      status: "completed" | "failed" | "cancelled" | "paused";
       provider_condition?: ProviderCondition | null;
       failure_reason?: string | null;
     }

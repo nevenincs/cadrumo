@@ -284,6 +284,30 @@ test("a lost stream is recovered by reading again and watching anew", async ({
   ]);
 });
 
+test("a reply ended because the sign-in was ending keeps its text and says how to go on, and a message goes on", async ({
+  page: target,
+}) => {
+  scenarioOnly("the scenario host ends a reply early when it is asked to");
+  await open(target);
+  await send(target, "Revisa las facturas antes de cerrar la sesión.");
+  const paused = agentTurns(target);
+  await expect(paused).toHaveCount(1);
+  await expect(paused).toContainText("He revisado las facturas de enero.");
+  await expect(paused).toContainText(label("desktop.agent.reply_paused"));
+  await expect(paused).not.toContainText(label("desktop.agent.reply_failed"));
+  await expect(conversation(target)).not.toContainText(
+    label("desktop.agent.working"),
+  );
+  // Nothing goes on by itself; the person's next message does.
+  await send(target, "Sigue");
+  await expect(agentTurns(target)).toHaveCount(2);
+  await settled(target);
+  await expect(agentTurns(target).last()).toContainText(replyTo("Sigue"));
+  await expect(agentTurns(target).first()).toContainText(
+    label("desktop.agent.reply_paused"),
+  );
+});
+
 test("a tool that failed is shown as failed", async ({ page: target }) => {
   scenarioOnly("the scenario host fails a tool when it is asked to");
   await open(target);

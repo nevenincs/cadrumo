@@ -260,6 +260,8 @@ desktop:
     reply_deleting: Being deleted
     reply_failed: This reply didn't finish.
     reply_in_progress: A reply is still in progress.
+    reply_paused: The reply stopped because your sign-in was ending. Its text is kept;
+      send a message to continue.
     reply_queued: 'Messages waiting: {count}'
     reply_reconciling: Checking…
     reply_repair_needed: Interrupted

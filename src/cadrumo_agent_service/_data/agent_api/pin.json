@@ -1,6 +1,6 @@
 {
   "source": "cadrumo-agent",
   "path": "openapi.json",
-  "commit": "79985dfa8612f945a25385b6499e159a13aeb636",
-  "sha256": "bf06f53ea02c068f38fa41ffe44a56afafdfbf16a9c59f43ff786e3891c02160"
+  "commit": "35cc47b3ed1b5cba3000711cbb80cf20a63cadf5",
+  "sha256": "b4df8bd72083a8db535edf47bbc5ddb612a30251cca5e51247baec4e1742accb"
 }

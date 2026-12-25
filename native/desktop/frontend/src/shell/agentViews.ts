@@ -293,6 +293,8 @@ function replyState(status: ThreadStatus | null): AgentReplyState {
       return "working";
     case "cancelled":
       return "stopped";
+    case "paused":
+      return "paused";
     case "failed":
       return "failed";
     case "completed":

@@ -148,6 +148,7 @@ export function runStateWords(
     case "input_required":
     case "cancelled":
     case "completed":
+    case "paused":
     case "failed":
     case "archived":
       return null;

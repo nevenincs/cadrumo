@@ -322,6 +322,11 @@ def _reply(**fields: object) -> bytes:
             id="does-not-fit-mid-turn",
         ),
         pytest.param(
+            _reply(status="paused", reply='{"total": 1', failure_reason=None),
+            ModelRunRefusal(code=ModelRunRefusalCode.RUN_FAILED),
+            id="paused-before-a-sign-out-leaves-no-answer",
+        ),
+        pytest.param(
             _reply(provider_condition="no_answer", failure_reason="no_answer"),
             ModelRunRefusal(code=ModelRunRefusalCode.OUTPUT_INVALID),
             id="no-answer",

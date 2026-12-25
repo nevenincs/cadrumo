@@ -351,6 +351,31 @@ test.describe("a run, in words", () => {
     ).toMatchObject({ kind: "agent", text: "", state: "stopped" });
   });
 
+  test("that ended because the sign-in was ending keeps its text and reads as neither stopped nor failed", () => {
+    const { live, reread, resubscribe } = applyStreamEvent(
+      withHistory(
+        NO_TURNS,
+        [
+          person("r1", "Hola"),
+          { kind: "agent", id: "m1", reply_id: "r1", text: "Hecho a medias." },
+          reply("r1", "running"),
+        ],
+        nothingPending,
+      ),
+      { type: "settled", reply_id: "r1", status: "paused" },
+    );
+    expect(reread).toBe(true);
+    // The stream ended with the run: it is not lost and is not opened again.
+    expect(resubscribe).toBe(false);
+    const last = transcriptItems(live.turns, "en", t, NOW).at(-1);
+    expect(last).toMatchObject({
+      kind: "agent",
+      text: "Hecho a medias.",
+      state: "paused",
+    });
+    expect(last).not.toHaveProperty("failureReason");
+  });
+
   test("that is stopping, repaired or reconciled draws no indicator in the transcript", () => {
     for (const status of [
       "cancelling",

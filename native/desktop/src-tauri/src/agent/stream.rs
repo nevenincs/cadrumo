@@ -252,6 +252,9 @@ pub enum RunEnd {
     Completed,
     Failed,
     Cancelled,
+    /// The agent ended it because the person's sign-in was ending: what it
+    /// wrote is kept, and a new message continues it.
+    Paused,
 }
 
 /// One change to a watched conversation, as `AgentStreamEvent` names it.
@@ -699,6 +702,7 @@ impl Mapping {
         let end = match text(frame, "status") {
             Some("completed" | "archived") => RunEnd::Completed,
             Some("cancelled") => RunEnd::Cancelled,
+            Some("paused") => RunEnd::Paused,
             Some("failed") => RunEnd::Failed,
             _ => return Err(()),
         };
@@ -1301,6 +1305,68 @@ mod tests {
             .unwrap(),
             json!({"type": "settled", "reply_id": "run-1", "status": "failed",
                    "provider_condition": "throttled", "failure_reason": "rate limited"})
+        );
+    }
+
+    #[test]
+    fn a_paused_run_settles_as_paused_and_its_stream_is_not_lost() {
+        let mut mapping = Mapping::new("run-1");
+        mapping.frame(&frame(
+            "message_chunk",
+            Some(1),
+            json!({"message_id": "m1", "content": "He revisado"}),
+        ));
+        mapping.frame(&frame(
+            "permission_request",
+            Some(2),
+            json!({"request_id": "perm-1", "options": [
+                {"option_id": "allow", "kind": "allow_once"}
+            ]}),
+        ));
+        // What it still waited on goes with it.
+        assert_eq!(
+            mapping.frame(&frame(
+                "thread_terminal",
+                Some(3),
+                json!({"status": "paused"})
+            )),
+            [
+                Step::emit(StreamEvent::Resolved {
+                    reply_id: "run-1".into(),
+                    request_id: "perm-1".into()
+                }),
+                Step::Settle(RunEnd::Paused),
+                Step::End
+            ]
+        );
+        assert!(mapping.ended());
+        assert_eq!(mapping.interrupted(), []);
+        assert_eq!(
+            serde_json::to_value(mapping.settled(
+                RunEnd::Paused,
+                Some(&json!({"status": "paused", "failure_reason": null}))
+            ))
+            .unwrap(),
+            json!({"type": "settled", "reply_id": "run-1", "status": "paused"})
+        );
+    }
+
+    #[test]
+    fn a_terminal_status_nobody_declared_ends_the_stream_as_lost() {
+        let mut mapping = Mapping::new("run-1");
+        let steps = mapping.frame(&frame(
+            "thread_terminal",
+            None,
+            json!({"status": "unheard_of"}),
+        ));
+        assert_eq!(
+            steps[1..],
+            [
+                Step::emit(StreamEvent::Lost {
+                    reply_id: Some("run-1".into())
+                }),
+                Step::End
+            ]
         );
     }
 

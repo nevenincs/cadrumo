@@ -263,6 +263,8 @@ desktop:
     reply_deleting: Törlés folyamatban
     reply_failed: Ez a válasz nem készült el.
     reply_in_progress: Még folyamatban van egy válasz.
+    reply_paused: A válasz leállt, mert a munkameneted a végéhez közeledett. A szövege
+      megmarad; küldj egy üzenetet a folytatáshoz.
     reply_queued: 'Várakozó üzenetek: {count}'
     reply_reconciling: Ellenőrzés…
     reply_repair_needed: Megszakadt

@@ -266,6 +266,8 @@ desktop:
     reply_deleting: S'està eliminant
     reply_failed: Aquesta resposta no s'ha completat.
     reply_in_progress: Encara hi ha una resposta en curs.
+    reply_paused: La resposta s'ha aturat perquè la teva sessió estava a punt d'acabar.
+      El text es conserva; envia un missatge per continuar.
     reply_queued: 'Missatges en espera: {count}'
     reply_reconciling: S'està comprovant…
     reply_repair_needed: Interrompuda

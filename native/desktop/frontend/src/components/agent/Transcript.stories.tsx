@@ -196,6 +196,10 @@ const STOPPED: TranscriptItem[] = [
   },
 ];
 
+const PAUSED: TranscriptItem[] = STOPPED.map((item) =>
+  item.kind === "agent" ? { ...item, state: "paused" as const } : item,
+);
+
 const WITH_MANY_FILES: TranscriptItem[] = [
   {
     kind: "person",
@@ -309,6 +313,11 @@ export const FailedRetryUnavailable: Story = {
 };
 
 export const Stopped: Story = { args: { items: STOPPED } };
+
+export const Paused: Story = {
+  name: "Ended early: the sign-in was ending",
+  args: { items: PAUSED },
+};
 
 export const InColumn: Story = {
   name: "In the column, with header and composer",

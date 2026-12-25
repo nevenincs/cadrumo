@@ -157,8 +157,10 @@ export type SentFile = {
 };
 
 /** Where an agent's reply is: finished, still being written, stopped by
- * the person, or ended by a failure. */
-export type AgentReplyState = "complete" | "working" | "stopped" | "failed";
+ * the person, ended early because their sign-in was ending, or ended by a
+ * failure. */
+export type AgentReplyState =
+  "complete" | "working" | "stopped" | "paused" | "failed";
 
 /** One turn of the conversation, the person's or the agent's. */
 export type TranscriptMessage =

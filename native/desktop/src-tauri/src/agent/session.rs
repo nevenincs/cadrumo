@@ -51,7 +51,7 @@ const NAME_LIMIT: usize = 255;
 /// How many documents one listing page asks for.
 const DOCUMENT_PAGE: usize = 500;
 /// The run statuses a run does not leave.
-const SETTLED: &[&str] = &["completed", "failed", "cancelled", "archived"];
+const SETTLED: &[&str] = &["completed", "failed", "cancelled", "paused", "archived"];
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -1691,6 +1691,22 @@ mod tests {
         assert_eq!(next["continues_run_id"], "r00ff");
         assert!(next.get("title").is_none());
         assert!(next["agent"].get("effort").is_none());
+    }
+
+    #[test]
+    fn a_paused_run_is_settled_so_the_next_message_continues_it() {
+        let listed = |status: &str| Run {
+            id: "r00ff".into(),
+            status: status.into(),
+            title: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+            predecessor: None,
+        };
+        assert!(!listed("paused").live());
+        for unsettled in ["submitted", "running", "input_required", "cancelling"] {
+            assert!(listed(unsettled).live(), "{unsettled}");
+        }
     }
 
     #[test]

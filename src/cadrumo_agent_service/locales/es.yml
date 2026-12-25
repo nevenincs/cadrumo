@@ -268,6 +268,8 @@ desktop:
     reply_deleting: Eliminándose
     reply_failed: Esta respuesta no se ha completado.
     reply_in_progress: Todavía hay una respuesta en curso.
+    reply_paused: La respuesta se ha detenido porque tu sesión estaba a punto de terminar.
+      Su texto se conserva; envía un mensaje para continuar.
     reply_queued: 'Mensajes en espera: {count}'
     reply_reconciling: Comprobando…
     reply_repair_needed: Interrumpida
