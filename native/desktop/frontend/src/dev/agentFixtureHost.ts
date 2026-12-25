@@ -573,7 +573,9 @@ export function fixtureAgent({
       // The agent says a tool's name and a line that repeats it, and serves
       // nothing of the call's input.
       const canonical =
-        /permission (status|file|attachment|operation|web)/.exec(text);
+        /permission (status|file|attachment|operation(?:-[a-z]+)*|web)/.exec(
+          text,
+        );
       const target = canonical ? PERMISSION_TARGETS[canonical[1]!] : undefined;
       const toolName = target?.tool ?? "ledger_list";
       schedule(held, [

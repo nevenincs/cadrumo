@@ -50,6 +50,12 @@ function optionWords(
   return option.name?.trim() || kindWords(t, option.kind);
 }
 
+/** The agent describes an operation by its identity, with the operation's
+ * served name before it when the agent knows one. The identity is what stands
+ * alone, or inside the last parentheses after a name. */
+const OPERATION =
+  /^Cadrumo operation: (?:(?<name>\S(?:[^\r\n]*\S)?) \((?<named>[a-z][a-z0-9_.-]{0,127})\)|(?<bare>[a-z][a-z0-9_.-]{0,127}))$/;
+
 /** Remove only the exact generated repetition. Keep custom explanations and
  * complete targets, including the agent's escaped file/attachment names. */
 function descriptionWords(
@@ -71,11 +77,14 @@ function descriptionWords(
     return t("desktop.agent.approval_attachment", {
       target: description.slice(attachmentPrefix.length),
     });
-  const operation = /^Cadrumo operation: ([a-z][a-z0-9_.-]{0,127})$/.exec(
-    description,
-  );
-  if (operation)
-    return t("desktop.agent.approval_operation", { target: operation[1]! });
+  const operation = OPERATION.exec(description)?.groups;
+  if (operation) {
+    const identity = t("desktop.agent.approval_operation", {
+      target: (operation.named ?? operation.bare)!,
+    });
+    // The name is the agent's word for it; the identity always stays in view.
+    return operation.name ? `${operation.name}\n${identity}` : identity;
+  }
   return description;
 }
 

@@ -133,6 +133,29 @@ export const PERMISSION_TARGETS: Record<
     server: "cadrumo",
     description: "Cadrumo operation: user-profile.censo-prepare",
   },
+  "operation-named": {
+    tool: "execute",
+    server: "cadrumo",
+    description:
+      "Cadrumo operation: Preparar el censo (036) (user-profile.censo-prepare)",
+  },
+  // An identity no installed operation has.
+  "operation-unknown": {
+    tool: "execute",
+    server: "cadrumo",
+    description: "Cadrumo operation: synthetic.not-registered",
+  },
+  "operation-unknown-named": {
+    tool: "execute",
+    server: "cadrumo",
+    description: "Cadrumo operation: Synthetic act (synthetic.not-registered)",
+  },
+  // What stands in the parentheses is no identity.
+  "operation-malformed": {
+    tool: "execute",
+    server: "cadrumo",
+    description: "Cadrumo operation: Synthetic act (Not an identity)",
+  },
 };
 
 // Options the agent gives no name: null, empty or only spaces.

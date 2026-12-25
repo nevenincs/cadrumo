@@ -806,6 +806,52 @@ for (const locale of ["en", "es", "ca", "hu"]) {
   });
 }
 
+// The agent describes an operation by its identity, with the operation's name
+// before it when it knows one. The identity is said either way, whether or not
+// any installed operation has it; what is no identity is left as it was given.
+for (const [form, kind, lines] of [
+  [
+    "by its identity alone",
+    "operation",
+    [{ identity: "user-profile.censo-prepare" }],
+  ],
+  [
+    "by its name and identity",
+    "operation-named",
+    ["Preparar el censo (036)", { identity: "user-profile.censo-prepare" }],
+  ],
+  [
+    "by an unknown identity",
+    "operation-unknown",
+    [{ identity: "synthetic.not-registered" }],
+  ],
+  [
+    "by a name and an unknown identity",
+    "operation-unknown-named",
+    ["Synthetic act", { identity: "synthetic.not-registered" }],
+  ],
+  [
+    "by a name and no identity",
+    "operation-malformed",
+    ["Cadrumo operation: Synthetic act (Not an identity)"],
+  ],
+] as const)
+  test(`an operation the agent describes ${form} is said in the card`, async ({
+    page: target,
+  }) => {
+    scenarioOnly("the scenario host decides how the operation is described");
+    await open(target, "approval");
+    await send(target, `permission ${kind}`);
+    const prompt = approvalPrompt(target);
+    await expect(prompt).toBeVisible();
+    const said = lines.map((line) =>
+      typeof line === "string"
+        ? line
+        : label("desktop.agent.approval_operation", { target: line.identity }),
+    );
+    expect(await prompt.locator("p").last().innerText()).toBe(said.join("\n"));
+  });
+
 test("a tool's options are named as the agent names them, refusals first, allowing once last and primary", async ({
   page: target,
 }) => {
