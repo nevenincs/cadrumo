@@ -4704,6 +4704,7 @@
 "desktop.settings.advanced": "Avanzado",
 "desktop.settings.agent_search": "Buscar en ajustes",
 "desktop.settings.agent_search_empty": "No hay ajustes que coincidan. Prueba otra búsqueda.",
+"desktop.settings.agent_signed_out": "Inicia sesión para usar esto.",
 "desktop.settings.always_dark": "Siempre oscuro",
 "desktop.settings.app_font": "Fuente de la aplicación",
 "desktop.settings.app_text_size": "Tamaño del texto de la aplicación",
@@ -10909,5 +10910,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d68cadd3999b3e82e935fcf2668e9fd5f60638dd00b5a6f79b275275e2ca4a94"
+"source_sha256": "a971a01795e82d34cd5801304fae107009691fd8d2328d59cf65bdc9fa6f7972"
 }

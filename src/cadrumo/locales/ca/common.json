@@ -4704,6 +4704,7 @@
 "desktop.settings.advanced": "Avançat",
 "desktop.settings.agent_search": "Cerca als ajustos",
 "desktop.settings.agent_search_empty": "No hi ha ajustos coincidents. Prova una altra cerca.",
+"desktop.settings.agent_signed_out": "Inicia la sessió per fer servir això.",
 "desktop.settings.always_dark": "Sempre fosc",
 "desktop.settings.app_font": "Lletra de l’aplicació",
 "desktop.settings.app_text_size": "Mida del text de l’aplicació",
@@ -10909,5 +10910,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1a07b812996a86ffc79e8d206fd1544a8b95adf9275989f5d3226363688d5117"
+"source_sha256": "2d2b50ff063e009315e388a5debcc367176bd99497705bd25ab792d30f0a8322"
 }

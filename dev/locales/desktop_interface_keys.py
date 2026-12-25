@@ -1491,6 +1491,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.settings.theme",
         "desktop.settings.agent_search",
         "desktop.settings.agent_search_empty",
+        "desktop.settings.agent_signed_out",
         "desktop.settings.always_dark",
         "desktop.settings.dark",
         "desktop.settings.follow_system",

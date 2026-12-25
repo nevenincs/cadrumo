@@ -4704,6 +4704,7 @@
 "desktop.settings.advanced": "Advanced",
 "desktop.settings.agent_search": "Search settings",
 "desktop.settings.agent_search_empty": "No matching settings. Try another search.",
+"desktop.settings.agent_signed_out": "Sign in to use this.",
 "desktop.settings.always_dark": "Always dark",
 "desktop.settings.app_font": "App font",
 "desktop.settings.app_text_size": "App text size",
@@ -10909,5 +10910,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "39f07a5a7319a1df9450cdff9ca6ab1b4f0278459b8529ef78d421dee8a98773"
+"source_sha256": "289fcf5a53b0cb3ccae41b065e0132b3cc65dee49ee3aa247afebc3730e54c1b"
 }

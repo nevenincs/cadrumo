@@ -6169,6 +6169,7 @@ desktop:
     advanced: Avanzado
     agent_search: Buscar en ajustes
     agent_search_empty: No hay ajustes que coincidan. Prueba otra búsqueda.
+    agent_signed_out: Inicia sesión para usar esto.
     always_dark: Siempre oscuro
     app_font: Fuente de la aplicación
     app_text_size: Tamaño del texto de la aplicación

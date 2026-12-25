@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SignInOpener } from "../components/AccountDialogs";
+import type { SignInOpener, SignInResume } from "../components/AccountDialogs";
 import type { Host } from "./host";
 import type { useNavigator } from "./navigation/useNavigator";
 import type { SignInController } from "./signIn";
@@ -80,14 +80,18 @@ export function useSignInFlow({
       ? (account.status?.active_profile ?? "")
       : null;
   const recheckAccount = useCallback(() => accountRef.current.recheck(), []);
-  const askSignIn = useCallback(() => {
+  const openSignIn = useCallback((resume?: SignInResume) => {
     const element = document.activeElement;
     signInOpener.current = {
       element,
       calendar: element?.closest(".calendar-page") != null,
+      resume,
     };
+    // The dialog is this window's, whichever window asked for it.
+    if (resume) window.focus();
     setSignInDismissed(false);
   }, []);
+  const askSignIn = useCallback(() => openSignIn(), [openSignIn]);
   const canCreateProfile = account.canCreate;
   // Another profile, or a new one, only while nobody is signed in.
   const offersProfiles = account.offering;
@@ -116,6 +120,7 @@ export function useSignInFlow({
     reader,
     recheckAccount,
     askSignIn,
+    askSignInFrom: openSignIn,
     canCreateProfile,
     offersProfiles,
     askNewProfile,

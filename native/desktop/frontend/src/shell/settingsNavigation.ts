@@ -170,6 +170,11 @@ export function createSettingsNavigation(initialReader: string | null) {
      * Publishing can wait until layout; stale entries are already gone. */
     setReader(next: string | null) {
       if (reader === next) return;
+      // Signing out, and in again, keeps the person in the section they were
+      // in, less its private row. Another reader in the old one's place is
+      // shown nothing the old one left.
+      const replaced = reader !== null && next !== null;
+      const inAgent = snapshot.location.section === "agent";
       reader = next;
       ++pendingReveal;
       for (const [owner, { source }] of sources)
@@ -179,17 +184,17 @@ export function createSettingsNavigation(initialReader: string | null) {
       snapshot = {
         ...snapshot,
         sources: publicSources(),
-        location:
-          snapshot.location.section === "agent"
-            ? { section: "appearance" }
-            : snapshot.location,
-        request:
-          snapshot.request + (snapshot.location.section === "agent" ? 1 : 0),
-        mounts: Object.fromEntries(
-          Object.entries(snapshot.mounts).filter(
-            ([section]) => section !== "agent",
-          ),
-        ),
+        location: !inAgent
+          ? snapshot.location
+          : { section: replaced ? "appearance" : "agent" },
+        request: snapshot.request + (inAgent && replaced ? 1 : 0),
+        mounts: replaced
+          ? Object.fromEntries(
+              Object.entries(snapshot.mounts).filter(
+                ([section]) => section !== "agent",
+              ),
+            )
+          : snapshot.mounts,
       };
     },
     notify,

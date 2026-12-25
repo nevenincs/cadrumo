@@ -4704,6 +4704,7 @@
 "desktop.settings.advanced": "Speciális",
 "desktop.settings.agent_search": "Keresés a beállításokban",
 "desktop.settings.agent_search_empty": "Nincs találat a beállításokban. Próbálj más keresést.",
+"desktop.settings.agent_signed_out": "Jelentkezz be a használathoz.",
 "desktop.settings.always_dark": "Mindig sötét",
 "desktop.settings.app_font": "Az alkalmazás betűtípusa",
 "desktop.settings.app_text_size": "Az alkalmazás szövegmérete",
@@ -10909,5 +10910,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "5f8298c7bbf10a35e6747c0d2289442f0a92cf3c10f464d427839caa02b4892e"
+"source_sha256": "b54cf5ccef1fb9bbe703855895b449b89face06b7c80a1bba10d1d13edf59bc1"
 }

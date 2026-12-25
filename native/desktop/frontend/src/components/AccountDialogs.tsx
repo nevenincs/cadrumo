@@ -6,11 +6,16 @@ import { ManageProfiles } from "./account/ManageProfiles";
 import type { DocsFrameApi } from "./DocsFrame";
 import { SignInDialog } from "./SignIn";
 
+/** Takes the person back to where they asked for the sign-in; false when
+ * that is no longer there. */
+export type SignInResume = () => boolean;
+
 /** What held focus when the sign-in dialog was asked for, and whether that
- * was in the calendar. */
+ * was in the calendar; or the way back, where another window asked. */
 export type SignInOpener = {
   element: Element | null;
   calendar: boolean;
+  resume?: SignInResume;
 } | null;
 
 type Flag = Dispatch<SetStateAction<boolean>>;
@@ -103,6 +108,7 @@ export function AccountDialogs({
         onClosed={() => {
           const opener = signInOpener.current;
           signInOpener.current = null;
+          if (opener?.resume?.()) return;
           // Something asked for while the dialog was up comes first.
           grantFocus();
           // The dialog takes a moment to leave. Focus the person has

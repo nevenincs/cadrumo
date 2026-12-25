@@ -6049,6 +6049,7 @@ desktop:
     advanced: Advanced
     agent_search: Search settings
     agent_search_empty: No matching settings. Try another search.
+    agent_signed_out: Sign in to use this.
     always_dark: Always dark
     app_font: App font
     app_text_size: App text size

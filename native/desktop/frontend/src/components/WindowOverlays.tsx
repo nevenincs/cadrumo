@@ -15,6 +15,7 @@ import type { AboutState } from "../shell/about";
 import type { Action } from "../shell/actions";
 import type { Host } from "../shell/host";
 import type { Prefs } from "../shell/layout";
+import type { SignInController } from "../shell/signIn";
 import type { NavigatorPrompt } from "../shell/navigation/useNavigator";
 import type { Translate } from "../shell/strings";
 import type { useDocsNavigation } from "../shell/useDocsNavigation";
@@ -26,6 +27,8 @@ import { ContextMenu, type MenuAction, type MenuEntry } from "./ContextMenu";
 import type { LanguageControl } from "./LanguageSelect";
 import { NavigationPrompt } from "./NavigationPrompt";
 import { Settings } from "./Settings";
+import { SignedOut } from "./SignIn";
+import type { SignInResume } from "./AccountDialogs";
 import {
   DoorOffSettings,
   ExternalApplicationsSettings,
@@ -51,6 +54,8 @@ export function WindowOverlays({
   host,
   t,
   locale,
+  account,
+  onSignIn,
   signedIn,
   reader,
   overlays,
@@ -78,6 +83,8 @@ export function WindowOverlays({
   host: Host;
   t: Translate;
   locale: string;
+  account: SignInController;
+  onSignIn: (resume: SignInResume) => void;
   signedIn: boolean;
   reader: string | null;
   overlays: ReturnType<typeof useWindowOverlays>;
@@ -126,11 +133,24 @@ export function WindowOverlays({
         }
       : null;
   const sections: SettingsSection[] = [];
-  if (signedIn && reader !== null && host.providerSettings)
+  if (host.providerSettings && ((signedIn && reader !== null) || account.gated))
     sections.push({
       id: "agent",
       label: t("desktop.pane.agent"),
       group: "preferences",
+      // Signed in, the agent's own column fills the section.
+      content: account.gated ? (
+        <SignedOut
+          account={account}
+          lead={t("desktop.settings.agent_signed_out")}
+          onSignIn={() =>
+            onSignIn(() => {
+              if (!overlays.settings.getSnapshot().isOpen) return false;
+              return overlays.settings.open({ section: "agent" });
+            })
+          }
+        />
+      ) : undefined,
     });
   if (host.agentAccess)
     sections.push({

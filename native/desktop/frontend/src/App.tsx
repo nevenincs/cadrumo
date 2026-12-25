@@ -861,6 +861,8 @@ export function App({ host }: { host: Host }) {
               host={host}
               t={t}
               locale={locale}
+              account={account}
+              onSignIn={signIn.askSignInFrom}
               signedIn={signedIn}
               reader={reader}
               overlays={overlays}

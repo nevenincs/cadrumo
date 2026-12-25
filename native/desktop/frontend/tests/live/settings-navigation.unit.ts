@@ -117,6 +117,26 @@ test("reader replacement synchronously removes privileged sources and rejects la
   assert.deepEqual(nav.getSnapshot().sources, [machine, current]);
 });
 
+test("signing out and in again keeps the agent's section, less its private row", () => {
+  const nav = createSettingsNavigation("reader-a");
+  nav.open({ section: "agent", item: "agent-provider:lane:edit" });
+  const mount = {
+    node: document.createElement("mount"),
+    heading: document.createElement("heading"),
+  };
+  nav.registerMount("agent", mount);
+  nav.registerSource(source("reader-a"));
+  const request = nav.getSnapshot().request;
+  nav.setReader(null);
+  assert.deepEqual(nav.getSnapshot().location, { section: "agent" });
+  assert.deepEqual(nav.getSnapshot().sources, []);
+  nav.setReader("reader-a");
+  assert.deepEqual(nav.getSnapshot().location, { section: "agent" });
+  // The section on screen never left, so its place for the agent stays.
+  assert.equal(nav.getSnapshot().mounts.agent, mount);
+  assert.equal(nav.getSnapshot().request, request);
+});
+
 test("reader loss retains a machine installation visit and its query", () => {
   const nav = createSettingsNavigation("reader-a");
   nav.open({ section: "data-management", item: "installation:repair" });

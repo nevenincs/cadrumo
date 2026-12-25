@@ -6165,6 +6165,7 @@ desktop:
     advanced: Avançat
     agent_search: Cerca als ajustos
     agent_search_empty: No hi ha ajustos coincidents. Prova una altra cerca.
+    agent_signed_out: Inicia la sessió per fer servir això.
     always_dark: Sempre fosc
     app_font: Lletra de l’aplicació
     app_text_size: Mida del text de l’aplicació
