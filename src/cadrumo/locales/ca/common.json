@@ -6580,7 +6580,6 @@
 "operation.definition.live.notifications.open-message.description": "Obre un missatge sense llegir de l'AEAT després d'acceptar-ne l'avís i desa'n el PDF.",
 "operation.definition.live.notifications.open-message.name": "Obrir un missatge de l'AEAT",
 "operation.definition.live.notifications.open-message.request.model.NotificationNotice.summary": "Quin avís accepta la persona abans d'obrir un missatge.",
-"operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.live.notifications.show.description": "Mostra una lectura desada de les teves notificacions.",
 "operation.definition.live.notifications.show.name": "Veure notificacions desades",
 "operation.definition.live.sede.view.description": "Obre la Seu de l'AEAT per a aquest perfil.",
@@ -10947,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "ac6c6b2ff19332685daa02711280cdd1cb7bc95a1bf00f435e8264106b3c8af4"
+"source_sha256": "d9c61fe6ee190bc2a60a602298ff7fe9e229caa906a9413a5cb61bf226aa1388"
 }

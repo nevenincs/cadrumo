@@ -6580,7 +6580,6 @@
 "operation.definition.live.notifications.open-message.description": "Abre un mensaje sin leer de la AEAT después de aceptar su aviso y guarda su PDF.",
 "operation.definition.live.notifications.open-message.name": "Abrir un mensaje de la AEAT",
 "operation.definition.live.notifications.open-message.request.model.NotificationNotice.summary": "Qué aviso acepta la persona antes de abrir un mensaje.",
-"operation.definition.live.notifications.open-message.request.model.OutputLanguage.summary": "Enumeración cerrada de las etiquetas BCP-47 del idioma de salida de la CLI y la API.\n\nLos cuatro miembros coinciden con los catálogos de idiomas incluidos en ``src/cadrumo/locales/``. Para añadir un idioma nuevo de cara al operador hay que incorporar primero el catálogo y después ampliar esta enumeración, de modo que las comprobaciones del cargador sigan sincronizadas.",
 "operation.definition.live.notifications.show.description": "Muestra una lectura guardada de tus notificaciones.",
 "operation.definition.live.notifications.show.name": "Ver notificaciones guardadas",
 "operation.definition.live.sede.view.description": "Abre la Sede de la AEAT para este perfil.",
@@ -10947,5 +10946,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "18779b416dc4a4ff85d529069dc144a3d6937a9bb5bc37c6ee76c5f2311769e0"
+"source_sha256": "750a98efba38d24159a0f0098f98212a4faaaa953e527195c604b87d47a348fc"
 }

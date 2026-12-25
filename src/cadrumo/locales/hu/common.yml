@@ -10601,15 +10601,6 @@ operation:
               NotificationNotice:
                 summary: Az a tájékoztató, amelyet a felhasználó egy üzenet megnyitása
                   előtt elfogad.
-              OutputLanguage:
-                summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
-                  zárt felsorolás.
-
-
-                  A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
-                  katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
-                  a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
-                  a betöltő oldali ellenőrzések szinkronban maradjanak.'
         show:
           description: Megmutatja az értesítéseid egy tárolt beolvasását.
           name: Tárolt értesítések megtekintése
