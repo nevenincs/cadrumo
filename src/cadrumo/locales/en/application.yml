@@ -1902,6 +1902,8 @@ application:
           documents. Give the full id.
         document_row_mismatch: That document belongs to a different notification and
           was not stored.
+        export_document_altered: The stored document of that message no longer matches
+          its digest, so no file was written.
         message_document_altered: The stored document of that message no longer matches
           its digest, so its text is not shown.
         message_not_openable: 'That message cannot be opened here: it is no longer

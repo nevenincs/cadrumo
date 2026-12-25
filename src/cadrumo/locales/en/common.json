@@ -6570,6 +6570,8 @@
 "operation.definition.live.notifications.capture.name": "Read notifications",
 "operation.definition.live.notifications.document.capture.description": "Read the document of a notification you have already opened.",
 "operation.definition.live.notifications.document.capture.name": "Read a notification document",
+"operation.definition.live.notifications.document.export.description": "Save the stored PDF of one AEAT message to a file you choose. Doesn't contact the AEAT.",
+"operation.definition.live.notifications.document.export.name": "Save an AEAT message's PDF",
 "operation.definition.live.notifications.document.history.description": "List the stored notification documents.",
 "operation.definition.live.notifications.document.history.name": "Notification documents",
 "operation.definition.live.notifications.document.view.description": "Show one stored notification document.",
@@ -10955,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "47a40acc00cad5b93a64a1748df2ccc65d3ce7f43c616a16052034dcff208fd5"
+"source_sha256": "1dca9b921d7882409ead73f13ef0624f5b0d329d8db83ea36bfe069b15069dc8"
 }

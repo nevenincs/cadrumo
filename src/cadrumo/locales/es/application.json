@@ -897,6 +897,7 @@
 "application.live.notifications.errors.document_not_found": "Ningún documento guardado corresponde a esa notificación. Descárgalo primero.",
 "application.live.notifications.errors.document_prefix_ambiguous": "Ese prefijo de certificado corresponde a varios documentos guardados. Indica el identificador completo.",
 "application.live.notifications.errors.document_row_mismatch": "Ese documento pertenece a otra notificación y no se guardó.",
+"application.live.notifications.errors.export_document_altered": "El documento guardado de ese mensaje ya no coincide con su huella, así que no se ha escrito ningún archivo.",
 "application.live.notifications.errors.message_document_altered": "El documento guardado de ese mensaje ya no coincide con su huella, así que no se muestra su texto.",
 "application.live.notifications.errors.message_not_openable": "Ese mensaje no se puede abrir aquí: ya no está pendiente de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes para ver cómo está.",
 "application.live.notifications.errors.message_page_missing": "La página {page} no existe: el documento tiene {page_count}.",
@@ -2939,5 +2940,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "17b2866d309b442ec8eec40557bf2f472e216010bcbbc9476e6131069a444eab"
+"source_sha256": "ad11b0c8876b0dda28e51c9fa9f2d60fa9a9179f56e4fe5e497c4cf3192df48a"
 }

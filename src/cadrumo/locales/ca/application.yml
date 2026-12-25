@@ -1998,6 +1998,8 @@ application:
           documents desats. Indica l'identificador complet.
         document_row_mismatch: Aquest document pertany a una altra notificació i no
           s'ha desat.
+        export_document_altered: El document desat d'aquest missatge ja no coincideix
+          amb la seva empremta, així que no s'ha escrit cap fitxer.
         message_document_altered: El document desat d'aquest missatge ja no coincideix
           amb la seva empremta, així que no se'n mostra el text.
         message_not_openable: 'Aquest missatge no es pot obrir aquí: ja no està pendent

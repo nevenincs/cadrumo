@@ -6570,6 +6570,8 @@
 "operation.definition.live.notifications.capture.name": "Értesítések beolvasása",
 "operation.definition.live.notifications.document.capture.description": "Beolvassa egy már megnyitott értesítés dokumentumát.",
 "operation.definition.live.notifications.document.capture.name": "Értesítés dokumentumának beolvasása",
+"operation.definition.live.notifications.document.export.description": "Egy AEAT-üzenet tárolt PDF-jét az általad választott fájlba menti. Nem lép kapcsolatba az AEAT-tal.",
+"operation.definition.live.notifications.document.export.name": "AEAT-üzenet PDF-jének mentése",
 "operation.definition.live.notifications.document.history.description": "Felsorolja a tárolt értesítési dokumentumokat.",
 "operation.definition.live.notifications.document.history.name": "Értesítési dokumentumok",
 "operation.definition.live.notifications.document.view.description": "Megmutat egy tárolt értesítési dokumentumot.",
@@ -10955,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2ad80b0d5b25c6f6d1adf1a5dc957360682e371dcef890aaea268d7e44433950"
+"source_sha256": "0c3c0c22924257f9b3fb94bd822422aa74d22acd59d21749819b5aca75c01fd0"
 }

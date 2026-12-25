@@ -10573,6 +10573,10 @@ operation:
           capture:
             description: Beolvassa egy már megnyitott értesítés dokumentumát.
             name: Értesítés dokumentumának beolvasása
+          export:
+            description: Egy AEAT-üzenet tárolt PDF-jét az általad választott fájlba
+              menti. Nem lép kapcsolatba az AEAT-tal.
+            name: AEAT-üzenet PDF-jének mentése
           history:
             description: Felsorolja a tárolt értesítési dokumentumokat.
             name: Értesítési dokumentumok

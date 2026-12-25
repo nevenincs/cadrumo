@@ -321,6 +321,10 @@ def _message_page_texts(pdf_bytes: bytes, /) -> tuple[str, ...]:
 
 def compose_live_notification_document_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose live notification document read operation."""
+    from ..application.live.notification_document_export_operation import (
+        build_notification_document_export_definition,
+        build_notification_document_export_registration,
+    )
     from ..application.live.notification_document_read_operation import (
         build_notification_document_history_definition,
         build_notification_document_history_registration,
@@ -331,11 +335,13 @@ def compose_live_notification_document_read_operation(inputs: OperationCompositi
     service = partial(notification_document_service, inputs.resolved_settings)
     view = build_notification_document_view_definition(service)
     history = build_notification_document_history_definition(service)
+    export = build_notification_document_export_definition(service, build_attachment_store)
     return built(
-        (view, history),
+        (view, history, export),
         (
             build_notification_document_view_registration(view),
             build_notification_document_history_registration(history),
+            build_notification_document_export_registration(export),
         ),
     )
 

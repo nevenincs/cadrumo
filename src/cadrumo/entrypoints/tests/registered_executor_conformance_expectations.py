@@ -470,6 +470,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             ("notification-document-view.read", "notification-document-view.result"),
         ),
         RegisteredExecutorConformanceCase(
+            "live.notifications.document.export",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.UPDATED,
+            ("live.notifications.document.export",),
+        ),
+        RegisteredExecutorConformanceCase(
             "live.notifications.document.history",
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,

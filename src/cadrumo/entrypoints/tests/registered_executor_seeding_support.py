@@ -557,10 +557,9 @@ def seeded_notifications_snapshot(profile_id: UUID):
     )
 
 
-def seeded_notification_document(profile_id: UUID) -> NotificationDocumentRecord:
+def seeded_notification_document(profile_id: UUID, *, digest: str = "c" * 64) -> NotificationDocumentRecord:
     """Persist one synthetic document custody index row for local read scenarios."""
     certificado_id = "2699101808461"
-    digest = "c" * 64
     record = NotificationDocumentRecord(
         certificado_id=certificado_id,
         bucket_id=str(profile_id),

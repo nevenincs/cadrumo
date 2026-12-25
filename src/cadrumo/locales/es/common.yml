@@ -10628,6 +10628,10 @@ operation:
           capture:
             description: Lee el documento de una notificación que ya has abierto.
             name: Leer el documento de una notificación
+          export:
+            description: Guarda en un archivo que elijas el PDF almacenado de un mensaje
+              de la AEAT. No contacta con la AEAT.
+            name: Guardar el PDF de un mensaje de la AEAT
           history:
             description: Lista los documentos de notificaciones guardados.
             name: Documentos de notificaciones

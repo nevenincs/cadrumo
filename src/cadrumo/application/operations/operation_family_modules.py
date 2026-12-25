@@ -143,6 +143,7 @@ OPERATION_FAMILY_MODULES: Final[tuple[str, ...]] = (
     "cadrumo.application.live.notifications_capture_operation",
     "cadrumo.application.live.notification_document_capture_operation",
     "cadrumo.application.live.notification_document_read_operation",
+    "cadrumo.application.live.notification_document_export_operation",
     "cadrumo.application.live.notifications_read_operation",
     "cadrumo.application.live.notification_message_read_operation",
     "cadrumo.application.live.notification_messages_operation",

@@ -2006,6 +2006,8 @@ application:
           documentos guardados. Indica el identificador completo.
         document_row_mismatch: Ese documento pertenece a otra notificación y no se
           guardó.
+        export_document_altered: El documento guardado de ese mensaje ya no coincide
+          con su huella, así que no se ha escrito ningún archivo.
         message_document_altered: El documento guardado de ese mensaje ya no coincide
           con su huella, así que no se muestra su texto.
         message_not_openable: 'Ese mensaje no se puede abrir aquí: ya no está pendiente

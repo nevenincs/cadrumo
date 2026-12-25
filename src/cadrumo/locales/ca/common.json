@@ -6570,6 +6570,8 @@
 "operation.definition.live.notifications.capture.name": "Llegir notificacions",
 "operation.definition.live.notifications.document.capture.description": "Llegeix el document d'una notificació que ja has obert.",
 "operation.definition.live.notifications.document.capture.name": "Llegir el document d'una notificació",
+"operation.definition.live.notifications.document.export.description": "Desa en un fitxer que triïs el PDF emmagatzemat d'un missatge de l'AEAT. No contacta amb l'AEAT.",
+"operation.definition.live.notifications.document.export.name": "Desar el PDF d'un missatge de l'AEAT",
 "operation.definition.live.notifications.document.history.description": "Llista els documents de notificacions desats.",
 "operation.definition.live.notifications.document.history.name": "Documents de notificacions",
 "operation.definition.live.notifications.document.view.description": "Mostra un document de notificació desat.",
@@ -10955,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "00adb7187f24cd7274212ce1aa88f03c55fcf29c1d194612b9fa4389751454e1"
+"source_sha256": "cf75bbb645a9371396a2f1a17202e9bd78540dcdb2bf247c1cf417dcc158735e"
 }

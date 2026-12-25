@@ -10605,6 +10605,10 @@ operation:
           capture:
             description: Llegeix el document d'una notificació que ja has obert.
             name: Llegir el document d'una notificació
+          export:
+            description: Desa en un fitxer que triïs el PDF emmagatzemat d'un missatge
+              de l'AEAT. No contacta amb l'AEAT.
+            name: Desar el PDF d'un missatge de l'AEAT
           history:
             description: Llista els documents de notificacions desats.
             name: Documents de notificacions

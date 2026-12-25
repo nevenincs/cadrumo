@@ -6570,6 +6570,8 @@
 "operation.definition.live.notifications.capture.name": "Leer notificaciones",
 "operation.definition.live.notifications.document.capture.description": "Lee el documento de una notificación que ya has abierto.",
 "operation.definition.live.notifications.document.capture.name": "Leer el documento de una notificación",
+"operation.definition.live.notifications.document.export.description": "Guarda en un archivo que elijas el PDF almacenado de un mensaje de la AEAT. No contacta con la AEAT.",
+"operation.definition.live.notifications.document.export.name": "Guardar el PDF de un mensaje de la AEAT",
 "operation.definition.live.notifications.document.history.description": "Lista los documentos de notificaciones guardados.",
 "operation.definition.live.notifications.document.history.name": "Documentos de notificaciones",
 "operation.definition.live.notifications.document.view.description": "Muestra un documento de notificación guardado.",
@@ -10955,5 +10957,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "573a1a1898193aab692adeace00a11fee50bdc2ece84e8e617911fe05673d7e7"
+"source_sha256": "4a712895609dc2aa4b1cc4f57187e9a2833f427d7680f2c72c89f3e5e874e676"
 }

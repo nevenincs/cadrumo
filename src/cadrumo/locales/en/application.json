@@ -897,6 +897,7 @@
 "application.live.notifications.errors.document_not_found": "No stored document matches that notification. Pull it first.",
 "application.live.notifications.errors.document_prefix_ambiguous": "That certificado prefix matches several stored documents. Give the full id.",
 "application.live.notifications.errors.document_row_mismatch": "That document belongs to a different notification and was not stored.",
+"application.live.notifications.errors.export_document_altered": "The stored document of that message no longer matches its digest, so no file was written.",
 "application.live.notifications.errors.message_document_altered": "The stored document of that message no longer matches its digest, so its text is not shown.",
 "application.live.notifications.errors.message_not_openable": "That message cannot be opened here: it is no longer waiting to be opened, or an earlier attempt may have opened it. Refresh the message list to see where it stands.",
 "application.live.notifications.errors.message_page_missing": "Page {page} does not exist: the document has {page_count}.",
@@ -2939,5 +2940,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "23680c72b165fd04049103126987c50b21d58970eb5b6bc626f3aca17d259148"
+"source_sha256": "efc639eafc89c732c5d9904af0a36045d560c4dc9b11f6575e62f22db80f2d27"
 }

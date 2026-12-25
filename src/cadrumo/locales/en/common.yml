@@ -10304,6 +10304,10 @@ operation:
           capture:
             description: Read the document of a notification you have already opened.
             name: Read a notification document
+          export:
+            description: Save the stored PDF of one AEAT message to a file you choose.
+              Doesn't contact the AEAT.
+            name: Save an AEAT message's PDF
           history:
             description: List the stored notification documents.
             name: Notification documents

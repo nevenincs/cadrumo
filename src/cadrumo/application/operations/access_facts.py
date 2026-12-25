@@ -322,6 +322,7 @@ _LOCAL_WRITES: Final = (
     "ledger.update.batch",
     "live.borrador.100.import",
     "live.justificante.import",
+    "live.notifications.document.export",
     "modelo.036.record",
     "modelo.aggregate.capture_received_invoice_retencion",
     "modelo.export",

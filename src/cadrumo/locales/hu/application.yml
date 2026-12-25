@@ -1975,6 +1975,8 @@ application:
           illeszkedik. Add meg a teljes azonosítót.
         document_row_mismatch: Ez a dokumentum egy másik értesítéshez tartozik, ezért
           nem került tárolásra.
+        export_document_altered: Az üzenet tárolt dokumentuma már nem egyezik az ujjlenyomatával,
+          ezért nem készült fájl.
         message_document_altered: Az üzenet tárolt dokumentuma már nem egyezik az
           ujjlenyomatával, ezért a szövege nem jelenik meg.
         message_not_openable: 'Ezt az üzenetet itt nem lehet megnyitni: már nem vár

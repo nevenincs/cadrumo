@@ -16,6 +16,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
+from ..adapter_composition_ports import build_attachment_store
 from .registered_executor_payload_context import PayloadBuilder, PayloadContext, PayloadResult
 from .registered_executor_seeding_support import (
     seeded_expedientes_snapshot,
@@ -150,6 +151,19 @@ def _live_notifications_show(ctx: PayloadContext) -> PayloadResult:
 def _live_notifications_document_view(ctx: PayloadContext) -> PayloadResult:
     record = seeded_notification_document(ctx.profile_id)
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "certificado_id": record.certificado_id})
+
+
+def _live_notifications_document_export(ctx: PayloadContext) -> PayloadResult:
+    digest = build_attachment_store(str(ctx.profile_id)).put_bytes(b"%PDF-1.4 synthetic message")
+    record = seeded_notification_document(ctx.profile_id, digest=digest)
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "certificado_id": record.certificado_id,
+            "output_path": str((ctx.tmp_path / "message.pdf").resolve()),
+        },
+    )
 
 
 def _live_notifications_document_history(ctx: PayloadContext) -> PayloadResult:
@@ -295,6 +309,7 @@ LIVE_BUILDERS: dict[str, PayloadBuilder] = {
     "live.notifications.messages": _live_notifications_seeded_profile_only,
     "live.notifications.show": _live_notifications_show,
     "live.notifications.document.view": _live_notifications_document_view,
+    "live.notifications.document.export": _live_notifications_document_export,
     "live.notifications.document.history": _live_notifications_document_history,
     "live.notifications.capture": _live_profile_only,
     "live.notifications.document.capture": _live_notifications_document_capture,
