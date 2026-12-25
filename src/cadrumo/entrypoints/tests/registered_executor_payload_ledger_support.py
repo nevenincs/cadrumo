@@ -69,7 +69,7 @@ from ...domain.attachments.service import AttachmentBytesContent, AttachmentInge
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.categories.spending_category_catalogue import spending_category_tokens
 from ...domain.invoices.catalogue import InvoiceCatalogue
-from ...domain.invoices.enums import IvaRate, PaymentStatus
+from ...domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.iva.schema import InvoiceKind
 from ...domain.renta.actividad_asset.disposal import ActivityAssetDisposalReason
@@ -139,6 +139,7 @@ def _ledger_own_account(ctx: PayloadContext) -> PayloadResult:
             "label": "synthetic conformance account",
             "holding": OwnAccountHolding.TITULAR,
             "iban": OWN_ACCOUNT_SYNTHETIC_IBAN,
+            "currency": "EUR",
         },
     )
 
@@ -517,6 +518,7 @@ def _ledger_check(ctx: PayloadContext) -> PayloadResult:
     invoice = Invoice.model_validate(
         {
             "kind": InvoiceKind.RECEIVED,
+            "invoice_class": InvoiceClass.from_registry("ORDINARIA"),
             "bucket_id": str(ctx.profile_id),
             "invoice_number": "CHECK-2025-001",
             "issued_at": date(2025, 5, 1),
