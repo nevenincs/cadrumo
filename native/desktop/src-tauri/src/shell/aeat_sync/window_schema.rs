@@ -1,6 +1,7 @@
 //! The schema the window's AEAT update types are generated from.
 
 use super::RowSettled;
+use super::messages::MessageOpened;
 use super::rows::ActionView;
 use super::run::Part;
 use super::scope::Scope;
@@ -16,7 +17,8 @@ fn the_aeat_sync_schema_file_is_current() {
         .root::<Scope>()
         .root::<ActionView>()
         .root::<RowSettled>()
-        .root::<Part>();
+        .root::<Part>()
+        .root::<MessageOpened>();
     assert_current(
         SCHEMA_FILE,
         &schema.document(),

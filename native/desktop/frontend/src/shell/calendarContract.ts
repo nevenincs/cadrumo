@@ -366,7 +366,6 @@ export type OverviewCalendarEntrySource =
  */
 export type OverviewCalendarEventSnapshot = {
   event_type: OverviewCalendarEventType;
-  post_filing_kind: PostFilingEventKind | null;
   notificacion_estado_servicio: NotificacionEstadoServicio | null;
   notified_not_before: string | null;
   event_date: string;
@@ -777,50 +776,6 @@ export type PipelineNextActionSnapshot = {
   action: ActionReference;
   argument_bindings: ModeloArgumentSnapshot[];
 };
-
-/**
- * Procedural category of one AEAT post-filing event.
- *
- * The members span the categories AEAT actually emits after a filing, ordered
- * loosely from acknowledgement through comprobación to recaudación
- * enforcement:
- *
- * Attributes: DECLARACION_PRESENTADA: A filing was accepted at AEAT (an
- * expediente in the declaration register, or a verified justificante). The
- * acknowledgement half of the stream. ACUSE_RECIBO: An acuse de recibo — a
- * delivery/read receipt for a prior notification. COMUNICACION: An
- * informational comunicación; no response demanded. NOTIFICACION: A formal
- * notificación (legally binding, opens the ten-day acuse window). Generic when
- * no sharper category matches. REQUERIMIENTO: A requerimiento de información /
- * documentación — a demand the taxpayer must answer within a deadline.
- * COMPROBACION: The start of a procedimiento de comprobación / verificación de
- * datos. PROPUESTA_LIQUIDACION: A propuesta de liquidación issued during a
- * comprobación, open to allegations before it is confirmed. LIQUIDACION: An
- * acuerdo / liquidación (provisional or definitiva) settling a debt.
- * ACUERDO_SANCION: An acuerdo de inicio (or resolution) of a procedimiento
- * sancionador. RESOLUCION: A resolución of a procedure or recurso. DEVOLUCION:
- * An acuerdo de devolución (refund) event. PROVIDENCIA_APREMIO: A providencia
- * de apremio — recaudación opens enforced collection with the recargo de
- * apremio. DILIGENCIA_EMBARGO: A diligencia de embargo — recaudación seizes
- * assets. PENDIENTE: A placeholder row AEAT shows for an issued-but-not-yet
- * delivered item. OTHER: A post-filing event that matched no sharper category.
- */
-export type PostFilingEventKind =
-  | "declaracion_presentada"
-  | "acuse_recibo"
-  | "comunicacion"
-  | "notificacion"
-  | "requerimiento"
-  | "comprobacion"
-  | "propuesta_liquidacion"
-  | "liquidacion"
-  | "acuerdo_sancion"
-  | "resolucion"
-  | "devolucion"
-  | "providencia_apremio"
-  | "diligencia_embargo"
-  | "pendiente"
-  | "other";
 
 /**
  * An explicit decimal discriminator preserves a fact's scalar type.

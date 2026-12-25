@@ -30,11 +30,13 @@ if TYPE_CHECKING:
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
+from .adapter_composition_ports import build_attachment_store
 from .operation_composition_inputs import (
     OperationCompositionInputs,
     acquire_registry_verify_observation,
     built,
     notification_document_service,
+    notification_opening_ports,
     notification_ports,
     verify_live_preflight,
     verify_persistence,
@@ -290,6 +292,33 @@ def compose_live_notification_document_capture_operation(inputs: OperationCompos
     return built((definition,), (build_notification_document_capture_registration(definition),))
 
 
+def compose_live_notification_open_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the person's opening of one unread message."""
+    from ..adapters.outbound.aeat.browser.factory import BrowserRuntimeResourceScope
+    from ..application.live.notification_open_operation import (
+        build_notification_open_definition,
+        build_notification_open_registration,
+    )
+    from .live_state_composition import compose_live_state, preflight_filed_history_provider
+
+    definition = build_notification_open_definition(
+        compose_live_state,
+        partial(notification_document_service, inputs.resolved_settings),
+        partial(notification_opening_ports, inputs.resolved_settings),
+        BrowserRuntimeResourceScope,
+        preflight_filed_history_provider,
+    )
+    return built((definition,), (build_notification_open_registration(definition),))
+
+
+def _message_page_texts(pdf_bytes: bytes, /) -> tuple[str, ...]:
+    """Read a PDF's text with the engine loaded on the first message read."""
+    from ..adapters.inbound.pdf.page_text_extraction import page_texts_from_bytes
+    from ..application.live.errors import LiveApplicationError
+
+    return page_texts_from_bytes(pdf_bytes, error_class=LiveApplicationError)
+
+
 def compose_live_notification_document_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose live notification document read operation."""
     from ..application.live.notification_document_read_operation import (
@@ -313,6 +342,10 @@ def compose_live_notification_document_read_operation(inputs: OperationCompositi
 
 def compose_live_notifications_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose live notifications read operation."""
+    from ..application.live.notification_message_read_operation import (
+        build_notification_message_read_definition,
+        build_notification_message_read_registration,
+    )
     from ..application.live.notification_messages_operation import (
         build_notification_messages_definition,
         build_notification_messages_registration,
@@ -330,14 +363,17 @@ def compose_live_notifications_read_operation(inputs: OperationCompositionInputs
     listing = build_notifications_list_definition(ports)
     show = build_notifications_show_definition(ports)
     latest = build_notifications_latest_definition(ports)
-    messages = build_notification_messages_definition(ports)
+    openings = partial(notification_opening_ports, inputs.resolved_settings)
+    messages = build_notification_messages_definition(ports, openings)
+    message = build_notification_message_read_definition(ports, openings, build_attachment_store, _message_page_texts)
     return built(
-        (listing, show, latest, messages),
+        (listing, show, latest, messages, message),
         (
             build_notifications_list_registration(listing),
             build_notifications_show_registration(show),
             build_notifications_latest_registration(latest),
             build_notification_messages_registration(messages),
+            build_notification_message_read_registration(message),
         ),
     )
 

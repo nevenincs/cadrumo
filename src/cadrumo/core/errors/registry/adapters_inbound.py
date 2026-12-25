@@ -28,36 +28,6 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
-        "cadrumo.adapters.inbound.notificacion.errors.NotificacionParseError",
-        ErrorCode(
-            code="FAIL_NOTIFICACION_PARSE",
-            category=ErrorCategory.FAIL,
-            message_key="errors.fail.fail_notificacion_parse",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.adapters.inbound.notificacion.errors.SancionParseError",
-        ErrorCode(
-            code="FAIL_SANCION_PARSE",
-            category=ErrorCategory.FAIL,
-            message_key="errors.fail.fail_sancion_parse",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
-        "cadrumo.adapters.inbound.notificacion.errors.SancionArithmeticError",
-        ErrorCode(
-            code="FAIL_SANCION_ARITHMETIC",
-            category=ErrorCategory.FAIL,
-            message_key="errors.fail.fail_sancion_arithmetic",
-            retryable=False,
-            runbook_id=None,
-        ),
-    ),
-    (
         "cadrumo.adapters.inbound.declaracion.errors.DeclaracionParseError",
         ErrorCode(
             code="FAIL_DECLARACION_PARSE",

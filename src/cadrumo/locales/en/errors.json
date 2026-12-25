@@ -337,15 +337,12 @@
 "errors.fail.fail_modelo_filing_record_persistence": "The filing-record catalogue could not be saved or loaded.",
 "errors.fail.fail_modelo_verification_report_persistence": "The verification-report catalogue could not be saved or loaded.",
 "errors.fail.fail_modelo_work_unit_persistence": "The work-unit catalogue could not be saved or read",
-"errors.fail.fail_notificacion_parse": "The AEAT notification document could not be parsed.",
 "errors.fail.fail_outbound_storage": "A storage-provider error occurred.",
 "errors.fail.fail_outbound_storage_network": "The storage service could not be reached. Check your internet connection and try again.",
 "errors.fail.fail_outbound_storage_unavailable": "The storage service is temporarily unavailable. Wait a few minutes and try again.",
 "errors.fail.fail_pattern_search_unavailable": "The pattern search could not be started or understood, so nothing was searched.",
 "errors.fail.fail_profile_custody_publication_unconfirmed": "Your profile was saved, but the disk did not confirm that the save is durable. The profile is kept, and opening it confirms the save again.",
 "errors.fail.fail_review_source_load": "The source file is present but could not be parsed.",
-"errors.fail.fail_sancion_arithmetic": "The printed amounts on the penalty document do not reconcile with each other.",
-"errors.fail.fail_sancion_parse": "The penalty document could not be read completely; no partial record is returned.",
 "errors.fail.fail_secure_storage": "A secure-storage error occurred.",
 "errors.fail.fail_sede_justificante_fetch": "The receipt PDF download from the AEAT Sede failed, or the file is malformed.",
 "errors.fail.fail_sede_parse": "The captured AEAT Sede page could not be parsed.",
@@ -932,6 +929,7 @@
 "errors.refused.refused_live_expedientes_snapshot_not_found": "No expedientes snapshot exists with the identifier provided.",
 "errors.refused.refused_live_justificante_capture_snapshot_not_found": "No captured justificante snapshot exists",
 "errors.refused.refused_live_notification_document_not_found": "No stored document matches that notification.",
+"errors.refused.refused_live_notification_opening_not_found": "No acceptance is stored for that message.",
 "errors.refused.refused_live_notifications_snapshot_not_found": "No notifications snapshot exists with the identifier provided.",
 "errors.refused.refused_live_verify_observation_not_found": "No verification observation exists with the identifier provided.",
 "errors.refused.refused_llm_config": "The language-model client configuration is invalid or incomplete.",
@@ -1135,5 +1133,5 @@
 "errors.transaction.unknown_ledger_provider": "Unknown ledger provider {provider!r}. Recognised providers: {providers}."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c71f5298a25bc7d900c93b2a5f7c63a6674d452b565b28b2953360d573730969"
+"source_sha256": "4450067b457a473bc0e1b812c5620401d0f4623cfb29181fe02c6435362698dd"
 }

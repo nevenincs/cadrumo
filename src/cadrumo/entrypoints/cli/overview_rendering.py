@@ -33,7 +33,6 @@ from ...application.overview.agenda import OverviewAgenda
 from ...application.overview.backlog import OverviewBacklog
 from ...application.overview.calendar import holiday_coverage_statement, shift_reason_statement
 from ...application.overview.calendar_envelope import OverviewCalendarSupport
-from ...application.overview.calendar_events import actionable_post_filing_events
 from ...application.overview.calendar_evidence import NO_AEAT_HISTORY_NOTICE_CODE
 from ...application.overview.calendar_models import (
     CalendarWarning,
@@ -314,66 +313,19 @@ def overview_coverage_notices(coverage: ObligationCoverageReport) -> list[Notice
     ]
 
 
-_POST_FILING_NOTICE_CODE = "overview.post_filing.pending"
-
-
-def overview_post_filing_event_notices(events: Sequence[OverviewCalendarEvent]) -> list[Notice]:
-    """Surface pulled AEAT post-filing events that demand operator attention.
-
-    Filters the observed calendar events to the actionable
-    :class:`PostFilingEventKind` categories through
-    :func:`actionable_post_filing_events` — a
-    requerimiento, a propuesta / acuerdo de liquidación, a procedimiento
-    sancionador, or a recaudación enforcement act — and projects them onto a
-    single ``warning``-severity :class:`Notice` so the
-    overview never silently buries a pending requerimiento in an
-    undifferentiated event list. The per-event reference→kind map rides on
-    :attr:`Notice.context` so machine consumers keep the
-    structured list. Empty when no actionable event is present.
-    """
-    actionable = actionable_post_filing_events(tuple(events))
-    if not actionable:
-        return []
-    kinds = sorted({event.post_filing_kind.value for event in actionable if event.post_filing_kind is not None})
-    message = tr(
-        "cli.overview.post_filing.pending_summary.one"
-        if len(actionable) == 1
-        else "cli.overview.post_filing.pending_summary.other",
-        count=len(actionable),
-        kinds=", ".join(kinds),
-    )
-    return [
-        Notice(
-            severity=NoticeSeverity.WARNING,
-            code=_POST_FILING_NOTICE_CODE,
-            message=message,
-            action=resolve_notice_action(action=ActionReference(action_id="operator.live.notifications.list")),
-            context={
-                event.reference_id: event.post_filing_kind.value
-                for event in actionable
-                if event.post_filing_kind is not None
-            },
-        ),
-    ]
-
-
 _DEEMED_SERVED_NOTICE_CODE = "overview.notificacion.rechazo_tacito"
 
 
 def overview_deemed_served_notification_notices(
     events: Sequence[OverviewCalendarEvent], *, legal_ref: str | None = None
 ) -> list[Notice]:
-    """Surface notifications the law already deems served, whatever their procedural kind.
+    """Surface notifications the law already deems served.
 
     A DEHu notification left unopened for the
     statutorily prescribed window is *rechazada* under the governed
     notification rule — served, with every downstream plazo already running,
-    even though the taxpayer never read it. That consequence attaches to
-    the notification's delivery state, not to its
-    :class:`~cadrumo.core.post_filing_event.PostFilingEventKind`, so a plain ``notificacion`` whose
-    concepto matches no sharper procedural pattern carries it just as a
-    requerimiento does and cannot be reported through the kind-keyed
-    :func:`overview_post_filing_event_notices` context map.
+    even though the taxpayer never read it. The consequence follows from the
+    AEAT's date and the law alone, never from what the message is about.
 
     The affected certificado ids ride on :attr:`Notice.context` beside the
     legal-catalogue entry that establishes the window, so a machine consumer keeps
@@ -473,9 +425,6 @@ def _calendar_secondary_lines_and_notices(
     for notice in overview_coverage_notices(cal.coverage):
         lines.append(f"coverage_advised\t{len(cal.coverage.advised)}\t{notice.message}")
         notices.append(notice)
-    for notice in overview_post_filing_event_notices(cal.events):
-        lines.append(f"post_filing_pending\t{len(notice.context or {})}\t{notice.message}")
-        notices.append(notice)
     for notice in overview_deemed_served_notification_notices(cal.events, legal_ref=deemed_served_legal_ref):
         context = notice.context or {}
         lines.append(f"notificacion_rechazo_tacito\t{context.get('count', '')}\t{notice.message}")
@@ -530,10 +479,6 @@ def _profile_secondary_lines_and_notices(
         tagged = notice.model_copy(update={"context": {**(notice.context or {}), "profile": label}})
         notices.append(tagged)
         lines.append(f"coverage_advised\t{label}\t{len(cal.coverage.advised)}\t{notice.message}")
-    for notice in overview_post_filing_event_notices(cal.events):
-        tagged = notice.model_copy(update={"context": {**(notice.context or {}), "profile": label}})
-        notices.append(tagged)
-        lines.append(f"post_filing_pending\t{label}\t{len(notice.context or {})}\t{notice.message}")
     for notice in overview_deemed_served_notification_notices(cal.events, legal_ref=deemed_served_legal_ref):
         context = notice.context or {}
         tagged = notice.model_copy(update={"context": {**context, "profile": label}})
@@ -1090,8 +1035,6 @@ def _calendar_event_text_line(event: OverviewCalendarEvent) -> str:
         event.reference_id,
         event.summary,
     ]
-    if event.post_filing_kind is not None:
-        parts.append(f"kind={event.post_filing_kind.value}")
     if event.modelo is not None and event.modelo:
         parts.append(f"modelo={event.modelo}")
     if event.filing_year is not None:
@@ -1112,7 +1055,6 @@ __all__ = [
     "overview_deemed_served_notification_notices",
     "overview_explain_output",
     "overview_pipeline_output",
-    "overview_post_filing_event_notices",
     "overview_prepare_output",
     "overview_status_output",
 ]

@@ -127,13 +127,6 @@ adapters:
     pdf:
       errors:
         hash_failed: Nem sikerült kiszámítani a PDF ellenőrzőösszegét.
-  notificacion:
-    errors:
-      sancion_does_not_reconcile: A szankciós dokumentumon nyomtatott összegek nem
-        egyeznek, ezért a beolvasás elutasításra került. Ellenőrizd a dokumentumot
-        kézzel.
-      sancion_incomplete: A szankciós dokumentumot nem sikerült teljesen beolvasni.
-        Nyisd meg a székhelyen, és ellenőrizd kézzel.
   outbound:
     calculation_summary_pdf:
       errors:

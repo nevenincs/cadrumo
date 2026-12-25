@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11233,
+  "count": 11230,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -1734,7 +1734,6 @@
     "src/cadrumo/adapters/persistence/profile/tests/test_modelo_source_mesh_recargo.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/profile/tests/test_modelo_source_mesh_recargo.py: year date: date(2025, 2, 10)",
     "src/cadrumo/adapters/persistence/profile/tests/test_modelos_edit_receipts.py: year date: datetime(2026, 8, 26, 9, 30, 0, tzinfo=UTC)",
-    "src/cadrumo/adapters/persistence/profile/tests/test_notification_documents_service.py: year date: datetime(2026, 2, 13, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/profile/tests/test_observation_filing_kind_roundtrip.py: year argument: Period.from_year_and_code(2025, '3T')",
     "src/cadrumo/adapters/persistence/profile/tests/test_observation_filing_kind_roundtrip.py: year bound: filing_year=2025",
     "src/cadrumo/adapters/persistence/profile/tests/test_observation_filing_kind_roundtrip.py: year date: datetime(2026, 4, 21, 9, 0, 0, tzinfo=UTC)",
@@ -7457,7 +7456,6 @@
     "src/cadrumo/entrypoints/cli/tests/test_live_notifications_verbs.py: year date: datetime(2025, 3, 6, 7, 8, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_live_notifications_verbs.py: year date: datetime(2025, 3, 6, 7, 8, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_live_notifications_verbs.py: year date: datetime(2026, 8, 1, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/cli/tests/test_live_notifications_verbs.py: year date: datetime(2026, 8, 1, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_live_read_rendering.py: year argument: Period.from_year_and_code(2026, '2T')",
     "src/cadrumo/entrypoints/cli/tests/test_live_read_rendering.py: year bound: ejercicio=2026",
     "src/cadrumo/entrypoints/cli/tests/test_live_read_rendering.py: year bound: target_year=2026",
@@ -8023,7 +8021,6 @@
     "src/cadrumo/entrypoints/cli/tests/test_overview_obligation_coverage_payload_contract.py: year date: datetime(2026, 1, 1, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_overview_obligation_coverage_payload_contract.py: year date: datetime(2026, 1, 1, tzinfo=UTC)",
     "src/cadrumo/entrypoints/cli/tests/test_overview_obligation_coverage_payload_contract.py: year date: datetime(2026, 1, 1, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/cli/tests/test_overview_post_filing_notices.py: year date: date(2025, 3, 12)",
     "src/cadrumo/entrypoints/cli/tests/test_overview_rendering.py: year date: date(2026, 1, 1)",
     "src/cadrumo/entrypoints/cli/tests/test_overview_rendering.py: year date: date(2026, 4, 1)",
     "src/cadrumo/entrypoints/cli/tests/test_overview_rendering.py: year date: date(2026, 4, 20)",

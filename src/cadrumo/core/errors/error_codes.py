@@ -336,6 +336,11 @@ RETIRED_ERROR_CODE_SUCCESSORS: Final[Mapping[str, str]] = MappingProxyType(
         "REFUSED_LLM_CONSENT": "REFUSED_LLM_OFF_HOST_BARRED",
         "REFUSED_LEDGER_OFF_HOST_CONSENT_REQUIRED": "REFUSED_LLM_OFF_HOST_BARRED",
         "REFUSED_LEDGER_CLASSIFICATION_JOB_CONSENT_NOT_NEEDED": "REFUSED_LEDGER_CLASSIFICATION_JOB_STATE",
+        # The figures of an AEAT notification PDF are no longer read; a code the reading could have
+        # settled under reads as content from the AEAT that could not be read.
+        "FAIL_NOTIFICACION_PARSE": "FAIL_SEDE_PARSE",
+        "FAIL_SANCION_PARSE": "FAIL_SEDE_PARSE",
+        "FAIL_SANCION_ARITHMETIC": "FAIL_SEDE_PARSE",
         # The corpus bundle manifest had no production caller and was removed; a code it could have
         # settled under reads as the corpus integrity failure left.
         "INTEGRITY_STORAGE_CORPUS_MANIFEST": "INTEGRITY_CORPUS_ANCHOR_RESOLUTION",

@@ -134,12 +134,6 @@ adapters:
     pdf:
       errors:
         hash_failed: No se pudo calcular la huella del PDF.
-  notificacion:
-    errors:
-      sancion_does_not_reconcile: Los importes impresos en el documento de sanción
-        no cuadran, por lo que se rechazó la lectura. Comprueba el documento a mano.
-      sancion_incomplete: El documento de sanción no se pudo leer por completo. Ábralo
-        en la sede y compruébelo a mano.
   outbound:
     calculation_summary_pdf:
       errors:

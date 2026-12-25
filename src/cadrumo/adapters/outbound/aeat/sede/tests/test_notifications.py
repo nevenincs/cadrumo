@@ -7,7 +7,7 @@ actual column shape AEAT serves.
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal, Never, cast
+from typing import ClassVar, Never, cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -27,6 +27,7 @@ from ...playwright import BrowserContext
 from ..errors import SedeNavigationError
 from ..notifications import (
     READ_GUARD_POLICY,
+    RemoteNotification,
     assert_notifications_read_landing,
     navigate_and_parse,
     notifications_landing_url,
@@ -47,23 +48,24 @@ class TestParseNotificationsQuery:
     """Verify :func:`parse_notifications_query` against the full ``SvInteresadosQuery`` results."""
 
     def test_extracts_pending_row(self) -> None:
-        """Assert at least one ``pendiente`` row is present and exposes its emission date."""
+        """The waiting row keeps the words of its kind and subject columns, asterisks included."""
         html = (_FIXTURE_ROOT / "notifications-query-results.html").read_text(encoding="utf-8")
         snap = parse_notifications_query(html, source_url=_QUERY_URL)
         # The captured snapshot has one pending row (the notification awaiting comparecencia).
         assert len(snap.rows) >= 1
         row = snap.rows[0]
         assert row.certificado_id == "2699101808461"
-        assert row.tipo == "pendiente"
+        assert row.tipo == "Notificación"
+        assert row.concepto == "*** Pendiente de notificar ***"
         assert row.fecha_emision.isoformat() == "2026-04-20"
 
     def test_pending_row_has_no_leida_flag(self) -> None:
-        """Assert ``pendiente`` rows leave ``leida`` as ``None`` in the query view."""
+        """A row still waiting to be notified leaves ``leida`` as ``None`` in the query view."""
         html = (_FIXTURE_ROOT / "notifications-query-results.html").read_text(encoding="utf-8")
         snap = parse_notifications_query(html, source_url=_QUERY_URL)
         # Pending rows in the query view leave Leida blank.
         for row in snap.rows:
-            if row.tipo == "pendiente":
+            if row.fecha_notificacion is None:
                 assert row.leida is None
                 break
         else:  # pragma: no cover — at least one pending row in fixture
@@ -290,6 +292,35 @@ def _query_table(date_headers: tuple[str, str], modo_header: str) -> str:
     """
 
 
+class TestRowTextIsKeptAsPrinted:
+    """The kind, the subject and the taxpayer are what the AEAT prints, or nothing."""
+
+    @staticmethod
+    def _one_row(old: str, new: str) -> RemoteNotification:
+        html = _query_table(("Fecha emisión", "Fecha notificación"), "Modo notificación")
+        assert old in html
+        (row,) = parse_notifications_query(html.replace(old, new, 1), source_url=_QUERY_URL).rows
+        return row
+
+    @pytest.mark.parametrize("tipo", ["Notificación", "Comunicación", "Otro texto de la AEAT", ""])
+    def test_the_kind_is_the_text_of_its_column(self, tipo: str) -> None:
+        assert self._one_row("<td>Notificación</td>", f"<td>{tipo}</td>").tipo == tipo
+
+    @pytest.mark.parametrize("concepto", ["*** Pendiente de notificar ***", "Comunicación pendiente de embargo", ""])
+    def test_the_subject_is_kept_and_does_not_change_the_kind(self, concepto: str) -> None:
+        row = self._one_row("<td>Requerimiento</td>", f"<td>{concepto}</td>")
+        assert (row.concepto, row.tipo) == (concepto, "Notificación")
+
+    def test_a_row_that_names_no_taxpayer_states_no_number(self) -> None:
+        row = self._one_row("<td>X0000000Z TITULAR PRUEBA</td>", "<td></td>")
+        assert (row.titular_nif, row.titular_nombre) == ("", "")
+
+    @pytest.mark.parametrize("stored_tipo", ["notificacion", "comunicacion", "pendiente", "unknown"])
+    def test_a_row_stored_with_an_earlier_kind_word_still_loads(self, stored_tipo: str) -> None:
+        stored = self._one_row("<td>Notificación</td>", "<td></td>").model_copy(update={"tipo": stored_tipo})
+        assert RemoteNotification.model_validate_json(stored.model_dump_json()) == stored
+
+
 class TestQueryColumnLabelsAcrossBothSedeSpellings:
     """AEAT labels these columns differently on its two notification surfaces.
 
@@ -443,7 +474,7 @@ class TestNotificationsQueryWindow:
 def _row(
     *,
     leida: bool | None,
-    tipo: Literal["comunicacion", "notificacion", "pendiente", "unknown"] = "notificacion",
+    tipo: str = "Notificación",
     fecha_notificacion=None,
 ):
     """Return one notification row differing only in its read/served state."""

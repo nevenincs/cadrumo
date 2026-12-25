@@ -265,7 +265,6 @@ export function calendarEvent(
 ): FilingCalendarServed["events"][number] {
   return {
     event_type: type,
-    post_filing_kind: null,
     notificacion_estado_servicio: null,
     notified_not_before: null,
     event_date: on,

@@ -20,7 +20,6 @@ encrypted local record and contacts AEAT not at all.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal, TypedDict
 from uuid import UUID
@@ -29,11 +28,7 @@ import typer
 
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
 
-from ...application.live.notification_document_read_operation import (
-    NotificationDocumentSancionPublicV1,
-    NotificationDocumentViewPublicResultV1,
-)
-from ...application.live.notification_ports import NotificationParseRefusal
+from ...application.live.notification_document_read_operation import NotificationDocumentViewPublicResultV1
 from ...application.live.notifications_read_operation import NotificationsListPublicResultV1
 from ...application.operator_output.text_transport import notice_lines
 from ...core.i18n.render import tr
@@ -51,7 +46,6 @@ from .app_live_notifications_results import (
     NotificationsListResult,
     NotificationSnapshotListingPayload,
     NotificationsViewResult,
-    SancionReadingPayload,
 )
 from .common import active_bucket_id_or_refuse, emit_envelope
 from .operation_notification_document_capture import capture_notification_document_for_cli
@@ -240,25 +234,6 @@ def notifications_latest(ctx: typer.Context) -> None:
     emit_envelope(ctx, command="app.live.notifications.latest", result=result, lines=lines)
 
 
-def _public_sancion_payload(sancion: NotificationDocumentSancionPublicV1) -> SancionReadingPayload:
-    """Adapt the operation's already-redacted reading to the CLI payload."""
-    return SancionReadingPayload(
-        certificado_id=sancion.certificado_id,
-        clave_liquidacion=sancion.clave_liquidacion,
-        referencia=sancion.referencia,
-        nif=sancion.nif,
-        objeto_tributario=sancion.objeto_tributario,
-        base_sancion=sancion.base_sancion,
-        porcentaje_minimo=sancion.porcentaje_minimo,
-        sancion_resultante=sancion.sancion_resultante,
-        reduccion_conformidad=sancion.reduccion_conformidad,
-        reduccion_pronto_pago=sancion.reduccion_pronto_pago,
-        diferencia=sancion.diferencia,
-        importe_a_ingresar=sancion.importe_a_ingresar,
-        document_sha256=sancion.document_sha256,
-    )
-
-
 class _NotificationDocumentPayloadFields(TypedDict):
     """Precisely typed shared fields passed to the two document payloads."""
 
@@ -269,9 +244,6 @@ class _NotificationDocumentPayloadFields(TypedDict):
     byte_size: int
     source_url: str
     fetched_at: datetime
-    sancion_parsed: bool
-    sancion: SancionReadingPayload | None
-    parse_refusal: NotificationParseRefusal | None
     mode: Literal["read"]
 
 
@@ -288,16 +260,13 @@ def _document_projection_fields(
         "byte_size": projection.byte_size,
         "source_url": projection.source_url,
         "fetched_at": projection.fetched_at,
-        "sancion_parsed": projection.sancion_parsed,
-        "sancion": None if projection.sancion is None else _public_sancion_payload(projection.sancion),
-        "parse_refusal": projection.parse_refusal,
         "mode": projection.mode,
     }
 
 
 def _document_lines(result: NotificationDocumentPayload) -> list[str]:
-    """Render the existing document payload's figures as text lines."""
-    lines = [
+    """Render the stored document's record as text lines."""
+    return [
         f"bucket\t{result.bucket_id}",
         f"certificado_id\t{result.certificado_id}",
         f"attachment_id\t{result.attachment_id}",
@@ -305,22 +274,7 @@ def _document_lines(result: NotificationDocumentPayload) -> list[str]:
         f"byte_size\t{result.byte_size}",
         f"source_url\t{result.source_url}",
         f"fetched_at\t{result.fetched_at.isoformat()}",
-        f"sancion_parsed\t{result.sancion_parsed}",
     ]
-    if result.sancion is not None:
-        reading = result.sancion
-        lines.extend(
-            [
-                f"clave_liquidacion\t{reading.clave_liquidacion}",
-                f"referencia\t{reading.referencia}",
-                f"objeto_tributario\t{reading.objeto_tributario}",
-                f"base_sancion\t{reading.base_sancion}",
-                f"porcentaje_minimo\t{reading.porcentaje_minimo}",
-                f"sancion_resultante\t{reading.sancion_resultante}",
-                f"importe_a_ingresar\t{reading.importe_a_ingresar}",
-            ],
-        )
-    return lines
 
 
 def _comparecencia_notice(result: NotificationDocumentPayload) -> Notice:
@@ -359,35 +313,6 @@ def _already_in_custody_notice(result: NotificationDocumentPullResult) -> Notice
     )
 
 
-def _unparsed_document_notice(result: NotificationDocumentPayload) -> Notice | None:
-    """Report a document the reader refused, rather than presenting it as figureless.
-
-    A document with no reading is NOT a document with no figures. The bytes are
-    in custody either way and remain the authoritative artefact; only the
-    convenience reading is missing, and the operator has to be told so they read
-    the document themselves instead of concluding the act carried no amounts.
-    """
-    if result.parse_refusal is None:
-        return None
-    return Notice(
-        severity=NoticeSeverity.INFO,
-        code="live.notifications.document.unparsed",
-        message=tr(
-            "cli.app.live.notifications.document.unparsed_notice",
-        ),
-        context={"certificado_id": str(result.certificado_id), "parse_refusal": result.parse_refusal.value},
-    )
-
-
-def _document_notices(result: NotificationDocumentPayload, *, notices: Sequence[Notice]) -> list[Notice]:
-    """Append the shared unparsed-document report to a leaf's own notices."""
-    collected = list(notices)
-    unparsed = _unparsed_document_notice(result)
-    if unparsed is not None:
-        collected.append(unparsed)
-    return collected
-
-
 def notifications_document_pull(
     ctx: typer.Context,
     certificado_id: str,
@@ -418,10 +343,9 @@ def notifications_document_pull(
     except Exception:
         completed = read.completion
         raise invalid_completion_error(completed) from None
-    leaf_notices: list[Notice] = [_comparecencia_notice(result)]
+    notices: list[Notice] = [_comparecencia_notice(result)]
     if result.already_in_custody:
-        leaf_notices.append(_already_in_custody_notice(result))
-    notices = _document_notices(result, notices=leaf_notices)
+        notices.append(_already_in_custody_notice(result))
     lines = [
         *_document_lines(result),
         f"already_in_custody\t{result.already_in_custody}",
@@ -442,8 +366,8 @@ def notifications_document_view(
 ) -> None:
     """Read back one stored notification document from bucket-local custody.
 
-    Nothing here authenticates, navigates or fetches: the record and its
-    reading come from the encrypted secure-object store, so this verb cannot be
+    Nothing here authenticates, navigates or fetches: the record
+    comes from the encrypted secure-object store, so this verb cannot be
     the act that serves a notification. It runs with no AEAT session at all.
     """
     bucket_id = active_bucket_id_or_refuse()
@@ -461,31 +385,16 @@ def notifications_document_view(
     except Exception:
         completed = read.completion
         raise invalid_completion_error(completed) from None
-    notices = _document_notices(result, notices=())
-    lines = [*_document_lines(result), *notice_lines(notices)]
     emit_envelope(
         ctx,
         command="app.live.notifications.document.view",
         result=result,
-        lines=lines,
-        notices=notices,
-    )
-
-
-def _history_notice(*, count: int) -> Notice:
-    """Bound the history to what each served document actually reports."""
-    return Notice(
-        severity=NoticeSeverity.INFO,
-        code="live.notifications.document.history_not_balance",
-        message=tr(
-            "cli.app.live.notifications.document.history_notice",
-        ),
-        context={"document_count": str(count), "total_computed": "false"},
+        lines=_document_lines(result),
     )
 
 
 def notifications_document_history(ctx: typer.Context) -> None:
-    """List parsed documents in encrypted custody without asserting a balance."""
+    """List the notification documents this profile holds in encrypted custody."""
     bucket_id = active_bucket_id_or_refuse()
     profile_id = UUID(bucket_id)
     read = read_notification_document_history_for_cli(ctx, profile_id=profile_id)
@@ -497,7 +406,8 @@ def notifications_document_history(ctx: typer.Context) -> None:
             NotificationDocumentHistoryEntry(
                 certificado_id=str(row.certificado_id),
                 fetched_at=row.fetched_at,
-                sancion=_public_sancion_payload(row.sancion),
+                byte_size=row.byte_size,
+                document_sha256=row.document_sha256,
             )
             for row in projection.documents
         ]
@@ -509,33 +419,21 @@ def notifications_document_history(ctx: typer.Context) -> None:
     except Exception:
         completed = read.completion
         raise invalid_completion_error(completed) from None
-    notices = [_history_notice(count=len(documents))]
     lines = [f"bucket\t{bucket_id}", f"count\t{len(documents)}"]
     for document in documents:
-        reading = document.sancion
         lines.extend(
             (
                 f"certificado_id\t{document.certificado_id}",
                 f"fetched_at\t{document.fetched_at.isoformat()}",
-                f"clave_liquidacion\t{reading.clave_liquidacion}",
-                f"referencia\t{reading.referencia}",
-                f"objeto_tributario\t{reading.objeto_tributario}",
-                f"base_sancion\t{reading.base_sancion}",
-                f"porcentaje_minimo\t{reading.porcentaje_minimo}",
-                f"sancion_resultante\t{reading.sancion_resultante}",
-                f"reduccion_conformidad\t{reading.reduccion_conformidad}",
-                f"reduccion_pronto_pago\t{reading.reduccion_pronto_pago}",
-                f"diferencia\t{reading.diferencia}",
-                f"importe_a_ingresar\t{reading.importe_a_ingresar}",
+                f"byte_size\t{document.byte_size}",
+                f"document_sha256\t{document.document_sha256}",
             ),
         )
-    lines.extend(notice_lines(notices))
     emit_envelope(
         ctx,
         command="app.live.notifications.document.history",
         result=result,
         lines=lines,
-        notices=notices,
     )
 
 

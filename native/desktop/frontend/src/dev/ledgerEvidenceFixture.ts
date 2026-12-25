@@ -30,6 +30,7 @@ import {
   type FixtureMovement,
 } from "./fixtures/ledger";
 import {
+  AEAT_MESSAGE_PDF,
   DOCUMENT_PAGE,
   STRUCTURED_SAMPLE_NAMES,
   STRUCTURED_WITH_LINES,
@@ -1126,23 +1127,33 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       const sample = structuredSamples().find(
         (found) => found.id === attachmentId,
       );
-      const item = sample
-        ? undefined
-        : (attachments.find((found) => found.attachment_id === attachmentId) ??
-          refused("NOT_FOUND"));
-      facts = sample
-        ? {
-            id: sample.id,
-            sha: sample.id,
-            name: sample.name,
-            media: "application/xml",
-          }
-        : {
-            id: item!.attachment_id,
-            sha: item!.sha256,
-            name: null,
-            media: item!.mime_type,
-          };
+      const item =
+        sample || attachmentId === AEAT_MESSAGE_PDF
+          ? undefined
+          : (attachments.find(
+              (found) => found.attachment_id === attachmentId,
+            ) ?? refused("NOT_FOUND"));
+      facts =
+        attachmentId === AEAT_MESSAGE_PDF
+          ? {
+              id: AEAT_MESSAGE_PDF,
+              sha: AEAT_MESSAGE_PDF,
+              name: null,
+              media: "application/pdf",
+            }
+          : sample
+            ? {
+                id: sample.id,
+                sha: sample.id,
+                name: sample.name,
+                media: "application/xml",
+              }
+            : {
+                id: item!.attachment_id,
+                sha: item!.sha256,
+                name: null,
+                media: item!.mime_type,
+              };
     }
     const held = facts.name === null ? undefined : pageRefusals.get(facts.name);
     if (held) refused(held);

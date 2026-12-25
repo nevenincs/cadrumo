@@ -897,6 +897,11 @@
 "application.live.notifications.errors.document_not_found": "Cap document desat correspon a aquesta notificació. Descarrega'l primer.",
 "application.live.notifications.errors.document_prefix_ambiguous": "Aquest prefix de certificat correspon a diversos documents desats. Indica l'identificador complet.",
 "application.live.notifications.errors.document_row_mismatch": "Aquest document pertany a una altra notificació i no s'ha desat.",
+"application.live.notifications.errors.message_document_altered": "El document desat d'aquest missatge ja no coincideix amb la seva empremta, així que no se'n mostra el text.",
+"application.live.notifications.errors.message_not_openable": "Aquest missatge no es pot obrir aquí: ja no està pendent d'obrir, o un intent anterior el va poder obrir. Actualitza la llista de missatges per veure com està.",
+"application.live.notifications.errors.message_page_missing": "La pàgina {page} no existeix: el document en té {page_count}.",
+"application.live.notifications.errors.notice_outdated": "L'avís legal que vas acceptar ha canviat. Llegeix l'actual i accepta'l de nou.",
+"application.live.notifications.errors.opening_not_found": "No hi ha cap acceptació desada per a aquest missatge.",
 "application.live.notifications.errors.snapshot_id_blank": "L'identificador de la instantània de notificacions no pot estar buit.",
 "application.live.notifications.errors.snapshot_not_found": "Cap instantània de notificacions no coincideix amb l'identificador sol·licitat.",
 "application.live.notifications.errors.snapshot_prefix_ambiguous": "El prefix de la instantània de notificacions coincideix amb diverses instantànies.",
@@ -2398,6 +2403,7 @@
 "application.overview.calendar.event.filing_record": "Registre de presentació del Model %{modelo}, %{period}",
 "application.overview.calendar.event.live_justificante": "Justificant del Model %{modelo}, %{period}, llegit a l'AEAT",
 "application.overview.calendar.event.local_justificante": "Model %{modelo}, %{period}: justificant llegit d'un PDF local",
+"application.overview.calendar.event.message_subject_not_stated": "Missatge de l'AEAT sense assumpte",
 "application.overview.calendar.event.message_waiting": "Pendent a l'AEAT, compta com a notificada el %{date} com a molt aviat: %{subject}",
 "application.overview.calendar.holiday_coverage.calendar_unavailable": "calendari de festius no disponible; el termini original no s'ha comprovat",
 "application.overview.calendar.holiday_coverage.national_only": "dissabtes, diumenges i dies inhàbils estatals comprovats; els festius autonòmics i locals no mouen el termini de presentació",
@@ -2931,5 +2937,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "357501f2f41e7f60d18e56910b0a81fa470f95e6598f97ba1df0a19b7afb930e"
+"source_sha256": "051f025a72e6b463d5a8601243aafcc774ed1e0cd248e5039cfeeac65884aec0"
 }

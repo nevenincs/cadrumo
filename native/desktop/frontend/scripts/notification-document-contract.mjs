@@ -1,4 +1,4 @@
-// Regenerates the desktop's notification document wire types from the JSON schema of the
+// Regenerates the desktop's AEAT message wire types from the JSON schema of the
 // registered Python models, through scripts/notification_document_contract.py, and formats
 // what it writes as the frontend's formatter does. `--check` writes nothing:
 // it fails when src/shell/notificationDocumentContract.ts, or the file `--target` names,

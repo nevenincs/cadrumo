@@ -268,6 +268,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.live.notification_openings.NotificationOpeningNotFoundError",
+        ErrorCode(
+            code="REFUSED_LIVE_NOTIFICATION_OPENING_NOT_FOUND",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_live_notification_opening_not_found",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.live.expedientes.ExpedientesSnapshotNotFoundError",
         ErrorCode(
             code="REFUSED_LIVE_EXPEDIENTES_SNAPSHOT_NOT_FOUND",

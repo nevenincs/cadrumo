@@ -20,7 +20,6 @@ from cadrumo.application.live.notification_ports import (
     NotificationSnapshotQueryProtocol,
     NotificationsPorts,
     NotificationsSnapshot,
-    NotificationType,
     RemoteNotification,
 )
 from cadrumo.application.live.notifications import (
@@ -147,7 +146,7 @@ class _SnapshotRepository:
 def _snapshot(*, bucket_id: str, snapshot_id: str, captured_at: datetime) -> PersistedNotificationsSnapshot:
     row = RemoteNotification(
         certificado_id="1234567890",
-        tipo=NotificationType.NOTIFICACION,
+        tipo="Notificación",
         concepto="Notificación sintética",
         titular_nif="X0001500M",
         titular_nombre="Titular sintético",

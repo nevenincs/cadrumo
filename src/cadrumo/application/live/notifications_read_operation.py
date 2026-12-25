@@ -36,7 +36,7 @@ from .live_operation_execution import (
     require_live_executor_identity,
 )
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
-from .notification_ports import NotificationsPorts, NotificationTypeValue
+from .notification_ports import NotificationsPorts
 from .notifications import NotificationsService, PersistedNotificationsSnapshot
 
 NOTIFICATIONS_LIST_DEFINITION_ID = "live.notifications.list"
@@ -109,7 +109,7 @@ class NotificationRowPublicV1(BaseModel):
 
     model_config = _PUBLIC_CONFIG
     certificado_id: AeatCertificadoId
-    tipo: NotificationTypeValue
+    tipo: str
     concepto: str
     titular_nif: str
     titular_nombre: str

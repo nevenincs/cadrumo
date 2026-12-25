@@ -64,7 +64,6 @@ _IDENTITY_PACKAGE = "cadrumo.core.identity"
 _IDENTITY_MODULES = (
     ".aeat_box",
     ".aeat_certificado",
-    ".aeat_clave_liquidacion",
     ".aeat_csv",
     ".aeat_expediente",
     ".aeat_presentation",

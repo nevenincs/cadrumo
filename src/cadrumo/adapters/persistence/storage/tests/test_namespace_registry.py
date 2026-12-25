@@ -123,6 +123,7 @@ _EXPECTED_NAMESPACE_KEYS_IN_ORDER = (
     "live_expedientes_snapshot",
     "live_notifications_snapshot",
     "live_notification_document",
+    "live_notification_opening",
     "live_justificante_capture_snapshot",
     "live_verify_observations",
     "attachment_blobs",

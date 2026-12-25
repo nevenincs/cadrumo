@@ -1297,6 +1297,81 @@ desktop:
     get_area: Descargar {area}
     get_from: Descargar de la AEAT
     loading: Cargando…
+    messages:
+      accepted:
+        hide: Ocultar el aviso que aceptaste
+        show: Ver el aviso que aceptaste
+        version: Versión {version} del aviso, aceptada el {when}.
+      details:
+        hide: Ocultar detalles
+        show: Detalles
+      empty: La AEAT no tiene ningún mensaje para ti.
+      field:
+        delivery: Cómo se notificó
+        issued: Emitido
+        kind: Tipo
+        notified: Notificado
+        number: Número del mensaje en la AEAT
+        read: Leído en la AEAT
+        subject: Asunto
+      group_unstated: 'Leído o no: no lo indica la AEAT ({count})'
+      line: '{label}: {value}'
+      missing:
+        one: La AEAT tiene {listed} mensajes. {count} no se pudo leer y no aparece
+          aquí.
+        other: La AEAT tiene {listed} mensajes. {count} no se pudieron leer y no aparecen
+          aquí.
+      never_read: Tus mensajes de la AEAT no se han descargado nunca.
+      'no': 'No'
+      not_stated: no lo indica la AEAT
+      notice:
+        acceptance: Acepto ese efecto legal.
+        act: Abrir este mensaje en la AEAT es el acto legal de acceder a él (comparecencia
+          en sede electrónica, art. 43 de la Ley 39/2015).
+        effect: Desde ese momento, el mensaje cuenta como notificado.
+        listed:
+          acceptance: Quiero abrir este mensaje en la AEAT.
+          effect: Cadrumo no puede saber si abrir este mensaje tiene algún efecto
+            legal.
+          kind: 'Tipo en la lista de la AEAT: {kind}.'
+          notified: 'Fecha de notificación en la lista de la AEAT: {date}.'
+        periods: Los plazos para recurrir, pagar o responder empiezan ese día.
+      open:
+        action: Abrir en la AEAT
+        busy: Hay una descarga de la AEAT en curso. Podrás abrir el mensaje cuando
+          termine.
+        cancel: Cancelar
+        changed: Ya no se puede abrir desde aquí. La lista se ha vuelto a leer.
+        close: Cerrar
+        confirm: Abrir el mensaje
+        not_opened: El mensaje no se abrió.
+        opened: El mensaje está abierto y su PDF está guardado en Cadrumo.
+        page_not_recognised: La página de la AEAT no era la esperada, así que Cadrumo
+          no pulsó nada. El mensaje sigue sin abrir.
+        running: Abriendo el mensaje en la AEAT. Esto no se puede detener.
+        show_page: Ver la página de la AEAT en tu navegador
+        sync: Descargar de la AEAT
+        tick_first: Marca la casilla para continuar.
+        title: Abrir este mensaje en la AEAT
+        unknown: La petición se envió y no llegó ningún PDF. Puede que el mensaje
+          ya cuente como notificado.
+        unknown_check: Descarga tus mensajes de la AEAT para ver cómo está.
+      opening:
+        opened: Lo abriste desde Cadrumo el {when}.
+        page_not_recognised: Intentaste abrirlo desde Cadrumo el {when}. No se abrió
+          nada.
+        unknown: Intentaste abrirlo desde Cadrumo el {when}. No se sabe si se abrió.
+      state:
+        maybe_opened: Puede que ya cuente como notificado. Descarga de la AEAT para
+          comprobarlo.
+        not_read: Sin leer en la AEAT.
+        notified: Notificado el {date} sin haberse leído.
+        opened: Abierto en la AEAT.
+        read: Leído en la AEAT.
+        unstated: La AEAT no indica si se ha leído.
+        waiting: Pendiente de abrir. Cuenta como notificado el {date} como muy pronto.
+        waiting_undated: Pendiente de abrir.
+      'yes': Sí
     part:
       document: Documento
       history: Historial
@@ -1430,47 +1505,20 @@ desktop:
       nothing_new: Nada nuevo.
       notifications:
         document:
-          base_sancion: Base de la sanción
           busy: Hay una descarga de la AEAT en curso. Espera a que termine.
           capture: Descargar el documento
           capture_failed: El documento no se ha descargado.
           capture_unknown: No se sabe si el documento llegó. Abajo se muestra lo que
             Cadrumo tiene ahora.
           capturing: Trayendo el documento…
-          clave_liquidacion: Clave de liquidación
           close: Ocultar el documento
-          diferencia: Diferencia
-          fetched_on: Descargado el {date}
-          importe_a_ingresar: Importe a ingresar
-          kind: Tipo
-          kind_liquidacion: Liquidación
-          kind_sancion: Sanción
-          loading: Leyendo el documento guardado…
           not_captured: Cadrumo aún no tiene el documento de esta notificación.
           open: Ver el documento
-          porcentaje_minimo: Porcentaje mínimo
-          reduccion_conformidad: Reducción por conformidad
-          reduccion_pronto_pago: Reducción por pronto pago
-          referencia: Referencia
-          refusal:
-            document_unreadable: El PDF no se puede abrir o no contiene texto que
-              leer.
-            figures_ambiguous: Una misma etiqueta aparece con cifras distintas.
-            figures_inconsistent: Las cifras impresas no cuadran entre sí.
-            figures_malformed: Una cifra impresa no tiene forma de importe ni de porcentaje.
-            figures_missing: Falta en el documento una de las cifras necesarias.
-            not_recorded: El motivo no se guardó al descargar el documento.
-            reduction_rules_unavailable: No se han podido consultar las reducciones
-              de la sanción para esta fecha.
-          sancion_resultante: Sanción resultante
           title: Documento de la notificación
           unavailable: No se ha podido leer el documento guardado. Inténtalo de nuevo.
-          unparsed: Cadrumo guarda el documento, pero no ha podido leer sus cifras.
-        empty: Sin notificaciones.
         group:
           read: Leídas ({count})
           unread: Sin leer ({count})
-        read_on: Leída el {date}
       part:
         year: Declaraciones de {year}
       partly: Algunas partes no se descargaron.
@@ -10581,7 +10629,7 @@ operation:
             description: Lee el documento de una notificación que ya has abierto.
             name: Leer el documento de una notificación
           history:
-            description: Lista los documentos de notificaciones leídos hasta ahora.
+            description: Lista los documentos de notificaciones guardados.
             name: Documentos de notificaciones
           view:
             description: Muestra un documento de notificación guardado.
@@ -10601,10 +10649,23 @@ operation:
               PageLimit:
                 summary: Cuántos snapshots de notificaciones devolver como máximo,
                   de 1 a 500. Si no lo indicas, se devuelven 50.
+        message:
+          read:
+            description: 'Lee un mensaje guardado de la AEAT: sus fechas, el texto
+              de su PDF y lo que se aceptó para abrirlo.'
+            name: Leer un mensaje de la AEAT
         messages:
           description: Muestra tus mensajes de la AEAT con sus fechas y si el PDF
             de cada uno está guardado aquí.
           name: Mensajes de la AEAT
+        open-message:
+          description: Abre un mensaje sin leer de la AEAT después de aceptar su aviso
+            y guarda su PDF.
+          name: Abrir un mensaje de la AEAT
+          request:
+            model:
+              NotificationNotice:
+                summary: Qué aviso acepta la persona antes de abrir un mensaje.
         show:
           description: Muestra una lectura guardada de tus notificaciones.
           name: Ver notificaciones guardadas

@@ -1372,6 +1372,18 @@ pub(crate) mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut driver = driver_package(&directory.path().join("driver"));
         driver.version = pins.playwright_driver.clone();
+        // The synthetic driver takes the revisions the table pins, so a new driver release
+        // needs no change here. The real driver's list is compared where the table is made.
+        for build in &mut driver.builds {
+            let prefix = format!("{}-", build.name.replace('-', "_"));
+            if let Some(revision) = pins
+                .for_platform(platform())
+                .iter()
+                .find_map(|pin| pin.directory_name.strip_prefix(&prefix))
+            {
+                build.revision = revision.to_owned();
+            }
+        }
         let layout = BrowserLayout::new(
             directory.path().join("browsers"),
             &driver,

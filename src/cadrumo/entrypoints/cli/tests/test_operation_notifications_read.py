@@ -14,7 +14,6 @@ from pydantic import BaseModel
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.contracts.contracts import RefusalCode
 
-from ....application.live.notification_ports import NotificationType
 from ....application.live.notifications_read_operation import (
     NOTIFICATIONS_LATEST_DEFINITION_ID,
     NOTIFICATIONS_LIST_DEFINITION_ID,
@@ -67,7 +66,7 @@ def _show_projection() -> NotificationsShowPublicResultV1:
         rows=(
             NotificationRowPublicV1(
                 certificado_id="1234567890",
-                tipo=NotificationType.NOTIFICACION,
+                tipo="Notificación",
                 concepto="Synthetic notification",
                 titular_nif="X0001500M",
                 titular_nombre="Synthetic taxpayer",

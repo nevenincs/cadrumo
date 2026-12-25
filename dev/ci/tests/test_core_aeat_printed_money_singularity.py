@@ -1,17 +1,14 @@
 """Singularity gate: one anchored AEAT printed-money grammar, tree-wide.
 
 :func:`~core.decimal.is_aeat_printed_money` is the single production authority
-on whether a token IS an AEAT-printed monetary amount. Two adapters on opposite
-sides of the hexagon consult it — the inbound sanción/liquidación notification
-reader and the outbound sede IVA compensation wallet reader — and neither may
-carry its own copy.
+on whether a token IS an AEAT-printed monetary amount. The outbound sede IVA
+compensation wallet reader consults it, and neither that reader nor any other
+module may carry its own copy.
 
-The hazard is historical and concrete. The grammar shipped as a hand-copied
-regex literal in both of those modules, byte-identical, and the notification
-reader's own module docstring described it as "the house pattern, shared
-verbatim with the IVA compensation wallet reader". It was not shared; it was
-duplicated, and prose asserting otherwise is exactly what makes a duplicate
-survive review. Nothing structural prevented a third copy.
+The hazard is historical and concrete. The grammar once shipped as a
+hand-copied regex literal in two adapters, byte-identical, while prose in one of
+them described it as shared. Prose asserting otherwise is exactly what makes a
+duplicate survive review.
 
 What a drifting copy would cost is specific. The grammar's job is to mandate
 AEAT's two-decimal comma tail, so that a template change to whole euros
@@ -57,7 +54,6 @@ import re
 
 import pytest
 
-from cadrumo.adapters.inbound.notificacion import sancion
 from cadrumo.adapters.inbound.pdf.label_regex import SPANISH_AMOUNT_GROUP
 from cadrumo.adapters.outbound.aeat.sede import iva_compensation_wallet_parsing
 from cadrumo.core.decimal.printed_money import AEAT_THOUSANDS_SEPARATORS, is_aeat_printed_money
@@ -130,13 +126,12 @@ def test_the_canonical_grammar_carries_the_signature_it_is_scanned_for() -> None
 
 
 def test_every_consumer_resolves_to_the_one_grammar_object() -> None:
-    """Both adapter consumers must reference the identical function object.
+    """The adapter that reads printed amounts must reference the identical function object.
 
     Identity, not equality of behaviour: a faithful re-implementation would
     satisfy a behavioural comparison while still being the second copy this
     gate exists to forbid.
     """
-    assert sancion.is_aeat_printed_money is is_aeat_printed_money
     assert iva_compensation_wallet_parsing.is_aeat_printed_money is is_aeat_printed_money
 
 

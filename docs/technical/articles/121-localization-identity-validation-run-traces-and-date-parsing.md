@@ -55,7 +55,6 @@ The strongest controls are typed identity/record boundaries, explicitly authorit
 - identity/__init__.py (`src/cadrumo/core/identity/__init__.py`) — lines 1–9
 - identity/aeat_box.py (`src/cadrumo/core/identity/aeat_box.py`) — lines 1–16
 - identity/aeat_certificado.py (`src/cadrumo/core/identity/aeat_certificado.py`) — lines 1–13
-- identity/aeat_clave_liquidacion.py (`src/cadrumo/core/identity/aeat_clave_liquidacion.py`) — lines 1–13
 - identity/aeat_csv.py (`src/cadrumo/core/identity/aeat_csv.py`) — lines 1–23
 - identity/aeat_expediente.py (`src/cadrumo/core/identity/aeat_expediente.py`) — lines 1–30
 - identity/aeat_presentation.py (`src/cadrumo/core/identity/aeat_presentation.py`) — lines 1–13

@@ -58,7 +58,7 @@ from ..live.live_operation_execution import (
     require_live_executor_identity,
 )
 from ..live.live_operation_registration import build_live_operation_definition
-from ..live.notification_ports import WAITS_FOR_ACCESS, RemoteNotification
+from ..live.notification_ports import RemoteNotification, notified_by_access
 from ..live.verify import VerifySurface
 from ..live.verify_capture_operation import UNSERVED_VERIFY_SURFACES
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -204,7 +204,7 @@ def _is_unread(row: RemoteNotification) -> bool:
     and on one it served by public notice, and neither has been read. A plain
     communication with an empty mark claims nothing.
     """
-    return row.leida is False or (row.leida is None and row.tipo in WAITS_FOR_ACCESS)
+    return row.leida is False or (row.leida is None and notified_by_access(row.tipo))
 
 
 def _notification_capture(snapshot: PersistedNotificationsSnapshot | None) -> AeatSyncNotificationsCapture | None:

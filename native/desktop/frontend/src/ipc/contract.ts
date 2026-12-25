@@ -451,7 +451,7 @@ export interface HostCommands
     args: { profile: string; language: string };
     result: Omit<
       import("../shell/aeatSyncResults").AeatSyncResults,
-      "notifications"
+      "messages"
     >;
   };
   /** Reads AEAT for one filed declaration the host served, named by the
@@ -470,27 +470,33 @@ export interface HostCommands
     };
     result: import("../shell/aeatSyncContract").FiledRowActionSettled;
   };
-  /** The notification rows with their read state and, where read, the AEAT
-   * reference their document is opened by. */
-  aeat_sync_notifications: {
+  /** The AEAT messages of the latest stored reading, with where each stands
+   * and whether its PDF is held; no network. */
+  aeat_sync_messages: {
     args: { profile: string };
-    result: import("../shell/aeatSyncResults").NotificationRow[];
+    result: import("../shell/aeatSyncResults").AeatMessages;
   };
-  /** Opens the stored document of a notification AEAT shows as read; no
-   * network. A rejection carries `{ code }`: `invalid` for a reference the
-   * latest list does not show as read. */
-  aeat_sync_notification_document: {
-    args: { profile: string; document: string };
-    result:
-      | import("../shell/notificationDocumentContract").NotificationDocumentViewPublicResultV1
-      | null;
-  };
-  /** Brings from AEAT a read notification's document the profile does not
-   * hold. A rejection carries `{ code }`: `busy` while an update goes on,
-   * `invalid` for a document that is not still to bring. */
-  aeat_sync_notification_document_capture: {
-    args: { profile: string; document: string };
+  /** Brings from AEAT the PDF of a read message the profile does not hold. A
+   * rejection carries `{ code }`: `busy` while an update goes on, `invalid`
+   * for a message whose PDF is not still to bring. */
+  aeat_sync_message_capture: {
+    args: { profile: string; message: string };
     result: import("../shell/aeatSyncContract").FiledRowActionSettled;
+  };
+  /** Opens one unread message at AEAT once the person accepted the notice.
+   * A rejection carries `{ code }`: `busy` while an update or another opening
+   * goes on, `invalid` for a message the latest list does not serve to be
+   * opened under that notice and version. It is never retried. */
+  aeat_sync_message_open: {
+    args: {
+      profile: string;
+      message: string;
+      notice: import("../shell/aeatSyncResults").MessageNotice;
+      noticeVersion: string;
+      language: string;
+      accepted: boolean;
+    };
+    result: import("../shell/aeatSyncContract").MessageOpened;
   };
   /** Reads one kind of data again, or one failed part of it. A rejection
    * carries `{ code }`; `unknown` is never retried. */

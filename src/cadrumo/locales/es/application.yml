@@ -2006,6 +2006,15 @@ application:
           documentos guardados. Indica el identificador completo.
         document_row_mismatch: Ese documento pertenece a otra notificación y no se
           guardó.
+        message_document_altered: El documento guardado de ese mensaje ya no coincide
+          con su huella, así que no se muestra su texto.
+        message_not_openable: 'Ese mensaje no se puede abrir aquí: ya no está pendiente
+          de abrir, o un intento anterior pudo abrirlo. Actualiza la lista de mensajes
+          para ver cómo está.'
+        message_page_missing: 'La página {page} no existe: el documento tiene {page_count}.'
+        notice_outdated: El aviso legal que aceptaste ha cambiado. Lee el actual y
+          acéptalo de nuevo.
+        opening_not_found: No hay ninguna aceptación guardada para ese mensaje.
         snapshot_id_blank: El identificador de la instantánea de notificaciones no
           puede estar vacío.
         snapshot_not_found: No hay ninguna instantánea de notificaciones que coincida
@@ -5539,6 +5548,7 @@ application:
           la AEAT
         local_justificante: 'Modelo %{modelo}, %{period}: justificante leído de un
           PDF local'
+        message_subject_not_stated: Mensaje de la AEAT sin asunto
         message_waiting: 'Pendiente en la AEAT, cuenta como notificada el %{date}
           como muy pronto: %{subject}'
       holiday_coverage:

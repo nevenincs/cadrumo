@@ -7,12 +7,11 @@
 //! The window receives closed states and outcomes only, never an operation,
 //! snapshot or row identifier, a refusal code or a path. The exceptions are
 //! the Borrador 100 reads, which serve the product's own projections of the
-//! drafts and their comparison, in its words, and the notification documents:
-//! a read notification carries the AEAT reference its document is opened by,
-//! and the stored document is served as the product projects it.
+//! drafts and their comparison, in its words, and the AEAT messages:
+//! each carries the AEAT reference it is opened by, in the AEAT's own words.
 mod admitted;
 mod borrador;
-mod notification_document;
+mod messages;
 pub(crate) mod outcome;
 mod rows;
 mod run;
@@ -25,11 +24,11 @@ use super::setup::{SetupHost, wire as setup_wire};
 use super::user_profile::{Cue, ProfileHost, censo};
 use crate::agent::person::{HeldPerson, PersonEvent};
 use admitted::{Area, RowAction, admitted};
-use notification_document::{
-    __cmd__aeat_sync_notification_document, __cmd__aeat_sync_notification_document_capture,
-    __tauri_command_name_aeat_sync_notification_document,
-    __tauri_command_name_aeat_sync_notification_document_capture, aeat_sync_notification_document,
-    aeat_sync_notification_document_capture,
+use messages::{
+    __cmd__aeat_sync_message_capture, __cmd__aeat_sync_message_open, __cmd__aeat_sync_messages,
+    __tauri_command_name_aeat_sync_message_capture, __tauri_command_name_aeat_sync_message_open,
+    __tauri_command_name_aeat_sync_messages, aeat_sync_message_capture, aeat_sync_message_open,
+    aeat_sync_messages,
 };
 use outcome::{Counts, Outcome, Reason, Word};
 use run::{Part, Run, Settled, Snapshot, Step};
@@ -51,10 +50,8 @@ const YEAR_LIMIT: usize = 64;
 const PREPARE_LIMIT: Duration = Duration::from_secs(20);
 /// The most filed declaration rows one reply carries.
 const FILED_LIMIT: usize = 2000;
-/// The most notification rows one reply carries.
+/// The most documents still to bring one status read carries.
 const NOTIFICATION_LIMIT: usize = 500;
-/// The longest text of a notification row the window is served.
-const TEXT_LIMIT: usize = 512;
 /// The Borrador 100 is an annual declaration: its one period.
 const BORRADOR_PERIOD: &str = "0A";
 /// What the dialog's filter calls a Borrador file: a format's name.
@@ -192,8 +189,10 @@ pub(crate) struct SyncHost {
     /// The status read, which the window repeats on every cue, one in flight
     /// per session at a time.
     status: Coalesced<Value, std::result::Result<Value, &'static str>>,
-    /// The notifications read, as the status read.
-    notifications: Coalesced<Value, std::result::Result<Option<Value>, &'static str>>,
+    /// The message list read, as the status read.
+    messages: Coalesced<Value, std::result::Result<Value, &'static str>>,
+    /// The one unread message being opened at AEAT for the person.
+    opening: messages::Opening,
 }
 impl Default for SyncHost {
     fn default() -> Self {
@@ -205,7 +204,8 @@ impl Default for SyncHost {
             rows: Mutex::new(rows::Book::default()),
             scope: Mutex::new(scope::Book::default()),
             status: Coalesced::default(),
-            notifications: Coalesced::default(),
+            messages: Coalesced::default(),
+            opening: messages::Opening::default(),
         }
     }
 }
@@ -225,7 +225,7 @@ impl SyncHost {
         lock(&self.rows).clear();
         lock(&self.scope).clear();
         self.status.clear();
-        self.notifications.clear();
+        self.messages.clear();
     }
     /// The run of the session `identity` names. A run of another session is
     /// discarded: its person signed out or switched profile.
@@ -1564,77 +1564,6 @@ pub async fn aeat_sync_row_action(
     Ok(row_settled(settled.outcome))
 }
 
-/// One notification as the window lists it. Its only identifier is the AEAT
-/// reference of its document, served where AEAT shows it read: only then may
-/// the document be fetched or opened.
-#[derive(Debug, PartialEq, Serialize)]
-pub struct NotificationRow {
-    subject: String,
-    sender: &'static str,
-    received_on: String,
-    read: bool,
-    read_on: Option<String>,
-    document: Option<String>,
-}
-
-fn text(value: &Value) -> Result<String> {
-    value
-        .as_str()
-        .filter(|text| text.len() <= TEXT_LIMIT)
-        .map(str::to_owned)
-        .ok_or_else(protocol)
-}
-
-/// The rows of the latest notifications capture, with their read state and,
-/// where read, their document's reference. The notifications listed are
-/// those of AEAT's own mailbox.
-fn notification_rows(shown: &Value) -> Result<Vec<NotificationRow>> {
-    let rows = shown["rows"].as_array().ok_or_else(protocol)?;
-    rows.iter()
-        .take(NOTIFICATION_LIMIT)
-        .map(|row| {
-            let read = row["leida"] == true;
-            Ok(NotificationRow {
-                subject: text(&row["concepto"])?,
-                sender: "AEAT",
-                received_on: text(&row["fecha_emision"])?,
-                read,
-                read_on: if read && row["fecha_notificacion"].is_string() {
-                    Some(text(&row["fecha_notificacion"])?)
-                } else {
-                    None
-                },
-                document: notification_document::read_reference(row),
-            })
-        })
-        .collect()
-}
-
-/// The notification rows with their read state and, where read, their
-/// document's reference: the profile views' own read of the latest capture.
-#[tauri::command]
-pub async fn aeat_sync_notifications(
-    host: State<'_, Arc<ProfileHost>>,
-    profile: String,
-) -> Result<Vec<NotificationRow>> {
-    let identity = relay::identity(&held(&host, &profile).await?).await?;
-    let shown = host
-        .aeat_sync()
-        .notifications
-        .read(identity, || async {
-            host.notifications_read(Some(&profile))
-                .await
-                .map(|(_, shown)| shown)
-                .map_err(|failure| closed_read_code(&failure))
-        })
-        .await
-        .map_err(bare)?;
-    match shown {
-        Some(shown) => notification_rows(&shown),
-        None => Ok(Vec::new()),
-    }
-}
-
 /// A Borrador PDF picked in the native dialog: its token and file name.
 #[derive(Debug, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -1892,9 +1821,9 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         aeat_sync_resume,
         aeat_sync_results,
         aeat_sync_row_action,
-        aeat_sync_notifications,
-        aeat_sync_notification_document,
-        aeat_sync_notification_document_capture,
+        aeat_sync_messages,
+        aeat_sync_message_open,
+        aeat_sync_message_capture,
         aeat_sync_borrador_pick,
         aeat_sync_borrador_import,
         aeat_sync_borrador_read,

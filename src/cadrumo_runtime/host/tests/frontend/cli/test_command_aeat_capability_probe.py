@@ -61,7 +61,7 @@ import pytest
 from click.testing import CliRunner
 
 import cadrumo
-from cadrumo.application.live.notification_ports import NotificationsSnapshot, NotificationType, RemoteNotification
+from cadrumo.application.live.notification_ports import NotificationsSnapshot, RemoteNotification
 from cadrumo.application.live.notifications import NotificationsService
 from cadrumo.core.bucket_pointer import require_active_bucket_id
 from cadrumo.core.config import load_settings
@@ -200,7 +200,7 @@ def _seed_read_notification(runtime: PortableHumanCliRuntime) -> None:
     year = _filing_year()
     row = RemoteNotification(
         certificado_id=_READ_NOTIFICATION_ID,
-        tipo=NotificationType.NOTIFICACION,
+        tipo="Notificación",
         concepto="Probe notification",
         titular_nif=PROBE_PROFILE_TAX_ID,
         titular_nombre="Ana Perez",

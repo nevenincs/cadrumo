@@ -1242,6 +1242,80 @@ desktop:
     get_area: Download {area}
     get_from: Download from AEAT
     loading: Loading…
+    messages:
+      accepted:
+        hide: Hide the notice you accepted
+        show: Show the notice you accepted
+        version: Notice version {version}, accepted on {when}.
+      details:
+        hide: Hide details
+        show: Details
+      empty: AEAT lists no messages for you.
+      field:
+        delivery: How it was notified
+        issued: Issued
+        kind: Type
+        notified: Notified
+        number: AEAT message number
+        read: Read at AEAT
+        subject: Subject
+      group_unstated: 'Read or not: not stated by AEAT ({count})'
+      line: '{label}: {value}'
+      missing:
+        one: AEAT lists {listed} messages. {count} could not be read and is not shown
+          here.
+        other: AEAT lists {listed} messages. {count} could not be read and are not
+          shown here.
+      never_read: Your AEAT messages have never been downloaded.
+      'no': 'No'
+      not_stated: not stated by AEAT
+      notice:
+        acceptance: I accept that legal effect.
+        act: Opening this message at AEAT is the legal act of accessing it (comparecencia
+          en sede electrónica, art. 43 Ley 39/2015).
+        effect: From that moment, the message counts as notified.
+        listed:
+          acceptance: I want to open this message at AEAT.
+          effect: Cadrumo cannot tell whether opening this message has any legal effect.
+          kind: 'Kind in AEAT''s list: {kind}.'
+          notified: 'Notification date in AEAT''s list: {date}.'
+        periods: The periods to appeal, pay or answer start that day.
+      open:
+        action: Open at AEAT
+        busy: A download from AEAT is in progress. You can open the message when it
+          finishes.
+        cancel: Cancel
+        changed: It can no longer be opened from here. The list has been read again.
+        close: Close
+        confirm: Open the message
+        not_opened: The message was not opened.
+        opened: The message is open and its PDF is stored in Cadrumo.
+        page_not_recognised: The AEAT page was not the expected one, so Cadrumo pressed
+          nothing. The message is still unopened.
+        running: Opening the message at AEAT. This cannot be stopped.
+        show_page: Show the AEAT page in your browser
+        sync: Download from AEAT
+        tick_first: Tick the box to continue.
+        title: Open this message at AEAT
+        unknown: The request was sent and no PDF came back. The message may already
+          count as notified.
+        unknown_check: Download your messages from AEAT to see how it stands.
+      opening:
+        opened: You opened it from Cadrumo on {when}.
+        page_not_recognised: You tried to open it from Cadrumo on {when}. Nothing
+          was opened.
+        unknown: You tried to open it from Cadrumo on {when}. It is not known whether
+          it was opened.
+      state:
+        maybe_opened: It may already count as notified. Download from AEAT to check.
+        not_read: Not read at AEAT.
+        notified: Notified on {date} without being read.
+        opened: Opened at AEAT.
+        read: Read at AEAT.
+        unstated: AEAT does not state whether it was read.
+        waiting: Waiting to be opened. It counts as notified on {date} at the earliest.
+        waiting_undated: Waiting to be opened.
+      'yes': 'Yes'
     part:
       document: Document
       history: History
@@ -1374,47 +1448,20 @@ desktop:
       nothing_new: Nothing new.
       notifications:
         document:
-          base_sancion: Penalty base
           busy: A download from AEAT is in progress. Wait for it to finish.
           capture: Download the document
           capture_failed: The document wasn't downloaded.
           capture_unknown: It is not known whether the document arrived. What Cadrumo
             holds now is shown below.
           capturing: Getting the document…
-          clave_liquidacion: Assessment key
           close: Hide the document
-          diferencia: Difference
-          fetched_on: Downloaded {date}
-          importe_a_ingresar: Amount to pay
-          kind: Type
-          kind_liquidacion: Assessment (liquidación)
-          kind_sancion: Penalty (sanción)
-          loading: Reading the stored document…
           not_captured: Cadrumo does not have this notification's document yet.
           open: View the document
-          porcentaje_minimo: Minimum percentage
-          reduccion_conformidad: Reduction for agreement
-          reduccion_pronto_pago: Reduction for prompt payment
-          referencia: Reference
-          refusal:
-            document_unreadable: The PDF cannot be opened or has no text to read.
-            figures_ambiguous: One label appears with different figures.
-            figures_inconsistent: The printed figures do not add up.
-            figures_malformed: A printed figure is not shaped like an amount or a
-              percentage.
-            figures_missing: One of the figures needed is not printed in the document.
-            not_recorded: The reason wasn't kept when the document was downloaded.
-            reduction_rules_unavailable: The sanction reductions for this date could
-              not be looked up.
-          sancion_resultante: Resulting penalty
           title: Notification document
           unavailable: The stored document could not be read. Try again.
-          unparsed: Cadrumo keeps the document but could not read its figures.
-        empty: No notifications.
         group:
           read: Read ({count})
           unread: Unread ({count})
-        read_on: Read {date}
       part:
         year: Declarations for {year}
       partly: Some parts weren't downloaded.
@@ -10258,7 +10305,7 @@ operation:
             description: Read the document of a notification you have already opened.
             name: Read a notification document
           history:
-            description: List the notification documents read so far.
+            description: List the stored notification documents.
             name: Notification documents
           view:
             description: Show one stored notification document.
@@ -10277,10 +10324,23 @@ operation:
               PageLimit:
                 summary: How many notification snapshots to return at most, from 1
                   to 500. Without it, 50 are returned.
+        message:
+          read:
+            description: 'Read one stored AEAT message: its dates, the text of its
+              PDF and what was accepted to open it.'
+            name: Read an AEAT message
         messages:
           description: List your AEAT messages with their dates and whether each PDF
             is stored here.
           name: AEAT messages
+        open-message:
+          description: Open one unread AEAT message after accepting its notice, and
+            store its PDF.
+          name: Open an AEAT message
+          request:
+            model:
+              NotificationNotice:
+                summary: Which notice the person accepts before one message is opened.
         show:
           description: Show one stored reading of your notifications.
           name: View stored notifications

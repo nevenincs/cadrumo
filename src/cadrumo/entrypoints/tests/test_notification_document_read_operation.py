@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -33,7 +32,6 @@ from cadrumo.application.live.notification_documents import (
     NotificationDocumentRecord,
     NotificationDocumentService,
 )
-from cadrumo.application.live.notification_ports import NotificationParseRefusal
 from cadrumo.application.live.snapshot_base import SnapshotRepository
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.frontend_requests import (
@@ -56,7 +54,6 @@ from cadrumo.core.operations import (
 )
 from cadrumo.domain.attachments.protocols import AttachmentStoreProtocol
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
-from cadrumo.domain.notifications.sancion import SancionLiquidacion
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, DisclosureCategory
 
@@ -108,38 +105,12 @@ class _NeverFetch:
         raise AssertionError("a local notification-document read must not fetch from AEAT")
 
 
-class _NeverRead:
-    def read(self, document: object) -> tuple[None, None]:
-        del document
-        raise AssertionError("a local notification-document read must not reread PDF bytes")
-
-
-def _sancion(*, certificado_id: str, digest: str = _DIGEST) -> SancionLiquidacion:
-    return SancionLiquidacion(
-        certificado_id=certificado_id,
-        clave_liquidacion="A2860024500012345",
-        referencia="2024/0001234",
-        nif="12345678Z",
-        objeto_tributario="sancion",
-        base_sancion=Decimal("3687.120"),
-        porcentaje_minimo=Decimal("50.00"),
-        sancion_resultante=Decimal("1843.560"),
-        reduccion_conformidad=Decimal("553.070"),
-        reduccion_pronto_pago=Decimal("516.20"),
-        diferencia=Decimal("774.290"),
-        importe_a_ingresar=Decimal("774.290"),
-        document_sha256=digest,
-    )
-
-
 def _record(
     *,
     bucket_id: str,
     certificado_id: str,
     fetched_at: datetime,
-    parsed: bool = True,
 ) -> NotificationDocumentRecord:
-    reading = _sancion(certificado_id=certificado_id) if parsed else None
     return NotificationDocumentRecord(
         certificado_id=certificado_id,
         bucket_id=bucket_id,
@@ -148,8 +119,6 @@ def _record(
         byte_size=4096,
         source_url=f"https://sede.example/notification/{certificado_id}",
         fetched_at=fetched_at,
-        sancion=reading,
-        parse_refusal=None if parsed else NotificationParseRefusal.DOCUMENT_UNREADABLE,
     )
 
 
@@ -161,7 +130,6 @@ def _service_factory(repository: _DocumentRepository):
             repository_factory=lambda _bucket_id: cast(SnapshotRepository[NotificationDocumentRecord], repository),
             content_guard=lambda _row: None,
             document_fetcher=cast(Any, _NeverFetch()),
-            document_reader=cast(Any, _NeverRead()),
         )
 
     return build
@@ -211,11 +179,6 @@ def _assert_view_result(view_result, profile):
     assert isinstance(view_result, NotificationDocumentViewPublicResultV1)
     assert view_result.bucket_id == profile.bucket_id
     assert view_result.certificado_id == _CERTIFICADO
-    assert view_result.sancion_parsed
-    assert view_result.sancion is not None
-    assert view_result.sancion.base_sancion == "3687.120"
-    assert view_result.sancion.reduccion_pronto_pago == "516.20"
-    assert view_result.sancion.document_sha256 == _DIGEST
     assert set(view_result.model_dump()) == {
         "bucket_id",
         "certificado_id",
@@ -224,9 +187,6 @@ def _assert_view_result(view_result, profile):
         "byte_size",
         "source_url",
         "fetched_at",
-        "sancion_parsed",
-        "sancion",
-        "parse_refusal",
         "mode",
     }
 
@@ -234,12 +194,15 @@ def _assert_view_result(view_result, profile):
 def _assert_history_result(history_result, profile):
     assert isinstance(history_result, NotificationDocumentHistoryPublicResultV1)
     assert history_result.bucket_id == profile.bucket_id
-    assert history_result.count == 2
-    assert tuple(row.certificado_id for row in history_result.documents) == (_OTHER_CERTIFICADO, _CERTIFICADO)
-    assert tuple(row.sancion.base_sancion for row in history_result.documents) == ("3687.120", "3687.120")
+    assert history_result.count == 3
+    assert tuple(row.certificado_id for row in history_result.documents) == (
+        "1234567890",
+        _OTHER_CERTIFICADO,
+        _CERTIFICADO,
+    )
+    assert {(row.byte_size, row.document_sha256) for row in history_result.documents} == {(4096, _DIGEST)}
     assert "attachment_id" not in history_result.model_dump()
     assert "source_url" not in history_result.model_dump()
-    assert "parse_refusal" not in history_result.model_dump()
 
 
 def _assert_foreign_profile_refused(requests, registry, view_registration, profile_id, authority):
@@ -322,7 +285,6 @@ def test_registered_document_reads_project_safe_local_results_with_none_receipts
                     bucket_id=profile.bucket_id,
                     certificado_id="1234567890",
                     fetched_at=_NOW + timedelta(minutes=2),
-                    parsed=False,
                 ),
             ),
         )
@@ -382,14 +344,13 @@ def test_registered_document_reads_project_safe_local_results_with_none_receipts
 
 
 def test_document_read_operations_reject_foreign_bucket_records_before_projection(tmp_path: Path) -> None:
-    """A foreign record is refused even when history would omit its unparsed row."""
+    """A stored record of another profile is refused by the view and by the list."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile, bundled_indexed_authority().operation() as authority:
         profile_id = UUID(profile.bucket_id)
         foreign_record = _record(
             bucket_id=str(uuid4()),
             certificado_id="1234567890",
             fetched_at=_NOW,
-            parsed=False,
         )
         repository = _DocumentRepository(profile.bucket_id, (foreign_record,))
         registry = _registry(repository)

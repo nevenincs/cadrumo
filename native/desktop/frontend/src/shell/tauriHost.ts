@@ -289,11 +289,11 @@ export function tauriHost(): Host {
     },
     aeatSyncResults: {
       async results(profile, language) {
-        const [served, notifications] = await Promise.all([
+        const [served, messages] = await Promise.all([
           bound("aeat_sync_results", { profile, language }),
-          bound("aeat_sync_notifications", { profile }),
+          bound("aeat_sync_messages", { profile }),
         ]);
-        return { ...served, notifications };
+        return { ...served, messages };
       },
       retry: (profile, area, part, acknowledgedUnknown) =>
         bound("aeat_sync_retry", {
@@ -309,10 +309,10 @@ export function tauriHost(): Host {
           action,
           acknowledgedUnknown,
         }),
-      openDocument: (profile, document) =>
-        bound("aeat_sync_notification_document", { profile, document }),
-      captureDocument: (profile, document) =>
-        bound("aeat_sync_notification_document_capture", { profile, document }),
+      captureMessage: (profile, message) =>
+        bound("aeat_sync_message_capture", { profile, message }),
+      openMessage: (profile, acceptance) =>
+        bound("aeat_sync_message_open", { profile, ...acceptance }),
       pickBorrador: () => bound("aeat_sync_borrador_pick", {}),
       importBorrador: (profile, file, year) =>
         bound("aeat_sync_borrador_import", { profile, file, year }),

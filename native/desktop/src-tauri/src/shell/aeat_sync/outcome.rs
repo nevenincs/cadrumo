@@ -281,9 +281,14 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
                 _ => unknown,
             }
         }
-        "live.notifications.document.view" => match document["attachment_id"].as_str() {
-            Some(_) => (Outcome::Brought, Counts::default()),
-            None => unknown,
+        "live.notifications.open-message" => match (
+            document["outcome"].as_str(),
+            document["document_attachment_id"].as_str(),
+        ) {
+            (Some("opened"), Some(_)) => (Outcome::Brought, Counts { new: 1, changed: 0 }),
+            // The page was not the expected one, so nothing was pressed.
+            (Some("page_not_recognised"), None) => (Outcome::NothingFound, Counts::default()),
+            _ => unknown,
         },
         "live.filed-discover" => match discovered(document) {
             Some(pairs) => (found(!pairs.is_empty()), Counts::default()),

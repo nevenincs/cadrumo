@@ -121,6 +121,21 @@ def extract_pages_text_from_bytes(
     return pages
 
 
+def page_texts_from_bytes(pdf_bytes: bytes, *, error_class: type[Exception]) -> tuple[str, ...]:
+    """Return the text of every page of a PDF, empty where a page carries none.
+
+    Unlike :func:`extract_pages_text_from_bytes`, a document without any text
+    layer is not refused: its pages exist and can be shown as pictures.
+    """
+    import pdfplumber
+
+    try:
+        with pdfplumber.open(BytesIO(pdf_bytes)) as pdf:
+            return tuple((page.extract_text() or "").strip() for page in pdf.pages)
+    except Exception as exc:
+        raise error_class(f"pdfplumber could not open the document: {type(exc).__name__}") from exc
+
+
 def extract_pages_text_concatenated(
     pdf_path: Path,
     *,

@@ -28,6 +28,7 @@ from ...domain.filing.protocols import ModeloInputs
 from ...domain.submission.errors import SubmissionPreflightError
 from ...domain.submission.models import ModeloDraftStatus
 from ..filing.runtime import build_runtime_schema_provider
+from ..live.notification_ports import notified_by_access
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
 from .abort import WorkflowAbortReason
 from .deadline_decisions import (
@@ -498,12 +499,12 @@ class WorkflowEngine:
         obligation: WorkflowDeadlineTarget,
         steps: list[WorkflowStep],
     ) -> None:
-        """Stage 4 — probe the notifications inbox for blocking requerimientos.
+        """Stage 4 — probe the notifications inbox for unread notifications.
 
-        A row blocks submission when AEAT marks it as a formal
-        ``Notificación`` (``tipo == "notificacion"``) AND the row has
-        not been read (``leida`` is ``False`` or ``None``). The
-        ``concepto`` carries the free-text subject line of the row.
+        A row blocks submission when AEAT's own kind column says it is a
+        ``Notificación`` (:func:`~cadrumo.application.live.notification_ports.notified_by_access`)
+        AND the row has not been read (``leida`` is ``False`` or ``None``).
+        Its subject is never consulted.
         """
         del profile  # session identity is implicit; tax_id no longer crosses the boundary.
         started = now()
@@ -538,7 +539,7 @@ class WorkflowEngine:
                 exc=exc,
                 steps=steps,
             )
-        blockers = tuple(n for n in snapshot.rows if n.tipo == "notificacion" and n.leida is not True)
+        blockers = tuple(n for n in snapshot.rows if notified_by_access(n.tipo) and n.leida is not True)
         if blockers:
             steps.append(
                 WorkflowStep(

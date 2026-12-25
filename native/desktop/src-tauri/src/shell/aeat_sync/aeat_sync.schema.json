@@ -232,12 +232,70 @@
         "reason"
       ],
       "type": "object"
+    },
+    "MessageOpened": {
+      "description": "How opening one message settled, as the window words it.",
+      "properties": {
+        "document": {
+          "description": "The stored PDF, once opened.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/MessageOpenedOutcome"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AeatSyncReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why nothing was opened, where the attempt ended before pressing."
+        }
+      },
+      "required": [
+        "outcome",
+        "reason",
+        "document"
+      ],
+      "type": "object"
+    },
+    "MessageOpenedOutcome": {
+      "description": "What opening one message at AEAT came to.",
+      "oneOf": [
+        {
+          "const": "opened",
+          "description": "AEAT served the message and its PDF is stored.",
+          "type": "string"
+        },
+        {
+          "const": "page_not_recognised",
+          "description": "The AEAT page was not the expected one: nothing was pressed.",
+          "type": "string"
+        },
+        {
+          "const": "not_opened",
+          "description": "The attempt ended before anything was pressed.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "The message may have been opened, and no PDF is stored.",
+          "type": "string"
+        }
+      ]
     }
   },
   "roots": [
     "AeatSyncScope",
     "FiledRowActionView",
     "FiledRowActionSettled",
-    "AeatSyncRunPart"
+    "AeatSyncRunPart",
+    "MessageOpened"
   ]
 }

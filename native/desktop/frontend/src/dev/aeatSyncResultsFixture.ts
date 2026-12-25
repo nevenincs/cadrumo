@@ -12,15 +12,21 @@ import type {
   AeatSyncResults,
   AeatSyncResultsPort,
   FiledRow,
-  NotificationRow,
+  AeatMessage,
+  AeatMessageAcceptance,
+  AeatMessages,
+  MessageNotice,
 } from "../shell/aeatSyncResults";
-import type { NotificationDocumentViewPublicResultV1 } from "../shell/notificationDocumentContract";
+import { AEAT_MESSAGE_PDF } from "./fixtures/documentPage";
+import { translator } from "../shell/strings";
+import { noticeWords } from "../components/aeatSync/messageNotice";
 import type {
   AeatSyncOutcome,
   FiledRowAction,
   FiledRowActionSettled,
   FiledRowActionState,
   FiledRowActionView,
+  MessageOpened,
 } from "../shell/aeatSyncContract";
 
 /** What the scenario's AEAT results are served. */
@@ -40,6 +46,12 @@ export type AeatSyncResultsMode =
   | "refresh_failed"
   | "retry_unknown"
   | "retry_pending"
+  /** AEAT's message list was never read. */
+  | "messages_never_read"
+  /** AEAT lists more messages than could be read. */
+  | "messages_missing"
+  /** Opening a message is under way and is not answered. */
+  | "message_open_pending"
   /** The results cannot be read. */
   | "unavailable";
 
@@ -188,107 +200,161 @@ const filed: FiledRow[] = [
   },
 ];
 
-const notifications: NotificationRow[] = [
-  {
-    subject: "Requerimiento de información sobre el modelo 303",
-    received_on: dayAgo(2),
-    read: false,
-    read_on: null,
-    document: null,
-  },
-  {
-    subject: "Aviso de vencimiento de plazo",
-    received_on: dayAgo(6),
-    read: false,
-    read_on: null,
-    document: null,
-  },
-  {
-    subject: "Propuesta de liquidación provisional del IRPF",
-    received_on: dayAgo(9),
-    read: false,
-    read_on: null,
-    document: null,
-  },
-  {
-    subject: "Comunicación sobre el modelo 130",
-    received_on: dayAgo(25),
-    read: true,
-    read_on: dayAgo(24),
-    document: "DEMO0130",
-  },
-  {
-    subject: "Notificación de la resolución del recurso de reposición",
-    received_on: dayAgo(41),
-    read: true,
-    read_on: dayAgo(40),
-    document: "DEMO0303",
-  },
-  {
-    subject: "Acuse de recibo de la declaración anual",
-    received_on: dayAgo(80),
-    read: true,
-    read_on: dayAgo(79),
-    document: "DEMO0100",
-  },
-  {
-    subject: "Comunicación de inicio de procedimiento de comprobación limitada",
-    received_on: dayAgo(130),
-    read: true,
-    read_on: dayAgo(128),
-    document: "DEMO0111",
-  },
-  {
-    subject: "Acuerdo de devolución del modelo 303",
-    received_on: dayAgo(170),
-    read: true,
-    read_on: dayAgo(169),
-    document: "DEMO0390",
-  },
+const SEDE = "https://sede.agenciatributaria.gob.es/";
+const HELD_PDF = {
+  pdf_state: "held",
+  document_attachment_id: AEAT_MESSAGE_PDF,
+  document_byte_size: 48213,
+} as const;
+const TO_BRING = { pdf_state: "not_downloaded" } as const;
+
+/** One made-up message; what is not named is as for one AEAT shows read. */
+function message(
+  reference: string,
+  subject: string,
+  issued: number,
+  patch: Partial<AeatMessage> = {},
+): AeatMessage {
+  return {
+    certificado_id: reference,
+    tipo: "Notificación",
+    subject,
+    issued_on: dayAgo(issued),
+    notified_on: dayAgo(issued - 1),
+    delivery: "Comparecencia en sede",
+    read_at_aeat: true,
+    notified_not_before: null,
+    days_left_at_least: null,
+    pdf_state: "not_read_at_aeat",
+    document_attachment_id: null,
+    document_byte_size: null,
+    source_url: SEDE,
+    open_notice: null,
+    opening: null,
+    ...patch,
+  };
+}
+
+/** One that waits to be opened, for so many days more. */
+const waits = (left: number): Partial<AeatMessage> => ({
+  notified_on: null,
+  delivery: null,
+  read_at_aeat: false,
+  notified_not_before: dayAgo(-left),
+  days_left_at_least: left,
+  open_notice: "access",
+});
+
+/** An acceptance as it is stored: the notice in the words of its language. */
+function acceptance(
+  notice: MessageNotice,
+  of: Pick<AeatMessage, "tipo" | "notified_on" | "read_at_aeat">,
+  language: "es" | "ca" | "en" | "hu",
+  outcome: NonNullable<AeatMessage["opening"]>["outcome"],
+  at: string,
+): NonNullable<AeatMessage["opening"]> {
+  const words = noticeWords(translator(language), notice, of);
+  return {
+    accepted_at: at,
+    notice_version: "1",
+    language,
+    notice_text: [...words.paragraphs, words.acceptance].join("\n"),
+    outcome,
+  };
+}
+const WAITED = {
+  tipo: "Notificación",
+  notified_on: null,
+  read_at_aeat: false,
+} as const;
+
+/** Made-up messages in every standing. What opening one comes to is told by
+ * its reference: see `openingOf`. */
+const messages: AeatMessage[] = [
+  message(
+    "DEMOOPEN",
+    "Requerimiento de información sobre el modelo 303",
+    2,
+    waits(8),
+  ),
+  message("DEMOPAGE", "*Aviso de vencimiento de plazo", 6, waits(4)),
+  message(
+    "DEMOLOST",
+    "Propuesta de liquidación provisional del IRPF",
+    9,
+    waits(1),
+  ),
+  message("DEMOTRIED", "Trámite de audiencia del modelo 390", 11, {
+    ...waits(0),
+    open_notice: null,
+    opening: acceptance("access", WAITED, "es", "unknown", ago(1)),
+  }),
+  message("DEMOINFO", "Campaña informativa del cuarto trimestre", 14, {
+    tipo: "Comunicación",
+    notified_on: null,
+    delivery: null,
+    read_at_aeat: false,
+    open_notice: "listed",
+  }),
+  message("DEMOLATE", "Diligencia de embargo de devolución", 20, {
+    notified_on: dayAgo(9),
+    delivery: "Transcurso del plazo",
+    read_at_aeat: false,
+    open_notice: "listed",
+  }),
+  message("DEMOBARE", "", 22, {
+    tipo: "",
+    notified_on: null,
+    delivery: "",
+    read_at_aeat: null,
+    open_notice: "listed",
+  }),
+  message("DEMO0130", "Comunicación sobre el modelo 130", 25, {
+    tipo: "Comunicación",
+    ...HELD_PDF,
+  }),
+  message(
+    "DEMO0303",
+    "Notificación de la resolución del recurso de reposición",
+    41,
+    {
+      ...HELD_PDF,
+      opening: acceptance("access", WAITED, "es", "opened", ago(40)),
+    },
+  ),
+  message("DEMO0100", "Acuse de recibo de la declaración anual", 80, TO_BRING),
+  message(
+    "DEMO0111",
+    "Comunicación de inicio de procedimiento de comprobación limitada",
+    130,
+    TO_BRING,
+  ),
+  message("DEMO0390", "Acuerdo de devolución del modelo 303", 170, TO_BRING),
 ];
 
-/** The demo documents the profile holds, as the product projects them: one
- * read in full, and one, once brought, whose figures it would not vouch for. */
-function storedDocument(
-  document: string,
-): NotificationDocumentViewPublicResultV1 {
-  const base = {
-    bucket_id: "demo",
-    certificado_id: document,
-    attachment_id: "0".repeat(64),
-    document_sha256: "0".repeat(64),
-    byte_size: 48213,
-    source_url: "https://sede.agenciatributaria.gob.es/",
-    fetched_at: ago(1),
-    mode: "read" as const,
-  };
-  return document === "DEMO0130"
-    ? {
-        ...base,
-        sancion_parsed: true,
-        parse_refusal: null,
-        sancion: {
-          certificado_id: document,
-          clave_liquidacion: "A2860024506000123",
-          referencia: "2024GRC71000012K",
-          nif: "00000000T",
-          objeto_tributario: "sancion",
-          base_sancion: "1200.00",
-          porcentaje_minimo: "50.00",
-          sancion_resultante: "600.00",
-          reduccion_conformidad: "180.00",
-          reduccion_pronto_pago: "105.00",
-          diferencia: null,
-          importe_a_ingresar: "315.00",
-          document_sha256: "0".repeat(64),
-        },
-      }
-    : {
-        ...base,
-        sancion_parsed: false,
-        sancion: null,
-        parse_refusal: "figures_missing",
-      };
+const listed = (
+  rows: readonly AeatMessage[],
+  patch: Partial<AeatMessages> = {},
+): AeatMessages => ({
+  captured_at: ago(0),
+  listed_at_aeat: rows.length,
+  access_notice_version: "1",
+  messages: rows,
+  ...patch,
+});
+
+/** What opening a made-up message comes to. */
+function openingOf(reference: string): MessageOpened | null {
+  switch (reference) {
+    case "DEMOOPEN":
+    case "DEMOLATE":
+    case "DEMOINFO":
+      return { outcome: "opened", reason: null, document: AEAT_MESSAGE_PDF };
+    case "DEMOPAGE":
+      return { outcome: "page_not_recognised", reason: null, document: null };
+    default:
+      return null;
+  }
 }
 
 function served(mode: AeatSyncResultsMode): AeatSyncResults {
@@ -309,9 +375,20 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
             : area,
         ),
         filed: [],
-        notifications: [],
+        messages: listed([]),
       };
     }
+    case "messages_never_read":
+      return {
+        ...served("mixed"),
+        messages: listed([], { captured_at: null, listed_at_aeat: null }),
+      };
+    case "messages_missing":
+      return {
+        ...served("mixed"),
+        messages: listed(messages, { listed_at_aeat: messages.length + 2 }),
+      };
+    case "message_open_pending":
     case "mixed":
       return {
         areas: [
@@ -350,7 +427,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           }),
         ],
         filed,
-        notifications,
+        messages: listed(messages),
         ...years,
       };
     case "quiet":
@@ -364,7 +441,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("identity", {}),
         ],
         filed: filed.filter((row) => row.match === "matched"),
-        notifications: notifications.filter((row) => row.read),
+        messages: listed(messages.filter((row) => row.read_at_aeat)),
         ...years,
       };
     case "empty":
@@ -378,7 +455,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("identity", { outcome: "nothing_found" }),
         ],
         filed: [],
-        notifications: [],
+        messages: listed([]),
         ...years,
       };
     case "failed":
@@ -441,7 +518,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           }),
         ],
         filed: filed.filter((row) => row.match === "matched"),
-        notifications: [],
+        messages: listed([]),
         ...years,
       };
     case "unknown":
@@ -455,7 +532,7 @@ function served(mode: AeatSyncResultsMode): AeatSyncResults {
           summary("identity", { outcome: "brought" }),
         ],
         filed,
-        notifications,
+        messages: listed(messages),
         ...years,
       };
     case "unavailable":
@@ -482,8 +559,9 @@ export function aeatSyncResultsFixture(
   });
   let reads = 0;
   let retries = 0;
-  // The demo documents the profile holds; the older one is brought on asking.
-  const held = new Set(["DEMO0130"]);
+  // What the demo message list learnt since it was served: the PDFs brought
+  // on asking, and the messages opened.
+  const learnt = new Map<string, Partial<AeatMessage>>();
   // Where each row's demo reads stand, as the host would keep them.
   const standing = new Map<string, FiledRowActionSettled>();
   const attempts = new Map<string, number>();
@@ -497,6 +575,13 @@ export function aeatSyncResultsFixture(
       : "failed";
   const overlaid = (results: AeatSyncResults): AeatSyncResults => ({
     ...results,
+    messages: {
+      ...results.messages,
+      messages: results.messages.messages.map((row) => ({
+        ...row,
+        ...learnt.get(row.certificado_id),
+      })),
+    },
     filed: results.filed.map((row) => ({
       ...row,
       actions: row.actions.map((view) => {
@@ -538,23 +623,46 @@ export function aeatSyncResultsFixture(
       standing.set(at, settled);
       return new Promise((resolve) => setTimeout(() => resolve(settled), 600));
     },
-    openDocument(_profile, document) {
-      say(`aeatSyncResults.openDocument ${document}`);
-      const served: NotificationDocumentViewPublicResultV1 | null = held.has(
-        document,
-      )
-        ? storedDocument(document)
-        : null;
-      return new Promise((resolve) => setTimeout(() => resolve(served), 300));
-    },
-    captureDocument(_profile, document) {
-      say(`aeatSyncResults.captureDocument ${document}`);
-      held.add(document);
+    captureMessage(_profile, reference) {
+      say(`aeatSyncResults.captureMessage ${reference}`);
+      learnt.set(reference, HELD_PDF);
       const settled: FiledRowActionSettled = {
         outcome: "brought",
         reason: null,
       };
       return new Promise((resolve) => setTimeout(() => resolve(settled), 600));
+    },
+    openMessage(_profile, accepted: AeatMessageAcceptance) {
+      const { message: reference, notice, noticeVersion } = accepted;
+      const row = messages.find((each) => each.certificado_id === reference)!;
+      say(
+        `aeatSyncResults.openMessage ${reference} notice=${notice} version=${noticeVersion} language=${accepted.language} accepted=${accepted.accepted}`,
+      );
+      if (mode === "message_open_pending")
+        return new Promise<MessageOpened>(() => undefined);
+      const settled = openingOf(reference);
+      const kept = acceptance(
+        notice,
+        row,
+        accepted.language as "es" | "ca" | "en" | "hu",
+        settled?.outcome === "opened" ||
+          settled?.outcome === "page_not_recognised"
+          ? settled.outcome
+          : "unknown",
+        new Date().toISOString(),
+      );
+      learnt.set(reference, {
+        opening: kept,
+        open_notice: kept.outcome === "page_not_recognised" ? notice : null,
+        ...(kept.outcome === "opened" ? HELD_PDF : {}),
+      });
+      return new Promise((resolve, reject) =>
+        setTimeout(
+          // An answer that never came back is a rejection with no known code.
+          () => (settled ? resolve(settled) : reject(new Error("lost"))),
+          600,
+        ),
+      );
     },
     retry(_profile, area, part, acknowledgedUnknown) {
       retries += 1;

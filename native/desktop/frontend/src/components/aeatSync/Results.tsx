@@ -19,7 +19,8 @@ import { SidePaneNotices } from "../panes/SidePaneNotices";
 import { useStrings, type Translate } from "../../shell/strings";
 import { BorradorGuide } from "./BorradorGuide";
 import { FiledResults } from "./FiledResults";
-import { NotificationResults } from "./NotificationResults";
+import { MessageResults } from "./MessageResults";
+import type { MessageDoors } from "./messageDoors";
 import { OUTCOME_ICONS } from "./outcomeIcons";
 import { UnknownWarning } from "./UnknownWarning";
 import type { FiledRowAction } from "../../shell/aeatSyncContract";
@@ -100,6 +101,7 @@ export const Results = memo(function Results({
   language,
   onOpenExternal,
   onReviewCensus,
+  messages,
   retryBlocked = false,
 }: {
   port: AeatSyncResultsPort;
@@ -110,6 +112,8 @@ export const Results = memo(function Results({
   onOpenExternal(url: string): void;
   /** Goes to the profile's comparison of its details with AEAT's. */
   onReviewCensus(): void;
+  /** What the message list reaches. */
+  messages: MessageDoors;
 }) {
   const t = useStrings();
   const results = useAeatSyncResults(port, profile, language);
@@ -460,11 +464,12 @@ export const Results = memo(function Results({
                   />
                 )}
               {result.area === "notifications" &&
-                (confirmed || data.notifications.length > 0) && (
-                  <NotificationResults
-                    rows={data.notifications}
+                (confirmed || data.messages.messages.length > 0) && (
+                  <MessageResults
+                    served={data.messages}
                     language={language}
-                    documents={{ port, profile, blocked: retryBlocked }}
+                    doors={messages}
+                    onChanged={refresh}
                   />
                 )}
               {result.area === "borrador" && (

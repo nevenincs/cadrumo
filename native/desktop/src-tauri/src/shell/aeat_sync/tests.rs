@@ -122,8 +122,9 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
         "live.justificante.list",
         "live.justificante.show",
         "live.notifications.document.history",
-        "live.notifications.document.view",
         "live.notifications.latest",
+        "live.notifications.messages",
+        "live.notifications.open-message",
         "live.notifications.show",
         "live.sync.status",
         admitted::WHOLE_HISTORY,
@@ -134,6 +135,20 @@ fn the_areas_submit_only_admitted_definitions_and_leave_none_unused() {
     named.extend(RowAction::ALL.map(RowAction::definition));
     let admitted: BTreeSet<&str> = ADMITTED.iter().map(|(id, _)| *id).collect();
     assert_eq!(named, admitted);
+}
+
+#[test]
+fn only_the_opening_of_a_message_is_the_persons_own_act() {
+    let acts: Vec<&str> = ADMITTED
+        .iter()
+        .filter(|(_, kind)| *kind == Kind::PersonAct)
+        .map(|(id, _)| *id)
+        .collect();
+    assert_eq!(acts, ["live.notifications.open-message"]);
+    for area in Area::ORDER {
+        assert!(!area.definitions().contains(&acts[0]), "{area:?}");
+    }
+    assert!(!RowAction::ALL.map(RowAction::definition).contains(&acts[0]));
 }
 
 #[test]
@@ -1193,11 +1208,6 @@ fn the_local_reads_the_window_may_open_read_through_the_outcome_table() {
         ),
         ("live.expedientes.show", json!({"snapshot_id": "s"}), None),
         (
-            "live.notifications.document.view",
-            json!({"attachment_id": "a"}),
-            None,
-        ),
-        (
             "live.notifications.document.history",
             json!({"count": 1}),
             Some(json!({"count": 0})),
@@ -1640,21 +1650,6 @@ fn no_identifier_code_or_path_reaches_the_window() {
         "the list and the one served document"
     );
 
-    let row = |certificate: &str, leida: bool, read_on: Option<&str>| {
-        json!({"certificado_id": certificate, "tipo": "notificacion", "concepto": "Requerimiento",
-            "titular_nif": "B12345678", "titular_nombre": "X", "destinatario_nif": "B12345678",
-            "destinatario_nombre": "X", "fecha_emision": "2026-10-01",
-            "fecha_notificacion": read_on, "modo_notificacion": null, "leida": leida,
-            "source_url": "https://sede.example/y", "mode": "read"})
-    };
-    let shown = json!({"bucket_id": "11111111-2222-4333-8444-555555555555",
-        "snapshot_id": OPERATION, "source_url": "https://sede.example/x", "row_count": 2,
-        "rows": [row("CERT-1", false, None), row("CERT-2", true, Some("2026-09-03"))]});
-    let rows = notification_rows(&shown).unwrap();
-    leaks(&serde_json::to_string(&rows).unwrap());
-    assert_eq!((rows[0].read, rows[0].read_on.as_deref()), (false, None));
-    assert_eq!(rows[1].read_on.as_deref(), Some("2026-09-03"));
-
     let prepared = Prepared {
         browser: browser(None),
         access: "ready",
@@ -1980,11 +1975,7 @@ fn bracketed(text: &str, open: usize) -> &str {
 /// with whether it may be left out: the host's own state and window are
 /// injected by Tauri.
 fn host_arguments() -> BTreeMap<String, BTreeMap<String, bool>> {
-    let source = [
-        include_str!("mod.rs"),
-        include_str!("notification_document.rs"),
-    ]
-    .concat();
+    let source = [include_str!("mod.rs"), include_str!("messages.rs")].concat();
     let mut commands = BTreeMap::new();
     for (at, _) in source.match_indices("#[tauri::command]") {
         let rest = &source[at..];
