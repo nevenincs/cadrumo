@@ -732,11 +732,12 @@ export function FilingCalendarView({
           <Alert
             key={attempt}
             tone="danger"
-            role="alert"
+            role="group"
             icon={<Icon name="alert" />}
             className="mx-4 mt-3 w-auto"
           >
-            <AlertTitle>{t("desktop.calendar.failed")}</AlertTitle>
+            {/* Only the sentence is announced, not the code under it. */}
+            <AlertTitle role="alert">{t("desktop.calendar.failed")}</AlertTitle>
             <span data-calendar-failure="" className="text-muted-foreground">
               {state.words ??
                 t("desktop.operations.error_code", { code: state.code })}

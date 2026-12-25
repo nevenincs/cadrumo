@@ -10,6 +10,7 @@ import {
 } from "../support/scenarioShell";
 import {
   calendarTab,
+  homeNotices,
   messagesButton,
   openCalendar,
   openWithheldHome,
@@ -345,17 +346,17 @@ test("views-refused: a read that fails is said, never drawn as an empty calendar
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
-  await expect(page.getByRole("alert")).toContainText(
-    label("desktop.calendar.failed"),
-  );
-  await expect(page.getByRole("alert")).not.toContainText("timed_out");
+  // Why is said in Home's status pane, beside the calendar.
+  const alert = homeNotices(target).getByRole("alert");
+  await expect(alert).toContainText(label("desktop.calendar.failed"));
+  await expect(alert).not.toContainText("timed_out");
   await expect(page).not.toContainText(label("desktop.calendar.empty"));
   await expect.poll(calendarReads(target)).toBe(1);
   const again = page.getByRole("button", {
     name: label("desktop.calendar.refresh"),
   });
   // Marked, so the same elements can be told from new ones afterwards.
-  await page.getByRole("alert").evaluate((node) => {
+  await alert.evaluate((node) => {
     node.setAttribute("data-heard", "");
   });
   await again.evaluate((node) => node.setAttribute("data-kept", ""));
@@ -368,15 +369,13 @@ test("views-refused: a read that fails is said, never drawn as an empty calendar
   await again.focus();
   await target.keyboard.press("Enter");
   await expect.poll(calendarReads(target)).toBe(2);
-  await expect(page.getByRole("alert")).toContainText(
-    label("desktop.calendar.failed"),
-  );
-  await expect(page.getByRole("alert")).not.toContainText("timed_out");
+  await expect(alert).toContainText(label("desktop.calendar.failed"));
+  await expect(alert).not.toContainText("timed_out");
   // The button that asked is the same one, and still holds the keyboard.
   await expect(again).toBeFocused();
   await expect(again).toHaveAttribute("data-kept", "");
   // The failure is said by a new alert, so it is heard a second time.
-  await expect(page.getByRole("alert")).not.toHaveAttribute("data-heard");
+  await expect(alert).not.toHaveAttribute("data-heard");
   // This refusal has the account looked at again: one more status read.
   await expect.poll(calls(target, "signInStatus")).toBe(statusReads + 1);
 });
@@ -432,24 +431,31 @@ test("a calendar shown again after a failed read says the new failure once", asy
   const page = target.getByRole("region", {
     name: label("desktop.calendar.title"),
   });
-  await expect(page.getByRole("alert")).toBeVisible();
+  // Why is said in Home's status pane, beside the calendar.
+  const alert = homeNotices(target).getByRole("alert");
+  await expect(alert).toBeVisible();
   await target.locator('[data-rail="docs"]').click();
   await expect(page).toHaveCount(0);
-  // Every alert put into the document from here on is counted.
-  await target.evaluate(() => {
+  // Every alert of the calendar's failure put into the document from here on
+  // is counted; Home says its own failure apart.
+  await target.evaluate((failure) => {
     const counted = window as unknown as { alerts: number };
     counted.alerts = 0;
     new MutationObserver((changes) => {
       for (const change of changes)
         for (const node of change.addedNodes)
           if (node instanceof Element)
-            counted.alerts +=
-              (node.matches("[role=alert]") ? 1 : 0) +
-              node.querySelectorAll("[role=alert]").length;
+            counted.alerts += [
+              node,
+              ...node.querySelectorAll("[role=alert]"),
+            ].filter(
+              (said) =>
+                said.matches("[role=alert]") && said.textContent === failure,
+            ).length;
     }).observe(document.body, { childList: true, subtree: true });
-  });
+  }, label("desktop.calendar.failed"));
   await openCalendar(target);
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(alert).toBeVisible();
   await expect.poll(calendarReads(target)).toBe(2);
   expect(
     await target.evaluate(

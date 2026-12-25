@@ -39,6 +39,13 @@ export async function openHomeTab(
 export const openCalendar = (target: Page, locale = "en") =>
   openHomeTab(target, "calendar", locale);
 
+/** What Home has to say about its state: the notices of the tab shown, in the
+ * status pane beside it. */
+export const homeNotices = (target: Page) =>
+  target
+    .getByRole("complementary", { name: label("desktop.home.panes.status") })
+    .locator("[data-side-pane-notices]");
+
 export const messagesButton = (target: Page) =>
   target
     .getByRole("navigation", { name: label("desktop.rail.label") })

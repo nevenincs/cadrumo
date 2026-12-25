@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openCalendar } from "../support/scenarioRail";
+import { homeNotices, openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import {
   UNANSWERED_IVA_REASON,
@@ -119,11 +119,12 @@ test("a refused calendar read says the product's words for why", async ({
   await page.addInitScript((served) => {
     window.__scenarioCalendarRefusalWords = served;
   }, words);
-  const calendar = await openShownCalendar(page, "");
-  await expect(calendar.getByRole("alert")).toHaveText(
+  await openShownCalendar(page, "");
+  const notices = homeNotices(page);
+  await expect(notices.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );
-  await expect(calendar.locator("[data-calendar-failure]")).toHaveText(words);
+  await expect(notices.locator("[data-calendar-failure]")).toHaveText(words);
 });
 
 test("a failed calendar read without served words names its code", async ({
@@ -132,11 +133,12 @@ test("a failed calendar read without served words names its code", async ({
   await page.addInitScript(() => {
     window.__scenarioCalendarRefused = true;
   });
-  const calendar = await openShownCalendar(page, "");
-  await expect(calendar.getByRole("alert")).toHaveText(
+  await openShownCalendar(page, "");
+  const notices = homeNotices(page);
+  await expect(notices.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );
-  await expect(calendar.locator("[data-calendar-failure]")).toHaveText(
+  await expect(notices.locator("[data-calendar-failure]")).toHaveText(
     label("desktop.operations.error_code", { code: "timed_out" }),
   );
 });
