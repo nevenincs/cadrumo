@@ -188,8 +188,10 @@ export function RecordToolbar({
           </PopoverContent>
         </Popover>
       </div>
+      {/* On its own, so that where the bar wraps it stays with the filters and
+          the actions' row still fits a narrow screen. */}
+      {status}
       <div className="flex shrink-0 items-center gap-1">
-        {status}
         <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
         <div data-log-group="selection" className="flex items-center gap-1">
           <IconButton
