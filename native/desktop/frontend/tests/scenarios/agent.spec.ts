@@ -385,9 +385,9 @@ test("an unauthenticated reply opens provider settings without showing internal 
     .getByRole("button", { name: label("desktop.agent.settings") })
     .click();
   await expect(
-    column(target).getByRole("heading", {
-      name: label("desktop.providers.title"),
-    }),
+    target
+      .getByRole("dialog", { name: label("desktop.settings.title") })
+      .getByRole("region", { name: label("desktop.providers.title") }),
   ).toBeVisible();
 });
 
