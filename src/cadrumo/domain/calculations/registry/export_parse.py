@@ -65,7 +65,9 @@ def parse_filed_payload(
     Preserve those slots' raw bytes but give them no semantic value. Compact
     framing is admitted only for a declared envelope without any CR or LF;
     mixed framing still has to satisfy every declared record terminator.
-    Geometry, literal, numeric and envelope validation remain shared with export.
+    A page of a declared envelope that the return left out is skipped, and its
+    casillas stay absent. Geometry, literal, numeric and envelope validation
+    remain shared with export.
     """
     return _parse_payload(
         layout, payload, sources=sources, source_payloads=source_payloads, casillas=casillas, filed=True
@@ -143,6 +145,8 @@ def _parse_payload(
     records = tuple(sorted(layout.records, key=lambda item: item.order))
     for index, record in enumerate(records):
         next_record = records[index + 1] if index + 1 < len(records) else None
+        if filed and parsed and _filed_page_left_out(layout, records[index:], payload, cursor):
+            continue
         cursor = _consume_record_block(
             layout_id=layout.id,
             record=record,
@@ -193,6 +197,26 @@ def filing_envelope_body(envelope: FilingEnvelopeDefinition, payload: bytes) -> 
             f"filing envelope {envelope.record_identity!r} payload does not end with its relative closer"
         )
     return envelope.prefix_extent, payload[: body_end - len(closer)]
+
+
+def _filed_page_left_out(
+    layout: ExportLayoutDefinition, remaining: tuple[ExportRecordDefinition, ...], payload: bytes, cursor: int
+) -> bool:
+    """Say whether a filed document continues past the first of ``remaining`` without carrying it.
+
+    The envelope's content is the pages that correspond to the declaration, so
+    a return leaves out the ones that do not. Only the document can show that:
+    it opens a later page whole at this point, or it is complete here, which
+    its already checked closer proves. Anything else is read as the page the
+    design expects and refuses on its own terms.
+    """
+    if layout.filing_envelope is None:
+        return False
+    if cursor == len(payload):
+        return True
+    return not _matches_record_start(remaining[0], payload, cursor) and any(
+        _matches_record_start(record, payload, cursor) for record in remaining[1:]
+    )
 
 
 def _consume_record_block(

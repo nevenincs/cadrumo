@@ -94,25 +94,26 @@ _QUARTER = (
     _Amount("03000", "69", 357, -4_250),
     _Amount("03000", "71", 391, -4_250),
 )
+_ANNUAL = (
+    _Amount("02000", "47", 1033, 210_000),
+    _Amount("03000", "49", 132, 40_000),
+    _Amount("04000", "64", 183, 40_000),
+    _Amount("04000", "65", 200, 170_000),
+    _Amount("06000", "86", 81, 170_000),
+    _Amount("06000", "108", 650, 1_000_000),
+)
+# A return carries only the pages that correspond to it.
+_M390_PAGES_THAT_APPLY = {page: _M390_RECORDS[page] for page in ("01000", "02000", "03000", "04000", "06000")}
 RETURNS = (
     Filed("303", "2T", _M303_RECORDS, _QUARTER),
     Filed("303", "3T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
     Filed("303", "4T", _M303_RECORDS, (*_QUARTER, _Amount("03000", "120", 63, 9_900))),
-    Filed(
-        "390",
-        "0A",
-        _M390_RECORDS,
-        (
-            _Amount("02000", "47", 1033, 210_000),
-            _Amount("03000", "49", 132, 40_000),
-            _Amount("04000", "64", 183, 40_000),
-            _Amount("04000", "65", 200, 170_000),
-            _Amount("06000", "86", 81, 170_000),
-            _Amount("06000", "108", 650, 1_000_000),
-        ),
-    ),
+    Filed("390", "0A", _M390_RECORDS, _ANNUAL),
+    Filed("390", "0A", _M390_PAGES_THAT_APPLY, _ANNUAL),
 )
-EACH_RETURN = pytest.mark.parametrize("filed", RETURNS, ids=lambda item: f"{item.modelo}_{item.period}")
+EACH_RETURN = pytest.mark.parametrize(
+    "filed", RETURNS, ids=lambda item: f"{item.modelo}_{item.period}_{len(item.records)}_pages"
+)
 
 
 def _wire(cents: int) -> str:
