@@ -17,6 +17,10 @@ import type {
 } from "../ipc/contract";
 import type { ManagerStatus, SignInSignal, SignInStatus } from "../ipc/account";
 import { censoFixture } from "./censoFixture";
+import {
+  signedInRuntimeFixture,
+  type RuntimeControls,
+} from "./signedInRuntimeFixture";
 import { ledgerFixture, type LedgerShape } from "./ledgerFixture";
 import {
   backgroundTasksFixture,
@@ -290,8 +294,7 @@ declare global {
     __scenarioOperationsDamaged?: boolean;
     /** The first run names a lifecycle the window has no word for. */
     __scenarioOperationsUnrecognised?: boolean;
-    /** The signed-in profile's runtime stops answering, or answers again. */
-    __scenarioRuntime?: { lose(): void; restore(): void };
+    __scenarioRuntime?: RuntimeControls;
     /** Plays the host's console environment event with this payload, as
      * a sign-in, a sign-out or a change of profile emits it. */
     __scenarioConsoleEnvironment?: { emit(payload: unknown): void };
@@ -430,6 +433,11 @@ export function scenarioHost(
   let runtimeAvailable = scenario.signIn.status.runtimeAvailable;
   // The session waits for a fresh proof until a sign-in or a sign-out ends it.
   let reconnecting = scenario.signIn.status.reconnecting;
+  const runtime = signedInRuntimeFixture(
+    () => cueSignIn(),
+    () => (presence = "absent"),
+    (answers) => runtimeAnswers(answers),
+  );
   let managerDispatched = scenario.manager?.autoDispatched ?? false;
   let clipboard = "";
   const supervision = scenario.supervision;
@@ -465,6 +473,7 @@ export function scenarioHost(
     active_profile: active,
     runtimeAvailable,
     reconnecting,
+    ...runtime.served(presence === "present"),
   });
 
   const manager = scenario.manager;
@@ -489,20 +498,19 @@ export function scenarioHost(
       pendingStatus = null;
     },
   };
-  const runtimeAnswers = (answers: boolean) => {
-    runtimeAvailable = answers;
+  const cueSignIn = () =>
     signInListener?.({
       kind: "sign-in-state",
       revision: ++signInRevision,
       status: status(),
     });
+  const runtimeAnswers = (answers: boolean) => {
+    runtimeAvailable = answers;
+    cueSignIn();
     // The setup host reads again on the session's cue.
     window.__scenarioSetup?.reread();
   };
-  window.__scenarioRuntime = {
-    lose: () => runtimeAnswers(false),
-    restore: () => runtimeAnswers(true),
-  };
+  window.__scenarioRuntime = runtime.controls;
   const scheduleReadiness = () => {
     if (
       supervision ||
@@ -1241,6 +1249,7 @@ export function scenarioHost(
 
     noteActivity() {
       say("noteActivity");
+      runtime.noteActivity();
       return Promise.resolve();
     },
 
@@ -1295,6 +1304,7 @@ export function scenarioHost(
           code: outcome.code,
           retryAfterSeconds: outcome.retryAfterSeconds,
         };
+      runtime.signedIn();
       // A sign-in that is accepted is what selects the profile.
       if (named >= 0) active = accounts[named] ?? active;
       presence = "present";

@@ -19,6 +19,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Separator } from "@/components/ui/separator";
 import type { SignInController } from "../shell/signIn";
 import { useStrings } from "../shell/strings";
+import { formatMinutes } from "../shared/durations";
 import { accountLabel, GATES } from "./accountWords";
 import { Logo } from "./Logo";
 import { AccountLoading } from "./AccountLoading";
@@ -144,6 +145,8 @@ export function SignInDialog({
     (account.refusal?.code.toUpperCase() === "SESSION_NOT_PERSISTED" ||
       recoveryProfile === named);
   const mustChoose = account.mustChoose;
+  // Said of the profile whose session it was, and of no other one chosen.
+  const expired = named === status.active_profile ? status.expired : undefined;
   // A refusal is shown beside the form and is the explanation of the last
   // try: the lead says only what signing in gives.
   const lead = creating
@@ -155,7 +158,14 @@ export function SignInDialog({
         : reconnect
           ? t("desktop.signin.reconnect_lead")
           : answerable
-            ? t("desktop.signin.lead")
+            ? expired
+              ? t(
+                  expired.reason === "idle"
+                    ? "desktop.signin.ended_idle"
+                    : "desktop.signin.ended_limit",
+                  { duration: formatMinutes(t.locale, expired.limitMinutes) },
+                )
+              : t("desktop.signin.lead")
             : null;
   // Titled as a sign-in only where there is something to sign in with.
   const title = waitingForServices

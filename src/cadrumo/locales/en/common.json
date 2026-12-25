@@ -4900,6 +4900,11 @@
 "desktop.signin.clear_saved_lead": "Enter your password again to clear saved sign-in for this profile on this device. Your profile and tax records are kept.",
 "desktop.signin.clearing_saved": "Clearing saved sign-in…",
 "desktop.signin.dismiss": "Not now",
+"desktop.signin.ended_idle": "Your session ended after {duration} without activity.",
+"desktop.signin.ended_limit": "Your session ended because it reached its longest duration: {duration}.",
+"desktop.signin.ending_idle": "There has been no activity for a while. Time left before you are signed out: {time}",
+"desktop.signin.ending_limit": "Your session is reaching its longest duration. Time left before you are signed out: {time}",
+"desktop.signin.ending_title": "Your session is about to end",
 "desktop.signin.hide_code": "Hide code",
 "desktop.signin.hide_password": "Hide password",
 "desktop.signin.install_machine_permission": "Installing for all users requires administrator permission.",
@@ -4946,6 +4951,7 @@
 "desktop.signin.signed_out_lead": "Sign in to open your workspace.",
 "desktop.signin.start_services": "Start background services",
 "desktop.signin.starting_services": "Starting background services…",
+"desktop.signin.stay": "Stay signed in",
 "desktop.signin.submit": "Sign in",
 "desktop.signin.submitting": "Signing in…",
 "desktop.signin.title": "Sign in to Cadrumo",
@@ -10910,5 +10916,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "289fcf5a53b0cb3ccae41b065e0132b3cc65dee49ee3aa247afebc3730e54c1b"
+"source_sha256": "1857743096833d53c07d847dfe05fcff2fee0d61c6228c49cd6b68eaa9ebaa78"
 }

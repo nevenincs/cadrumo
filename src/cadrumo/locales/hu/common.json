@@ -4900,6 +4900,11 @@
 "desktop.signin.clear_saved_lead": "Add meg újra a jelszavadat a profil mentett bejelentkezésének törléséhez ezen az eszközön. A profilod és az adózási adataid megmaradnak.",
 "desktop.signin.clearing_saved": "Mentett bejelentkezés törlése…",
 "desktop.signin.dismiss": "Most nem",
+"desktop.signin.ended_idle": "{duration} tétlenség után a munkameneted véget ért.",
+"desktop.signin.ended_limit": "A munkameneted véget ért, mert elérte a megengedett leghosszabb időtartamot: {duration}.",
+"desktop.signin.ending_idle": "Egy ideje nincs tevékenység. A kijelentkeztetésedig hátralévő idő: {time}",
+"desktop.signin.ending_limit": "A munkameneted hamarosan eléri a megengedett leghosszabb időtartamot. A kijelentkeztetésedig hátralévő idő: {time}",
+"desktop.signin.ending_title": "A munkameneted hamarosan véget ér",
 "desktop.signin.hide_code": "Rejtsd el a kódot",
 "desktop.signin.hide_password": "Jelszó elrejtése",
 "desktop.signin.install_machine_permission": "A minden felhasználóra érvényes telepítéshez rendszergazdai engedély szükséges.",
@@ -4946,6 +4951,7 @@
 "desktop.signin.signed_out_lead": "Jelentkezz be a munkaterületed megnyitásához.",
 "desktop.signin.start_services": "Háttérszolgáltatások indítása",
 "desktop.signin.starting_services": "Háttérszolgáltatások indítása…",
+"desktop.signin.stay": "Bejelentkezve maradok",
 "desktop.signin.submit": "Bejelentkezés",
 "desktop.signin.submitting": "Bejelentkezés…",
 "desktop.signin.title": "Jelentkezz be a Cadrumóba",
@@ -10910,5 +10916,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "b54cf5ccef1fb9bbe703855895b449b89face06b7c80a1bba10d1d13edf59bc1"
+"source_sha256": "a9014e1e5f8dd535f038bd55c5451c553f5ecfaa75401761719138423c172a6b"
 }

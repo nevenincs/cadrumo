@@ -6371,6 +6371,14 @@ desktop:
       törléséhez ezen az eszközön. A profilod és az adózási adataid megmaradnak.
     clearing_saved: Mentett bejelentkezés törlése…
     dismiss: Most nem
+    ended_idle: '{duration} tétlenség után a munkameneted véget ért.'
+    ended_limit: 'A munkameneted véget ért, mert elérte a megengedett leghosszabb
+      időtartamot: {duration}.'
+    ending_idle: 'Egy ideje nincs tevékenység. A kijelentkeztetésedig hátralévő idő:
+      {time}'
+    ending_limit: 'A munkameneted hamarosan eléri a megengedett leghosszabb időtartamot.
+      A kijelentkeztetésedig hátralévő idő: {time}'
+    ending_title: A munkameneted hamarosan véget ér
     hide_code: Rejtsd el a kódot
     hide_password: Jelszó elrejtése
     install_machine_permission: A minden felhasználóra érvényes telepítéshez rendszergazdai
@@ -6437,6 +6445,7 @@ desktop:
     signed_out_lead: Jelentkezz be a munkaterületed megnyitásához.
     start_services: Háttérszolgáltatások indítása
     starting_services: Háttérszolgáltatások indítása…
+    stay: Bejelentkezve maradok
     submit: Bejelentkezés
     submitting: Bejelentkezés…
     title: Jelentkezz be a Cadrumóba

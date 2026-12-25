@@ -59,7 +59,14 @@ from cadrumo_client.contracts.profile_selection import (
     ProfileListingReply,
     ProfileListingRequest,
 )
-from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInPresence, SignInStatusReply, SignInStatusRequest
+from cadrumo_client.contracts.sign_in import (
+    HumanSignedOut,
+    SignInPresence,
+    SignInStatus,
+    SignInStatusReply,
+    SignInStatusRequest,
+)
+from cadrumo_client.contracts.sign_out_signal import SignInExpiry, SignOutReason
 from cadrumo_client.contracts.transport import ConnectionContext
 
 from ..application.session_authority_contracts import HumanAdmissionControl
@@ -596,6 +603,7 @@ class ProfileConnectionSessionMixin:
             login=login,
             instant=self._wall_clock(),
         )
+        status = self._with_sign_out(request.profile_id, status)
         if request.watch and status.presence is not SignInPresence.PRESENT:
             self.prepare_for_sign_in(request.profile_id, context)
         return SignInStatusReply(
@@ -605,6 +613,29 @@ class ProfileConnectionSessionMixin:
             profile_id=request.profile_id,
             status=status,
         )
+
+    def _with_sign_out(self: RuntimeProfileConnections, profile_id: UUID, status: SignInStatus) -> SignInStatus:
+        """Add the sign-out by time this runtime announced, or the limit that ended the last sign-in.
+
+        Read without the profile guard: both are notices, and the change of
+        either cues every watcher to read again.
+        """
+        with self._guard:
+            host = self._profiles.get(profile_id)
+        if host is None:
+            return status
+        if status.presence is SignInPresence.PRESENT:
+            return status.model_copy(update={"sign_out": host.authority.sign_out_signal})
+        reason = host.authority.expired_by
+        if status.presence is not SignInPresence.ABSENT or reason is None:
+            return status
+        settings = load_settings()
+        limit = (
+            settings.cadrumo_bucket_default_idle_lock_minutes
+            if reason is SignOutReason.IDLE
+            else settings.cadrumo_bucket_default_session_absolute_minutes
+        )
+        return status.model_copy(update={"expired": SignInExpiry(reason=reason, limit_minutes=limit)})
 
     def _dispatch_profile_request(
         self: RuntimeProfileConnections,

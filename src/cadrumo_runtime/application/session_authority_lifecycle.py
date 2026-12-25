@@ -17,7 +17,7 @@ from cadrumo.application.user_profile.automation_lifecycle import AutomationDeni
 from cadrumo.application.user_profile.session_retirement import SessionRetirementKind
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
-from .session_authority_core import SessionAuthorityCore
+from .session_authority_sign_out import SessionAuthoritySignOut
 
 
 def _denial_matches_session(change: AutomationDenial, session: AccessSession) -> bool:
@@ -30,7 +30,7 @@ def _denial_matches_session(change: AutomationDenial, session: AccessSession) ->
     )
 
 
-class SessionAuthorityLifecycle(SessionAuthorityCore):
+class SessionAuthorityLifecycle(SessionAuthoritySignOut):
     """Own trusted lifecycle invalidation and retirement entry points."""
 
     def human_login_ids(self) -> frozenset[str]:
@@ -78,10 +78,13 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         independently valid password sessions available.
         """
         with self.owner.revocation_guard():
-            return self._revalidate_sessions_locked()
+            retired = self._revalidate_sessions_locked()
+            if self._last_observation is not None:
+                self._review_sign_out(self._last_observation[0])
+            return retired
 
     def revalidation_due(self: SessionAuthorityLifecycle, *, monotonic_now: float, wall_now: datetime) -> float | None:
-        """Return the monotonic instant the earliest lease lapses, or now while a retirement is unfinished.
+        """Return the monotonic instant the earliest lease lapses or its end is announced, or now while one is owed.
 
         A login, lock or custody change can end a lease sooner; such changes
         call for their own revalidation, so only lapse needs a deadline here.
@@ -89,13 +92,17 @@ class SessionAuthorityLifecycle(SessionAuthorityCore):
         with self.owner.admission_guard():
             if self._pending_retirements:
                 return monotonic_now
-            lapses = [
-                min(
+
+            def lapse(session: AccessSession) -> float:
+                return min(
                     session.issued_monotonic + (session.expires_at - session.issued_at).total_seconds(),
                     monotonic_now + (session.expires_at - wall_now).total_seconds(),
                 )
-                for session in self._leases()
-            ]
+
+            lapses = [lapse(session) for session in self._leases()]
+            if self.sign_out_signal is None:
+                lead = self._sign_out_lead().total_seconds()
+                lapses.extend(max(monotonic_now, lapse(root) - lead) for root in self._human_roots())
             if self._suspended and self._recovery_deadline is not None:
                 # The window is measured on the recovery clock; translate what is left of it.
                 lapses.append(monotonic_now + self._recovery_deadline - self._recovery.monotonic())

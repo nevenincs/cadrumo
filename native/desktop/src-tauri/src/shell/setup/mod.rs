@@ -1040,6 +1040,8 @@ mod tests {
             runtime_available: runtime,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
             refusal: None,
         }
     }

@@ -11,6 +11,7 @@ from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from .access_refusals import AccessDenialCode
 from .model_runs import ModelRunRequested
 from .service_access import DoorSwitch
+from .sign_out_signal import SignOutSignal
 
 
 class SessionEvent(BaseModel):
@@ -159,6 +160,22 @@ class DoorSwitchChanged(BaseModel):
     switch: DoorSwitch
 
 
+class SignOutSignalled(BaseModel):
+    """A sign-out by time approaches, or is withdrawn, for the person this service connection is attended by.
+
+    The person's own window hears a sign-in cue instead and reads the same
+    signal in its status. Receiving it grants nothing and answering it is optional.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    kind: Literal["sign_out_signalled"] = "sign_out_signalled"
+    runtime_boot_id: UUID
+    connection_id: UUID
+    profile_id: UUID
+    signal: SignOutSignal
+
+
 type ConnectionEvent = (
     SessionEvent
     | LifecycleNotice
@@ -173,6 +190,7 @@ type ConnectionEvent = (
     | OperationChanged
     | ModelRunRequested
     | DoorSwitchChanged
+    | SignOutSignalled
 )
 
 CONNECTION_EVENT_TYPES = (
@@ -189,6 +207,7 @@ CONNECTION_EVENT_TYPES = (
     OperationChanged,
     ModelRunRequested,
     DoorSwitchChanged,
+    SignOutSignalled,
 )
 """Every frame the runtime may push between replies, for exhaustive transport checks."""
 

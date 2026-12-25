@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from uuid import UUID
 
 from cadrumo.application.user_profile.access_contracts import (
@@ -21,6 +22,7 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     ProfileAccessBinding,
+    SessionKind,
     is_key_admitted,
 )
 from cadrumo.application.user_profile.automation_custody_port import AutomationCustodyPort, AutomationCustodySnapshot
@@ -36,8 +38,9 @@ from cadrumo_client.contracts.session_policy import (
     session_refusal,
     session_requires_grant,
 )
+from cadrumo_client.contracts.sign_out_signal import SIGN_OUT_LEAD_SECONDS, SignOutReason, SignOutSignal
 
-from .session_authority_contracts import SessionAuthorityFacts, SessionAuthorityOwner
+from .session_authority_contracts import HumanLimit, SessionAuthorityFacts, SessionAuthorityOwner
 from .session_login_observation import observable_login_ids, unavailable_observation_reason, uncertain_login_denial
 
 _log = get_logger(__name__)
@@ -103,6 +106,8 @@ class SessionAuthorityCore:
         rebound: Callable[[tuple[AccessSession, ...]], None] | None = None,
         recovery: CustodyRecoveryPolicy | None = None,
         key_session: KeySessionCheck | None = None,
+        sign_out: Callable[[SignOutSignal, tuple[AccessSession, ...]], None] | None = None,
+        sign_out_lead: Callable[[], timedelta] = lambda: timedelta(seconds=SIGN_OUT_LEAD_SECONDS),
     ) -> None:
         """Bind trusted collaborators; construction grants no session authority.
 
@@ -111,7 +116,9 @@ class SessionAuthorityCore:
         under a fresh owner; ``suspended`` hears which leases wait and
         ``rebound`` which returned to custody after a fresh proof.
         ``key_session`` evaluates a key-admitted session's own conditions;
-        without it every key-admitted session is refused.
+        without it every key-admitted session is refused. ``sign_out`` hears
+        each sign-out by time announced or withdrawn, ``sign_out_lead`` before
+        it, with the leases the person then holds.
         """
         self.binding = binding
         self.runtime_boot_id = runtime_boot_id
@@ -137,6 +144,14 @@ class SessionAuthorityCore:
         self._rebound_notice = rebound
         self._recovery = CustodyRecoveryPolicy() if recovery is None else recovery
         self._key_session = key_session
+        self._sign_out_notice = sign_out
+        self._sign_out_lead = sign_out_lead
+        # Each person's lease: how long its sign-in may last at most, and whether that is what ends it now.
+        self._human_limits: dict[UUID, HumanLimit] = {}
+        self.sign_out_signal: SignOutSignal | None = None
+        """The announced sign-out not yet withdrawn; read without a guard, it is a notice and never authority."""
+        self.expired_by: SignOutReason | None = None
+        """The limit that ended the last person's lease; ``None`` once another is admitted or it ended otherwise."""
 
     @contextmanager
     def _admission(self) -> Generator[None]:
@@ -379,6 +394,26 @@ class SessionAuthorityCore:
             return None
         return None if isinstance(snapshot, AccessDenied) else snapshot
 
+    def _human_roots(self) -> tuple[AccessSession, ...]:
+        """Every lease a person holds, live or suspended; what they delegated is not among them."""
+        return tuple(
+            lease for lease in self._leases() if lease.kind is SessionKind.HUMAN and lease.parent_session_id is None
+        )
+
+    def _forget_human_leases(self, published: tuple[AccessSession, ...], reason: AccessDenialCode) -> None:
+        """Drop what was kept for ended leases, and keep which limit ended the last of the person's."""
+        limits = [
+            self._human_limits.pop(lease.session_id, None) for lease in published if lease.kind is SessionKind.HUMAN
+        ]
+        if not limits or self._human_roots():
+            return
+        # The session's end answers an announced sign-out; there is nothing left to withdraw.
+        self.sign_out_signal = None
+        self.expired_by = None
+        if reason is AccessDenialCode.SESSION_EXPIRED:
+            absolute = any(limit is not None and limit.ends_session for limit in limits)
+            self.expired_by = SignOutReason.ABSOLUTE_LIMIT if absolute else SignOutReason.IDLE
+
     def _expand_retirement(self, retired: set[UUID]) -> None:
         """Include every descendant before releasing any published lease."""
         while True:
@@ -446,6 +481,7 @@ class SessionAuthorityCore:
         )
         if published:
             self.retirement_sequence += 1
+            self._forget_human_leases(published, reason)
         if not self._suspended:
             self._recovery_deadline = None
         self._pending_retirements.update(retired)

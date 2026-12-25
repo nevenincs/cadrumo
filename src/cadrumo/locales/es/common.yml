@@ -6404,6 +6404,13 @@ desktop:
       se conservan.
     clearing_saved: Borrando el inicio de sesión guardado…
     dismiss: Ahora no
+    ended_idle: Tu sesión ha terminado tras {duration} sin actividad.
+    ended_limit: 'Tu sesión ha terminado porque ha alcanzado su duración máxima: {duration}.'
+    ending_idle: 'Hace un rato que no hay actividad. Tiempo restante antes de que
+      se cierre tu sesión: {time}'
+    ending_limit: 'Tu sesión está llegando a su duración máxima. Tiempo restante antes
+      de que se cierre tu sesión: {time}'
+    ending_title: Tu sesión está a punto de terminar
     hide_code: Oculta el código
     hide_password: Ocultar la contraseña
     install_machine_permission: La instalación para todos los usuarios requiere permisos
@@ -6472,6 +6479,7 @@ desktop:
     signed_out_lead: Inicia sesión para abrir tu espacio de trabajo.
     start_services: Iniciar servicios en segundo plano
     starting_services: Iniciando servicios en segundo plano…
+    stay: Mantener la sesión iniciada
     submit: Iniciar sesión
     submitting: Iniciando sesión…
     title: Inicia sesión en Cadrumo

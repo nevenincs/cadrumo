@@ -42,7 +42,9 @@ from cadrumo_client.contracts.session_events import (
     ServiceLeaseChanged,
     SessionEvent,
     SignInChanged,
+    SignOutSignalled,
 )
+from cadrumo_client.contracts.sign_out_signal import SignOutSignal
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_runtime.contracts.profile_host import ProfileDrainResult
@@ -285,6 +287,31 @@ class RuntimeProfileConnections(
             self._events.publish_cue(cue)
         if session_kind is SessionKind.HUMAN:
             self._sign_in_changed()
+
+    def _sign_out_signalled(self, signal: SignOutSignal, leases: tuple[AccessSession, ...]) -> None:
+        """Tell each service approved under these leases, and have the person's windows read their status.
+
+        The approval names the service, not its short attended session, which
+        may be between renewals. An outside agent's connection hears nothing.
+        """
+        persons = {lease.session_id for lease in leases}
+        with self._guard:
+            services = tuple(
+                service.lease
+                for service in self._services.values()
+                if service.lease is not None and service.lease.parent_session_id in persons
+            )
+        for lease in services:
+            # Not a cue: a withdrawal must not be folded into the announcement still waiting to be written.
+            self._events.publish(
+                SignOutSignalled(
+                    runtime_boot_id=self.boot,
+                    connection_id=lease.connection_id,
+                    profile_id=lease.profile_id,
+                    signal=signal,
+                )
+            )
+        self._sign_in_changed()
 
     def watch_sign_in(self, context: ConnectionContext) -> None:
         """Cue this connection on every later change that can move any sign-in status, until it disconnects."""

@@ -327,6 +327,7 @@ class AgentService(AgentServiceScheduling):
         # A lease the runtime already withdrew is a person's sign-out; otherwise the service itself is ending.
         cause = CANCEL_PERSON_SIGNED_OUT if self.client.lease is None else CANCEL_SERVICE_STOPPING
         self._closing.set()
+        self.sign_out_signals.close()
         cancellation = self._startup_cancellation
         if cancellation is not None:
             cancellation.cancel(cause)

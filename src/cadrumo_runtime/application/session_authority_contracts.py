@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from datetime import datetime
 from threading import Event
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -19,6 +20,14 @@ class SessionAuthorityFacts:
 
     profile: ProfileAccessState
     context: AccessEvaluationContext
+
+
+@dataclass(frozen=True)
+class HumanLimit:
+    """How long one person's lease may last at most, and whether that limit is what ends it now."""
+
+    absolute: datetime
+    ends_session: bool
 
 
 @dataclass

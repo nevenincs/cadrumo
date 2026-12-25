@@ -6,7 +6,7 @@ import asyncio
 import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager, suppress
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from typing import Final
@@ -61,6 +61,7 @@ from cadrumo.application.user_profile.automation_operations import (
 )
 from cadrumo.application.user_profile.custody_ports import bind_profile_custody_port
 from cadrumo.application.user_profile.session_retirement import SessionRetirement, SessionRetirementKind
+from cadrumo.core.config import load_settings
 from cadrumo.core.operations import profile_operation_subject
 from cadrumo.core.time.clock import wall_now
 from cadrumo.core.time.fixed_clock import FixedClock
@@ -76,6 +77,7 @@ from cadrumo_client.contracts.login import LoginEvidence
 from cadrumo_client.contracts.model_runs import ModelRunOutcome, ModelRunRefusalCode
 from cadrumo_client.contracts.profile_access import HumanProof
 from cadrumo_client.contracts.session_events import SessionEvent
+from cadrumo_client.contracts.sign_out_signal import SIGN_OUT_LEAD_SECONDS, SignOutSignal
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorityRequest,
@@ -108,6 +110,12 @@ GUARD_SLOW_SECONDS: Final = 1.0
 """A wait for, or a hold of, the profile guard this long is reported with the code that entered it."""
 
 
+def _sign_out_lead() -> timedelta:
+    """How long before a sign-out by time it is announced: at most half an idle limit shorter than that notice."""
+    idle = timedelta(minutes=load_settings().cadrumo_bucket_default_idle_lock_minutes)
+    return min(timedelta(seconds=SIGN_OUT_LEAD_SECONDS), idle / 2)
+
+
 class RuntimeProfileHost:
     """One profile's shared admission guard, independent leases and immutable worker."""
 
@@ -128,6 +136,7 @@ class RuntimeProfileHost:
         model_runs: Callable[[WorkerModelRun, bytearray], tuple[ModelRunOutcome, bytearray]] | None = None,
         suspended: Callable[[tuple[AccessSession, ...]], None] | None = None,
         rebound: Callable[[tuple[AccessSession, ...]], None] | None = None,
+        sign_out: Callable[[SignOutSignal, tuple[AccessSession, ...]], None] | None = None,
         recovery: CustodyRecoveryPolicy | None = None,
         worker_lost: Callable[[], None] | None = None,
         fixed_clock: FixedClock | None = None,
@@ -137,7 +146,8 @@ class RuntimeProfileHost:
 
         A positive worker loss suspends this profile's leases under a fresh
         worker owner; ``suspended`` and ``rebound`` hear which leases wait and
-        which returned after a fresh proof. ``worker_lost`` hears a loss
+        which returned after a fresh proof; ``sign_out`` hears a sign-out by
+        time announced or withdrawn. ``worker_lost`` hears a loss
         established outside any request, which a lifecycle pass then sweeps.
         ``key_gate`` reads the door, switch and stored key a key-admitted
         session is evaluated on.
@@ -184,6 +194,8 @@ class RuntimeProfileHost:
             rebound=rebound,
             recovery=recovery,
             key_session=self.key_sessions.check,
+            sign_out=sign_out,
+            sign_out_lead=_sign_out_lead,
         )
         self.approvals = RuntimeApprovalSessions(worker=self._owner.identity, service=self._approval_service)
 

@@ -6,3 +6,31 @@
  * Why the profile the window last observed is no longer the selected one.
  */
 export type SignInEnd = "profile_removed";
+
+/**
+ * The limit that ended a session, and its length as the runtime served it.
+ */
+export type SignInExpiry = {
+  reason: SignOutReason;
+  limitMinutes: number;
+};
+
+/**
+ * A sign-out the runtime has announced and may still withdraw.
+ */
+export type SignOutNotice = {
+  /**
+   * Names this announcement, so another one is told from it.
+   */
+  signalId: string;
+  reason: SignOutReason;
+  /**
+   * The UTC instant the session ends at unless it is withdrawn.
+   */
+  deadline: string;
+};
+
+/**
+ * Which of the runtime's limits ends a session.
+ */
+export type SignOutReason = "idle" | "absolute_limit";

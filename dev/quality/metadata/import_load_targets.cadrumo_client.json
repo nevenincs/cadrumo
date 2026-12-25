@@ -115,6 +115,7 @@
         "cadrumo_client.contracts.session_policy",
         "cadrumo_client.contracts.sign_in",
         "cadrumo_client.contracts.sign_in_outcomes",
+        "cadrumo_client.contracts.sign_out_signal",
         "cadrumo_client.contracts.submission_payload",
         "cadrumo_client.contracts.transport",
         "cadrumo_client.contracts.view_stream",

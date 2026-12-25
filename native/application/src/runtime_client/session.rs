@@ -31,6 +31,45 @@ pub struct SignInStatus {
     pub presence: String,
     pub idle_deadline: Option<String>,
     pub absolute_deadline: Option<String>,
+    /// The sign-out the runtime has announced for this sign-in, until it withdraws it.
+    pub sign_out: Option<AnnouncedSignOut>,
+    /// The limit that ended the last sign-in, while nobody is signed in.
+    pub expired: Option<ExpiredSignIn>,
+}
+
+/// A sign-out the runtime has announced and may still withdraw.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnnouncedSignOut {
+    pub signal_id: String,
+    /// `idle` or `absolute_limit`.
+    pub reason: String,
+    /// The UTC instant it falls at.
+    pub deadline: String,
+}
+
+/// The limit that ended a sign-in, and its length.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExpiredSignIn {
+    /// `idle` or `absolute_limit`.
+    pub reason: String,
+    pub limit_minutes: u32,
+}
+
+fn announced_sign_out(status: &Map<String, Value>) -> Option<AnnouncedSignOut> {
+    let signal = status.get("sign_out")?.as_object()?;
+    Some(AnnouncedSignOut {
+        signal_id: text(signal, "signal_id")?.to_owned(),
+        reason: text(signal, "reason")?.to_owned(),
+        deadline: text(signal, "deadline")?.to_owned(),
+    })
+}
+
+fn expired_sign_in(status: &Map<String, Value>) -> Option<ExpiredSignIn> {
+    let expired = status.get("expired")?.as_object()?;
+    Some(ExpiredSignIn {
+        reason: text(expired, "reason")?.to_owned(),
+        limit_minutes: u32::try_from(expired.get("limit_minutes")?.as_u64()?).ok()?,
+    })
 }
 
 /// Which profile is selected and which holds the live sign-in.
@@ -227,6 +266,8 @@ impl Connection {
             presence: text(status, "presence").unwrap_or("unknown").to_owned(),
             idle_deadline: text(status, "idle_deadline").map(str::to_owned),
             absolute_deadline: text(status, "absolute_deadline").map(str::to_owned),
+            sign_out: announced_sign_out(status),
+            expired: expired_sign_in(status),
         })
     }
 

@@ -136,6 +136,7 @@ def _serve() -> None:
         client.subscribe_changes(runtime_changed)
         relay = ModelRunRelay(client=client, runs=service.model_runs)
         client.subscribe_model_runs(relay.announce)
+        client.subscribe_sign_out(service.sign_out_signals.announce)
 
         # Native keeps stdin open and owns the complete service/agent process tree.
         def lifetime_ended() -> None:

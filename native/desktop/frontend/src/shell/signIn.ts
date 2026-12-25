@@ -37,7 +37,12 @@ function sameStatus(left: SignInStatus | null, right: SignInStatus): boolean {
     left.refusal?.operation === right.refusal?.operation &&
     left.refusal?.ioKind === right.refusal?.ioKind &&
     left.refusal?.osCode === right.refusal?.osCode &&
-    left.reconnecting?.passwordRequired === right.reconnecting?.passwordRequired
+    left.reconnecting?.passwordRequired ===
+      right.reconnecting?.passwordRequired &&
+    left.signOut?.signalId === right.signOut?.signalId &&
+    left.signOut?.deadline === right.signOut?.deadline &&
+    left.expired?.reason === right.expired?.reason &&
+    left.expired?.limitMinutes === right.expired?.limitMinutes
   );
 }
 

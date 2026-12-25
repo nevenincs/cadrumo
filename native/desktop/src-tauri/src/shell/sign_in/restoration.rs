@@ -266,6 +266,8 @@ mod tests {
                 refusal: None,
                 reconnecting: None,
                 ended: None,
+                sign_out: None,
+                expired: None,
             },
             profile_id: Some("exact-profile".into()),
             profiles: None,

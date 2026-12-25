@@ -19,6 +19,8 @@ from ..contracts.model_runs import (
 )
 from ..contracts.profile_access import AccessRefusal, SessionRequest
 from ..contracts.service_access import ServiceConnect, ServiceConnected, ServiceLease
+from ..contracts.session_events import SignOutSignalled
+from ..contracts.sign_out_signal import SignOutSignal
 from .framing import VerifiedConnection
 from .frontend_client_contracts import FrontendRefusedError
 
@@ -53,13 +55,28 @@ class InstalledServiceClient:
     def subscribe_changes(self, changed: Callable[[], None]) -> Callable[[], None]:
         """Call ``changed`` for every frame the runtime pushes on this connection, and when it is lost.
 
-        Everything pushed to a service connection concerns its lease or session:
+        Everything else pushed to a service connection concerns its lease or session:
         an issued or withdrawn lease, or a retired session. ``changed`` is only a
-        reason to claim again, never evidence of a lease.
+        reason to claim again, never evidence of a lease. A model run and a
+        sign-out signal change neither and have subscriptions of their own.
         """
         return self.connection.subscribe_session_events(
-            lambda event: None if isinstance(event, ModelRunRequested) else changed(), disconnected=changed
+            lambda event: None if isinstance(event, ModelRunRequested | SignOutSignalled) else changed(),
+            disconnected=changed,
         )
+
+    def subscribe_sign_out(self, signalled: Callable[[SignOutSignal], None]) -> Callable[[], None]:
+        """Call ``signalled`` when the attending person's sign-out by time approaches, or is withdrawn.
+
+        It runs on the connection's event reader and must only hand the signal
+        on. Nothing need answer it: the sign-in ends at its deadline regardless.
+        """
+
+        def receive(event: object) -> None:
+            if isinstance(event, SignOutSignalled) and event.profile_id == self.profile_id:
+                signalled(event.signal)
+
+        return self.connection.subscribe_session_events(receive)
 
     def subscribe_model_runs(self, requested: Callable[[ModelRunRequested], None]) -> Callable[[], None]:
         """Call ``requested`` for every model run the runtime announces on this connection.

@@ -220,6 +220,8 @@ mod tests {
             runtime_available: true,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
             refusal: None,
         };
         observer.publish(Ok(status.clone()));

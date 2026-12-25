@@ -42,7 +42,7 @@ from .session_admission_candidates import (
     HumanAdmissionCandidate,
     ProspectiveSessionRetirement,
 )
-from .session_authority_contracts import HumanAdmissionControl, SessionAuthorityFacts
+from .session_authority_contracts import HumanAdmissionControl, HumanLimit, SessionAuthorityFacts
 from .session_authority_delegation import SessionAuthorityDelegation
 
 _log = get_logger(__name__)
@@ -477,7 +477,14 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
                 retirement.binding_attempted = True
                 self.owner.bind_human(session)
                 return HumanAdmissionCandidate(
-                    deadline, session, generation, rebinding=held is not None, control=control
+                    deadline,
+                    session,
+                    generation,
+                    limit=HumanLimit(
+                        outcome.absolute_deadline, ends_session=outcome.absolute_deadline <= outcome.idle_deadline
+                    ),
+                    rebinding=held is not None,
+                    control=control,
                 )
 
     def _human_rebind_session(
@@ -563,6 +570,8 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
                     refusal = self._publish_rebound(candidate.session)
                 else:
                     self._sessions[candidate.session.session_id] = candidate.session
+                    self._human_limits[candidate.session.session_id] = candidate.limit
+                    self.expired_by = None
                     refusal = None
             if refusal is not None:
                 return refusal

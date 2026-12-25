@@ -4900,6 +4900,11 @@
 "desktop.signin.clear_saved_lead": "Torna a introduir la contrasenya per esborrar l'inici de sessió desat d'aquest perfil en aquest dispositiu. El perfil i les dades fiscals es conserven.",
 "desktop.signin.clearing_saved": "S'està esborrant l'inici de sessió desat…",
 "desktop.signin.dismiss": "Ara no",
+"desktop.signin.ended_idle": "La teva sessió ha acabat després de {duration} sense activitat.",
+"desktop.signin.ended_limit": "La teva sessió ha acabat perquè ha arribat a la durada màxima: {duration}.",
+"desktop.signin.ending_idle": "Fa una estona que no hi ha activitat. Temps que queda abans que es tanqui la teva sessió: {time}",
+"desktop.signin.ending_limit": "La teva sessió està arribant a la durada màxima. Temps que queda abans que es tanqui la teva sessió: {time}",
+"desktop.signin.ending_title": "La teva sessió està a punt d'acabar",
 "desktop.signin.hide_code": "Amaga el codi",
 "desktop.signin.hide_password": "Amaga la contrasenya",
 "desktop.signin.install_machine_permission": "La instal·lació per a tots els usuaris requereix permisos d’administrador.",
@@ -4946,6 +4951,7 @@
 "desktop.signin.signed_out_lead": "Inicia la sessió per obrir el teu espai de treball.",
 "desktop.signin.start_services": "Inicia els serveis en segon pla",
 "desktop.signin.starting_services": "S’estan iniciant els serveis en segon pla…",
+"desktop.signin.stay": "Mantén la sessió iniciada",
 "desktop.signin.submit": "Inicia la sessió",
 "desktop.signin.submitting": "S'està iniciant la sessió…",
 "desktop.signin.title": "Inicia la sessió a Cadrumo",
@@ -10910,5 +10916,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2d2b50ff063e009315e388a5debcc367176bd99497705bd25ab792d30f0a8322"
+"source_sha256": "9959a44042ea81d6eed56d094dd462f2522608ebfbb59b6d1f34e2819a8a44c9"
 }

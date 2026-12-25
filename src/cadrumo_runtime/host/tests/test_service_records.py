@@ -9,10 +9,11 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from threading import Event, get_ident
 from uuid import UUID, uuid4
@@ -27,6 +28,7 @@ from cadrumo.core.diagnostic_log import DiagnosticFormatter
 from cadrumo.core.logging import LOG_FILE_FORMAT
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
+from cadrumo.core.time.clock import wall_now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessScope
 from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, RefusalError
@@ -199,6 +201,7 @@ def service_record_runtime(
     model_runs: bool = False,
     other_service_model_runs: bool | None = None,
     operation_scope: AccessScope | None = None,
+    wall_clock: Callable[[], datetime] = wall_now,
 ) -> Generator[ServiceRecordRuntime]:
     """Start real encrypted profiles and workers with two controlled authority ports.
 
@@ -241,6 +244,7 @@ def service_record_runtime(
             secret_store=lambda: native,
             service_descriptors=tuple(descriptors),
             service_verifier=verifier,
+            wall_clock=wall_clock,
         )
         profiles.prepare_registry()
         server = RetainedRuntimeTransportServer(

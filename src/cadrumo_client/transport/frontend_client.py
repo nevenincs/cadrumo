@@ -57,6 +57,7 @@ from ..contracts.session_events import (
     ServiceLeaseChanged,
     SessionEvent,
     SignInChanged,
+    SignOutSignalled,
 )
 from ..contracts.sign_in import HumanSignedOut, SignInStatusReply
 from ..contracts.sign_in_outcomes import ProfileReceiptRefusedError
@@ -196,11 +197,12 @@ class FrontendClient(FrontendSessionClient):
             | AttendanceChanged
             | AttendanceAnswered
             | OperationChanged
-            | ModelRunRequested,
+            | ModelRunRequested
+            | SignOutSignalled,
             event,
         )
         if profile_event.profile_id != self.profile_id or isinstance(
-            profile_event, ServiceLeaseChanged | ModelRunRequested
+            profile_event, ServiceLeaseChanged | ModelRunRequested | SignOutSignalled
         ):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         if (

@@ -9,9 +9,66 @@
           "type": "string"
         }
       ]
+    },
+    "SignInExpiry": {
+      "description": "The limit that ended a session, and its length as the runtime served it.",
+      "properties": {
+        "limitMinutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/SignOutReason"
+        }
+      },
+      "required": [
+        "reason",
+        "limitMinutes"
+      ],
+      "type": "object"
+    },
+    "SignOutNotice": {
+      "description": "A sign-out the runtime has announced and may still withdraw.",
+      "properties": {
+        "deadline": {
+          "description": "The UTC instant the session ends at unless it is withdrawn.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/SignOutReason"
+        },
+        "signalId": {
+          "description": "Names this announcement, so another one is told from it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "signalId",
+        "reason",
+        "deadline"
+      ],
+      "type": "object"
+    },
+    "SignOutReason": {
+      "description": "Which of the runtime's limits ends a session.",
+      "oneOf": [
+        {
+          "const": "idle",
+          "description": "Nobody used the application, and no reply was being written.",
+          "type": "string"
+        },
+        {
+          "const": "absolute_limit",
+          "description": "The longest a sign-in may last was reached.",
+          "type": "string"
+        }
+      ]
     }
   },
   "roots": [
-    "SignInEnd"
+    "SignInEnd",
+    "SignInExpiry",
+    "SignOutNotice"
   ]
 }

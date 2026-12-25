@@ -11,7 +11,7 @@ from cadrumo.application.user_profile.access_contracts import AccessSession, Api
 from cadrumo.application.user_profile.automation_custody_port import AutomationCustodySnapshot
 from cadrumo.core.async_cleanup import AsyncResourceCleanupError
 
-from .session_authority_contracts import HumanAdmissionControl, SessionAuthorityFacts, SessionAuthorityOwner
+from .session_authority_contracts import HumanAdmissionControl, HumanLimit, SessionAuthorityFacts, SessionAuthorityOwner
 
 
 class ProspectiveSessionRetirement:
@@ -82,5 +82,6 @@ class HumanAdmissionCandidate:
     deadline: float
     session: AccessSession
     generation: int
+    limit: HumanLimit
     rebinding: bool = False
     control: HumanAdmissionControl | None = None

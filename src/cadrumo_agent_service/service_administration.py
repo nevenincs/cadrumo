@@ -26,6 +26,7 @@ from .adapters.agent_programs import (
 )
 from .adapters.agent_provider_auth_status import AgentProviderAuthStatusProbe
 from .adapters.agent_provider_catalog import AgentProviderCatalogSource
+from .adapters.agent_sign_out_signal import SignOutSignals
 from .adapters.local_ai_demand import LocalAiDemandingRuns, manager_demand_from_environment
 from .adapters.profile_cloud_eligibility import ProfileCloudEligibilityRead, disclosure_bar
 from .adapters.provider_catalog_metadata import declared_provider_catalog_response
@@ -148,6 +149,9 @@ class AgentServiceAdministration(ABC):
                 ),
                 demand=manager_demand_from_environment(os.environ),
             ),
+        )
+        self.sign_out_signals = SignOutSignals(
+            endpoint=self._background_endpoint, bearer=gateway_bearer, host_token=self._host_token
         )
         self._profile_cloud = ProfileCloudEligibilityRead.over(client, timeout_seconds=PROFILE_READ_SECONDS)
         self._attachment_releases = AttachmentReleases(

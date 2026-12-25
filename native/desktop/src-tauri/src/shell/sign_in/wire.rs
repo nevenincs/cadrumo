@@ -47,6 +47,78 @@ pub struct SignInStatus {
     /// why: carried by the first observation after that end. Absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended: Option<SignInEnd>,
+    /// The sign-out the runtime has announced for this session. Absent while
+    /// none is near, and again once the person or a reply holds it off.
+    #[serde(rename = "signOut", skip_serializing_if = "Option::is_none")]
+    pub sign_out: Option<SignOutNotice>,
+    /// The limit that ended the last session, while nobody is signed in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expired: Option<SignInExpiry>,
+}
+
+/// Which of the runtime's limits ends a session.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum SignOutReason {
+    /// Nobody used the application, and no reply was being written.
+    Idle,
+    /// The longest a sign-in may last was reached.
+    AbsoluteLimit,
+}
+
+impl SignOutReason {
+    fn named(reason: &str) -> Option<Self> {
+        match reason {
+            "idle" => Some(Self::Idle),
+            "absolute_limit" => Some(Self::AbsoluteLimit),
+            _ => None,
+        }
+    }
+}
+
+/// A sign-out the runtime has announced and may still withdraw.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct SignOutNotice {
+    /// Names this announcement, so another one is told from it.
+    pub signal_id: String,
+    pub reason: SignOutReason,
+    /// The UTC instant the session ends at unless it is withdrawn.
+    pub deadline: String,
+}
+
+impl SignOutNotice {
+    pub(super) fn announced(
+        signal: cadrumo_application::runtime_client::session::AnnouncedSignOut,
+    ) -> Option<Self> {
+        Some(Self {
+            reason: SignOutReason::named(&signal.reason)?,
+            signal_id: signal.signal_id,
+            deadline: signal.deadline,
+        })
+    }
+}
+
+/// The limit that ended a session, and its length as the runtime served it.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct SignInExpiry {
+    pub reason: SignOutReason,
+    pub limit_minutes: u32,
+}
+
+impl SignInExpiry {
+    pub(super) fn ended_by(
+        expired: &cadrumo_application::runtime_client::session::ExpiredSignIn,
+    ) -> Option<Self> {
+        Some(Self {
+            reason: SignOutReason::named(&expired.reason)?,
+            limit_minutes: expired.limit_minutes,
+        })
+    }
 }
 
 /// Why the profile the window last observed is no longer the selected one.
@@ -86,6 +158,8 @@ impl SignInStatus {
             refusal: None,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
         }
     }
 
@@ -104,6 +178,8 @@ impl SignInStatus {
             }),
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
         }
     }
 }
@@ -374,6 +450,8 @@ pub fn login(outcome: Outcome) -> Result<SignInResult> {
                         runtime_available: true,
                         reconnecting: None,
                         ended: None,
+                        sign_out: None,
+                        expired: None,
                         refusal: None,
                     },
                 })
@@ -574,7 +652,7 @@ mod contract_tests;
 
 #[cfg(test)]
 mod window_schema {
-    use super::SignInEnd;
+    use super::{SignInEnd, SignInExpiry, SignOutNotice};
     use crate::shell::host_schema::{HostSchema, assert_current};
 
     /// The schema the window's generated sign-in types are written from.
@@ -584,6 +662,8 @@ mod window_schema {
     fn the_sign_in_schema_file_is_current() {
         let mut schema = HostSchema::new();
         schema.root::<SignInEnd>();
+        schema.root::<SignInExpiry>();
+        schema.root::<SignOutNotice>();
         assert_current(
             SCHEMA_FILE,
             &schema.document(),
@@ -608,6 +688,8 @@ mod tests {
             refusal: None,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
         };
         let mut blocked = status();
         blocked.require_person(

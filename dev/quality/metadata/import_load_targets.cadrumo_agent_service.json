@@ -24,6 +24,7 @@
         "cadrumo_agent_service.adapters.agent_programs",
         "cadrumo_agent_service.adapters.agent_provider_auth_status",
         "cadrumo_agent_service.adapters.agent_provider_catalog",
+        "cadrumo_agent_service.adapters.agent_sign_out_signal",
         "cadrumo_agent_service.adapters.console_provisioning",
         "cadrumo_agent_service.adapters.console_tool_registration",
         "cadrumo_agent_service.adapters.local_ai_demand",

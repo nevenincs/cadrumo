@@ -100,6 +100,8 @@ fn signed_in(active: String) -> SignInResult {
             runtime_available: true,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
             refusal: None,
         },
     }
@@ -1381,6 +1383,8 @@ mod tests {
             runtime_available: available,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
             refusal: (!available).then(|| wire::Refusal {
                 code: "runtime_unavailable".into(),
                 retry_after_seconds: None,

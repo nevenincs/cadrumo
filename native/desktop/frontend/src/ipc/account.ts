@@ -3,7 +3,7 @@
 // exactly.
 
 import type { HostFailure, HostOperation } from "./contract";
-import type { SignInEnd } from "./signInContract";
+import type { SignInEnd, SignInExpiry, SignOutNotice } from "./signInContract";
 
 export type SignInRefusal = {
   code: string;
@@ -38,6 +38,11 @@ export type SignInStatus = {
   /** Why the profile last observed is no longer selected, when the runtime
    * says: carried by the first observation after that end only. */
   ended?: SignInEnd;
+  /** The sign-out the runtime has announced for this session. Absent while
+   * none is near, and again once the runtime withdraws it. */
+  signOut?: SignOutNotice;
+  /** The limit that ended the last session, while nobody is signed in. */
+  expired?: SignInExpiry;
 };
 
 /** Public presence and runtime/profile changes; never session authority. */

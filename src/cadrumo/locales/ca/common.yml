@@ -6399,6 +6399,13 @@ desktop:
       conserven.
     clearing_saved: S'està esborrant l'inici de sessió desat…
     dismiss: Ara no
+    ended_idle: La teva sessió ha acabat després de {duration} sense activitat.
+    ended_limit: 'La teva sessió ha acabat perquè ha arribat a la durada màxima: {duration}.'
+    ending_idle: 'Fa una estona que no hi ha activitat. Temps que queda abans que
+      es tanqui la teva sessió: {time}'
+    ending_limit: 'La teva sessió està arribant a la durada màxima. Temps que queda
+      abans que es tanqui la teva sessió: {time}'
+    ending_title: La teva sessió està a punt d'acabar
     hide_code: Amaga el codi
     hide_password: Amaga la contrasenya
     install_machine_permission: La instal·lació per a tots els usuaris requereix permisos
@@ -6467,6 +6474,7 @@ desktop:
     signed_out_lead: Inicia la sessió per obrir el teu espai de treball.
     start_services: Inicia els serveis en segon pla
     starting_services: S’estan iniciant els serveis en segon pla…
+    stay: Mantén la sessió iniciada
     submit: Inicia la sessió
     submitting: S'està iniciant la sessió…
     title: Inicia la sessió a Cadrumo

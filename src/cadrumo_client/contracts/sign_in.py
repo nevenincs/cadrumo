@@ -11,6 +11,8 @@ from pydantic import BaseModel, model_validator
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from cadrumo.core.time.utc import UtcInstant
 
+from .sign_out_signal import SignInExpiry, SignOutSignal
+
 
 class SignInPresence(StrEnum):
     """Receipt metadata availability, never proof of authentication."""
@@ -28,6 +30,10 @@ class SignInStatus(BaseModel):
     presence: SignInPresence
     idle_deadline: UtcInstant | None = None
     absolute_deadline: UtcInstant | None = None
+    sign_out: SignOutSignal | None = None
+    """The approaching sign-out by time, while one is announced for a present sign-in."""
+    expired: SignInExpiry | None = None
+    """The limit that ended the profile's last sign-in, until another; never beside a present one."""
 
     @model_validator(mode="after")
     def _deadlines_follow_presence(self) -> SignInStatus:
@@ -38,6 +44,12 @@ class SignInStatus(BaseModel):
                 raise ValueError("idle deadline exceeds the absolute deadline")
         elif self.idle_deadline is not None or self.absolute_deadline is not None:
             raise ValueError("unavailable sign-in carries no deadlines")
+        if self.sign_out is not None and (
+            self.presence is not SignInPresence.PRESENT or self.sign_out.kind != "approaching"
+        ):
+            raise ValueError("only a present sign-in has an approaching sign-out")
+        if self.expired is not None and self.presence is not SignInPresence.ABSENT:
+            raise ValueError("only an absent sign-in has expired")
         return self
 
 

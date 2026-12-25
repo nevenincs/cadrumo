@@ -119,6 +119,7 @@ class ProfileConnectionAdmissionMixin:
                         model_runs=partial(self._relay_model_run, profile_id),
                         suspended=partial(self._sessions_suspended, profile_id),
                         rebound=self._cue_lease_holders,
+                        sign_out=self._sign_out_signalled,
                         recovery=self._custody_recovery,
                         worker_lost=self.lifecycle_changed,
                         fixed_clock=self.fixed_clock,

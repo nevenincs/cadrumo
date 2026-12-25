@@ -163,6 +163,9 @@ class FakeClient:
         self.changed = changed
         return lambda: None
 
+    def subscribe_sign_out(self, signalled):
+        return lambda: None
+
     def subscribe_model_runs(self, requested):
         return lambda: None
 
@@ -184,6 +187,8 @@ async def open_client(**_kwargs):
     return client
 
 class FakeService:
+    sign_out_signals = SimpleNamespace(announce=lambda signal: None)
+
     def __init__(self, *, emit, **_kwargs):
         self.emit = emit
 
@@ -309,6 +314,9 @@ class FakeClient:
         self.changed = changed
         return lambda: None
 
+    def subscribe_sign_out(self, signalled):
+        return lambda: None
+
     def subscribe_model_runs(self, requested):
         return lambda: None
 
@@ -332,6 +340,8 @@ async def open_client(**_kwargs):
     return client
 
 class FakeService:
+    sign_out_signals = SimpleNamespace(announce=lambda signal: None)
+
     stops = 0
     observes = 0
 

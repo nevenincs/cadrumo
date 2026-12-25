@@ -10,7 +10,7 @@
 
 use super::{
     closing, failure,
-    wire::{Presence, Refusal, SignInEnd, SignInStatus},
+    wire::{Presence, Refusal, SignInEnd, SignInExpiry, SignInStatus, SignOutNotice},
 };
 use cadrumo_application::error::application::{ErrorCode, Result};
 use std::{
@@ -276,6 +276,8 @@ fn refused(code: &str) -> Observed {
             runtime_available: code != "runtime_unavailable",
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
             refusal: Some(Refusal {
                 code: code.to_owned(),
                 retry_after_seconds: None,
@@ -500,6 +502,8 @@ fn observe(
                 runtime_available: true,
                 reconnecting: None,
                 ended: None,
+                sign_out: None,
+                expired: None,
                 refusal: None,
             },
             profile_id: None,
@@ -522,6 +526,8 @@ fn observe(
             runtime_available: true,
             reconnecting: None,
             ended: None,
+            sign_out: status.sign_out.and_then(SignOutNotice::announced),
+            expired: status.expired.as_ref().and_then(SignInExpiry::ended_by),
             refusal: None,
         },
         profile_id: Some(profile_id),
@@ -627,6 +633,8 @@ mod tests {
                 runtime_available: true,
                 reconnecting: None,
                 ended: None,
+                sign_out: None,
+                expired: None,
                 refusal: None,
             },
             profile_id: None,

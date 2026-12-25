@@ -5,6 +5,7 @@ import type { SignInController } from "../shell/signIn";
 import { ManageProfiles } from "./account/ManageProfiles";
 import type { DocsFrameApi } from "./DocsFrame";
 import { SignInDialog } from "./SignIn";
+import { SignOutWarning } from "./account/SignOutWarning";
 
 /** Takes the person back to where they asked for the sign-in; false when
  * that is no longer there. */
@@ -136,6 +137,12 @@ export function AccountDialogs({
           else focusRail();
         }}
       />
+      {signInAsked || !account.status?.signOut ? null : (
+        <SignOutWarning
+          key={account.status.signOut.signalId}
+          notice={account.status.signOut}
+        />
+      )}
     </>
   );
 }

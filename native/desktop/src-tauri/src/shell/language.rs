@@ -339,6 +339,8 @@ mod tests {
                 }),
                 reconnecting: None,
                 ended: None,
+                sign_out: None,
+                expired: None,
             };
             assert!(transient_selection_allowed(&status, false));
             assert!(!transient_selection_allowed(&status, true));
@@ -351,6 +353,8 @@ mod tests {
             refusal: None,
             reconnecting: None,
             ended: None,
+            sign_out: None,
+            expired: None,
         };
         assert!(transient_selection_allowed(&absent, true));
     }

@@ -6273,6 +6273,13 @@ desktop:
       on this device. Your profile and tax records are kept.
     clearing_saved: Clearing saved sign-in…
     dismiss: Not now
+    ended_idle: Your session ended after {duration} without activity.
+    ended_limit: 'Your session ended because it reached its longest duration: {duration}.'
+    ending_idle: 'There has been no activity for a while. Time left before you are
+      signed out: {time}'
+    ending_limit: 'Your session is reaching its longest duration. Time left before
+      you are signed out: {time}'
+    ending_title: Your session is about to end
     hide_code: Hide code
     hide_password: Hide password
     install_machine_permission: Installing for all users requires administrator permission.
@@ -6337,6 +6344,7 @@ desktop:
     signed_out_lead: Sign in to open your workspace.
     start_services: Start background services
     starting_services: Starting background services…
+    stay: Stay signed in
     submit: Sign in
     submitting: Signing in…
     title: Sign in to Cadrumo
