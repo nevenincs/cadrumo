@@ -254,7 +254,9 @@ test("runtime-unavailable: the dialog and settings say what the window says", as
   ).toHaveCount(0);
   await expect(settings).not.toContainText(label("desktop.account.no_profile"));
   await expect(
-    settings.getByRole("region", { name: label("desktop.settings.window") }),
+    settings.getByRole("region", {
+      name: label("desktop.settings.section_appearance"),
+    }),
   ).toBeVisible();
 });
 

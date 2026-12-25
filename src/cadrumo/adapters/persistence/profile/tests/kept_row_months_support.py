@@ -32,8 +32,8 @@ from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.classification_effects import fields_refused_by_classification
-from .....domain.transactions.enums import BusinessClassification, TransactionDirection
-from .....domain.transactions.lineage_models import SplitLineage, SplitRole
+from .....domain.transactions.enums import BusinessClassification, SplitRole, TransactionDirection
+from .....domain.transactions.lineage_models import SplitLineage
 from .....domain.transactions.models import Transaction
 from ...storage.crypto.encrypted_columns import secure_object_key_digest
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE, LEDGER_READINESS_REPORT_NAMESPACE

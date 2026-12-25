@@ -82,7 +82,11 @@ test("a settled connected status is not unsaid while a later answer is still bei
 
   // The settings are read again; the service answers while its apps are still
   // being read (nothing settled yet), then completes.
-  await settingsButton(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
+  await expect(target.locator(".settings")).toHaveCount(0);
   await target.evaluate(
     ([id, state]) => {
       const controls = window.__scenarioProviderSignIn!;
