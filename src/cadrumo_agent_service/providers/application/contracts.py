@@ -279,6 +279,8 @@ class ProviderSignInSnapshot(OutputSchema):
     """Present only while the person can open the provider's sign-in page."""
     user_code: str | None = None
     """Device-flow code; shown only while this attempt is active."""
+    remaining_seconds: int | None = Field(default=None, ge=0)
+    """The whole seconds the person still has to finish signing in; present only while the attempt is active."""
 
 
 class ServiceRefusalCode(StrEnum):

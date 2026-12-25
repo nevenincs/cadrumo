@@ -703,7 +703,10 @@ desktop:
     sign_in_starting: Bejelentkezés indítása…
     sign_in_success: 'Bejelentkeztél ide: {provider}.'
     sign_in_success_title: 'Sikeres bejelentkezés: {provider}'
-    sign_in_timeout: A bejelentkezés túl sokáig tartott, ezért megszakadt.
+    sign_in_time_left: 'A bejelentkezésre hátralévő idő: {time}'
+    sign_in_timeout: 'A bejelentkezésre szánt idő lejárt, ezért a bejelentkezés megszakadt.
+      A böngésződben még nyitva lévő szolgáltatói oldal már nem működik: kezdd újra
+      itt.'
     sign_in_title: 'Bejelentkezés: {provider}'
     sign_in_unavailable: A(z) {provider} szolgáltatásba még nem lehet bejelentkezni
       a Cadrumóból.

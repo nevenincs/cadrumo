@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -25,8 +26,15 @@ from .sign_in_refusal import CANCELLED, DISCONNECTED, WITHDRAWN, Settlement, Sig
 
 _LOGGER = get_logger(__name__)
 
-EXCHANGE_SECONDS = 305
-"""The bound on one helper exchange: a little past the helper's own 300 second login timeout."""
+SIGN_IN_SECONDS = 900
+"""How long a person has to finish signing in at the provider: the only declaration of the limit.
+
+The helper is started with it as its own login timeout, whose accepted maximum it is, and what is
+left of it is served with every live snapshot, so the window shows the time and holds no limit.
+"""
+
+_HELPER_SETTLE_SECONDS = 5
+"""How far past the limit the helper may still report its own timeout before the exchange ends without it."""
 
 
 class HelperStreamError(ValueError):
@@ -93,7 +101,7 @@ class AuthAttempt:
         self._readers: list[Thread] = []
         self._observed = time.monotonic()
         self._progress = SignInProgress()
-        self._deadline: float | None = None
+        self._sign_in_ends: float | None = None
         self._snapshot = snapshot(self.id, lane, "starting")
         self._thread = Thread(target=self._run, name="provider-sign-in", daemon=True)
         self._thread.start()
@@ -114,7 +122,17 @@ class AuthAttempt:
             return self._served(WITHDRAWN)
         with self._lock:
             self._observed = time.monotonic()
-            return dict(self._snapshot)
+            return self._live()
+
+    def _live(self) -> dict[str, JsonValue]:
+        """The snapshot as served now, with the whole seconds left while the attempt is live; the lock is held."""
+        served = dict(self._snapshot)
+        if served["event"] not in TERMINAL_EVENTS:
+            # The person's time starts with the helper, not with the preparation before it.
+            ends = self._sign_in_ends
+            left = SIGN_IN_SECONDS if ends is None else math.ceil(ends - time.monotonic())
+            served["remaining_seconds"] = max(0, left)
+        return served
 
     def cancel(self) -> None:
         """Request bounded cleanup and immediately withdraw any browser action."""
@@ -168,7 +186,7 @@ class AuthAttempt:
                     self._cancel.set()
                     raise ValueError("invalid_request") from None
                 self._observed = time.monotonic()
-                return dict(self._snapshot)
+                return self._live()
         finally:
             wipe(line)
 
@@ -178,8 +196,8 @@ class AuthAttempt:
         if (
             self._cancel.is_set()
             or not valid
-            or self._deadline is None
-            or now >= self._deadline
+            or self._sign_in_ends is None
+            or now >= self._sign_in_ends
             or now - self._observed > 15
             or self._snapshot.get("event") != "authorization_code_required"
             or self._input is None
@@ -248,9 +266,9 @@ class AuthAttempt:
             raise
 
     def _exchange(self, input_stream: BinaryIO, queue: Queue[bytes | None]) -> Settlement:
-        deadline = time.monotonic() + EXCHANGE_SECONDS
+        ends = time.monotonic() + SIGN_IN_SECONDS
         with self._lock:
-            self._deadline = deadline
+            self._sign_in_ends = ends
         checked = 0.0
         while True:
             now = time.monotonic()
@@ -259,7 +277,7 @@ class AuthAttempt:
             checked = self._recheck_scope(now, checked)
             if self._cancel.is_set() or now - observed > 15:
                 return self._cancel_exchange(input_stream)
-            if now >= deadline:
+            if now >= ends + _HELPER_SETTLE_SECONDS:
                 self._publish(snapshot(self.id, self._lane, "started"))
                 return "failed", "timeout", "timed_out"
             event = self._next_event(queue)

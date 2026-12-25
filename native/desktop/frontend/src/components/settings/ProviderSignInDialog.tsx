@@ -48,22 +48,21 @@ const ACTIVE = new Set<ProviderSignInEvent>([
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REVISION = /^[0-9a-f]{64}$/;
-const LIFETIME_MS = 300_000;
 const OBSERVE_MS = 1_000;
 /** Status reads in a row that may fail for a passing reason before the
- * attempt is given up and the failure is said, rather than waited out until
- * the attempt's lifetime ends. */
+ * attempt is given up and the lost contact is said. How long an attempt may
+ * last is the service's to decide: it ends the attempt and serves why. */
 const STATUS_MISSES = 5;
 /** How far apart, and for how long in all, a start refused while the agent
  * is being stopped for a terminal sign-in is tried again on its own: the
  * service retires the agent and refuses until it is gone, so the window asks
  * again with the freshly read revision, and after the bound it offers the
- * person's own retry. The bound is the attempt's own lifetime: on a loaded
- * machine the agent's stop outlasted a minute while the service still
- * answered that it was stopping, and the window gave up on a step that was
- * under way and asked the person to try again. */
+ * person's own retry. The bound is minutes long: on a loaded machine the
+ * agent's stop outlasted a minute while the service still answered that it
+ * was stopping, and the window gave up on a step that was under way and asked
+ * the person to try again. */
 const AGENT_STOP_RETRY_MS = 3_000;
-const AGENT_STOP_WAIT_MS = LIFETIME_MS;
+const AGENT_STOP_WAIT_MS = 300_000;
 const TRANSIENT_STATUS_FAILURES = new Set([
   "read_failed",
   "timed_out",
@@ -193,27 +192,9 @@ function snapshotFailureCode(
     : "unknown";
 }
 
-/** The last cause and log reference said of an attempt while it was live. */
-type SeenDetail = { attemptId: string; detail: FailureDetail };
-
-/** The window's own timeout of an attempt: it says what the service last said
- * of that attempt, and what the cancel answered, and nothing else. */
-function timedOut(
-  seen: SeenDetail | null,
-  attemptId: string,
-  answered: FailureDetail = {},
-): Failure {
-  return {
-    code: "timeout",
-    detail: {
-      ...(seen?.attemptId === attemptId ? seen.detail : {}),
-      ...answered,
-    },
-  };
-}
-
-function hasDetail(detail: FailureDetail): boolean {
-  return Object.keys(detail).length > 0;
+/** The served seconds as minutes and seconds, such as 14:05. */
+function clockOf(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** The failure a failed attempt's snapshot says, or none for another. */
@@ -327,6 +308,12 @@ function snapshotOf(
     !hasControlCharacter(raw.user_code)
       ? raw.user_code
       : undefined;
+  const remaining =
+    typeof raw.remaining_seconds === "number" &&
+    Number.isSafeInteger(raw.remaining_seconds) &&
+    raw.remaining_seconds >= 0
+      ? raw.remaining_seconds
+      : undefined;
   return {
     attempt_id: raw.attempt_id,
     provider: providerId,
@@ -335,6 +322,7 @@ function snapshotOf(
     ...detailOf(raw),
     ...(url ? { url } : {}),
     ...(userCode ? { user_code: userCode } : {}),
+    ...(remaining !== undefined ? { remaining_seconds: remaining } : {}),
   };
 }
 
@@ -498,9 +486,7 @@ export function ProviderSignInDialog({
   const stopWaitSince = useRef<number | null>(null);
   const currentAttempt = useRef<string | null>(null);
   const generation = useRef(0);
-  const deadline = useRef(0);
   const openedAttempt = useRef<string | null>(null);
-  const seenDetail = useRef<SeenDetail | null>(null);
   /** The attempt that asked for the provider's code, once it has. */
   const codeAskedAttempt = useRef<string | null>(null);
   const clearedAttempt = useRef<string | null>(null);
@@ -511,13 +497,9 @@ export function ProviderSignInDialog({
   completed.current = onTerminal;
   close.current = onOpenChange;
 
-  /** Keeps what the service said of a live attempt, for a timeout to say. */
-  const noteSeen = useCallback((next: ProviderSignInSnapshot) => {
+  const noteCodeAsked = useCallback((next: ProviderSignInSnapshot) => {
     if (next.event === "authorization_code_required")
       codeAskedAttempt.current = next.attempt_id;
-    const detail = detailOf(next);
-    if (ACTIVE.has(next.event) && hasDetail(detail))
-      seenDetail.current = { attemptId: next.attempt_id, detail };
   }, []);
 
   const refreshAfterTerminal = useCallback(
@@ -551,17 +533,9 @@ export function ProviderSignInDialog({
   );
 
   const cancelQuietly = useCallback(
-    (
-      attemptId: string,
-      retryGeneration?: number,
-      answered?: (detail: FailureDetail) => void,
-    ) => {
+    (attemptId: string, retryGeneration?: number) => {
       void api.current
         .cancel({ attemptId })
-        .then((answer) => {
-          const next = snapshotOf(answer, provider.id, attemptId);
-          answered?.(detailOf(next));
-        })
         .catch(() => undefined)
         .finally(() =>
           refreshAfterTerminal(
@@ -570,22 +544,7 @@ export function ProviderSignInDialog({
           ),
         );
     },
-    [provider.id, refreshAfterTerminal],
-  );
-
-  /** The window gave up on the attempt: it says the timeout, with the cause
-   * and log reference the cancel's answer adds to what was seen. */
-  const cancelTimedOut = useCallback(
-    (attemptId: string, forGeneration: number) =>
-      cancelQuietly(attemptId, forGeneration, (detail) => {
-        if (!hasDetail(detail)) return;
-        setFailure((shown) =>
-          shown?.code === "timeout" && generation.current === forGeneration
-            ? { ...shown, detail: { ...shown.detail, ...detail } }
-            : shown,
-        );
-      }),
-    [cancelQuietly],
+    [refreshAfterTerminal],
   );
 
   const activeAttemptId =
@@ -598,29 +557,16 @@ export function ProviderSignInDialog({
     let misses = 0;
     const attemptId = activeAttemptId;
     const schedule = () => {
-      const remaining = deadline.current - Date.now();
-      timer = setTimeout(
-        () => void observe(),
-        Math.max(0, Math.min(OBSERVE_MS, remaining)),
-      );
+      timer = setTimeout(() => void observe(), OBSERVE_MS);
     };
     const observe = async () => {
       if (!current || currentAttempt.current !== attemptId) return;
-      if (Date.now() >= deadline.current) {
-        currentAttempt.current = null;
-        setSnapshot(null);
-        setCode("");
-        setFailure(timedOut(seenDetail.current, attemptId));
-        setCancelling(false);
-        cancelTimedOut(attemptId, generation.current);
-        return;
-      }
       try {
         const answer = await api.current.status({ attemptId });
         if (!current || currentAttempt.current !== attemptId) return;
         const next = snapshotOf(answer, provider.id, attemptId);
         misses = 0;
-        noteSeen(next);
+        noteCodeAsked(next);
         if (ACTIVE.has(next.event)) {
           currentAttempt.current = attemptId;
           setSnapshot(
@@ -647,11 +593,7 @@ export function ProviderSignInDialog({
         if (!current || currentAttempt.current !== attemptId) return;
         const passing = canRetryStatus(error);
         misses = passing ? misses + 1 : 0;
-        if (
-          passing &&
-          misses < STATUS_MISSES &&
-          Date.now() < deadline.current
-        ) {
+        if (passing && misses < STATUS_MISSES) {
           // The host may be temporarily unable to read its status while it
           // starts or cleans up the helper. Preserve the active presentation
           // and let the next bounded poll determine the terminal result.
@@ -662,16 +604,19 @@ export function ProviderSignInDialog({
         setCode("");
         setSnapshot(null);
         // Reads that kept failing lost the attempt: said as lost contact,
-        // with whatever cause and reference the last refusal carried.
-        const lateTimeout = Date.now() >= deadline.current;
+        // with whatever cause and reference the last refusal carried. A read
+        // that itself timed out is that too, not the end of the person's time.
+        const lost = rejectionOf(
+          error,
+          passing ? "host_disconnected" : "unknown",
+        );
         setFailure(
-          lateTimeout
-            ? timedOut(seenDetail.current, attemptId, rejectionOf(error).detail)
-            : rejectionOf(error, passing ? "host_disconnected" : "unknown"),
+          lost.code === "timeout"
+            ? { ...lost, code: "host_disconnected" }
+            : lost,
         );
         setCancelling(false);
-        if (lateTimeout) cancelTimedOut(attemptId, generation.current);
-        else cancelQuietly(attemptId, generation.current);
+        cancelQuietly(attemptId, generation.current);
       }
       if (current && currentAttempt.current === attemptId) schedule();
     };
@@ -683,9 +628,8 @@ export function ProviderSignInDialog({
   }, [
     activeAttemptId,
     cancelQuietly,
-    cancelTimedOut,
     identity,
-    noteSeen,
+    noteCodeAsked,
     open,
     provider.id,
     refreshAfterTerminal,
@@ -706,7 +650,7 @@ export function ProviderSignInDialog({
     next: ProviderSignInSnapshot,
     forGeneration = generation.current,
   ) => {
-    noteSeen(next);
+    noteCodeAsked(next);
     if (ACTIVE.has(next.event)) {
       currentAttempt.current = next.attempt_id;
       setSnapshot(
@@ -728,7 +672,6 @@ export function ProviderSignInDialog({
     setFailure(snapshotFailure(next));
     setStarting(false);
     setCancelling(false);
-    deadline.current = 0;
     refreshAfterTerminal(
       next.event === "failed" ||
         (next.event === "cancelled" && next.reason !== undefined),
@@ -749,7 +692,6 @@ export function ProviderSignInDialog({
     openedAttempt.current = null;
     clearedAttempt.current = null;
     submittedAttempt.current = null;
-    seenDetail.current = null;
     codeAskedAttempt.current = null;
     setCode("");
     setSubmitting(false);
@@ -762,7 +704,6 @@ export function ProviderSignInDialog({
     setSnapshot(null);
     setRetryRevision(null);
     setRetryState("idle");
-    deadline.current = Date.now() + LIFETIME_MS;
     try {
       const answer = await signIn.start({
         provider: provider.id,
@@ -773,15 +714,6 @@ export function ProviderSignInDialog({
       if (mine !== generation.current) {
         if (ACTIVE.has(next.event)) cancelQuietly(next.attempt_id);
         else refreshAfterTerminal(false, -1);
-        return;
-      }
-      if (ACTIVE.has(next.event) && Date.now() >= deadline.current) {
-        currentAttempt.current = next.attempt_id;
-        setStarting(false);
-        currentAttempt.current = null;
-        noteSeen(next);
-        setFailure(timedOut(seenDetail.current, next.attempt_id));
-        cancelTimedOut(next.attempt_id, mine);
         return;
       }
       setStarting(false);
@@ -803,7 +735,6 @@ export function ProviderSignInDialog({
         stopWaitSince.current = null;
         setAwaitingStop(false);
       }
-      deadline.current = 0;
       refreshAfterTerminal(true, mine);
     }
   };
@@ -1016,6 +947,10 @@ export function ProviderSignInDialog({
     shownFailure !== null &&
     agentStopping(shownFailure);
 
+  // From the first frame until the attempt ends, so its time line keeps one
+  // place while the service is still starting it.
+  const underWay = active || (snapshot === null && shownFailure === null);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -1054,14 +989,23 @@ export function ProviderSignInDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {active && snapshot && (
+        {underWay && (
           <div
-            data-slot="sign-in-attempt"
-            data-attempt-id={snapshot.attempt_id}
+            data-slot={active ? "sign-in-attempt" : undefined}
+            data-attempt-id={active ? snapshot.attempt_id : undefined}
             className="grid gap-2"
           >
+            <p
+              data-slot="sign-in-time-left"
+              className="min-h-5 text-sm text-muted-foreground tabular-nums"
+            >
+              {typeof snapshot?.remaining_seconds === "number" &&
+                t("desktop.providers.sign_in_time_left", {
+                  time: clockOf(snapshot.remaining_seconds),
+                })}
+            </p>
             {checkingCode && <Spinner className="size-4" />}
-            {snapshot.event === "authorization_code_required" &&
+            {snapshot?.event === "authorization_code_required" &&
               submittedAttempt.current !== snapshot.attempt_id &&
               clearedAttempt.current !== snapshot.attempt_id && (
                 <div className="grid gap-2">
@@ -1088,7 +1032,7 @@ export function ProviderSignInDialog({
                   </Button>
                 </div>
               )}
-            {method === "device" && snapshot.user_code && (
+            {method === "device" && snapshot?.user_code && (
               <p className="grid justify-items-start gap-1 text-sm">
                 <span className="text-muted-foreground">
                   {t("desktop.providers.sign_in_user_code")}

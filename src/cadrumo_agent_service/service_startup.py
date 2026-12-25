@@ -36,7 +36,7 @@ from .adapters.agent_programs import (
     profile_agent_root,
     profile_agent_workspace,
 )
-from .host.auth_attempt import AuthAttempt
+from .host.auth_attempt import SIGN_IN_SECONDS, AuthAttempt
 from .host.controller import (
     AgentHostController,
     AgentHostError,
@@ -244,7 +244,7 @@ class AgentServiceStartup(AgentServiceAdministration):
                 "--method",
                 method,
                 "--timeout",
-                "300",
+                str(SIGN_IN_SECONDS),
                 "--causes",
             ),
             environment=system_environment(os.environ) | launch["environment"],

@@ -16,7 +16,7 @@ from threading import Event
 
 from cadrumo.core.storage_environment import STORAGE_ROOT
 from cadrumo_agent_service.adapters.agent_process import WindowsAgentInvocationRunner
-from cadrumo_agent_service.host.auth_attempt import AuthAttempt
+from cadrumo_agent_service.host.auth_attempt import SIGN_IN_SECONDS, AuthAttempt
 from cadrumo_agent_service.host.launch_environment import (
     AUTH_BROWSER_EXECUTABLE_VARIABLE,
     EXTERNAL_BIN_DIRECTORIES_VARIABLE,
@@ -175,7 +175,7 @@ def verify(package: Path, provider_bin: Path | None, *, installed: bool = False,
                     "--method",
                     method,
                     "--timeout",
-                    "300",
+                    str(SIGN_IN_SECONDS),
                 ),
                 directory=Path(directory),
                 environment=environment,
