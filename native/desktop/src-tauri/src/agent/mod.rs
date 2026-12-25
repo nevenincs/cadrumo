@@ -18,6 +18,7 @@ pub(crate) mod person;
 mod provider_login;
 mod records;
 pub(crate) mod recovery;
+mod run_hold;
 mod session;
 mod sse;
 mod stream;
@@ -312,6 +313,33 @@ impl AgentHost {
         self.stop_attendance(None);
         self.session.close();
         self.supervisor.close().await
+    }
+
+    /// Reports the reply just started to the person's own session until it
+    /// ends. A session that cannot be reached or refuses is told no more, and
+    /// the reply goes on either way.
+    fn hold_sign_in(&self, gateway: &supervisor::protocol::Gateway, answer: &Value) {
+        let (Some(run), Ok(person)) = (answer["reply_id"].as_str(), self.person()) else {
+            return;
+        };
+        // Held weakly: a report never keeps a session the window let go of.
+        let person = Arc::downgrade(&person);
+        let run_id = run.to_owned();
+        run_hold::follow(
+            gateway,
+            run,
+            Box::new(move |phase| {
+                person.upgrade().is_some_and(|person| {
+                    person
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .exchange(serde_json::json!({
+                            "action": "agent_run", "run_id": run_id, "phase": phase.name(),
+                        }))
+                        .is_ok()
+                })
+            }),
+        );
     }
 
     /// The person's own session, held for the profile signed in now. Deciding
@@ -1288,7 +1316,9 @@ async fn agent_send(
         if !available {
             return refused("agent_provider_credential_missing");
         }
-        host.session.send(&host.supervisor, &request, &gateway)
+        let answer = host.session.send(&host.supervisor, &request, &gateway)?;
+        host.hold_sign_in(&gateway, &answer);
+        Ok(answer)
     })
     .await
 }

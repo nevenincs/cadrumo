@@ -15,11 +15,15 @@ import pytest
 from cadrumo.core.config import load_settings
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.profile_access import (
+    AccessRefusal,
+    AgentRunPhase,
+    AgentRunReport,
     ProfileStatus,
     SessionRequest,
 )
-from cadrumo_client.contracts.service_access import ServiceConnected
+from cadrumo_client.contracts.service_access import PeerClass, ServiceConnected
 from cadrumo_client.contracts.session_events import ConnectionEvent, SessionEvent, SignInChanged
 from cadrumo_client.contracts.sign_in import SignInPresence, SignInStatusRequest
 from cadrumo_client.contracts.sign_out_signal import (
@@ -52,11 +56,55 @@ def _pass(profiles: RuntimeProfileConnections) -> None:
     profiles.poll()
 
 
+def _run(connection: VerifiedConnection, profile_id: UUID, session_id: UUID, phase: AgentRunPhase) -> object:
+    return connection.session(
+        AgentRunReport(
+            request_id=uuid4(), profile_id=profile_id, session_id=session_id, run_id="synthetic-run", phase=phase
+        ),
+        deadline=time.monotonic() + HANG_GUARD_SECONDS,
+    )
+
+
 def _signed_in(runtime: StoredSignInRuntime) -> tuple[VerifiedConnection, UUID]:
     connection = runtime.connect()
     admitted = runtime.resume(connection, OperationFrontendProjection.TUI)
     assert isinstance(admitted, ProfileStatus) and admitted.status.session_id is not None, admitted
     return connection, admitted.status.session_id
+
+
+def _hold_as_desktop(profiles: RuntimeProfileConnections, session_id: UUID) -> None:
+    """Give the session's connection the verified class; its evidence has tests of its own.
+
+    The class is written past the connection's own refusal of a second write,
+    since only a packaged application can present the evidence that sets it.
+    """
+    [connection] = [held for held in profiles._connections.values() if held.session_id == session_id]
+    connection.__dict__["peer_class"] = PeerClass.DESKTOP_APPLICATION
+
+
+def test_only_the_proven_application_reports_a_run_and_its_report_is_no_persons_activity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with stored_sign_in_runtime(tmp_path, monkeypatch) as runtime:
+        connection, session_id = _signed_in(runtime)
+        runtime.clock.ahead += _idle() / 2
+        before = runtime.lease(session_id).expires_at
+        refused = _run(connection, runtime.profile_id, session_id, AgentRunPhase.STARTED)
+        assert isinstance(refused, AccessRefusal) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
+        assert runtime.lease(session_id).expires_at == before
+
+        _hold_as_desktop(runtime.profiles, session_id)
+        started = _run(connection, runtime.profile_id, session_id, AgentRunPhase.STARTED)
+        assert isinstance(started, ProfileStatus) and started.status.denial is None
+        renewed = runtime.lease(session_id).expires_at
+        assert renewed > before
+        # The stored sign-in follows, as it does for the person's input.
+        assert runtime.sign_in(connection).idle_deadline == renewed
+        [held] = [item for item in runtime.profiles._connections.values() if item.session_id == session_id]
+        assert held.attended_session_id is None
+        # Another session's name on this connection is refused.
+        stranger = _run(connection, runtime.profile_id, uuid4(), AgentRunPhase.RUNNING)
+        assert isinstance(stranger, AccessRefusal) and stranger.code is AccessDenialCode.CONNECTION_MISMATCH
 
 
 def test_the_window_reads_the_approaching_sign_out_and_then_why_it_happened(
@@ -132,6 +180,11 @@ def test_the_attended_service_hears_the_signal_and_its_withdrawal(tmp_path: Path
         woken = Event()
         service.subscribe_sign_out(signals.put)
         service.subscribe_changes(woken.set)
+
+        # A service can never hold the person's sign-in with a run report of its own.
+        assert service.lease is not None
+        refused = _run(service.connection, runtime.profile_id, service.lease.session_id, AgentRunPhase.STARTED)
+        assert isinstance(refused, AccessRefusal) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
 
         clock.ahead += _idle() - timedelta(seconds=SIGN_OUT_LEAD_SECONDS / 2)
         _pass(runtime.profiles)

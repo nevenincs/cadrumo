@@ -1,18 +1,23 @@
-"""A sign-out by time is announced before it happens, withdrawn when it will not, and named afterwards."""
+"""A run its person started holds the sign-in within its absolute limit, and a sign-out by time is announced first."""
 
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Final
 
 import pytest
 
 from cadrumo.adapters.persistence.storage.custody.automation_crypto import CustodyAutomationKeyIssuer
 from cadrumo.application.user_profile.access_contracts import AccessSession
 from cadrumo.core.config import load_settings
+from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
+from cadrumo_client.contracts.access_vocabulary import Availability
+from cadrumo_client.contracts.profile_access import AgentRunPhase
 from cadrumo_client.contracts.sign_out_signal import SIGN_OUT_LEAD_SECONDS, SignOutReason, SignOutSignal
 
 from ..session_authority import ProfileSessionAuthority
-from .session_authority_support import Subject
+from ..session_authority_activity import AGENT_RUNS_PER_SESSION
+from .session_authority_support import Subject, attended_tree
 
 pytestmark = [
     pytest.mark.integration,
@@ -20,9 +25,11 @@ pytestmark = [
     pytest.mark.usefixtures("authority_operation"),
 ]
 
+RUN: Final = "run-1"
+
 
 class _Watched:
-    """One person's sign-in on the real authority, moved by the clock as the host moves it."""
+    """One person's sign-in on the real authority, moved by the clock and by reports, as the host moves it."""
 
     def __init__(self, subject: Subject) -> None:
         self.subject = subject
@@ -44,6 +51,21 @@ class _Watched:
         assert isinstance(session, AccessSession)
         return session
 
+    def report(self, session: AccessSession, phase: AgentRunPhase, run_id: str = RUN) -> AccessSession | AccessDenied:
+        return self.subject.authority.note_agent_run(
+            connection_id=session.connection_id,
+            session_id=session.session_id,
+            run_id=run_id,
+            phase=phase,
+            idle_window=self.idle,
+        )
+
+    def held(self, session: AccessSession, phase: AgentRunPhase, run_id: str = RUN) -> timedelta:
+        """Report ``phase`` and return how long the sign-in still lasts."""
+        renewed = self.report(session, phase, run_id)
+        assert isinstance(renewed, AccessSession), renewed
+        return renewed.expires_at - self.subject.owner.current.context.now
+
     def advance(self, by: timedelta) -> tuple[object, ...]:
         """Move both clocks and run the lifecycle pass the host would run then."""
         self.subject.advance(by.total_seconds())
@@ -56,6 +78,131 @@ class _Watched:
 @pytest.fixture
 def watched(subject: Subject) -> _Watched:
     return _Watched(subject)
+
+
+def test_a_run_under_way_holds_the_sign_in_past_the_idle_limit(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    for _ in range(4):
+        assert not watched.advance(watched.idle * 0.6)
+        assert watched.held(session, AgentRunPhase.RUNNING) == watched.idle
+    # The lease keeps its lineage: only its expiry moved, and custody heard each move.
+    assert {lease.session_id for lease in watched.subject.owner.refreshed} == {session.session_id}
+    assert {lease.issued_at for lease in watched.subject.owner.refreshed} == {session.issued_at}
+    assert not watched.signals
+
+
+def test_a_run_that_waits_for_the_person_holds_nothing(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    watched.advance(watched.idle / 2)
+    assert watched.held(session, AgentRunPhase.WAITING) == watched.idle / 2
+    watched.advance(watched.idle / 4)
+    assert watched.held(session, AgentRunPhase.WAITING) == watched.idle / 4
+    assert watched.advance(watched.idle / 4 + timedelta(seconds=1)) == (session.session_id,)
+    assert watched.subject.authority.expired_by is SignOutReason.IDLE
+
+
+def test_a_run_nobody_reports_any_more_holds_nothing(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    watched.advance(watched.idle / 2)
+    watched.report(session, AgentRunPhase.RUNNING)
+    assert watched.advance(watched.idle + timedelta(seconds=1)) == (session.session_id,)
+
+
+def test_the_end_of_a_run_gives_one_whole_idle_window_and_then_holds_nothing(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    watched.advance(watched.idle * 0.9)
+    assert watched.held(session, AgentRunPhase.ENDED) == watched.idle
+    watched.advance(watched.idle / 2)
+    # A late report of an ended run, or of one whose start was never reported, renews nothing.
+    assert watched.held(session, AgentRunPhase.RUNNING) == watched.idle / 2
+    assert watched.held(session, AgentRunPhase.ENDED) == watched.idle / 2
+    assert watched.held(session, AgentRunPhase.RUNNING, "run-unknown") == watched.idle / 2
+
+
+def test_no_run_moves_the_absolute_limit(watched: _Watched) -> None:
+    session = watched.sign_in()
+    limit = session.issued_at + watched.absolute
+    watched.report(session, AgentRunPhase.STARTED)
+    ended: tuple[object, ...] = ()
+    while not ended:
+        ended = watched.advance(watched.idle / 2)
+        if not ended:
+            renewed = watched.report(session, AgentRunPhase.RUNNING)
+            assert isinstance(renewed, AccessSession) and renewed.expires_at <= limit
+    assert ended == (session.session_id,)
+    now = watched.subject.owner.current.context.now
+    assert limit <= now <= limit + watched.idle / 2
+    assert watched.subject.authority.expired_by is SignOutReason.ABSOLUTE_LIMIT
+
+
+def test_a_run_ending_near_the_absolute_limit_gets_no_more_than_what_is_left(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    left = watched.idle / 3
+    remaining = watched.absolute - left
+    while remaining > timedelta(0):
+        step = min(remaining, watched.idle / 2)
+        watched.advance(step)
+        watched.report(session, AgentRunPhase.RUNNING)
+        remaining -= step
+    assert watched.held(session, AgentRunPhase.ENDED) == left
+
+
+def test_polling_and_an_agents_own_sessions_never_hold_the_sign_in(subject: Subject) -> None:
+    watched = _Watched(subject)
+    api, human, child, recipient = attended_tree(subject)
+    watched.report(human, AgentRunPhase.STARTED)
+    subject.advance(30)
+    for session in (human, child):
+        subject.authority.status(
+            connection_id=session.connection_id,
+            session_id=session.session_id,
+            published_authority=Availability.AVAILABLE,
+            provider=Availability.NOT_REQUIRED,
+        )
+    assert not subject.owner.refreshed
+    # A service's attended session and an automation's own cannot report a run for the person.
+    for session in (child, api):
+        refused = watched.report(session, AgentRunPhase.RUNNING)
+        assert isinstance(refused, AccessDenied) and refused.code is AccessDenialCode.PERSON_ACT_REQUIRED
+    # Nor can the service's connection name the person's session.
+    borrowed = subject.authority.note_agent_run(
+        connection_id=recipient,
+        session_id=human.session_id,
+        run_id=RUN,
+        phase=AgentRunPhase.RUNNING,
+        idle_window=watched.idle,
+    )
+    assert isinstance(borrowed, AccessDenied)
+    assert not subject.owner.refreshed
+
+
+def test_a_sign_out_ends_the_sign_in_of_a_run_under_way(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    assert session.session_id in watched.subject.authority.retire_human_sessions()
+    refused = watched.report(session, AgentRunPhase.RUNNING)
+    assert isinstance(refused, AccessDenied) and refused.code is AccessDenialCode.AUTHENTICATION_REQUIRED
+    # A sign-out the person asked for is no limit's doing, and is announced to no one.
+    assert watched.subject.authority.expired_by is None
+    assert not watched.signals
+    # A run of the ended sign-in holds nothing of the next one.
+    later = watched.sign_in()
+    watched.advance(watched.idle / 2)
+    assert watched.held(later, AgentRunPhase.RUNNING) == watched.idle / 2
+
+
+def test_the_runs_one_lease_may_hold_are_bounded(watched: _Watched) -> None:
+    session = watched.sign_in()
+    for index in range(AGENT_RUNS_PER_SESSION):
+        watched.report(session, AgentRunPhase.STARTED, f"run-{index}")
+    watched.advance(watched.idle / 2)
+    assert watched.held(session, AgentRunPhase.STARTED, "run-beyond") == watched.idle / 2
+    assert watched.held(session, AgentRunPhase.RUNNING, "run-0") == watched.idle
 
 
 def test_an_idle_sign_out_is_announced_before_it_happens_and_withdrawn_by_input(watched: _Watched) -> None:
@@ -89,6 +236,35 @@ def test_an_idle_sign_out_is_announced_before_it_happens_and_withdrawn_by_input(
     assert (withdrawn.kind, withdrawn.signal_id) == ("withdrawn", announced.signal_id)
     assert (withdrawn.deadline, withdrawn.seconds_left) == (announced.deadline, SIGN_OUT_LEAD_SECONDS - 10)
     assert watched.subject.authority.sign_out_signal is None
+
+
+def test_a_waiting_run_is_announced_and_its_resumption_withdraws_the_sign_out(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    watched.report(session, AgentRunPhase.WAITING)
+    watched.advance(watched.idle - timedelta(seconds=SIGN_OUT_LEAD_SECONDS))
+    assert watched.kinds() == [("approaching", SignOutReason.IDLE)]
+    watched.report(session, AgentRunPhase.RUNNING)
+    assert watched.kinds() == [("approaching", SignOutReason.IDLE), ("withdrawn", SignOutReason.IDLE)]
+
+
+def test_the_absolute_limit_is_announced_while_the_run_goes_on(watched: _Watched) -> None:
+    session = watched.sign_in()
+    watched.report(session, AgentRunPhase.STARTED)
+    lead = timedelta(seconds=SIGN_OUT_LEAD_SECONDS)
+    remaining = watched.absolute - lead
+    while remaining > timedelta(0):
+        assert not watched.signals
+        step = min(remaining, watched.idle / 2)
+        watched.advance(step)
+        watched.report(session, AgentRunPhase.RUNNING)
+        remaining -= step
+    assert watched.kinds() == [("approaching", SignOutReason.ABSOLUTE_LIMIT)]
+    assert watched.signals[0][0].deadline == session.issued_at + watched.absolute
+    # The run's next reports change nothing about it.
+    watched.advance(timedelta(seconds=30))
+    watched.report(session, AgentRunPhase.RUNNING)
+    assert len(watched.signals) == 1
 
 
 def test_a_sign_out_that_happened_is_not_withdrawn_and_the_next_sign_in_forgets_its_cause(watched: _Watched) -> None:

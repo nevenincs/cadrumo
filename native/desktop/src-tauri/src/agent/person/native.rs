@@ -45,6 +45,8 @@ const EXCHANGE: Duration =
 /// The longest reply: the longest document the relay assembles, and one
 /// runtime frame for the reply around it.
 const REPLY_LIMIT: usize = PROJECTION_DOCUMENT_MAX_BYTES + 64 * 1024;
+/// The denial of an act only the person's own proven application may make.
+const PERSON_ACT_REQUIRED: &str = "person_act_required";
 /// The denial of an uncertain OS observation: it refuses the request but keeps the session.
 const OS_SESSION_UNAVAILABLE: &str = "os_session_unavailable";
 
@@ -249,6 +251,7 @@ impl NativeSession {
             }
             "attendance_decision" => &["attendance_id", "approve"],
             "language_set" => &["language"],
+            "agent_run" => &["run_id", "phase"],
             "observe_events"
             | "status"
             | "activity"
@@ -286,6 +289,7 @@ impl NativeSession {
             }
             "status" => self.status(&request_id),
             "activity" => self.activity(&request_id),
+            "agent_run" => self.agent_run(&request_id, request),
             "service_admission" => self.service_admission(&request_id, request),
             "service_admission_begin" => {
                 let asked = self.request("service_admission", &request_id, json!({
@@ -348,6 +352,29 @@ impl NativeSession {
             Err(Refusal::Denied { code, .. }) => code,
             Err(refusal) => return self.failed_request(request_id, &refusal),
         };
+        self.denied(request_id, &denied)
+    }
+
+    /// Reports what a reply the person started is doing. The runtime holds the
+    /// sign-in by it or not; a refusal of the report alone ends no session.
+    fn agent_run(&mut self, request_id: &str, request: &Value) -> Value {
+        let asked = self.request(
+            "agent_run_report",
+            request_id,
+            json!({"run_id": request["run_id"], "phase": request["phase"]}),
+        );
+        let denied = match self.ask(&asked, EXCHANGE) {
+            Ok(reply) if self.own_status(&reply) => match denial(&reply) {
+                None => return Value::Object(reply),
+                Some(denied) => denied.to_owned(),
+            },
+            Ok(_) => return self.failed_request(request_id, &Refusal::InvalidFrame),
+            Err(Refusal::Denied { code, .. }) => code,
+            Err(refusal) => return self.failed_request(request_id, &refusal),
+        };
+        if denied == PERSON_ACT_REQUIRED {
+            return self.refuse(request_id, "unavailable", None, false);
+        }
         self.denied(request_id, &denied)
     }
 
@@ -1091,6 +1118,33 @@ mod tests {
             assert_eq!(request["profile_id"], PROFILE);
             assert_eq!(request["session_id"], SESSION);
         }
+    }
+
+    #[test]
+    fn a_replys_report_names_its_run_and_a_refusal_of_it_keeps_the_session() {
+        let runtime = Runtime::answering([
+            status(SESSION, Value::Null),
+            Answer::Denied("person_act_required"),
+            Answer::Denied("session_expired"),
+        ]);
+        let mut held = person(&runtime);
+        let report = json!({"action": "agent_run", "run_id": "run-1", "phase": "started"});
+        held.exchange(report.clone()).unwrap();
+        let asked = runtime.asked();
+        let asked = &asked[0];
+        assert_eq!(asked["action"], "agent_run_report");
+        assert_eq!(
+            (&asked["run_id"], &asked["phase"]),
+            (&json!("run-1"), &json!("started"))
+        );
+        assert_eq!(
+            (&asked["profile_id"], &asked["session_id"]),
+            (&json!(PROFILE), &json!(SESSION))
+        );
+        held.exchange(report.clone()).unwrap_err();
+        assert!(held.is_open());
+        held.exchange(report).unwrap_err();
+        assert!(!held.is_open());
     }
 
     #[test]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -161,6 +162,32 @@ class SessionRequest(BaseModel):
     target_session_id: UUID | None = None
 
 
+class AgentRunPhase(StrEnum):
+    """What an agent run the person started is doing now, as its own event stream says."""
+
+    STARTED = "started"
+    RUNNING = "running"
+    WAITING = "waiting"
+    """It waits for the person: a permission or any other pending interaction."""
+    ENDED = "ended"
+
+
+class AgentRunReport(BaseModel):
+    """Report one agent run the person started, under the person's own session.
+
+    It is a record of its own because it is not the person's activity: a run
+    under way holds the sign-in, within its absolute limit, and attends nothing.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    action: Literal["agent_run_report"] = "agent_run_report"
+    request_id: UUID
+    profile_id: UUID
+    session_id: UUID
+    run_id: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$")
+    phase: AgentRunPhase
+
+
 class ProfileDisclosurePageRequest(BaseModel):
     """Read one page of the disclosures the caller's own status counts.
 
@@ -191,6 +218,7 @@ class Request(
             | ProfileListingRequest
             | SessionRequest
             | ProfileDisclosurePageRequest
+            | AgentRunReport
             | AttendanceAsk
             | AttendanceDecide
             | OperationRequest

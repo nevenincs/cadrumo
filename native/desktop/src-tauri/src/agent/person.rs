@@ -416,6 +416,7 @@ impl Person {
             let reason = match action {
                 "status" => Some("person_action_status"),
                 "activity" => Some("person_action_activity"),
+                "agent_run" => Some("person_action_agent_run"),
                 "service_admission" => Some("person_action_service_admission"),
                 "attendance_inventory" => Some("person_action_attendance_inventory"),
                 "attendance_decision" => Some("person_action_attendance_decision"),
@@ -466,8 +467,8 @@ impl Person {
             return Err(failed("person_reply_identity_mismatch"));
         }
         let valid = match document["action"].as_str() {
-            // Noting activity answers with the session's status after the renewal.
-            Some("status" | "activity") => {
+            // Noting activity or a run answers with the session's status after the renewal.
+            Some("status" | "activity" | "agent_run") => {
                 reply["kind"] == "profile_status"
                     && reply["status"]["profile_id"] == self.identity["profile_id"]
                     && reply["status"]["session_id"] == self.identity["session_id"]

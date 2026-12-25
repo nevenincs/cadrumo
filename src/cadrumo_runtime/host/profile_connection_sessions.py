@@ -41,6 +41,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.deadline_budget import TimeoutDeadline
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
+    AgentRunReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileLogin,
@@ -59,6 +60,7 @@ from cadrumo_client.contracts.profile_selection import (
     ProfileListingReply,
     ProfileListingRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.sign_in import (
     HumanSignedOut,
     SignInPresence,
@@ -415,6 +417,37 @@ class ProfileConnectionSessionMixin:
                     connection.attended_session_id = request.session_id
             return self._status(connection, host, request.request_id, request.session_id)
 
+    def _agent_run(
+        self: RuntimeProfileConnections, context: ConnectionContext, request: AgentRunReport
+    ) -> ProfileStatus | AccessDenied:
+        """Hold the person's sign-in for a run they started in the signed-in application.
+
+        Only the connection the runtime proved to be that application's may say
+        so: a service, an agent or a frontend that names itself never can.
+        """
+        connection = self._connected(context.connection_id)
+        if connection.context != context or connection.profile_id != request.profile_id:
+            return AccessDenied(code=AccessDenialCode.PROFILE_MISMATCH)
+        if connection.session_id != request.session_id:
+            return AccessDenied(code=AccessDenialCode.CONNECTION_MISMATCH)
+        if connection.peer_class is not PeerClass.DESKTOP_APPLICATION:
+            return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
+        with self._guard:
+            host = self._profiles[connection.profile_id]
+        with host.guard:
+            if not self._admitting():
+                raise RefusalError(RefusalCode.DRAINING)
+            held = host.authority.note_agent_run(
+                connection_id=context.connection_id,
+                session_id=request.session_id,
+                run_id=request.run_id,
+                phase=request.phase,
+                idle_window=timedelta(minutes=load_settings().cadrumo_bucket_default_idle_lock_minutes),
+            )
+            if isinstance(held, AccessDenied):
+                return held
+            return self._status(connection, host, request.request_id, request.session_id)
+
     def _note_person_activity(
         self: RuntimeProfileConnections, host: RuntimeProfileHost, connection_id: UUID, session_id: UUID
     ) -> AccessSession | AccessDenied:
@@ -646,6 +679,7 @@ class ProfileConnectionSessionMixin:
         | ProfileLoginStatusQuery
         | ProfileLogin
         | ProfileDisclosurePageRequest
+        | AgentRunReport
         | SessionRequest,
     ) -> (
         AttendancePending
@@ -672,6 +706,8 @@ class ProfileConnectionSessionMixin:
                 self._sign_in_changed()
         elif isinstance(request, ProfileDisclosurePageRequest):
             result = self._disclosure_page(context, request)
+        elif isinstance(request, AgentRunReport):
+            result = self._agent_run(context, request)
         else:
             result = self._session(context, request)
         return result
@@ -683,9 +719,10 @@ class ProfileConnectionSessionMixin:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="session_context_rebound")
         if not self._admitting():
             raise RefusalError(RefusalCode.DRAINING)
-        if (isinstance(request, SessionRequest) and request.action == "session_activity") and self._nonhuman_peer(
-            context, channel
-        ):
+        if (
+            isinstance(request, AgentRunReport)
+            or (isinstance(request, SessionRequest) and request.action == "session_activity")
+        ) and self._nonhuman_peer(context, channel):
             raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
 
     def handle(
@@ -696,6 +733,7 @@ class ProfileConnectionSessionMixin:
         | ProfileLoginStatusQuery
         | SessionRequest
         | ProfileDisclosurePageRequest
+        | AgentRunReport
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest

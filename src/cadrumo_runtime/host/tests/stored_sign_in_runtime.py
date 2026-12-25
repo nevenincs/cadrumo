@@ -53,6 +53,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, ClientHello
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
+    AgentRunReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileLogin,
@@ -113,6 +114,7 @@ class RecordingProfileConnections(RuntimeProfileConnections):
         | ProfileLoginStatusQuery
         | SessionRequest
         | ProfileDisclosurePageRequest
+        | AgentRunReport
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest

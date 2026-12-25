@@ -148,6 +148,8 @@ class SessionAuthorityCore:
         self._sign_out_lead = sign_out_lead
         # Each person's lease: how long its sign-in may last at most, and whether that is what ends it now.
         self._human_limits: dict[UUID, HumanLimit] = {}
+        # The open runs the person started, by the lease that reported them.
+        self._agent_runs: dict[UUID, set[str]] = {}
         self.sign_out_signal: SignOutSignal | None = None
         """The announced sign-out not yet withdrawn; read without a guard, it is a notice and never authority."""
         self.expired_by: SignOutReason | None = None
@@ -405,6 +407,8 @@ class SessionAuthorityCore:
         limits = [
             self._human_limits.pop(lease.session_id, None) for lease in published if lease.kind is SessionKind.HUMAN
         ]
+        for lease in published:
+            self._agent_runs.pop(lease.session_id, None)
         if not limits or self._human_roots():
             return
         # The session's end answers an announced sign-out; there is nothing left to withdraw.

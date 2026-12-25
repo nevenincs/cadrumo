@@ -29,6 +29,7 @@ from cadrumo_client.contracts.model_runs import ModelRunCompleteRequest, ModelRu
 from cadrumo_client.contracts.operation_access import OperationRequest
 from cadrumo_client.contracts.profile_access import (
     AccessRefusal,
+    AgentRunReport,
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
     ProfileLogin,
@@ -113,6 +114,7 @@ class ProfileHandler(Protocol):
         | ProfileLoginStatusQuery
         | SessionRequest
         | ProfileDisclosurePageRequest
+        | AgentRunReport
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest
