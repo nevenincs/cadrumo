@@ -371,13 +371,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             expected_refusal_ref="REFUSED_AUTH_LOGIN_PRECONDITION",
         ),
         RegisteredExecutorConformanceCase(
-            # The page of an unread message is not known yet, so nothing is openable
-            # and the act refuses before it checks a provider.
+            # The seeded message is openable, so what refuses the act is the missing provider.
             "live.notifications.open-message",
             OperationTerminalCondition.REFUSED,
             OperationEffect.NONE,
             ("notification-open.preflight",),
-            expected_refusal_ref="REFUSED_APPLICATION_LIVE_INPUT",
+            expected_refusal_ref="REFUSED_AUTH_LOGIN_PRECONDITION",
         ),
         RegisteredExecutorConformanceCase(
             "live.verify.nif-iva",

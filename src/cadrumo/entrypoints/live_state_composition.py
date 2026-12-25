@@ -48,7 +48,7 @@ from ..adapters.outbound.aeat.sede.iva_compensation_wallet import (
     PRE303_PRESENTATION_SERVICE_URL,
     fetch_iva_compensation_wallet,
 )
-from ..adapters.outbound.aeat.sede.notification_opening import UNREAD_MESSAGE_PAGE, open_unread_message_page
+from ..adapters.outbound.aeat.sede.notification_opening import UNREAD_MESSAGE_PAGES, open_unread_message_page
 from ..adapters.outbound.aeat.sede.notifications import (
     NotificationDocument,
     assert_notification_content_readable,
@@ -287,8 +287,8 @@ class _SedeNotificationAccessPages:
 
     @property
     def available(self) -> bool:
-        """Whether the page of an unread message is known."""
-        return UNREAD_MESSAGE_PAGE is not None
+        """Whether any page of an unread message is known."""
+        return bool(UNREAD_MESSAGE_PAGES)
 
     def open_page(
         self, session: AeatSession, row: RemoteNotification, *, settings: Settings
