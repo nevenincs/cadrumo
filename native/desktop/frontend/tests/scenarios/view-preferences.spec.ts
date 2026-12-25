@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { PROFILE_SURNAMES } from "../support/profileFixture";
 import { seedLayout } from "../support/layout";
 import { openLogFilters, openPanelTab, panelToggle } from "../support/panel";
-import { openCalendar } from "../support/scenarioRail";
+import { calendarTab, openCalendar } from "../support/scenarioRail";
+import { open as openProfile } from "../support/userProfilePage";
 import { label } from "../support/strings";
 import type { LogLevel } from "../../src/ipc/contract";
 
@@ -10,25 +11,29 @@ const open = (page: Page, logLevel: LogLevel = "INFO") =>
   page.goto(
     `/scenarios.html?scenario=user-profile&latency=0&bar=off&logLevel=${logLevel}`,
   );
-const profileHeader = (page: Page) => page.locator('[data-dock-header="docs"]');
+const paneHeader = (page: Page) => page.locator('[data-dock-header="docs"]');
 const saved = (page: Page) =>
   page.evaluate(
     () =>
       JSON.parse(localStorage.getItem("cadrumo-shell-layout") ?? "{}").layout,
   );
 
-test("fresh windows show one profile title", async ({ page }) => {
+test("fresh windows open Home on its calendar, under one title", async ({
+  page,
+}) => {
   await open(page);
-  await expect(page.locator(".user-profile-page")).toBeVisible();
+  await expect(page.locator(".home-page")).toBeVisible();
+  await expect(page.locator(".user-profile-page")).toHaveCount(0);
   await expect(
-    profileHeader(page).getByRole("tab", {
-      name: label("desktop.profile.title"),
+    paneHeader(page).getByRole("tab", {
+      name: label("desktop.home.title"),
       exact: true,
       selected: true,
     }),
   ).toHaveCount(1);
+  await expect(calendarTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(
-    profileHeader(page).getByRole("button", {
+    paneHeader(page).getByRole("button", {
       name: label("desktop.dock.expand"),
       exact: true,
     }),
@@ -40,9 +45,7 @@ test("fresh windows show one profile title", async ({ page }) => {
 test("profile view choices and maximization survive reload without saving search text", async ({
   page,
 }) => {
-  await open(page);
-  const profile = page.locator(".user-profile-page");
-  await expect(profile).toContainText(PROFILE_SURNAMES);
+  const profile = await openProfile(page);
   await profile
     .getByRole("button", { name: label("desktop.profile.view.options") })
     .click();
@@ -55,7 +58,7 @@ test("profile view choices and maximization survive reload without saving search
       .getByRole("menuitemradio", { name: label(key), exact: true })
       .click();
   await page.keyboard.press("Escape");
-  await profileHeader(page)
+  await paneHeader(page)
     .getByRole("button", {
       name: label("desktop.dock.expand"),
       exact: true,
@@ -248,7 +251,11 @@ test("calendar page and list view survive reload", async ({ page }) => {
   await expect(list).toBeChecked();
   await expect
     .poll(() => saved(page))
-    .toMatchObject({ page: "calendar", calendarView: "list" });
+    .toMatchObject({
+      page: "home",
+      homeTab: "calendar",
+      calendarView: "list",
+    });
 });
 
 test("saved workspace choices are respected and malformed settings fall back", async ({
@@ -276,6 +283,6 @@ test("saved workspace choices are respected and malformed settings fall back", a
     ),
   );
   await open(page);
-  await expect(page.locator(".user-profile-page")).toBeVisible();
+  await expect(page.locator(".home-page")).toBeVisible();
   await expect(page.locator("section.panel")).toBeHidden();
 });
