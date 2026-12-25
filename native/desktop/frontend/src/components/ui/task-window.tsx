@@ -27,6 +27,23 @@ function taskWindowDocuments(): readonly Document[] {
   return documents;
 }
 
+/** Meets a task window's document as it opens, and returns how to leave it. */
+type DocumentVisit = (opened: Document) => () => void;
+const visits = new Map<DocumentVisit, Map<Document, () => void>>();
+
+/** Has `visit` meet every task window's document, those open now and each
+ * one opened later, until the returned function is called. A window's
+ * document leaves as the window closes or replaces it. */
+function visitTaskWindows(visit: DocumentVisit): () => void {
+  const leaves = new Map<Document, () => void>();
+  visits.set(visit, leaves);
+  documents.forEach((open) => leaves.set(open, visit(open)));
+  return () => {
+    visits.delete(visit);
+    leaves.forEach((leave) => leave());
+  };
+}
+
 /** The element a layer opened inside a task window portals into: that
  * window's body. Undefined in the main window, where layers use its body. */
 const LayerContainer = React.createContext<HTMLElement | undefined>(undefined);
@@ -146,10 +163,16 @@ function holdOwner(owner: HTMLElement): () => void {
 function addDocument(added: Document): () => void {
   if (documents.length === 0) followFocus(true);
   documents.push(added);
+  visits.forEach((leaves, visit) => leaves.set(added, visit(added)));
   return () => {
     const at = documents.indexOf(added);
     if (at >= 0) documents.splice(at, 1);
     if (documents.length === 0) followFocus(false);
+    visits.forEach((leaves) => {
+      const leave = leaves.get(added);
+      leaves.delete(added);
+      leave?.();
+    });
   };
 }
 
@@ -486,5 +509,6 @@ export {
   taskWindowDocuments,
   taskWindowsOffered,
   useLayerContainer,
+  visitTaskWindows,
   widthToken,
 };

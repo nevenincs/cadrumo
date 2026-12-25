@@ -77,3 +77,36 @@ test("mouse movement counts as input and remains throttled", async ({
   await page.mouse.move(150, 150);
   expect(await count()).toBe(1);
 });
+
+test("input in a task window counts, under the one throttle all windows share", async ({
+  page,
+}) => {
+  await page.goto(
+    "/scenarios.html?scenario=signed-in&latency=0&bar=off&windows=native-close",
+  );
+  await expect(page.locator(".titlebar .profile-name")).toBeVisible();
+  const count = () =>
+    page.evaluate(
+      () =>
+        (window.__scenarioHostCalls ?? []).filter(
+          (call) => call === "noteActivity",
+        ).length,
+    );
+  // A script's click opens the window without being the person's input.
+  const [view] = await Promise.all([
+    page.waitForEvent("popup"),
+    page
+      .locator('[data-rail="settings"]')
+      .evaluate((node: HTMLElement) => node.click()),
+  ]);
+  await view.waitForFunction(() => document.body.dataset.taskWindow);
+  expect(await count()).toBe(0);
+  await view.evaluate(() =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" })),
+  );
+  expect(await count()).toBe(0);
+  await view.keyboard.press("Shift");
+  await expect.poll(count).toBe(1);
+  await page.keyboard.press("Shift");
+  expect(await count()).toBe(1);
+});

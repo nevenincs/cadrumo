@@ -1,9 +1,12 @@
 import { useEffect } from "react";
+import { visitTaskWindows } from "@/components/ui/task-window";
 import type { Host } from "./host";
 
 const ACTIVITY_INTERVAL_MS = 15_000;
 
-/** Only real input extends person activity; rendering and polling do not. */
+/** Only real input extends person activity; rendering and polling do not.
+ * Input counts in every window of the application: a task window's events
+ * never reach this window, so each one is listened to as it opens. */
 export function usePersonActivity(host: Host, signedIn: boolean): void {
   useEffect(() => {
     const noteActivity = host.noteActivity;
@@ -36,17 +39,27 @@ export function usePersonActivity(host: Host, signedIn: boolean): void {
       "paste",
       "input",
     ] as const;
-    names.forEach((name) =>
-      // A controlled field must handle its input before an activity report
-      // can make the host rerender it with the previous value.
-      window.addEventListener(name, observe, {
-        capture: name !== "input",
-        passive: true,
-      }),
-    );
-    return () =>
+    const listen = (target: Window) => {
       names.forEach((name) =>
-        window.removeEventListener(name, observe, name !== "input"),
+        // A controlled field must handle its input before an activity report
+        // can make the host rerender it with the previous value.
+        target.addEventListener(name, observe, {
+          capture: name !== "input",
+          passive: true,
+        }),
       );
+      return () =>
+        names.forEach((name) =>
+          target.removeEventListener(name, observe, name !== "input"),
+        );
+    };
+    const leaveMain = listen(window);
+    const leaveTaskWindows = visitTaskWindows((opened) =>
+      opened.defaultView ? listen(opened.defaultView) : () => undefined,
+    );
+    return () => {
+      leaveMain();
+      leaveTaskWindows();
+    };
   }, [host, signedIn]);
 }
