@@ -248,7 +248,7 @@ test("a maximized calendar shows the months and the list together, and one marks
   page: target,
 }) => {
   // Short enough that the list beside the months cannot show all of its
-  // rows at once: opening it on today's mark is something it has to do.
+  // rows at once.
   await target.setViewportSize({ width: 1440, height: 640 });
   await open(target, "signed-in");
   // Beside another pane, the calendar has a pane's width.
@@ -284,10 +284,15 @@ test("a maximized calendar shows the months and the list together, and one marks
   await expect(
     page.locator(`.calendar-month[data-month="${fixtureMonth(10)}"] h2`),
   ).toBeInViewport();
-  await expect(list.getByRole("separator")).toBeInViewport();
-  expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(
-    0,
-  );
+  // The mark is the list's first line: what is ahead comes under it, and
+  // the past after that.
+  await expect(list.locator(".calendar-today")).toBeInViewport();
+  expect(
+    await list.evaluate((element) => ({
+      top: element.scrollTop,
+      scrolls: element.scrollHeight > element.clientHeight,
+    })),
+  ).toEqual({ top: 0, scrolls: true });
 
   // Chosen among the months, an obligation is marked in the list, and all
   // of its window is marked among the months.
@@ -350,7 +355,7 @@ test("a maximized calendar shows the months and the list together, and one marks
   expect(await calendarReads(target)()).toBe(1);
 });
 
-test("the calendar's mark stands where the past ends in each shape of range, and is called today only on that day", async ({
+test("the calendar's mark opens the list, with what is ahead under it and then the past, and is called today only on that day", async ({
   page: target,
 }) => {
   const said = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -366,45 +371,59 @@ test("the calendar's mark stands where the past ends in each shape of range, and
     await page
       .getByRole("radio", { name: label("desktop.calendar.view_list") })
       .click();
-    const mark = page.getByRole("separator");
+    const mark = page.locator(".calendar-today");
     await expect(mark).toHaveCount(1);
+    await expect(mark).toHaveRole("separator");
     const order = await page.evaluate((element) => {
       const nodes = [
-        ...element.querySelectorAll(".calendar-today, li[data-entry]"),
+        ...element.querySelectorAll(
+          ".calendar-today, .calendar-past, li[data-entry]",
+        ),
       ];
-      const at = nodes.findIndex((node) =>
-        node.classList.contains("calendar-today"),
+      const past = nodes.findIndex((node) =>
+        node.classList.contains("calendar-past"),
       );
-      const section = nodes[at]?.closest("section");
+      const end = past < 0 ? nodes.length : past;
+      const month = (node: Element | undefined) =>
+        node?.closest("section")?.querySelector("h2")?.textContent;
+      const ahead = nodes.slice(1, end);
+      const behind = nodes.slice(end + 1);
+      const turning = month(ahead[0] ?? behind[0]);
       return {
-        behind: at,
-        ahead: nodes.length - at - 1,
-        // Rows of the mark's own month on each side of it.
-        split: [
-          nodes
-            .slice(0, at)
-            .filter((node) => node.closest("section") === section).length,
-          nodes
-            .slice(at + 1)
-            .filter((node) => node.closest("section") === section).length,
-        ],
+        first: nodes[0]?.classList.contains("calendar-today"),
+        behind: behind.length,
+        ahead: ahead.length,
+        // Rows of the month the parts meet in, in the past and ahead.
+        split: [behind, ahead].map(
+          (part) => part.filter((node) => month(node) === turning).length,
+        ),
       };
     });
     return { page, mark, order };
   };
   await target.clock.setFixedTime(FIXTURE_DAY);
-  // Everything behind: the mark closes the list, after the last row.
+  // Everything behind: under the mark there is only the past.
   let found = await shown("behind");
-  expect(found.order).toMatchObject({ behind: 2, ahead: 0 });
+  expect(found.order).toMatchObject({ first: true, behind: 2, ahead: 0 });
   await expect(found.mark).toHaveAccessibleName(today);
   await expect(found.mark).toBeInViewport();
-  // Everything ahead: the mark opens the list, before the first month.
+  // Every obligation ahead: the past holds only what was observed.
   found = await shown("ahead");
-  expect(found.order).toMatchObject({ behind: 0, ahead: 7, split: [0, 4] });
+  expect(found.order).toEqual({
+    first: true,
+    behind: 0,
+    ahead: 7,
+    split: [0, 4],
+  });
   await expect(found.mark).toHaveAccessibleName(today);
-  // The day inside a month: that month is two lists with the mark between.
+  // The day inside a month: that month is in both parts.
   found = await shown("straddling");
-  expect(found.order).toMatchObject({ behind: 1, ahead: 7, split: [1, 4] });
+  expect(found.order).toEqual({
+    first: true,
+    behind: 1,
+    ahead: 7,
+    split: [1, 4],
+  });
   await expect(found.mark).toHaveAccessibleName(today);
   // Among the months the same day is the one marked.
   await found.page
@@ -427,7 +446,12 @@ test("the calendar's mark stands where the past ends in each shape of range, and
   // that day today: the mark says the day, and stands where it stood.
   await target.clock.setFixedTime(new Date(fixtureYear, 9, 7, 9));
   found = await shown("straddling");
-  expect(found.order).toMatchObject({ behind: 1, ahead: 7, split: [1, 4] });
+  expect(found.order).toEqual({
+    first: true,
+    behind: 1,
+    ahead: 7,
+    split: [1, 4],
+  });
   await expect(found.mark).toHaveAccessibleName(
     new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(FIXTURE_DAY),
   );
@@ -496,26 +520,30 @@ test("a close the product does not know is listed and drawn as unknown, with its
     await expect(row.locator(".calendar-distance")).toHaveCount(0);
     await expect(row).not.toContainText(label("desktop.calendar.state.late"));
   }
-  // In the month of its earliest close, after that month's known closes,
-  // and after the mark for today only where even its earliest close is
-  // ahead of it.
+  // In the month of its earliest close, as the last to close in it: after
+  // that month's known closes among what is ahead, and before them in the
+  // past, which is read backwards. It is ahead only where even its earliest
+  // close is.
   const order = await page.evaluate((element) =>
-    [...element.querySelectorAll(".calendar-today, li[data-entry]")].map(
-      (node) =>
-        node.classList.contains("calendar-today")
-          ? "today"
-          : (node.getAttribute("data-entry") ?? ""),
+    [
+      ...element.querySelectorAll(
+        ".calendar-today, .calendar-past, li[data-entry]",
+      ),
+    ].map((node) =>
+      node.classList.contains("calendar-today")
+        ? "today"
+        : node.classList.contains("calendar-past")
+          ? "past"
+          : node.getAttribute("data-entry")!,
     ),
   );
   const at = (key: string) => order.indexOf(key);
-  expect(at(`115:${fixtureYear}-2T`)).toBeGreaterThan(
-    at(`130:${fixtureYear}-2T`),
-  );
-  expect(at(`115:${fixtureYear}-2T`)).toBeGreaterThan(
-    at(`303:${fixtureYear}-2T`),
-  );
-  expect(at(`115:${fixtureYear}-2T`)).toBeLessThan(at("today"));
-  expect(at(`123:${fixtureYear}-3T`)).toBeGreaterThan(at("today"));
+  expect(at("today")).toBe(0);
+  expect(at("past")).toBeGreaterThan(0);
+  expect(at(`115:${fixtureYear}-2T`)).toBeGreaterThan(at("past"));
+  for (const known of [`130:${fixtureYear}-2T`, `303:${fixtureYear}-2T`])
+    expect(at(`115:${fixtureYear}-2T`)).toBeLessThan(at(known));
+  expect(at(`123:${fixtureYear}-3T`)).toBeLessThan(at("past"));
   for (const known of [
     `303:${fixtureYear}-3T`,
     `130:${fixtureYear}-3T`,
@@ -633,12 +661,13 @@ test("the calendar says what its marks are, and has a way back to where it stand
   ).toBe(opened);
   await expect(back).toBeFocused();
   // In the list it goes to the list's own mark for today, and the key to
-  // the months' marks is put away with the months.
+  // the months' marks is put away with the months, its room kept.
   await page
     .getByRole("radio", { name: label("desktop.calendar.view_list") })
     .click();
-  await expect(key).toHaveCount(0);
-  const mark = page.getByRole("separator");
+  await expect(key).toHaveCount(1);
+  await expect(key).toBeHidden();
+  const mark = page.locator(".calendar-today");
   await page.locator(".calendar-scroll").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
@@ -659,10 +688,10 @@ test("the calendar says what its marks are, and has a way back to where it stand
     element.scrollTop = element.scrollHeight;
   });
   await expect(october).not.toBeInViewport();
-  await expect(aside.getByRole("separator")).not.toBeInViewport();
+  await expect(aside.locator(".calendar-today")).not.toBeInViewport();
   await back.click();
   await expect(october).toBeInViewport();
-  await expect(aside.getByRole("separator")).toBeInViewport();
+  await expect(aside.locator(".calendar-today")).toBeInViewport();
 
   // A calendar worked out for another day names the way back by that day.
   await target.clock.setFixedTime(new Date(fixtureYear, 9, 7, 9));

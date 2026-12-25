@@ -67,7 +67,7 @@ test("the months come back to the month the reader left them on, in a pane and b
   await view
     .getByRole("radio", { name: label("desktop.calendar.view_list") })
     .click();
-  await expect(page.getByRole("separator")).toBeInViewport();
+  await expect(page.locator(".calendar-today")).toBeInViewport();
   await view
     .getByRole("radio", { name: label("desktop.calendar.view_months") })
     .click();
@@ -500,9 +500,9 @@ test("a month that makes the page scroll when drawn whole does not change the pa
   page: target,
 }) => {
   await target.clock.setFixedTime(BUSY_DAY);
-  // Tall enough that the months, under the profile notice, fit without
-  // scrolling until one is whole.
-  await target.setViewportSize({ width: 1600, height: 1600 });
+  // Tall enough that the months, in the two columns the list and the status
+  // pane leave them, fit without scrolling until one is whole.
+  await target.setViewportSize({ width: 1600, height: 2120 });
   await open(target, "signed-in", "&calendar=busy");
   await openCalendar(target);
   await target

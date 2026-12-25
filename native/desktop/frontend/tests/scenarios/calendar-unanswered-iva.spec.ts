@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openCalendar } from "../support/scenarioRail";
+import { homeNotices, openCalendar } from "../support/scenarioRail";
 import { label } from "../support/strings";
 import {
   UNANSWERED_IVA_REASON,
@@ -25,9 +25,12 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
   await expect(calendar.locator("[data-entry]").first()).toBeVisible();
   await expect(calendar).not.toContainText(label("desktop.calendar.failed"));
   await expect(calendar.getByRole("alert")).toHaveCount(0);
+  const notices = homeNotices(page);
+  await expect(notices).toBeVisible();
+  await expect(notices.getByRole("alert")).toHaveCount(0);
   // The 303 window it could not decide is held apart, with the reason the
   // product served, which names the unanswered question.
-  const held = calendar.locator(
+  const held = notices.locator(
     `[data-suppressed="303:${fixtureYear}-3T"][data-verdict="incomplete"]`,
   );
   await expect(held).toContainText(
@@ -37,7 +40,7 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
     UNANSWERED_IVA_REASON,
   );
   // 303 is advised as undetermined.
-  await expect(calendar).toContainText(
+  await expect(notices).toContainText(
     label("desktop.calendar.coverage.applicability_undetermined", {
       modelos: new Intl.ListFormat("en", { type: "conjunction" }).format([
         "303",
@@ -47,7 +50,7 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
   );
   // Each unanswered question is said in the served words, in the notice
   // beside the way to the profile; its heading is the profile's own standing.
-  const notice = calendar.getByRole("status").filter({
+  const notice = notices.getByRole("status").filter({
     has: page.getByRole("link", {
       name: label("desktop.profile.notice.open_profile"),
     }),
@@ -75,12 +78,14 @@ test("an unanswered IVA question leaves its 303 window undecided, with its reaso
 test("an unanswered question in the calendar opens its own field in the profile", async ({
   page,
 }) => {
-  const calendar = await openShownCalendar(page, "&calendar=unanswered_iva");
-  const notice = calendar.getByRole("status").filter({
-    has: page.getByRole("link", {
-      name: label("desktop.profile.notice.open_profile"),
-    }),
-  });
+  await openShownCalendar(page, "&calendar=unanswered_iva");
+  const notice = homeNotices(page)
+    .getByRole("status")
+    .filter({
+      has: page.getByRole("link", {
+        name: label("desktop.profile.notice.open_profile"),
+      }),
+    });
   await notice
     .getByRole("button", { name: label("desktop.profile.notice.show_details") })
     .click();
@@ -101,8 +106,8 @@ test("an unanswered question in the calendar opens its own field in the profile"
 test("a held row the product decided keeps its verdict words alone", async ({
   page,
 }) => {
-  const calendar = await openShownCalendar(page, "&calendar=unanswered_iva");
-  const decided = calendar.locator(
+  await openShownCalendar(page, "&calendar=unanswered_iva");
+  const decided = homeNotices(page).locator(
     `[data-suppressed="115:${fixtureYear}-3T"][data-verdict="not_applicable"]`,
   );
   await expect(decided).toHaveText(
@@ -119,11 +124,12 @@ test("a refused calendar read says the product's words for why", async ({
   await page.addInitScript((served) => {
     window.__scenarioCalendarRefusalWords = served;
   }, words);
-  const calendar = await openShownCalendar(page, "");
-  await expect(calendar.getByRole("alert")).toHaveText(
+  await openShownCalendar(page, "");
+  const notices = homeNotices(page);
+  await expect(notices.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );
-  await expect(calendar.locator("[data-calendar-failure]")).toHaveText(words);
+  await expect(notices.locator("[data-calendar-failure]")).toHaveText(words);
 });
 
 test("a failed calendar read without served words names its code", async ({
@@ -132,11 +138,12 @@ test("a failed calendar read without served words names its code", async ({
   await page.addInitScript(() => {
     window.__scenarioCalendarRefused = true;
   });
-  const calendar = await openShownCalendar(page, "");
-  await expect(calendar.getByRole("alert")).toHaveText(
+  await openShownCalendar(page, "");
+  const notices = homeNotices(page);
+  await expect(notices.getByRole("alert")).toHaveText(
     label("desktop.calendar.failed"),
   );
-  await expect(calendar.locator("[data-calendar-failure]")).toHaveText(
+  await expect(notices.locator("[data-calendar-failure]")).toHaveText(
     label("desktop.operations.error_code", { code: "timed_out" }),
   );
 });

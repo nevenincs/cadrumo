@@ -26,13 +26,15 @@ export async function seedLayout(target: Page, seed: Seed = DOCS_FIRST) {
 }
 
 /**
- * Gives the documentation pane the width it has beside another pane: the agent
- * column takes the room the documentation's neighbour would. The stored layout
- * is changed and the window loaded again, so the page draws at that width from
- * the start; maximized, the page still has the whole window.
+ * Gives the documentation pane the width of a narrow pane, whatever the
+ * window's: the agent column takes the rest. The stored layout is changed and
+ * the window loaded again, so the page draws at that width from the start;
+ * maximized, the page still has the whole window.
  */
 export async function paneWidth(target: Page) {
-  await target.evaluate((share) => {
+  await target.evaluate((width) => {
+    const rail = document.querySelector(".rail")!.getBoundingClientRect().width;
+    const share = 1 - width / (window.innerWidth - rail);
     const stored = JSON.parse(
       localStorage.getItem("cadrumo-shell-layout") ?? "{}",
     ) as { layout?: Record<string, unknown> };
@@ -51,10 +53,10 @@ export async function paneWidth(target: Page) {
     // The window saves its own arrangement as it unloads; this page keeps
     // the one just stored instead.
     Storage.prototype.setItem = () => undefined;
-  }, AGENT_SHARE);
+  }, PANE_WIDTH);
   await target.reload();
 }
 
-// The agent's share that leaves the documentation what it had beside another
-// pane: 56 percent of what the default agent column leaves.
-const AGENT_SHARE = 1 - 0.76 * 0.56;
+// Under the width at which the calendar draws its months and its list side by
+// side (`--calendar-split`, 36rem), so it shows one of them at a time.
+const PANE_WIDTH = 524;

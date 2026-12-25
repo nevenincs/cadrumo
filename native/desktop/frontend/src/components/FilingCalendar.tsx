@@ -362,6 +362,18 @@ export function FilingCalendarView({
     [frame, scrollTo],
   );
 
+  /** Brings the chosen obligation back among the months, where the reader
+   * had it in view before they were laid out anew. */
+  const keepChosen = useCallback(() => {
+    const key = remembered.current.selected ?? null;
+    const scroller = column.current;
+    if (key === null || !chosenSeen.current || !scroller) return;
+    const part = root.current?.querySelector(chosenPart("months", key));
+    if (!part) return;
+    part.scrollIntoView({ block: "nearest" });
+    ours.current.set(scroller, scroller.scrollTop);
+  }, [remembered, root]);
+
   const shown = calendar !== null;
   useLayoutEffect(() => {
     const el = root.current;
@@ -402,6 +414,7 @@ export function FilingCalendarView({
       // reports the scroll that the new layout caused.
       if (changed) {
         restore("months");
+        keepChosen();
         restore("list");
       }
     };
@@ -413,7 +426,7 @@ export function FilingCalendarView({
     if (head.current) observer.observe(head.current);
     if (bar.current) observer.observe(bar.current);
     return () => observer.disconnect();
-  }, [root, splitAt, tallAt, shown, kept, restore]);
+  }, [root, splitAt, tallAt, shown, kept, restore, keepChosen]);
 
   // The obligation chosen, by Modelo and period, and which face it was
   // chosen in: the other face brings it into view.
@@ -553,11 +566,7 @@ export function FilingCalendarView({
         );
       if (had("months")) {
         if (!restore("months")) stands();
-        if (window && chosenSeen.current) {
-          window.scrollIntoView({ block: "nearest" });
-          const scroller = column.current;
-          if (scroller) ours.current.set(scroller, scroller.scrollTop);
-        }
+        keepChosen();
       } else if (!(window && bring("months", window, 48)) && !restore("months"))
         stands();
     }
@@ -580,6 +589,7 @@ export function FilingCalendarView({
     scrollTo,
     remember,
     restore,
+    keepChosen,
     remembered,
   ]);
   // The counts above the months come from the declarations list, which is
@@ -732,11 +742,12 @@ export function FilingCalendarView({
           <Alert
             key={attempt}
             tone="danger"
-            role="alert"
+            role="group"
             icon={<Icon name="alert" />}
             className="mx-4 mt-3 w-auto"
           >
-            <AlertTitle>{t("desktop.calendar.failed")}</AlertTitle>
+            {/* Only the sentence is announced, not the code under it. */}
+            <AlertTitle role="alert">{t("desktop.calendar.failed")}</AlertTitle>
             <span data-calendar-failure="" className="text-muted-foreground">
               {state.words ??
                 t("desktop.operations.error_code", { code: state.code })}
