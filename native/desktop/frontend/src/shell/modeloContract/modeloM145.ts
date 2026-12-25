@@ -24,6 +24,26 @@ import type {
 export type ExportEncoding = "ascii" | "cp1252" | "iso-8859-1" | "iso-8859-15";
 
 /**
+ * One stored value that is used as it stands and that a person should check.
+ *
+ * `ambiguous_amount` is an amount whose point could also separate thousands,
+ * such as `84.500`. `read_as` is the amount in euros it is read as, and
+ * `message` says so in the worker's language.
+ */
+export type M145CommunicationAdvisory = {
+  kind: M145CommunicationAdvisoryKind;
+  casilla_id: CasillaId;
+  read_as: string;
+  message: string;
+};
+
+/**
+ * What a stored communication record holds that a person should look at; none
+ * of it stops the record.
+ */
+export type M145CommunicationAdvisoryKind = "ambiguous_amount";
+
+/**
  * Sensitive create intent held only as a secure operation reference.
  *
  * The record it creates is a local draft in the `created` state. `actor` is
@@ -66,6 +86,7 @@ export type M145CommunicationExportProjection = {
   byte_length: number;
   payload_sha256: ContentDigest;
   payload_text: string;
+  advisories: M145CommunicationAdvisory[];
   legal_refs: LegalRefId[];
   source_refs: SourceRefId[];
 };
@@ -163,6 +184,7 @@ export type M145CommunicationRecordProjection = {
   delivered_to_payer_at: string | null;
   locally_completed_at: string | null;
   note: string | null;
+  advisories: M145CommunicationAdvisory[];
 };
 
 /**
@@ -235,6 +257,7 @@ export type M145CommunicationValidationProjection = {
   valid: boolean;
   issue_count: number;
   issues: M145CommunicationValidationIssueProjection[];
+  advisories: M145CommunicationAdvisory[];
   legal_refs: LegalRefId[];
   source_refs: SourceRefId[];
 };

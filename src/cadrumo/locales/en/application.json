@@ -1766,6 +1766,7 @@
 "application.modelo.errors.m036_declaration_after_baja": "Nothing was recorded for the Modelo 036 declaration %{declaration_id}: the latest declaration on record, %{prior_declaration_id}, is a baja, which closes the registration, and a %{requested_event_kind} cannot follow it. Record a new alta first to open a registration.",
 "application.modelo.errors.m036_declaration_profile_bucket_mismatch": "The M036 declaration names a different profile than the bucket it would be recorded in",
 "application.modelo.errors.m036_declaration_without_alta": "Nothing was recorded for the Modelo 036 declaration %{declaration_id}: no alta is on record, so a %{requested_event_kind} has no registration to change. Record the alta first.",
+"application.modelo.errors.m145_amount_not_canonical": "%{boxes}: write the amount in euros without a thousands separator and with a decimal point, for example 84.50 or 84500. Nothing was saved.",
 "application.modelo.errors.m145_application_surfaces_mismatch": "The registry's application links for Modelo 145 do not match the payer-communication contract, so the communication record cannot be used. This is a registry defect; nothing you can change repairs it.",
 "application.modelo.errors.m145_delivery_blocked_by_validation": "The Modelo 145 communication record has validation issues (%{issue_count}), so it cannot be marked as delivered to the payer. State the record again with corrected values.",
 "application.modelo.errors.m145_export_blocked_by_validation": "The Modelo 145 communication record has validation issues (%{issue_count}), so it cannot be exported. State the record again with corrected values.",
@@ -2114,6 +2115,7 @@
 "application.modelo.lifecycle.refusal.edit_unavailable": "This declaration offers no editable values right now; recalculate or reopen it before editing.",
 "application.modelo.lifecycle.refusal.export_destination_required": "Enter an export destination path.",
 "application.modelo.lifecycle.refusal.verification_required": "Check this calculation before recording the filing.",
+"application.modelo.m145_advisory.ambiguous_amount": "%{box}: the point in the stored amount could separate thousands or decimals. It is read as %{amount} euros. If that is not the amount you meant, create the communication again with the right one.",
 "application.modelo.profile_binding.errors.boolean_value_channel_mismatch": "The profile fact for value source {binding_id} is boolean, but the source declares the {declared_channel} value channel.",
 "application.modelo.profile_binding.errors.boolean_value_type_invalid": "The profile fact for boolean value source {binding_id} is not boolean; received value type {value_type}.",
 "application.modelo.profile_binding.errors.channel_declaration_conflict": "Value source {binding_id} declares the {declared_channel} channel, which conflicts with consumer channel {consumer_channel}.",
@@ -2931,5 +2933,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d9e12d080eb9810b16708ef75b02e47e4d4c146cbca05c5e5b747aa2f11baaba"
+"source_sha256": "e108fbf20649fd66e97b65ce52c973edd5d719a9cd1356e80659820f1e6778f1"
 }

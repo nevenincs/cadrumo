@@ -21,6 +21,8 @@ import pytest
 
 from ....application.modelo.m145_communication_period import M145CommunicationPeriod
 from ....application.modelo.m145_communication_records import (
+    M145CommunicationAdvisory,
+    M145CommunicationAdvisoryKind,
     M145CommunicationExportResult,
     M145CommunicationRecord,
     M145CommunicationRecordState,
@@ -81,6 +83,21 @@ def test_m145_record_rendering_projects_payload_and_lines() -> None:
         f"created_at\t{_CREATED_AT.isoformat()}",
         "note\toperator note",
     ]
+
+
+def test_m145_record_rendering_shows_the_amount_to_check_and_what_it_is_read_as() -> None:
+    advisory = M145CommunicationAdvisory(
+        kind=M145CommunicationAdvisoryKind.AMBIGUOUS_AMOUNT,
+        casilla_id="pension-compensatoria.importe-anual",
+        read_as="84.50",
+        message="read as 84.50 euros",
+    )
+
+    payload = m145_record_result_payload(operation="modelo.m145.create", record=_record(), advisories=(advisory,))
+    lines = m145_record_result_lines(operation="modelo.m145.create", record=_record(), advisories=(advisory,))
+
+    assert [item.model_dump(mode="json") for item in payload.advisories] == [advisory.model_dump(mode="json")]
+    assert lines[-1] == "advisory\tambiguous_amount\tpension-compensatoria.importe-anual\tread as 84.50 euros"
 
 
 def test_m145_validation_rendering_keeps_issue_rows_visible() -> None:

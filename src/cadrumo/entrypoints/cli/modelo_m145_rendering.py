@@ -27,6 +27,7 @@ import typer
 
 from .common import emit_envelope
 from .modelo_results_m145 import (
+    M145CommunicationAdvisoryPayload,
     M145CommunicationExportResultPayload,
     M145CommunicationRecordPayload,
     M145CommunicationRecordResult,
@@ -35,6 +36,7 @@ from .modelo_results_m145 import (
 
 if TYPE_CHECKING:
     from ...application.modelo.m145_communication_records import (
+        M145CommunicationAdvisory,
         M145CommunicationExportResult,
         M145CommunicationRecord,
         M145CommunicationValidationResult,
@@ -47,15 +49,21 @@ type M145RecordOperation = Literal[
 ]
 
 
+def _advisory_lines(advisories: tuple[M145CommunicationAdvisory, ...]) -> list[str]:
+    return [f"advisory\t{item.kind.value}\t{item.casilla_id}\t{item.message}" for item in advisories]
+
+
 def m145_record_result_payload(
     *,
     operation: M145RecordOperation,
     record: M145CommunicationRecord,
+    advisories: tuple[M145CommunicationAdvisory, ...] = (),
 ) -> M145CommunicationRecordResult:
     """Project one communication record mutation into its JSON payload."""
     return M145CommunicationRecordResult(
         operation=operation,
         record=M145CommunicationRecordPayload.from_record(record),
+        advisories=tuple(M145CommunicationAdvisoryPayload.from_advisory(item) for item in advisories),
     )
 
 
@@ -63,6 +71,7 @@ def m145_record_result_lines(
     *,
     operation: M145RecordOperation,
     record: M145CommunicationRecord,
+    advisories: tuple[M145CommunicationAdvisory, ...] = (),
 ) -> list[str]:
     """Project one communication record mutation into text output lines."""
     lines = [
@@ -82,6 +91,7 @@ def m145_record_result_lines(
         lines.append(f"locally_completed_at\t{record.locally_completed_at.isoformat()}")
     if record.note is not None:
         lines.append(f"note\t{record.note}")
+    lines.extend(_advisory_lines(advisories))
     return lines
 
 
@@ -90,13 +100,14 @@ def emit_m145_record_result(
     *,
     operation: M145RecordOperation,
     record: M145CommunicationRecord,
+    advisories: tuple[M145CommunicationAdvisory, ...] = (),
 ) -> None:
     """Emit one communication record mutation through the central envelope."""
     emit_envelope(
         ctx,
         command=operation,
-        result=m145_record_result_payload(operation=operation, record=record),
-        lines=m145_record_result_lines(operation=operation, record=record),
+        result=m145_record_result_payload(operation=operation, record=record, advisories=advisories),
+        lines=m145_record_result_lines(operation=operation, record=record, advisories=advisories),
     )
 
 
@@ -117,6 +128,7 @@ def m145_validation_result_lines(result: M145CommunicationValidationResult) -> l
     ]
     for issue in result.issues:
         lines.append(f"issue\t{issue.kind.value}\t{issue.casilla_id or ''}\t{issue.message}")
+    lines.extend(_advisory_lines(result.advisories))
     return lines
 
 
@@ -155,6 +167,7 @@ def m145_export_result_lines(
         f"byte_length\t{result.byte_length}",
         f"payload_sha256\t{result.payload_sha256}",
         f"payload_text\t{output_payload.payload_text}",
+        *_advisory_lines(result.advisories),
     ]
 
 

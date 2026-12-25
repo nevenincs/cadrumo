@@ -33,6 +33,7 @@ from ...domain.calculations.registry.ids import LegalRefId, RevisionId, SourceRe
 
 if TYPE_CHECKING:
     from ...application.modelo.m145_communication_records import (
+        M145CommunicationAdvisory,
         M145CommunicationExportResult,
         M145CommunicationRecord,
         M145CommunicationValidationIssue,
@@ -85,11 +86,31 @@ class M145CommunicationRecordPayload(OutputSchema):
         )
 
 
+class M145CommunicationAdvisoryPayload(OutputSchema):
+    """One stored value that is used as it stands and that a person should check."""
+
+    kind: str
+    casilla_id: CasillaId
+    read_as: str
+    message: str
+
+    @classmethod
+    def from_advisory(cls, advisory: M145CommunicationAdvisory) -> M145CommunicationAdvisoryPayload:
+        """Preserve one advisory with the words the worker served."""
+        return cls(
+            kind=advisory.kind.value,
+            casilla_id=advisory.casilla_id,
+            read_as=advisory.read_as,
+            message=advisory.message,
+        )
+
+
 class M145CommunicationRecordResult(OutputSchema):
     """Envelope payload for Modelo 145 local communication record mutations."""
 
     operation: str
     record: M145CommunicationRecordPayload
+    advisories: tuple[M145CommunicationAdvisoryPayload, ...] = ()
 
 
 class M145CommunicationValidationIssuePayload(OutputSchema):
@@ -129,6 +150,7 @@ class M145CommunicationValidationResultPayload(OutputSchema):
     valid: bool
     issue_count: int
     issues: tuple[M145CommunicationValidationIssuePayload, ...]
+    advisories: tuple[M145CommunicationAdvisoryPayload, ...] = ()
     legal_refs: tuple[LegalRefId, ...]
     source_refs: tuple[SourceRefId, ...]
 
@@ -146,6 +168,7 @@ class M145CommunicationValidationResultPayload(OutputSchema):
             valid=result.valid,
             issue_count=result.issue_count,
             issues=tuple(M145CommunicationValidationIssuePayload.from_issue(issue) for issue in result.issues),
+            advisories=tuple(M145CommunicationAdvisoryPayload.from_advisory(item) for item in result.advisories),
             legal_refs=tuple(result.legal_refs),
             source_refs=tuple(result.source_refs),
         )
@@ -168,6 +191,7 @@ class M145CommunicationExportResultPayload(OutputSchema):
     byte_length: int
     payload_sha256: str
     payload_text: str
+    advisories: tuple[M145CommunicationAdvisoryPayload, ...] = ()
     legal_refs: tuple[LegalRefId, ...]
     source_refs: tuple[SourceRefId, ...]
 
@@ -188,12 +212,14 @@ class M145CommunicationExportResultPayload(OutputSchema):
             byte_length=result.byte_length,
             payload_sha256=result.payload_sha256,
             payload_text=result.payload.decode(result.encoding),
+            advisories=tuple(M145CommunicationAdvisoryPayload.from_advisory(item) for item in result.advisories),
             legal_refs=tuple(result.legal_refs),
             source_refs=tuple(result.source_refs),
         )
 
 
 __all__ = [
+    "M145CommunicationAdvisoryPayload",
     "M145CommunicationExportResultPayload",
     "M145CommunicationRecordPayload",
     "M145CommunicationRecordResult",

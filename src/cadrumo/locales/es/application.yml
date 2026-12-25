@@ -3990,6 +3990,8 @@ application:
         Modelo 036 %{declaration_id}: no hay ninguna alta registrada, así que una
         %{requested_event_kind} no tiene ningún registro que cambiar. Registra primero
         el alta.'
+      m145_amount_not_canonical: '%{boxes}: escribe el importe en euros sin separador
+        de miles y con punto decimal, por ejemplo 84.50 o 84500. No se guardó nada.'
       m145_application_surfaces_mismatch: 'Los vínculos de aplicación que el registro
         declara para el modelo 145 no coinciden con el contrato de la comunicación
         al pagador, así que el registro de comunicación no puede usarse. Es un defecto
@@ -4988,6 +4990,10 @@ application:
           vuelve a calcularla o ábrela de nuevo antes de editar.
         export_destination_required: Introduce una ruta de destino para la exportación.
         verification_required: Comprueba este cálculo antes de registrar la presentación.
+    m145_advisory:
+      ambiguous_amount: '%{box}: el punto del importe guardado podría separar miles
+        o decimales. Se lee como %{amount} euros. Si no es el importe que querías
+        indicar, crea de nuevo la comunicación con el correcto.'
     profile_binding:
       errors:
         boolean_value_channel_mismatch: El dato del perfil para el origen de valor

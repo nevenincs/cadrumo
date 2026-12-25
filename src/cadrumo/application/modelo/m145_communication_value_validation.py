@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from decimal import InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from ...core.decimal.coercion import coerce_decimal_strict
+from ...core.decimal.grammar import (
+    CENT_FRACTION_DIGITS,
+    european_thousands_reading_is_ambiguous,
+    try_parse_canonical_decimal,
+)
+from ...core.decimal.request_text import request_decimal_text
 from ...core.errors.error_codes import resolve_error_message
 from ...core.identity.documents import IdentityError
+from ...core.money.rounding import CENT
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
@@ -47,12 +54,11 @@ def _integer_value_shape_issue(value: str) -> str | None:
 
 def _money_value_shape_issue(value: str) -> str | None:
     try:
-        # DECIMAL-TEXT-RATIONALE-M145-SHAPE-PREDICATE: inverted use --
-        # the result is discarded and only the raise is read, so this
-        # asks "is this parseable at all", not "what number is it".
-        # Routing it through the strict grammar would make the guard
-        # REFUSE more, which is the shape the rule-3 declarante-selector
-        # and Renta-WEB-oracle exemptions record.
+        # DECIMAL-TEXT-RATIONALE-M145-SHAPE-PREDICATE: this judges a record
+        # that is already stored, and only the raise is read. The strict
+        # grammar is applied where the amount is entered; applied here it would
+        # stop a stored communication from being exported or delivered. A
+        # stored amount that reads two ways is reported as an advisory.
         coerce_decimal_strict(value)
     except (InvalidOperation, ValueError) as exc:
         return f"value is not a valid decimal amount: {type(exc).__name__}"
@@ -82,6 +88,27 @@ def m145_value_shape_issue(casilla: CasillaDefinition, value: str, *, authority:
     return None if validator is None else validator(stripped)
 
 
+def m145_amount_may_be_entered(casilla: CasillaDefinition, value: str) -> bool:
+    """Whether a stated value is blank, no amount, or an amount in euros that reads one way only."""
+    if casilla.data_type != "money" or not value.strip():
+        return True
+    # The export takes the stored characters as they are, so an amount with spaces around it is refused too.
+    return (
+        value == value.strip()
+        and try_parse_canonical_decimal(value, signed=False, max_fraction_digits=CENT_FRACTION_DIGITS) is not None
+    )
+
+
+def m145_two_way_amount(casilla: CasillaDefinition, value: str) -> str | None:
+    """Return the amount a stored value is read as when its point could separate thousands, else ``None``."""
+    stripped = value.strip()
+    if casilla.data_type != "money" or not european_thousands_reading_is_ambiguous(stripped):
+        return None
+    amount = Decimal(stripped)
+    in_cents = amount.quantize(CENT)
+    return request_decimal_text(in_cents if in_cents == amount else amount)
+
+
 def m145_constraint_issue(casilla: CasillaDefinition, value: str) -> str | None:
     """Check the declared text and numeric constraints, preserving the page marker's wire token."""
     if casilla.constraints is None:
@@ -101,18 +128,10 @@ def m145_constraint_issue(casilla: CasillaDefinition, value: str) -> str | None:
     if casilla.data_type not in {"integer", "money"}:
         return None
     try:
-        # DECIMAL-TEXT-RATIONALE-M145-CONSTRAINT-RESIDUAL: declared as a
-        # residual, not as clean. Unlike its shape-predicate sibling above this
-        # one READS the parsed magnitude, and the value is operator-written, so
-        # a Spanish ``1.000`` is compared as one euro against the casilla's
-        # constraint. It is bounded rather than harmless: the output is a
-        # validation issue, never a declared amount, and Modelo 145 is a
-        # communication to the payer that this application does not file.
-        # The coherent fix belongs to the shape predicate above -- refusing the
-        # ambiguous form before it reaches any comparison -- because narrowing
-        # only here would turn an ambiguous value into no constraint check at
-        # all, which is a silent pass rather than a refusal. That is a change to
-        # what Modelo 145 accepts and needs its own decision.
+        # DECIMAL-TEXT-RATIONALE-M145-CONSTRAINT-STORED: a stored amount is
+        # compared as the export reads it, so a ``1.000`` stored before entry
+        # refused it counts as one euro here and in the exported bytes alike,
+        # and the record's advisory names it.
         numeric = coerce_decimal_strict(value)
     except (InvalidOperation, ValueError):
         return None

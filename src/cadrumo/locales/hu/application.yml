@@ -3959,6 +3959,8 @@ application:
         semmi sem lett rögzítve: nincs rögzített bejelentés (alta), így a(z) %{requested_event_kind}
         nem módosíthat semmilyen nyilvántartásba vételt. Előbb rögzítsd a bejelentést
         (alta).'
+      m145_amount_not_canonical: '%{boxes}: az összeget euróban add meg, ezres elválasztó
+        nélkül és tizedesponttal, például 84.50 vagy 84500. Nem történt mentés.'
       m145_application_surfaces_mismatch: A nyilvántartás 145-ös modellhez rögzített
         alkalmazási kapcsolatai nem egyeznek a kifizetőnek szóló közlés szerződésével,
         ezért a közlési rekord nem használható. Ez a nyilvántartás hibája, semmi,
@@ -4944,6 +4946,10 @@ application:
           szerkesztés előtt számítsd újra, vagy nyisd meg újra.
         export_destination_required: Add meg az exportálás célhelyének elérési útját.
         verification_required: A benyújtás rögzítése előtt ellenőrizd ezt a számítást.
+    m145_advisory:
+      ambiguous_amount: '%{box}: a tárolt összegben lévő pont ezreseket vagy tizedeseket
+        is elválaszthat. A program %{amount} euróként értelmezi. Ha nem ezt az összeget
+        akartad megadni, hozd létre újra a közlést a helyes összeggel.'
     profile_binding:
       errors:
         boolean_value_channel_mismatch: A(z) {binding_id} értékforrás profiladata

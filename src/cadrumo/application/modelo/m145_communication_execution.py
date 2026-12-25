@@ -70,6 +70,7 @@ from .m145_communication_records import (
     M145CommunicationValidationResult,
     create_m145_communication_record,
     export_m145_communication_record,
+    m145_communication_record_advisories,
     mark_m145_communication_record_delivered_to_payer,
     mark_m145_communication_record_locally_completed,
     validate_m145_communication_record,
@@ -541,7 +542,9 @@ class M145CommunicationExecutor:
     ) -> str:
         if isinstance(value, M145CommunicationRecord):
             projected: M145CommunicationOutputProjection = M145CommunicationRecordProjection.from_record(
-                value, authority=context.authority_operation
+                value,
+                authority=context.authority_operation,
+                advisories=m145_communication_record_advisories(value, operation=context.authority_operation),
             )
         elif isinstance(value, M145CommunicationValidationResult):
             projected = M145CommunicationValidationProjection.from_result(value, authority=context.authority_operation)

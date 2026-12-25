@@ -3820,6 +3820,9 @@ application:
       m036_declaration_without_alta: 'Nothing was recorded for the Modelo 036 declaration
         %{declaration_id}: no alta is on record, so a %{requested_event_kind} has
         no registration to change. Record the alta first.'
+      m145_amount_not_canonical: '%{boxes}: write the amount in euros without a thousands
+        separator and with a decimal point, for example 84.50 or 84500. Nothing was
+        saved.'
       m145_application_surfaces_mismatch: The registry's application links for Modelo
         145 do not match the payer-communication contract, so the communication record
         cannot be used. This is a registry defect; nothing you can change repairs
@@ -4761,6 +4764,10 @@ application:
           or reopen it before editing.
         export_destination_required: Enter an export destination path.
         verification_required: Check this calculation before recording the filing.
+    m145_advisory:
+      ambiguous_amount: '%{box}: the point in the stored amount could separate thousands
+        or decimals. It is read as %{amount} euros. If that is not the amount you
+        meant, create the communication again with the right one.'
     profile_binding:
       errors:
         boolean_value_channel_mismatch: The profile fact for value source {binding_id}
