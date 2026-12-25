@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import JsonValue
 
 from cadrumo.application.operations.capabilities import OperationConflictScope
+from cadrumo.application.operations.definition_wording import served_operation_name
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
@@ -400,9 +401,15 @@ def described_reply(
     payload names come from the published authority and the installed
     package, so they are the same with a session and without one. Each is
     long, so it is served to a call that asks for it, and ``on_request`` names
-    what this operation has and the call did not ask for.
+    what this operation has and the call did not ask for. ``name`` is what a
+    person reads for the operation, in ``language``.
     """
-    reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
+    name = served_operation_name(description.contract.definition_id, language=language)
+    reply: dict[str, Any] = {
+        "outcome": "described",
+        **({} if name is None else {"name": name}),
+        "description": public_value(description),
+    }
     # The fingerprinted schema carries no prose; its words are served in the reader's language.
     reply["description"]["request_json_schema"] = worded_request_schema(
         description.contract.definition_id, described_request_schema(description.request_json_schema), language=language

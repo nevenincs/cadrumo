@@ -1771,6 +1771,7 @@
 "application.modelo.errors.m036_declaration_after_baja": "No s'ha registrat res de la declaració del Modelo 036 %{declaration_id}: l'última declaració registrada, %{prior_declaration_id}, és una baixa (baja), que tanca el registre, i una %{requested_event_kind} no pot seguir-la. Registra primer una nova alta per obrir un registre.",
 "application.modelo.errors.m036_declaration_profile_bucket_mismatch": "La declaració del model 036 indica un perfil diferent del bucket on es registraria",
 "application.modelo.errors.m036_declaration_without_alta": "No s'ha registrat res de la declaració del Modelo 036 %{declaration_id}: no hi ha cap alta registrada, així que una %{requested_event_kind} no té cap registre que canviar. Registra primer l'alta.",
+"application.modelo.errors.m145_amount_not_canonical": "%{boxes}: escriu l'import en euros sense separador de milers i amb punt decimal, per exemple 84.50 o 84500. No s'ha desat res.",
 "application.modelo.errors.m145_application_surfaces_mismatch": "Els vincles d'aplicació que el registre declara per al model 145 no coincideixen amb el contracte de la comunicació al pagador, així que el registre de comunicació no es pot fer servir. És un defecte del registre: res del que facis no el repara.",
 "application.modelo.errors.m145_delivery_blocked_by_validation": "El registre de comunicació del model 145 té incidències de validació (%{issue_count}), així que no es pot marcar com a lliurat al pagador. Indica de nou el registre amb els valors corregits.",
 "application.modelo.errors.m145_export_blocked_by_validation": "El registre de comunicació del model 145 té incidències de validació (%{issue_count}), així que no es pot exportar. Indica de nou el registre amb els valors corregits.",
@@ -2119,6 +2120,7 @@
 "application.modelo.lifecycle.refusal.edit_unavailable": "Aquesta declaració no ofereix valors editables ara mateix; torna-la a calcular o torna-la a obrir abans d'editar.",
 "application.modelo.lifecycle.refusal.export_destination_required": "Introdueix un camí de destinació per a l'exportació.",
 "application.modelo.lifecycle.refusal.verification_required": "Comprova aquest càlcul abans de registrar la presentació.",
+"application.modelo.m145_advisory.ambiguous_amount": "%{box}: el punt de l'import desat podria separar milers o decimals. Es llegeix com a %{amount} euros. Si no és l'import que volies indicar, crea de nou la comunicació amb el correcte.",
 "application.modelo.profile_binding.errors.boolean_value_channel_mismatch": "La dada del perfil per a l'origen de valor {binding_id} és booleana, però l'origen declara el canal de valor {declared_channel}.",
 "application.modelo.profile_binding.errors.boolean_value_type_invalid": "La dada del perfil per a l'origen de valor booleà {binding_id} no és booleana; s'ha rebut el tipus {value_type}.",
 "application.modelo.profile_binding.errors.channel_declaration_conflict": "L'origen de valor {binding_id} declara el canal {declared_channel}, incompatible amb el canal consumidor {consumer_channel}.",
@@ -2937,5 +2939,5 @@
 "application.workflow.steps.workflow_failure": "No s'ha pogut completar el flux de treball."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "051f025a72e6b463d5a8601243aafcc774ed1e0cd248e5039cfeeac65884aec0"
+"source_sha256": "dcbe7271b7a7a73fcbcd226b539ca702f423ca9feff82114e54c8359c1060d3c"
 }

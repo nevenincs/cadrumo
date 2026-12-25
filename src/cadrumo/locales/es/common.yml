@@ -8754,8 +8754,8 @@ operation:
         request:
           field:
             amount:
-              description: 'La magnitud del movimiento, nunca negativa: direction
-                indica en qué sentido fue el dinero. Todos los importes aquí admiten
+              description: 'La magnitud del movimiento, nunca negativa: el sentido
+                indica si el dinero entró o salió. Todos los importes aquí admiten
                 como máximo dos decimales.'
             art_104_tres_exclusion:
               description: Por qué la operación queda fuera del porcentaje de prorrata,
@@ -12982,6 +12982,13 @@ transactions:
     message_082074: Transacción duplicada ya presente en el libro mayor.
     message_185962: El archivo de origen no contiene transacciones válidas.
     message_829073: 'Posible hueco en el historial: más de 35 días entre transacciones.'
+    mixed_number_format:
+      comma: Algunos importes de este extracto usan coma decimal y otros, punto decimal.
+        Todos se leyeron como si usaran coma decimal. Comprueba los importes con tu
+        extracto.
+      point: Algunos importes de este extracto usan coma decimal y otros, punto decimal.
+        Todos se leyeron como si usaran punto decimal. Comprueba los importes con
+        tu extracto.
     paged_refusal_remedy: 'No importado: un PDF no se puede corregir. Importa ese
       periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
       a mano.'

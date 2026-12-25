@@ -373,6 +373,7 @@ export function importOperations(
       statement_accounts: statements,
       registered_own_account_id: registered,
       preview_files: previews,
+      mixed_number_formats: [],
     };
   }
 

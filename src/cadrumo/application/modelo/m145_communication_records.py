@@ -35,16 +35,18 @@ from typing import TYPE_CHECKING, Annotated
 from pydantic import BaseModel, Field, NonNegativeInt, TypeAdapter, field_validator, model_validator
 
 from ...core.casilla_id import CasillaId, validated_casilla_id_map
+from ...core.decimal.grammar import DECIMAL_TEXT_MAX_LENGTH
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.export_layout_format import ExportLayoutFormat
 from ...core.filing_year import FilingYear
 from ...core.hashing import content_hash_hex, sha256_hex
 from ...core.hex import Hex64Str
+from ...core.i18n.render import tr
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.logging import get_logger
 from ...core.modelo import Modelo
-from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
@@ -66,6 +68,7 @@ from ...domain.filing.errors import FilingExportError
 from ...domain.modelos.errors import ModeloError, ModeloExportError
 from ..calculations.revision_carry_gate import revision_carry_outcome
 from ..filing.shared_owner_refusal import refuse_written_shared_owners
+from ..operations.error_detail import served_words_language
 from .m145_communication import (
     M145_COMMUNICATION_SERVICE_OWNER,
     build_m145_communication_service_contract,
@@ -74,11 +77,14 @@ from .m145_communication_period import M145CommunicationPeriod
 from .m145_communication_records_ports import M145CommunicationRecordsPorts
 from .m145_communication_refusal_doors import m145_record_decision_verdict, m145_registry_defect_verdict
 from .m145_communication_value_validation import (
+    m145_amount_may_be_entered,
     m145_constraint_issue,
+    m145_two_way_amount,
     m145_value_shape_issue,
 )
 from .modelo_bucket_events import build_modelo_bucket_event, emit_modelo_bucket_event
 from .ports import FicheroBoeRecordRenderer
+from .work_form_localization import localized_casilla_label, unnamed_casilla_label
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -158,6 +164,28 @@ class M145CommunicationValidationIssue(BaseModel):
     source_refs: tuple[str, ...] = ()
 
 
+class M145CommunicationAdvisoryKind(StrEnum):
+    """What a stored communication record holds that a person should look at; none of it stops the record."""
+
+    AMBIGUOUS_AMOUNT = "ambiguous_amount"
+
+
+class M145CommunicationAdvisory(BaseModel):
+    """One stored value that is used as it stands and that a person should check.
+
+    ``ambiguous_amount`` is an amount whose point could also separate thousands,
+    such as ``84.500``. ``read_as`` is the amount in euros it is read as, and
+    ``message`` says so in the worker's language.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    kind: M145CommunicationAdvisoryKind
+    casilla_id: CasillaId
+    read_as: str = Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LENGTH)
+    message: str = Field(min_length=1, max_length=1024)
+
+
 class M145CommunicationValidationResult(BaseModel):
     """Registry-backed validation result for one local communication record."""
 
@@ -177,6 +205,7 @@ class M145CommunicationValidationResult(BaseModel):
     valid: bool
     issue_count: NonNegativeInt
     issues: tuple[M145CommunicationValidationIssue, ...]
+    advisories: tuple[M145CommunicationAdvisory, ...] = ()
     legal_refs: tuple[str, ...]
     source_refs: tuple[str, ...]
 
@@ -209,6 +238,7 @@ class M145CommunicationExportResult(BaseModel):
     byte_length: int = Field(ge=1)
     payload_sha256: ContentDigest
     payload: bytes
+    advisories: tuple[M145CommunicationAdvisory, ...] = ()
     legal_refs: tuple[str, ...]
     source_refs: tuple[str, ...]
 
@@ -643,8 +673,76 @@ def validate_m145_communication_record(
         valid=not result_issues,
         issue_count=len(result_issues),
         issues=result_issues,
+        advisories=m145_communication_record_advisories(record, operation=operation),
         legal_refs=revision_legal_refs,
         source_refs=revision_source_refs,
+    )
+
+
+def m145_communication_record_advisories(
+    record: M145CommunicationRecord,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[M145CommunicationAdvisory, ...]:
+    """Name every stored amount that could be read two ways, with the amount it is read as."""
+    casillas = casillas_by_id(
+        snapshot_for_scope(
+            communication_year=record.communication_year,
+            period_token=record.period_token,
+            operation=operation,
+        ).revision
+    )
+    advisories: list[M145CommunicationAdvisory] = []
+    for casilla_id, value in sorted(record.field_values.items()):
+        casilla = casillas.get(casilla_id)
+        read_as = None if casilla is None else m145_two_way_amount(casilla, value)
+        if casilla is None or read_as is None:
+            continue
+        advisories.append(
+            M145CommunicationAdvisory(
+                kind=M145CommunicationAdvisoryKind.AMBIGUOUS_AMOUNT,
+                casilla_id=casilla_id,
+                read_as=read_as,
+                message=tr(
+                    "application.modelo.m145_advisory.ambiguous_amount",
+                    box=_m145_box_words(casilla, communication_year=record.communication_year),
+                    amount=read_as,
+                    locale=served_words_language().value,
+                ),
+            )
+        )
+    return tuple(advisories)
+
+
+def _m145_box_words(casilla: CasillaDefinition, *, communication_year: int) -> str:
+    language = served_words_language()
+    label = localized_casilla_label(casilla, language, ejercicio=communication_year)
+    return (label or unnamed_casilla_label(language)).text
+
+
+def _require_m145_entered_amounts(
+    field_values: Mapping[CasillaId, str],
+    revision: ModeloRevision,
+    *,
+    communication_year: int,
+) -> None:
+    """Refuse a stated amount that is not written the one way every amount is entered."""
+    casillas = casillas_by_id(revision)
+    refused = tuple(
+        casillas[casilla_id]
+        for casilla_id, value in field_values.items()
+        if not m145_amount_may_be_entered(casillas[casilla_id], value)
+    )
+    if not refused:
+        return
+    _LOGGER.warning("m145 communication record create refused amount_count=%d", len(refused))
+    casilla_ids = ", ".join(casilla.id for casilla in refused)
+    boxes = ", ".join(_m145_box_words(casilla, communication_year=communication_year) for casilla in refused)
+    raise M145CommunicationRecordValidationError(
+        tr("application.modelo.errors.m145_amount_not_canonical", locale=served_words_language().value, boxes=boxes),
+        translated_message="application.modelo.errors.m145_amount_not_canonical",
+        context={"boxes": boxes, "casilla_ids": casilla_ids},
+        precondition_verdict=m145_record_decision_verdict("record_amounts", {"casilla_ids": casilla_ids}),
     )
 
 
@@ -955,6 +1053,7 @@ def export_m145_communication_record(
         byte_length=len(payload),
         payload_sha256=sha256_hex(payload),
         payload=payload,
+        advisories=validation.advisories,
         legal_refs=tuple(sorted(layout.legal_refs)),
         source_refs=tuple(sorted(layout.source_refs)),
     )
@@ -1134,8 +1233,9 @@ def create_m145_communication_record(
 
     Creation stores the operator-provided registry casilla values as a local
     payer communication record. It validates that every value is keyed by a
-    casilla declared in the active Modelo 145 registry revision, persists the
-    local record, and emits the communication-created bucket event.
+    casilla declared in the active Modelo 145 registry revision and that every
+    amount is written so that it reads one way only, persists the local record,
+    and emits the communication-created bucket event.
     """
     snapshot = _snapshot_for_command(command, operation=operation)
     field_values = dict(sorted(command.field_values.items()))
@@ -1153,6 +1253,7 @@ def create_m145_communication_record(
                 "record_casillas", {"unknown_casilla_count": len(unknown)}
             ),
         )
+    _require_m145_entered_amounts(field_values, snapshot.revision, communication_year=command.communication_year)
 
     record_id = derive_m145_communication_record_id(
         bucket_id=bucket_id,
@@ -1203,6 +1304,8 @@ def create_m145_communication_record(
 
 
 __all__ = [
+    "M145CommunicationAdvisory",
+    "M145CommunicationAdvisoryKind",
     "M145CommunicationCreateCommand",
     "M145CommunicationExportResult",
     "M145CommunicationFieldValue",
@@ -1221,6 +1324,7 @@ __all__ = [
     "create_m145_communication_record",
     "derive_m145_communication_record_id",
     "export_m145_communication_record",
+    "m145_communication_record_advisories",
     "m145_communication_record_object_key",
     "mark_m145_communication_record_delivered_to_payer",
     "mark_m145_communication_record_locally_completed",

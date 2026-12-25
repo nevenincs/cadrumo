@@ -8,6 +8,7 @@ from typing import override
 
 import pytest
 
+from ....core.decimal.grammar import DecimalSeparatorValue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.errors import TransactionValidationError
 from ..actions_import import LedgerProviderID, resolve_financial_provider
@@ -32,6 +33,10 @@ class _FinancialProviderFake(FinancialProviderProtocol):
 
     @override
     def set_aside_rows(self) -> tuple[LedgerImportRowFinding, ...]:
+        raise AssertionError("provider ingestion is outside this dispatch test")
+
+    @override
+    def mixed_decimal_separator(self) -> DecimalSeparatorValue | None:
         raise AssertionError("provider ingestion is outside this dispatch test")
 
 

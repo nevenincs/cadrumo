@@ -297,6 +297,7 @@ export const SCENARIOS: readonly Scenario[] = [
     title: "AEAT data: what was brought and when",
     summary:
       "Open AEAT data from the palette: six areas, each with its state, its date and the counts it serves. Bringing data is recorded and changes nothing.",
+    censo: "ready",
     signIn: {
       status: { ...signedOut, state: "present" },
       profile: "Ana Soler",
@@ -324,6 +325,7 @@ export const SCENARIOS: readonly Scenario[] = [
       "Update from AEAT stops for the missing browser, installs it, and goes on by itself.",
     aeatUpdate: { before: "browser_missing" },
     setup: "fresh",
+    censo: "ready",
     signIn: {
       status: { ...signedOut, state: "present" },
       profile: "Ana Soler",
@@ -351,6 +353,7 @@ export const SCENARIOS: readonly Scenario[] = [
     summary:
       "Update from AEAT waits for the Cl@ve approval on the phone; approving carries the update on, and cancelling leaves it.",
     aeatUpdate: { before: "phone" },
+    censo: "ready",
     signIn: {
       status: { ...signedOut, state: "present" },
       profile: "Ana Soler",
@@ -463,7 +466,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: "aeat-sync-refresh-failed",
     title: "AEAT data: a saved-results refresh fails",
     summary:
-      "The second local read fails; reloading recovers the saved results.",
+      "The local read after a retry fails; reloading recovers the saved results.",
     aeatUpdate: { run: "partial_failure", results: "refresh_failed" },
     signIn: {
       status: { ...signedOut, state: "present" },

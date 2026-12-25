@@ -23,6 +23,7 @@ from typing import Final, NamedTuple
 
 from pydantic import ValidationError
 
+from ...core.decimal.grammar import DecimalSeparatorValue
 from ...core.directory_scan import DirectoryEntryKind, scan_directory
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.errors.severity import BaseSeverity
@@ -204,6 +205,8 @@ class _PreparedSourceImport(NamedTuple):
     """The canonical IBAN the whole statement names, held privately; never projected whole."""
     set_aside_rows: tuple[LedgerImportRowFinding, ...] = ()
     """The rows the statement prints that move no money, so they are named rather than imported."""
+    mixed_decimal_separator: DecimalSeparatorValue | None = None
+    """The separator every amount was read with, only when the statement prints both."""
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -597,6 +600,7 @@ def _prepare_source_import(
         source_verification=source_verification,
         statement_account=statement_account,
         set_aside_rows=provider.set_aside_rows(),
+        mixed_decimal_separator=provider.mixed_decimal_separator(),
     )
 
 

@@ -304,6 +304,7 @@ class FinancialProvider(ABC):
     verification_source: ClassVar[CorpusVerificationSource]
     provisional_pending_specimen: ClassVar[bool]
     _set_aside_rows: tuple[LedgerImportRowFinding, ...] = ()
+    _mixed_decimal_separator: DecimalSeparatorValue | None = None
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         """Enforce corpus-discipline declarations at subclass definition time.
@@ -415,6 +416,18 @@ class FinancialProvider(ABC):
     def record_set_aside_rows(self, rows: tuple[LedgerImportRowFinding, ...]) -> None:
         """Record the rows the ingest in progress sets aside, for :meth:`set_aside_rows`."""
         self._set_aside_rows = rows
+
+    def mixed_decimal_separator(self) -> DecimalSeparatorValue | None:
+        """The separator the last :meth:`ingest` read every amount with, only when its table prints both.
+
+        A table that writes some amounts ``1.234,50`` and others ``1,234.50``
+        is read by its majority; naming the separator lets the import say so.
+        """
+        return self._mixed_decimal_separator
+
+    def record_mixed_decimal_separator(self, separator: DecimalSeparatorValue | None) -> None:
+        """Record what :meth:`mixed_decimal_separator` answers for the ingest in progress."""
+        self._mixed_decimal_separator = separator
 
     def _read_source_bytes(self, path: Path) -> bytes:
         """Read raw source bytes after enforcing adapter input safety guards.

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ...core.i18n.render import tr
-from ...core.i18n.translatable import Translatable
+from ...core.i18n.render import tr as render_text
+from ...core.i18n.translatable import Translatable as tr
 from ...domain.user_profile.labels import profile_field_label_key
 from ..user_profile.fact_reading import ProfileFieldValueRefusalKind, ProfileFieldValueRefusedError
 from ..user_profile.governed_profile_rows import DESCENDANT_COUNT_PATH, DESCENDANT_OBJECT_PATH
@@ -27,8 +27,8 @@ def build_descendant_count_question(natural_person: WizardCondition) -> WizardQu
         id=DESCENDANTS_COUNT_PAGE_ID,
         profile_key=DESCENDANT_COUNT_PATH,
         widget=WizardWidget.INTEGER,
-        prompt=Translatable("wizard.setup.descendientes.count.prompt"),
-        help=Translatable("wizard.setup.descendientes.count.answer_help"),
+        prompt=tr("wizard.setup.descendientes.count.prompt"),
+        help=tr("wizard.setup.descendientes.count.answer_help"),
         required=False,
         visible_when=natural_person,
         answer_type=int,
@@ -59,9 +59,9 @@ def admit_descendant_count_answer(supplied: Mapping[str, str], current_values: M
         return
     raise ProfileFieldValueRefusedError(
         path=DESCENDANT_COUNT_PATH,
-        field_label=tr(_label_key(DESCENDANT_COUNT_PATH)),
+        field_label=render_text(_label_key(DESCENDANT_COUNT_PATH)),
         kind=ProfileFieldValueRefusalKind.GOVERNED_ROW,
-        door=tr(_label_key(DESCENDANT_OBJECT_PATH)),
+        door=render_text(_label_key(DESCENDANT_OBJECT_PATH)),
     )
 
 

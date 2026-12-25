@@ -138,6 +138,7 @@ export type LedgerImportFileRefusal = {
   row_findings: LedgerImportRowFinding[];
   statement_problems: LedgerImportStatementProblem[];
   finding_words: string[];
+  mixed_decimal_separator: "," | "." | null;
   remedy_words: string | null;
   invalid_row_count: number;
   valid_row_count: number;
@@ -161,6 +162,21 @@ export type LedgerImportLikelyDuplicateMatch = {
   matched_transaction_id: string;
   matched_row: number | null;
   rule: LedgerImportDuplicateRule;
+};
+
+/**
+ * One read file that writes some amounts with a decimal comma and others with
+ * a decimal point.
+ *
+ * `decimal_separator` is the one every amount was read with, so an amount
+ * written the other way may have been read wrongly. `words` says so in the
+ * worker's language.
+ */
+export type LedgerImportMixedNumberFormat = {
+  file_index: number;
+  file_name: string;
+  decimal_separator: "," | ".";
+  words: string;
 };
 
 /**
@@ -266,6 +282,7 @@ export type LedgerImportResultProjection = {
   rows_without_rate: LedgerImportUnconvertedRow[];
   rows_without_rate_count: number;
   rows_without_rate_words: string[];
+  mixed_number_formats: LedgerImportMixedNumberFormat[];
   own_account_choices: LedgerImportOwnAccountChoice[];
 };
 

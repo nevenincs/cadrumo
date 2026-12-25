@@ -1771,6 +1771,7 @@
 "application.modelo.errors.m036_declaration_after_baja": "No se ha registrado nada de la declaración del Modelo 036 %{declaration_id}: la última declaración registrada, %{prior_declaration_id}, es una baja, que cierra el registro, y una %{requested_event_kind} no puede seguirla. Registra primero una nueva alta para abrir un registro.",
 "application.modelo.errors.m036_declaration_profile_bucket_mismatch": "La declaración del modelo 036 indica un perfil distinto del bucket en el que se registraría",
 "application.modelo.errors.m036_declaration_without_alta": "No se ha registrado nada de la declaración del Modelo 036 %{declaration_id}: no hay ninguna alta registrada, así que una %{requested_event_kind} no tiene ningún registro que cambiar. Registra primero el alta.",
+"application.modelo.errors.m145_amount_not_canonical": "%{boxes}: escribe el importe en euros sin separador de miles y con punto decimal, por ejemplo 84.50 o 84500. No se guardó nada.",
 "application.modelo.errors.m145_application_surfaces_mismatch": "Los vínculos de aplicación que el registro declara para el modelo 145 no coinciden con el contrato de la comunicación al pagador, así que el registro de comunicación no puede usarse. Es un defecto del registro: nada de lo que hagas lo repara.",
 "application.modelo.errors.m145_delivery_blocked_by_validation": "El registro de comunicación del modelo 145 tiene incidencias de validación (%{issue_count}), así que no puede marcarse como entregado al pagador. Indica de nuevo el registro con los valores corregidos.",
 "application.modelo.errors.m145_export_blocked_by_validation": "El registro de comunicación del modelo 145 tiene incidencias de validación (%{issue_count}), así que no puede exportarse. Indica de nuevo el registro con los valores corregidos.",
@@ -2119,6 +2120,7 @@
 "application.modelo.lifecycle.refusal.edit_unavailable": "Esta declaración no ofrece valores editables en este momento; vuelve a calcularla o ábrela de nuevo antes de editar.",
 "application.modelo.lifecycle.refusal.export_destination_required": "Introduce una ruta de destino para la exportación.",
 "application.modelo.lifecycle.refusal.verification_required": "Comprueba este cálculo antes de registrar la presentación.",
+"application.modelo.m145_advisory.ambiguous_amount": "%{box}: el punto del importe guardado podría separar miles o decimales. Se lee como %{amount} euros. Si no es el importe que querías indicar, crea de nuevo la comunicación con el correcto.",
 "application.modelo.profile_binding.errors.boolean_value_channel_mismatch": "El dato del perfil para el origen de valor {binding_id} es booleano, pero el origen declara el canal de valor {declared_channel}.",
 "application.modelo.profile_binding.errors.boolean_value_type_invalid": "El dato del perfil para el origen de valor booleano {binding_id} no es booleano; se recibió el tipo {value_type}.",
 "application.modelo.profile_binding.errors.channel_declaration_conflict": "El origen de valor {binding_id} declara el canal {declared_channel}, incompatible con el canal consumidor {consumer_channel}.",
@@ -2937,5 +2939,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "1c036bf97620e7d8690dd3fe8bc600b27306c8c657d660f52d9c46cadefa214c"
+"source_sha256": "17b2866d309b442ec8eec40557bf2f472e216010bcbbc9476e6131069a444eab"
 }

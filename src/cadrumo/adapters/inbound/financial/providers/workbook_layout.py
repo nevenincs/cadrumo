@@ -127,6 +127,7 @@ def iter_worksheet_rows(
     findings: list[LedgerImportRowFinding] = []
     set_aside: list[LedgerImportRowFinding] = []
     provider.record_set_aside_rows(())
+    provider.record_mixed_decimal_separator(conventions.separator_of_a_mixed_statement)
     for position, (row, raw_fields) in enumerate(zip(data_rows, text_rows, strict=True)):
         source_row_index = match.header_index + 2 + position
         if row_is_blank(raw_fields) or position in summary:
@@ -148,7 +149,12 @@ def iter_worksheet_rows(
             set_aside.append(zero)
         else:
             findings.extend(outcome)
-    refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=provider.name)
+    refuse_invalid_rows(
+        findings,
+        valid_row_count=len(movements),
+        provider_name=provider.name,
+        mixed_decimal_separator=conventions.separator_of_a_mixed_statement,
+    )
     check_summary_totals(
         (text_rows[position] for position in sorted(summary)), match.lookup, conventions, movements, "worksheet"
     )

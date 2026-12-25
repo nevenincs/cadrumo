@@ -34,6 +34,7 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
 )
 from cadrumo.adapters.persistence.storage.custody.tests.native_enrollment_recipient import NativeEnrollmentRecipient
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
+from cadrumo.application.operations.definition_wording import operation_name
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
 from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
 from cadrumo.application.operations.registry import OperationRegistry
@@ -54,7 +55,7 @@ from cadrumo.entrypoints.tui.navigation import (
     TuiScreenFactoryV1,
     build_destination_catalogue,
 )
-from cadrumo.entrypoints.tui.operations.catalogue import OperationCatalogueSourceV1
+from cadrumo.entrypoints.tui.operations.catalogue import OperationCatalogueSourceV1, build_operation_catalogue
 from cadrumo.entrypoints.tui.operations.destination import (
     OPERATIONS_DESTINATION,
     OperationsCatalogueScreen,
@@ -157,7 +158,7 @@ async def _open(pilot: Pilot[None], listing: OperationsCatalogueScreen, definiti
     await _until(pilot, lambda: isinstance(pilot.app.screen, OperationRunScreen))
     run = pilot.app.screen
     assert isinstance(run, OperationRunScreen)
-    assert _text(run.query_one("#operation-run-title", Static)) == definition_id
+    assert _text(run.query_one("#operation-run-title", Static)) == operation_name(definition_id)
     return run
 
 
@@ -312,8 +313,11 @@ async def _assert_every_operation_listed_and_searchable(
     assert len(headings) == len({definition_id.split(".", 1)[0] for definition_id in registered})
     assert all(option.disabled for option in headings)
     search = listing.query_one("#operations-search", Input)
+    # A person searches by the name they read; the hidden identity finds nothing.
+    search.value = operation_name(_VIEW)
+    await _until(pilot, lambda: _VIEW in _offered(listed) and len(_offered(listed)) < len(registered))
     search.value = _VIEW
-    await _until(pilot, lambda: _offered(listed) == [_VIEW])
+    await _until(pilot, lambda: _offered(listed) == [])
     search.value = ""
     await _until(pilot, lambda: len(_offered(listed)) == len(registered))
 
@@ -321,16 +325,22 @@ async def _assert_every_operation_listed_and_searchable(
 async def _run_a_read(
     pilot: Pilot[None], listing: OperationsCatalogueScreen, client: FrontendClient, subject: str
 ) -> None:
-    # A read: the form refuses an incomplete request against its field, then runs the valid one.
+    # A read: the form refuses an invalid value against its field, then runs the valid request.
     run = await _open(pilot, listing, _VIEW)
     assert _text(run.query_one(_field(run, "profile_id"), Static)) == str(client.profile_id)
     assert str(client.session_id) in _text(run.query_one("#operation-run-session", Static))
+    cursor = run.query_one(_field(run, "cursor"), Input)
+    first_page = cursor.value
+    cursor.value = "-1"
     run.query_one("#operation-run", Button).press()
-    await pilot.pause(0.2)
-    assert tr("tui.operations.form.invalid") in _text(run.query_one("#operation-run-notice", Static))
-    page_kind_error = _field(run, "page_kind").replace("operation-field-", "operation-field-error-")
-    assert _text(run.query_one(page_kind_error, Static))
+    await _until(
+        pilot,
+        lambda: tr("tui.operations.form.invalid") in _text(run.query_one("#operation-run-notice", Static)),
+    )
+    cursor_error = _field(run, "cursor").replace("operation-field-", "operation-field-error-")
+    assert _text(run.query_one(cursor_error, Static))
     assert not _text(run.query_one("#operation-result-receipt", Static))
+    cursor.value = first_page
     run.query_one(_field(run, "page_kind"), Select).value = "status"
     await pilot.pause()
     assert _text(run.query_one("#operation-run-subject", Static)).endswith(f": {subject}")
@@ -458,15 +468,17 @@ async def _assert_mcp_execute_names_the_same_subject(client: FrontendClient, lis
 
 
 async def _assert_palette_opens_the_chosen_operation(
-    operations: OperationsDestinationV1, registered: list[str]
+    operations: OperationsDestinationV1, registry: OperationRegistry
 ) -> None:
-    # The palette offers every registered operation and opens the destination on the chosen one.
+    # The palette offers every registered operation by its words and opens the destination on the chosen one.
+    entries = build_operation_catalogue(registry).entries
+    shared = set.intersection(*(set(entry.text.casefold()) for entry in entries)) - {" "}
     host = _PaletteHost(_destinations(operations))
     async with host.run_test() as palette_pilot:
         provider = WorkbenchOperationProviderV1(host.screen)
-        hits = [hit async for hit in provider.search(".") if isinstance(hit, Hit)]
-        assert sorted(str(hit.text).split("  ", 1)[0] for hit in hits) == registered
-        chosen = next(hit for hit in hits if str(hit.text).split("  ", 1)[0] == _RULE_LIST)
+        hits = [hit async for hit in provider.search(min(shared)) if isinstance(hit, Hit)]
+        assert sorted(str(hit.text) for hit in hits) == sorted(entry.text for entry in entries)
+        chosen = next(hit for hit in hits if str(hit.text).split("  ", 1)[0] == operation_name(_RULE_LIST))
         command = chosen.command
         assert callable(command)
         command()
@@ -477,7 +489,7 @@ async def _assert_palette_opens_the_chosen_operation(
     focused = ScreenHostApp[None](opened)
     async with focused.run_test(size=(140, 60)) as focused_pilot:
         await _until(focused_pilot, lambda: isinstance(focused.screen, OperationRunScreen))
-        assert _text(focused.screen.query_one("#operation-run-title", Static)) == _RULE_LIST
+        assert _text(focused.screen.query_one("#operation-run-title", Static)) == operation_name(_RULE_LIST)
 
 
 async def _journey(
@@ -503,7 +515,7 @@ async def _journey(
         listing.action_back()
 
     await _assert_mcp_execute_names_the_same_subject(client, listed_by_form, subject)
-    await _assert_palette_opens_the_chosen_operation(operations, registered)
+    await _assert_palette_opens_the_chosen_operation(operations, registry)
 
 
 def test_every_registered_operation_is_listed_and_a_read_a_change_and_a_secret_run_on_a_real_runtime(

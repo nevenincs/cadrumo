@@ -2,7 +2,8 @@
 
 ``src/shell/notificationDocumentContract.ts`` holds the public results of the stored message list
 and of the opening of one unread message, which the window shows in "Datos de la AEAT", as the
-production operation registry binds their public schemas, written with ``dev.fixture_projections.typescript_wire_types``: field names,
+production operation registry binds their public schemas, written with
+``dev.fixture_projections.typescript_wire_types``: field names,
 nullity and closed vocabularies as the application serialises them. A field is always present
 unless the model leaves it out while absent or empty. The desktop host builds each request, so only
 the results are written: it leaves the addressees out of the list, and words how an opening settled

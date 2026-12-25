@@ -13,6 +13,7 @@ from ....core.operations import OperationEffect, OperationFrontendProjection, pr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import InvoiceKind
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
+from ...operations.capabilities import OperationReplayPolicy
 from ...operations.models import OperationRequest
 from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ..invoice_evidence_confirm_operation import (
@@ -141,5 +142,5 @@ def test_both_definitions_never_reconcile_into_a_second_read_or_confirmation() -
     ):
         definition = registry.lookup(definition_id)
         assert definition.reconciliation_policy.value == "interrupt"
-        assert definition.capabilities.replay.value == "none"
+        assert definition.capabilities.replay is OperationReplayPolicy.IDEMPOTENT_SUBMIT
         assert OperationEffect.UNKNOWN in definition.capabilities.permitted_effects

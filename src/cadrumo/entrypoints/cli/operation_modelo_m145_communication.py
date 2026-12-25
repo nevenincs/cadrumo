@@ -37,7 +37,6 @@ from ...application.modelo.m145_communication_contracts import (
 from ...application.modelo.m145_communication_period import M145CommunicationPeriod
 from ...application.modelo.m145_communication_records import (
     M145CommunicationExportResult,
-    M145CommunicationRecord,
     M145CommunicationRecordAmbiguousError,
     M145CommunicationRecordExportError,
     M145CommunicationRecordTransitionError,
@@ -58,8 +57,8 @@ def create_m145_record(
     casilla: list[str] | None,
     note: str | None,
     actor: str | None,
-) -> M145CommunicationRecord:
-    """Create through the retained profile worker and restore its canonical record."""
+) -> M145CommunicationRecordProjection:
+    """Create through the retained profile worker and return its canonical record."""
     client = bound_profile_client(ctx)
     command = m145_create_command_from_cli(
         year=year,
@@ -86,7 +85,7 @@ def create_m145_record(
     if not isinstance(projection, M145CommunicationRecordProjection) or projection.state.value != "created":
         raise invalid_completion_error(completed)
     _require_bucket(projection.bucket_id, client, completed)
-    return projection.to_record()
+    return projection
 
 
 def validate_m145_record(
@@ -146,7 +145,7 @@ def mark_m145_record_delivered(
     *,
     communication_record_id: str,
     actor: str | None,
-) -> M145CommunicationRecord:
+) -> M145CommunicationRecordProjection:
     """Mark payer delivery through the registered worker."""
     client = bound_profile_client(ctx)
     request = M145CommunicationMarkDeliveredRequest(
@@ -168,7 +167,7 @@ def mark_m145_record_delivered(
         raise invalid_completion_error(completed)
     _require_bucket(projection.bucket_id, client, completed)
     _require_selector_match(projection.communication_record_id, communication_record_id, completed)
-    return projection.to_record()
+    return projection
 
 
 def mark_m145_record_locally_completed(
@@ -176,7 +175,7 @@ def mark_m145_record_locally_completed(
     *,
     communication_record_id: str,
     actor: str | None,
-) -> M145CommunicationRecord:
+) -> M145CommunicationRecordProjection:
     """Mark local completion through the registered worker."""
     client = bound_profile_client(ctx)
     request = M145CommunicationMarkCompletedRequest(
@@ -195,7 +194,7 @@ def mark_m145_record_locally_completed(
         raise invalid_completion_error(completed)
     _require_bucket(projection.bucket_id, client, completed)
     _require_selector_match(projection.communication_record_id, communication_record_id, completed)
-    return projection.to_record()
+    return projection
 
 
 def _request_actor(raw_actor: str | None, *, client: FrontendClient) -> str:

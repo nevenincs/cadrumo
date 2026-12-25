@@ -557,7 +557,9 @@ export function aeatSyncResultsFixture(
     cancelled: picked === "cancelled",
     unowned,
   });
-  let reads = 0;
+  // The read that follows the first retry fails, however many readers read
+  // the results before it.
+  let failNextRead = false;
   let retries = 0;
   // What the demo message list learnt since it was served: the PDFs brought
   // on asking, and the messages opened.
@@ -598,12 +600,10 @@ export function aeatSyncResultsFixture(
   });
   return {
     results() {
-      reads += 1;
-      if (
-        (mode === "refresh_failed" || mode === "retry_unknown") &&
-        reads === 2
-      )
+      if (failNextRead) {
+        failNextRead = false;
         return Promise.reject({ code: "unavailable" });
+      }
       try {
         return Promise.resolve(overlaid(served(mode)));
       } catch {
@@ -666,6 +666,8 @@ export function aeatSyncResultsFixture(
     },
     retry(_profile, area, part, acknowledgedUnknown) {
       retries += 1;
+      if (retries === 1)
+        failNextRead = mode === "refresh_failed" || mode === "retry_unknown";
       say(
         `aeatSyncResults.retry ${area} ${part ?? "all"} acknowledged=${acknowledgedUnknown}`,
       );

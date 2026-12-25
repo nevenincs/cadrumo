@@ -8719,8 +8719,9 @@ operation:
         request:
           field:
             amount:
-              description: 'A mozgás összege, soha nem negatív: a pénz irányát a direction
-                adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.'
+              description: 'A mozgás összege, soha nem negatív: azt, hogy a pénz befolyt
+                vagy kiment, az irány adja meg. Itt minden összeg legfeljebb két tizedesjegyet
+                tartalmazhat.'
             art_104_tres_exclusion:
               description: 'Miért marad ki az ügylet az arányosítási százalék számításából:
                 a `ledger.entry-options` által felsorolt `art_104_tres_exclusion`
@@ -8894,7 +8895,7 @@ operation:
           értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja
           össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is
           azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés
-          hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit
+          hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke hamis, semmit
           sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.'
         name: Tételismétlődés keresése
         request:
@@ -12895,6 +12896,13 @@ transactions:
     message_185962: A forrásfájl nem tartalmaz érvényes tranzakciót.
     message_829073: 'Lehetséges hiány: a tranzakciók között több mint 35 nap telt
       el.'
+    mixed_number_format:
+      comma: Ebben a kivonatban egyes összegek tizedesvesszővel, mások tizedesponttal
+        szerepelnek. A program mindegyiket úgy értelmezte, mintha tizedesvessző állna
+        benne. Ellenőrizd az összegeket a kivonatod alapján.
+      point: Ebben a kivonatban egyes összegek tizedesvesszővel, mások tizedesponttal
+        szerepelnek. A program mindegyiket úgy értelmezte, mintha tizedespont állna
+        benne. Ellenőrizd az összegeket a kivonatod alapján.
     paged_refusal_remedy: 'Nem lett importálva: egy PDF nem javítható. Importáld ezt
       az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd
       fel ezeket a pénzmozgásokat kézzel.'

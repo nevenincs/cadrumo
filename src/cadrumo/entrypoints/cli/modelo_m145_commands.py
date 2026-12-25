@@ -42,7 +42,9 @@ def m145_create(
 ) -> None:
     """Create a bucket-scoped Modelo 145 local communication record."""
     record = create_m145_record(ctx, year=year, period=period, casilla=casilla, note=note, actor=actor)
-    emit_m145_record_result(ctx, operation="modelo.m145.create", record=record)
+    emit_m145_record_result(
+        ctx, operation="modelo.m145.create", record=record.to_record(), advisories=record.advisories
+    )
 
 
 def m145_validate(ctx: typer.Context, communication_record_id: str) -> None:
@@ -60,10 +62,14 @@ def m145_export(ctx: typer.Context, communication_record_id: str, actor: str | N
 def m145_mark_delivered_to_payer(ctx: typer.Context, communication_record_id: str, actor: str | None = None) -> None:
     """Mark a Modelo 145 local communication record delivered to the payer."""
     record = mark_m145_record_delivered(ctx, communication_record_id=communication_record_id, actor=actor)
-    emit_m145_record_result(ctx, operation="modelo.m145.mark_delivered_to_payer", record=record)
+    emit_m145_record_result(
+        ctx, operation="modelo.m145.mark_delivered_to_payer", record=record.to_record(), advisories=record.advisories
+    )
 
 
 def m145_mark_locally_completed(ctx: typer.Context, communication_record_id: str, actor: str | None = None) -> None:
     """Mark a Modelo 145 local communication record locally completed."""
     record = mark_m145_record_locally_completed(ctx, communication_record_id=communication_record_id, actor=actor)
-    emit_m145_record_result(ctx, operation="modelo.m145.mark_locally_completed", record=record)
+    emit_m145_record_result(
+        ctx, operation="modelo.m145.mark_locally_completed", record=record.to_record(), advisories=record.advisories
+    )

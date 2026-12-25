@@ -9,16 +9,19 @@ named rather than refusing its statement. A table refused as a whole names why.
 from __future__ import annotations
 
 import csv
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from ......application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
     LedgerImportRowField,
     LedgerImportRowFinding,
     LedgerImportRowProblem,
     LedgerImportStatementProblem,
 )
+from ......core.decimal.grammar import DecimalSeparator
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..csv import CsvProvider
 
@@ -99,3 +102,52 @@ def test_a_table_refused_as_a_whole_names_its_problem(
 
     assert not validation.is_valid
     assert validation.statement_problem is problem
+
+
+def _statement(*amounts: str) -> str:
+    rows = (f"0{day}/04/{_HORIZON};Movimiento {day};{amount};EUR\n" for day, amount in enumerate(amounts, start=1))
+    return "".join(("Fecha;Concepto;Importe;Moneda\n", *rows))
+
+
+@pytest.mark.parametrize(
+    ("amounts", "separator", "read"),
+    [
+        # A point with three decimals reads as thousands once the comma has decided the file.
+        (("-1.234,50", "-20,00", "-0.500"), DecimalSeparator.COMMA, ("1234.50", "20.00", "500")),
+        (("-1,234.50", "-20.00", "-0,500"), DecimalSeparator.PERIOD, ("1234.50", "20.00", "500")),
+        (("-1.234,50", "-20,00", "-1.500"), None, ("1234.50", "20.00", "1500")),
+        (("-20", "-30"), None, ("20", "30")),
+    ],
+)
+def test_a_statement_in_both_number_formats_names_the_one_its_amounts_were_read_in(
+    tmp_path: Path, amounts: tuple[str, ...], separator: DecimalSeparator | None, read: tuple[str, ...]
+) -> None:
+    """The majority still decides the reading; the file is only named for mixing the two."""
+    source = tmp_path / "extracto.csv"
+    source.write_text(_statement(*amounts), encoding="utf-8")
+    provider = CsvProvider()
+
+    rows = list(provider.ingest(source))
+
+    assert [row.raw.amount for row in rows] == [Decimal(amount) for amount in read]
+    assert provider.mixed_decimal_separator() is separator
+
+
+def test_a_later_statement_does_not_keep_the_mix_of_an_earlier_one(tmp_path: Path) -> None:
+    provider = CsvProvider()
+    for amounts, separator in ((("-1,50", "-2,50", "-0.500"), DecimalSeparator.COMMA), (("-1,50",), None)):
+        source = tmp_path / f"extracto-{len(amounts)}.csv"
+        source.write_text(_statement(*amounts), encoding="utf-8")
+        list(provider.ingest(source))
+        assert provider.mixed_decimal_separator() is separator
+
+
+def test_a_statement_refused_for_the_amounts_of_the_other_format_names_the_mix(tmp_path: Path) -> None:
+    source = tmp_path / "extracto.csv"
+    source.write_text(_statement("-1.234,50", "-20,00", "-30.00"), encoding="utf-8")
+
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        list(CsvProvider().ingest(source))
+
+    assert refused.value.mixed_decimal_separator is DecimalSeparator.COMMA
+    assert [(finding.row, finding.field) for finding in refused.value.findings] == [(4, LedgerImportRowField.AMOUNT)]

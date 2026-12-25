@@ -26,6 +26,7 @@ from ...domain.modelos.codes import ModeloCodeText
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .m145_communication_period import M145CommunicationPeriod
 from .m145_communication_records import (
+    M145CommunicationAdvisory,
     M145CommunicationCreateCommand,
     M145CommunicationExportResult,
     M145CommunicationRecord,
@@ -273,6 +274,7 @@ class M145CommunicationRecordProjection(BaseModel):
     delivered_to_payer_at: datetime | None
     locally_completed_at: datetime | None
     note: Annotated[str, Field(max_length=512)] | None
+    advisories: tuple[M145CommunicationAdvisory, ...] = ()
 
     @model_validator(mode="after")
     def _field_values_are_unique_and_sorted(self) -> M145CommunicationRecordProjection:
@@ -283,9 +285,13 @@ class M145CommunicationRecordProjection(BaseModel):
 
     @classmethod
     def from_record(
-        cls, record: M145CommunicationRecord, *, authority: GovernedFactSource
+        cls,
+        record: M145CommunicationRecord,
+        *,
+        authority: GovernedFactSource,
+        advisories: tuple[M145CommunicationAdvisory, ...] = (),
     ) -> M145CommunicationRecordProjection:
-        """Retain every persisted field and its canonical ordering."""
+        """Retain every persisted field and its canonical ordering, with what the record should be checked for."""
         service_owner, modelo = _canonical_m145_identity(record.service_owner, record.modelo, authority=authority)
         return cls(
             communication_record_id=record.communication_record_id,
@@ -306,6 +312,7 @@ class M145CommunicationRecordProjection(BaseModel):
             delivered_to_payer_at=record.delivered_to_payer_at,
             locally_completed_at=record.locally_completed_at,
             note=record.note,
+            advisories=advisories,
         )
 
     def to_record(self) -> M145CommunicationRecord:
@@ -385,6 +392,7 @@ class M145CommunicationValidationProjection(BaseModel):
     valid: bool
     issue_count: int = Field(ge=0)
     issues: tuple[M145CommunicationValidationIssueProjection, ...]
+    advisories: tuple[M145CommunicationAdvisory, ...] = ()
     legal_refs: tuple[LegalRefId, ...]
     source_refs: tuple[SourceRefId, ...]
 
@@ -411,6 +419,7 @@ class M145CommunicationValidationProjection(BaseModel):
             valid=result.valid,
             issue_count=result.issue_count,
             issues=tuple(M145CommunicationValidationIssueProjection.from_issue(issue) for issue in result.issues),
+            advisories=result.advisories,
             legal_refs=tuple(result.legal_refs),
             source_refs=tuple(result.source_refs),
         )
@@ -428,6 +437,7 @@ class M145CommunicationValidationProjection(BaseModel):
             valid=self.valid,
             issue_count=self.issue_count,
             issues=tuple(issue.to_issue() for issue in self.issues),
+            advisories=self.advisories,
             legal_refs=self.legal_refs,
             source_refs=self.source_refs,
         )
@@ -453,6 +463,7 @@ class M145CommunicationExportProjection(BaseModel):
     byte_length: int = Field(ge=1)
     payload_sha256: ContentDigest
     payload_text: str
+    advisories: tuple[M145CommunicationAdvisory, ...] = ()
     legal_refs: tuple[LegalRefId, ...]
     source_refs: tuple[SourceRefId, ...]
 
@@ -485,6 +496,7 @@ class M145CommunicationExportProjection(BaseModel):
             byte_length=result.byte_length,
             payload_sha256=result.payload_sha256,
             payload_text=result.payload.decode(result.encoding),
+            advisories=result.advisories,
             legal_refs=tuple(result.legal_refs),
             source_refs=tuple(result.source_refs),
         )
@@ -505,6 +517,7 @@ class M145CommunicationExportProjection(BaseModel):
             byte_length=self.byte_length,
             payload_sha256=self.payload_sha256,
             payload=self.payload_text.encode(self.encoding.value),
+            advisories=self.advisories,
             legal_refs=self.legal_refs,
             source_refs=self.source_refs,
         )

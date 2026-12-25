@@ -36,6 +36,7 @@ from ...navigation import (
     TuiScreenFactoryV1,
     build_destination_catalogue,
 )
+from ...palette_matching import AccentBlindMatcher
 from ...tests.settling import settle, settle_until
 from ..catalogue import OperationCatalogueSourceV1, OperationCatalogueV1, build_operation_catalogue
 from ..destination import OPERATIONS_DESTINATION, OperationsCatalogueScreen, OperationsDestinationV1
@@ -217,6 +218,17 @@ async def test_the_palette_matches_spanish_words_without_their_accents() -> None
             lines = await _palette_lines(pilot, "iniciar sesion google")
 
     assert any("Iniciar sesión en Google" in line for line in lines)
+
+
+@pytest.mark.parametrize("query", ["import statement", "iniciar sesion google", "e" * 200, "operacion de cuenta " * 10])
+def test_a_long_query_is_scored_against_every_offered_operation(query: str) -> None:
+    with override_settings(cadrumo_output_language="es"):
+        matcher = AccentBlindMatcher(query)
+        scores = {entry.text: matcher.match(entry.text) for entry in _catalogue().entries}
+
+    assert len(scores) > 100
+    if query == "iniciar sesion google":
+        assert max(scores, key=lambda text: scores[text]).startswith("Iniciar sesión en Google")
 
 
 class _OperationsHost(App[None]):

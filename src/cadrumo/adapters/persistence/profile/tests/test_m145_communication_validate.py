@@ -35,7 +35,7 @@ from .....domain.calculations.registry.tests.registry_tree import bundled_regist
 from ....outbound.aeat.export.registry_record_renderer import RegistryFixedWidthRecordRenderer
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..m145_communication_records import build_m145_communication_records_ports
-from .m145_communication_support import valid_field_values
+from .m145_communication_support import communication_command, store_unchecked_record, valid_field_values
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -280,7 +280,6 @@ def test_validate_m145_communication_record_reports_missing_required_casilla_wit
         # one combined field, so the registry carries no data_type="date"
         # casilla for this modelo to exercise.
         ("integer", "1.5"),
-        ("money", "not-money"),
         ("nif", "not-a-nif"),
         ("year", "19X1"),
     ),
@@ -306,3 +305,25 @@ def test_validate_m145_communication_record_reports_registry_data_type_failures(
     assert issue.data_type == data_type
     assert issue.legal_refs == tuple(str(ref) for ref in casilla.legal_refs)
     assert issue.source_refs == tuple(str(ref) for ref in casilla.source_refs)
+
+
+def test_validate_m145_communication_record_reports_a_stored_amount_that_is_no_number(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Creation refuses such an amount, so only a record stored before that check can hold one."""
+    casilla = _casilla_for_data_type("money")
+    with isolated_runtime_profile(tmp_path=tmp_path) as runtime:
+        ports = build_m145_communication_records_ports(bucket_id=runtime.bucket_id)
+        created = create_m145_communication_record(
+            communication_command(), bucket_id=runtime.bucket_id, ports=ports, operation=operation
+        )
+        stored = store_unchecked_record(created, {casilla.id: "not-money"})
+        result = validate_m145_communication_record(
+            stored.communication_record_id, bucket_id=runtime.bucket_id, ports=ports, operation=operation
+        )
+
+    assert result.valid is False
+    assert [(issue.kind, issue.casilla_id, issue.data_type) for issue in result.issues] == [
+        (M145CommunicationValidationIssueKind.INVALID_VALUE, casilla.id, "money")
+    ]

@@ -16,6 +16,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.decimal.grammar import DecimalSeparatorValue
 from ...core.errors.error_codes import get_registered_error_code
 from ...core.errors.severity import BaseSeverity
 from ...core.hashing import sha256_hex
@@ -70,6 +71,7 @@ from .actions_import import (
     prepare_ledger_source_import,
 )
 from .import_finding_words import (
+    mixed_number_format_words,
     paged_refusal_remedy,
     refusal_finding_words,
     row_limit_remedy,
@@ -340,10 +342,13 @@ class LedgerImportFileRefusal(BaseModel):
     )
     """Only for ``invalid_rows``: what refuses the statement as a whole, apart from any one row."""
     finding_words: tuple[str, ...] = Field(
-        default=(), max_length=MAX_LEDGER_IMPORT_ROW_FINDINGS + len(LedgerImportStatementProblem) + 1
+        default=(), max_length=MAX_LEDGER_IMPORT_ROW_FINDINGS + len(LedgerImportStatementProblem) + 2
     )
-    """Only for ``invalid_rows``: each statement problem, each named row and how many more rows are
-    invalid, worded in the worker's language, so a window shows them as served."""
+    """Only for ``invalid_rows``: each statement problem, a mix of number formats, each named row and how
+    many more rows are invalid, worded in the worker's language, so a window shows them as served."""
+    mixed_decimal_separator: DecimalSeparatorValue | None = None
+    """Only for ``invalid_rows``: the decimal separator every amount was read with, when the statement
+    writes some amounts with the other one."""
     remedy_words: str | None = None
     """How to bring the file's movements in, worded in the worker's language: for ``invalid_rows`` of a
     paged statement, which cannot be corrected, and always for ``result_limit``, stating the row bound
@@ -369,7 +374,9 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError(
                 "a ledger import file refusal names rows or problems exactly when its statement was invalid"
             )
-        counted = bool(self.invalid_row_count or self.valid_row_count or self.finding_words)
+        counted = bool(
+            self.invalid_row_count or self.valid_row_count or self.finding_words or self.mixed_decimal_separator
+        )
         if self.reason_code != "invalid_rows" and counted:
             raise ValueError("a ledger import file refusal counts and words rows only when some row was invalid")
         if self.remedy_words is not None and self.reason_code not in {"invalid_rows", "result_limit"}:
@@ -448,6 +455,22 @@ class LedgerImportSkippedRow(BaseModel):
     file_index: NonNegativeInt
     row: PositiveInt
     problem: Literal[LedgerImportRowProblem.ZERO_AMOUNT] = LedgerImportRowProblem.ZERO_AMOUNT
+
+
+class LedgerImportMixedNumberFormat(BaseModel):
+    """One read file that writes some amounts with a decimal comma and others with a decimal point.
+
+    ``decimal_separator`` is the one every amount was read with, so an amount
+    written the other way may have been read wrongly. ``words`` says so in the
+    worker's language.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    file_index: NonNegativeInt
+    file_name: str = Field(min_length=1, max_length=_FILE_NAME_MAX_LENGTH)
+    decimal_separator: DecimalSeparatorValue
+    words: str = Field(min_length=1, max_length=1024)
 
 
 class LedgerImportUnconvertedRow(BaseModel):
@@ -580,6 +603,10 @@ class LedgerImportResultProjection(BaseModel):
     """How many imported rows have no euro value, of which ``rows_without_rate`` names the first."""
     rows_without_rate_words: tuple[str, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_RATE_WORDS)
     """What leaves those rows without a euro value: one sentence per currency and cause, with its row count."""
+    mixed_number_formats: tuple[LedgerImportMixedNumberFormat, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_FILES
+    )
+    """The read files whose amounts are written in both number formats, in plan order."""
     own_account_choices: tuple[LedgerImportOwnAccountChoice, ...] = Field(
         default=(), max_length=MAX_LEDGER_IMPORT_OWN_ACCOUNT_CHOICES
     )
@@ -647,6 +674,7 @@ class _LedgerImportExecutionFile(BaseModel):
     source_sha256: ContentDigest | None = None
     result: LedgerSourceImportResult = Field(repr=False)
     skipped_rows: tuple[LedgerImportRowFinding, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROWS)
+    mixed_number_format: LedgerImportMixedNumberFormat | None = None
 
 
 class LedgerImportExecutionResult(BaseModel):
@@ -871,6 +899,9 @@ def project_ledger_import_result(
         )[:MAX_LEDGER_IMPORT_LISTED_ROWS],
         rows_without_rate_count=sum(len(item.result.rows_without_rate) for item in result.files),
         rows_without_rate_words=result.rows_without_rate_words,
+        mixed_number_formats=tuple(
+            item.mixed_number_format for item in result.files if item.mixed_number_format is not None
+        ),
         own_account_choices=result.own_account_choices,
         preview_files=_listed_preview_files(result),
         bucket_id=facts.bucket_id,
@@ -1042,12 +1073,31 @@ def _invalid_rows_refusal(path: Path, error: LedgerImportInvalidRowsError) -> Le
         reason_code="invalid_rows",
         row_findings=named,
         statement_problems=error.statement_problems,
+        mixed_decimal_separator=error.mixed_decimal_separator,
         invalid_row_count=counted,
         valid_row_count=error.valid_row_count,
         finding_words=refusal_finding_words(
-            named, error.statement_problems, counted_invalid_rows=counted, locale=served_words_language().value
+            named,
+            error.statement_problems,
+            counted_invalid_rows=counted,
+            mixed_decimal_separator=error.mixed_decimal_separator,
+            locale=served_words_language().value,
         ),
         remedy_words=paged_refusal_remedy(named, error.statement_problems, locale=served_words_language().value),
+    )
+
+
+def _mixed_number_format(
+    index: int, path: Path, separator: DecimalSeparatorValue | None
+) -> LedgerImportMixedNumberFormat | None:
+    """Name a read file that writes its amounts in both number formats, in served words."""
+    if separator is None:
+        return None
+    return LedgerImportMixedNumberFormat(
+        file_index=index,
+        file_name=_safe_file_name(path),
+        decimal_separator=separator,
+        words=mixed_number_format_words(separator, locale=served_words_language().value),
     )
 
 
@@ -1323,6 +1373,7 @@ def _persist_staged_imports(
                 file_index=index,
                 source_sha256=parsed_source_sha256(prepared),
                 skipped_rows=prepared.source.set_aside_rows,
+                mixed_number_format=_mixed_number_format(index, path, prepared.source.mixed_decimal_separator),
                 result=(
                     result.model_copy(update={"preview_rows": ()})
                     if isinstance(payload, LedgerImportStreamRequest)

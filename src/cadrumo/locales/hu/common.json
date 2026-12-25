@@ -5994,7 +5994,7 @@
 "operation.definition.ledger.actividad-asset.timeline.name": "Eszköz története",
 "operation.definition.ledger.add.description": "Kézzel felvesz egy tételt a nyilvántartásodba.",
 "operation.definition.ledger.add.name": "Tétel hozzáadása",
-"operation.definition.ledger.add.request.field.amount.description": "A mozgás összege, soha nem negatív: a pénz irányát a direction adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.",
+"operation.definition.ledger.add.request.field.amount.description": "A mozgás összege, soha nem negatív: azt, hogy a pénz befolyt vagy kiment, az irány adja meg. Itt minden összeg legfeljebb két tizedesjegyet tartalmazhat.",
 "operation.definition.ledger.add.request.field.art_104_tres_exclusion.description": "Miért marad ki az ügylet az arányosítási százalék számításából: a `ledger.entry-options` által felsorolt `art_104_tres_exclusion` értékek egyike.",
 "operation.definition.ledger.add.request.field.booked_date.description": "A mozgás könyvelési dátuma, YYYY-MM-DD alakban; itt minden dátum ilyen alakú.",
 "operation.definition.ledger.add.request.field.business_pct.description": "A tevékenységhez használt rész, 0 és 1 közötti törtként, például 0.5, ha ez a fele.",
@@ -6056,7 +6056,7 @@
 "operation.definition.ledger.counterparty.request.model.CounterpartyFilingNameRendering.summary": "Rövidebb változat, amelyet a személy egy adott szélességű mezőhöz megad.",
 "operation.definition.ledger.detach.description": "Leválaszt egy dokumentumot egy tételről; a dokumentum megmarad.",
 "operation.definition.ledger.detach.name": "Dokumentum leválasztása egy tételről",
-"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke false, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
+"operation.definition.ledger.duplicate.description": "Mielőtt elmentesz egy tételt, megmutatja azokat a tárolt tételeket, amelyeket megismételhet. A `same_date_and_amount` szabály egy dátumot (az értékdátumot, vagy ha nincs, a könyvelési dátumot) és az összeget hasonlítja össze. Minden egyezés megmondja, hogy az irány, a pénznem és a számla is azonos-e. Két egyforma fizetés egy napon szokásos: az egyezés egy kérdés hozzád, nem ok a tétel elutasítására. Ha a `checked` értéke hamis, semmit sem hasonlítottunk össze, és az, hogy nincs egyezés, semmit sem jelent.",
 "operation.definition.ledger.duplicate.name": "Tételismétlődés keresése",
 "operation.definition.ledger.duplicate.request.field.amount.description": "Előjel nélküli összeg, például 12.50.",
 "operation.definition.ledger.duplicate.request.field.booked_date.description": "Az a dátum, amikor a bank könyvelte a tételt.",
@@ -7537,6 +7537,8 @@
 "transactions.import.message_082074": "Ismétlődő tranzakció már szerepel a főkönyvben.",
 "transactions.import.message_185962": "A forrásfájl nem tartalmaz érvényes tranzakciót.",
 "transactions.import.message_829073": "Lehetséges hiány: a tranzakciók között több mint 35 nap telt el.",
+"transactions.import.mixed_number_format.comma": "Ebben a kivonatban egyes összegek tizedesvesszővel, mások tizedesponttal szerepelnek. A program mindegyiket úgy értelmezte, mintha tizedesvessző állna benne. Ellenőrizd az összegeket a kivonatod alapján.",
+"transactions.import.mixed_number_format.point": "Ebben a kivonatban egyes összegek tizedesvesszővel, mások tizedesponttal szerepelnek. A program mindegyiket úgy értelmezte, mintha tizedespont állna benne. Ellenőrizd az összegeket a kivonatod alapján.",
 "transactions.import.paged_refusal_remedy": "Nem lett importálva: egy PDF nem javítható. Importáld ezt az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd fel ezeket a pénzmozgásokat kézzel.",
 "transactions.import.rate_finding.no_published_rate": "Euróérték nélküli {currency} sorok: {count}. Az Európai Központi Bank nem tett közzé árfolyamot a dátumaikra. A könyvelésbe {currency} pénznemben kerülnek, és egyetlen bevallás sem számol velük, amíg meg nem adod az euróértéküket.",
 "transactions.import.rate_finding.provider_unreachable": "Euróérték nélküli {currency} sorok ebben az előnézetben: {count}. Az Európai Központi Bank árfolyamait nem sikerült beolvasni. Az importáláshoz ezek az árfolyamok kellenek, ezért ellenőrizd a kapcsolatot, és próbáld újra.",
@@ -10953,5 +10955,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c1d8a43bd1a78c5ef70d9f1ed529e57a8e678298dabdad31332d2755a847caab"
+"source_sha256": "47c77f5b0250889a730e61d9bf6cf854320ccfba250a0dfb095abf5635c65bf3"
 }

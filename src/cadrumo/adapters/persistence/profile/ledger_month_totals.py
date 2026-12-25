@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Final
 
 from ....application.aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION, row_fingerprint
 from ....application.ledger.business_money import MonthTotals, business_money_contribution
+from ....core.decimal.constants import ZERO
 from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.errors import LedgerStorageError
@@ -38,7 +39,6 @@ if TYPE_CHECKING:
     from ..storage.sql.secure_objects import SecureObjectRepository
 
 _NAMESPACE: Final = LEDGER_MONTH_TOTALS_NAMESPACE.namespace
-_ZERO: Final = Decimal("0")
 
 
 def month_of(day: date) -> str:
@@ -131,8 +131,8 @@ def _encode_month(bucket_id: str, month: str, rows: _MonthRows) -> bytes:
             "month": month,
             "field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION,
             # The month's sums, so a summary reads them without one Decimal per row.
-            "income": str(sum((income for income, _expense in rows.amounts.values()), _ZERO)),
-            "expense": str(sum((expense for _income, expense in rows.amounts.values()), _ZERO)),
+            "income": str(sum((income for income, _expense in rows.amounts.values()), ZERO)),
+            "expense": str(sum((expense for _income, expense in rows.amounts.values()), ZERO)),
             "unconverted": sum(int(cell[2]) for cell in rows.cells.values()),
             "entries": dict(sorted(rows.cells.items())),
         },
@@ -245,7 +245,7 @@ class LedgerMonthTotalsStore:
         """Return the totals of ``months`` and how many rows each month holds."""
         wanted = sorted(set(months))
         keys = {month_object_key(self._bucket_id, month): month for month in wanted}
-        income = expense = _ZERO
+        income = expense = ZERO
         unconverted = 0
         fingerprints: dict[str, str] = {}
         held = dict.fromkeys(wanted, 0)

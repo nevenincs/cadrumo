@@ -1771,6 +1771,7 @@
 "application.modelo.errors.m036_declaration_after_baja": "A(z) %{declaration_id} 036-os modell bevallásából semmi sem lett rögzítve: az utolsó rögzített bevallás, a(z) %{prior_declaration_id}, megszüntetés (baja), amely lezárja a nyilvántartásba vételt, és utána nem következhet %{requested_event_kind}. Előbb rögzíts egy új bejelentést (alta).",
 "application.modelo.errors.m036_declaration_profile_bucket_mismatch": "A Modelo 036 bevallása más profilt nevez meg, mint az a tároló, amelybe rögzülne",
 "application.modelo.errors.m036_declaration_without_alta": "A(z) %{declaration_id} 036-os modell bevallásából semmi sem lett rögzítve: nincs rögzített bejelentés (alta), így a(z) %{requested_event_kind} nem módosíthat semmilyen nyilvántartásba vételt. Előbb rögzítsd a bejelentést (alta).",
+"application.modelo.errors.m145_amount_not_canonical": "%{boxes}: az összeget euróban add meg, ezres elválasztó nélkül és tizedesponttal, például 84.50 vagy 84500. Nem történt mentés.",
 "application.modelo.errors.m145_application_surfaces_mismatch": "A nyilvántartás 145-ös modellhez rögzített alkalmazási kapcsolatai nem egyeznek a kifizetőnek szóló közlés szerződésével, ezért a közlési rekord nem használható. Ez a nyilvántartás hibája, semmi, amit te megváltoztatsz, nem javítja ki.",
 "application.modelo.errors.m145_delivery_blocked_by_validation": "A 145-ös modell közlési rekordjának %{issue_count} érvényesítési hibája van, ezért nem jelölhető a kifizetőnek átadottnak. Add meg újra a rekordot javított értékekkel.",
 "application.modelo.errors.m145_export_blocked_by_validation": "A 145-ös modell közlési rekordjának %{issue_count} érvényesítési hibája van, ezért nem exportálható. Add meg újra a rekordot javított értékekkel.",
@@ -2119,6 +2120,7 @@
 "application.modelo.lifecycle.refusal.edit_unavailable": "Ez a bevallás jelenleg nem kínál szerkeszthető értékeket; szerkesztés előtt számítsd újra, vagy nyisd meg újra.",
 "application.modelo.lifecycle.refusal.export_destination_required": "Add meg az exportálás célhelyének elérési útját.",
 "application.modelo.lifecycle.refusal.verification_required": "A benyújtás rögzítése előtt ellenőrizd ezt a számítást.",
+"application.modelo.m145_advisory.ambiguous_amount": "%{box}: a tárolt összegben lévő pont ezreseket vagy tizedeseket is elválaszthat. A program %{amount} euróként értelmezi. Ha nem ezt az összeget akartad megadni, hozd létre újra a közlést a helyes összeggel.",
 "application.modelo.profile_binding.errors.boolean_value_channel_mismatch": "A(z) {binding_id} értékforrás profiladata logikai érték, de a forrás {declared_channel} értékcsatornát deklarál.",
 "application.modelo.profile_binding.errors.boolean_value_type_invalid": "A(z) {binding_id} logikai értékforrás profiladata nem logikai érték; a kapott típus: {value_type}.",
 "application.modelo.profile_binding.errors.channel_declaration_conflict": "A(z) {binding_id} értékforrás {declared_channel} csatornát deklarál, amely ütközik a(z) {consumer_channel} fogyasztói csatornával.",
@@ -2937,5 +2939,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "805f246ac9fbe1a56a9085b522805421edd64100428775383f4dedf55eebf12e"
+"source_sha256": "0d86ab216cfc5860c46e81dcfb539eb63d71bc2dc82411d163d2508a6515e947"
 }

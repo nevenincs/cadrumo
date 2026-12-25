@@ -38,6 +38,7 @@ from .....application.tests.operation_host_fakes import (
     RecordingOperands,
     executor_context,
 )
+from .....core.decimal.grammar import DecimalSeparator
 from .....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .....core.optional_extras import OFX_EXTRA
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -537,3 +538,42 @@ def test_an_account_registered_without_an_iban_is_never_the_one_a_statement_name
     ]
     assert preview.imported == 0
     assert profile.transactions.load(operation=operation).transactions == {}
+
+
+def _mixed_statement(path: Path, point_amount: str) -> Path:
+    year = filing_year_envelope().horizon
+    path.write_text(
+        "Fecha;Concepto;Importe\n"
+        f'08/01/{year};Pago tarjeta;"-1.234,50"\n'
+        f'09/01/{year};Pago tarjeta;"-20,00"\n'
+        f"12/01/{year};Pago tarjeta;{point_amount}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_a_file_in_both_number_formats_is_read_by_its_majority_and_named(
+    operation: PinnedAuthorityOperation, tmp_path: Path, dry_run: bool
+) -> None:
+    path = _mixed_statement(tmp_path / "mixed.csv", "-0.500")
+
+    result = _import(_Profile(_Register()), operation, path, dry_run=dry_run)
+
+    assert (result.imported, result.refused_files) == (3, ())
+    assert [(item.file_name, item.decimal_separator) for item in result.mixed_number_formats] == [
+        ("mixed.csv", DecimalSeparator.COMMA)
+    ]
+
+
+def test_a_file_whose_other_format_cannot_be_read_is_refused_naming_the_mix(
+    operation: PinnedAuthorityOperation, tmp_path: Path
+) -> None:
+    path = _mixed_statement(tmp_path / "mixed.csv", "-30.00")
+
+    result = _import(_Profile(_Register()), operation, path, dry_run=True)
+
+    (refusal,) = result.refused_files
+    assert refusal.mixed_decimal_separator is DecimalSeparator.COMMA
+    assert [finding.row for finding in refusal.row_findings] == [4]
+    assert result.mixed_number_formats == ()

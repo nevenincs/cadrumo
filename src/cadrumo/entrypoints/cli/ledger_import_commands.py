@@ -15,6 +15,7 @@ from ...application.ledger.import_operation import (
     MAX_LEDGER_IMPORT_FILES,
     MAX_LEDGER_IMPORT_ROWS,
     LedgerImportFileRefusal,
+    LedgerImportMixedNumberFormat,
     LedgerImportResultProjection,
     LedgerImportSourceProjection,
     LedgerImportValidationProjection,
@@ -122,7 +123,10 @@ def _row_findings_words(refusal: LedgerImportFileRefusal) -> list[str]:
     """Every statement problem and named invalid row in words, then how many more invalid rows the refusal counts."""
     return list(
         refusal_finding_words(
-            refusal.row_findings, refusal.statement_problems, counted_invalid_rows=refusal.invalid_row_count
+            refusal.row_findings,
+            refusal.statement_problems,
+            counted_invalid_rows=refusal.invalid_row_count,
+            mixed_decimal_separator=refusal.mixed_decimal_separator,
         )
     )
 
@@ -214,6 +218,22 @@ def _unconverted_rows_report(words: Sequence[str], *, count: int) -> _ImportRepo
     )
 
 
+def _mixed_number_format_report(mixed: Sequence[LedgerImportMixedNumberFormat]) -> _ImportReport:
+    """Name each read file whose amounts are written in both number formats, in the served words."""
+    return _ImportReport(
+        lines=[f"{tr('cli.ledger.labels.warning')}\t{item.file_name}\t{item.words}" for item in mixed],
+        notices=[
+            Notice(
+                severity=NoticeSeverity.WARNING,
+                code="ledger.import.mixed_number_format",
+                message=item.words,
+                context={"file": item.file_name, "decimal_separator": item.decimal_separator.value},
+            )
+            for item in mixed
+        ],
+    )
+
+
 def _import_report(result: LedgerImportResultProjection, *, verbose: bool, verify: bool) -> _ImportReport:
     """Render counted totals and bounded validation facts for one import."""
     lines = [
@@ -257,6 +277,9 @@ def _import_report(result: LedgerImportResultProjection, *, verbose: bool, verif
     unconverted = _unconverted_rows_report(result.rows_without_rate_words, count=result.rows_without_rate_count)
     lines.extend(unconverted.lines)
     notices.extend(unconverted.notices)
+    mixed = _mixed_number_format_report(result.mixed_number_formats)
+    lines.extend(mixed.lines)
+    notices.extend(mixed.notices)
     if verbose or verify:
         for validation, source in zip(result.validations, result.sources, strict=True):
             lines.extend(_validation_lines(validation, source))
@@ -393,6 +416,10 @@ def ledger_import_stream(
         unconverted = _unconverted_rows_report(result.rows_without_rate_words, count=result.rows_without_rate_count)
         lines.extend(unconverted.lines)
         notices.extend(unconverted.notices)
+        if result.mixed_number_format is not None:
+            mixed = _mixed_number_format_report((result.mixed_number_format,))
+            lines.extend(mixed.lines)
+            notices.extend(mixed.notices)
     emit_envelope(
         ctx,
         command="ledger.import-stream",

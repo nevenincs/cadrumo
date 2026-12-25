@@ -200,10 +200,18 @@ class StatementConventions:
         decimal_separator: The decimal separator the printed amounts prove, or
             ``None`` when no amount proves either; an amount that is then
             ambiguous is refused.
+        mixed_decimal_separators: Whether some amounts prove the other
+            separator, so ``decimal_separator`` is only the majority's.
     """
 
     day_first: bool
     decimal_separator: DecimalSeparatorValue | None
+    mixed_decimal_separators: bool
+
+    @property
+    def separator_of_a_mixed_statement(self) -> DecimalSeparatorValue | None:
+        """The separator every amount is read with, only when the statement prints both."""
+        return self.decimal_separator if self.mixed_decimal_separators else None
 
 
 def infer_statement_conventions(
@@ -236,8 +244,8 @@ def infer_statement_conventions(
     day_first = infer_day_first(printed_dates)
     if day_first is None:
         raise FinancialValidationError("the statement prints dates in both day-month and month-day order")
-    separator, _ = infer_decimal_separator(printed_amounts)
-    return StatementConventions(day_first=day_first, decimal_separator=separator)
+    separator, mixed = infer_decimal_separator(printed_amounts)
+    return StatementConventions(day_first=day_first, decimal_separator=separator, mixed_decimal_separators=mixed)
 
 
 _AEAT_LEDGER_EXPORT_HEADERS = frozenset(
@@ -411,6 +419,7 @@ class CsvProvider(FinancialProvider):
         findings: list[LedgerImportRowFinding] = []
         set_aside: list[LedgerImportRowFinding] = []
         self.record_set_aside_rows(())
+        self.record_mixed_decimal_separator(conventions.separator_of_a_mixed_statement)
         for position, raw_fields in enumerate(mapped_rows):
             source_row_index = header_index + 2 + position
             if row_is_blank(raw_fields) or position in summary:
@@ -432,7 +441,12 @@ class CsvProvider(FinancialProvider):
                 set_aside.append(zero)
             else:
                 findings.extend(outcome)
-        refuse_invalid_rows(findings, valid_row_count=len(movements), provider_name=self.name)
+        refuse_invalid_rows(
+            findings,
+            valid_row_count=len(movements),
+            provider_name=self.name,
+            mixed_decimal_separator=conventions.separator_of_a_mixed_statement,
+        )
         check_summary_totals(
             (mapped_rows[position] for position in sorted(summary)), lookup, conventions, movements, "CSV"
         )
@@ -813,7 +827,11 @@ def zero_amount_row(findings: Sequence[LedgerImportRowFinding]) -> LedgerImportR
 
 
 def refuse_invalid_rows(
-    findings: Sequence[LedgerImportRowFinding], *, valid_row_count: int, provider_name: str
+    findings: Sequence[LedgerImportRowFinding],
+    *,
+    valid_row_count: int,
+    provider_name: str,
+    mixed_decimal_separator: DecimalSeparatorValue | None,
 ) -> None:
     """Refuse the statement when any row is not a valid movement, naming every such row.
 
@@ -828,6 +846,7 @@ def refuse_invalid_rows(
         f"{refused_rows} statement row(s) are not valid movements",
         findings=tuple(findings),
         valid_row_count=valid_row_count,
+        mixed_decimal_separator=mixed_decimal_separator,
     )
 
 

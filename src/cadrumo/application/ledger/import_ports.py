@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel, PositiveInt
 
+from ...core.decimal.grammar import DecimalSeparatorValue
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.enums import TransactionDirection
@@ -189,6 +190,9 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
     ``valid_row_count`` how many rows were read as movements.
     ``statement_problems`` names what refuses the statement as a whole, apart
     from any one row; a statement can be refused for those alone.
+    ``mixed_decimal_separator`` is the separator the amounts were read with when
+    the statement prints both, which is why the rows written the other way are
+    invalid.
     """
 
     def __init__(
@@ -198,6 +202,7 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
         findings: tuple[LedgerImportRowFinding, ...],
         valid_row_count: int,
         statement_problems: tuple[LedgerImportStatementProblem, ...] = (),
+        mixed_decimal_separator: DecimalSeparatorValue | None = None,
         context: Mapping[str, object] | None = None,
         translated_message: str | None = None,
     ) -> None:
@@ -206,6 +211,7 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
         self.findings = findings
         self.valid_row_count = valid_row_count
         self.statement_problems = statement_problems
+        self.mixed_decimal_separator = mixed_decimal_separator
 
 
 class LedgerImportFilesRefusedError(TransactionValidationError):

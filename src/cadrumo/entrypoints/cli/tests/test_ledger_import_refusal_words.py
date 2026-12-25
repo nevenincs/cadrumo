@@ -12,7 +12,12 @@ from uuid import UUID
 
 import pytest
 
-from ....application.ledger.import_operation import LedgerImportFileRefusal, LedgerImportResultProjection
+from ....application.ledger.import_operation import (
+    LedgerImportFileRefusal,
+    LedgerImportMixedNumberFormat,
+    LedgerImportResultProjection,
+)
+from ....core.decimal.grammar import DecimalSeparator
 from ....core.i18n.render import tr
 from .. import ledger_import_commands
 
@@ -65,3 +70,28 @@ def test_an_import_warns_of_each_currency_and_cause_that_leaves_rows_without_a_e
     assert [notice.message for notice in warnings] == ["two in one currency", "one in another"]
     assert {(notice.context or {})["rows_without_rate_count"] for notice in warnings} == {"3"}
     assert all(any(notice.message in line for line in report.lines) for notice in warnings)
+
+
+def test_an_import_warns_of_a_file_in_both_number_formats_in_the_served_words() -> None:
+    profile = "3a1f0b2c-4d5e-4f60-8a71-92b3c4d5e6f7"
+    mixed = LedgerImportMixedNumberFormat(
+        file_index=0, file_name=_FILE, decimal_separator=DecimalSeparator.COMMA, words="read with a decimal comma"
+    )
+    result = LedgerImportResultProjection(
+        profile_id=UUID(profile),
+        rows=2,
+        imported=2,
+        skipped=0,
+        likely_duplicates=0,
+        dry_run=True,
+        verify=False,
+        bucket_id=profile,
+        mixed_number_formats=(mixed,),
+    )
+
+    report = ledger_import_commands._import_report(result, verbose=False, verify=False)
+
+    (warning,) = [notice for notice in report.notices if notice.code == "ledger.import.mixed_number_format"]
+    assert warning.message == mixed.words
+    assert warning.context == {"file": _FILE, "decimal_separator": ","}
+    assert any(_FILE in line and mixed.words in line for line in report.lines)
