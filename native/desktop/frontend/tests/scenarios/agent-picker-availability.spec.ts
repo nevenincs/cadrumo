@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { FIXTURE_CATALOG } from "../../src/dev/fixtures/agentCatalog";
 import {
-  agentColumn as column,
   matrixCell,
   matrixLane,
   matrixRows,
@@ -199,9 +198,9 @@ test("a lane that is signed out offers signing in, which opens the settings", as
     .click();
   await expect(picker).toBeHidden();
   await expect(
-    column(target).getByRole("region", {
-      name: label("desktop.providers.title"),
-    }),
+    target
+      .getByRole("dialog", { name: label("desktop.settings.title") })
+      .getByRole("region", { name: label("desktop.providers.title") }),
   ).toBeVisible();
 });
 

@@ -47,9 +47,9 @@ const open = (target: Page, extra = "") =>
   );
 
 const settings = (target: Page) =>
-  column(target).getByRole("region", {
-    name: label("desktop.providers.title"),
-  });
+  target
+    .getByRole("dialog", { name: label("desktop.settings.title") })
+    .getByRole("region", { name: label("desktop.providers.title") });
 
 const download = (scope: ReturnType<typeof column>) =>
   scope.getByRole("button", {
